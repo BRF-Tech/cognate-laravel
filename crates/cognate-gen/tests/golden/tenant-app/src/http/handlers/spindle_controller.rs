@@ -21,7 +21,7 @@ use crate::models::*;
 /// - undefined variable at app/Http/Controllers/SpindleController.php:24: `$spindle`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SpindleController@store isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SpindleController@show` (app/Http/Controllers/SpindleController.php:10).
@@ -34,7 +34,7 @@ pub async fn store() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SpindleController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SpindleController.php:12, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SpindleController@fiber` (app/Http/Controllers/SpindleController.php:15).
@@ -46,5 +46,5 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// - property read on a non-model at app/Http/Controllers/SpindleController.php:17: `->fiber`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn fiber() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SpindleController@fiber isn't translated (see cognate/report.json)"))
 }

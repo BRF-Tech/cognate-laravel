@@ -191,6 +191,40 @@ fn every_file_is_lf_and_every_go_file_names_its_package() {
     }
 }
 
+/// Where generated code stops because it doesn't do what PHP does, it answers 501 through one
+/// constructor, `php.NotTranslatedHere` (`php.NotTranslated` for a whole handler): an error no PHP
+/// `catch` takes. No other file names its class or its status, or throws a PHP exception whose
+/// message says the code stops.
+#[test]
+fn what_isnt_translated_answers_through_one_helper() {
+    let mut bad = Vec::new();
+    for fixture in FIXTURES {
+        for (path, text) in outputs(fixture) {
+            if !path.ends_with(".go") || path.ends_with("_test.go") || path == "php/errors.go" {
+                continue;
+            }
+            for (i, line) in text.lines().enumerate() {
+                let code = line.trim();
+                if code.starts_with("//") {
+                    continue;
+                }
+                let throws = code.contains("Throw(") || code.contains("Thrown(");
+                let stops = ["isn't translated", "fails closed", "cognate-go"]
+                    .iter()
+                    .any(|says| code.contains(says));
+                if code.contains("HTTP(501")
+                    || code.contains("`Cognate\\NotTranslated`")
+                    || code.contains("[]string{NotTranslatedClass}")
+                    || throws && stops
+                {
+                    bad.push(format!("{fixture}/{path}:{}: {code}", i + 1));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} places:\n{}", bad.len(), bad.join("\n"));
+}
+
 #[test]
 fn the_report_names_the_laravel_go_target() {
     let options = options("diff-app");

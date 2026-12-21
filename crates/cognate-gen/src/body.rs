@@ -629,9 +629,9 @@ pub enum S {
         /// (a model-level `update!` replaces an unchanged `updated_at` with laravel-rust's clock).
         model: Option<String>,
     },
-    /// The end of a guard prefix: the rest of the PHP body isn't translated, the handler
-    /// answers 501 (fails closed).
-    NotTranslated,
+    /// The end of a guard prefix: the rest of the PHP body, from this place (`file:line`), isn't
+    /// translated, the handler answers 501 (fails closed).
+    NotTranslated(String),
     /// A write to the PHP app's session (`session_write`, `body_session.rs`): queued where PHP
     /// makes it, sent through the bridge with the handler's response.
     SessionWrite(session::SessionWrite),
@@ -1278,6 +1278,9 @@ struct T<'c, 'a> {
     /// A private method's text parameters whose values are the literals its calls pass
     /// (`views::param_literals`, generators v0.12): the candidates of a view name built from one.
     param_values: BTreeMap<String, views::ParamValues>,
+    /// An app function's name and return type as its PHP declares them (`App\Models\X::f`, `?int`),
+    /// for the `TypeError` PHP throws at its `return`.
+    declared: (String, String),
     /// The body may leave a tenant initialized for its caller (`app::AppFn::tenant`, app-fn-tenant).
     starts_tenant: bool,
     /// Calls of methods that may start a tenant translated so far: a statement that adds
@@ -1935,7 +1938,7 @@ fn guard_prefix(
     if leaves(&stmts) {
         return None;
     }
-    stmts.push(S::NotTranslated);
+    stmts.push(S::NotTranslated(format!("{}:{line}", ctx.file)));
     let mut gaps = std::mem::take(&mut t.gaps);
     if gaps.is_empty() {
         gaps.push(Gap {
@@ -2627,7 +2630,7 @@ pub fn leaves(stmts: &[S]) -> bool {
             | S::ReturnUnit
             | S::ReturnValue(_)
             | S::ReturnCode(_)
-            | S::NotTranslated,
+            | S::NotTranslated(_),
         ) => true,
         Some(S::InTenant { body, .. }) => leaves(body),
         Some(S::App(a)) => match &**a {
@@ -2829,6 +2832,7 @@ impl<'c, 'a> T<'c, 'a> {
             credited: std::collections::HashSet::new(),
             originals: std::collections::HashSet::new(),
             param_values: BTreeMap::new(),
+            declared: Default::default(),
             starts_tenant: false,
             tenant_calls: 0,
             in_tenant_rest: false,
@@ -3413,7 +3417,7 @@ impl<'c, 'a> T<'c, 'a> {
 fn ends_in_return(stmts: &[S]) -> bool {
     matches!(
         stmts.last(),
-        Some(S::Return(_) | S::Abort(_) | S::AbortWith(..) | S::NotTranslated)
+        Some(S::Return(_) | S::Abort(_) | S::AbortWith(..) | S::NotTranslated(_))
     ) || leaves(stmts)
 }
 

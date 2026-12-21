@@ -21,7 +21,7 @@ func NewCleaner(rt *phprt.Rt) *Cleaner {
 
 // Cleaner_Amounts is PHP's `App\Services\Text\Cleaner::amounts()` (app/Services/Text/Cleaner.php:31).
 func Cleaner_Amounts(rt *phprt.Rt, cents int64, rate float64) phprt.Value {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Text\\Cleaner::amounts wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Services\\Text\\Cleaner::amounts"))
 }
 
 // Cleaner_Labels is PHP's `App\Services\Text\Cleaner::labels()` (app/Services/Text/Cleaner.php:21).

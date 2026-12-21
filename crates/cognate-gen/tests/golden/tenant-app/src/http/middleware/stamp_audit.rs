@@ -10,5 +10,5 @@ use laravel::http::{Next, Request, Response, middleware};
 #[middleware]
 pub async fn stamp_audit(request: Request, next: Next) -> laravel::Result<Response> {
     let _ = (request, next);
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Middleware\\StampAudit isn't translated (see cognate/report.json)"))
 }

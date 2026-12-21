@@ -19,7 +19,7 @@ use crate::models::*;
 /// - view reads a column a model of its data leaves out at app/Http/Controllers/BevorController.php:12: `bevors.rating` (its cast `decimal:2` isn't modelled exactly on a `numeric(10,4)` column): the view reads a property of that name
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn index() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BevorController@index isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BevorController@labels` (app/Http/Controllers/BevorController.php:15).

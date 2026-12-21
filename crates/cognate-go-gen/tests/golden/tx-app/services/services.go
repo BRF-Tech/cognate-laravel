@@ -21,17 +21,17 @@ func NewCheckout(rt *phprt.Rt) *Checkout {
 
 // Bump is PHP's `App\Services\Checkout->bump()` (app/Services/Checkout.php:40).
 func (this *Checkout) Bump(rt *phprt.Rt, order phprt.Value) {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Checkout::bump wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Services\\Checkout::bump"))
 }
 
 // Place is PHP's `App\Services\Checkout->place()` (app/Services/Checkout.php:13).
 func (this *Checkout) Place(rt *phprt.Rt, number string, total int64) phprt.Value {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Checkout::place wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Services\\Checkout::place"))
 }
 
 // Reopen is PHP's `App\Services\Checkout->reopen()` (app/Services/Checkout.php:30).
 func (this *Checkout) Reopen(rt *phprt.Rt, number string) phprt.Value {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Checkout::reopen wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Services\\Checkout::reopen"))
 }
 
 // ClassName is the PHP class.

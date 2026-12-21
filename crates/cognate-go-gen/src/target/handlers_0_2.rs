@@ -2288,13 +2288,18 @@ impl<'a, 'c> Gen<'a, 'c> {
                 }
             }
             S::SetLocale(e) => self.set_locale(e)?,
-            S::NotTranslated => {
+            S::NotTranslated(from) => {
                 self.uses("app/php");
                 if self.responds() {
                     self.line("return php.NotTranslated()");
                 } else {
                     // Its callers stop where it stops: 501, as a handler's guard prefix.
-                    self.fail_line("php.HTTP(501, \"Not Implemented\")");
+                    self.fail_line(&format!(
+                        "php.NotTranslatedHere({})",
+                        quote(&format!(
+                            "the rest of the body, from {from}, isn't translated (see cognate/report.json)"
+                        ))
+                    ));
                 }
             }
             S::Next => {
@@ -6078,7 +6083,7 @@ fn terminates(stmts: &[S]) -> bool {
             S::Return(_)
             | S::Abort(_)
             | S::AbortWith(..)
-            | S::NotTranslated
+            | S::NotTranslated(_)
             | S::Next
             | S::ReturnNextResponse(_),
         ) => true,

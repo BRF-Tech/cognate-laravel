@@ -19,7 +19,7 @@ use crate::models::*;
 /// - Bootlet::all() at app/Http/Controllers/BootletController.php:13: `App\Models\Bootlet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\Boot` on `keepLive()`, which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn index() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BootletController@index isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BootletController@bind` (app/Http/Controllers/BootletController.php:16).
@@ -30,7 +30,7 @@ pub async fn index() -> laravel::Result<Response> {
 /// - route parameter of an unsupported type at app/Http/Controllers/BootletController.php:16: `App\Models\Bootlet $bootlet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\Boot` on `keepLive()`, which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bind() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BootletController@bind isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BootletController@save` (app/Http/Controllers/BootletController.php:21).
@@ -43,7 +43,7 @@ pub async fn bind() -> laravel::Result<Response> {
 /// - ->save() at app/Http/Controllers/BootletController.php:24
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BootletController@save isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BootletController@create` (app/Http/Controllers/BootletController.php:29).
@@ -55,7 +55,7 @@ pub async fn save() -> laravel::Result<Response> {
 /// - Bootlet::create() at app/Http/Controllers/BootletController.php:31: `App\Models\Bootlet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\Boot` on `keepLive()`, which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BootletController@create isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BootletController@destroy` (app/Http/Controllers/BootletController.php:34).
@@ -68,7 +68,7 @@ pub async fn create() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\BootletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/BootletController.php:36, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\BootletController@fail` (app/Http/Controllers/BootletController.php:39).
@@ -81,7 +81,7 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\BootletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/BootletController.php:41, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\BootletController@relationQuery` (app/Http/Controllers/BootletController.php:44).
@@ -97,7 +97,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/BootletController.php:46, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\BootletController@relation` (app/Http/Controllers/BootletController.php:49).
@@ -110,7 +110,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\BootletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/BootletController.php:51, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\BootletController@relationWith` (app/Http/Controllers/BootletController.php:54).
@@ -121,7 +121,7 @@ pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Respon
 /// - with() of a relation to a model PHP keeps at app/Http/Controllers/BootletController.php:56: `Holdlet::bootlets()` -> `App\Models\Bootlet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\Boot` on `keepLive()`, which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BootletController@relationWith isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BootletController@queryDelete` (app/Http/Controllers/BootletController.php:59).
@@ -132,7 +132,7 @@ pub async fn relation_with() -> laravel::Result<Response> {
 /// - Bootlet::where()->delete() at app/Http/Controllers/BootletController.php:61: `App\Models\Bootlet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\Boot` on `keepLive()`, which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BootletController@queryDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BootletController@queryUpdate` (app/Http/Controllers/BootletController.php:64).
@@ -143,7 +143,7 @@ pub async fn query_delete() -> laravel::Result<Response> {
 /// - Bootlet::where()->update() at app/Http/Controllers/BootletController.php:66: `App\Models\Bootlet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\Boot` on `keepLive()`, which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_update() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BootletController@queryUpdate isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BootletController@without` (app/Http/Controllers/BootletController.php:69).
@@ -154,5 +154,5 @@ pub async fn query_update() -> laravel::Result<Response> {
 /// - Bootlet::withoutGlobalScope()->get() at app/Http/Controllers/BootletController.php:71: `App\Models\Bootlet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\Boot` on `keepLive()`, which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn without() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BootletController@without isn't translated (see cognate/report.json)"))
 }

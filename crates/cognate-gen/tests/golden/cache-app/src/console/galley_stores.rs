@@ -20,5 +20,5 @@ use crate::models::*;
 #[allow(unused_variables)]
 pub async fn galley_stores(
 ) -> laravel::Result<u8> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Console\\Commands\\GalleyStores::handle() isn't translated (see cognate/report.json)"))
 }

@@ -30,7 +30,7 @@ pub async fn get_root() -> laravel::Result<Response> {
 /// - in_array() at routes/web.php:20
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn get_demo() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("Closure (routes/web.php:19) isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `Closure (routes/web.php:26)` (routes/web.php:26).

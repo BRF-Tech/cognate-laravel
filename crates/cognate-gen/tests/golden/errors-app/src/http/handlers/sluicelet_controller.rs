@@ -19,7 +19,7 @@ use crate::models::*;
 /// - Sluicelet::all() at app/Http/Controllers/SluiceletController.php:14: `App\Models\Sluicelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sluicelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn index() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SluiceletController@index isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SluiceletController@bind` (app/Http/Controllers/SluiceletController.php:17).
@@ -30,7 +30,7 @@ pub async fn index() -> laravel::Result<Response> {
 /// - route parameter of an unsupported type at app/Http/Controllers/SluiceletController.php:17: `App\Models\Sluicelet $sluicelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sluicelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bind() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SluiceletController@bind isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SluiceletController@save` (app/Http/Controllers/SluiceletController.php:22).
@@ -43,7 +43,7 @@ pub async fn bind() -> laravel::Result<Response> {
 /// - ->save() at app/Http/Controllers/SluiceletController.php:25
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SluiceletController@save isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SluiceletController@create` (app/Http/Controllers/SluiceletController.php:30).
@@ -55,7 +55,7 @@ pub async fn save() -> laravel::Result<Response> {
 /// - Sluicelet::create() at app/Http/Controllers/SluiceletController.php:32: `App\Models\Sluicelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sluicelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SluiceletController@create isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SluiceletController@destroy` (app/Http/Controllers/SluiceletController.php:35).
@@ -68,7 +68,7 @@ pub async fn create() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SluiceletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SluiceletController.php:37, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SluiceletController@fail` (app/Http/Controllers/SluiceletController.php:40).
@@ -81,7 +81,7 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SluiceletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SluiceletController.php:42, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SluiceletController@relationQuery` (app/Http/Controllers/SluiceletController.php:45).
@@ -97,7 +97,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SluiceletController.php:47, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SluiceletController@relation` (app/Http/Controllers/SluiceletController.php:50).
@@ -110,7 +110,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SluiceletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SluiceletController.php:52, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SluiceletController@relationWith` (app/Http/Controllers/SluiceletController.php:55).
@@ -121,7 +121,7 @@ pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Respon
 /// - with() of a relation to a model PHP keeps at app/Http/Controllers/SluiceletController.php:57: `Holdlet::sluicelets()` -> `App\Models\Sluicelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sluicelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SluiceletController@relationWith isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SluiceletController@queryDelete` (app/Http/Controllers/SluiceletController.php:60).
@@ -132,7 +132,7 @@ pub async fn relation_with() -> laravel::Result<Response> {
 /// - Sluicelet::where()->delete() at app/Http/Controllers/SluiceletController.php:62: `App\Models\Sluicelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sluicelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SluiceletController@queryDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SluiceletController@queryUpdate` (app/Http/Controllers/SluiceletController.php:65).
@@ -143,7 +143,7 @@ pub async fn query_delete() -> laravel::Result<Response> {
 /// - Sluicelet::where()->update() at app/Http/Controllers/SluiceletController.php:67: `App\Models\Sluicelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sluicelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_update() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SluiceletController@queryUpdate isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SluiceletController@without` (app/Http/Controllers/SluiceletController.php:70).
@@ -154,5 +154,5 @@ pub async fn query_update() -> laravel::Result<Response> {
 /// - Sluicelet::withoutGlobalScope()->get() at app/Http/Controllers/SluiceletController.php:72: `App\Models\Sluicelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sluicelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn without() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SluiceletController@without isn't translated (see cognate/report.json)"))
 }

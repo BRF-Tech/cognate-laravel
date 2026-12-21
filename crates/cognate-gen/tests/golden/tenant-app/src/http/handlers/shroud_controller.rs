@@ -19,7 +19,7 @@ use crate::models::*;
 /// - JSON of a model its own code serializes at app/Http/Controllers/ShroudController.php:23: `Shroud::getHidden()` (app/Models/Shroud.php:14): PHP's JSON of the model goes through it
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn listed() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ShroudController@listed isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@paged` (app/Http/Controllers/ShroudController.php:56).
@@ -30,7 +30,7 @@ pub async fn listed() -> laravel::Result<Response> {
 /// - Shroud::query()->paginate() at app/Http/Controllers/ShroudController.php:58
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn paged() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ShroudController@paged isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@resources` (app/Http/Controllers/ShroudController.php:66).
@@ -41,7 +41,7 @@ pub async fn paged() -> laravel::Result<Response> {
 /// - JsonResource::collection() at app/Http/Controllers/ShroudController.php:68
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn resources() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ShroudController@resources isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@wrapped` (app/Http/Controllers/ShroudController.php:26).
@@ -52,7 +52,7 @@ pub async fn resources() -> laravel::Result<Response> {
 /// - JSON of a model its own code serializes at app/Http/Controllers/ShroudController.php:28: `Shroud::getHidden()` (app/Models/Shroud.php:14): PHP's JSON of the model goes through it
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn wrapped() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ShroudController@wrapped isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@show` (app/Http/Controllers/ShroudController.php:11).
@@ -65,7 +65,7 @@ pub async fn wrapped() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShroudController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShroudController.php:13, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@asArray` (app/Http/Controllers/ShroudController.php:31).
@@ -78,7 +78,7 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn as_array(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShroudController::asArray(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShroudController.php:33, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@attrs` (app/Http/Controllers/ShroudController.php:41).
@@ -91,7 +91,7 @@ pub async fn as_array(Params(id_text): Params<String>) -> laravel::Result<Respon
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn attrs(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShroudController::attrs(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShroudController.php:43, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@code` (app/Http/Controllers/ShroudController.php:16).
@@ -114,7 +114,7 @@ pub async fn code(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn encoded(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShroudController::encoded(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShroudController.php:48, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@asJson` (app/Http/Controllers/ShroudController.php:36).
@@ -127,7 +127,7 @@ pub async fn encoded(Params(id_text): Params<String>) -> laravel::Result<Respons
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn as_json(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShroudController::asJson(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShroudController.php:38, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@resource` (app/Http/Controllers/ShroudController.php:61).
@@ -140,7 +140,7 @@ pub async fn as_json(Params(id_text): Params<String>) -> laravel::Result<Respons
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn resource(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShroudController::resource(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShroudController.php:63, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@responded` (app/Http/Controllers/ShroudController.php:51).
@@ -153,5 +153,5 @@ pub async fn resource(Params(id_text): Params<String>) -> laravel::Result<Respon
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn responded(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShroudController::responded(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShroudController.php:53, isn't translated (see cognate/report.json)"));
 }

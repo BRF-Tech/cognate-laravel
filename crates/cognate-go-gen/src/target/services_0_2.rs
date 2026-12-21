@@ -1349,12 +1349,7 @@ fn ret(sig: &Signature) -> R<String> {
 }
 
 fn not_translated(what: &str) -> String {
-    format!(
-        "\tpanic(phprt.Thrown(`Cognate\\NotTranslated`, {}))\n",
-        quote(&format!(
-            "{what} wasn't translated (see cognate/report.json)"
-        ))
-    )
+    format!("\tpanic(phprt.Untranslated({}))\n", quote(what))
 }
 
 /// A call's arguments: the request (`rt`) first, then PHP's.

@@ -205,10 +205,9 @@ pub async fn php_csrf(mut request: Request, next: Next) -> laravel::Result<Respo
         ));
     };
     if let Some(unread) = CSRF.unread {
-        return Err(laravel::abort_with(
-            501,
-            format!("the app's CSRF configuration isn't translated ({unread}; cognate/review.json)"),
-        ));
+        return Err(crate::php::not_translated(format!(
+            "the app's CSRF configuration isn't translated ({unread}; cognate/review.json)"
+        )));
     }
     if CSRF.class.is_none() || excluded(&request) {
         // No CSRF middleware runs: no check, and no XSRF-TOKEN.

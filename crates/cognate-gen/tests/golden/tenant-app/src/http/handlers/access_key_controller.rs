@@ -19,7 +19,7 @@ use crate::models::*;
 /// - get() of a hidden model column at app/Http/Controllers/AccessKeyController.php:25: `AccessKey::digest`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn listing() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\AccessKeyController@listing isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\AccessKeyController@digests` (app/Http/Controllers/AccessKeyController.php:18).
@@ -30,7 +30,7 @@ pub async fn listing() -> laravel::Result<Response> {
 /// - pluck() of a hidden model column at app/Http/Controllers/AccessKeyController.php:20: `AccessKey::digest`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn digests() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\AccessKeyController@digests isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\AccessKeyController@byDigest` (app/Http/Controllers/AccessKeyController.php:13).

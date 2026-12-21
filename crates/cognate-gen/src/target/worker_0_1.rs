@@ -117,8 +117,10 @@ pub fn stmt(s: &mut String, w: &WorkerS, depth: usize) {
             None => {
                 let _ = writeln!(
                     s,
-                    "{ind}return Err(laravel::abort_with(500, {}));",
-                    lit(&format!("the command {name} isn't translated"))
+                    "{ind}return Err({});",
+                    super::not_translated(&format!(
+                        "the command {name} isn't translated (see cognate/report.json)"
+                    ))
                 );
             }
         },
@@ -154,7 +156,7 @@ pub fn expr_of(w: &WorkerE) -> String {
             seconds,
             factor,
         } => format!(
-            "{}.checked_add(laravel::time::SignedDuration::from_secs({} * {factor}_i64)).map_err(|e| crate::errors::Exception::app(crate::errors::ERROR, e.to_string(), Vec::new()))?",
+            "{}.checked_add(laravel::time::SignedDuration::from_secs({} * {factor}_i64)).map_err(|_| crate::clock::out_of_range())?",
             expr(at),
             expr(seconds)
         ),

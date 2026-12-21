@@ -54,13 +54,24 @@ func DBTime(t time.Time) time.Time {
 // it read as UTC. A time pgx read from a `timestamp with time zone` column is in the process's
 // Local location: it moves into the app's zone (the generator maps such a column only where that
 // zone is a fixed UTC, the offset PHP reads). A time in any other location has been moved
-// already and stays.
+// already and stays. One outside the years carbonResolve follows stays too: a time this code has
+// just written isn't; a query's reads stop there (ReadDB).
 func FromDBTime(t time.Time) time.Time {
+	out, err := readDBTime(t)
+	if err != nil {
+		return t
+	}
+
+	return out
+}
+
+// readDBTime is FromDBTime, with the 501 of a time outside the years carbonResolve follows.
+func readDBTime(t time.Time) (time.Time, error) {
 	if t.Location() == time.Local {
-		return t.In(Zone)
+		return t.In(Zone), nil
 	}
 	if t.Location() != time.UTC || Zone == time.UTC {
-		return t
+		return t, nil
 	}
 	w := carbonWall{
 		y:  int64(t.Year()),
@@ -71,12 +82,8 @@ func FromDBTime(t time.Time) time.Time {
 		s:  int64(t.Second()),
 		us: int64(t.Nanosecond() / 1000),
 	}
-	out, err := carbonResolve(w, false, false)
-	if err != nil {
-		return t
-	}
 
-	return out
+	return carbonResolve(w, false, false)
 }
 
 // ModelTime is what a model holds after Eloquent wrote t to it: the text DBTime writes, read

@@ -21,7 +21,7 @@ use crate::models::*;
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:12, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@bag` (app/Http/Controllers/FerruleController.php:35).
@@ -34,7 +34,7 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn bag(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::bag(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:37, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@code` (app/Http/Controllers/FerruleController.php:80).
@@ -47,7 +47,7 @@ pub async fn bag(Params(id_text): Params<String>) -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn code(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::code(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:82, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@crowd` (app/Http/Controllers/FerruleController.php:40).
@@ -60,7 +60,7 @@ pub async fn code(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn crowd(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::crowd(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:42, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@dueOn` (app/Http/Controllers/FerruleController.php:25).
@@ -73,7 +73,7 @@ pub async fn crowd(Params(id_text): Params<String>) -> laravel::Result<Response>
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn due_on(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::dueOn(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:27, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@flag` (app/Http/Controllers/FerruleController.php:15).
@@ -86,7 +86,7 @@ pub async fn due_on(Params(id_text): Params<String>) -> laravel::Result<Response
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn flag(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::flag(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:17, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@level` (app/Http/Controllers/FerruleController.php:45).
@@ -99,7 +99,7 @@ pub async fn flag(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn level(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::level(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:47, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@meta` (app/Http/Controllers/FerruleController.php:50).
@@ -112,7 +112,7 @@ pub async fn level(Params(id_text): Params<String>) -> laravel::Result<Response>
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn meta(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::meta(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:52, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@motto` (app/Http/Controllers/FerruleController.php:55).
@@ -125,7 +125,7 @@ pub async fn meta(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn motto(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::motto(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:57, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@openedAt` (app/Http/Controllers/FerruleController.php:65).
@@ -138,7 +138,7 @@ pub async fn motto(Params(id_text): Params<String>) -> laravel::Result<Response>
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn opened_at(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::openedAt(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:67, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@price` (app/Http/Controllers/FerruleController.php:70).
@@ -151,7 +151,7 @@ pub async fn opened_at(Params(id_text): Params<String>) -> laravel::Result<Respo
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn price(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::price(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:72, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@rate` (app/Http/Controllers/FerruleController.php:75).
@@ -164,7 +164,7 @@ pub async fn price(Params(id_text): Params<String>) -> laravel::Result<Response>
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn rate(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::rate(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:77, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@seenAt` (app/Http/Controllers/FerruleController.php:20).
@@ -177,7 +177,7 @@ pub async fn rate(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn seen_at(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::seenAt(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:22, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@serial` (app/Http/Controllers/FerruleController.php:85).
@@ -190,7 +190,7 @@ pub async fn seen_at(Params(id_text): Params<String>) -> laravel::Result<Respons
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn serial(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::serial(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:87, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@site` (app/Http/Controllers/FerruleController.php:60).
@@ -203,7 +203,7 @@ pub async fn serial(Params(id_text): Params<String>) -> laravel::Result<Response
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn site(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::site(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:62, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@stamp` (app/Http/Controllers/FerruleController.php:90).
@@ -216,7 +216,7 @@ pub async fn site(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn stamp(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::stamp(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:92, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\FerruleController@tags` (app/Http/Controllers/FerruleController.php:30).
@@ -229,5 +229,5 @@ pub async fn stamp(Params(id_text): Params<String>) -> laravel::Result<Response>
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn tags(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FerruleController::tags(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FerruleController.php:32, isn't translated (see cognate/report.json)"));
 }

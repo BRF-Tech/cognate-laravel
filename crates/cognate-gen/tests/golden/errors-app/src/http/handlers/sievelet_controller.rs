@@ -19,7 +19,7 @@ use crate::models::*;
 /// - Sievelet::all() at app/Http/Controllers/SieveletController.php:13: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn index() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@index isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@appMethod` (app/Http/Controllers/SieveletController.php:16).
@@ -30,7 +30,7 @@ pub async fn index() -> laravel::Result<Response> {
 /// - call of `Sievelet::codeRows()`, not translated at app/Http/Controllers/SieveletController.php:18: ->…->get() at app/Models/Sievelet.php:22: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn app_method() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@appMethod isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@bind` (app/Http/Controllers/SieveletController.php:21).
@@ -41,7 +41,7 @@ pub async fn app_method() -> laravel::Result<Response> {
 /// - route parameter of an unsupported type at app/Http/Controllers/SieveletController.php:21: `App\Models\Sievelet $sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bind() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@bind isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@delete` (app/Http/Controllers/SieveletController.php:26).
@@ -53,7 +53,7 @@ pub async fn bind() -> laravel::Result<Response> {
 /// - ->delete() at app/Http/Controllers/SieveletController.php:28
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@delete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@save` (app/Http/Controllers/SieveletController.php:33).
@@ -66,7 +66,7 @@ pub async fn delete() -> laravel::Result<Response> {
 /// - ->save() at app/Http/Controllers/SieveletController.php:36
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@save isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@count` (app/Http/Controllers/SieveletController.php:41).
@@ -77,7 +77,7 @@ pub async fn save() -> laravel::Result<Response> {
 /// - Sievelet::count() at app/Http/Controllers/SieveletController.php:43: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn count() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@count isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@create` (app/Http/Controllers/SieveletController.php:46).
@@ -89,7 +89,7 @@ pub async fn count() -> laravel::Result<Response> {
 /// - Sievelet::create() at app/Http/Controllers/SieveletController.php:48: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@create isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@destroy` (app/Http/Controllers/SieveletController.php:51).
@@ -102,7 +102,7 @@ pub async fn create() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SieveletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SieveletController.php:53, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@exists` (app/Http/Controllers/SieveletController.php:56).
@@ -113,7 +113,7 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 /// - Sievelet::where()->exists() at app/Http/Controllers/SieveletController.php:58: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn exists() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@exists isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@fail` (app/Http/Controllers/SieveletController.php:61).
@@ -126,7 +126,7 @@ pub async fn exists() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SieveletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SieveletController.php:63, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@find` (app/Http/Controllers/SieveletController.php:66).
@@ -139,7 +139,7 @@ pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn find(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SieveletController::find(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SieveletController.php:68, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@first` (app/Http/Controllers/SieveletController.php:71).
@@ -150,7 +150,7 @@ pub async fn find(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// - Sievelet::query()->first() at app/Http/Controllers/SieveletController.php:73: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn first() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@first isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@firstOrCreate` (app/Http/Controllers/SieveletController.php:76).
@@ -162,7 +162,7 @@ pub async fn first() -> laravel::Result<Response> {
 /// - Sievelet::firstOrCreate() at app/Http/Controllers/SieveletController.php:78: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn first_or_create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@firstOrCreate isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@relationQuery` (app/Http/Controllers/SieveletController.php:81).
@@ -178,7 +178,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SieveletController.php:83, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@relation` (app/Http/Controllers/SieveletController.php:86).
@@ -191,7 +191,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SieveletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SieveletController.php:88, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@relationWith` (app/Http/Controllers/SieveletController.php:91).
@@ -202,7 +202,7 @@ pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Respon
 /// - with() of a relation to a model PHP keeps at app/Http/Controllers/SieveletController.php:93: `Holdlet::sievelets()` -> `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@relationWith isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@pluck` (app/Http/Controllers/SieveletController.php:96).
@@ -213,7 +213,7 @@ pub async fn relation_with() -> laravel::Result<Response> {
 /// - Sievelet::pluck() at app/Http/Controllers/SieveletController.php:98: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@pluck isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@queryDelete` (app/Http/Controllers/SieveletController.php:101).
@@ -224,7 +224,7 @@ pub async fn pluck() -> laravel::Result<Response> {
 /// - Sievelet::where()->delete() at app/Http/Controllers/SieveletController.php:103: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@queryDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@queryUpdate` (app/Http/Controllers/SieveletController.php:106).
@@ -235,7 +235,7 @@ pub async fn query_delete() -> laravel::Result<Response> {
 /// - Sievelet::where()->update() at app/Http/Controllers/SieveletController.php:108: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_update() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@queryUpdate isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@where` (app/Http/Controllers/SieveletController.php:111).
@@ -246,7 +246,7 @@ pub async fn query_update() -> laravel::Result<Response> {
 /// - Sievelet::where()->get() at app/Http/Controllers/SieveletController.php:113: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn where_() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@where isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@without` (app/Http/Controllers/SieveletController.php:116).
@@ -257,7 +257,7 @@ pub async fn where_() -> laravel::Result<Response> {
 /// - Sievelet::withoutGlobalScope()->get() at app/Http/Controllers/SieveletController.php:118: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn without() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@without isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SieveletController@withoutAll` (app/Http/Controllers/SieveletController.php:121).
@@ -268,5 +268,5 @@ pub async fn without() -> laravel::Result<Response> {
 /// - Sievelet::withoutGlobalScopes()->get() at app/Http/Controllers/SieveletController.php:123: `App\Models\Sievelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Sievelet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn without_all() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SieveletController@withoutAll isn't translated (see cognate/report.json)"))
 }

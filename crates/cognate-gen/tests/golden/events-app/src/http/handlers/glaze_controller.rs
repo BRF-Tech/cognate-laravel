@@ -21,7 +21,7 @@ use crate::models::*;
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn corbel(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::corbel(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:63, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@finial` (app/Http/Controllers/GlazeController.php:67).
@@ -35,7 +35,7 @@ pub async fn corbel(Params(id_text): Params<String>) -> laravel::Result<Response
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn finial(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::finial(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:69, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@finialGloss` (app/Http/Controllers/GlazeController.php:72).
@@ -48,7 +48,7 @@ pub async fn finial(Params(id_text): Params<String>) -> laravel::Result<Response
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn finial_gloss(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::finialGloss(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:74, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@lintel` (app/Http/Controllers/GlazeController.php:78).
@@ -61,7 +61,7 @@ pub async fn finial_gloss(Params(id_text): Params<String>) -> laravel::Result<Re
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn lintel(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::lintel(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:80, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@ormolu` (app/Http/Controllers/GlazeController.php:55).
@@ -74,7 +74,7 @@ pub async fn lintel(Params(id_text): Params<String>) -> laravel::Result<Response
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn ormolu(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::ormolu(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:57, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@plinthsHidden` (app/Http/Controllers/GlazeController.php:120).
@@ -85,7 +85,7 @@ pub async fn ormolu(Params(id_text): Params<String>) -> laravel::Result<Response
 /// - ->…->makeHidden() at app/Http/Controllers/GlazeController.php:122
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn plinths_hidden() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\GlazeController@plinthsHidden isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@plinth` (app/Http/Controllers/GlazeController.php:84).
@@ -108,7 +108,7 @@ pub async fn plinth(Params(id_text): Params<String>) -> laravel::Result<Response
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn plinth_append(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::plinthAppend(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:117, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@plinthHidden` (app/Http/Controllers/GlazeController.php:89).
@@ -122,7 +122,7 @@ pub async fn plinth_append(Params(id_text): Params<String>) -> laravel::Result<R
 pub async fn plinth_hidden(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::plinthHidden(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let plinth = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Plinth::query().filter(Plinth::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Plinth", cognate_find_ids)) } };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:92, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@plinthSetHidden` (app/Http/Controllers/GlazeController.php:102).
@@ -136,7 +136,7 @@ pub async fn plinth_hidden(Params(id_text): Params<String>) -> laravel::Result<R
 pub async fn plinth_set_hidden(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::plinthSetHidden(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let plinth = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Plinth::query().filter(Plinth::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Plinth", cognate_find_ids)) } };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:105, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@plinthSetVisible` (app/Http/Controllers/GlazeController.php:110).
@@ -149,7 +149,7 @@ pub async fn plinth_set_hidden(Params(id_text): Params<String>) -> laravel::Resu
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn plinth_set_visible(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::plinthSetVisible(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:112, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@plinthVisible` (app/Http/Controllers/GlazeController.php:97).
@@ -162,7 +162,7 @@ pub async fn plinth_set_visible(Params(id_text): Params<String>) -> laravel::Res
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn plinth_visible(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::plinthVisible(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:99, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@quillon` (app/Http/Controllers/GlazeController.php:21).
@@ -175,7 +175,7 @@ pub async fn plinth_visible(Params(id_text): Params<String>) -> laravel::Result<
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn quillon(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::quillon(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:23, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@quillonCrest` (app/Http/Controllers/GlazeController.php:33).
@@ -189,7 +189,7 @@ pub async fn quillon(Params(id_text): Params<String>) -> laravel::Result<Respons
 pub async fn quillon_crest(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::quillonCrest(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let quillon = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Quillon::query().filter(Quillon::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Quillon", cognate_find_ids)) } };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:36, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@quillonGloss` (app/Http/Controllers/GlazeController.php:43).
@@ -212,7 +212,7 @@ pub async fn quillon_gloss(Params(id_text): Params<String>) -> laravel::Result<R
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn quillon_motto(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::quillonMotto(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:29, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@tessel` (app/Http/Controllers/GlazeController.php:49).
@@ -225,5 +225,5 @@ pub async fn quillon_motto(Params(id_text): Params<String>) -> laravel::Result<R
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn tessel(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::tessel(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:51, isn't translated (see cognate/report.json)"));
 }

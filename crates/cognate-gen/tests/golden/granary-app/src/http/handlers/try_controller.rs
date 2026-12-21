@@ -85,7 +85,7 @@ pub async fn anything(Params(id_text): Params<String>) -> laravel::Result<Respon
 /// - undefined variable at app/Http/Controllers/TryController.php:132: `$packet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn database() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TryController@database isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TryController@exact` (app/Http/Controllers/TryController.php:19).

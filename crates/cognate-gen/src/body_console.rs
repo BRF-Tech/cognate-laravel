@@ -858,9 +858,16 @@ pub enum ConsoleE {
     Central,
     /// `Cache::remember*()`'s marker in a block's runner (`AppS::Transaction.tenant`, generators
     /// v0.12): the block computes the value the PHP app's cache store keeps under `key`, run only
-    /// on a miss (`crate::php_cache::remember`). `ttl`: `None` for `forever()`; `array`: the
-    /// closure's return type is `array`. Never an expression.
-    CacheRemember { key: E, ttl: Option<E>, array: bool },
+    /// on a miss (`crate::php_cache::remember`). `ttl`: `None` for `forever()`; `function` and
+    /// `returns`: the function that returns the value and the type it declares; `strict`: its file
+    /// declares `strict_types=1`. Never an expression.
+    CacheRemember {
+        key: E,
+        ttl: Option<E>,
+        function: String,
+        returns: String,
+        strict: bool,
+    },
     /// `Cache::forget($key)` on the PHP app's cache store (`crate::php_cache::forget`).
     CacheForget(E),
     /// `$model->field->value` of a string-backed enum cast (`body_cache.rs`): the case's value.

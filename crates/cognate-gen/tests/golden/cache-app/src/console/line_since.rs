@@ -20,5 +20,5 @@ use crate::models::*;
 #[allow(unused_variables)]
 pub async fn line_since(
 ) -> laravel::Result<u8> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Console\\Commands\\LineSince::handle() isn't translated (see cognate/report.json)"))
 }

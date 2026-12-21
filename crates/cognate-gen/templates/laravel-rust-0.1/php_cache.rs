@@ -11,12 +11,12 @@
 //! - `array`: in memory, for as long as PHP's application lives: one request (the built-in
 //!   server and `artisan serve` boot a fresh application per request), or the whole process for
 //!   a command (`Illuminate\Cache\ArrayStore`, :85-102, :112-120, :163-166, :204-213, :272-275).
-//! - Any other store fails closed: the call answers an error, it never misses.
+//! - Any other store answers 501 (`crate::php::not_translated`), it never misses.
 //!
 //! laravel-rust 0.1.5's own cache isn't used: it stores JSON, prefixes keys with `{slug}_cache_`
 //! and keeps `expiration` as a rounded timestamp (`laravel-rust-cache` 0.1.5
 //! `src/cache/repository.rs:688-717`, `src/cache/database.rs:394-403`), so it can't read or
-//! write PHP's entries. An entry that isn't a plain value (an object, a closure) fails closed.
+//! write PHP's entries. An entry that isn't a plain value (an object, a closure) answers 501.
 
 #![allow(dead_code)]
 
@@ -49,11 +49,26 @@ enum Store {
     Array,
 }
 
+/// The function a cached value is returned by: its name and return type as PHP's `TypeError`
+/// says them, and whether its file declares `strict_types=1`.
+#[derive(Debug, Clone, Copy)]
+pub struct Returns {
+    pub function: &'static str,
+    pub ty: &'static str,
+    pub strict: bool,
+}
+
+impl Returns {
+    fn array(&self) -> bool {
+        self.ty.trim_start_matches('?') == "array"
+    }
+}
+
 /// A value a translated function keeps in the cache: how it is written and read back.
 pub trait CacheValue: Sized {
     fn to_php(&self) -> PhpValue;
-    /// The cached value as this type; an error (fails closed) when PHP's value isn't one.
-    fn from_php(value: PhpValue) -> laravel::Result<Self>;
+    /// The cached value as the function's return type; [`type_error`] when PHP's value isn't one.
+    fn from_php(value: PhpValue, returns: Returns) -> laravel::Result<Self>;
 }
 
 impl CacheValue for serde_json::Value {
@@ -61,7 +76,7 @@ impl CacheValue for serde_json::Value {
         json_to_php(self)
     }
 
-    fn from_php(value: PhpValue) -> laravel::Result<Self> {
+    fn from_php(value: PhpValue, _returns: Returns) -> laravel::Result<Self> {
         php_to_json(value)
     }
 }
@@ -71,10 +86,10 @@ impl CacheValue for String {
         PhpValue::Str(self.as_bytes().to_vec())
     }
 
-    fn from_php(value: PhpValue) -> laravel::Result<Self> {
+    fn from_php(value: PhpValue, returns: Returns) -> laravel::Result<Self> {
         match value {
             PhpValue::Str(s) => String::from_utf8(s).map_err(|_| fail("a cached string that isn't UTF-8")),
-            other => Err(type_error("string", &other)),
+            other => Err(type_error(&other, returns)),
         }
     }
 }
@@ -84,10 +99,10 @@ impl CacheValue for i64 {
         PhpValue::Int(*self)
     }
 
-    fn from_php(value: PhpValue) -> laravel::Result<Self> {
+    fn from_php(value: PhpValue, returns: Returns) -> laravel::Result<Self> {
         match value {
             PhpValue::Int(i) => Ok(i),
-            other => Err(type_error("int", &other)),
+            other => Err(type_error(&other, returns)),
         }
     }
 }
@@ -97,10 +112,12 @@ impl CacheValue for f64 {
         PhpValue::Float(*self)
     }
 
-    fn from_php(value: PhpValue) -> laravel::Result<Self> {
+    fn from_php(value: PhpValue, returns: Returns) -> laravel::Result<Self> {
         match value {
             PhpValue::Float(f) => Ok(f),
-            other => Err(type_error("float", &other)),
+            // PHP widens an integer to a `float` return type, strict or not.
+            PhpValue::Int(i) => Ok(i as f64),
+            other => Err(type_error(&other, returns)),
         }
     }
 }
@@ -110,10 +127,10 @@ impl CacheValue for bool {
         PhpValue::Bool(*self)
     }
 
-    fn from_php(value: PhpValue) -> laravel::Result<Self> {
+    fn from_php(value: PhpValue, returns: Returns) -> laravel::Result<Self> {
         match value {
             PhpValue::Bool(b) => Ok(b),
-            other => Err(type_error("bool", &other)),
+            other => Err(type_error(&other, returns)),
         }
     }
 }
@@ -126,30 +143,45 @@ impl<T: CacheValue> CacheValue for Option<T> {
         }
     }
 
-    fn from_php(value: PhpValue) -> laravel::Result<Self> {
+    fn from_php(value: PhpValue, returns: Returns) -> laravel::Result<Self> {
         match value {
             PhpValue::Null => Ok(None),
-            other => T::from_php(other).map(Some),
+            other => T::from_php(other, returns).map(Some),
         }
     }
 }
 
+/// What PHP's cache does and this code doesn't: a 501 that says `what`.
 fn fail(what: &str) -> laravel::Error {
-    laravel::Error::msg(format!("cognate: the shared cache store fails closed: {what}"))
+    crate::php::not_translated(format!("the PHP app's cache isn't followed here: {what}"))
 }
 
-fn type_error(want: &str, got: &PhpValue) -> laravel::Error {
+/// A cached value of another type than the function returns. PHP throws its
+/// `TypeError` for `null`, for an array where a scalar is declared, for anything where an array
+/// is, and for every other pair in a file that declares `strict_types=1`. In any other file PHP
+/// converts one scalar to another or throws, by rules this code doesn't follow: a 501.
+fn type_error(got: &PhpValue, returns: Returns) -> laravel::Error {
+    let converts = !returns.array() && !matches!(got, PhpValue::Null | PhpValue::Array(_));
     let got = match got {
         PhpValue::Null => "null",
-        PhpValue::Bool(_) => "bool",
+        PhpValue::Bool(true) => "true",
+        PhpValue::Bool(false) => "false",
         PhpValue::Int(_) => "int",
         PhpValue::Float(_) => "float",
         PhpValue::Str(_) => "string",
         PhpValue::Array(_) => "array",
     };
-    laravel::Error::msg(format!(
-        "TypeError: the cached value must be of type {want}, {got} returned"
-    ))
+    let Returns { function, ty, strict } = returns;
+    if converts && !strict {
+        return fail(&format!(
+            "a cached {got} that {function}() returns as {ty} without strict_types"
+        ));
+    }
+    crate::errors::Exception::app(
+        &["TypeError", "Error", "Throwable"],
+        format!("{function}(): Return value must be of type {ty}, {got} returned"),
+        Vec::new(),
+    )
 }
 
 /// A JSON value as the PHP array or scalar it stands for: an object's keys as PHP keeps them
@@ -181,7 +213,7 @@ pub fn json_to_php(value: &serde_json::Value) -> PhpValue {
 
 /// A PHP value as JSON, the way translated code holds it: an array whose keys are `0..n` in order
 /// is a list, any other an object (integer keys as their decimal text). A float JSON can't hold
-/// (`INF`, `NAN`) or text that isn't UTF-8 fails closed.
+/// (`INF`, `NAN`) or text that isn't UTF-8 answers 501.
 pub fn php_to_json(value: PhpValue) -> laravel::Result<serde_json::Value> {
     Ok(match value {
         PhpValue::Null => serde_json::Value::Null,
@@ -223,19 +255,19 @@ pub fn php_to_json(value: PhpValue) -> laravel::Result<serde_json::Value> {
 
 /// `Cache::rememberForever($key, fn)` / `remember($key, $ttl, fn)` (`Repository::rememberForever`,
 /// :647-661; `rememberWithWarmth`, :606-622): the cached value when the store has one that isn't
-/// `null`, else `compute`'s, stored. `array`: PHP's return type is `array`, so a cached value of
-/// another type is PHP's `TypeError` (fails closed).
-pub async fn remember<T, F>(key: &str, ttl: Ttl, array: bool, compute: F) -> laravel::Result<T>
+/// `null`, else `compute`'s, stored. `returns` decides what PHP does with a cached value of another type
+/// ([`type_error`]).
+pub async fn remember<T, F>(key: &str, ttl: Ttl, returns: Returns, compute: F) -> laravel::Result<T>
 where
     T: CacheValue,
     F: AsyncFnOnce() -> laravel::Result<T>,
 {
     let store = store()?;
     if let Some(value) = get(&store, key).await? {
-        if array && !matches!(value, PhpValue::Array(_)) {
-            return Err(type_error("array", &value));
+        if returns.array() && !matches!(value, PhpValue::Array(_)) {
+            return Err(type_error(&value, returns));
         }
-        return T::from_php(value);
+        return T::from_php(value, returns);
     }
     let value = compute().await?;
     put(&store, key, &value.to_php(), ttl).await?;
@@ -469,7 +501,7 @@ fn php_env(name: &str) -> Option<EnvValue> {
 }
 
 /// A config text setting: `env($name, $default)` (or the literal, `name` `None`): `None` for PHP's
-/// `null`; a boolean fails closed (PHP would use `"1"` / `""` as a name).
+/// `null`; a boolean answers 501 (PHP would use `"1"` / `""` as a name).
 fn setting(name: Option<&str>, default: Option<&str>) -> laravel::Result<Option<String>> {
     let value = match name.and_then(php_env) {
         Some(v) => v,
@@ -497,7 +529,7 @@ fn setting_text(name: &str, default: &str) -> String {
 
 /// `Str::slug($title, $separator)` (Laravel 13.45 `src/Illuminate/Support/Str.php:1665-1688`)
 /// for printable ASCII text, which `Str::ascii()` keeps as it is (voku/portable-ascii's fast
-/// path); other text fails closed (its transliteration isn't followed).
+/// path); other text answers 501 (its transliteration isn't followed).
 fn slug(title: &str, separator: char) -> laravel::Result<String> {
     if !title.bytes().all(|b| (0x20..0x7f).contains(&b)) {
         return Err(fail(
@@ -569,5 +601,82 @@ mod tests {
             "a:2:{i:5;s:1:\"a\";s:1:\"x\";a:3:{i:0;i:1;i:1;d:2.5;i:2;N;}}"
         );
         assert_eq!(php_to_json(php).unwrap(), v);
+    }
+
+    /// What PHP's cache does and this one can't is Cognate's 501.
+    #[test]
+    fn what_the_store_cant_hold_is_a_guard() {
+        use crate::errors::guard_tests::assert_guard;
+        assert_guard("a title past ASCII", &slug("Grüße", '-').unwrap_err());
+        assert_guard("INF", &php_to_json(PhpValue::Float(f64::INFINITY)).unwrap_err());
+        assert_guard("bytes", &php_to_json(PhpValue::Str(vec![0xff])).unwrap_err());
+    }
+
+    /// A cached value of another type than the function returns: PHP's `TypeError` where PHP
+    /// throws it whatever the file declares (an array for a scalar), and no error where PHP
+    /// widens (an integer for a `float`).
+    #[test]
+    fn a_cached_value_of_another_type() {
+        for error in [
+            String::from_php(PhpValue::Array(Vec::new()), returns("int", false)).unwrap_err(),
+            i64::from_php(PhpValue::Array(Vec::new()), returns("int", false)).unwrap_err(),
+            f64::from_php(PhpValue::Array(Vec::new()), returns("int", false)).unwrap_err(),
+            bool::from_php(PhpValue::Array(Vec::new()), returns("int", false)).unwrap_err(),
+            Option::<String>::from_php(PhpValue::Array(Vec::new()), returns("int", false)).unwrap_err(),
+        ] {
+            let thrown = crate::errors::Exception::caught(&error, &[]);
+            assert_eq!(thrown.classes, ["TypeError", "Error", "Throwable"], "{thrown:?}");
+            assert_eq!(error.status().as_u16(), 500);
+        }
+        for strict in [false, true] {
+            let float = returns("float", strict);
+            assert_eq!(f64::from_php(PhpValue::Int(3), float).unwrap(), 3.0);
+            assert_eq!(Option::<f64>::from_php(PhpValue::Int(3), float).unwrap(), Some(3.0));
+        }
+    }
+
+    fn returns(ty: &'static str, strict: bool) -> Returns {
+        Returns {
+            function: "App\\Models\\Ferry::fareCount",
+            ty,
+            strict,
+        }
+    }
+
+    /// A cached scalar of another type: PHP's `TypeError` in a file with `strict_types`, with the
+    /// message PHP 8.4 gives; in any other, PHP converts it or throws, and this code answers 501.
+    #[test]
+    fn a_cached_scalar_of_another_type_by_strict_types() {
+        type Read = fn(PhpValue, Returns) -> Option<laravel::Error>;
+        let text = || PhpValue::Str(b"5".to_vec());
+        let pairs: [(&'static str, Read, PhpValue, &str); 6] = [
+            ("int", |v, r| i64::from_php(v, r).err(), text(), "string"),
+            ("float", |v, r| f64::from_php(v, r).err(), text(), "string"),
+            ("bool", |v, r| bool::from_php(v, r).err(), text(), "string"),
+            ("string", |v, r| String::from_php(v, r).err(), PhpValue::Int(5), "int"),
+            ("int", |v, r| i64::from_php(v, r).err(), PhpValue::Float(5.0), "float"),
+            ("?int", |v, r| Option::<i64>::from_php(v, r).err(), PhpValue::Bool(true), "true"),
+        ];
+        for (ty, read, value, got) in pairs {
+            let weak = read(value.clone(), returns(ty, false)).expect(ty);
+            crate::errors::guard_tests::assert_guard(ty, &weak);
+            let strict = read(value, returns(ty, true)).expect(ty);
+            let thrown = crate::errors::Exception::caught(&strict, &[]);
+            assert_eq!(thrown.classes, ["TypeError", "Error", "Throwable"], "{got} as {ty}");
+            assert_eq!(
+                thrown.message,
+                format!("App\\Models\\Ferry::fareCount(): Return value must be of type {ty}, {got} returned")
+            );
+        }
+        for strict in [false, true] {
+            for (error, message) in [
+                (type_error(&text(), returns("?array", strict)), "?array, string returned"),
+                (String::from_php(PhpValue::Null, returns("string", strict)).unwrap_err(), "string, null returned"),
+            ] {
+                let thrown = crate::errors::Exception::caught(&error, &[]);
+                assert!(thrown.is("TypeError"), "{message}: {thrown:?}");
+                assert!(thrown.message.ends_with(message), "{thrown:?}");
+            }
+        }
     }
 }

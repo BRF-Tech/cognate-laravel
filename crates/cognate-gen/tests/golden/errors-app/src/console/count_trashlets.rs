@@ -19,5 +19,5 @@ use crate::models::*;
 #[allow(unused_variables)]
 pub async fn count_trashlets(
 ) -> laravel::Result<u8> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Console\\Commands\\CountTrashlets::handle() isn't translated (see cognate/report.json)"))
 }

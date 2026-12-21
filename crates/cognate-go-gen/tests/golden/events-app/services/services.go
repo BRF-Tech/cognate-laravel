@@ -21,7 +21,7 @@ func NewLedger(rt *phprt.Rt) *Ledger {
 
 // Charge is PHP's `App\Services\Ledger->charge()` (app/Services/Ledger.php:12).
 func (this *Ledger) Charge(rt *phprt.Rt, account phprt.Value, amount int64) phprt.Value {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Ledger::charge wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Services\\Ledger::charge"))
 }
 
 // ClassName is the PHP class.

@@ -19,7 +19,7 @@ use crate::models::*;
 /// - attribute the generator doesn't read at app/Http/Controllers/GreaveController.php:14: attribute `App\Attributes\Audited` on `show()`: the framework, a package or the app's own code may read it and change what PHP does; the generator doesn't read it, so nothing of the class is translated
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn show() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\GreaveController@show isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\GreaveController@plain` (app/Http/Controllers/GreaveController.php:19).
@@ -30,5 +30,5 @@ pub async fn show() -> laravel::Result<Response> {
 /// - attribute the generator doesn't read at app/Http/Controllers/GreaveController.php:19: attribute `App\Attributes\Audited` on `show()`: the framework, a package or the app's own code may read it and change what PHP does; the generator doesn't read it, so nothing of the class is translated
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn plain() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\GreaveController@plain isn't translated (see cognate/report.json)"))
 }

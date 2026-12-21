@@ -178,7 +178,7 @@ pub fn db_text_in(v: DbTime, tz: &TimeZone) -> String {
 /// A wall clock a column holds, read in the app's zone `tz` as PHP reads it: a wall clock a DST
 /// gap skips moves forward by the gap, one a fold repeats takes the offset the zone has at that
 /// wall clock read as UTC (PHP's pick: the later one in Europe/Berlin, the earlier one in
-/// America/New_York).
+/// America/New_York). One past the years a `Timestamp` holds answers 501 ([`out_of_range`]).
 pub fn from_db_wall_in(
     wall: laravel::time::civil::DateTime,
     tz: &TimeZone,
@@ -198,13 +198,14 @@ pub fn from_db_wall_in(
     offset
         .to_timestamp(wall)
         .map(DbTime)
-        .map_err(|_| laravel::abort(500))
+        .map_err(|_| out_of_range())
 }
 
 /// The text a time column holds, read as PHP reads it in an app whose zone is `tz`: `Y-m-d` is
 /// the start of that day, `Y-m-d H:i:s` (a fraction kept) a wall clock in `tz`, and text with
-/// `Z` or an offset (`T` or a space before the time) that point in time. Other text is a 500,
-/// as Carbon's parse error is.
+/// `Z` or an offset (`T` or a space before the time) that point in time. Carbon reads some other
+/// text too (`tomorrow`, an overflowing day) and throws at the rest; this code can't tell which,
+/// so any other text answers 501 ([`crate::php::not_translated`]).
 pub fn from_db_text_in(text: &str, tz: &TimeZone) -> laravel::Result<DbTime> {
     fn digits(s: &str, min: usize, max: usize) -> Option<(i64, &str)> {
         let n = s.bytes().take_while(u8::is_ascii_digit).count();
@@ -272,7 +273,9 @@ pub fn from_db_text_in(text: &str, tz: &TimeZone) -> laravel::Result<DbTime> {
         Some((wall, offset))
     }
     let Some((wall, offset)) = parts(text.trim()) else {
-        return Err(laravel::abort(500));
+        return Err(crate::php::not_translated(
+            "a time column's text in another form than Y-m-d, Y-m-d H:i:s or ISO 8601 isn't translated",
+        ));
     };
     match offset {
         None => from_db_wall_in(wall, tz),
@@ -280,7 +283,7 @@ pub fn from_db_text_in(text: &str, tz: &TimeZone) -> laravel::Result<DbTime> {
             .ok()
             .and_then(|o| o.to_timestamp(wall).ok())
             .map(DbTime)
-            .ok_or_else(|| laravel::abort(500)),
+            .ok_or_else(out_of_range),
     }
 }
 
@@ -412,12 +415,8 @@ fn micros(at: Timestamp) -> i64 {
 }
 
 /// A date beyond the years jiff represents (-9999..=9999): PHP's `DateTime` would go on.
-fn out_of_range() -> laravel::Error {
-    crate::errors::Exception::app(
-        &["Cognate\\NotTranslated"],
-        "a date beyond the years -9999..9999 isn't translated",
-        Vec::new(),
-    )
+pub fn out_of_range() -> laravel::Error {
+    crate::php::not_translated("a date beyond the years -9999..9999 isn't translated")
 }
 
 /// The wall time of `at` in `tz`, to the microsecond: year, month, day, hour, minute, second,
@@ -841,6 +840,27 @@ mod tests {
             }
         }
         assert_eq!(written, 8);
+    }
+
+    /// A stored text this code can't read and a date past the years it holds are Cognate's 501:
+    /// PHP reads some of them and throws at others, so the code can't say which.
+    #[test]
+    fn a_time_php_may_read_is_a_guard() {
+        use crate::errors::guard_tests::assert_guard;
+        let utc = TimeZone::UTC;
+        for text in [
+            "tomorrow",
+            "2026-02-30 00:00:00",
+            "10000-01-01 00:00:00",
+            "2026-01-02 03:04:05 Europe/Berlin",
+        ] {
+            assert_guard(text, &from_db_text_in(text, &utc).unwrap_err());
+        }
+        let late = "9999-12-31 23:00:00";
+        let new_york = TimeZone::get("America/New_York").unwrap();
+        assert_guard(late, &from_db_text_in(late, &new_york).unwrap_err());
+        let end = parse("9999-12-01T00:00:00+00:00").unwrap();
+        assert_guard("a month past the year 9999", &add_months_in(end, 2, &utc).unwrap_err());
     }
 
     /// Carbon's arithmetic against PHP 8.4.28 with nesbot/carbon 3.13.2 (a sample of 390 and 120

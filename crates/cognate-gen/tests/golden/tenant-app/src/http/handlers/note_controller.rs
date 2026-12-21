@@ -62,7 +62,7 @@ pub async fn archive(Params(id_text): Params<String>) -> laravel::Result<Respons
     let Some(note) = note.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NoteController.php:21, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\NoteController@seen` (app/Http/Controllers/NoteController.php:27).

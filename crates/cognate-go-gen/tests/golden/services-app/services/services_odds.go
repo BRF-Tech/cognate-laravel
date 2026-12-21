@@ -95,7 +95,7 @@ func (this *Ladder) Pick(rt *phprt.Rt, x float64) int64 {
 
 // Summary is PHP's `App\Services\Odds\Ladder->summary()` (app/Services/Odds/Ladder.php:70).
 func (this *Ladder) Summary(rt *phprt.Rt) string {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Odds\\Ladder::summary wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Services\\Odds\\Ladder::summary"))
 }
 
 // ClassName is the PHP class.

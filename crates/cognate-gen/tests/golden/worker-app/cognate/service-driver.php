@@ -45,6 +45,9 @@ set_error_handler(static function (int $level, string $message, string $file = '
     throw new ErrorException($message, 0, $level, $file, $line);
 });
 
+// Where the translation stops and PHP doesn't: printed as `Cognate\NotTranslated`, its name there.
+final class CognateNotTranslated extends Exception {}
+
 $GLOBALS['cognateConfig'] = null;
 $cognateLaravel = class_exists(Illuminate\Container\Container::class)
     && class_exists(Illuminate\Config\Repository::class)
@@ -54,7 +57,7 @@ if (! function_exists('config')) {
     {
         $tree = $GLOBALS['cognateConfig'];
         if ($tree === null) {
-            throw new RuntimeException('cognate: config() was read before php_rt::set_config installed the configuration');
+            throw new CognateNotTranslated('config() was read before php_rt::set_config installed the configuration');
         }
         $current = $tree;
         foreach (explode('.', (string) $key) as $part) {
@@ -199,7 +202,7 @@ foreach (($input['cases'] ?? []) as $case) {
                 }
                 $values[] = cognate_normalize($result);
             } catch (Throwable $t) {
-                $class = get_class($t);
+                $class = $t instanceof CognateNotTranslated ? 'Cognate\\NotTranslated' : get_class($t);
                 $values[] = [
                     '$throw' => $class,
                     'message' => in_array($class, ['TypeError', 'ValueError', 'ArgumentCountError'], true) ? '' : $t->getMessage(),

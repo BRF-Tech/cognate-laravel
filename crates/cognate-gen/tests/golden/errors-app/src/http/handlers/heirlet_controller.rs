@@ -141,7 +141,7 @@ pub async fn fresh_note() -> laravel::Result<Response> {
     let cognate_was_heirlet_updated_at = heirlet.updated_at.clone();
     #[allow(unused_mut, unused_variables, unused_assignments)]
     let mut cognate_set_heirlet_updated_at = false;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeirletController.php:51, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@freshPin` (app/Http/Controllers/HeirletController.php:56).
@@ -191,7 +191,7 @@ pub async fn fresh_pin() -> laravel::Result<Response> {
     let cognate_was_heirlet_updated_at = heirlet.updated_at.clone();
     #[allow(unused_mut, unused_variables, unused_assignments)]
     let mut cognate_set_heirlet_updated_at = false;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeirletController.php:60, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@keepAt` (app/Http/Controllers/HeirletController.php:39).
@@ -206,7 +206,7 @@ pub async fn fresh_pin() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn keep_at() -> laravel::Result<Response> {
     let row = serde_json::json!({ "hat": ("2026-01-02 03:04:05".to_owned()) });
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeirletController.php:42, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@keepList` (app/Http/Controllers/HeirletController.php:31).
@@ -232,7 +232,7 @@ pub async fn keep_list() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn keep_note() -> laravel::Result<Response> {
     let row = serde_json::json!({ "hnote": ("a note".to_owned()) });
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeirletController.php:18, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@keepPin` (app/Http/Controllers/HeirletController.php:23).
@@ -247,7 +247,7 @@ pub async fn keep_note() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn keep_pin() -> laravel::Result<Response> {
     let row = serde_json::json!({ "hpin": ("a pin".to_owned()) });
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeirletController.php:26, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@queryAt` (app/Http/Controllers/HeirletController.php:143).
@@ -261,7 +261,7 @@ pub async fn keep_pin() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn query_at(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\HeirletController::queryAt(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeirletController.php:145, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@queryNote` (app/Http/Controllers/HeirletController.php:136).
@@ -275,7 +275,7 @@ pub async fn query_at(Params(id_text): Params<String>) -> laravel::Result<Respon
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn query_note(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\HeirletController::queryNote(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeirletController.php:138, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@saveNote` (app/Http/Controllers/HeirletController.php:95).
@@ -291,7 +291,7 @@ pub async fn save_note(Params(heirlet_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeirletController.php:97, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@saveNoteSame` (app/Http/Controllers/HeirletController.php:128).
@@ -307,7 +307,7 @@ pub async fn save_note_same(Params(heirlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeirletController.php:130, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@savePin` (app/Http/Controllers/HeirletController.php:103).

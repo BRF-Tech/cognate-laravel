@@ -43,12 +43,12 @@ pub async fn dispatch_route_methods_anchors_anchor(method: laravel::http::Method
     if chosen == Some("GET|HEAD route-methods/anchors/{anchor}")
         && C1_ANCHOR.is_match(segment(&segments, "anchor")) {
         // cognate: not translated here: a check of the parameter's value can't decide what PHP matches: the `where('anchor', '^\d+$|^new$')` constraint: the anchor `$` left once Symfony strips the outer ones, which PHP's compiled route regex reads against the whole path, not the value
-        return Err(laravel::abort(501));
+        return Err(crate::php::not_translated("the route isn't translated here: a check of the parameter's value can't decide what PHP matches: the `where('anchor', '^\\d+$|^new$')` constraint: the anchor `$` left once Symfony strips the outer ones, which PHP's compiled route regex reads against the whole path, not the value"));
     }
     // GET|HEAD route-methods/anchors/{word}
     if chosen == Some("GET|HEAD route-methods/anchors/{word}") {
         // cognate: not translated here: PHP tries `GET|HEAD route-methods/anchors/{anchor}` before `GET|HEAD route-methods/anchors/{word}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: one has an optional parameter, a wildcard, a constraint Rust can't read, or text after a parameter in a segment
-        return Err(laravel::abort(501));
+        return Err(crate::php::not_translated("the route isn't translated here: PHP tries `GET|HEAD route-methods/anchors/{anchor}` before `GET|HEAD route-methods/anchors/{word}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: one has an optional parameter, a wildcard, a constraint Rust can't read, or text after a parameter in a segment"));
     }
     // No candidate takes the method: PHP's 405 when one matches the path.
     let mut allow = [false; 7];

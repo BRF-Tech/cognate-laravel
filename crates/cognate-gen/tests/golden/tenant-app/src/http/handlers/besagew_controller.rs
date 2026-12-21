@@ -20,5 +20,5 @@ use crate::models::*;
 /// - Besagew::findOrFail() at app/Http/Controllers/BesagewController.php:12: `App\Models\Besagew`: PHP keeps the model: its column `besagews.id` is left out (cast set not provable: trait `App\Models\Concerns\Sheathed`), and the generated code reads a model's `id`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn show() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BesagewController@show isn't translated (see cognate/report.json)"))
 }

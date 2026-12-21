@@ -338,10 +338,9 @@ const END_TENANT: &str = r#"
 /// can't: the request fails closed there (501).
 pub fn end_tenant(location: &str) -> laravel::Result<()> {
     if cognate::current_context("tenant").is_some() {
-        return Err(laravel::abort_with(
-            501,
-            format!("tenancy()->end() inside a tenant isn't translated ({location})"),
-        ));
+        return Err(crate::php::not_translated(format!(
+            "tenancy()->end() inside a tenant isn't translated ({location})"
+        )));
     }
     Ok(())
 }

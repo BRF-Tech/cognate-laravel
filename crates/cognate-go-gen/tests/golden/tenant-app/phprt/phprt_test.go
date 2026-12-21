@@ -33,6 +33,36 @@ func TestCatchTurnsAThrowableIntoAnError(t *testing.T) {
 	}
 }
 
+// Where PHP goes on and a translated service can't, it stops with the generated code's 501, which
+// no catch of the app takes. What PHP throws stays PHP's.
+func TestWhatIsntTranslatedIsAGuard(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		fn   func() any
+	}{
+		{"+ past PHP_INT_MAX", func() any { return IntAdd(math.MaxInt64, 1) }},
+		{"- past PHP_INT_MIN", func() any { return IntSub(math.MinInt64, 1) }},
+		{"* past PHP_INT_MAX", func() any { return IntMul(math.MaxInt64, 2) }},
+		{"hash('md5', ..)", func() any { return Hash("md5", "x", false) }},
+		{"hash_hmac('md5', ..)", func() any { return HashHmac("md5", "x", "k", false) }},
+		{"a method", func() any {
+			NotTranslated(`App\Support\Any::run`)
+			return nil
+		}},
+	} {
+		_, err := Catch(c.fn)
+		var e *php.Exception
+		if !errors.As(err, &e) || !e.InstanceOf(php.NotTranslatedClass) || e.InstanceOf("Throwable") {
+			t.Errorf("%s: %v, want the 501", c.name, err)
+		}
+	}
+	_, err := Catch(func() int64 { return Intdiv(1, 0) })
+	var e *php.Exception
+	if !errors.As(err, &e) || !e.InstanceOf("DivisionByZeroError") || !e.InstanceOf("Throwable") {
+		t.Errorf("intdiv(1, 0): %v, want PHP's DivisionByZeroError", err)
+	}
+}
+
 func TestCatchLetsAnyOtherPanicGoOn(t *testing.T) {
 	defer func() {
 		if recovered := recover(); recovered != "not PHP's" {

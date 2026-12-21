@@ -24,7 +24,7 @@ pub async fn format_read(Params(formatset_key): Params<i64>) -> laravel::Result<
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Formatset", crate::php::model_ids(&formatset_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/StampsetController.php:38, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\StampsetController@logicRead` (app/Http/Controllers/StampsetController.php:51).
@@ -36,7 +36,7 @@ pub async fn format_read(Params(formatset_key): Params<i64>) -> laravel::Result<
 /// - property read on a non-model at app/Http/Controllers/StampsetController.php:53: `->lstamp`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn logic_read() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\StampsetController@logicRead isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\StampsetController@mergeRead` (app/Http/Controllers/StampsetController.php:46).
@@ -48,7 +48,7 @@ pub async fn logic_read() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/StampsetController.php:48: `->mstamp`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn merge_read() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\StampsetController@mergeRead isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\StampsetController@aWrite` (app/Http/Controllers/StampsetController.php:22).
@@ -59,7 +59,7 @@ pub async fn merge_read() -> laravel::Result<Response> {
 /// - Stampset::create() at app/Http/Controllers/StampsetController.php:24: `App\Models\Stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\Models\Concerns\SetsBstamp`), and a generated model needs one
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn a_write() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\StampsetController@aWrite isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\StampsetController@bWrite` (app/Http/Controllers/StampsetController.php:29).
@@ -70,7 +70,7 @@ pub async fn a_write() -> laravel::Result<Response> {
 /// - Stampset::create() at app/Http/Controllers/StampsetController.php:31: `App\Models\Stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\Models\Concerns\SetsBstamp`), and a generated model needs one
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn b_write() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\StampsetController@bWrite isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\StampsetController@aRead` (app/Http/Controllers/StampsetController.php:17).
@@ -82,7 +82,7 @@ pub async fn b_write() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/StampsetController.php:19: `->astamp`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn a_read() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\StampsetController@aRead isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\StampsetController@traitRead` (app/Http/Controllers/StampsetController.php:41).
@@ -94,5 +94,5 @@ pub async fn a_read() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/StampsetController.php:43: `->tstamp`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn trait_read() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\StampsetController@traitRead isn't translated (see cognate/report.json)"))
 }

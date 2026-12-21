@@ -237,8 +237,9 @@ One `#[model]` struct per PHP model:
   `Y-m-d H:i:s` text naming a real second the app's zone has, a wall time a DST fold repeats
   included, and only on the column types php/tests/fixtures/time-writes.json proves PHP's bytes
   for: SQLite `datetime` and PostgreSQL `timestamp(0) without time zone` (Laravel 13 and 12 on
-  PHP 8.4 and 8.3 store the same text). Any other text answers 501 at run time, a wall time in a
-  DST gap included. Another column type is a 501 at generation time naming the type, and so is
+  PHP 8.4 and 8.3 store the same text). Any other text answers 501 at run time (a
+  [run-time guard](#run-time-guards)), a wall time in a DST gap included. Another column type is a
+  501 at generation time naming the type, and so is
   any write to a `date` column.
 - **Cast status**: a time column whose status the generator can't establish is a 501 at
   generation time naming why. That covers a cast other than `datetime`/`immutable_datetime`
@@ -1151,6 +1152,66 @@ $request->is('api/*') || $request->expectsJson()` in Laravel 13's skeleton) is t
 same rules into a tree the target prints as `should_render_json`, which decides between Laravel's HTML error page (below) and
 [the JSON PHP's handler sends](#json-error-bodies).
 
+### Run-time guards
+
+Some values decide at run time whether the generated code can do what PHP does. Where it can't, it
+stops the request through one helper, `crate::php::not_translated(message)`
+([Go](go.md#run-time-guards): `php.NotTranslatedHere`). The error is a `501` of Cognate's own class,
+`Cognate\NotTranslated`, which extends none PHP has:
+
+- no `catch` of the app takes it, `catch (\Throwable $e)` included, and a view doesn't wrap it in a
+  `ViewException`;
+- the app's `withExceptions` render callbacks don't see it, since PHP has no such error there;
+- the response says `Not Implemented` (the app's JSON or page for an error, or Laravel Rust's own);
+- the error log names the reason (`message`) and the place in the generated code. With `APP_DEBUG`
+  on, Laravel Rust's own page shows the message too, as it does for any error.
+
+What PHP itself throws isn't a guard and keeps PHP's class, so a `catch` takes it as in PHP: the
+app's own `abort(501)` is Symfony's `HttpException`, `intdiv(1, 0)` a `DivisionByZeroError`,
+`setLocale()` with a slash and a cache store config/cache.php doesn't define an
+`InvalidArgumentException`.
+
+The guards, each with its reason:
+
+- **A stub**: a handler, middleware, job, command or service method whose body isn't translated,
+  and the rest of a body past its [guard prefix](#handler-bodies). The message names the PHP method
+  or the `file:line` where the translation stops; the report's unit lists why. Also a route a
+  dispatcher can't decide, a request without an optional route parameter the handler needs, and a
+  view a computed name picks that didn't convert.
+- **An integer overflow in `+`, `-` or `*`** of a translated service: PHP goes on with a float,
+  which the typed integer can't hold.
+- **`hash()` and `hash_hmac()` with another algorithm than `sha256`** in a translated service:
+  only `sha256` is written.
+- **`in_array()` without `strict` between values of different types**, and **`unique()` of arrays,
+  booleans or `null`**: PHP's loose comparison of those isn't translated.
+- **An array given to `where()` or `find()`** on a text or integer column: PHP binds its first
+  value, or turns the query into `whereIn()`.
+- **Text written to a date or time column** that the forms above [Models](#models) and
+  [Handler bodies](#handler-bodies) name don't cover: text only `strtotime()` reads, an overflowing
+  day, or a driver that would keep the text as given.
+- **A time column's text in another form than `Y-m-d`, `Y-m-d H:i:s` or ISO 8601**: Carbon reads
+  some of it (`tomorrow`) and throws at the rest, and the generated code can't tell which.
+- **A date beyond the years -9999..9999**: jiff's range ends there, PHP goes on.
+- **A value over 72 bytes for a `hashed` column**: PHP's bcrypt hashes its first 72 bytes, the
+  Rust hasher refuses the value.
+- **A request's input in a shape that isn't read here**, where PHP's reading depends on its
+  version, on the app's Laravel major, or differs from laravel-rust's. The message names the
+  method, the path and the shape.
+- **The app's CSRF configuration wasn't read** (`cognate/review.json` names what), so the check
+  can't follow PHP's.
+- **The PHP app's cache** ([the shared store](#the-php-apps-cache-store-shared-v012)): a store the
+  generated app doesn't share, an entry its codec can't read, or a cached scalar of another type
+  than the function returns in a file without `strict_types`, which PHP converts or refuses.
+- **A job PHP pushes to a queue before the transaction commits**
+  ([why](#transactions-jobs-and-model-events)).
+- **`tenancy()->end()` inside a tenant**, and a text key in an array whose docblock gives integers.
+- **A `catch` that can't tell whether PHP would take the error**: a database error the runtime
+  doesn't model, under a `catch` that names `QueryException`, `PDOException` or `RuntimeException`.
+
+Tests: each generated file that raises a guard asserts it with `src/errors.rs`'s
+`guard_tests::assert_guard`, and `what_isnt_translated_answers_through_one_helper` (both targets)
+reads every golden app's source for a guard raised another way.
+
 ### JSON error bodies
 
 PHP answers an error on a request that wants JSON (`shouldReturnJson`, above) with
@@ -1257,8 +1318,10 @@ gets `page`, which `respond` calls after the app's render callbacks:
 
 ```rust
 pub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {
-    let e = Exception::of(error);
-    // if let Some(response) = render(&e, request) { return response; }  (with render callbacks)
+    let mut e = Exception::of(error);
+    let stopped = e.is(NOT_TRANSLATED[0]); // a run-time guard
+    if stopped { e.message = "Not Implemented".to_owned(); }
+    // if !stopped && let Some(response) = render(&e, request) { return response; }  (with render callbacks)
     page(&e, response, request)
 }
 ```
@@ -1488,8 +1551,8 @@ that request's future, so two requests never see each other's time).
   holds (`now()`, `Carbon::now()`, `->copy()`, or a chain of them); on a variable it is a gap
   ("Carbon method that changes a date another variable holds"). A count that isn't an integer
   (Carbon adds fractions by its own rules), a date given as text, named arguments: gaps.
-- A date beyond the years -9999..9999 (jiff's range; PHP goes on) fails with
-  `Cognate\NotTranslated` at run time.
+- A date beyond the years -9999..9999 (jiff's range; PHP goes on) answers 501 at run time (a
+  [run-time guard](#run-time-guards)).
 
 ## Diff coverage: what the differential test judged
 
@@ -2489,10 +2552,10 @@ and `after_commit`, with `env()` read by PHP's rules):
 
 | PHP | Generated |
 |---|---|
-| after commit: `ShouldQueueAfterCommit` (unless `$afterCommit` is `false`), the job's `afterCommit`, else the connection's `after_commit` | held until the transaction commits, dropped when it rolls back, run now outside one (`laravel::db::after_commit`) |
+| after commit: `ShouldQueueAfterCommit` (unless `$afterCommit` is `false`), the job's `afterCommit`, else the connection's `after_commit` | held until the transaction commits, dropped when it rolls back, run now outside one (`laravel::db::after_commit`). What a `sync` one throws leaves `DB::transaction()` as it was thrown (`crate::errors::Exception::committed`), not as the `AfterCommitError` laravel-rust wraps it in |
 | the `sync` driver | run in place, in the caller's transaction (`laravel::queue::dispatch_sync`: the job's context keeps the caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`), so a rollback undoes what it wrote |
 | any other driver, outside a transaction | pushed now to laravel-rust's connection of the same name (`laravel::queue::dispatch(..).on_connection(..)`) |
-| any other driver, inside a transaction | PHP pushes it before the commit. laravel-rust holds every dispatch until the commit (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, the one way out of the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`): (a). The generated code answers 500 on this path only |
+| any other driver, inside a transaction | PHP pushes it before the commit. laravel-rust holds every dispatch until the commit (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, the one way out of the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`): (a). The generated code answers 501 on this path only (a [run-time guard](#run-time-guards)) |
 
 A dispatch that isn't after commit for every connection and doesn't name `sync`, and can run
 inside a transaction, makes its unit `partial` with that (a) gap (`job pushed to a queue inside a
@@ -2509,7 +2572,8 @@ CI), on a pool of connections to a file of the test's own, without the test tran
 `refresh_database` wraps around a test: a job's query that didn't join the caller's transaction
 would take another connection and keep its row. A `sync` job's row is there before the commit
 and gone after a rollback; an after-commit job's row appears only after the commit, never after
-a rollback, at once outside a transaction; a job PHP would push before the commit fails inside a
+a rollback, at once outside a transaction, and what it throws is what the transaction ends with; a
+job PHP would push before the commit fails inside a
 transaction and is pushed outside one.
 
 **Events** (v0.8). `E::dispatch(..)`, `event(new E(..))` and `Event::dispatch(new E(..))` of one of
@@ -2841,7 +2905,7 @@ at run time are looked up at run time; a computed key that names a group gives i
 
 Each class becomes its laravel-rust 0.1.5 counterpart, with its method bodies translated by the
 handler rules. A body that isn't translated in full fails closed: a job's `handle` and a
-command return an error, a policy ability denies.
+command return an error (a [run-time guard](#run-time-guards)), a policy ability denies.
 
 - **Jobs** (`app/Jobs`, classes implementing `ShouldQueue`): a `#[derive(Queueable)]` struct with
   the constructor's parameters as fields (`int`, `string`, `bool`, `float`, `array`, models), and
@@ -3112,8 +3176,9 @@ PHP 8.4 / Laravel 13.45:
   `fromDateTime()`'s `Y-m-d H:i:s` text (Laravel 13.45 `HasAttributes.php:1096`, `:1625`). On
   PostgreSQL a `date` column keeps that text's day, the `Date` the generated model writes, so the
   write is translated with a run-time check of the default connection's driver
-  (`crate::php::date_cast_from_text`): any other driver fails closed with `Cognate\NotTranslated`
-  (a run-time gap in the report) instead of storing a value PHP wouldn't. Empty text and `0` are
+  (`crate::php::date_cast_from_text`): any other driver answers 501 (a
+  [run-time guard](#run-time-guards), a run-time gap in the report) instead of storing a value PHP
+  wouldn't. Empty text and `0` are
   PHP's database error; a form `date_from_text` doesn't read answers 501. A model with its own
   `$connection` keeps the gap.
 
@@ -3171,14 +3236,17 @@ and `php_serialize.rs`, generated only when a translated body uses it):
 | --- | --- |
 | `database` | The PHP app's table (`DB_CACHE_CONNECTION`, `DB_CACHE_TABLE` as config/cache.php reads them), through laravel-rust's query builder (a query joins an open transaction). One row by `prefix.key`; `value` is PHP's `serialize()` text, base64 when it holds a NUL byte on PostgreSQL and SQLite (`DatabaseStore::serialize()`/`unserialize()`, Laravel 13.45 `src/Illuminate/Cache/DatabaseStore.php:603-635`); `expiration` is integer seconds, `now + ttl` (:189-204), `forever()` 315360000 s (:329-332). A read ignores a row whose `expiration` isn't after now and deletes it with its `flexible()` marker (:127-167, :464-478); `forget()` deletes the key and its marker (:447-455). |
 | `array` | In memory for as long as PHP's application lives: one request (a global middleware scopes it, as the built-in server and `artisan serve` boot a fresh application per request), or the process for a command (`ArrayStore`, :85-102, :112-120, :163-166, :204-213, :272-275, milliseconds as PHP computes them). |
-| anything else | Fails closed: the call is an error (a `500`, a command's non-zero exit), never a miss. A store laravel-rust 0.1.5 doesn't define itself (`file`, `memcached`, `dynamodb`, ...) already stops the app at boot ("default cache store `file` isn't defined", `laravel-rust-core` 0.1.5 `src/config/cache.rs:24-25`). |
+| anything else | Fails closed: the call is a [run-time guard](#run-time-guards) (a `501`, a command's non-zero exit), never a miss. A store config/cache.php doesn't define is PHP's `InvalidArgumentException`. A store laravel-rust 0.1.5 doesn't define itself (`file`, `memcached`, `dynamodb`, ...) already stops the app at boot ("default cache store `file` isn't defined", `laravel-rust-core` 0.1.5 `src/config/cache.rs:24-25`). |
 
 Laravel's `Repository` semantics are kept: a cached `null` is a miss (`rememberForever` computes
 again), `remember()` with a time to live of zero or less forgets the key (`Repository::put`,
-:368-397), and a cached value of another type than the function returns is PHP's `TypeError`
-(fails closed). An entry the codec can't read (an object, a reference, a malformed value) fails
-closed too. The clock is the generated clock (`crate::clock`), so a replayed request expires
-entries at the recorded time.
+:368-397). A cached value of another type than the function returns is PHP's `TypeError` where PHP
+throws one: an array for a scalar, anything but an array for an `array`, and, in a file that declares
+`strict_types=1`, a scalar for another scalar. In any other file PHP converts some of those scalars
+and refuses the rest by rules the generated code doesn't follow, so the read answers 501 (a
+[run-time guard](#run-time-guards)). An integer for a `float` is widened in both, as PHP does. An
+entry the codec can't read (an object, a reference, a malformed value) answers 501 too. The clock is
+the generated clock (`crate::clock`), so a replayed request expires entries at the recorded time.
 
 The codec (`php_serialize.rs`) is checked against PHP's own `serialize()` on 58 values
 (`tests/php_serialize.rs`, `tests/fixtures/php-serialize-cases.json`, made by
@@ -3375,8 +3443,8 @@ left is `generated`.
 The runtime's rules are PHP 8.4's, and each one is checked against PHP (`tests/php_rt.rs` runs
 thousands of generated values through both):
 
-- Integers are `i64`. A typed `+ - *` that overflows fails with `ArithmeticError` (PHP would go on
-  with a float; the typed slot can't hold one, so the translation fails closed). Untyped values
+- Integers are `i64`. A typed `+ - *` that overflows is a [run-time guard](#run-time-guards) (PHP
+  goes on with a float; the typed slot can't hold one). Untyped values
   overflow into a float as PHP does. `/` of two integers is an integer when exact, a float
   otherwise; `intdiv` and `%` by zero throw `DivisionByZeroError`; `%` has the dividend's sign;
   `<<` and `>>` by a negative count throw `ArithmeticError`, by 64 or more give 0 (or -1), and
@@ -3413,8 +3481,8 @@ thousands of generated values through both):
   source in tests.
 - Reading a missing array key throws `ErrorException`, as PHP's warning does under Laravel; `??`,
   `isset` and `empty` don't.
-- `config()` reads what the application installed with `php_rt::set_config`; before that it
-  throws, so a key never reads as empty because nobody installed it. The clock is
+- `config()` reads what the application installed with `php_rt::set_config`; before that it is a
+  [run-time guard](#run-time-guards), so a key never reads as empty because nobody installed it. The clock is
   `php_rt::set_now` (tests) or the system clock.
 
 ### Container singletons the service providers fill
@@ -3595,7 +3663,7 @@ differential test covers behaviour, on the same requests.
   `flexible()`/`tags()`/`lock()`, a `DateInterval` or date time to live, `Cache::store('name')`
   and the `redis` and `file` stores are not translated yet. The codec follows Laravel 13's
   `DatabaseStore` (the same lines in 13.15.0, 13.30.1 and 13.45.0). `APP_NAME` (the prefix's slug)
-  must be printable ASCII: other text fails closed (`Str::ascii()`'s transliteration isn't
+  must be printable ASCII: other text answers 501 (`Str::ascii()`'s transliteration isn't
   followed). The proof's stancl/tenancy check is coarse: any app with stancl/tenancy installed
   gets `not_yet` for every shared-store call, even one no tenant can reach.
 - Islands need the services rules: an app with no service class under `app/` gets none (the

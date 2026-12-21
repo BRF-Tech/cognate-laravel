@@ -19,7 +19,7 @@ use crate::models::*;
 /// - route parameters that don't equal the route's by position at app/Http/Controllers/ParamsController.php:8: `$b` is the handler's route parameter 1, and PHP passes it the route's parameter 1, `{a}` (by position); the translation binds by name
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn swap() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ParamsController@swap isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ParamsController@host` (app/Http/Controllers/ParamsController.php:13).
@@ -30,5 +30,5 @@ pub async fn swap() -> laravel::Result<Response> {
 /// - route parameters that don't equal the route's by position at app/Http/Controllers/ParamsController.php:13: `$id` is the handler's route parameter 1, and PHP passes it the route's parameter 1, `{account}` (by position, the domain's parameters first); the translation binds by name
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn host() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ParamsController@host isn't translated (see cognate/report.json)"))
 }

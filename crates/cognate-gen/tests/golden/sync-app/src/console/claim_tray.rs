@@ -46,7 +46,7 @@ pub(crate) async fn run(
         }
         return Ok(Some(tray.label.clone()));
     })
-    .await?;
+    .await.map_err(crate::errors::Exception::committed)?;
     let Some(label) = label.clone() else {
         out.line(Some("warning"), "every tray is taken");
         return Ok(1);

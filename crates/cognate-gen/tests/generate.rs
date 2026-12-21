@@ -733,7 +733,7 @@ fn literal_and_query_handlers_are_translated() {
     // A body that can't be translated in full is a 501 stub, never half a translation.
     assert!(
         notes.contains(
-            "pub async fn store() -> laravel::Result<Response> {\n    laravel::abort!(501);"
+            "pub async fn store() -> laravel::Result<Response> {\n    Err(crate::php::not_translated(\"App\\\\Http\\\\Controllers\\\\NoteController@store isn't translated (see cognate/report.json)\"))\n}"
         ),
         "{notes}"
     );
@@ -1136,8 +1136,8 @@ fn the_php_apps_database_cache_store_is_shared() {
     );
     let functions = file_of(&generated, "src/app_code.rs").expect("the app's functions");
     for part in [
-        "crate::php_cache::remember::<serde_json::Value, _>(&cognate_cache_key, crate::php_cache::Ttl::Forever, true, async || -> laravel::Result<serde_json::Value> {",
-        "crate::php_cache::remember::<i64, _>(&cognate_cache_key, crate::php_cache::Ttl::Seconds(cognate_cache_ttl), false,",
+        "crate::php_cache::remember::<serde_json::Value, _>(&cognate_cache_key, crate::php_cache::Ttl::Forever, crate::php_cache::Returns { function: \"App\\\\Models\\\\Ferry::timetable\", ty: \"array\", strict: false }, async || -> laravel::Result<serde_json::Value> {",
+        "crate::php_cache::remember::<i64, _>(&cognate_cache_key, crate::php_cache::Ttl::Seconds(cognate_cache_ttl), crate::php_cache::Returns { function: \"App\\\\Models\\\\Ferry::fareCount\", ty: \"int\", strict: false },",
         "crate::php_cache::forget(&cognate_cache_key).await?;",
         "return Ok(cognate_cached);",
         ").kind).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))",
@@ -1525,7 +1525,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
     // nothing before the cut writes.
     assert!(archive.contains("Exception::http(404"), "{archive}");
     assert!(
-        archive.contains("return Err(laravel::abort(501));"),
+        archive.contains("return Err(crate::php::not_translated(\"the rest of the body, from app/Http/Controllers/NoteController.php:"),
         "{archive}"
     );
     assert!(!archive.contains("delete"), "{archive}");
@@ -3717,7 +3717,7 @@ fn the_security_casts_never_write_plain_or_read_raw() {
             let u = unit(method);
             let b = body(method);
             let status = u["status"].as_str().unwrap_or("").to_owned();
-            let stub = b.contains("abort!(501)") || b.contains("abort(501)");
+            let stub = b.contains("crate::php::not_translated(");
             if *want == "exact" {
                 if status != "generated" || stub {
                     bad.push(format!(
@@ -4102,7 +4102,7 @@ fn a_request_no_route_takes_gets_phps_router_answer() {
     );
     assert!(!dispatch.contains("laravel::abort(405)"), "{dispatch}");
     assert!(
-        kiln["src/errors.rs"].contains("let e = Exception::of_request(error, request);"),
+        kiln["src/errors.rs"].contains("let mut e = Exception::of_request(error, request);"),
         "kiln"
     );
     for fixture in FIXTURES {
@@ -4533,7 +4533,7 @@ fn the_change_check_of_a_date_compares_whole_seconds_of_a_reported_date_cast() {
         let at = src.find(&from).unwrap_or_else(|| panic!("{from}"));
         let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
         let status = u["status"].as_str().unwrap_or("");
-        let stub = body.contains("abort!(501)") || body.contains("abort(501)");
+        let stub = body.contains("crate::php::not_translated(");
         let gaps: Vec<&str> = u["gaps"]
             .as_array()
             .map(|g| g.iter().filter_map(|g| g["construct"].as_str()).collect())
@@ -5270,7 +5270,7 @@ fn time_columns_without_a_date_cast_answer_501_where_php_shows_the_text() {
         let at = src.find(&from).unwrap_or_else(|| panic!("{from}"));
         let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
         let status = u["status"].as_str().unwrap_or("");
-        let stub = body.contains("abort!(501)") || body.contains("abort(501)");
+        let stub = body.contains("crate::php::not_translated(");
         let gaps: Vec<&serde_json::Value> = u["gaps"].as_array().into_iter().flatten().collect();
         let constructs: Vec<&str> = gaps
             .iter()
@@ -8499,7 +8499,7 @@ fn route_model_binding_queries_the_column_php_does() {
     // `{post:slug}` and `{post}` on `Post`, which uses `SoftDeletes`: 501, naming the scope.
     for method in ["post", "byId"] {
         let f = handler(method);
-        assert!(f.contains("laravel::abort!(501);"), "{f}");
+        assert!(f.contains("{\n    Err(crate::php::not_translated("), "{f}");
         assert!(
             f.contains("global scope") && f.contains("Eloquent\\SoftDeletes"),
             "{f}"
@@ -8794,9 +8794,78 @@ fn a_handlers_package_call_goes_through_the_bridge() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// The text of the call whose `(` is at `open` in `text`, up to its `)`; a parenthesis inside a
+/// string literal doesn't count.
+fn raised_call(text: &str, open: usize) -> &str {
+    let (mut depth, mut quoted, mut escaped) = (0_usize, false, false);
+    for (i, c) in text[open..].char_indices() {
+        match c {
+            _ if escaped => escaped = false,
+            '\\' if quoted => escaped = true,
+            '"' => quoted = !quoted,
+            '(' if !quoted => depth += 1,
+            ')' if !quoted => {
+                depth -= 1;
+                if depth == 0 {
+                    return &text[open..open + i];
+                }
+            }
+            _ => {}
+        }
+    }
+    &text[open..]
+}
+
+/// Where generated code stops because it doesn't do what PHP does, it answers 501 through one
+/// helper, `crate::php::not_translated`: an error no PHP `catch` takes, with the reason in the
+/// log. No file raises that 501, or an error whose message says so, another way.
+#[test]
+fn what_isnt_translated_answers_through_one_helper() {
+    let mut bad = Vec::new();
+    let mut calls = 0;
+    for fixture in FIXTURES {
+        let generated = cognate_gen::generate(&options(fixture)).unwrap();
+        for file in generated.files.iter().filter(|f| f.path.ends_with(".rs")) {
+            let path = &file.path;
+            let text = &file.contents;
+            calls += text.matches("crate::php::not_translated(").count();
+            let dense: String = text.split_whitespace().collect();
+            for raised in ["abort(501", "abort!(501", "abort_with(501"] {
+                if dense.contains(raised) {
+                    bad.push(format!("{fixture} {path}: {raised}"));
+                }
+            }
+            if !["src/errors.rs", "src/php_rt.rs"].contains(&path.as_str())
+                && text.contains("\"Cognate\\\\NotTranslated\"")
+            {
+                bad.push(format!("{fixture} {path}: names the class itself"));
+            }
+            for raise in [
+                "Exception::app(",
+                "Error::msg(",
+                "abort_with(",
+                "Err(error(",
+                " error(",
+            ] {
+                for (at, _) in text.match_indices(raise) {
+                    let call = raised_call(text, at + raise.len() - 1);
+                    if call.contains("isn't translated") || call.contains("fails closed") {
+                        bad.push(format!("{fixture} {path}: {raise}{}", &call[1..]));
+                    }
+                }
+            }
+        }
+    }
+    bad.sort();
+    bad.dedup();
+    assert!(bad.is_empty(), "{} places:\n{}", bad.len(), bad.join("\n"));
+    assert!(calls > 0, "no file calls the helper");
+}
+
 /// What a Rust golden app answers 501 as a whole, read from its source: a handler whose body is
-/// `laravel::abort!(501)`, an app function the app doesn't write, a route whose handler is one of
-/// those, and a route a generated dispatcher answers 501 for ("not translated here").
+/// `Err(crate::php::not_translated(..))`, an app function the app doesn't write, a route whose
+/// handler is one of those, and a route a generated dispatcher answers 501 for ("not translated
+/// here").
 fn rust_whole(app: &Path, report: &serde_json::Value) -> report_counts::Whole {
     let mut files = Vec::new();
     rust_files(&app.join("src"), &mut files);
@@ -8816,7 +8885,9 @@ fn rust_whole(app: &Path, report: &serde_json::Value) -> report_counts::Whole {
                 && lines[j].contains("fn ")
                 && lines[j].ends_with('{')
             {
-                let stub = lines.get(j + 1).map(|l| l.trim()) == Some("laravel::abort!(501);")
+                let stub = lines
+                    .get(j + 1)
+                    .is_some_and(|l| l.starts_with("    Err(crate::php::not_translated("))
                     && lines.get(j + 2) == Some(&"}");
                 bare.insert(php.to_owned(), stub);
             }
@@ -8835,9 +8906,10 @@ fn rust_whole(app: &Path, report: &serde_json::Value) -> report_counts::Whole {
                 if lines.get(j).is_some_and(|l| {
                     l.trim_start()
                         .starts_with("// cognate: not translated here")
-                }) && lines.get(j + 1).map(|l| l.trim())
-                    == Some("return Err(laravel::abort(501));")
-                {
+                }) && lines.get(j + 1).is_some_and(|l| {
+                    l.trim_start()
+                        .starts_with("return Err(crate::php::not_translated(")
+                }) {
                     whole.routes.insert(format!("route:{label}"));
                 }
             }
@@ -9103,7 +9175,7 @@ fn php_version_keyed_sites_follow_the_apps_declared_php_range() {
         let at = src.find(&from).unwrap_or_else(|| panic!("{from}"));
         let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
         let status = u["status"].as_str().unwrap_or("");
-        let stub = body.contains("abort!(501)") || body.contains("abort(501)");
+        let stub = body.contains("crate::php::not_translated(");
         let gaps: Vec<&serde_json::Value> = u["gaps"].as_array().into_iter().flatten().collect();
         let text = gaps
             .iter()

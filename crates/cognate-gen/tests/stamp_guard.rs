@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The lines around the column time's code in the template's src/clock.rs. The code between them
-/// uses only laravel-rust, serde, std and the module's `Timestamp`, `TimeZone` and `timezone()`.
+/// is compiled unchanged. Only the surrounding clock and error helpers are supplied here.
 const BEGIN: &str = "// --- The column time (`DbTime`): begin.\n";
 const END: &str = "// --- The column time (`DbTime`): end.\n";
 
@@ -30,7 +30,42 @@ fn write(dir: &Path, rel: &str, text: &str) {
 /// A model with one stamp field declared as `field` (`created_at` or `r#created_at`).
 fn bin(field: &str) -> String {
     format!(
-        "mod clock {{\n    #![allow(dead_code)]\n    use laravel::time::Timestamp;\n    use laravel::time::tz::TimeZone;\n\n    pub fn timezone() -> &'static TimeZone {{\n        static ZONE: std::sync::OnceLock<TimeZone> = std::sync::OnceLock::new();\n        ZONE.get_or_init(|| TimeZone::UTC)\n    }}\n\n    include!(\"../../db_time.rs\");\n}}\n\nuse clock::DbTime;\n\n#[laravel::model::model(table = \"guards\")]\npub struct Guard {{\n    pub id: i64,\n    pub {field}: Option<DbTime>,\n}}\n\nfn main() {{\n    println!(\"{{}}\", std::mem::size_of::<Guard>());\n}}\n"
+        r#"mod php {{
+    pub fn not_translated(message: impl Into<String>) -> laravel::Error {{
+        let message: String = message.into();
+        panic!("{{message}}")
+    }}
+}}
+
+mod clock {{
+    #![allow(dead_code)]
+    use laravel::time::Timestamp;
+    use laravel::time::tz::TimeZone;
+
+    pub fn timezone() -> &'static TimeZone {{
+        static ZONE: std::sync::OnceLock<TimeZone> = std::sync::OnceLock::new();
+        ZONE.get_or_init(|| TimeZone::UTC)
+    }}
+
+    pub fn out_of_range() -> laravel::Error {{
+        crate::php::not_translated("date out of range")
+    }}
+
+    include!("../../db_time.rs");
+}}
+
+use clock::DbTime;
+
+#[laravel::model::model(table = "guards")]
+pub struct Guard {{
+    pub id: i64,
+    pub {field}: Option<DbTime>,
+}}
+
+fn main() {{
+    println!("{{}}", std::mem::size_of::<Guard>());
+}}
+"#
     )
 }
 

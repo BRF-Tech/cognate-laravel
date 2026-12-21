@@ -20,7 +20,7 @@ use crate::models::*;
 /// - ->makeHiddenIf() at app/Http/Controllers/OrderController.php:42
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn conceal() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\OrderController@conceal isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\OrderController@label` (app/Http/Controllers/OrderController.php:15).
@@ -33,7 +33,7 @@ pub async fn conceal() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/OrderController.php:19: `->reference`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn label() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\OrderController@label isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\OrderController@show` (app/Http/Controllers/OrderController.php:10).
@@ -45,7 +45,7 @@ pub async fn label() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/OrderController.php:12: `->reference`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn show() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\OrderController@show isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\OrderController@staff` (app/Http/Controllers/OrderController.php:22).

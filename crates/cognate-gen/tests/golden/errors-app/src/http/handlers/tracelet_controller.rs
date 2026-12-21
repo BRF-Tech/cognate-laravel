@@ -19,7 +19,7 @@ use crate::models::*;
 /// - Tracelet::all() at app/Http/Controllers/TraceletController.php:13: `App\Models\Tracelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Concerns\LiveOnly`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn index() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraceletController@index isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraceletController@bind` (app/Http/Controllers/TraceletController.php:16).
@@ -30,7 +30,7 @@ pub async fn index() -> laravel::Result<Response> {
 /// - route parameter of an unsupported type at app/Http/Controllers/TraceletController.php:16: `App\Models\Tracelet $tracelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Concerns\LiveOnly`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bind() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraceletController@bind isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraceletController@save` (app/Http/Controllers/TraceletController.php:21).
@@ -43,7 +43,7 @@ pub async fn bind() -> laravel::Result<Response> {
 /// - ->save() at app/Http/Controllers/TraceletController.php:24
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraceletController@save isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraceletController@create` (app/Http/Controllers/TraceletController.php:29).
@@ -55,7 +55,7 @@ pub async fn save() -> laravel::Result<Response> {
 /// - Tracelet::create() at app/Http/Controllers/TraceletController.php:31: `App\Models\Tracelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Concerns\LiveOnly`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraceletController@create isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraceletController@destroy` (app/Http/Controllers/TraceletController.php:34).
@@ -68,7 +68,7 @@ pub async fn create() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TraceletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TraceletController.php:36, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TraceletController@fail` (app/Http/Controllers/TraceletController.php:39).
@@ -81,7 +81,7 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TraceletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TraceletController.php:41, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TraceletController@relationQuery` (app/Http/Controllers/TraceletController.php:44).
@@ -97,7 +97,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TraceletController.php:46, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TraceletController@relation` (app/Http/Controllers/TraceletController.php:49).
@@ -110,7 +110,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TraceletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TraceletController.php:51, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TraceletController@relationWith` (app/Http/Controllers/TraceletController.php:54).
@@ -121,7 +121,7 @@ pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Respon
 /// - with() of a relation to a model PHP keeps at app/Http/Controllers/TraceletController.php:56: `Holdlet::tracelets()` -> `App\Models\Tracelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Concerns\LiveOnly`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraceletController@relationWith isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraceletController@queryDelete` (app/Http/Controllers/TraceletController.php:59).
@@ -132,7 +132,7 @@ pub async fn relation_with() -> laravel::Result<Response> {
 /// - Tracelet::where()->delete() at app/Http/Controllers/TraceletController.php:61: `App\Models\Tracelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Concerns\LiveOnly`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraceletController@queryDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraceletController@queryUpdate` (app/Http/Controllers/TraceletController.php:64).
@@ -143,7 +143,7 @@ pub async fn query_delete() -> laravel::Result<Response> {
 /// - Tracelet::where()->update() at app/Http/Controllers/TraceletController.php:66: `App\Models\Tracelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Concerns\LiveOnly`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_update() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraceletController@queryUpdate isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraceletController@without` (app/Http/Controllers/TraceletController.php:69).
@@ -154,5 +154,5 @@ pub async fn query_update() -> laravel::Result<Response> {
 /// - Tracelet::withoutGlobalScope()->get() at app/Http/Controllers/TraceletController.php:71: `App\Models\Tracelet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `addGlobalScope()` in `App\Models\Concerns\LiveOnly`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn without() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraceletController@without isn't translated (see cognate/report.json)"))
 }

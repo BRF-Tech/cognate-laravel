@@ -283,7 +283,7 @@ func looseScalarEqual(a, b any) (bool, error) {
 		return as == Str(b), nil
 	}
 
-	return false, Thrown("cognate-go: unique() of arrays, booleans or null isn't translated", "LogicException", "Exception", "Throwable")
+	return false, NotTranslatedHere("unique() of arrays, booleans or null isn't translated")
 }
 
 // FirstOf is first() of a list of models: nil when it is empty.

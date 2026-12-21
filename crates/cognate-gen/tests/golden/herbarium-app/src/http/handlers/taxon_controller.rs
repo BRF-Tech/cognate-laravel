@@ -61,7 +61,7 @@ pub async fn show(Params(code): Params<String>) -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn badge(Params(code): Params<String>) -> laravel::Result<Response> {
     let taxon = crate::app_code::taxon_controller_resolve_taxon(code.clone()).await?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TaxonController.php:52, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TaxonController@loan` (app/Http/Controllers/TaxonController.php:37).

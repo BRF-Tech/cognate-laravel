@@ -19,7 +19,7 @@ use crate::models::*;
 /// - Tenantlet::all() at app/Http/Controllers/TenantletController.php:14: `App\Models\Tenantlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Stancl\Tenancy\Database\Concerns\BelongsToTenant` adds `Stancl\Tenancy\Database\TenantScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn index() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TenantletController@index isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TenantletController@bind` (app/Http/Controllers/TenantletController.php:17).
@@ -30,7 +30,7 @@ pub async fn index() -> laravel::Result<Response> {
 /// - route parameter of an unsupported type at app/Http/Controllers/TenantletController.php:17: `App\Models\Tenantlet $tenantlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Stancl\Tenancy\Database\Concerns\BelongsToTenant` adds `Stancl\Tenancy\Database\TenantScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bind() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TenantletController@bind isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TenantletController@save` (app/Http/Controllers/TenantletController.php:22).
@@ -43,7 +43,7 @@ pub async fn bind() -> laravel::Result<Response> {
 /// - ->save() at app/Http/Controllers/TenantletController.php:25
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TenantletController@save isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TenantletController@create` (app/Http/Controllers/TenantletController.php:30).
@@ -55,7 +55,7 @@ pub async fn save() -> laravel::Result<Response> {
 /// - Tenantlet::create() at app/Http/Controllers/TenantletController.php:32: `App\Models\Tenantlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Stancl\Tenancy\Database\Concerns\BelongsToTenant` adds `Stancl\Tenancy\Database\TenantScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TenantletController@create isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TenantletController@destroy` (app/Http/Controllers/TenantletController.php:35).
@@ -68,7 +68,7 @@ pub async fn create() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TenantletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TenantletController.php:37, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TenantletController@fail` (app/Http/Controllers/TenantletController.php:40).
@@ -81,7 +81,7 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TenantletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TenantletController.php:42, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TenantletController@relationQuery` (app/Http/Controllers/TenantletController.php:45).
@@ -97,7 +97,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TenantletController.php:47, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TenantletController@relation` (app/Http/Controllers/TenantletController.php:50).
@@ -110,7 +110,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TenantletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TenantletController.php:52, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TenantletController@relationWith` (app/Http/Controllers/TenantletController.php:55).
@@ -121,7 +121,7 @@ pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Respon
 /// - with() of a relation to a model PHP keeps at app/Http/Controllers/TenantletController.php:57: `Holdlet::tenantlets()` -> `App\Models\Tenantlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Stancl\Tenancy\Database\Concerns\BelongsToTenant` adds `Stancl\Tenancy\Database\TenantScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TenantletController@relationWith isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TenantletController@queryDelete` (app/Http/Controllers/TenantletController.php:60).
@@ -132,7 +132,7 @@ pub async fn relation_with() -> laravel::Result<Response> {
 /// - Tenantlet::where()->delete() at app/Http/Controllers/TenantletController.php:62: `App\Models\Tenantlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Stancl\Tenancy\Database\Concerns\BelongsToTenant` adds `Stancl\Tenancy\Database\TenantScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TenantletController@queryDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TenantletController@queryUpdate` (app/Http/Controllers/TenantletController.php:65).
@@ -143,7 +143,7 @@ pub async fn query_delete() -> laravel::Result<Response> {
 /// - Tenantlet::where()->update() at app/Http/Controllers/TenantletController.php:67: `App\Models\Tenantlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Stancl\Tenancy\Database\Concerns\BelongsToTenant` adds `Stancl\Tenancy\Database\TenantScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_update() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TenantletController@queryUpdate isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TenantletController@without` (app/Http/Controllers/TenantletController.php:70).
@@ -154,5 +154,5 @@ pub async fn query_update() -> laravel::Result<Response> {
 /// - Tenantlet::withoutGlobalScope()->get() at app/Http/Controllers/TenantletController.php:72: `App\Models\Tenantlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Stancl\Tenancy\Database\Concerns\BelongsToTenant` adds `Stancl\Tenancy\Database\TenantScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn without() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TenantletController@without isn't translated (see cognate/report.json)"))
 }

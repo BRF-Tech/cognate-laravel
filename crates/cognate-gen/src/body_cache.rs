@@ -403,7 +403,7 @@ impl T<'_, '_> {
             );
             return Some(None);
         }
-        let array = f.returns.as_deref() == Some("array");
+        let (function, returns) = self.declared.clone();
         out.push(S::App(Box::new(AppS::Transaction {
             bind: Some("cognate_cached".to_owned()),
             assign: false,
@@ -414,7 +414,9 @@ impl T<'_, '_> {
             tenant: Some(E::Console(Box::new(ConsoleE::CacheRemember {
                 key,
                 ttl,
-                array,
+                function,
+                returns,
+                strict: self.strict_types(),
             }))),
         })));
         out.push(S::App(Box::new(AppS::Return(E::Var(

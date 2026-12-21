@@ -19,7 +19,7 @@ use crate::models::*;
 /// - call of a method that starts a tenant, where the code after it can't go on in the tenant at app/Http/Controllers/ApiaryController.php:58: `App\Http\Controllers\ApiaryController::openApiary`: inside a callback (`DB::transaction()`, `$tenant->run()`, `tenancy()->central()`)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn batch() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ApiaryController@batch isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ApiaryController@central` (app/Http/Controllers/ApiaryController.php:85).
@@ -30,7 +30,7 @@ pub async fn batch() -> laravel::Result<Response> {
 /// - call of a method that starts a tenant, where the code after it can't go on in the tenant at app/Http/Controllers/ApiaryController.php:87: `App\Http\Controllers\ApiaryController::openApiary`: inside a callback (`DB::transaction()`, `$tenant->run()`, `tenancy()->central()`)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn central() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ApiaryController@central isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ApiaryController@guarded` (app/Http/Controllers/ApiaryController.php:62).
@@ -42,7 +42,7 @@ pub async fn central() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ApiaryController.php:70: `$response`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn guarded() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ApiaryController@guarded isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ApiaryController@hives` (app/Http/Controllers/ApiaryController.php:20).
@@ -78,7 +78,7 @@ pub async fn inspect(Params(apiary): Params<String>) -> laravel::Result<Response
 /// - undefined variable at app/Http/Controllers/ApiaryController.php:99: `$response`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn ledger() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ApiaryController@ledger isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ApiaryController@maybe` (app/Http/Controllers/ApiaryController.php:74).
@@ -90,7 +90,7 @@ pub async fn ledger() -> laravel::Result<Response> {
 /// - $this->openApiary() at app/Http/Controllers/ApiaryController.php:77
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn maybe() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ApiaryController@maybe isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ApiaryController@note` (app/Http/Controllers/ApiaryController.php:38).
@@ -131,7 +131,7 @@ pub async fn round(Params(apiary): Params<String>) -> laravel::Result<Response> 
 /// - call of a method that starts a tenant, where the code after it can't go on in the tenant at app/Http/Controllers/ApiaryController.php:117: the call isn't the whole value of its statement (`$x = $this->m(..);`, `$this->m(..);`, `return $this->m(..);`)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn twice() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ApiaryController@twice isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ApiaryController@visit` (app/Http/Controllers/ApiaryController.php:106).
@@ -143,5 +143,5 @@ pub async fn twice() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ApiaryController.php:111: `$response`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn visit() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ApiaryController@visit isn't translated (see cognate/report.json)"))
 }

@@ -95,9 +95,20 @@ func ErrorException(message string) {
 	Throw("ErrorException", message)
 }
 
-// NotTranslated raises the failure of a method whose PHP body wasn't translated.
+// stop raises the 501 of a place where PHP goes on and this code can't follow it
+// (php.NotTranslatedHere): no PHP `catch` takes it. why says what it doesn't do.
+func stop(why string) {
+	panic(php.NotTranslatedHere(why))
+}
+
+// Untranslated is the failure of a method whose PHP body wasn't translated.
+func Untranslated(what string) error {
+	return php.NotTranslatedHere(what + " wasn't translated (see cognate/report.json)")
+}
+
+// NotTranslated raises Untranslated.
 func NotTranslated(what string) {
-	Throw(`Cognate\NotTranslated`, what+" wasn't translated (see cognate/report.json)")
+	panic(Untranslated(what))
 }
 
 // Catch runs fn, the generated code's entry into the services: a PHP throwable it raises is

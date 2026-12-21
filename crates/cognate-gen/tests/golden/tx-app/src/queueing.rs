@@ -14,7 +14,7 @@
 //! - any other driver: pushed at once, outside a transaction with `laravel::queue::dispatch`.
 //!   Inside one PHP pushes it before the commit, which laravel-rust doesn't do (it holds every
 //!   dispatch until the commit: laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`), so that
-//!   path fails closed: a 500, never a silent wait.
+//!   path answers 501 (`crate::php::not_translated`), never a silent wait.
 
 #![allow(dead_code)]
 
@@ -64,24 +64,19 @@ where
                 Some(at) => crate::clock::frozen(at, push(job, &target, queue)).await,
                 None => push(job, &target, queue).await,
             }
+            .map_err(crate::errors::Exception::after_commit)
         })
-        .await;
+        .await
+        .map_err(crate::errors::Exception::committed);
     }
     if target.driver == "sync" {
         return laravel::queue::dispatch_sync(job).await;
     }
     if in_transaction().await? {
-        return Err(crate::errors::Exception {
-            classes: crate::errors::ERROR,
-            message: format!(
-                "cognate: a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, laravel-rust can't (see cognate/report.json)",
-                target.connection
-            ),
-            status: None,
-            props: Vec::new(),
-            errors: serde_json::Value::Null,
-        }
-        .raise());
+        return Err(crate::php::not_translated(format!(
+            "a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, laravel-rust can't (see cognate/report.json)",
+            target.connection
+        )));
     }
     push(job, target, queue).await
 }
@@ -224,6 +219,22 @@ mod tests {
         }
     }
 
+    #[derive(laravel::queue::Queueable)]
+    pub struct CognateStop {
+        pub guard: bool,
+    }
+
+    #[laravel::queue::job(name = "cognate::queueing::CognateStop")]
+    impl CognateStop {
+        async fn handle(self) -> laravel::Result<()> {
+            Err(if self.guard {
+                crate::php::not_translated("the probe's job")
+            } else {
+                crate::errors::Exception::http(409, "busy")
+            })
+        }
+    }
+
     async fn probe_table() -> laravel::Result<()> {
         laravel::db::query!("CREATE TABLE IF NOT EXISTS cognate_probe (marker TEXT NOT NULL)")
             .statement()
@@ -319,6 +330,36 @@ mod tests {
         Ok(())
     }
 
+    /// PHP runs an after-commit `sync` job inside `DB::transaction()`: what it throws leaves the
+    /// call as it was thrown, so a `catch` of its class takes it and none takes Cognate's 501.
+    #[laravel::test(app = probe_app)]
+    async fn what_an_after_commit_job_throws_leaves_the_transaction_as_it_was_thrown() -> laravel::Result<()> {
+        use crate::errors::Exception;
+        let target = connection("sync", true);
+        for guard in [false, true] {
+            let at_the_commit = laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                run(CognateStop { guard }, &target, None, None, "test").await
+            })
+            .await
+            .map_err(Exception::committed)
+            .unwrap_err();
+            let outside_one = run(CognateStop { guard }, &target, None, None, "test")
+                .await
+                .unwrap_err();
+            for (name, error) in [("at the commit", at_the_commit), ("outside one", outside_one)] {
+                if guard {
+                    crate::errors::guard_tests::assert_guard(name, &error);
+                    continue;
+                }
+                let thrown = Exception::caught(&error, &[]);
+                assert_eq!(thrown.classes, crate::errors::HTTP_EXCEPTION, "{name}: {error:?}");
+                assert_eq!(thrown.message, "busy", "{name}");
+                assert_eq!(error.status().as_u16(), 409, "{name}");
+            }
+        }
+        Ok(())
+    }
+
     #[laravel::test(app = probe_app)]
     async fn a_job_php_pushes_before_the_commit_fails_closed_inside_a_transaction() -> laravel::Result<()> {
         probe_table().await?;
@@ -331,7 +372,7 @@ mod tests {
         let inside = laravel::db::transaction(async |_tx| -> laravel::Result<bool> {
             let open = in_transaction().await?;
             let pushed = run(probe("held"), &database, None, None, "test").await;
-            assert!(pushed.is_err());
+            crate::errors::guard_tests::assert_guard("a job pushed inside a transaction", &pushed.unwrap_err());
             Ok(open)
         })
         .await?;

@@ -27,6 +27,6 @@ impl RenameTrashlet {
     /// Until it is, the job fails (and is retried), it never passes silently.
     async fn handle(self) -> laravel::Result<()> {
         let _ = self;
-        laravel::abort!(501);
+        Err(crate::php::not_translated("App\\Jobs\\RenameTrashlet::handle() isn't translated (see cognate/report.json)"))
     }
 }

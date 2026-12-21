@@ -78,11 +78,11 @@ pub async fn bill(Params(order_key): Params<i64>) -> laravel::Result<Response> {
         let _ = crate::app_code::invoice_observer_created(invoice.clone()).await?;
         return Ok(invoice.clone());
     })
-    .await?;
+    .await.map_err(crate::errors::Exception::committed)?;
     let issued = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<i64> {
         return Ok(i64::try_from(Invoice::query().filter(Invoice::order_id.eq(order.id)).count().await?).unwrap_or(i64::MAX));
     })
-    .await?;
+    .await.map_err(crate::errors::Exception::committed)?;
     crate::queueing::dispatch(crate::jobs::IssueInvoice { order_id: order.id }, None, None, Some("billing"), "app/Http/Controllers/OrderController.php:43").await?;
     Ok(Json(serde_json::json!({ "invoice": (invoice.id), "issued": (issued) })).with_status(201))
 }
@@ -110,7 +110,7 @@ pub async fn confirm(Params(order_key): Params<i64>) -> laravel::Result<Response
         crate::queueing::dispatch(crate::jobs::IssueInvoice { order_id: order.id }, Some(true), None, None, "app/Http/Controllers/OrderController.php:28").await?;
         Ok(())
     })
-    .await?;
+    .await.map_err(crate::errors::Exception::committed)?;
     Ok(Json(serde_json::json!({ "status": (order.status.clone()) })).into_response())
 }
 
@@ -183,5 +183,5 @@ pub async fn ship(Params(order_key): Params<i64>) -> laravel::Result<Response> {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/OrderController.php:67, isn't translated (see cognate/report.json)"));
 }

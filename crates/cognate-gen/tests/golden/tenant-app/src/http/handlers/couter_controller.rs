@@ -19,7 +19,7 @@ use crate::models::*;
 /// - write of a model whose timestamp column it leaves out at app/Http/Controllers/CouterController.php:52: `couters.updated_at` is left out (cast set not provable: trait `App\Models\Concerns\Sheathed`); PHP stamps it on this write
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bulk() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\CouterController@bulk isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\CouterController@draft` (app/Http/Controllers/CouterController.php:67).
@@ -47,7 +47,7 @@ pub async fn draft() -> laravel::Result<Response> {
     let cognate_was_c_level = c.level.clone();
     #[allow(unused_mut, unused_variables, unused_assignments)]
     let mut cognate_set_c_level = false;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/CouterController.php:70, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\CouterController@keep` (app/Http/Controllers/CouterController.php:55).
@@ -60,7 +60,7 @@ pub async fn draft() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/CouterController.php:58: `$c`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn keep() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\CouterController@keep isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\CouterController@label` (app/Http/Controllers/CouterController.php:10).
@@ -83,7 +83,7 @@ pub async fn label(Params(id_text): Params<String>) -> laravel::Result<Response>
 /// - undefined variable at app/Http/Controllers/CouterController.php:64: `$c`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn merge() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\CouterController@merge isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\CouterController@quietly` (app/Http/Controllers/CouterController.php:36).
@@ -97,7 +97,7 @@ pub async fn merge() -> laravel::Result<Response> {
 pub async fn quietly(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CouterController::quietly(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let c = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Couter::query().filter(Couter::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Couter", cognate_find_ids)) } };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/CouterController.php:39, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\CouterController@raise` (app/Http/Controllers/CouterController.php:43).
@@ -111,7 +111,7 @@ pub async fn quietly(Params(id_text): Params<String>) -> laravel::Result<Respons
 pub async fn raise(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CouterController::raise(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let c = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Couter::query().filter(Couter::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Couter", cognate_find_ids)) } };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/CouterController.php:46, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\CouterController@rename` (app/Http/Controllers/CouterController.php:21).
@@ -125,7 +125,7 @@ pub async fn raise(Params(id_text): Params<String>) -> laravel::Result<Response>
 pub async fn rename(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CouterController::rename(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let c = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Couter::query().filter(Couter::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Couter", cognate_find_ids)) } };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/CouterController.php:24, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\CouterController@save` (app/Http/Controllers/CouterController.php:28).
@@ -141,7 +141,7 @@ pub async fn save(Params(id_text): Params<String>) -> laravel::Result<Response> 
     let mut c = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Couter::query().filter(Couter::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Couter", cognate_find_ids)) } };
     let cognate_was_c_label = c.label.clone();
     c.label = "plain".to_owned();
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/CouterController.php:32, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\CouterController@stamp` (app/Http/Controllers/CouterController.php:74).
@@ -155,7 +155,7 @@ pub async fn save(Params(id_text): Params<String>) -> laravel::Result<Response> 
 pub async fn stamp(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CouterController::stamp(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let c = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Couter::query().filter(Couter::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Couter", cognate_find_ids)) } };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/CouterController.php:77, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\CouterController@stampLabel` (app/Http/Controllers/CouterController.php:80).
@@ -179,5 +179,5 @@ pub async fn stamp_label(Params(id_text): Params<String>) -> laravel::Result<Res
 /// - undefined variable at app/Http/Controllers/CouterController.php:18: `$c`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\CouterController@store isn't translated (see cognate/report.json)"))
 }
