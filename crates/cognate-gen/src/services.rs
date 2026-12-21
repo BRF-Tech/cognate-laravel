@@ -160,6 +160,8 @@ enum CKind {
 struct PropInfo {
     php: String,
     rust: String,
+    /// Keep the original hint when a class outside the service catalog fell back to Value.
+    hint: Option<String>,
     ty: T,
     public: bool,
     default: Option<Expr>,
@@ -306,6 +308,27 @@ impl World {
                 k.kind == CKind::Class && !k.is_abstract && k.implements.iter().any(|i| i == fqn)
             })
             .collect()
+    }
+
+    /// A generated interface conversion tries its concrete arms one by one.
+    /// An inherited implementation, an enum or a class outside this generator
+    /// can be a legal PHP input even when it has no arm.
+    fn covers_interface(&self, interface: &str) -> bool {
+        let Some(expected) = self.implementing_classes(interface) else {
+            return false;
+        };
+        let arms = self.implementors(interface);
+        !arms.is_empty()
+            && arms.len() == expected.len()
+            && arms.iter().all(|c| expected.contains(&c.fqn))
+    }
+
+    fn accepts_object_value(&self, class: &str) -> bool {
+        if self.is_interface(class) {
+            self.covers_interface(class)
+        } else {
+            !self.is_extended(class)
+        }
     }
 
     /// The Rust type of a parameter of type `t`.
@@ -1706,6 +1729,7 @@ fn class_info(
                 props.push(PropInfo {
                     php: p.name.clone(),
                     rust: names::ident(&p.name),
+                    hint: p.hint.clone(),
                     ty,
                     public: vis == Visibility::Public,
                     default: None,
@@ -1739,6 +1763,7 @@ fn class_info(
         props.push(PropInfo {
             php: p.name.clone(),
             rust: names::ident(&p.name),
+            hint: p.hint.clone(),
             ty,
             public: p.visibility == Visibility::Public,
             default: p.default.clone(),
@@ -2918,6 +2943,9 @@ fn api_args(world: &World, c: &ClassInfo, m: &MethodInfo) -> Option<Vec<pi::ApiP
         };
         match &p.ty {
             T::Obj(cls) => {
+                if !world.accepts_object_value(cls) {
+                    return None;
+                }
                 world.class(cls)?;
             }
             T::Opt(inner) if matches!(**inner, T::Obj(_)) => return None,
@@ -3107,7 +3135,7 @@ impl World {
     /// it with the services' own conversion.
     pub(crate) fn iface_ref(&self, fqn: &str) -> Option<pi::ClassRef> {
         self.class(fqn)
-            .filter(|c| c.kind == CKind::Interface)
+            .filter(|c| c.kind == CKind::Interface && self.covers_interface(fqn))
             .map(|_| self.cref(fqn))
     }
 
@@ -3962,6 +3990,12 @@ impl<'w> Tr<'w> {
                 let Some(p) = self.class.prop(name).cloned() else {
                     return self.not_yet("dynamic property", format!("`$this->{name}`"));
                 };
+                if p.ty == T::Value
+                    && let Some(hint) = &p.hint
+                    && self.world.is_extended(hint)
+                {
+                    return self.not_yet("property of an external parent type", hint.clone());
+                }
                 let value = self.expr_as(value, &p.ty)?;
                 self.this_mut = true;
                 Some(pi::Stmt::SetProp {
@@ -4014,6 +4048,7 @@ impl<'w> Tr<'w> {
             Expr::Var(n) => {
                 self.check_reassignment(n)?;
                 let ty = self.vars.get(n).cloned().unwrap_or(T::Value);
+                self.check_object_input(&ty)?;
                 self.vars.entry(n.clone()).or_insert(T::Value);
                 self.mutated.insert(n.clone());
                 let declare = self.declared.insert(n.clone());
@@ -4091,6 +4126,26 @@ impl<'w> Tr<'w> {
         )
     }
 
+    /// FromValue checks one concrete type, or the generated arms of a trait.
+    /// Reject the conversion itself so a surrounding PHP catch cannot observe
+    /// a TypeError that the source program would never have thrown.
+    fn check_object_input(&mut self, ty: &T) -> Option<()> {
+        let inner = match ty {
+            T::Opt(t) => &**t,
+            other => other,
+        };
+        if !self.typing
+            && let T::Obj(class) = inner
+            && !self.world.accepts_object_value(class)
+        {
+            return self.not_yet(
+                "untyped value into a parent class or an incomplete interface",
+                class.clone(),
+            );
+        }
+        Some(())
+    }
+
     /// `x` into a slot of type `want` (owned): PHP's checks for untyped values, int to float
     /// widening; anything else is a gap.
     fn convert(&mut self, x: X, want: &T) -> Option<pi::Expr> {
@@ -4110,6 +4165,9 @@ impl<'w> Tr<'w> {
                 Some(self.nd(K::SomeOf(Box::new(widened)), want))
             }
             (T::Value | T::Null, w) => {
+                if x.ty == T::Value {
+                    self.check_object_input(w)?;
+                }
                 let src = self.owned(&x);
                 Some(self.nd(
                     K::FromValue {
@@ -4172,6 +4230,7 @@ impl<'w> Tr<'w> {
                     }
                     T::Value if self.typing => true,
                     T::Value => {
+                        self.check_object_input(t)?;
                         let strict = self.class.strict;
                         if self.world.is_interface(c) {
                             if mutable {
@@ -4397,6 +4456,7 @@ impl<'w> Tr<'w> {
                 );
             }
         };
+        self.check_object_input(ret)?;
         let x = self.expr(arg)?;
         let name = match &x.ty {
             T::Str => self.owned(&x),
@@ -5305,28 +5365,68 @@ impl<'w> Tr<'w> {
             let (Expr::ClassName(c) | Expr::Const(c)) = r else {
                 return self.not_yet("dynamic instanceof", "");
             };
+            let (ty, nullable) = match &a.ty {
+                T::Opt(inner) => (&**inner, true),
+                ty => (ty, false),
+            };
+            if let T::Obj(got) = ty {
+                let mut yes = self.world.is_instance_of(got, c);
+                if !yes && self.world.class(c).is_none() {
+                    return self.not_yet("instanceof a class that isn't a service", c.clone());
+                }
+                if !yes && self.world.is_interface(got) {
+                    // An interface-typed operand can stand for more than one
+                    // concrete class. Only fold a result shared by every arm.
+                    if !self.world.covers_interface(got) {
+                        return self.not_yet("instanceof on an incomplete interface", got.clone());
+                    }
+                    let arms = self.world.implementors(got);
+                    let hits = arms
+                        .iter()
+                        .filter(|k| self.world.is_instance_of(&k.fqn, c))
+                        .count();
+                    if hits != 0 && hits != arms.len() {
+                        return self.not_yet("instanceof depends on the concrete class", c.clone());
+                    }
+                    yes = hits != 0;
+                }
+                if nullable && yes {
+                    let absent = self.nd(K::IsNone(bx(&a)), &T::Bool);
+                    return Some(xn(self.not_if(true, absent), T::Bool));
+                }
+                if matches!(l, Expr::Var(_)) {
+                    return Some(self.mk(K::Bool(yes), T::Bool));
+                }
+                if nullable {
+                    // Keep the side effects of the nullable expression.
+                    return Some(self.mk(
+                        K::Logic {
+                            op: pi::LogicOp::And,
+                            a: Box::new(self.nd(K::IsNone(bx(&a)), &T::Bool)),
+                            b: Box::new(self.nd(K::Bool(false), &T::Bool)),
+                        },
+                        T::Bool,
+                    ));
+                }
+                // Calls and constructors must still run exactly once. A typed
+                // object is never null, even when the class test is false.
+                let absent = self.nd(K::ValueIsNull(Box::new(self.to_value(&a))), &T::Bool);
+                return Some(xn(self.not_if(yes, absent), T::Bool));
+            }
             let Some(k) = self.world.class(c) else {
                 return self.not_yet("instanceof a class that isn't a service", c.clone());
             };
-            return Some(match &a.ty {
-                T::Obj(got) => self.mk(
-                    K::Bool(
-                        got == c
-                            || self
-                                .world
-                                .class(got)
-                                .is_some_and(|g| g.implements.contains(c)),
-                    ),
-                    T::Bool,
-                ),
-                _ => self.mk(
-                    K::IsInstance {
-                        value: Box::new(self.to_value(&a)),
-                        class: self.world.cref(&k.fqn),
-                    },
-                    T::Bool,
-                ),
-            });
+            // IsInstance in both targets tests a single concrete type.
+            if self.world.is_interface(c) || self.world.is_extended(c) {
+                return self.not_yet("untyped instanceof a parent class or interface", c.clone());
+            }
+            return Some(self.mk(
+                K::IsInstance {
+                    value: Box::new(self.to_value(&a)),
+                    class: self.world.cref(&k.fqn),
+                },
+                T::Bool,
+            ));
         }
         let a = self.expr(l)?;
         let b = self.expr(r)?;
@@ -5694,6 +5794,7 @@ impl<'w> Tr<'w> {
             Ok(t) => t,
             Err(h) => return self.not_yet("callback parameter type", h),
         };
+        self.check_object_input(&pty)?;
         let [Stmt::Return(_, Some(body))] = f.body.as_slice() else {
             return self.not_yet("callback with a statement body", "");
         };
@@ -5716,11 +5817,23 @@ impl<'w> Tr<'w> {
             self.declared.remove(&p.name);
         }
         let x = x?;
-        let ret_hint = f.returns.as_deref();
+        let ret_hint = f.returns.as_deref().map(|h| {
+            let name = h.trim_start_matches('?');
+            hint_type(Some(name), h.starts_with('?'), &known)
+        });
+        if x.ty == T::Value {
+            match &ret_hint {
+                Some(Ok(ty)) => self.check_object_input(ty)?,
+                Some(Err(h)) if self.world.is_extended(h) => {
+                    return self.not_yet("callback return of an external parent type", h.clone());
+                }
+                _ => {}
+            }
+        }
         let body = if returns_bool {
             self.truthy(&x)
         } else {
-            match ret_hint.map(|h| hint_type(Some(h), false, &known)) {
+            match ret_hint {
                 Some(Ok(rt)) if rt != T::Value && rt != x.ty => {
                     let mut c = self.convert(x, &rt)?;
                     // A value of the declared return type, whatever the body's (a `throw`).
