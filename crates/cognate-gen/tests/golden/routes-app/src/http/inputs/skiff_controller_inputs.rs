@@ -16,6 +16,10 @@ use laravel::http::UploadedFile;
 pub struct SkiffStoreInput {
     #[validate(required)]
     pub name: String,
+    #[validate(one_of("sloop", "ketch"))]
+    pub rig: Option<String>,
+    #[validate(not_one_of("steel", "iron"))]
+    pub hull: Option<String>,
 }
 
 impl SkiffStoreInput {

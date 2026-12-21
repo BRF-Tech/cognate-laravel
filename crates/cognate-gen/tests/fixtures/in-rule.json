@@ -1,0 +1,57 @@
+[
+    {
+        "sent": "{\"name\":\"j\"}",
+        "status": 200,
+        "body": "name=j"
+    },
+    {
+        "sent": "{\"name\":\"j\",\"rig\":\"sloop\",\"hull\":\"oak\"}",
+        "status": 200,
+        "body": "name=j"
+    },
+    {
+        "sent": "{\"name\":\"j\",\"rig\":\"ketch\",\"hull\":null}",
+        "status": 200,
+        "body": "name=j"
+    },
+    {
+        "sent": "{\"name\":\"j\",\"rig\":null}",
+        "status": 200,
+        "body": "name=j"
+    },
+    {
+        "sent": "{\"name\":\"j\",\"rig\":\"\"}",
+        "status": 200,
+        "body": "name=j"
+    },
+    {
+        "sent": "{\"name\":\"j\",\"rig\":\"brig\"}",
+        "status": 422,
+        "body": "{\"message\":\"The selected rig is invalid.\",\"errors\":{\"rig\":[\"The selected rig is invalid.\"]}}"
+    },
+    {
+        "sent": "{\"name\":\"j\",\"rig\":\"Sloop\"}",
+        "status": 422,
+        "body": "{\"message\":\"The selected rig is invalid.\",\"errors\":{\"rig\":[\"The selected rig is invalid.\"]}}"
+    },
+    {
+        "sent": "{\"name\":\"j\",\"rig\":\"sloop,ketch\"}",
+        "status": 422,
+        "body": "{\"message\":\"The selected rig is invalid.\",\"errors\":{\"rig\":[\"The selected rig is invalid.\"]}}"
+    },
+    {
+        "sent": "{\"name\":\"j\",\"hull\":\"steel\"}",
+        "status": 422,
+        "body": "{\"message\":\"The selected hull is invalid.\",\"errors\":{\"hull\":[\"The selected hull is invalid.\"]}}"
+    },
+    {
+        "sent": "{\"name\":\"j\",\"hull\":\"iron\",\"rig\":\"brig\"}",
+        "status": 422,
+        "body": "{\"message\":\"The selected rig is invalid. (and 1 more error)\",\"errors\":{\"rig\":[\"The selected rig is invalid.\"],\"hull\":[\"The selected hull is invalid.\"]}}"
+    },
+    {
+        "sent": "{\"name\":\"j\",\"hull\":\"Iron\"}",
+        "status": 200,
+        "body": "name=j"
+    }
+]
