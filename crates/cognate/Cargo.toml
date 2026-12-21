@@ -61,3 +61,7 @@ required-features = ["laravel"]
 [[test]]
 name = "callbacks"
 required-features = ["laravel"]
+
+[[test]]
+name = "forward_root"
+required-features = ["laravel"]
