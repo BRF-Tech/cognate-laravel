@@ -163,7 +163,7 @@ pub fn generate_with(
     facts: facts::Facts,
     db: schema::DbSchema,
 ) -> Result<Generated> {
-    let analysis = analyze(options, facts, db)?;
+    let analysis = analyze_with_models(options, facts, db, models::analyze_rust)?;
     let not_here = analysis.app.rust_order.not_here.clone();
     let mut generated = render(analysis, &target::default_target());
     route_order_notes(&mut generated, &not_here);
@@ -250,6 +250,15 @@ pub fn render(analysis: Analysis, target: &dyn Target) -> Generated {
 
 /// Runs the decisions on loaded inputs: the IR and the report, independent of any target.
 pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> Result<Analysis> {
+    analyze_with_models(options, facts, db, models::analyze)
+}
+
+fn analyze_with_models(
+    options: &Options,
+    facts: facts::Facts,
+    db: schema::DbSchema,
+    read_models: fn(&facts::Facts, &schema::DbSchema, ir::Driver) -> models::Output,
+) -> Result<Analysis> {
     let driver = if db.driver == "pgsql" {
         ir::Driver::Postgres
     } else {
@@ -258,7 +267,7 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
     let mut units: Vec<Unit> = Vec::new();
     let mut warnings = facts.warnings.clone();
 
-    let m = models::analyze(&facts, &db, driver);
+    let m = read_models(&facts, &db, driver);
     units.extend(m.units);
     let mut fields: BTreeMap<String, Vec<(String, ir::FieldType, bool)>> = BTreeMap::new();
     for model in &m.models {

@@ -9632,6 +9632,36 @@ const FLOAT_GAP_PATHS: &[(&str, &str, &str, &[&str])] = &[
     ("FathomletController", "castModelView", "exact", &[]),
 ];
 
+/// Go receives the shared analysis of the same PHP model that the Rust CLI
+/// keeps in PHP. Both the model and its two routes must remain available.
+#[test]
+fn the_numeric_cast_guard_leaves_the_shared_analysis_for_go_intact() {
+    let opts = options("tenant-app");
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let shared = cognate_gen::analyze(&opts, facts, db).unwrap();
+    let plumb = shared
+        .app
+        .models
+        .iter()
+        .find(|m| m.name == "Plumb")
+        .unwrap();
+    assert!(
+        plumb
+            .fields
+            .iter()
+            .any(|f| { f.name == "depth" && f.ty == cognate_gen::ir::FieldType::F64 })
+    );
+    let report = serde_json::to_value(&shared.report).unwrap();
+    let gaps = cast_path_rows(
+        &report,
+        &[
+            ("PlumbController", "show", "exact", &[]),
+            ("PlumbController", "depth", "exact", &[]),
+        ],
+    );
+    assert!(gaps.is_empty(), "{gaps:?}");
+}
+
 /// Whether `text` calls `name` (`Json(`) as a name of its own, not as the end of a longer one
 /// (`ToJson(`, `isJson(`).
 fn calls_name(text: &str, name: &str) -> bool {

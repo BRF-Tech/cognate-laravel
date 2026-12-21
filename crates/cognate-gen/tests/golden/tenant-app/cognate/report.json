@@ -27,9 +27,9 @@
   "summary": {
     "units": 550,
     "by_status": {
-      "generated": 190,
-      "kept-in-PHP": 20,
-      "partial": 340
+      "generated": 185,
+      "kept-in-PHP": 21,
+      "partial": 344
     },
     "by_kind": {
       "config": {
@@ -43,8 +43,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 74,
-        "partial": 160
+        "generated": 72,
+        "partial": 162
       },
       "input": {
         "generated": 1
@@ -60,13 +60,13 @@
         "partial": 1
       },
       "model": {
-        "generated": 33,
-        "kept-in-PHP": 20,
+        "generated": 32,
+        "kept-in-PHP": 21,
         "partial": 14
       },
       "route": {
-        "generated": 73,
-        "partial": 161
+        "generated": 71,
+        "partial": 163
       },
       "service": {
         "generated": 3,
@@ -77,10 +77,10 @@
   "routes": {
     "total": 234,
     "registered": 234,
-    "complete": 73,
+    "complete": 71,
     "body_only": 1,
     "stub_categories": {
-      "guard prefix": 109,
+      "guard prefix": 111,
       "not translated yet: Besagew::findOrFail()": 1,
       "not translated yet: Bin::create()": 1,
       "not translated yet: Ingot::create()": 1,
@@ -127,9 +127,9 @@
   },
   "coverage": {
     "methods_total": 242,
-    "methods_translated": 82,
+    "methods_translated": 80,
     "expressions_total": 1563,
-    "expressions_translated": 747
+    "expressions_translated": 740
   },
   "units": [
     {
@@ -924,13 +924,11 @@
     {
       "kind": "model",
       "id": "model:App\\Models\\Plumb",
-      "status": "generated",
-      "file": "src/models/plumb.rs",
-      "source": "app/Models/Plumb.php",
-      "details": {
-        "fields": 2,
-        "relations": 0
-      }
+      "status": "kept-in-PHP",
+      "reasons": [
+        "`plumbs.depth`: the numeric column needs PHP's (float) of its text"
+      ],
+      "source": "app/Models/Plumb.php"
     },
     {
       "kind": "model",
@@ -3082,11 +3080,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/plumbs/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/PlumbController.php:10",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/plumbs/{id}",
         "php": "App\\Http\\Controllers\\PlumbController@show"
       }
@@ -3094,11 +3095,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/plumbs/{id}/depth",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/PlumbController.php:15",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/plumbs/{id}/depth",
         "php": "App\\Http\\Controllers\\PlumbController@depth"
       }
@@ -8034,27 +8038,59 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\PlumbController@depth",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/PlumbController.php:17 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Plumb::findOrFail()",
+          "location": "app/Http/Controllers/PlumbController.php:17",
+          "evidence": "`App\\Models\\Plumb`: PHP keeps the model: `plumbs.depth`: the numeric column needs PHP's (float) of its text"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Plumb::findOrFail()",
+          "location": "app/Http/Controllers/PlumbController.php:17",
+          "evidence": "`App\\Models\\Plumb`: PHP keeps the model: `plumbs.depth`: the numeric column needs PHP's (float) of its text"
+        }
+      ],
       "file": "src/http/handlers/plumb_controller.rs",
       "source": "app/Http/Controllers/PlumbController.php:15",
       "details": {
+        "cut": "app/Http/Controllers/PlumbController.php:17",
+        "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 5,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\PlumbController@show",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/PlumbController.php:12 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Plumb::findOrFail()",
+          "location": "app/Http/Controllers/PlumbController.php:12",
+          "evidence": "`App\\Models\\Plumb`: PHP keeps the model: `plumbs.depth`: the numeric column needs PHP's (float) of its text"
+        }
+      ],
       "file": "src/http/handlers/plumb_controller.rs",
       "source": "app/Http/Controllers/PlumbController.php:10",
       "details": {
+        "cut": "app/Http/Controllers/PlumbController.php:12",
+        "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 2,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -10681,6 +10717,12 @@
       "construct": "Mural::findOrFail()",
       "count": 3,
       "first": "app/Http/Controllers/MuralController.php:12"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Plumb::findOrFail()",
+      "count": 3,
+      "first": "app/Http/Controllers/PlumbController.php:17"
     },
     {
       "class": "not_yet",

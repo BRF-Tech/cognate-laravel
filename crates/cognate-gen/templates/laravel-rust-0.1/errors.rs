@@ -10,6 +10,23 @@
 
 use laravel::http::{Request, Response};
 
+/// Replace only a PostgreSQL numeric special-value decode error, before
+/// application callbacks. The diagnostic belongs to the guard, not the body.
+fn numeric_response(response: Response, error: &laravel::Error) -> (Response, Option<laravel::Error>) {
+    match crate::php::numeric_decode(error) {
+        Some(guard) => (
+            Response::new("Not Implemented".to_owned()).with_status(guard.status()),
+            Some(guard),
+        ),
+        None => (response, None),
+    }
+}
+
+/// A PostgreSQL app with decimal fields and no custom exception renderer.
+pub fn respond_numeric(response: Response, error: &laravel::Error, _: &Request) -> Response {
+    numeric_response(response, error).0
+}
+
 /// Symfony's `HttpException`, and what it extends and implements.
 pub const HTTP_EXCEPTION: &[&str] = &[
     "Symfony\\Component\\HttpKernel\\Exception\\HttpException",
@@ -204,6 +221,9 @@ impl Exception {
     /// `ModelNotFoundException`, with its message: `ModelNotFoundException::setModel`).
     /// `models` maps the generated models to their PHP classes.
     pub fn caught(error: &laravel::Error, models: &[(&str, &str)]) -> Self {
+        if let Some(guard) = crate::php::numeric_decode(error) {
+            return Self::of(&guard);
+        }
         if let Some(e) = error.downcast_ref::<Exception>() {
             return e.clone();
         }
@@ -966,6 +986,25 @@ mod framework_class_tests {
 #[cfg(test)]
 pub(crate) mod guard_tests {
     use super::*;
+
+    #[test]
+    fn only_the_postgres_numeric_decode_changes_the_response() {
+        let cause = laravel::db::sqlx::Error::ColumnDecode {
+            index: "amount".into(),
+            source: "BigDecimal does not support NaN values".into(),
+        };
+        let response = || Response::new(String::new())
+            .with_status(laravel::http::StatusCode::INTERNAL_SERVER_ERROR);
+        let original = laravel::Error::new(500, cause);
+        let (answer, guard) = numeric_response(response(), &original);
+        assert_eq!(answer.status().as_u16(), 501);
+        assert_guard("numeric read", &guard.unwrap());
+
+        let app = Exception::http(500, original.to_string());
+        let (answer, guard) = numeric_response(response(), &app);
+        assert_eq!(answer.status().as_u16(), 500);
+        assert!(guard.is_none());
+    }
 
     /// `error` is Cognate's 501: no class a PHP `catch` can name takes it, and it says why.
     pub(crate) fn assert_guard(name: &str, error: &laravel::Error) {

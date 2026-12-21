@@ -640,6 +640,38 @@ struct Pending {
 }
 
 pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
+    analyze_with(facts, schema, driver, |_| None)
+}
+
+/// Loading a model decodes every selected column, even when the handler only
+/// uses its key. Rust cannot decode a PostgreSQL NUMERIC or a SQLite INTEGER
+/// stored by numeric affinity as f64. Go reads the column through its text.
+pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
+    analyze_with(facts, schema, driver, |p| {
+        let field = p.model.fields.iter().find(|f| {
+            f.ty == FieldType::F64
+                && p.table.columns.iter().any(|c| {
+                    c.name == f.column.as_deref().unwrap_or(&f.name)
+                        && matches!(
+                            c.ty.split('(').next().unwrap_or("").trim(),
+                            "numeric" | "decimal"
+                        )
+                })
+        })?;
+        let column = field.column.as_deref().unwrap_or(&field.name);
+        Some(format!(
+            "`{}.{column}`: the numeric column needs PHP's (float) of its text",
+            p.table.name
+        ))
+    })
+}
+
+fn analyze_with(
+    facts: &Facts,
+    schema: &DbSchema,
+    driver: Driver,
+    keep: impl Fn(&Pending) -> Option<String>,
+) -> Output {
     let morph_map = morph_map(facts);
     let mut units = Vec::new();
     let mut taken = BTreeSet::new();
@@ -1093,6 +1125,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
         match kept_by_attributes(facts, &p.php.class, &p.table.name)
             .or_else(|| global_scope(facts, &sites, &p.php.class))
             .or_else(|| kept_without_key(p))
+            .or_else(|| keep(p))
         {
             None => true,
             Some(why) => {
@@ -3237,6 +3270,56 @@ mod tests {
         }
         let facts = Facts::load(app, &app.join("php-facts.json"), None).expect("facts");
         (dir, facts)
+    }
+
+    #[test]
+    fn numeric_affinity_is_a_rust_only_model_guard() {
+        let (_dir, mut facts) = app(None);
+        let attr = facts.models[0]
+            .attributes
+            .iter_mut()
+            .find(|a| a.name == "noted_at")
+            .unwrap();
+        attr.cast = Some("float".to_owned());
+        attr.hidden = true;
+        for (driver, name) in [(Driver::Postgres, "pgsql"), (Driver::Sqlite, "sqlite")] {
+            for ty in ["numeric", "decimal(8,2)", "double precision"] {
+                let schema = DbSchema {
+                    schema: "cognate.db-schema/1".to_owned(),
+                    driver: name.to_owned(),
+                    schemas: Vec::new(),
+                    tables: vec![Table {
+                        schema: None,
+                        name: "tides".to_owned(),
+                        columns: vec![
+                            column("id", "integer", false),
+                            column("noted_at", ty, false),
+                        ],
+                        primary_key: vec!["id".to_owned()],
+                        indexes: Vec::new(),
+                        foreign_keys: Vec::new(),
+                    }],
+                    views: Vec::new(),
+                };
+                let rust = analyze_rust(&facts, &schema, driver);
+                if ty == "double precision" {
+                    assert_eq!(rust.models.len(), 1);
+                } else {
+                    assert!(rust.models.is_empty(), "{name} {ty}");
+                    let why = &rust.kept[r"App\Models\Tide"];
+                    assert!(why.contains("tides.noted_at"), "{why}");
+                    assert!(why.contains("the numeric column needs PHP's (float) of its text"));
+                }
+                let shared = analyze(&facts, &schema, driver);
+                assert!(shared.kept.is_empty());
+                assert!(
+                    shared.models[0]
+                        .fields
+                        .iter()
+                        .any(|f| { f.name == "noted_at" && f.ty == FieldType::F64 })
+                );
+            }
+        }
     }
 
     /// A PostgreSQL `timestamp with time zone` column, its type as the migrated database names it

@@ -10,24 +10,30 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
-use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\PlumbController@show` (app/Http/Controllers/PlumbController.php:10).
 ///
 /// Routes: `GET|HEAD api/v1/plumbs/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/PlumbController.php:12` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - Plumb::findOrFail() at app/Http/Controllers/PlumbController.php:12
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\PlumbController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Plumb::query().filter(Plumb::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Plumb", cognate_find_ids)) } }))?).checked()?.into_response())
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/PlumbController.php:12, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\PlumbController@depth` (app/Http/Controllers/PlumbController.php:15).
 ///
 /// Routes: `GET|HEAD api/v1/plumbs/{id}/depth`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/PlumbController.php:17` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - Plumb::findOrFail() at app/Http/Controllers/PlumbController.php:17
+/// - Plumb::findOrFail() at app/Http/Controllers/PlumbController.php:17
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn depth(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\PlumbController::depth(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Plumb::query().filter(Plumb::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Plumb", cognate_find_ids)) } }).depth.clone()))?) })).checked()?.into_response())
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/PlumbController.php:17, isn't translated (see cognate/report.json)"));
 }

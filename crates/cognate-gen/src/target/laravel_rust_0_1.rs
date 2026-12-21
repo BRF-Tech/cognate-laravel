@@ -1123,7 +1123,7 @@ fn errors_rs(app: &App) -> String {
     } else {
         "/// Where the generated code stopped (`crate::php::not_translated`), the body says\n/// \"Not Implemented\": the reason is in the log.\n///\n"
     });
-    s.push_str("/// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):\n/// PHP prepares only the page it renders for one.\npub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let mut e = Exception::of_request(error, request);\n    let stopped = e.is(NOT_TRANSLATED[0]);\n    if stopped {\n        e.message = \"Not Implemented\".to_owned();\n    }\n");
+    s.push_str("/// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):\n/// PHP prepares only the page it renders for one.\npub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let (response, guard) = numeric_response(response, error);\n    let error = guard.as_ref().unwrap_or(error);\n    let mut e = Exception::of_request(error, request);\n    let stopped = e.is(NOT_TRANSLATED[0]);\n    if stopped {\n        e.message = \"Not Implemented\".to_owned();\n    }\n");
     if render.is_some() {
         s.push_str(
             "    if !stopped\n        && let Some(response) = render(&e, request)\n    {\n        return crate::route_check::miss_cache_headers(error, request, false, response);\n    }\n",
@@ -1316,6 +1316,15 @@ fn app_rs(app: &App) -> String {
             s,
             "\n        // {} (src/errors.rs).\n        .with_errors(|errors, _| {{\n            errors.respond(crate::errors::respond);\n        }})",
             parts.join(", then\n        // ")
+        );
+    } else if app.driver == Driver::Postgres
+        && app
+            .models
+            .iter()
+            .any(|m| m.fields.iter().any(|f| f.ty == FieldType::Decimal))
+    {
+        s.push_str(
+            "\n        .with_errors(|errors, _| {\n            errors.respond(crate::errors::respond_numeric);\n        })",
         );
     }
     if app.bridge.is_used() {

@@ -38,6 +38,24 @@ pub fn not_translated(message: impl Into<String>) -> laravel::Error {
     )
 }
 
+/// PostgreSQL NUMERIC special values reach PHP as text. Only these three
+/// SQLx column decode failures refer to them. All other errors pass through.
+pub(crate) fn numeric_decode(error: &laravel::Error) -> Option<laravel::Error> {
+    use laravel::db::sqlx::Error::ColumnDecode;
+
+    let ColumnDecode { source, .. } = error.downcast_ref::<laravel::db::sqlx::Error>()? else {
+        return None;
+    };
+    match source.to_string().as_str() {
+        "BigDecimal does not support NaN values"
+        | "invalid value for PgNumericSign: 0xD000"
+        | "invalid value for PgNumericSign: 0xF000" => {
+            Some(not_translated("PHP reads numeric NaN/Infinity as text"))
+        }
+        _ => None,
+    }
+}
+
 /// `null` for an optional slot.
 pub fn none<T>() -> Option<T> {
     None
@@ -2477,6 +2495,44 @@ mod tests {
         assert!(where_opt_int(json!("x")).is_err());
         assert!(where_opt_text(json!(["A"])).is_err());
         assert!(where_opt_int(json!([6])).is_err());
+    }
+
+    #[test]
+    fn only_postgres_numeric_special_values_stop_a_column_decode() {
+        use crate::errors::guard_tests::assert_guard;
+        use laravel::db::sqlx;
+
+        let decode = |message: &str| {
+            laravel::Error::new(
+                500,
+                sqlx::Error::ColumnDecode {
+                    index: "amount".into(),
+                    source: message.to_owned().into(),
+                },
+            )
+        };
+        for message in [
+            "BigDecimal does not support NaN values",
+            "invalid value for PgNumericSign: 0xD000",
+            "invalid value for PgNumericSign: 0xF000",
+        ] {
+            let error = decode(message);
+            let guard = numeric_decode(&error).unwrap();
+            assert_guard(message, &guard);
+            let caught = Exception::caught(&error, &[]);
+            assert_eq!(caught.classes, crate::errors::NOT_TRANSLATED);
+            assert_eq!(caught.message, "PHP reads numeric NaN/Infinity as text");
+            let response = laravel::http::IntoResponse::into_response(guard);
+            assert_eq!(response.status().as_u16(), 501);
+
+            let app = Exception::http(500, error.to_string());
+            assert!(numeric_decode(&app).is_none());
+            assert!(numeric_decode(&laravel::Error::msg(message)).is_none());
+            assert!(numeric_decode(&decode(&format!("{message} (other cause)"))).is_none());
+        }
+        for message in ["invalid value for PgNumericSign: 0xB000", "mismatched types"] {
+            assert!(numeric_decode(&decode(message)).is_none());
+        }
     }
 
     /// Where PHP goes on and this code can't, the call answers Cognate's 501: no `catch` of the
