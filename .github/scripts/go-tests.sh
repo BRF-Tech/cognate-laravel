@@ -9,6 +9,8 @@ race=(-race)
 required=(
   app:TestTheAppStarts
   app/php:TestNativeCSRFThroughTheKernel
+  app/php:TestNativeCSRFInputPrecedence
+  app/php:TestNativeCSRFPrecognition
   app/php:TestParserLimitsSurviveRendering
 )
 packages=(app/php)
@@ -23,6 +25,7 @@ case "$name" in
     required=(
       apptests:TestAnUnknownAPIPathAnswersAsPHP
       apptests:TestOnlyPHPDecidesWhichDisksHaveRoutes
+      apptests:TestNativeCSRFWithEncryptedCookies
       apptests:TestValuesOnSQLite
       apptests:TestValuesInAndNotInAListAnswerAsPHP
       apptests:TestABodyThatStallsIsWaitedFor

@@ -387,6 +387,7 @@ func overByteLimit(err error) bool {
 	for _, context := range []struct{ start, end string }{
 		{"the request body is larger than its ", " limit (Limits.Body or Limits.Uploads)"},
 		{"the form's text fields are larger than their ", " limit (Limits.Body)"},
+		{"the form's nested keys exceed their ", " limit (Limits.Body)"},
 		{"the JSON body's keys add up to more than their ", " limit (Limits.Body)"},
 		{"the JSON body's containers exceed their ", " limit (Limits.Body)"},
 	} {

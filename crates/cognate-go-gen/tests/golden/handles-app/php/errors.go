@@ -134,33 +134,68 @@ func WrapNativeCSRF(stack web.Stack) {
 type nativeCSRF struct{ middleware.ValidateCSRFToken }
 
 func (m nativeCSRF) Handle(r *web.Request, next web.Next) *web.Response {
-	checked := r
-	if LaravelMajor != 13 && !IsReading(r) && r.Header.Get("Sec-Fetch-Site") == "same-origin" {
-		// Only Laravel 13 accepts the origin in lieu of a token. Hide it
-		// from this check alone, sharing the parsed input and session.
-		checked = r.WithContext(r.Context())
-		checked.Header = r.Header.Clone()
-		checked.Header.Del("Sec-Fetch-Site")
-	}
-	passed := false
-	res := m.ValidateCSRFToken.Handle(checked, func(*web.Request) *web.Response {
-		passed = true
-		// ParseInput can replace Body with a reader over the buffered bytes.
-		r.Body = checked.Body
-		return next(r)
-	})
-	if passed {
-		return res
-	}
-	r.Body = checked.Body
-	// Translate only this check's failure, before the kernel renders it.
-	// Otherwise web/error.go copies X-Csrf-Error over the application's
-	// response after Render and uses 403 for its fallback page.
-	if errors.Is(res.Cause(), middleware.ErrCSRFTokenMismatch) {
-		return Abort(419, "CSRF token mismatch.")
+	site := r.Header.Get("Sec-Fetch-Site")
+	if !r.HasSession() || IsReading(r) || r.Is(m.Except...) ||
+		CSRFStepOf(site, LaravelMajor == 13, m.OriginOnly, m.AllowSameSite) != CSRFToken {
+		return m.ValidateCSRFToken.Handle(r, next)
 	}
 
-	return res
+	// PHP reads input('_token') before either header. Laravel Go binds
+	// only the body, which misses query parameters and treats "0" as a token.
+	parsed, failure := parseCheck(r)
+	if failure != nil {
+		return failure
+	}
+	fields, why := input(parsed)
+	if why != "" {
+		return web.Fail(NotTranslatedHere(why))
+	}
+	token, _ := fields.Get("_token")
+	if !Truthy(token) {
+		token = r.Header.Get("X-CSRF-TOKEN")
+	}
+
+	// Give just the selected value to the native check. Its constant-time
+	// comparison, encrypted cookie validation and post-action cookie refresh
+	// still run. A fresh input state prevents rebinding the original body.
+	req := r.Request.Clone(r.Context())
+	req.Body, req.GetBody, req.ContentLength = http.NoBody, nil, 0
+	req.Header.Del("Sec-Fetch-Site")
+	req.Header.Del("X-CSRF-TOKEN")
+	if Truthy(token) {
+		value, ok := token.(string)
+		if !ok {
+			return Abort(419, "CSRF token mismatch.")
+		}
+		req.Header.Set("X-CSRF-TOKEN", value)
+	}
+	checked := web.NewRequest(req).WithContext(r.Context())
+	checked.SetSession(r.Session())
+	guard := m.ValidateCSRFToken
+	guard.Except = nil // The original path was already checked above.
+	validate := func(check *web.Request) *web.Response {
+		passed := false
+		res := guard.Handle(check, func(*web.Request) *web.Response {
+			passed = true
+			return next(parsed)
+		})
+		// Translate only the middleware's own failure, before the kernel
+		// copies X-Csrf-Error onto the application's response.
+		if !passed && errors.Is(res.Cause(), middleware.ErrCSRFTokenMismatch) {
+			return Abort(419, "CSRF token mismatch.")
+		}
+
+		return res
+	}
+	if r.IsPrecognitive() {
+		// Mark only the isolated check. The outer middleware already sets
+		// Vary and Precognition on the application's response.
+		(web.HandlePrecognitiveRequests{}).Handle(checked, func(*web.Request) *web.Response {
+			return web.NoContent()
+		})
+	}
+
+	return validate(checked)
 }
 
 // NotTranslated answers 501 where the generated code stops: a body, or the rest of one, that

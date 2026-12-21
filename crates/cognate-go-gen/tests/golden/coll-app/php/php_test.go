@@ -999,6 +999,95 @@ func TestTheCSRFCheckAnswersAsEachLaravelMajor(t *testing.T) {
 
 // Exercise the real web stack. Looking at Render alone misses the headers
 // the kernel adds afterwards and the status it uses if a view is absent.
+func TestNativeCSRFInputPrecedence(t *testing.T) {
+	major := LaravelMajor
+	t.Cleanup(func() { LaravelMajor = major })
+	for _, c := range []struct {
+		name, body, query, header string
+		want                      int
+	}{
+		{"query", "field=value", "_token=valid", "", 204},
+		{"query before header", "field=value", "_token=bad", "valid", 419},
+		{"array before header", "field=value", "_token[]=bad", "valid", 419},
+		{"query before bad header", "field=value", "_token=valid", "bad", 204},
+		{"form before query", "_token=valid", "_token=bad", "bad", 204},
+		{"bad form", "_token=bad", "_token=valid", "valid", 419},
+		{"array form", "_token[]=bad", "_token=valid", "valid", 419},
+		{"falsy form uses header", "_token=0", "_token=bad", "valid", 204},
+		{"falsy query uses header", "field=value", "_token=0", "valid", 204},
+		{"empty form shadows query", "_token=", "_token=valid", "", 419},
+	} {
+		for _, version := range []int{12, 13} {
+			LaravelMajor = version
+			s := session.New("", nil)
+			sub := func(v string) string { return strings.ReplaceAll(v, "valid", s.Token()) }
+			body, query, header := sub(c.body), sub(c.query), sub(c.header)
+			action := false
+			stack := web.Stack{middleware.ValidateCSRFToken{}}
+			WrapNativeCSRF(stack)
+			handle := web.Handler(func(r *web.Request) *web.Response {
+				action = true
+				raw, err := io.ReadAll(r.Body)
+				if err != nil || string(raw) != body || r.URL.RawQuery != query || r.Header.Get("X-CSRF-TOKEN") != header {
+					t.Errorf("%s: the action's input changed", c.name)
+				}
+				return web.NoContent()
+			}).Through(stack...)
+			kernel := web.Kernel{
+				Handler: func(r *web.Request) *web.Response {
+					r.SetSession(s)
+					return handle(r)
+				},
+				Errors: web.Errors{Render: Render},
+			}
+			req := httptest.NewRequest(http.MethodPost, "/form?"+query, strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("Accept", "application/json")
+			if header != "" {
+				req.Header.Set("X-CSRF-TOKEN", header)
+			}
+			out := httptest.NewRecorder()
+			kernel.ServeHTTP(out, req)
+			cookie := false
+			for _, v := range out.Result().Cookies() {
+				cookie = cookie || v.Name == "XSRF-TOKEN" && v.Value == s.Token()
+			}
+			if out.Code != c.want || action != (c.want == 204) || cookie != (c.want == 204) {
+				t.Errorf("Laravel %d, %s: got %d, action=%v, cookie=%v, want %d", LaravelMajor, c.name, out.Code, action, cookie, c.want)
+			}
+		}
+	}
+}
+
+func TestNativeCSRFPrecognition(t *testing.T) {
+	s := session.New("", nil)
+	stack := web.Stack{web.HandlePrecognitiveRequests{}, middleware.ValidateCSRFToken{}}
+	WrapNativeCSRF(stack)
+	handle := web.Handler(func(r *web.Request) *web.Response {
+		if !r.IsPrecognitive() {
+			t.Error("the action lost its precognitive state")
+		}
+		return web.NoContent()
+	}).Through(stack...)
+	kernel := web.Kernel{
+		Handler: func(r *web.Request) *web.Response {
+			r.SetSession(s)
+			return handle(r)
+		},
+		Errors: web.Errors{Render: Render},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/form?_token="+s.Token(), nil)
+	req.Header.Set("Precognition", "true")
+	out := httptest.NewRecorder()
+	kernel.ServeHTTP(out, req)
+	if out.Code != 204 || len(out.Result().Cookies()) != 0 || out.Header().Get("Precognition") != "true" {
+		t.Errorf("precognitive request: got %d, want 204 without a new cookie", out.Code)
+	}
+	if strings.Count(strings.Join(out.Header().Values("Vary"), ","), "Precognition") != 1 {
+		t.Error("expected exactly one Precognition entry in Vary")
+	}
+}
+
 func TestNativeCSRFThroughTheKernel(t *testing.T) {
 	major, views, pages, callback := LaravelMajor, Views, ErrorViews, RenderCallback
 	t.Cleanup(func() {
@@ -3666,6 +3755,7 @@ func TestTheParseCheckAnswers501ForEveryBodyLaravelGoRefuses(t *testing.T) {
 		{"form fields", "POST", "/x", "application/x-www-form-urlencoded", "a=1&b=2&c=3&d=4", web.Limits{Body: 1 << 10, Uploads: 1 << 10, Fields: 3, Files: 1}, 501},
 		{"multipart fields", "POST", "/x", "multipart/form-data; boundary=b", multipartOf([2]string{`name="a"`, "1"}, [2]string{`name="b"`, "2"}), web.Limits{Body: 1 << 10, Uploads: 1 << 10, Fields: 1, Files: 1}, 501},
 		{"query pairs", "GET", "/x?a&b&c&d", "", "", small, 501},
+		{"form container bytes", "POST", "/x", "application/x-www-form-urlencoded", "a" + strings.Repeat("[b]", 9) + "=1", web.Limits{Body: 128, Uploads: 1 << 10, Fields: 1000, Files: 1}, 413},
 		{"JSON key bytes", "POST", "/x", "application/json", long, web.Limits{Body: 2000, Uploads: 1 << 10, Fields: 1000, Files: 1}, 413},
 		{"files", "POST", "/x", "multipart/form-data; boundary=b", multipartOf([2]string{`name="a"; filename="a.txt"`, "1"}, [2]string{`name="b"; filename="b.txt"`, "2"}), small, 501},
 		// Laravel Go's byte limits: its own 413.
