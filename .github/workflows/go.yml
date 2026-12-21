@@ -11,11 +11,13 @@ on:
     branches: [main]
     paths:
       - 'crates/cognate-go-gen/**'
+      - 'crates/cognate-gen/tests/fixtures/*.json'
       - 'go/**'
       - '.github/workflows/go.yml'
   pull_request:
     paths:
       - 'crates/cognate-go-gen/**'
+      - 'crates/cognate-gen/tests/fixtures/*.json'
       - 'go/**'
       - '.github/workflows/go.yml'
 
@@ -37,6 +39,7 @@ jobs:
           go-version: '1.27.4'
           cache-dependency-path: |
             crates/cognate-go-gen/tests/golden/*/go.sum
+            crates/cognate-go-gen/tests/app-tests/go.sum
             go/go.sum
       # Per app: gofmt -l lists nothing, go vet and go build pass; then the php package's tests and
       # the services runtime's (phprt, where the app has services) under the race detector, the
@@ -74,3 +77,13 @@ jobs:
             echo "failed:$failed"
             exit 1
           fi
+      # A golden app as a whole, over HTTP, where the framework decides part of the answer, and the
+      # values its database driver reads and writes (SQLite here).
+      - name: gofmt, go vet and the app tests
+        working-directory: crates/cognate-go-gen/tests/app-tests
+        env:
+          GOFLAGS: -mod=readonly
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -count=1 ./...

@@ -94,3 +94,10 @@ jobs:
           RUSTFLAGS: -D warnings
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
         run: cargo test --locked --lib --manifest-path crates/cognate-gen/tests/golden/worker-app/Cargo.toml
+      # A golden app as a whole, over HTTP, where the framework decides part of the answer, and the
+      # values its database driver reads and writes (SQLite here).
+      - name: the app tests
+        env:
+          RUSTFLAGS: -D warnings
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
+        run: cargo test --locked --manifest-path crates/cognate-gen/tests/app-tests/Cargo.toml

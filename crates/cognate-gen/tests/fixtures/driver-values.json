@@ -1,0 +1,63 @@
+{
+  "format": "cognate.driver-values/1",
+  "about": "What the database drivers of the two targets read and write, one value at a time, for the columns a Laravel migration makes. `columns` = each column's type; `stored` = SQL literals put into a column, which the target reads through a model; `written` = values the target writes through a model, null = NULL (a real or a float as the language's float, a numeric as the target's decimal type or its text). driver-values.rust.json and driver-values.go.json are the answers, written by the tests themselves with COGNATE_BLESS set (crates/cognate-gen/tests/app-tests/src/driver_values.rs, crates/cognate-go-gen/tests/app-tests/driver_values_test.go), so a change of the framework's version or its drivers shows as a diff of them.",
+  "columns": {
+    "sqlite": {
+      "d_float": "double",
+      "d_real": "real",
+      "d_numeric": "numeric",
+      "d_decimal": "numeric",
+      "d_integer": "integer",
+      "d_bool": "tinyint(1)",
+      "d_date": "date",
+      "d_time": "time",
+      "d_datetime": "datetime"
+    },
+    "pgsql": {
+      "d_float": "double precision",
+      "d_real": "real",
+      "d_numeric": "numeric",
+      "d_decimal": "numeric(8,2)",
+      "d_integer": "integer",
+      "d_bool": "boolean",
+      "d_date": "date",
+      "d_time": "time(0)",
+      "d_datetime": "timestamp(0)"
+    }
+  },
+  "stored": {
+    "sqlite": {
+      "d_float": ["0", "1", "-1.5", "0.1", "0.30000000000000004", "0.3333333333333333", "100", "123456789.125", "1e15", "1e16", "1e25", "1.7976931348623157e308", "5e-324", "-0.0", "'0.1'", "'text'", "''", "9e999", "9007199254740993", "NULL"],
+      "d_real": ["0", "1", "-1.5", "0.1", "0.30000000000000004", "0.3333333333333333", "100", "'0.1'", "'text'", "NULL"],
+      "d_numeric": ["0", "1", "1.10", "-12.50", "1234.56", "0.1", "999999.99", "100", "12345678901234567890.123456789", "0.00000001", "'1.10'", "'12345678901234567890.123456789'", "'text'", "1e25", "NULL"],
+      "d_decimal": ["0", "1", "1.10", "-12.50", "1234.56", "0.1", "999999.99", "'1.10'", "0.3", "NULL"],
+      "d_integer": ["0", "1", "-1", "2147483647", "-2147483648", "9223372036854775807", "1.5", "'7'", "'text'", "9223372036854775808", "NULL"],
+      "d_bool": ["0", "1", "2", "-1", "'1'", "'true'", "1.0", "NULL"],
+      "d_date": ["'2026-02-28'", "'1969-12-31'", "'0001-01-01'", "'9999-12-31'", "'2026-02-28 10:11:12'", "''", "20260228", "NULL"],
+      "d_time": ["'00:00:00'", "'08:05:09'", "'23:59:59'", "'08:05'", "'24:00:00'", "NULL"],
+      "d_datetime": ["'2026-02-28 23:59:59'", "'1969-12-31 23:59:59'", "'2026-03-29 02:30:00'", "'0001-01-01 00:00:00'", "'2026-02-28T23:59:59'", "'2026-02-28 23:59:59.123456'", "'2026-02-28'", "''", "1772323199", "NULL"]
+    },
+    "pgsql": {
+      "d_float": ["0", "1", "-1.5", "0.1", "0.30000000000000004", "0.3333333333333333", "100", "123456789.125", "1e15", "1e16", "1e25", "1.7976931348623157e308", "5e-324", "-0.0", "'NaN'", "'Infinity'", "'-Infinity'", "NULL"],
+      "d_real": ["0", "1", "0.1", "0.33333334", "16777216", "1e10", "3.4028235e38", "'NaN'", "NULL"],
+      "d_numeric": ["0", "1", "1.10", "-12.50", "1234.56", "0.1", "999999.99", "100", "12345678901234567890.123456789", "0.00000001", "'NaN'", "1e25", "NULL"],
+      "d_decimal": ["0", "1", "1.10", "-12.50", "1234.56", "0.1", "999999.99", "NULL"],
+      "d_integer": ["0", "1", "-1", "2147483647", "-2147483648", "NULL"],
+      "d_bool": ["true", "false", "NULL"],
+      "d_date": ["'2026-02-28'", "'1969-12-31'", "'0001-01-01'", "'9999-12-31'", "'infinity'", "NULL"],
+      "d_time": ["'00:00:00'", "'08:05:09'", "'23:59:59'", "'24:00:00'", "NULL"],
+      "d_datetime": ["'2026-02-28 23:59:59'", "'1969-12-31 23:59:59'", "'2026-03-29 02:30:00'", "'0001-01-01 00:00:00'", "'infinity'", "NULL"]
+    }
+  },
+  "written": {
+    "d_float": ["0", "1", "-1.5", "0.1", "0.30000000000000004", "0.3333333333333333", "100", "123456789.125", "1e15", "1e16", "1e25", "1.7976931348623157e308", "5e-324", "-0.0", "NaN", "inf", "-inf", null],
+    "d_real": ["0", "1", "0.1", "0.33333334", "16777216", "1e10", "3.4028235e38", null],
+    "d_numeric": ["0", "1", "1.10", "-12.50", "1234.56", "0.1", "999999.99", "100", "12345678901234567890.123456789", "0.00000001", null],
+    "d_decimal": ["0", "1", "1.10", "-12.50", "1234.56", "0.1", "999999.99", "1.005", "1000000", null],
+    "d_integer": ["0", "1", "-1", "2147483647", "-2147483648", null],
+    "d_bool": ["true", "false", null],
+    "d_date": ["2026-02-28", "1969-12-31", "0001-01-01", "9999-12-31", null],
+    "d_time": ["00:00:00", "08:05:09", "23:59:59", null],
+    "d_datetime": ["2026-02-28T23:59:59Z", "1969-12-31T23:59:59Z", "2026-02-28T23:59:59.999999Z", "0001-01-02T00:00:00Z", null]
+  }
+}
