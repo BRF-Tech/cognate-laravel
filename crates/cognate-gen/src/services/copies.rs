@@ -80,6 +80,32 @@ fn retained(world: &World, ctor: &pi::Constructor) -> BTreeSet<usize> {
 }
 
 impl World {
+    /// Only a pure, argument-free read of this exact nullable field can
+    /// stand in for a call. Inspect the first translation before refusing
+    /// the general object return on the copy pass.
+    fn nullable_field<'a>(&self, method: &'a pi::Method) -> Option<&'a pi::Member> {
+        if !method.public
+            || method.sig.receiver != pi::Receiver::Ref
+            || !method.sig.params.is_empty()
+            || !matches!(&method.sig.ret, Ty::Opt(t) if object(t).is_some_and(|c| self.changes(c)))
+        {
+            return None;
+        }
+        let pi::MethodBody::Translated { block, .. } = &method.body else {
+            return None;
+        };
+        let [Stmt::Return(Some(result))] = block.stmts.as_slice() else {
+            return None;
+        };
+        let K::Owned(read) = &result.kind else {
+            return None;
+        };
+        let K::Prop { object, field } = &read.kind else {
+            return None;
+        };
+        (matches!(&object.kind, K::This) && read.ty == method.sig.ret).then_some(field)
+    }
+
     /// Learn the call sites that transfer an argument to a field before
     /// inspecting callers (including callers declared before the constructor).
     /// Walk the first pass in place, without rebuilding or cloning its trees.
@@ -96,6 +122,22 @@ impl World {
                 let kept = retained(self, &s.ctor);
                 if !kept.is_empty() {
                     self.retained.insert(item.class.fqn.clone(), kept);
+                }
+                // A field with no initializer can still be uninitialized in PHP.
+                if !self.is_extended(&item.class.fqn)
+                    && let pi::CtorBody::Translated { fields, .. } = &s.ctor.body
+                {
+                    for method in &s.methods {
+                        if let Some(field) = self.nullable_field(method)
+                            && fields.iter().any(|(f, init)| {
+                                f == field
+                                    && matches!(init, FieldInit::Expr(_) | FieldInit::Param { .. })
+                            })
+                        {
+                            let key = pi::member_key(&item.class.fqn, &method.member.php);
+                            self.null_fields.insert(key, field.clone());
+                        }
+                    }
                 }
             }
         }
@@ -444,6 +486,44 @@ mod tests {
         assert!(s.ctor.sig.params[0].reassigned);
         let method = s.methods.iter().find(|m| m.member.php == "value").unwrap();
         assert!(method.sig.params[0].reassigned);
+    }
+
+    #[test]
+    fn nullable_getter_can_be_tested_without_transferring_its_result() {
+        let out = app(r"class Holder {
+                private ?Counter $item = null;
+                private ?Counter $late;
+                public function late(): ?Counter { return $this->late; }
+                public function get(): ?Counter { return $this->item; }
+                public function touch(): ?Counter {
+                    $counter = new Counter;
+                    $counter->bump();
+                    return $this->item;
+                }
+            }
+            class Reader {
+                public function missing(): bool {
+                    $holder = new Holder;
+                    return $holder->get() === null;
+                }
+                public function present(Holder $holder): bool { return null !== $holder->get(); }
+                public function uninitialized(Holder $h): bool { return $h->late() === null; }
+                public function effect(Holder $holder): bool { return $holder->touch() === null; }
+                public function read(Holder $holder): ?Counter { return $holder->get(); }
+                public function both(Holder $holder): ?Counter {
+                    if ($holder->get() === null) { return null; }
+                    return $holder->get();
+                }
+            }");
+        let world = out.catalog.world.unwrap();
+        assert!(world.changes(r"App\Counter"));
+        assert!(world.fully_translated(r"App\Reader", "missing"));
+        assert!(world.fully_translated(r"App\Reader", "present"));
+        assert!(!world.fully_translated(r"App\Holder", "get"));
+        assert!(!world.fully_translated(r"App\Reader", "read"));
+        assert!(!world.fully_translated(r"App\Reader", "both"));
+        assert!(!world.fully_translated(r"App\Reader", "effect"));
+        assert!(!world.fully_translated(r"App\Reader", "uninitialized"));
     }
 
     #[test]

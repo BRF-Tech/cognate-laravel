@@ -48,6 +48,8 @@ pub struct Output {
     pub calls: BTreeMap<String, BTreeSet<String>>,
 }
 
+pub(crate) mod identity;
+
 /// How generated code reaches a translated service.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Catalog {
@@ -239,6 +241,8 @@ pub(crate) struct World {
     objects: objects::ObjectFacts,
     /// Positions of arguments that become fields of the constructed object.
     retained: BTreeMap<String, BTreeSet<usize>>,
+    /// Public field getters that a strict null test can read without copying.
+    null_fields: BTreeMap<String, pi::Member>,
     /// Dispatch edges for translated services only. The object facts also
     /// cover implementations owned by other generators.
     service_implementors: BTreeMap<String, BTreeSet<String>>,
@@ -852,6 +856,13 @@ fn boot_states(facts: &Facts, world: &World, binds: &BTreeMap<String, Vec<Bindin
             }
             t.overrides.clear();
         }
+        let comparisons = identity::Comparisons::default();
+        for expr in &mut lines {
+            comparisons.expr(expr);
+        }
+        if let Some(reason) = comparisons.take_gap() {
+            t.gap(t.line, GapClass::NotYet, reason, String::new());
+        }
         if failed || !t.gaps.is_empty() {
             let mut gs = t.gaps.clone();
             if gs.is_empty() {
@@ -902,15 +913,22 @@ fn service_calls(
     changed: &mut BTreeSet<String>,
 ) -> BTreeMap<String, BTreeSet<String>> {
     let mut calls = named_calls(world);
-    let mut add = |member: String, runs: Vec<String>| {
-        calls.entry(member).or_default().extend(runs);
-    };
     for item in modules.iter().flat_map(|m| &m.items) {
         for (member, runs) in item.callees() {
             world.changed_receivers(&runs, changed);
-            add(member, runs);
+            // A strict null check can now read a field directly. For these
+            // getters, count the calls that survived translation. A second
+            // use that actually returns the object still calls the getter.
+            let callees = calls.entry(member).or_default();
+            if !world.null_fields.is_empty() {
+                callees.retain(|callee| !world.null_fields.contains_key(callee));
+            }
+            callees.extend(runs);
         }
     }
+    let mut add = |member: String, runs: Vec<String>| {
+        calls.entry(member).or_default().extend(runs);
+    };
     for (interface, classes) in &world.service_implementors {
         debug_assert!(classes.iter().all(|c| world.is_instance_of(c, interface)));
         for method in world.classes[interface].methods.keys() {
@@ -1226,6 +1244,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
     let mut world = World {
         objects,
         retained: BTreeMap::new(),
+        null_fields: BTreeMap::new(),
         service_implementors: BTreeMap::new(),
         classes: BTreeMap::new(),
         models,
@@ -3559,6 +3578,13 @@ impl<'w> Tr<'w> {
         if !self.gaps.is_empty() {
             return None;
         }
+        let comparisons = identity::Comparisons::default();
+        for stmt in &mut code {
+            comparisons.stmt(stmt);
+        }
+        if let Some(reason) = comparisons.take_gap() {
+            return self.not_yet(reason, "");
+        }
         let fall_off =
             (!always_returns(stmts) && self.kind != CtxKind::Constructor).then(|| self.fall_off());
         // `let mut` only where a variable changes.
@@ -5319,6 +5345,31 @@ impl<'w> Tr<'w> {
         )
     }
 
+    /// A strict null check observes only presence. For a proven field
+    /// getter, read the field once in its own module without returning
+    /// a copy. Other calls still need the method's full translation.
+    fn null_operand(&self, x: &X) -> Box<pi::Expr> {
+        if let K::MethodCall {
+            object,
+            method,
+            args,
+        } = &x.node.kind
+            && args.is_empty()
+            && let pi::Ty::Obj(class) = &object.ty
+            && class.module == self.class.module
+            && let Some(field) = self.world.null_fields.get(&key(&class.fqn, &method.php))
+        {
+            return Box::new(self.nd(
+                K::Prop {
+                    object: object.clone(),
+                    field: field.clone(),
+                },
+                &x.ty,
+            ));
+        }
+        bx(x)
+    }
+
     /// `x` as a float operand: an int is widened.
     fn as_f64(&self, x: &X) -> pi::Expr {
         match x.ty {
@@ -5556,13 +5607,13 @@ impl<'w> Tr<'w> {
                 if matches!(b.ty, T::Null)
                     && let T::Opt(_) = a.ty
                 {
-                    let e = self.nd(K::IsNone(bx(&a)), &T::Bool);
+                    let e = self.nd(K::IsNone(self.null_operand(&a)), &T::Bool);
                     return Some(xn(self.not_if(neg, e), T::Bool));
                 }
                 if matches!(a.ty, T::Null)
                     && let T::Opt(_) = b.ty
                 {
-                    let e = self.nd(K::IsNone(bx(&b)), &T::Bool);
+                    let e = self.nd(K::IsNone(self.null_operand(&b)), &T::Bool);
                     return Some(xn(self.not_if(neg, e), T::Bool));
                 }
                 let e = self.nd(
@@ -6093,6 +6144,9 @@ impl<'w> Tr<'w> {
             "count" | "sizeof" => rt(RtFn::Count, vec![v!(0)], T::Int),
             // One key (v0.12); `array_rand($a, $n)` returns an array of keys.
             "array_rand" if n == 1 => rt(RtFn::ArrayRand, vec![v!(0)], T::Value),
+            // The one-argument runtime operation returns every key. Discarding
+            // a filter would also discard its evaluation and its strictness.
+            "array_keys" if n > 1 => self.not_yet("array_keys() with a filter", ""),
             "array_values" | "array_keys" | "array_sum" | "array_flip" => {
                 let f = match name {
                     "array_values" => RtFn::ArrayValues,
