@@ -32,7 +32,7 @@ pub async fn first(Params(id_text): Params<String>) -> laravel::Result<Response>
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(Post::query().filter(Post::published.eq(true)).order_by(Post::id.desc()).limit(10).get().await?))?).into_response())
+    Ok(Json(crate::php::json_finite(&(Post::query().filter(Post::published.eq(true)).order_by(Post::id.desc()).limit(10).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\PostController@stats` (app/Http/Controllers/PostController.php:22).
@@ -43,7 +43,7 @@ pub async fn index() -> laravel::Result<Response> {
 pub async fn stats() -> laravel::Result<Response> {
     let count = i64::try_from(Post::query().count().await?).unwrap_or(i64::MAX);
     let any = Post::query().exists().await?;
-    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(count))?), "any": (crate::php::json_finite(&(any))?), "label": (crate::php::json_finite(&(if any { "some".to_owned() } else { "none".to_owned() }))?) })).into_response())
+    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(count))?), "any": (crate::php::json_finite(&(any))?), "label": (crate::php::json_finite(&(if any { "some".to_owned() } else { "none".to_owned() }))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\PostController@show` (app/Http/Controllers/PostController.php:17).
@@ -56,5 +56,5 @@ pub async fn show(Params(post_key): Params<i64>) -> laravel::Result<Response> {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key))),
     };
-    Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&(post.clone()))?), "title": (crate::php::json_finite(&(post.title.clone().to_ascii_uppercase()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&(post.clone()))?), "title": (crate::php::json_finite(&(post.title.clone().to_ascii_uppercase()))?) })).checked()?.into_response())
 }

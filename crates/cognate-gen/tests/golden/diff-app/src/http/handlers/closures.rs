@@ -18,7 +18,7 @@ use crate::php::Json;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn get_root() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "app": ("diff-fixture".to_owned()) })).into_response())
+    Ok(Json(serde_json::json!({ "app": ("diff-fixture".to_owned()) })).checked()?.into_response())
 }
 
 /// PHP: `Closure (routes/web.php:19)` (routes/web.php:19).
@@ -44,5 +44,5 @@ pub async fn get_notes_note_raw(Params(note_key): Params<i64>) -> laravel::Resul
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
-    Ok(Json(serde_json::json!({ "title": (crate::php::json_finite(&(note.title.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "title": (crate::php::json_finite(&(note.title.clone()))?) })).checked()?.into_response())
 }

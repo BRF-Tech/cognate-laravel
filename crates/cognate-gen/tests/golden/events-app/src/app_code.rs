@@ -24,7 +24,7 @@ pub async fn payment_controller_refusal(mut e: crate::errors::Exception) -> lara
             Ok({ let __m = php_rt::Value::Str(code.clone()); if php_rt::identical(&__m, &php_rt::Value::Str(php_rt::Str::from("insufficient_funds"))) { php_rt::Str::from("Not enough money.") } else if php_rt::identical(&__m, &php_rt::Value::Str(php_rt::Str::from("over_limit"))) { php_rt::Str::from("Over the limit.") } else { php_rt::Str::from("Payment failed.") } })
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
+        crate::errors::php_text(&cognate_value)?
     }, vec![("reason", serde_json::json!(code.clone())), ("status", serde_json::json!(status))]));
 }
 
@@ -49,7 +49,7 @@ pub async fn payment_controller_scaled(mut card: crate::services::support::RateC
             Ok(())
         })()
         .map_err(crate::errors::Exception::php)?;
-        crate::errors::php_json(&out)
+        crate::errors::php_json(&out)?
     };
     return Ok(out.clone());
 }

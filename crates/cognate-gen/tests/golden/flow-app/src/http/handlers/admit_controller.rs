@@ -25,7 +25,7 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
         request.validate::<crate::http::inputs::admit_controller_inputs::AdmitStoreInput>().await?
     };
     let visit = crate::app_code::permit_desk_admit(data.holder.clone(), data.code.clone(), data.note.clone()).await?;
-    Ok(Json(crate::php::json_finite(&(crate::app_code::admit_controller_summary(visit.clone()).await?))?).with_status(201))
+    Ok(Json(crate::php::json_finite(&(crate::app_code::admit_controller_summary(visit.clone()).await?))?).checked()?.with_status(201))
 }
 
 /// PHP: `App\Http\Controllers\AdmitController@show` (app/Http/Controllers/AdmitController.php:29).
@@ -35,5 +35,5 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn show(Params(visit): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let _ = crate::app_code::desk_controller_require_scope(&mut request, "read".to_owned()).await?;
-    Ok(Json(crate::php::json_finite(&(crate::app_code::admit_controller_summary({ let cognate_find_key = visit.clone(); let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Visit::query().filter(Visit::id.eq(crate::php::text_int_key(cognate_find_key.clone())?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Visit", cognate_find_ids)) } }).await?))?).into_response())
+    Ok(Json(crate::php::json_finite(&(crate::app_code::admit_controller_summary({ let cognate_find_key = visit.clone(); let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Visit::query().filter(Visit::id.eq(crate::php::text_int_key(cognate_find_key.clone())?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Visit", cognate_find_ids)) } }).await?))?).checked()?.into_response())
 }

@@ -20,5 +20,5 @@ use crate::php::Json;
 pub async fn summary() -> laravel::Result<Response> {
     let heated = i64::try_from(Bed::query().filter(Bed::heated.eq(true)).count().await?).unwrap_or(i64::MAX);
     let busy = Tray::query().filter(Tray::state.eq("busy".to_owned())).shared_lock().exists().await?;
-    Ok(Json(serde_json::json!({ "beds": (crate::php::json_finite(&(i64::try_from(Bed::query().count().await?).unwrap_or(i64::MAX)))?), "heated": (crate::php::json_finite(&(heated))?), "busy": (crate::php::json_finite(&(busy))?) })).into_response())
+    Ok(Json(serde_json::json!({ "beds": (crate::php::json_finite(&(i64::try_from(Bed::query().count().await?).unwrap_or(i64::MAX)))?), "heated": (crate::php::json_finite(&(heated))?), "busy": (crate::php::json_finite(&(busy))?) })).checked()?.into_response())
 }

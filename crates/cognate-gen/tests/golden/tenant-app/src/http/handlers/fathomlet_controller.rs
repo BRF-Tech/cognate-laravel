@@ -20,7 +20,7 @@ use crate::php::Json;
 pub async fn deck_cast(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::deckCast(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomdeck::query().filter(Fathomdeck::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomdeck", cognate_find_ids)) } };
-    Ok(Json(serde_json::json!({ "value": (crate::php::json_finite(&(row.dcast.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "value": (crate::php::json_finite(&(row.dcast.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@deckDouble` (app/Http/Controllers/FathomletController.php:77).
@@ -44,7 +44,7 @@ pub async fn deck_double(Params(id_text): Params<String>) -> laravel::Result<Res
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store() -> laravel::Result<Response> {
     let _ = laravel::model::create!(Fathomlet { fname: "made".to_owned(), fdouble: Some(1.5_f64), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+    Ok(Json(serde_json::json!({ "made": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@storeReal` (app/Http/Controllers/FathomletController.php:105).
@@ -80,7 +80,7 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 pub async fn read_cast(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::readCast(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
-    Ok(Json(serde_json::json!({ "value": (crate::php::json_finite(&(row.fcast.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "value": (crate::php::json_finite(&(row.fcast.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@castEncoded` (app/Http/Controllers/FathomletController.php:134).
@@ -99,8 +99,8 @@ pub async fn cast_encoded(Params(id_text): Params<String>) -> laravel::Result<Re
             Ok(php_rt::json_encode(&cognate_i0, 0_i64)?)
         })()
         .map_err(crate::errors::Exception::php)?;
-        crate::errors::php_json(&cognate_value)
-    }))?).into_response())
+        crate::errors::php_json(&cognate_value)?
+    }))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@castModelView` (app/Http/Controllers/FathomletController.php:166).
@@ -121,7 +121,7 @@ pub async fn cast_model_view(Params(id_text): Params<String>) -> laravel::Result
 pub async fn cast_return(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::castReturn(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
-    Ok(Json(crate::php::json_finite(&(row.fcast.clone()))?).into_response())
+    Ok(Json(crate::php::json_finite(&(row.fcast.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@castText` (app/Http/Controllers/FathomletController.php:122).
@@ -140,7 +140,7 @@ pub async fn cast_text(Params(id_text): Params<String>) -> laravel::Result<Respo
             Ok(php_rt::to_str(&match cognate_i0.clone() { Some(v) => php_rt::Value::from(v), None => php_rt::Value::Null })?)
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
+        crate::errors::php_text(&cognate_value)?
     }).into_response())
 }
 
@@ -171,7 +171,7 @@ pub async fn cast_words(Params(id_text): Params<String>) -> laravel::Result<Resp
             Ok(php_rt::concat(&[php_rt::Str::from("v="), php_rt::to_str(&match cognate_i0.clone() { Some(v) => php_rt::Value::from(v), None => php_rt::Value::Null })?]))
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
+        crate::errors::php_text(&cognate_value)?
     }).into_response())
 }
 
@@ -197,7 +197,7 @@ pub async fn read_double(Params(id_text): Params<String>) -> laravel::Result<Res
 pub async fn double_set(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::doubleSet(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
-    Ok(Json(serde_json::json!({ "set": (crate::php::json_finite(&(row.fdouble.clone().is_some()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "set": (crate::php::json_finite(&(row.fdouble.clone().is_some()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@readReal` (app/Http/Controllers/FathomletController.php:29).
@@ -232,7 +232,7 @@ pub async fn columns() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn columns_cast() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::Value::Array(Fathomlet::query().get().await?.into_iter().map(|row| serde_json::json!({ "id": (row.id), "fcast": (row.fcast) })).collect::<Vec<_>>())))?).into_response())
+    Ok(Json(crate::php::json_finite(&(serde_json::Value::Array(Fathomlet::query().get().await?.into_iter().map(|row| serde_json::json!({ "id": (row.id), "fcast": (row.fcast) })).collect::<Vec<_>>())))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@pluck` (app/Http/Controllers/FathomletController.php:50).
@@ -263,7 +263,7 @@ pub async fn real_count() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn since() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(i64::try_from(Fathomlet::query().filter(Fathomlet::fdouble.eq(1.5_f64)).count().await?).unwrap_or(i64::MAX)))?) })).into_response())
+    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(i64::try_from(Fathomlet::query().filter(Fathomlet::fdouble.eq(1.5_f64)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@falseReturn` (app/Http/Controllers/FathomletController.php:156).
@@ -272,7 +272,7 @@ pub async fn since() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn false_return() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(false)).into_response())
+    Ok(Json(serde_json::json!(false)).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@intReturn` (app/Http/Controllers/FathomletController.php:146).
@@ -281,7 +281,7 @@ pub async fn false_return() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn int_return() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(5_i64)).into_response())
+    Ok(Json(serde_json::json!(5_i64)).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@nullReturn` (app/Http/Controllers/FathomletController.php:161).
@@ -299,7 +299,7 @@ pub async fn null_return() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn true_return() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(true)).into_response())
+    Ok(Json(serde_json::json!(true)).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@lower` (app/Http/Controllers/FathomletController.php:91).
@@ -319,5 +319,5 @@ pub async fn lower() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upper() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "upper": (crate::php::json_finite(&("οδος".to_owned().to_uppercase()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "upper": (crate::php::json_finite(&("οδος".to_owned().to_uppercase()))?) })).checked()?.into_response())
 }

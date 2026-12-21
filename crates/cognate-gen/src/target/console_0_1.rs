@@ -6,7 +6,7 @@ use crate::body::console::{ConsoleE, EntryKey};
 /// A console rule's expression as Rust.
 pub fn expr_of(c: &ConsoleE) -> String {
     match c {
-        ConsoleE::PhpJson(v) => format!("crate::errors::php_json(&{})", expr(v)),
+        ConsoleE::PhpJson(v) => format!("crate::errors::php_json(&{})?", expr(v)),
         ConsoleE::Central | ConsoleE::CacheRemember { .. } => "()".to_owned(),
         ConsoleE::CacheForget(key) => format!("crate::php_cache::forget(&{}).await?", key_of(key)),
         // The generated enum serializes to its case's PHP value (`#[serde(rename = ..)]`).

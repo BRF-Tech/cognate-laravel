@@ -23,7 +23,7 @@ pub async fn copies(Params(code): Params<String>) -> laravel::Result<Response> {
         return Err(crate::errors::Exception::http(404, String::new()));
     };
     let copies = if { let cognate_of = book.clone(); Shelf::query().filter(Shelf::id.eq(cognate_of.shelf_id)).first().await? }.is_some() { crate::php::coll_values(&serde_json::json!(&{ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&Book::query().filter(Book::shelf_id.eq((crate::php::must_some({ let cognate_of = book.clone(); Shelf::query().filter(Shelf::id.eq(cognate_of.shelf_id)).first().await? }, "books".to_owned())?).id)).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "title": (b.title.clone()), "tag": (crate::app_code::book_price_tag(b.clone()).await?) }))); } crate::php::keyed_array(cognate_out) }))? } else { serde_json::json!([]) };
-    Ok(Json(serde_json::json!({ "copies": (crate::php::json_finite(&(copies.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "copies": (crate::php::json_finite(&(copies.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GenreController@featured` (app/Http/Controllers/GenreController.php:18).
@@ -58,7 +58,7 @@ return Ok(serde_json::json!({ "name": (s.name.clone()), "genre": ({
             Ok(genre.label.clone())
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
+        crate::errors::php_text(&cognate_value)?
     }), "aisles": ({
         let genre = genre.clone();
         #[allow(unused_parens)]
@@ -71,7 +71,7 @@ return Ok(serde_json::json!({ "name": (s.name.clone()), "genre": ({
     }) }));
 }).await?; cognate_out.push((cognate_k, serde_json::json!(cognate_v.clone()))); } crate::php::keyed_array(cognate_out) }))?))?;
     let tags = crate::php::coll_values(&serde_json::json!(crate::php::coll_unique(&serde_json::json!(&{ let mut cognate_out = Vec::new(); for (cognate_k, cognate_item) in crate::php::foreach_entries(&serde_json::json!(crate::php::coll_collapse({ let mut cognate_out = Vec::new(); for (_, s) in (&Shelf::query().filter(Shelf::labels.is_not_null()).order_by(Shelf::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push(serde_json::json!(match s.labels.clone() { Some(value) => value, None => serde_json::json!([]) })); } cognate_out })?))? { let t = crate::php::strict_text(cognate_item)?; cognate_out.push((cognate_k, serde_json::json!(if t.clone().contains(&":".to_owned()) { t.clone() } else { format!("tag:{}", t.clone()) }))); } crate::php::keyed_array(cognate_out) }))?))?;
-    Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(rows.clone()))?), "tags": (crate::php::json_finite(&(tags.clone()))?), "joined": (crate::php::json_finite(&(format!("# {}", crate::php::implode(" ".to_owned(), tags.clone())?).trim_matches(PHP_WHITESPACE).to_owned()))?), "quiet": (crate::php::json_finite(&(crate::php::mb_strtolower(&"ÇAĞRI Ünal".to_owned())))?) })).into_response())
+    Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(rows.clone()))?), "tags": (crate::php::json_finite(&(tags.clone()))?), "joined": (crate::php::json_finite(&(format!("# {}", crate::php::implode(" ".to_owned(), tags.clone())?).trim_matches(PHP_WHITESPACE).to_owned()))?), "quiet": (crate::php::json_finite(&(crate::php::mb_strtolower(&"ÇAĞRI Ünal".to_owned())))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GenreController@page` (app/Http/Controllers/GenreController.php:77).
@@ -98,7 +98,7 @@ pub async fn page(Params(kind): Params<String>) -> laravel::Result<Response> {
             Ok(style.view()?)
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
+        crate::errors::php_text(&cognate_value)?
     }; match cognate_view.as_str() { "catalog::cover" | "catalog::spine" => laravel::view::view(cognate_view.clone(), serde_json::json!({ "kind": (kind.clone()), "size": ({
         let style = style.clone();
         #[allow(unused_parens)]

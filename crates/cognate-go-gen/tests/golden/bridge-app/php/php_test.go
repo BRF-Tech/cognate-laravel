@@ -2572,6 +2572,113 @@ func phpType(v any) string {
 	return "?"
 }
 
+// A guard raised while rendering an error must survive the kernel's fallback
+// to the original error. Checking only the helper's Cause misses that fallback.
+func TestUnencodableErrorAnswers501ThroughTheKernel(t *testing.T) {
+	old := RenderCallback
+	t.Cleanup(func() { RenderCallback = old })
+	for _, name := range []string{"http", "validation", "authentication", "callback", "valid"} {
+		t.Run(name, func(t *testing.T) {
+			e := HTTP(http.StatusConflict, "\xff")
+			e.Header = http.Header{"X-Original": {"kept"}}
+			RenderCallback = nil
+			calls := 0
+			switch name {
+			case "validation":
+				e = &Exception{Classes: ValidationExceptionClasses, Message: "invalid", Errors: Object{{Key: "\xff", Value: "field"}}}
+			case "authentication":
+				e = &Exception{Classes: AuthenticationClasses, Message: "\xff"}
+			case "callback":
+				e.Message = "valid"
+				RenderCallback = func(*web.Request, *Exception) *web.Response {
+					calls++
+					return JSONResponse(Object{{Key: "invalid", Value: "\xff"}}, http.StatusCreated)
+				}
+			case "valid":
+				e.Message = "valid"
+			}
+
+			var reported []error
+			kernel := web.Kernel{
+				Handler: func(*web.Request) *web.Response { return web.Fail(e) },
+				Errors: web.Errors{
+					Render: Render,
+					Report: func(_ context.Context, err error) { reported = append(reported, err) },
+				},
+			}
+			req := httptest.NewRequest(http.MethodGet, "/error", nil)
+			req.Header.Set("Accept", "application/json")
+			out := httptest.NewRecorder()
+			kernel.ServeHTTP(out, req)
+			if got := out.Header().Get("Content-Type"); got != "application/json" {
+				t.Errorf("Content-Type = %q", got)
+			}
+			if name == "valid" {
+				if out.Code != http.StatusConflict || out.Header().Get("X-Original") != "kept" ||
+					out.Body.String() != "{\n    \"message\": \"valid\"\n}" || len(reported) != 0 {
+					t.Errorf("valid error changed: %d, %v, %q, reports %v", out.Code, out.Header(), out.Body, reported)
+				}
+				return
+			}
+			if out.Code != http.StatusNotImplemented || out.Header().Get("X-Original") != "" ||
+				out.Body.String() != "{\n    \"message\": \"Not Implemented\"\n}" {
+				t.Errorf("expected a clean 501, got %d, %v, %q", out.Code, out.Header(), out.Body)
+			}
+			if len(reported) != 1 || !failsClosed(reported[0]) || !strings.Contains(reported[0].Error(), jsonErrUTF8) {
+				t.Errorf("expected one named guard, got %v", reported)
+			}
+			if name == "callback" && calls != 1 {
+				t.Errorf("render callback ran %d times", calls)
+			}
+		})
+	}
+}
+
+// Laravel 12 and 13 reject invalid text and the 513th array in both response
+// modes. Returning the requested status with a different body hides the failure.
+func TestJSONResponsesRejectUnencodableData(t *testing.T) {
+	for _, mode := range []struct {
+		name   string
+		send   func(any, int) *web.Response
+		status int
+	}{
+		{"normal", JSONResponse, http.StatusCreated},
+		{"error", ErrorJSONResponse, http.StatusInternalServerError},
+	} {
+		for _, c := range []struct {
+			name string
+			data any
+			why  string
+		}{
+			{"value", Object{{Key: "message", Value: "\xc3("}}, jsonErrUTF8},
+			{"key", Object{{Key: "\xff", Value: "value"}}, jsonErrUTF8},
+			{"depth", jsonWrap(1, 513), jsonErrDepth},
+			{"empty object", jsonWrap(Object{}, 512), jsonErrDepth},
+			{"nan", Object{{Key: "value", Value: math.NaN()}}, floatJSONGap},
+			{"infinity", math.Inf(1), floatJSONGap},
+			{"negative infinity", math.Inf(-1), floatJSONGap},
+		} {
+			res := mode.send(c.data, mode.status)
+			var e *Exception
+			if !errors.As(res.Cause(), &e) || !failsClosed(e) || e.InstanceOf("Throwable") ||
+				e.StatusCode() != http.StatusNotImplemented || !strings.Contains(e.Message, c.why) {
+				t.Errorf("%s/%s: expected a named guard, got status %d, error %v", mode.name, c.name, res.Status, res.Cause())
+			}
+		}
+		for _, depth := range []int{511, 512} {
+			res := mode.send(jsonWrap(1, depth), mode.status)
+			want := strings.Repeat("[", depth) + "1" + strings.Repeat("]", depth)
+			body := string(res.Body)
+			if mode.name == "error" {
+				body = strings.Join(strings.Fields(body), "")
+			}
+			if res.Cause() != nil || res.Status != mode.status || body != want || res.Header.Get("Content-Type") != "application/json" {
+				t.Errorf("%s/depth %d: valid response changed", mode.name, depth)
+			}
+		}
+	}
+}
+
 // A JSON answer (response()->json()) with INF or NAN anywhere in it answers 501: PHP's
 // json_encode refuses them and Laravel's JsonResponse throws (php/tests/fixtures/
 // float-answers.json, the NAN, INF and -INF rows' json answers). Without them it is PHP's bytes,

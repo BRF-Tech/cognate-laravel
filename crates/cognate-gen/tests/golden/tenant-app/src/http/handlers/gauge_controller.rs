@@ -19,7 +19,7 @@ use crate::php::Json;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_armed() -> laravel::Result<Response> {
     let gauge = laravel::model::create!(Gauge { armed: Some(true), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(gauge.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(gauge.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@storeBallast` (app/Http/Controllers/GaugeController.php:92).
@@ -42,7 +42,7 @@ pub async fn store_ballast() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_caption() -> laravel::Result<Response> {
     let gauge = laravel::model::create!(Gauge { caption: Some("made".to_owned()), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(gauge.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(gauge.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@storeLoggedAt` (app/Http/Controllers/GaugeController.php:68).
@@ -52,7 +52,7 @@ pub async fn store_caption() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_logged_at() -> laravel::Result<Response> {
     let gauge = laravel::model::create!(Gauge { logged_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(gauge.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(gauge.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@storeLoggedOn` (app/Http/Controllers/GaugeController.php:80).
@@ -75,7 +75,7 @@ pub async fn store_logged_on() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_pitch() -> laravel::Result<Response> {
     let gauge = laravel::model::create!(Gauge { pitch: Some(1.5_f64), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(gauge.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(gauge.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@storeTally` (app/Http/Controllers/GaugeController.php:32).
@@ -85,7 +85,7 @@ pub async fn store_pitch() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_tally() -> laravel::Result<Response> {
     let gauge = laravel::model::create!(Gauge { tally: Some(crate::php::to_i32(3_i64)?), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(gauge.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(gauge.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@show` (app/Http/Controllers/GaugeController.php:10).
@@ -95,7 +95,7 @@ pub async fn store_tally() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GaugeController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }))?).into_response())
+    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@armed` (app/Http/Controllers/GaugeController.php:51).
@@ -105,7 +105,7 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn armed(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GaugeController::armed(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }).armed.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }).armed.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@ballast` (app/Http/Controllers/GaugeController.php:87).
@@ -128,7 +128,7 @@ pub async fn ballast(Params(id_text): Params<String>) -> laravel::Result<Respons
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn caption(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GaugeController::caption(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }).caption.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }).caption.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@loggedAt` (app/Http/Controllers/GaugeController.php:63).
@@ -138,7 +138,7 @@ pub async fn caption(Params(id_text): Params<String>) -> laravel::Result<Respons
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn logged_at(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GaugeController::loggedAt(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::clock::at(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }).logged_at)))?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::clock::at(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }).logged_at)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@loggedOn` (app/Http/Controllers/GaugeController.php:75).
@@ -161,7 +161,7 @@ pub async fn logged_on(Params(id_text): Params<String>) -> laravel::Result<Respo
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn pitch(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GaugeController::pitch(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }).pitch.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }).pitch.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@tally` (app/Http/Controllers/GaugeController.php:27).
@@ -171,5 +171,5 @@ pub async fn pitch(Params(id_text): Params<String>) -> laravel::Result<Response>
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn tally(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GaugeController::tally(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }).tally.clone().map(i64::from)))?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Gauge::query().filter(Gauge::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Gauge", cognate_find_ids)) } }).tally.clone().map(i64::from)))?) })).checked()?.into_response())
 }

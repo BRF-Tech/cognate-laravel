@@ -19,7 +19,7 @@ use crate::php::Json;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn get_apples_count(Params(count_text): Params<String>, cognate_locale: crate::lang::Locale) -> laravel::Result<Response> {
     let count = crate::php::route_int(count_text.clone(), "{closure}(): Argument #1 ($count) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "text": (crate::php::json_finite(&(cognate_locale.choice("messages.apples", count, &[], None)))?), "locale": (crate::php::json_finite(&(cognate_locale.as_str().to_owned()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "text": (crate::php::json_finite(&(cognate_locale.choice("messages.apples", count, &[], None)))?), "locale": (crate::php::json_finite(&(cognate_locale.as_str().to_owned()))?) })).checked()?.into_response())
 }
 
 /// PHP: `Closure (routes/web.php:12)` (routes/web.php:12).
@@ -64,7 +64,7 @@ pub async fn get_hi_who(Params(who): Params<String>) -> laravel::Result<Response
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn get_ip(request: laravel::http::Request) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "known": (crate::php::json_finite(&(Some(request.ip().to_string()).is_some()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "known": (crate::php::json_finite(&(Some(request.ip().to_string()).is_some()))?) })).checked()?.into_response())
 }
 
 /// PHP: `Closure (routes/web.php:7)` (routes/web.php:7).
@@ -76,7 +76,7 @@ pub async fn get_len_word(Params(word): Params<String>) -> laravel::Result<Respo
     if (word.clone().len() as i64) > 20_i64 {
         return Err(crate::errors::Exception::http(422, String::new()));
     }
-    Ok(Json(serde_json::json!({ "len": (crate::php::json_finite(&((word.clone().len() as i64)))?), "lower": (crate::php::json_finite(&(word.clone().to_ascii_lowercase()))?), "min": (crate::php::json_finite(&((word.clone().len() as i64).min(3_i64)))?) })).into_response())
+    Ok(Json(serde_json::json!({ "len": (crate::php::json_finite(&((word.clone().len() as i64)))?), "lower": (crate::php::json_finite(&(word.clone().to_ascii_lowercase()))?), "min": (crate::php::json_finite(&((word.clone().len() as i64).min(3_i64)))?) })).checked()?.into_response())
 }
 
 /// PHP: `Closure (routes/web.php:22)` (routes/web.php:22).
@@ -85,7 +85,7 @@ pub async fn get_len_word(Params(word): Params<String>) -> laravel::Result<Respo
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn get_nested(cognate_locale: crate::lang::Locale) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "nested": (crate::php::json_finite(&(cognate_locale.trans_json("messages.nested", &[], None)))?), "in_tr": (crate::php::json_finite(&(cognate_locale.trans("messages.welcome", &[("name", crate::lang::Arg::from("x".to_owned()))], Some("tr"))))?) })).into_response())
+    Ok(Json(serde_json::json!({ "nested": (crate::php::json_finite(&(cognate_locale.trans_json("messages.nested", &[], None)))?), "in_tr": (crate::php::json_finite(&(cognate_locale.trans("messages.welcome", &[("name", crate::lang::Arg::from("x".to_owned()))], Some("tr"))))?) })).checked()?.into_response())
 }
 
 /// PHP: `Closure (routes/web.php:21)` (routes/web.php:21).

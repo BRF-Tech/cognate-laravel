@@ -9643,6 +9643,18 @@ fn calls_name(text: &str, name: &str) -> bool {
     })
 }
 
+#[test]
+fn json_depth_is_checked_before_applying_the_status() {
+    let out = outputs("flow-app");
+    let handler = &out["src/http/handlers/admit_controller.rs"];
+    for call in [
+        ".checked()?.into_response()",
+        ".checked()?.with_status(201)",
+    ] {
+        assert!(handler.contains(call), "missing {call}");
+    }
+}
+
 /// Every answer's JSON goes through one writer, `crate::php::Json`, whose numbers are PHP's
 /// (`php_rt::float_repr`: json_encode with serialize_precision -1, where serde's own writer
 /// differs on 21 of 41 doubles) and which answers 501 for a NAN or INF, where PHP's json_encode

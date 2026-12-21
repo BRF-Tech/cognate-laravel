@@ -45,5 +45,5 @@ pub async fn perks(Params(code): Params<String>) -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store(Params(code): Params<String>) -> laravel::Result<Response> {
     let locker = laravel::model::create!(Locker { code: code.clone(), contents: Some(serde_json::json!({ "coat": (1_i64), "path": ("a/b".to_owned()) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).with_status(201))
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.with_status(201))
 }

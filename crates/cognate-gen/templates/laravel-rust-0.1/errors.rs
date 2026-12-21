@@ -659,6 +659,9 @@ pub fn truthy(s: &str) -> bool {
 /// `response()->json($data, $status)`: the body `json_encode` writes with Laravel's default
 /// flags (`/` and non-ASCII escaped), and `Content-Type: application/json`.
 pub fn json(data: &serde_json::Value, status: i64) -> Response {
+    if let Err(error) = crate::php::check_json_depth(data) {
+        return laravel::http::IntoResponse::into_response(error);
+    }
     let mut body = String::new();
     encode(data, &mut body);
     let status = u16::try_from(status).ok().and_then(|s| laravel::http::StatusCode::from_u16(s).ok());

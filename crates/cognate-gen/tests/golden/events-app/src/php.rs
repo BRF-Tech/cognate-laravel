@@ -1433,6 +1433,35 @@ pub const FLOAT_JSON_GAP: &str = "PHP's json_encode throws on NAN/INF: the PHP a
 /// Every other byte is the same as laravel-rust's `Json`'s.
 pub struct Json<T>(pub T);
 
+impl Json<Value> {
+    /// Check the assembled response before setting its HTTP status. An outer
+    /// object or array adds one level to each value returned by a service.
+    pub fn checked(self) -> laravel::Result<Self> {
+        check_json_depth(&self.0)?;
+        Ok(self)
+    }
+}
+
+/// Laravel's JsonResponse accepts 512 nested arrays or objects, including empty ones.
+pub fn check_json_depth(value: &Value) -> laravel::Result<()> {
+    fn fits(value: &Value, remaining: usize) -> bool {
+        match value {
+            Value::Array(items) => {
+                remaining > 0 && items.iter().all(|item| fits(item, remaining - 1))
+            }
+            Value::Object(fields) => {
+                remaining > 0 && fields.values().all(|item| fits(item, remaining - 1))
+            }
+            _ => true,
+        }
+    }
+
+    if !fits(value, 512) {
+        return Err(not_translated("PHP's json_encode refuses a response nested deeper than 512 levels"));
+    }
+    Ok(())
+}
+
 impl<T: serde::Serialize> laravel::http::IntoResponse for Json<T> {
     fn into_response(self) -> laravel::http::Response {
         let mut body = Vec::new();
@@ -2128,6 +2157,47 @@ fn php_int_prefix(s: &str) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn json_depth_counts_empty_and_outer_containers() {
+        fn nested(mut value: Value, count: usize) -> Value {
+            for _ in 0..count {
+                value = Value::Array(vec![value]);
+            }
+            value
+        }
+
+        for depth in [511, 512] {
+            assert!(Json(nested(Value::Null, depth)).checked().is_ok());
+        }
+        for value in [
+            nested(Value::Null, 513),
+            nested(serde_json::json!({}), 512),
+            nested(serde_json::json!([]), 512),
+            Value::Object([("data".into(), nested(Value::Null, 512))].into_iter().collect()),
+        ] {
+            let Err(error) = Json(value).checked() else {
+                panic!("accepted a response deeper than 512 levels");
+            };
+            crate::errors::guard_tests::assert_guard("JSON depth", &error);
+        }
+    }
+
+    #[tokio::test]
+    async fn error_callbacks_check_depth_before_setting_the_status() {
+        let mut data = serde_json::Value::Null;
+        for _ in 0..512 {
+            data = serde_json::Value::Array(vec![data]);
+        }
+        assert_eq!(crate::errors::json(&data, 409).status().as_u16(), 409);
+        let deep = serde_json::Value::Array(vec![data]);
+        let answer = crate::errors::json(&deep, 201);
+        assert_eq!(answer.status().as_u16(), 501);
+        let bytes = laravel::axum::body::to_bytes(answer.into_http().into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert!(!String::from_utf8_lossy(&bytes).contains("json_encode"));
+    }
 
     #[test]
     fn collections_of_values_like_php() {
@@ -4125,14 +4195,13 @@ pub fn config_text(key: &str) -> laravel::Result<String> {
     crate::php_rt::set_config(crate::php::php_config());
     let value = crate::php_rt::config(&crate::php_rt::Str::from(key), crate::php_rt::Value::Null)
         .map_err(crate::errors::Exception::php)?;
-    Ok(crate::php_rt::to_str(&value).map_err(crate::errors::Exception::php)?.to_string_lossy())
+    crate::errors::php_text(&crate::php_rt::to_str(&value).map_err(crate::errors::Exception::php)?)
 }
 
 /// `config($key)` as PHP's config files set it, as an array value.
-pub fn config_json(key: String) -> Value {
+pub fn config_json(key: String) -> laravel::Result<Value> {
     crate::php_rt::set_config(crate::php::php_config());
-    match crate::php_rt::config(&crate::php_rt::Str::from(key.as_str()), crate::php_rt::Value::Null) {
-        Ok(v) => crate::errors::php_json(&v),
-        Err(_) => Value::Null,
-    }
+    let value = crate::php_rt::config(&crate::php_rt::Str::from(key.as_str()), crate::php_rt::Value::Null)
+        .map_err(crate::errors::Exception::php)?;
+    crate::errors::php_json(&value)
 }

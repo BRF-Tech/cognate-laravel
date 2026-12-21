@@ -40,7 +40,7 @@ impl NotifyPartnerOfPaidInvoice {
             Ok(php_rt::json_encode(&cognate_i0, 4194304_i64)?)
         })()
         .map_err(crate::errors::Exception::php)?;
-        crate::errors::php_json(&cognate_value)
+        crate::errors::php_json(&cognate_value)?
     };
         let digest = crate::php_hash::hash_hmac_sha256(Some(crate::php::strict_text(document.clone())?), Some(partner.shared_secret.clone()))?;
         let reply = crate::http_client::Pending::new("POST", partner.callback_url.clone()).header("X-Partner-Key", partner.key_label.clone(), true).header("X-Invoice-Digest", Some(format!("hmac-sha256 {}", digest.clone())), true).body(crate::php::strict_text(document.clone())?, "application/json".to_owned()).send().await?;

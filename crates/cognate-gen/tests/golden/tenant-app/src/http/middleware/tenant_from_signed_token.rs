@@ -21,7 +21,7 @@ pub async fn tenant_from_signed_token(mut request: Request, next: Next) -> larav
         crate::php_rt::set_config(crate::php::php_config());
         let service = crate::services::support::SignedTokens::new().map_err(crate::errors::Exception::php)?;
         let result = service.read(crate::php_rt::Str::from(&*token.clone())).map_err(crate::errors::Exception::php)?;
-        crate::errors::php_json(&result)
+        crate::errors::php_json(&result)?
     };
     if !crate::errors::json_truthy(&claims.clone()) {
         return Err(crate::errors::Exception::http(401, "Unreadable token.".to_owned()));

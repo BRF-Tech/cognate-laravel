@@ -75,7 +75,7 @@ pub async fn shipping_desk_quote(mut tariff_id: String, mut zone: String, mut gr
             Ok(tariff.pricer_class()?)
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
+        crate::errors::php_text(&cognate_value)?
     };
         let cognate_obj: Box<dyn crate::services::shipping_contracts::Pricer> = match cognate_class.trim_start_matches('\\').to_ascii_lowercase().as_str() {
             "app\\shipping\\pricers\\expresspricer" => Box::new(crate::services::shipping_pricers::ExpressPricer::new().map_err(crate::errors::Exception::php)?),
@@ -126,7 +126,7 @@ pub async fn shipping_desk_quote(mut tariff_id: String, mut zone: String, mut gr
             Ok(tariff.id()?)
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
+        crate::errors::php_text(&cognate_value)?
     }), "cents": ({
         let priced = priced.clone();
         #[allow(unused_parens)]
@@ -144,6 +144,6 @@ pub async fn shipping_desk_quote(mut tariff_id: String, mut zone: String, mut gr
             Ok(priced.rounder.clone())
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
+        crate::errors::php_text(&cognate_value)?
     }), "lead": (lead.clone().map(|m| m.label)), "route": ((manifest.clone()).route.clone()) }));
 }

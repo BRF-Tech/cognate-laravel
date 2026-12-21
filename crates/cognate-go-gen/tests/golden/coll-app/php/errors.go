@@ -305,6 +305,24 @@ var (
 // unauthenticated request), HTML through the converted `errors::` views. APP_DEBUG's detailed
 // pages aren't reproduced.
 func Render(r *web.Request, err error) *web.Response {
+	res := renderException(r, err)
+	if res == nil {
+		return nil
+	}
+	// Laravel Go discards a failed Render response and renders the original
+	// error again (web/error.go:448-467). Finish the guard here, without
+	// calling application callbacks or copying the original error's headers.
+	if guard, ok := errors.AsType[*Exception](res.Cause()); ok && guard.InstanceOf(NotTranslatedClass) {
+		r.Report(guard)
+		renderedAs(r, guard, false)
+
+		return ErrorJSONResponse(Object{{Key: "message", Value: "Not Implemented"}}, http.StatusNotImplemented)
+	}
+
+	return res
+}
+
+func renderException(r *web.Request, err error) *web.Response {
 	e := Of(r, err)
 	if e.InstanceOf(NotTranslatedClass) {
 		// Where the generated code stops (a handler, a middleware or a service that fails

@@ -19,7 +19,7 @@ use crate::php::Json;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store(Params(name): Params<String>) -> laravel::Result<Response> {
     let user = laravel::model::create!(User { name: name.clone(), email: format!("{}@example.com", name.clone()), password: crate::php::hashed_cast(&format!("secret {}", name.clone())).await?, note: Some(crate::php::encrypt(format!("a note for {}", name.clone()))?), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(user.id))?), "note": (crate::php::json_finite(&(crate::php::decrypt_opt(user.note.clone())?))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(user.id))?), "note": (crate::php::json_finite(&(crate::php::decrypt_opt(user.note.clone())?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\UserController@password` (app/Http/Controllers/UserController.php:25).
@@ -41,5 +41,5 @@ pub async fn password(Params((user_key, password)): Params<(i64, String)>) -> la
             user.updated_at = cognate_now;
         }
     }
-    Ok(Json(serde_json::json!({ "note": (crate::php::json_finite(&(crate::php::decrypt_opt(user.note.clone())?))?) })).into_response())
+    Ok(Json(serde_json::json!({ "note": (crate::php::json_finite(&(crate::php::decrypt_opt(user.note.clone())?))?) })).checked()?.into_response())
 }

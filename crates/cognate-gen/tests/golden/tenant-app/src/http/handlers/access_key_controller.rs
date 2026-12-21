@@ -40,5 +40,5 @@ pub async fn digests() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn by_digest(Params(digest): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::Value::Array(AccessKey::query().filter(AccessKey::digest.eq(digest.clone())).order_by(AccessKey::digest).get().await?.into_iter().map(|row| serde_json::json!({ "id": (row.id) })).collect::<Vec<_>>())))?).into_response())
+    Ok(Json(crate::php::json_finite(&(serde_json::Value::Array(AccessKey::query().filter(AccessKey::digest.eq(digest.clone())).order_by(AccessKey::digest).get().await?.into_iter().map(|row| serde_json::json!({ "id": (row.id) })).collect::<Vec<_>>())))?).checked()?.into_response())
 }

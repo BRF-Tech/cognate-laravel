@@ -11,6 +11,7 @@ use crate::names::{self, string_literal as lit};
 
 /// Runtime operations that can fail (PHP throws): the call ends with `?`.
 const FALLIBLE: &[&str] = &[
+    "config_json",
     "bind_int",
     "bind_opt_int",
     "bind_text",

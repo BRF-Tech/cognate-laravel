@@ -19,7 +19,7 @@ use crate::php::Json;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn log() -> laravel::Result<Response> {
     let _ = laravel::model::create!(Reef { label: "made".to_owned(), logged_at: Some(crate::clock::db_time(crate::clock::now())), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+    Ok(Json(serde_json::json!({ "made": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ReefController@show` (app/Http/Controllers/ReefController.php:13).
@@ -42,5 +42,5 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn logged(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ReefController::logged(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "at": (crate::php::json_finite(&(crate::clock::at(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Reef::query().filter(Reef::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Reef", cognate_find_ids)) } }).logged_at)))?) })).into_response())
+    Ok(Json(serde_json::json!({ "at": (crate::php::json_finite(&(crate::clock::at(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Reef::query().filter(Reef::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Reef", cognate_find_ids)) } }).logged_at)))?) })).checked()?.into_response())
 }

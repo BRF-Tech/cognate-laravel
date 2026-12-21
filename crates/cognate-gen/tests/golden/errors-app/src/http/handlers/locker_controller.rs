@@ -113,7 +113,7 @@ pub async fn create_jnote_text() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn create_label() -> laravel::Result<Response> {
     let locker = laravel::model::create!(Locker { label: "a label".to_owned(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createPin` (app/Http/Controllers/LockerController.php:439).
@@ -123,7 +123,7 @@ pub async fn create_label() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn create_pin() -> laravel::Result<Response> {
     let locker = laravel::model::create!(Locker { label: "made".to_owned(), pin: Some(crate::php::hashed_cast(&"a pin".to_owned()).await?), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createSecret` (app/Http/Controllers/LockerController.php:82).
@@ -133,7 +133,7 @@ pub async fn create_pin() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn create_secret() -> laravel::Result<Response> {
     let locker = laravel::model::create!(Locker { label: "made".to_owned(), secret: Some(crate::php::encrypt("a secret".to_owned())?), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createShape` (app/Http/Controllers/LockerController.php:286).
@@ -260,7 +260,7 @@ pub async fn find_jnote(Params(id_text): Params<String>) -> laravel::Result<Resp
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn find_label(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findLabel(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(Locker::query().filter(Locker::id.eq(id)).first().await?.map(|m| m.label)))?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(Locker::query().filter(Locker::id.eq(id)).first().await?.map(|m| m.label)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findPin` (app/Http/Controllers/LockerController.php:429).
@@ -270,7 +270,7 @@ pub async fn find_label(Params(id_text): Params<String>) -> laravel::Result<Resp
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn find_pin(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findPin(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::hash_text_opt(Locker::query().filter(Locker::id.eq(id)).first().await?.map(|m| m.pin).flatten())))?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::hash_text_opt(Locker::query().filter(Locker::id.eq(id)).first().await?.map(|m| m.pin).flatten())))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findSecret` (app/Http/Controllers/LockerController.php:72).
@@ -280,7 +280,7 @@ pub async fn find_pin(Params(id_text): Params<String>) -> laravel::Result<Respon
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn find_secret(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findSecret(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::decrypt_opt(Locker::query().filter(Locker::id.eq(id)).first().await?.map(|m| m.secret).flatten())?))?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::decrypt_opt(Locker::query().filter(Locker::id.eq(id)).first().await?.map(|m| m.secret).flatten())?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findShape` (app/Http/Controllers/LockerController.php:276).
@@ -361,7 +361,7 @@ pub async fn pluck_jnote() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn pluck_label() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::json!(Locker::query().pluck(Locker::label).await?)))?).into_response())
+    Ok(Json(crate::php::json_finite(&(serde_json::json!(Locker::query().pluck(Locker::label).await?)))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckPin` (app/Http/Controllers/LockerController.php:434).
@@ -370,7 +370,7 @@ pub async fn pluck_label() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn pluck_pin() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::hash_texts(Locker::query().pluck(Locker::pin).await?))))?).into_response())
+    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::hash_texts(Locker::query().pluck(Locker::pin).await?))))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckSecret` (app/Http/Controllers/LockerController.php:77).
@@ -379,7 +379,7 @@ pub async fn pluck_pin() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn pluck_secret() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::decrypt_each(Locker::query().pluck(Locker::secret).await?)?)))?).into_response())
+    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::decrypt_each(Locker::query().pluck(Locker::secret).await?)?)))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckShape` (app/Http/Controllers/LockerController.php:281).
@@ -461,7 +461,7 @@ pub async fn upsert_jnote() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsert_label() -> laravel::Result<Response> {
     let locker = { let cognate_f0 = "made".to_owned(); let cognate_v0 = "a label".to_owned(); let (mut cognate_upserted, cognate_created) = match Locker::first_or_create(Locker::label.eq(cognate_f0.clone()), laravel::model::create!(Locker { label: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if cognate_created { } else { if cognate_v0 != cognate_upserted.label { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Locker::query().filter(Locker::id.eq(cognate_upserted.id)) { label: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.label = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@upsertPin` (app/Http/Controllers/LockerController.php:461).
@@ -471,7 +471,7 @@ pub async fn upsert_label() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsert_pin() -> laravel::Result<Response> {
     let locker = { let cognate_f0 = "made".to_owned(); let cognate_v0 = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?); let (mut cognate_upserted, cognate_created) = match Locker::first_or_create(Locker::label.eq(cognate_f0.clone()), laravel::model::create!(Locker { pin: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if cognate_created { } else { if cognate_v0 != cognate_upserted.pin { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Locker::query().filter(Locker::id.eq(cognate_upserted.id)) { pin: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.pin = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@upsertSecret` (app/Http/Controllers/LockerController.php:104).
@@ -576,7 +576,7 @@ pub async fn query_update_jnote(Params(id_text): Params<String>) -> laravel::Res
 pub async fn query_update_label(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateLabel(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let n = i64::try_from(Locker::query().filter(Locker::id.eq(id)).update_values(laravel::db::Values::new().set(Locker::label.name(), "a label".to_owned()).set(Locker::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
-    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(n))?) })).into_response())
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(n))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdatePin` (app/Http/Controllers/LockerController.php:468).
@@ -739,7 +739,7 @@ pub async fn read_label(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(locker.label.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(locker.label.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@readPin` (app/Http/Controllers/LockerController.php:424).
@@ -752,7 +752,7 @@ pub async fn read_pin(Params(locker_key): Params<i64>) -> laravel::Result<Respon
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::hash_text_opt(locker.pin.clone())))?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::hash_text_opt(locker.pin.clone())))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@readSecret` (app/Http/Controllers/LockerController.php:67).
@@ -765,7 +765,7 @@ pub async fn read_secret(Params(locker_key): Params<i64>) -> laravel::Result<Res
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::decrypt_opt(locker.secret.clone())?))?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::decrypt_opt(locker.secret.clone())?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@readShape` (app/Http/Controllers/LockerController.php:271).
@@ -881,7 +881,7 @@ pub async fn save_label(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         laravel::model::update!(Locker::query().filter(Locker::id.eq(locker.id)) { label: locker.label.clone(), updated_at: cognate_now.clone() }).await?;
         locker.updated_at = cognate_now;
     }
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@savePin` (app/Http/Controllers/LockerController.php:446).
@@ -901,7 +901,7 @@ pub async fn save_pin(Params(locker_key): Params<i64>) -> laravel::Result<Respon
         laravel::model::update!(Locker::query().filter(Locker::id.eq(locker.id)) { pin: locker.pin.clone(), updated_at: cognate_now.clone() }).await?;
         locker.updated_at = cognate_now;
     }
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@saveSecret` (app/Http/Controllers/LockerController.php:89).
@@ -1035,7 +1035,7 @@ pub async fn update_label(Params(locker_key): Params<i64>) -> laravel::Result<Re
             locker.updated_at = cognate_now;
         }
     }
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@updatePin` (app/Http/Controllers/LockerController.php:454).
@@ -1057,7 +1057,7 @@ pub async fn update_pin(Params(locker_key): Params<i64>) -> laravel::Result<Resp
             locker.updated_at = cognate_now;
         }
     }
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@updateSecret` (app/Http/Controllers/LockerController.php:97).

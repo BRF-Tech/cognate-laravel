@@ -39,7 +39,7 @@ pub(crate) async fn run(
     crate::php_rt::set_config(crate::php::php_config());
     let service = crate::services::services::ReportFormatter::new().map_err(crate::errors::Exception::php)?;
     let result = service.line(crate::php_rt::Str::from(&*"open".to_owned()), open).map_err(crate::errors::Exception::php)?;
-    result.to_string_lossy()
+    crate::errors::php_text(&result)?
 });
     out.line(Some("comment"), &format!("<info>limit</info> {}", limit));
     out.line(Some("warning"), "Reports over the limit are cut.");

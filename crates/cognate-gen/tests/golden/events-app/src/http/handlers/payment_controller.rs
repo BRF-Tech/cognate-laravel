@@ -48,7 +48,7 @@ pub async fn pay(Params(account_key): Params<i64>, mut request: laravel::http::R
             return Err(cognate_error_21);
         }
     };
-    Ok(Json(serde_json::json!({ "payment": (crate::php::json_finite(&(payment.id))?), "amount": (crate::php::json_finite(&(payment.amount))?) })).into_response())
+    Ok(Json(serde_json::json!({ "payment": (crate::php::json_finite(&(payment.id))?), "amount": (crate::php::json_finite(&(payment.amount))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\PaymentController@rates` (app/Http/Controllers/PaymentController.php:30).
@@ -65,5 +65,5 @@ pub async fn rates() -> laravel::Result<Response> {
         })()
         .map_err(crate::errors::Exception::php)?;
         cognate_value
-    }).await?))?).into_response())
+    }).await?))?).checked()?.into_response())
 }

@@ -807,13 +807,60 @@ impl Exception {
     }
 }
 
-/// A service's PHP value as JSON (`json_encode` without flags: lists as arrays, other arrays as
-/// objects).
-pub fn php_json(value: &crate::php_rt::Value) -> serde_json::Value {
-    match crate::php_rt::json_encode(value, 0) {
-        Ok(crate::php_rt::Value::Str(s)) => serde_json::from_str(&s.to_string_lossy()).unwrap_or_default(),
-        _ => serde_json::Value::Null,
+/// PHP strings are bytes. Reject invalid UTF-8 before a lossy conversion can hide it.
+pub fn php_text(value: &crate::php_rt::Str) -> laravel::Result<String> {
+    std::str::from_utf8(value.as_bytes())
+        .map(str::to_owned)
+        .map_err(|_| crate::php::not_translated("a service returned a string that is not UTF-8"))
+}
+
+/// Convert PHP values without parsing the whole document again. A parser with a lower
+/// recursion limit would silently lose valid arrays even below PHP's 512-level limit.
+pub fn php_json(value: &crate::php_rt::Value) -> laravel::Result<serde_json::Value> {
+    use crate::php_rt::{Array, Key, Value as Php};
+    use serde_json::Value as Json;
+
+    fn fields(items: &Array, budget: usize) -> laravel::Result<Json> {
+        let mut out = serde_json::Map::new();
+        for (key, item) in items.iter() {
+            let name = match key {
+                Key::Int(i) => i.to_string(),
+                Key::Str(s) => php_text(s)?,
+            };
+            out.insert(name, convert(item, budget)?);
+        }
+        Ok(Json::Object(out))
     }
+
+    fn convert(value: &Php, budget: usize) -> laravel::Result<Json> {
+        Ok(match value {
+            Php::Null => Json::Null,
+            Php::Bool(v) => Json::Bool(*v),
+            Php::Int(v) => Json::from(*v),
+            Php::Str(v) => Json::String(php_text(v)?),
+            Php::Float(f) => {
+                if !f.is_finite() {
+                    return Err(crate::php::not_translated(crate::php::FLOAT_JSON_GAP));
+                }
+                // Preserve the existing conversion of an integral double to an integer.
+                serde_json::from_str(&crate::php_rt::float_repr(*f))
+                    .map_err(|_| crate::php::not_translated("a service float cannot be read as JSON"))?
+            }
+            Php::Array(_) | Php::Object(_) if budget == 0 => {
+                return Err(crate::php::not_translated("a service value is nested deeper than 512 levels"));
+            }
+            Php::Array(items) if items.is_list() => {
+                let mut out = Vec::with_capacity(items.len());
+                for item in items.values() {
+                    out.push(convert(item, budget - 1)?);
+                }
+                Json::Array(out)
+            }
+            Php::Array(items) => fields(items, budget - 1)?,
+            Php::Object(object) => fields(&object.public_props(), budget - 1)?,
+        })
+    }
+    convert(value, 512)
 }
 
 /// A JSON value as PHP reads it with `json_decode($json, true)`: objects are arrays, numeric
@@ -828,6 +875,37 @@ pub fn php_value(value: &serde_json::Value) -> crate::php_rt::Value {
 mod service_guard_tests {
     use super::*;
     use crate::php_rt::{self, Str, Value};
+
+    #[test]
+    fn service_json_keeps_valid_values_and_rejects_invalid_bytes() {
+        use php_rt::{Array, Key};
+
+        let invalid = Str::new(&[0xc3, 0x28]);
+        guard_tests::assert_guard("invalid string", &php_text(&invalid).unwrap_err());
+        let text = Value::Str(invalid.clone());
+        guard_tests::assert_guard("invalid value", &php_json(&text).unwrap_err());
+        let mut array = Array::new();
+        array.insert(Key::Str(invalid), Value::Int(1));
+        guard_tests::assert_guard("invalid key", &php_json(&Value::from(array)).unwrap_err());
+
+        let mut nested = Value::Int(1);
+        for depth in 1..=513 {
+            let mut outer = Array::new();
+            outer.insert(Key::Int(0), nested);
+            nested = Value::from(outer);
+            if matches!(depth, 128 | 511 | 512) {
+                let json = php_json(&nested).unwrap();
+                let mut leaf = &json;
+                for _ in 0..depth {
+                    leaf = &leaf[0];
+                }
+                assert_eq!(leaf, &serde_json::json!(1));
+            }
+        }
+        guard_tests::assert_guard("service JSON depth", &php_json(&nested).unwrap_err());
+        assert_eq!(php_json(&Value::Null).unwrap(), serde_json::Value::Null);
+        assert_eq!(php_json(&Value::Bool(false)).unwrap(), serde_json::json!(false));
+    }
 
     /// Where PHP goes on and a translated service can't, it stops with Cognate's 501, which no
     /// `catch` of the app takes. What PHP throws stays PHP's.
@@ -875,10 +953,10 @@ fn php_rs(app: &App) -> String {
         s.push_str(PHP_CONFIG);
     }
     if !app.services.is_empty() {
-        s.push_str("\n/// `config($key)` as text, as the PHP app's config files set it (`crate::php::php_config`).\npub fn config_text(key: &str) -> laravel::Result<String> {\n    crate::php_rt::set_config(crate::php::php_config());\n    let value = crate::php_rt::config(&crate::php_rt::Str::from(key), crate::php_rt::Value::Null)\n        .map_err(crate::errors::Exception::php)?;\n    Ok(crate::php_rt::to_str(&value).map_err(crate::errors::Exception::php)?.to_string_lossy())\n}\n");
+        s.push_str("\n/// `config($key)` as text, as the PHP app's config files set it (`crate::php::php_config`).\npub fn config_text(key: &str) -> laravel::Result<String> {\n    crate::php_rt::set_config(crate::php::php_config());\n    let value = crate::php_rt::config(&crate::php_rt::Str::from(key), crate::php_rt::Value::Null)\n        .map_err(crate::errors::Exception::php)?;\n    crate::errors::php_text(&crate::php_rt::to_str(&value).map_err(crate::errors::Exception::php)?)\n}\n");
     }
     if !app.services.is_empty() {
-        s.push_str("\n/// `config($key)` as PHP's config files set it, as an array value.\npub fn config_json(key: String) -> Value {\n    crate::php_rt::set_config(crate::php::php_config());\n    match crate::php_rt::config(&crate::php_rt::Str::from(key.as_str()), crate::php_rt::Value::Null) {\n        Ok(v) => crate::errors::php_json(&v),\n        Err(_) => Value::Null,\n    }\n}\n");
+        s.push_str("\n/// `config($key)` as PHP's config files set it, as an array value.\npub fn config_json(key: String) -> laravel::Result<Value> {\n    crate::php_rt::set_config(crate::php::php_config());\n    let value = crate::php_rt::config(&crate::php_rt::Str::from(key.as_str()), crate::php_rt::Value::Null)\n        .map_err(crate::errors::Exception::php)?;\n    crate::errors::php_json(&value)\n}\n");
     }
     if app.bridge.is_used() {
         s.push_str("\n/// stancl/tenancy's `tenant()?->getTenantKey()`: the tenant the bridge put around the request\n/// (`cognate::with_context` in `crate::bridge::in_tenant`), or none.\npub fn current_tenant_key() -> Option<String> {\n    cognate::current_context(\"tenant\").map(|c| c.id)\n}\n\n/// `tenancy()->initialized`.\npub fn tenancy_initialized() -> bool {\n    cognate::current_context(\"tenant\").is_some()\n}\n");
@@ -3948,9 +4026,9 @@ fn island_back(back: crate::body::IslandBack, v: &str) -> String {
     use crate::body::IslandBack;
     match back {
         IslandBack::Copy => v.to_owned(),
-        IslandBack::Str => format!("{v}.to_string_lossy()"),
-        IslandBack::OptStr => format!("{v}.map(|s| s.to_string_lossy())"),
-        IslandBack::Json => format!("crate::errors::php_json(&{v})"),
+        IslandBack::Str => format!("crate::errors::php_text(&{v})?"),
+        IslandBack::OptStr => format!("{v}.as_ref().map(crate::errors::php_text).transpose()?"),
+        IslandBack::Json => format!("crate::errors::php_json(&{v})?"),
     }
 }
 
@@ -4526,7 +4604,7 @@ fn bare(s: String) -> String {
 fn response(e: &E) -> String {
     match e {
         E::JsonResponse { value, status } => {
-            let body = format!("Json({})", answer_json(value));
+            let body = format!("Json({}).checked()?", answer_json(value));
             if *status == 200 {
                 format!("{body}.into_response()")
             } else {
@@ -5110,8 +5188,8 @@ fn expr(e: &E) -> String {
                 })
                 .collect();
             let result = match *returns {
-                "json" => "crate::errors::php_json(&result)",
-                "str" => "result.to_string_lossy()",
+                "json" => "crate::errors::php_json(&result)?",
+                "str" => "crate::errors::php_text(&result)?",
                 _ => "result",
             };
             format!(

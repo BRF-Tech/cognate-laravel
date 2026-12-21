@@ -20,5 +20,5 @@ use crate::php::Json;
 pub async fn quote(Params(tariff): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let grams = 1_i64.max(crate::php::input_integer(crate::http::middleware::input_value(&mut request, "grams").await?, 250_i64));
     let zone = crate::php::mb_substr(&match crate::http::middleware::input_text(&mut request, "zone").await? { Some(value) => value, None => "metro".to_owned() }.trim_matches(PHP_WHITESPACE).to_owned(), 0_i64, Some(8_i64));
-    Ok(Json(crate::php::json_finite(&(crate::app_code::shipping_desk_quote(tariff.clone(), zone.clone(), grams).await?))?).into_response())
+    Ok(Json(crate::php::json_finite(&(crate::app_code::shipping_desk_quote(tariff.clone(), zone.clone(), grams).await?))?).checked()?.into_response())
 }

@@ -35,17 +35,17 @@ pub async fn aborted(Params(id_text): Params<String>) -> laravel::Result<Respons
             if cognate_caught.is("Symfony\\Component\\HttpKernel\\Exception\\HttpException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "caught": ("http".to_owned()), "message": (crate::php::json_finite(&((e.clone()).message.clone()))?) })).with_status(418));
+                return Ok(Json(serde_json::json!({ "caught": ("http".to_owned()), "message": (crate::php::json_finite(&((e.clone()).message.clone()))?) })).checked()?.with_status(418));
             }
             if cognate_caught.is("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "caught": ("model".to_owned()) })).with_status(404));
+                return Ok(Json(serde_json::json!({ "caught": ("model".to_owned()) })).checked()?.with_status(404));
             }
             return Err(cognate_error_109);
         }
     };
-    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@anything` (app/Http/Controllers/TryController.php:136).
@@ -68,12 +68,12 @@ pub async fn anything(Params(id_text): Params<String>) -> laravel::Result<Respon
             if cognate_caught.is("Throwable") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "caught": ("throwable".to_owned()), "message": (crate::php::json_finite(&((e.clone()).message.clone()))?) })).with_status(404));
+                return Ok(Json(serde_json::json!({ "caught": ("throwable".to_owned()), "message": (crate::php::json_finite(&((e.clone()).message.clone()))?) })).checked()?.with_status(404));
             }
             return Err(cognate_error_138);
         }
     };
-    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@database` (app/Http/Controllers/TryController.php:124).
@@ -109,12 +109,12 @@ pub async fn exact(Params(id_text): Params<String>) -> laravel::Result<Response>
             if cognate_caught.is("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "missing": (crate::php::json_finite(&(id))?) })).with_status(404));
+                return Ok(Json(serde_json::json!({ "missing": (crate::php::json_finite(&(id))?) })).checked()?.with_status(404));
             }
             return Err(cognate_error_21);
         }
     };
-    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@multi` (app/Http/Controllers/TryController.php:59).
@@ -137,12 +137,12 @@ pub async fn multi(Params(id_text): Params<String>) -> laravel::Result<Response>
             if cognate_caught.is("InvalidArgumentException") || cognate_caught.is("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "caught": ("either".to_owned()), "message": (crate::php::json_finite(&((e.clone()).message.clone()))?) })).with_status(404));
+                return Ok(Json(serde_json::json!({ "caught": ("either".to_owned()), "message": (crate::php::json_finite(&((e.clone()).message.clone()))?) })).checked()?.with_status(404));
             }
             return Err(cognate_error_61);
         }
     };
-    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@order` (app/Http/Controllers/TryController.php:43).
@@ -165,7 +165,7 @@ pub async fn order(Params(id_text): Params<String>) -> laravel::Result<Response>
             if cognate_caught.is("InvalidArgumentException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "caught": ("invalid".to_owned()) })).with_status(400));
+                return Ok(Json(serde_json::json!({ "caught": ("invalid".to_owned()) })).checked()?.with_status(400));
             }
             if !crate::errors::Exception::raised_as_php(&cognate_error_45, &cognate_caught) {
                 return Err(crate::errors::Exception::not_raised_as_php());
@@ -173,17 +173,17 @@ pub async fn order(Params(id_text): Params<String>) -> laravel::Result<Response>
             if cognate_caught.is("RuntimeException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "caught": ("runtime".to_owned()) })).with_status(409));
+                return Ok(Json(serde_json::json!({ "caught": ("runtime".to_owned()) })).checked()?.with_status(409));
             }
             if cognate_caught.is("Throwable") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "caught": ("throwable".to_owned()) })).with_status(500));
+                return Ok(Json(serde_json::json!({ "caught": ("throwable".to_owned()) })).checked()?.with_status(500));
             }
             return Err(cognate_error_45);
         }
     };
-    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@parent` (app/Http/Controllers/TryController.php:31).
@@ -209,12 +209,12 @@ pub async fn parent(Params(id_text): Params<String>) -> laravel::Result<Response
             if cognate_caught.is("RuntimeException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "caught": ("runtime".to_owned()), "message": (crate::php::json_finite(&((e.clone()).message.clone()))?) })).with_status(409));
+                return Ok(Json(serde_json::json!({ "caught": ("runtime".to_owned()), "message": (crate::php::json_finite(&((e.clone()).message.clone()))?) })).checked()?.with_status(409));
             }
             return Err(cognate_error_33);
         }
     };
-    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@replace` (app/Http/Controllers/TryController.php:95).
@@ -242,7 +242,7 @@ pub async fn replace(Params(id_text): Params<String>) -> laravel::Result<Respons
             return Err(cognate_error_97);
         }
     };
-    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@rethrow` (app/Http/Controllers/TryController.php:83).
@@ -270,7 +270,7 @@ pub async fn rethrow(Params(id_text): Params<String>) -> laravel::Result<Respons
             return Err(cognate_error_85);
         }
     };
-    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@uncaught` (app/Http/Controllers/TryController.php:71).
@@ -293,10 +293,10 @@ pub async fn uncaught(Params(id_text): Params<String>) -> laravel::Result<Respon
             if cognate_caught.is("InvalidArgumentException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "caught": ("invalid".to_owned()) })).with_status(400));
+                return Ok(Json(serde_json::json!({ "caught": ("invalid".to_owned()) })).checked()?.with_status(400));
             }
             return Err(cognate_error_73);
         }
     };
-    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).into_response())
+    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&(packet.code.clone()))?) })).checked()?.into_response())
 }

@@ -58,7 +58,7 @@ pub async fn staff(request: laravel::http::Request) -> laravel::Result<Response>
     if !crate::bridge::php_user_on(&request, "staff").await?.is_some() {
         return Err(crate::errors::Exception::http(403, String::new()));
     }
-    Ok(Json(serde_json::json!({ "staff": (crate::php::json_finite(&(crate::bridge::php_user_on(&request, "staff").await?.map(|user| user.id).unwrap_or(serde_json::Value::Null)))?) })).into_response())
+    Ok(Json(serde_json::json!({ "staff": (crate::php::json_finite(&(crate::bridge::php_user_on(&request, "staff").await?.map(|user| user.id).unwrap_or(serde_json::Value::Null)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\OrderController@leave` (app/Http/Controllers/OrderController.php:31).

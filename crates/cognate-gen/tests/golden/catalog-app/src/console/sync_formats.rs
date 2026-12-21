@@ -76,7 +76,7 @@ pub(crate) async fn run(
         Ok(format.label()?)
     })()
     .map_err(crate::errors::Exception::php)?;
-    cognate_value.to_string_lossy()
+    crate::errors::php_text(&cognate_value)?
 };
         cognate_set_row_label = true;
         row.revision = {
@@ -87,7 +87,7 @@ pub(crate) async fn run(
         Ok(format.revision()?)
     })()
     .map_err(crate::errors::Exception::php)?;
-    cognate_value.to_string_lossy()
+    crate::errors::php_text(&cognate_value)?
 };
         cognate_set_row_revision = true;
         row.meta = Some(serde_json::json!({ "reader": ({
@@ -98,7 +98,7 @@ pub(crate) async fn run(
         Ok(format.reader()?)
     })()
     .map_err(crate::errors::Exception::php)?;
-    cognate_value.to_string_lossy()
+    crate::errors::php_text(&cognate_value)?
 }) }));
         cognate_set_row_meta = true;
         if !cognate_exists_row {
@@ -127,7 +127,7 @@ pub(crate) async fn run(
         Ok(php_rt::array_keys(&formats)?)
     })()
     .map_err(crate::errors::Exception::php)?;
-    crate::errors::php_json(&cognate_value)
+    crate::errors::php_json(&cognate_value)?
 })?));
     Ok(0)
 }
