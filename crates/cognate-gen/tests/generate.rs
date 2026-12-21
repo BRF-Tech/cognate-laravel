@@ -9807,7 +9807,7 @@ fn a_builder_use_on_a_postgres_real_column_stays_501_until_it_has_the_real_colum
         };
         let gaps: Vec<&serde_json::Value> = unit["gaps"].as_array().into_iter().flatten().collect();
         let stub = handler_fn(&out, "FathomletController", method)
-            .is_some_and(|b| b.contains("abort!(501)") || b.contains("abort(501)"));
+            .is_some_and(|b| b.contains("Err(crate::php::not_translated("));
         let on_line = gaps
             .iter()
             .any(|g| g["location"].as_str().is_some_and(|l| l.ends_with(&at)));
