@@ -52,6 +52,8 @@ The kit stores sessions with the `file` driver on both sides, then sends the ses
 
 What carries over: the session cookie (it decrypts to the session ID on both sides) and the ID format (40 ASCII letters and digits). With Laravel PHP set to `'serialization' => 'json'` in `config/session.php`, the data itself also carries over, including the CSRF token (`_token`), `_flash.new` / `_flash.old` and `_previous.url`.
 
+An ID no live session has (one the store never saw, or one whose session expired) is kept on both sides, and the session under it starts empty; a value that isn't an ID gets a new one (`compat/fixtures/php/session-ids.json`, tested on both targets).
+
 What doesn't:
 
 - **The payload format, with Laravel PHP's default `php` serialization.** Laravel Rust stores `serde_json` output and treats a payload it can't parse as an empty session. It then saves that empty session under the same ID, so one request to the Rust app logs the user out of the PHP app and drops their session data. The other way, Laravel PHP reads a Rust payload as an empty session.

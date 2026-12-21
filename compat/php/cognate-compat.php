@@ -274,6 +274,7 @@ function generate(string $out): void
     writeJson("{$out}/cookies.json", generateCookies());
     writeJson("{$out}/hashing.json", generateHashing());
     writeJson("{$out}/sessions.json", generateSessions($out));
+    writeJson("{$out}/session-ids.json", generateSessionIds());
 
     fwrite(STDOUT, 'wrote the illuminate/encryption '.producer()['version']." fixtures to {$out}\n");
 }
@@ -386,6 +387,46 @@ function generateSessions(string $out): array
     }
 
     return ['producer' => producer(), 'sessions' => $sessions];
+}
+
+/**
+ * The session ID a request's cookie names, when no live session has it: whether the request's
+ * session keeps it. StartSession hands the cookie's ID to the store as `setId()` does here; the
+ * store takes every ID of 40 letters and digits, whether or not a session has it, and makes a new
+ * one for anything else.
+ */
+function generateSessionIds(): array
+{
+    $cases = [];
+    foreach (['unknown' => str_repeat('unknown0', 5), 'expired' => str_repeat('expired1', 5), 'malformed' => 'no-session-id'] as $name => $id) {
+        $directory = temporaryDirectory();
+        try {
+            if ($name === 'expired') {
+                // Idle for three hours; the lifetime is two.
+                $old = sessionStore($directory, false, 'json', $id);
+                $old->start();
+                $old->put('theme', 'dark');
+                $old->save();
+                touch("{$directory}/{$id}", time() - 3 * 3600);
+                clearstatcache();
+            }
+            $store = sessionStore($directory, false, 'json');
+            $store->setId($id);
+            $store->start();
+            $cases[] = [
+                'name' => $name,
+                'id' => $id,
+                'set_cookie' => encryptCookies(appEncrypter(), [SESSION_COOKIE => $id])[SESSION_COOKIE],
+                'kept' => $store->getId() === $id,
+                'theme' => $store->get('theme'),
+            ];
+        } finally {
+            clearSessionFiles($directory);
+            rmdir($directory);
+        }
+    }
+
+    return ['producer' => producer(), 'cases' => $cases];
 }
 
 // ---------------------------------------------------------------------------------------------

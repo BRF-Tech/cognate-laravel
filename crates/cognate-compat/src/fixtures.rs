@@ -1,7 +1,8 @@
 //! The fixture files both sides of the kit read and write.
 //!
 //! Each side writes its fixtures under `compat/fixtures/<side>/`: `encryption.json`,
-//! `cookies.json`, `hashing.json`, `sessions.json`, and the session files under `sessions/`.
+//! `cookies.json`, `hashing.json`, `sessions.json`, and the session files under `sessions/`
+//! (`php/` also `session-ids.json`: what becomes of an ID no live session has).
 //! The PHP harness (`compat/php/cognate-compat.php`) writes `php/` and verifies `rust/`; this
 //! crate writes `rust/` and its tests verify `php/`.
 

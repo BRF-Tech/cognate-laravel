@@ -1,0 +1,31 @@
+{
+    "producer": {
+        "side": "php",
+        "framework": "illuminate/encryption",
+        "version": "v13.48.0",
+        "runtime": "PHP 8.4.28"
+    },
+    "cases": [
+        {
+            "name": "unknown",
+            "id": "unknown0unknown0unknown0unknown0unknown0",
+            "set_cookie": "laravel_session=eyJpdiI6IlEyR1lPZk5MWndxMFUydlJVcERUY2c9PSIsInZhbHVlIjoiWVVuOFBrR293b0VxYzdkUHhxaW5CdXkyeGs1RWxwdVZ2bEpPWml3cVc0MCtDTHFJeDhSUHJXdVBWejZNRWt6S0JEM25URUhGM3Y3VnRzeFA2RFRTQkpaZlhuREdlZ3M1T3dWRnh6bFVOcGIyQll5SllmUnUvdUZZWW1XT1llbE8iLCJtYWMiOiI3MGM5ZDJkZDRmNWVhODU3MWEzNDkyYTdmNzEwMzI2YWI0ODgzYzA5NzI3YWIwZDJmODNhYjFmNGMwYTYxNDliIiwidGFnIjoiIn0%3D; path=/; httponly; samesite=lax",
+            "kept": true,
+            "theme": null
+        },
+        {
+            "name": "expired",
+            "id": "expired1expired1expired1expired1expired1",
+            "set_cookie": "laravel_session=eyJpdiI6IlJnb1phZkMwOTlCQUpsbTFONEY2VWc9PSIsInZhbHVlIjoiRnRtSlhHbkdWbE52ZjhtbjVmbnNSTXFBdXN0MGZOVmNiaTRlVTllSzZyZ3pQUklMSnpwa3dSaWk3NUxQcnNCdlZ4QXo2RlhwdWlxNnFNRGpJNlZMdldMNVRTcHhDYmNaakwyUmFpZVZISnh6UXovcXduRk51QlVXcHFPYXVSb2QiLCJtYWMiOiI1MjE5MTY4NThmMjM2MzZlOGM5MDc4OGNlN2Q0NjVmM2M2ZjhkNjFjOTU2MDk3NDIzNzhiODcxZjVhYWRkNzYwIiwidGFnIjoiIn0%3D; path=/; httponly; samesite=lax",
+            "kept": true,
+            "theme": null
+        },
+        {
+            "name": "malformed",
+            "id": "no-session-id",
+            "set_cookie": "laravel_session=eyJpdiI6IkNQbDJmUm9IYzBzN0NpWkU4MzBGZ1E9PSIsInZhbHVlIjoiTjFrZ0NuSUpldlQzSEVhRmpiR3NvNWhsNmdXa2xyOGoxTzY3eGxXa2VpQlBWSkRQb2V2TXc4MnU5dkRZS0JtNWVvbDRkQXBmUGt6dld0Y1pJNlM3TVE9PSIsIm1hYyI6ImFhMTE0YjVjYjI4YjhhMzMzMmY2M2EzZTk4ZjUzMmFiMThiNjgzYTBkOGE5ZjY3NGU5MzU3Njg2YWU5ZTFiNDEiLCJ0YWciOiIifQ%3D%3D; path=/; httponly; samesite=lax",
+            "kept": false,
+            "theme": null
+        }
+    ]
+}
