@@ -33,6 +33,8 @@ use crate::php::{self, AssignOp, BinOp, ClassKind, Expr, FunctionLike, Stmt, UnO
 use crate::php_ir::{self as pi, ExprKind as K, RtFn, member_key as key};
 use crate::report::{Coverage, Gap, GapClass, Kind, Status, Unit};
 
+mod objects;
+
 /// What [`analyze`] produces.
 pub struct Output {
     pub modules: Vec<ir::ServiceModule>,
@@ -231,6 +233,10 @@ impl ClassInfo {
 
 #[derive(Debug)]
 pub(crate) struct World {
+    objects: objects::ObjectFacts,
+    /// Dispatch edges for translated services only. The object facts also
+    /// cover implementations owned by other generators.
+    service_implementors: BTreeMap<String, BTreeSet<String>>,
     classes: BTreeMap<String, ClassInfo>,
     /// PHP model classes (Eloquent), for gap wording.
     models: BTreeSet<String>,
@@ -851,9 +857,9 @@ struct Boots {
 /// - for a singleton the providers fill (`php_ir::BOOTED`), its constructor and their calls.
 fn service_calls(
     world: &World,
-    implementors: &BTreeMap<String, BTreeSet<String>>,
     modules: &[ir::ServiceModule],
     boots: &BTreeMap<String, pi::Booted>,
+    changed: &mut BTreeSet<String>,
 ) -> BTreeMap<String, BTreeSet<String>> {
     let mut calls = named_calls(world);
     let mut add = |member: String, runs: Vec<String>| {
@@ -861,10 +867,12 @@ fn service_calls(
     };
     for item in modules.iter().flat_map(|m| &m.items) {
         for (member, runs) in item.callees() {
+            world.changed_receivers(&runs, changed);
             add(member, runs);
         }
     }
-    for (interface, classes) in implementors {
+    for (interface, classes) in &world.service_implementors {
+        debug_assert!(classes.iter().all(|c| world.is_instance_of(c, interface)));
         for method in world.classes[interface].methods.keys() {
             let runs = if classes.is_empty() {
                 vec![key("?", method)]
@@ -875,7 +883,9 @@ fn service_calls(
         }
     }
     for (class, code) in boots {
-        add(key(class, pi::BOOTED), code.callees());
+        let runs = code.callees();
+        world.changed_receivers(&runs, changed);
+        add(key(class, pi::BOOTED), runs);
     }
     calls
 }
@@ -1036,17 +1046,22 @@ fn fully_translated(
 
 /// Every class the app's own sources declare: `app/**` and `Modules/**`, the directories other
 /// generators own included (vendor, tests and non-PHP trees aren't read).
-fn app_classes(facts: &Facts) -> BTreeSet<String> {
+fn app_classes(
+    facts: &Facts,
+    parsed: &[(String, php::Class, bool)],
+) -> (BTreeSet<String>, objects::ObjectFacts) {
     let mut files = Vec::new();
     walk_all(&facts.app_dir, "app", &mut files);
     walk_all(&facts.app_dir, "Modules", &mut files);
-    let mut out = BTreeSet::new();
-    for file in &files {
-        if let Some(f) = facts.parse(file) {
-            out.extend(f.classes.iter().map(|c| c.fqn.clone()));
-        }
-    }
-    out
+    let sources: Vec<_> = files.iter().filter_map(|file| facts.parse(file)).collect();
+    let classes = sources.iter().flat_map(|file| &file.classes);
+    let names: BTreeSet<_> = classes.clone().map(|c| c.fqn.clone()).collect();
+    let extra = parsed
+        .iter()
+        .map(|(_, c, _)| c)
+        .filter(|c| !names.contains(&c.fqn));
+    let objects = objects::ObjectFacts::collect(classes.chain(extra));
+    (names, objects)
 }
 
 /// Every class the app's own sources declare, with its file: (class, file), sorted by class.
@@ -1147,11 +1162,13 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
             parsed.push((file.clone(), c.clone(), f.strict_types));
         }
     }
+    let (app_classes, objects) = app_classes(facts, &parsed);
     let inheritance = flatten(&mut parsed);
     let known: BTreeSet<String> = parsed.iter().map(|(_, c, _)| c.fqn.clone()).collect();
-    let app_classes = app_classes(facts);
     let mut taken_types = BTreeSet::new();
     let mut world = World {
+        objects,
+        service_implementors: BTreeMap::new(),
         classes: BTreeMap::new(),
         models,
         app_classes: app_classes.clone(),
@@ -1174,13 +1191,23 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
     }
     mutability(&mut world);
 
-    let binds = bindings(facts);
-    world.bindings = binds.clone();
-    let Boots {
-        code: boots,
-        gaps: boot_gaps,
-        reach: boot_reach,
-    } = boot_states(facts, &world, &binds);
+    world.service_implementors = implementors(&world, &parsed);
+    world.bindings = bindings(facts);
+    let mut changed = BTreeSet::new();
+    let (out, boots) = render_services(facts, &world, &parsed, &mut changed);
+    world.record_changes(changed);
+    finish_services(world, out, boots)
+}
+
+/// Translate against one set of object facts. A second pass, when needed,
+/// can reuse the declarations, bindings and mutability analysis.
+fn render_services(
+    facts: &Facts,
+    world: &World,
+    parsed: &[(String, php::Class, bool)],
+    changed: &mut BTreeSet<String>,
+) -> (Output, Boots) {
+    let boots = boot_states(facts, world, &world.bindings);
     let mut out = Output {
         modules: Vec::new(),
         units: Vec::new(),
@@ -1189,7 +1216,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
         config_keys: BTreeSet::new(),
         calls: BTreeMap::new(),
     };
-    for (_, c, _) in &parsed {
+    for (_, c, _) in parsed {
         for m in &c.methods {
             for s in &m.body {
                 php::visit_stmt(s, &mut |e| {
@@ -1231,11 +1258,11 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
         for fqn in classes {
             let c = &world.classes[&fqn];
             php_classes.push(fqn.clone());
-            let (item, mut unit, counts, entry, members) = render_class(&world, c, &binds);
+            let (item, mut unit, counts, entry, members) = render_class(world, c, &world.bindings);
             for (member, n) in members {
                 member_counts.insert((fqn.clone(), member), n);
             }
-            if let Some(gs) = boot_gaps.get(&fqn) {
+            if let Some(gs) = boots.gaps.get(&fqn) {
                 unit.gaps.extend(gs.iter().cloned());
                 if unit.status == Status::Generated {
                     unit.status = Status::Partial;
@@ -1257,7 +1284,17 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
             member_counts,
         });
     }
-    out.calls = service_calls(&world, &implementors(&world, &parsed), &out.modules, &boots);
+    out.calls = service_calls(world, &out.modules, &boots.code, changed);
+    (out, boots)
+}
+
+/// Resolve reachability only for the final translated bodies.
+fn finish_services(mut world: World, mut out: Output, states: Boots) -> Output {
+    let Boots {
+        code: boots,
+        reach: boot_reach,
+        ..
+    } = states;
     world.fully = fully_translated(&world, &out.catalog, &out.calls);
     // The booted singletons whose providers' calls reach only translated methods.
     for (class, code) in &boots {

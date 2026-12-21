@@ -8,7 +8,12 @@
 use std::path::Path;
 
 /// What is wrong with the routes of `group`'s cases in a target's `report`, if anything.
-pub fn check(fixtures: &Path, group: &str, target: &str, report: &serde_json::Value) -> Vec<String> {
+pub fn check(
+    fixtures: &Path,
+    group: &str,
+    target: &str,
+    report: &serde_json::Value,
+) -> Vec<String> {
     let read = |name: &str| -> serde_json::Value {
         let path = fixtures.join("handles-app").join(name);
         serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
