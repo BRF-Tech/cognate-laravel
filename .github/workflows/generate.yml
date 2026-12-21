@@ -16,6 +16,7 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - '.github/workflows/generate.yml'
+      - '.github/scripts/rust-tests.sh'
   pull_request:
     paths:
       - 'crates/cognate-gen/**'
@@ -25,6 +26,7 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - '.github/workflows/generate.yml'
+      - '.github/scripts/rust-tests.sh'
 
 permissions:
   contents: read
@@ -47,13 +49,17 @@ jobs:
           key: generate-${{ runner.os }}-${{ hashFiles('crates/cognate-gen/tests/golden/*/Cargo.toml') }}
           restore-keys: generate-${{ runner.os }}-
       - name: The golden files are what the generator writes
-        run: cargo test -p cognate-gen --test generate
+        run: |
+          bash .github/scripts/rust-tests.sh output_matches_the_golden_files \
+            cargo test --locked -p cognate-gen --test generate
       # The generated models' stamps are raw identifiers laravel-rust's derive doesn't stamp from its
       # own clock; the plain form must not build (tests/stamp_guard.rs), on both pinned versions.
       - name: The stamp guard (laravel-rust 0.1.5 and 0.2.0)
         run: |
           for v in 0.1.5 0.2.0; do
-            COGNATE_STAMP_GUARD_LARAVEL_RUST=$v cargo test -p cognate-gen --test stamp_guard -- --ignored
+            COGNATE_STAMP_GUARD_LARAVEL_RUST=$v \
+              bash .github/scripts/rust-tests.sh a_stamp_builds_only_as_a_raw_identifier \
+              cargo test --locked -p cognate-gen --test stamp_guard -- --ignored
           done
       # Every golden crate. Warnings in generated code are errors: the user's own CI may deny
       # them. The crates share one target directory, so laravel-rust compiles once per driver
@@ -77,7 +83,9 @@ jobs:
         env:
           RUSTFLAGS: -D warnings
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
-        run: cargo test --locked --lib --manifest-path crates/cognate-gen/tests/golden/flow-app/Cargo.toml
+        run: |
+          bash .github/scripts/rust-tests.sh 'clock:: replay:: php::' \
+            cargo test --locked --lib --manifest-path crates/cognate-gen/tests/golden/flow-app/Cargo.toml
       # PHP's rules for a dispatched job, on laravel-rust (src/queueing.rs, SQLite in memory): a
       # `sync` job rolls back with the caller's transaction, an after-commit job never runs when
       # it rolls back, a job PHP pushes before the commit fails closed inside one.
@@ -85,7 +93,9 @@ jobs:
         env:
           RUSTFLAGS: -D warnings
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
-        run: cargo test --locked --lib --manifest-path crates/cognate-gen/tests/golden/tx-app/Cargo.toml
+        run: |
+          bash .github/scripts/rust-tests.sh 'queueing::' \
+            cargo test --locked --lib --manifest-path crates/cognate-gen/tests/golden/tx-app/Cargo.toml
       # PHP's console output (Symfony's formatter, table and progress bar), the File facade's rules,
       # hash_hmac, and the HTTP client in and out of a replay (src/console_php.rs,
       # src/php_hash.rs, src/http_client.rs).
@@ -93,11 +103,22 @@ jobs:
         env:
           RUSTFLAGS: -D warnings
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
-        run: cargo test --locked --lib --manifest-path crates/cognate-gen/tests/golden/worker-app/Cargo.toml
+        run: |
+          bash .github/scripts/rust-tests.sh 'console_php:: php_hash:: http_client::' \
+            cargo test --locked --lib --manifest-path crates/cognate-gen/tests/golden/worker-app/Cargo.toml
       # A golden app as a whole, over HTTP, where the framework decides part of the answer, and the
       # values its database driver reads and writes (SQLite here).
       - name: the app tests
         env:
           RUSTFLAGS: -D warnings
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
-        run: cargo test --locked --manifest-path crates/cognate-gen/tests/app-tests/Cargo.toml
+        run: |
+          required=(
+            api_not_found::an_unknown_api_path_answers_as_php
+            in_rule::values_in_and_not_in_a_list_answer_as_php
+            stalled_body::a_body_that_stalls_is_waited_for
+            driver_values::values_on_sqlite
+            driver_values::values_on_postgres
+          )
+          bash .github/scripts/rust-tests.sh "${required[*]}" \
+            cargo test --locked --manifest-path crates/cognate-gen/tests/app-tests/Cargo.toml
