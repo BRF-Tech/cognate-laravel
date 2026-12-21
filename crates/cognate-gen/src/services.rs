@@ -3335,6 +3335,33 @@ fn bx(x: &X) -> Box<pi::Expr> {
     Box::new(x.node.clone())
 }
 
+/// Rust's call_code computes an owned static call before reborrowing the
+/// object parameters. Go passes the same pointers after the call finishes.
+/// Accept one such expression among bare references. Moving a field read
+/// or a second expression could change what PHP observes.
+fn prepared_value_call(args: &[pi::Expr]) -> Option<usize> {
+    let mut prepared = None;
+    let mut has_mut = false;
+    for (i, arg) in args.iter().enumerate() {
+        match &arg.kind {
+            K::Ref {
+                x,
+                mutable,
+                reborrow: true,
+            } if matches!(x.kind, K::Var(_)) => has_mut |= *mutable,
+            K::Owned(value)
+                if prepared.is_none()
+                    && matches!(value.ty, pi::Ty::Value)
+                    && matches!(value.kind, K::StaticCall { .. }) =>
+            {
+                prepared = Some(i);
+            }
+            _ => return None,
+        }
+    }
+    if has_mut { prepared } else { None }
+}
+
 /// A call holds its receiver and its earlier object arguments while it
 /// evaluates the remaining arguments. Even an integer result can hide a
 /// second, mutable borrow (for example `$c->read($c->bump())`).
@@ -3391,9 +3418,17 @@ fn nested_borrow_conflict(world: &World, call: &mut pi::Expr) -> Option<String> 
         K::New { args, .. } | K::StaticCall { args, .. } => args,
         _ => return None,
     };
-    for arg in args {
-        if !held.is_empty()
-            && let Some(place) = conflict(world, arg, &held)
+    let receiver_count = held.len();
+    let prepared = prepared_value_call(args);
+    for (i, arg) in args.iter_mut().enumerate() {
+        // The receiver is already in use even during a prepared argument.
+        let borrowed = if prepared == Some(i) {
+            &held[..receiver_count]
+        } else {
+            &held[..]
+        };
+        if !borrowed.is_empty()
+            && let Some(place) = conflict(world, arg, borrowed)
         {
             return Some(place);
         }
@@ -4389,6 +4424,7 @@ impl<'w> Tr<'w> {
         // An object reference lives until the call returns. A mutable borrow
         // cannot also be the receiver, another reference, or a later read.
         let receiver = receiver.and_then(object_root);
+        let mut check_value_call = None;
         for (i, (&slot, p)) in slots.iter().zip(&m.params).enumerate() {
             let Some(root) = slot.and_then(object_root) else {
                 continue;
@@ -4419,6 +4455,14 @@ impl<'w> Tr<'w> {
                     shared |= matches!(e, Expr::Var(n) if n == root);
                 });
                 if shared {
+                    if i < j
+                        && matches!(other, Expr::StaticCall { .. })
+                        && args.iter().all(|a| a.name.is_none())
+                    {
+                        // Check the actual borrows and return type after conversion.
+                        check_value_call = Some((root, j));
+                        continue;
+                    }
                     return self.not_yet(
                         "overlapping mutable object arguments",
                         format!("`${root}` in `{}()`", m.php),
@@ -4452,6 +4496,14 @@ impl<'w> Tr<'w> {
                     }
                 },
             }
+        }
+        if let Some((root, index)) = check_value_call
+            && prepared_value_call(&out) != Some(index)
+        {
+            return self.not_yet(
+                "overlapping mutable object arguments",
+                format!("`${root}` in `{}()`", m.php),
+            );
         }
         Some(out)
     }

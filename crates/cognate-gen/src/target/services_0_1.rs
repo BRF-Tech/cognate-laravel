@@ -1973,6 +1973,83 @@ mod tests {
     use super::*;
     use crate::php_ir::Member;
 
+    #[test]
+    fn a_static_call_finishes_before_the_outer_mutable_borrow() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir(root.join("app")).unwrap();
+        std::fs::write(
+            root.join("app/Counter.php"),
+            r"<?php
+            namespace App;
+            final class Step {
+                public function __construct(public int $n) {}
+            }
+            final class Counter {
+                private int $n = 0;
+                public function bump(): int { $this->n++; return $this->n; }
+                public static function get(Counter $obj, int $other): mixed {
+                    return $obj->n + $other;
+                }
+                public static function take(Counter $obj, mixed $value): mixed {
+                    $obj->bump();
+                    return $value;
+                }
+                public static function sample(Counter $obj, int $other): mixed {
+                    return self::take($obj, self::get($obj, $other));
+                }
+                public static function advance(Counter $obj, Step $step): mixed {
+                    return $obj->bump() + $step->n;
+                }
+                public static function combine(Counter $obj, mixed $v, Step $step): mixed {
+                    return [$v, $obj->bump(), $step->n];
+                }
+                public static function middle(Counter $obj, Step $step): mixed {
+                    return self::combine($obj, self::advance($obj, $step), $step);
+                }
+                public static function pair(Counter $a, mixed $v, Counter $b): mixed {
+                    return [$a->bump(), $v, $b->bump()];
+                }
+                public static function alias(Counter $obj, Step $step): mixed {
+                    return self::pair($obj, self::advance($obj, $step), $obj);
+                }
+            }
+            ",
+        )
+        .unwrap();
+        let path = root.join("php-facts.json");
+        std::fs::write(
+            &path,
+            r#"{"schema":"cognate.php-facts/1","laravel":{"routes":[],"models":[]}}"#,
+        )
+        .unwrap();
+        let facts = crate::facts::Facts::load(root, &path, None).unwrap();
+        let output = crate::services::analyze(&facts, &std::collections::BTreeSet::new());
+        let counter = &output.catalog.classes[r"App\Counter"];
+        assert!(counter.mutable);
+        assert!(!counter.methods["alias"].translated);
+        for name in ["get", "take", "sample", "advance", "combine", "middle"] {
+            assert!(counter.methods[name].translated, "{name}");
+        }
+        assert!(matches!(counter.methods["get"].ret, Ty::Value));
+        let code = output.modules.iter().map(module_code).collect::<String>();
+        let body = code
+            .split_once("fn sample(")
+            .unwrap()
+            .1
+            .split("\n    }")
+            .next()
+            .unwrap();
+        // The inner call returns an owned value. Its borrow ends before take borrows obj.
+        let get = body.find("::get(&mut *obj, other)?").unwrap();
+        let take = body.find("::take(&mut *obj, ").unwrap();
+        assert!(get < take && body[get..take].contains(';'), "{body}");
+        let middle = code.split_once("fn middle(").unwrap().1;
+        let advance = middle.find("::advance(&mut *obj, step)?").unwrap();
+        let combine = middle.find("::combine(&mut *obj, ").unwrap();
+        assert!(advance < combine && middle[advance..combine].contains(';'));
+    }
+
     const CTX: Ctx<'static> = Ctx {
         module: None,
         ctor: false,
