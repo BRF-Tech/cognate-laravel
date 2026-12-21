@@ -1,0 +1,452 @@
+[
+    {
+        "method": "GET",
+        "path": "/api/missing",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "GET",
+        "path": "/api/missing",
+        "accept": "application/json",
+        "ajax": false,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing could not be found.\"\n}"
+    },
+    {
+        "method": "GET",
+        "path": "/api/missing",
+        "accept": "*/*",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "GET",
+        "path": "/api/missing",
+        "accept": "*/*",
+        "ajax": true,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing could not be found.\"\n}"
+    },
+    {
+        "method": "GET",
+        "path": "/api/missing",
+        "accept": null,
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "POST",
+        "path": "/api/missing",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "POST",
+        "path": "/api/missing",
+        "accept": "application/json",
+        "ajax": false,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing could not be found.\"\n}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/missing",
+        "accept": "*/*",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "POST",
+        "path": "/api/missing",
+        "accept": "*/*",
+        "ajax": true,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing could not be found.\"\n}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/missing",
+        "accept": null,
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/missing",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/missing",
+        "accept": "application/json",
+        "ajax": false,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing could not be found.\"\n}"
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/missing",
+        "accept": "*/*",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/missing",
+        "accept": "*/*",
+        "ajax": true,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing could not be found.\"\n}"
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/missing",
+        "accept": null,
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "GET",
+        "path": "/api/missing/deeper",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "GET",
+        "path": "/api/missing/deeper",
+        "accept": "application/json",
+        "ajax": false,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing/deeper could not be found.\"\n}"
+    },
+    {
+        "method": "GET",
+        "path": "/api/missing/deeper",
+        "accept": "*/*",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "GET",
+        "path": "/api/missing/deeper",
+        "accept": "*/*",
+        "ajax": true,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing/deeper could not be found.\"\n}"
+    },
+    {
+        "method": "GET",
+        "path": "/api/missing/deeper",
+        "accept": null,
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "POST",
+        "path": "/api/missing/deeper",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "POST",
+        "path": "/api/missing/deeper",
+        "accept": "application/json",
+        "ajax": false,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing/deeper could not be found.\"\n}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/missing/deeper",
+        "accept": "*/*",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "POST",
+        "path": "/api/missing/deeper",
+        "accept": "*/*",
+        "ajax": true,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing/deeper could not be found.\"\n}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/missing/deeper",
+        "accept": null,
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/missing/deeper",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/missing/deeper",
+        "accept": "application/json",
+        "ajax": false,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing/deeper could not be found.\"\n}"
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/missing/deeper",
+        "accept": "*/*",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/missing/deeper",
+        "accept": "*/*",
+        "ajax": true,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route api/missing/deeper could not be found.\"\n}"
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/missing/deeper",
+        "accept": null,
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "GET",
+        "path": "/missing",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "GET",
+        "path": "/missing",
+        "accept": "application/json",
+        "ajax": false,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route missing could not be found.\"\n}"
+    },
+    {
+        "method": "GET",
+        "path": "/missing",
+        "accept": "*/*",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "GET",
+        "path": "/missing",
+        "accept": "*/*",
+        "ajax": true,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route missing could not be found.\"\n}"
+    },
+    {
+        "method": "GET",
+        "path": "/missing",
+        "accept": null,
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "POST",
+        "path": "/missing",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "POST",
+        "path": "/missing",
+        "accept": "application/json",
+        "ajax": false,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route missing could not be found.\"\n}"
+    },
+    {
+        "method": "POST",
+        "path": "/missing",
+        "accept": "*/*",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "POST",
+        "path": "/missing",
+        "accept": "*/*",
+        "ajax": true,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route missing could not be found.\"\n}"
+    },
+    {
+        "method": "POST",
+        "path": "/missing",
+        "accept": null,
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "DELETE",
+        "path": "/missing",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "DELETE",
+        "path": "/missing",
+        "accept": "application/json",
+        "ajax": false,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route missing could not be found.\"\n}"
+    },
+    {
+        "method": "DELETE",
+        "path": "/missing",
+        "accept": "*/*",
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    },
+    {
+        "method": "DELETE",
+        "path": "/missing",
+        "accept": "*/*",
+        "ajax": true,
+        "status": 404,
+        "content_type": "application/json",
+        "cache_control": "no-cache, private",
+        "json": "{\n    \"message\": \"The route missing could not be found.\"\n}"
+    },
+    {
+        "method": "DELETE",
+        "path": "/missing",
+        "accept": null,
+        "ajax": false,
+        "status": 404,
+        "content_type": "text/html; charset=utf-8",
+        "cache_control": "no-cache, private",
+        "json": null
+    }
+]

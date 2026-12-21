@@ -1,6 +1,7 @@
 //! See `Cargo.toml`: tests only.
 #![cfg(test)]
 
+mod api_not_found;
 mod driver_values;
 
 /// The golden routes-app as its `main` builds it, with `APP_DEBUG` off and `env` on top.
