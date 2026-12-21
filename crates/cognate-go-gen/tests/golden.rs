@@ -6319,6 +6319,26 @@ fn the_go_runtimes_float_table_is_the_shared_one() {
         rows, shared,
         "copy php/tests/fixtures/float-answers.json into php_test.go"
     );
+    let path = cognate_dir().join("php/tests/fixtures/float-writes.json");
+    let writes: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    for driver in ["pgsql", "sqlite"] {
+        let cases: Vec<_> = writes["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|v| v["driver"] == driver)
+            .collect();
+        assert_eq!(cases.len(), shared.len());
+        for (i, case) in cases.iter().enumerate() {
+            let answer = &table["values"][i];
+            assert_eq!(case["exact"], answer["exact"], "{driver} row {i}");
+            assert_eq!(
+                case["bound"], answer["cells"]["plain"]["body"],
+                "{driver} row {i}"
+            );
+        }
+    }
 }
 
 /// One float writer per context, as PHP has: (fixture, controller, method, what the handler's

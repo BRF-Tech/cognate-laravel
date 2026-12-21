@@ -43,7 +43,7 @@ pub async fn deck_double(Params(id_text): Params<String>) -> laravel::Result<Res
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store() -> laravel::Result<Response> {
-    let _ = laravel::model::create!(Fathomlet { fname: "made".to_owned(), fdouble: Some(1.5_f64), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = laravel::model::create!(Fathomlet { fname: "made".to_owned(), fdouble: Some(crate::php::db_float_param(1.5_f64)?), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     Ok(Json(serde_json::json!({ "made": (true) })).checked()?.into_response())
 }
 
@@ -263,7 +263,7 @@ pub async fn real_count() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn since() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(i64::try_from(Fathomlet::query().filter(Fathomlet::fdouble.eq(1.5_f64)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(i64::try_from(Fathomlet::query().filter(Fathomlet::fdouble.eq(crate::php::db_float_param(1.5_f64)?)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@falseReturn` (app/Http/Controllers/FathomletController.php:156).

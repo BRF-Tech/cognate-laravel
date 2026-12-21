@@ -1298,6 +1298,7 @@ fn column(value: &E, col: &ColTy) -> String {
     let v = expr(value);
     let conv = |x: &str| -> String {
         match &col.ty {
+            FieldType::F64 => format!("crate::php::db_float_param({})?", bare(x)),
             FieldType::I32 => format!("crate::php::to_i32({x})?"),
             FieldType::I16 => format!("crate::php::to_i16({x})?"),
             FieldType::Text if col.encrypted => format!("crate::php::encrypt({x})?"),
@@ -1308,6 +1309,9 @@ fn column(value: &E, col: &ColTy) -> String {
             _ => x.to_owned(),
         }
     };
+    if col.from_opt && col.ty == FieldType::F64 {
+        return format!("({v}).map(crate::php::db_float_param).transpose()?");
+    }
     if col.from_opt && col.ty == FieldType::PasswordHash {
         return format!(
             "match {v} {{ Some(cognate_text) => Some(crate::php::hashed_cast(&cognate_text).await?), None => None }}"
@@ -1616,6 +1620,39 @@ mod tests {
         // Iterating the native values is not a JSON conversion.
         let list = query(&packets(QEnd::PluckList("weight".into()), vec![], None));
         assert_eq!(list, "Packet::query().pluck(Packet::weight).await?");
+    }
+
+    #[test]
+    fn a_float_parameter_is_bound_once_and_keeps_null() {
+        let mut col = ColTy {
+            ty: FieldType::F64,
+            nullable: false,
+            from_opt: false,
+            encrypted: false,
+        };
+        let value = E::Var("rate".into(), Ty::Float);
+        assert_eq!(column(&value, &col), "crate::php::db_float_param(rate)?");
+        let sum = E::Binary(
+            crate::php::BinOp::Add,
+            Box::new(value.clone()),
+            Box::new(E::Float(0.1)),
+            Ty::Float,
+        );
+        assert_eq!(
+            column(&sum, &col),
+            "crate::php::db_float_param(rate + 0.1_f64)?"
+        );
+        col.nullable = true;
+        assert_eq!(
+            column(&value, &col),
+            "Some(crate::php::db_float_param(rate)?)"
+        );
+        col.from_opt = true;
+        let optional = E::Var("rate".into(), Ty::Opt(Box::new(Ty::Float)));
+        assert_eq!(
+            column(&optional, &col),
+            "(rate.clone()).map(crate::php::db_float_param).transpose()?"
+        );
     }
 
     fn id_column(value: E, from_opt: bool) -> E {

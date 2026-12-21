@@ -93,7 +93,7 @@ func GaugeControllerStoreLoggedOn(r *web.Request, params []string) *web.Response
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func GaugeControllerStorePitch(r *web.Request, params []string) *web.Response {
-	cognate_go1 := php.Ptr(float64(1.5))
+	cognate_go1 := php.FloatParam(float64(1.5))
 	cognate_go2, err := php.Create[models.Gauge](r, "gauges", db.Values{"pitch": cognate_go1}, nil)
 	if err != nil {
 		return web.Fail(err)

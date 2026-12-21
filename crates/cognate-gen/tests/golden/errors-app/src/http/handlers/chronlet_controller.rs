@@ -598,7 +598,7 @@ pub async fn update_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn qrate_count() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(i64::try_from(Chronlet::query().filter(Chronlet::qrate.eq(1.5_f64)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(i64::try_from(Chronlet::query().filter(Chronlet::qrate.eq(crate::php::db_float_param(1.5_f64)?)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertChronsetCreatedAt` (app/Http/Controllers/ChronletController.php:354).

@@ -1178,7 +1178,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 return unsupported("an upsert of an array value", format!("{f}: {ty:?}"));
             }
             // A column value (`AppE::Column`), in the column's form already.
-            let held = self.hold(bare(code));
+            let bound = self.float_param(bare(code), &ty);
+            let held = self.hold(bound);
             find.push(format!("{}: {held}", quote(&col)));
         }
         let mut values = Vec::new();
@@ -1195,7 +1196,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
             let held = self.hold(bare(code));
-            values.push(format!("{}: {held}", quote(&col)));
+            let bound = self.float_param(held.clone(), &ty);
+            values.push(format!("{}: {bound}", quote(&col)));
             written.push((f.clone(), col, nullable, held, ty));
         }
         let mut stamps = Vec::new();
@@ -1287,10 +1289,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             self.line(&format!("if !{cv} && ({}) {{", dirty.join(" || ")));
             self.depth += 1;
-            let mut sets: Vec<String> = written
-                .iter()
-                .map(|(_, col, _, held, _)| format!("{}: {held}", quote(col)))
-                .collect();
+            let mut sets = values;
             let mut touched = None;
             if let Some(t) = &u.touch {
                 let (code, ty) = self.expr(t)?;
@@ -1354,6 +1353,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         let target = self.go_name(var);
         let mut values = Vec::new();
+        let mut sets = Vec::new();
         for (f, v) in fields {
             let Some(field) = m.fields.iter().find(|x| &x.name == f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
@@ -1380,31 +1380,13 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             let held = self.temp();
             self.line(&format!("{held} := {}", bare(code)));
-            values.push((
-                model_column(m, f),
-                model_field(m, f),
-                held,
-                field.nullable,
-                want == Ty::Time,
-            ));
+            let bound = self.db_binding(held.clone(), &vt);
+            sets.push(format!("{}: {bound}", quote(&model_column(m, f))));
+            values.push((model_field(m, f), held, field.nullable, want == Ty::Time));
         }
         self.uses("go.laravel.com/model");
         self.uses("go.laravel.com/db");
         self.uses("app/models");
-        // A time is written as Eloquent writes it: the app zone's wall clock (php.DBTime).
-        let sets: Vec<String> = values
-            .iter()
-            .map(|(col, _, held, _, time)| {
-                if *time {
-                    format!("{}: php.DBTime({held})", quote(col))
-                } else {
-                    format!("{}: {held}", quote(col))
-                }
-            })
-            .collect();
-        if values.iter().any(|v| v.4) {
-            self.uses("app/php");
-        }
         let t = self.temp();
         self.line(&format!(
             "{t}, err := model.Query[models.{model}]().Where(\"id\", \"=\", {target}.ID).Update(r, db.Values{{{}}})",
@@ -1416,7 +1398,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.depth -= 1;
         self.line("}");
         self.line(&format!("_ = {t}"));
-        for (_, field, held, nullable, time) in &values {
+        for (field, held, nullable, time) in &values {
             // The model then holds the time Eloquent reads back from what it wrote.
             let held = if *time {
                 format!("php.ModelTime({held})")
@@ -1630,9 +1612,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                 (false, _, true) => format!("php.PtrChanged({cur}, {was})"),
                 (false, _, false) => format!("php.Changed({cur}, {was})"),
             });
-            let stored = match (time, f.nullable) {
-                (true, true) => format!("php.OptDBTime({cur})"),
-                (true, false) => format!("php.DBTime({cur})"),
+            let stored = match (&f.ty, time, f.nullable) {
+                (FieldType::F32 | FieldType::F64, _, true) => format!("php.OptFloatParam({cur})"),
+                (FieldType::F32 | FieldType::F64, _, false) => format!("php.FloatParam({cur})"),
+                (_, true, true) => format!("php.OptDBTime({cur})"),
+                (_, true, false) => format!("php.DBTime({cur})"),
                 _ => cur,
             };
             values.push(format!("{}: {stored}", quote(&model_column(m, name))));
@@ -1710,8 +1694,9 @@ impl<'a, 'c> Gen<'a, 'c> {
             .find(|f| f.name == "id" || f.key)
             .map(|f| model_column(m, &f.name))
             .unwrap_or_else(|| "id".to_owned());
-        // (column, Go field, the value held, a time column)
-        let mut values: Vec<(String, String, String, bool)> = Vec::new();
+        let mut columns = Vec::new();
+        // Keep the original model value for the assignment after the write.
+        let mut values = Vec::new();
         // (column, Go field, operator, the amount held)
         let mut arith: Vec<(String, String, &'static str, String)> = Vec::new();
         for (f, op, v) in sets {
@@ -1721,14 +1706,16 @@ impl<'a, 'c> Gen<'a, 'c> {
             if !matches!(*op, "=" | "+=" | "-=" | "+=?" | "-=?") {
                 return unsupported("a model write of this operator", format!("{f} {op}"));
             }
-            let (code, _) = self.expr(v)?;
+            let (code, ty) = self.expr(v)?;
             let held = self.hold(bare(code));
             if *op == "=" {
                 let time = matches!(
                     field.ty,
                     FieldType::Timestamp | FieldType::DateTime | FieldType::Date
                 );
-                values.push((model_column(m, f), model_field(m, f), held, time));
+                let bound = self.float_param(held.clone(), &ty);
+                columns.push(format!("{}: {bound}", quote(&model_column(m, f))));
+                values.push((model_field(m, f), held, time));
             } else {
                 arith.push((model_column(m, f), model_field(m, f), *op, held));
             }
@@ -1737,10 +1724,6 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.uses("go.laravel.com/db");
         self.uses("app/models");
         self.uses("app/php");
-        let mut columns: Vec<String> = values
-            .iter()
-            .map(|(col, _, held, _)| format!("{}: {held}", quote(col)))
-            .collect();
         for (col, _, op, held) in &arith {
             let sign = if op.starts_with('-') { "-" } else { "" };
             columns.push(format!(
@@ -1763,7 +1746,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             self.line("}");
             self.line(&format!("_ = {t}"));
         }
-        for (_, field, held, time) in &values {
+        for (field, held, time) in &values {
             if *time {
                 self.line(&format!("{target}.{field} = php.FromDB({held})"));
             } else {
@@ -2819,7 +2802,8 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             E::Find { model, key } => {
                 self.model(model)?;
-                let (k, _) = self.expr(key)?;
+                let (k, ty) = self.expr(key)?;
+                let k = self.float_param(k, &ty);
                 self.uses("app/php");
                 self.uses("app/models");
                 let t = self.fallible(format!("php.Find[models.{model}](r, {})", bare(k)));
@@ -2827,7 +2811,8 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             E::FindOrFail { model, key, .. } => {
                 let class = self.model(model)?.class.clone();
-                let (k, _) = self.expr(key)?;
+                let (k, ty) = self.expr(key)?;
+                let k = self.float_param(k, &ty);
                 self.uses("app/php");
                 self.uses("app/models");
                 let t = self.fallible(format!(
@@ -2844,7 +2829,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 column: None,
             } => {
                 self.model(model)?;
-                let (k, _) = self.expr(key)?;
+                let (k, ty) = self.expr(key)?;
+                let k = self.float_param(k, &ty);
                 self.uses("app/php");
                 self.uses("app/models");
                 let t = self.fallible(format!(
@@ -2862,8 +2848,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 column: Some(column),
             } => {
                 self.model(model)?;
-                let (k, _) = self.expr(key)?;
-                let k = bare(k);
+                let (k, ty) = self.expr(key)?;
+                let k = self.float_param(bare(k), &ty);
                 self.uses("app/php");
                 self.uses("app/models");
                 self.uses("go.laravel.com/model");
@@ -4498,14 +4484,28 @@ impl<'a, 'c> Gen<'a, 'c> {
             let Some(field) = m.fields.iter().find(|x| &x.name == f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
             };
-            let (code, ty) = self.field_value(m, f, v)?;
+            // The insert takes a bound value. A known float needs no nullable
+            // model pointer, even when its column allows NULL.
+            let (code, ty) = if let E::App(a) = v
+                && let AppE::Column { value, col } = &**a
+                && matches!(col.ty, FieldType::F32 | FieldType::F64)
+                && col.nullable
+                && !col.from_opt
+            {
+                let mut plain = col.clone();
+                plain.nullable = false;
+                self.column(value, &plain)?
+            } else {
+                self.field_value(m, f, v)?
+            };
             if writes_array(&ty) {
                 return unsupported(
                     "a create() of an array value (PHP's insert flattens it)",
                     format!("{f}: {ty:?}"),
                 );
             }
-            let held = self.hold(bare(code));
+            let bound = self.float_param(bare(code), &ty);
+            let held = self.hold(bound);
             values.push(format!("{}: {held}", quote(&model_column(m, f))));
             if field.ty == FieldType::Json {
                 json.push((model_field(m, f), held));
@@ -5236,8 +5236,20 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(result)
     }
 
-    /// A value bound in a where() clause: a time as Eloquent binds it, the app zone's wall
-    /// clock (`Connection::prepareBindings`, the grammar's `Y-m-d H:i:s`; php.DBTime).
+    /// Only the SQL parameter takes PHP's precision-14 text. The model and
+    /// change checks keep the original float.
+    fn float_param(&mut self, code: String, ty: &Ty) -> String {
+        let writer = match ty {
+            Ty::Float => "FloatParam",
+            Ty::Opt(inner) if **inner == Ty::Float => "OptFloatParam",
+            _ => return code,
+        };
+        self.uses("app/php");
+        format!("php.{writer}({code})")
+    }
+
+    /// A value bound in a where() clause or a write. Times use the app zone's
+    /// wall clock (Connection::prepareBindings), floats PHP's text.
     fn db_binding(&mut self, code: String, ty: &Ty) -> String {
         match ty {
             Ty::Time => {
@@ -5248,7 +5260,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 format!("php.OptDBTime({code})")
             }
-            _ => code,
+            _ => self.float_param(code, ty),
         }
     }
 
@@ -5481,7 +5493,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                     }
                     None => None,
                 };
-                let (k, _) = self.expr(key)?;
+                let (k, ty) = self.expr(key)?;
+                let k = self.float_param(k, &ty);
                 self.uses("app/php");
                 if *fail {
                     let k = bare(k);

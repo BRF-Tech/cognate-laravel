@@ -793,9 +793,40 @@ pub fn opt_float_text(v: Option<f64>) -> String {
     v.map(float_text).unwrap_or_default()
 }
 
+/// Laravel binds a float as text (PDO::PARAM_STR, precision 14). Bind the double
+/// represented by that text on PostgreSQL, including its special float values.
+pub fn float_param(value: f64) -> laravel::Result<f64> {
+    if !value.is_finite() {
+        return Ok(value);
+    }
+    float_text(value)
+        .parse::<f64>()
+        .map_err(|_| not_translated("PHP's float parameter text cannot be bound as a double"))
+}
+
+/// SQLite keeps a non-finite parameter as text. A typed double cannot carry it there.
+pub fn sqlite_float_param(value: f64) -> laravel::Result<f64> {
+    if !value.is_finite() {
+        return Err(not_translated("PHP stores NAN/INF as text on SQLite"));
+    }
+    float_param(value)
+}
+
 /// `is_string($x)` on an array value.
 pub fn json_is_string(v: Value) -> bool {
     v.is_string()
+}
+
+/// The older query and forceFill paths carry only the owned expression, without the
+/// column type. Bind a float as usual and leave every other parameter in its own type.
+pub fn db_value<T: 'static>(mut value: T) -> laravel::Result<T> {
+    let parameter: &mut dyn std::any::Any = &mut value;
+    if let Some(f) = parameter.downcast_mut::<f64>() {
+        *f = db_float_param(*f)?;
+    } else if let Some(Some(f)) = parameter.downcast_mut::<Option<f64>>() {
+        *f = db_float_param(*f)?;
+    }
+    Ok(value)
 }
 
 /// Symfony's `Request::getPreferredLanguage($locales)` (http-foundation 7.x/8.x): the client's
@@ -2295,6 +2326,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn database_parameters_use_the_double_read_from_phps_text() {
+        // The bound column in float-writes.json, including signed zero and the extremes.
+        for (input, bound) in [
+            (0.1 + 0.2, "0.3"),
+            (1.0 / 3.0, "0.33333333333333"),
+            (2.0 / 3.0, "0.66666666666667"),
+            (-0.0, "-0"),
+            (f64::MAX, "1.7976931348623E+308"),
+            (f64::MIN_POSITIVE, "2.2250738585072E-308"),
+            (f64::from_bits(1), "4.9406564584125E-324"),
+        ] {
+            let want = bound.parse::<f64>().unwrap().to_bits();
+            assert_eq!(float_param(input).unwrap().to_bits(), want, "{input:e}");
+            assert_eq!(sqlite_float_param(input).unwrap().to_bits(), want, "{input:e}");
+        }
+        for input in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(float_param(input).unwrap().to_bits(), input.to_bits());
+            let error = sqlite_float_param(input).unwrap_err();
+            crate::errors::guard_tests::assert_guard("SQLite float parameter", &error);
+            assert_eq!(
+                Exception::caught(&error, &[]).message,
+                "PHP stores NAN/INF as text on SQLite"
+            );
+        }
+    }
+
+    #[test]
     fn json_depth_counts_empty_and_outer_containers() {
         fn nested(mut value: Value, count: usize) -> Value {
             for _ in 0..count {
@@ -2317,6 +2375,15 @@ mod tests {
             };
             crate::errors::guard_tests::assert_guard("JSON depth", &error);
         }
+    }
+
+    #[test]
+    fn untyped_parameters_preserve_nulls_and_non_float_values() {
+        assert_eq!(db_value(0.1 + 0.2).unwrap(), 0.3_f64);
+        assert_eq!(db_value(Some(0.1 + 0.2)).unwrap(), Some(0.3_f64));
+        assert_eq!(db_value(None::<f64>).unwrap(), None);
+        assert_eq!(db_value(42_i64).unwrap(), 42);
+        assert_eq!(db_value("0.30000000000000004".to_owned()).unwrap(), "0.30000000000000004");
     }
 
     #[tokio::test]
@@ -3643,6 +3710,8 @@ mod mb_case_tests {
         }
     }
 }
+
+pub use self::sqlite_float_param as db_float_param;
 // ---------------------------------------------------------------------------------------------
 // Numeric strings
 // ---------------------------------------------------------------------------------------------

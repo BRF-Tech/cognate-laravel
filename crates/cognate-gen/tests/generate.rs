@@ -9460,9 +9460,9 @@ fn names_both_versions(warning: &str, php: &str) -> bool {
 /// and a scalar a handler returns (a float, an int, a bool, null, json_encode()'s string) is
 /// answered as
 /// text/html with PHP's text of it, as `Router::toResponse` does. DB parameter: a float written
-/// or filtered on is bound as the float PHP's text of it parses to (`crate::php::float_param`;
-/// on SQLite `crate::php::sqlite_float_param`, which answers 501 for NAN and INF, which PHP
-/// stores as text there). A float passed to a view (a value, or a model's float field the view
+/// or filtered on is bound as the double PHP's text parses to. `crate::php::db_float_param`
+/// selects `float_param` on PostgreSQL and `sqlite_float_param` on SQLite, where PHP stores
+/// NAN and INF as text. A float passed to a view (a value, or a model's float field the view
 /// reads) goes through `crate::php::view_float`, which answers 501 for NAN and INF: the view would
 /// print "" and null where PHP prints NAN/INF and its @json throws. JSON is
 /// `every_json_answer_goes_through_phps_float_writer`.
@@ -9549,28 +9549,28 @@ const FLOAT_WRITER_PATHS: &[FloatWriterPath] = &[
         "tenant-app",
         "FathomletController",
         "store",
-        &["crate::php::float_param("],
+        &["crate::php::db_float_param("],
         &["Some(1.5_f64)"],
     ),
     (
         "tenant-app",
         "FathomletController",
         "since",
-        &["crate::php::float_param("],
+        &["crate::php::db_float_param("],
         &[".eq(1.5_f64)"],
     ),
     (
         "tenant-app",
         "GaugeController",
         "storePitch",
-        &["crate::php::float_param("],
+        &["crate::php::db_float_param("],
         &["Some(1.5_f64)"],
     ),
     (
         "errors-app",
         "ChronletController",
         "qrateCount",
-        &["crate::php::sqlite_float_param("],
+        &["crate::php::db_float_param("],
         &[".eq(1.5_f64)"],
     ),
 ];
@@ -9722,6 +9722,16 @@ fn every_float_reaches_text_and_the_database_through_phps_writer() {
             if calls_name(&body, w) || (!w.ends_with('(') && body.contains(w)) {
                 bad.push(format!("{fixture} {controller}@{method}: {w:?}"));
             }
+        }
+    }
+    for (fixture, writer) in [
+        ("tenant-app", "float_param"),
+        ("errors-app", "sqlite_float_param"),
+    ] {
+        let php = &by_fixture[fixture]["src/php.rs"];
+        let alias = format!("pub use self::{writer} as db_float_param;");
+        if !php.contains(&alias) || php.matches(" as db_float_param;").count() != 1 {
+            bad.push(format!("{fixture}: expected {alias}"));
         }
     }
     let tenant = by_fixture

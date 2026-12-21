@@ -704,7 +704,7 @@ func ChronletControllerUpdateWstamp(r *web.Request, params []string) *web.Respon
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ChronletControllerQrateCount(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Count(r, model.Query[models.Chronlet]().Where("qrate", "=", float64(1.5)))
+	cognate_go1, err := php.Count(r, model.Query[models.Chronlet]().Where("qrate", "=", php.FloatParam(float64(1.5))))
 	if err != nil {
 		return web.Fail(err)
 	}

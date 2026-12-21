@@ -25,6 +25,7 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/db/sqlite"
 	"go.laravel.com/hash"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -3768,6 +3769,71 @@ func exportedFloat(t *testing.T, s string) float64 {
 		t.Fatal(err)
 	}
 	return f
+}
+
+// The text sent to both drivers is the bound column of float-writes.json.
+func TestFloatParamsLikePHP(t *testing.T) {
+	for _, c := range floatAnswers {
+		f := exportedFloat(t, c.exact)
+		if got := FloatParam(f); got != c.text {
+			t.Errorf("FloatParam(%s) = %q, want %q", c.exact, got, c.text)
+		}
+		if got := OptFloatParam(&f); got != c.text {
+			t.Errorf("OptFloatParam(%s) = %#v, want %q", c.exact, got, c.text)
+		}
+	}
+	if got := OptFloatParam(nil); got != nil {
+		t.Errorf("OptFloatParam(nil) = %#v, want SQL NULL", got)
+	}
+}
+
+// The database applies its own affinity to the text. These are the SQLite
+// create and where cases from PHP's float-writes.json, including TEXT in a REAL column.
+func TestSQLiteFloatParamsLikePHP(t *testing.T) {
+	conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, sqlite.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := conn.Context(t.Context())
+	if _, err := db.Exec(ctx, "create table amounts (id integer primary key, d real, n numeric, t text)"); err != nil {
+		t.Fatal(err)
+	}
+	for id, c := range []struct {
+		exact, stored string
+	}{
+		{"0.30000000000000004", "real:real:0.3"},
+		{"1000000000000000.0", "real:integer:1.0E+15"},
+		{"NAN", "text:text:NAN"},
+		{"INF", "text:text:INF"},
+		{"-INF", "text:text:-INF"},
+	} {
+		f := exportedFloat(t, c.exact)
+		values := db.Values{"id": id, "d": FloatParam(f), "n": OptFloatParam(&f), "t": FloatParam(f)}
+		if err := db.Table("amounts").Insert(ctx, values); err != nil {
+			t.Fatal(err)
+		}
+		got, err := db.SelectOne[string](ctx, "select typeof(d) || ':' || typeof(n) || ':' || t from amounts where id = ?", id)
+		if err != nil || got != c.stored {
+			t.Fatalf("%s stored as %q (%v), want %q", c.exact, got, err, c.stored)
+		}
+		count, err := db.Table("amounts").Where("d", "=", FloatParam(f)).Where("n", "=", OptFloatParam(&f)).Count(ctx)
+		if err != nil || count != 1 {
+			t.Fatalf("where(%s) matched %d rows (%v), want 1", c.exact, count, err)
+		}
+	}
+	count, err := db.Table("amounts").Where("d", "=", "0.30000000000000004").Count(ctx)
+	if err != nil || count != 0 {
+		t.Fatalf("where(exact) matched %d rows (%v), want 0", count, err)
+	}
+	update := db.Values{"d": FloatParam(math.Inf(-1)), "n": OptFloatParam(nil)}
+	if _, err := db.Table("amounts").Where("id", "=", 0).Update(ctx, update); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.SelectOne[string](ctx, "select typeof(d) || ':' || d || ':' || typeof(n) from amounts where id = 0")
+	if err != nil || got != "text:-INF:null" {
+		t.Fatalf("update stored %q (%v), want text:-INF:null", got, err)
+	}
 }
 
 // Str writes a float as PHP's (string) does (precision 14), and the JSON encoder writes a

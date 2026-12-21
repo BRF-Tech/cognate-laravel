@@ -74,7 +74,7 @@ pub async fn store_logged_on() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_pitch() -> laravel::Result<Response> {
-    let gauge = laravel::model::create!(Gauge { pitch: Some(1.5_f64), .. }).await?;
+    let gauge = laravel::model::create!(Gauge { pitch: Some(crate::php::db_float_param(1.5_f64)?), .. }).await?;
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(gauge.id))?) })).checked()?.into_response())
 }
 

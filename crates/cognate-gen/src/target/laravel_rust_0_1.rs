@@ -943,6 +943,10 @@ mod service_guard_tests {
 fn php_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
     s.push_str(include_str!("../../templates/laravel-rust-0.1/php.rs"));
+    s.push_str(match app.driver {
+        Driver::Postgres => "\npub use self::float_param as db_float_param;\n",
+        Driver::Sqlite => "\npub use self::sqlite_float_param as db_float_param;\n",
+    });
     s.push_str(php_rt_section("Numeric strings"));
     s.push_str(php_rt_section("Float formatting"));
     s.push_str(include_str!(
@@ -4482,7 +4486,7 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
                         f.clone(),
                         "crate::clock::db_time(crate::clock::now())".to_owned(),
                     ),
-                    _ => (f.clone(), top(v)),
+                    _ => (f.clone(), format!("crate::php::db_value({})?", top(v))),
                 })
                 .collect();
             match model {
@@ -5012,7 +5016,11 @@ fn expr(e: &E) -> String {
         } => {
             let mut q = format!("{model}::query()");
             for (f, op, v) in filters {
-                let _ = write!(q, ".filter({model}::{f}.{op}({}))", expr(v));
+                let _ = write!(
+                    q,
+                    ".filter({model}::{f}.{op}(crate::php::db_value({})?))",
+                    top(v)
+                );
             }
             for (f, desc) in order {
                 if *desc {
@@ -5853,6 +5861,36 @@ mod cognate_tests {
                 "route_header": signing["route_header"],
             }),
             "python3 tools/vectors/generate.py --write"
+        );
+    }
+
+    #[test]
+    fn query_and_force_fill_bind_float_parameters_without_column_metadata() {
+        let value = E::Var("weight".into(), Ty::Float);
+        let filter = E::Query {
+            model: "Packet".into(),
+            class: "App\\Models\\Packet".into(),
+            filters: vec![("weight".into(), "eq", value.clone())],
+            order: Vec::new(),
+            limit: None,
+            terminal: QueryEnd::Count,
+        };
+        let code = expr(&filter);
+        assert!(
+            code.contains("Packet::weight.eq(crate::php::db_value(weight)?)"),
+            "{code}"
+        );
+        let save = S::Update {
+            var: "packet".into(),
+            fields: vec![("weight".into(), E::Some(Box::new(value)))],
+            quietly: true,
+            model: Some("Packet".into()),
+        };
+        let mut code = String::new();
+        stmt(&mut code, &save, 0);
+        assert!(
+            code.contains("let cognate_v0 = crate::php::db_value(Some(weight))?;"),
+            "{code}"
         );
     }
 

@@ -70,7 +70,7 @@ func FathomletControllerDeckDouble(r *web.Request, params []string) *web.Respons
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FathomletControllerStore(r *web.Request, params []string) *web.Response {
 	cognate_go1 := "made"
-	cognate_go2 := php.Ptr(float64(1.5))
+	cognate_go2 := php.FloatParam(float64(1.5))
 	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go5, err := php.Create[models.Fathomlet](r, "fathomlets", db.Values{"fname": cognate_go1, "fdouble": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
@@ -406,7 +406,7 @@ func FathomletControllerRealCount(r *web.Request, params []string) *web.Response
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FathomletControllerSince(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Count(r, model.Query[models.Fathomlet]().Where("fdouble", "=", float64(1.5)))
+	cognate_go1, err := php.Count(r, model.Query[models.Fathomlet]().Where("fdouble", "=", php.FloatParam(float64(1.5))))
 	if err != nil {
 		return web.Fail(err)
 	}
