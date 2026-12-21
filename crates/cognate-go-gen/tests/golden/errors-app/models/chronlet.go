@@ -18,7 +18,7 @@ type Chronlet struct {
 	Kstamp           time.Time  `db:"kstamp,default"`
 	Pstamp           *time.Time `db:"pstamp"`
 	Vstamp           *time.Time `db:"vstamp"`
-	Qrate            *float64   `db:"qrate"`
+	Qrate            *float64   `db:"qrate" cognate:"sqlite_float"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string

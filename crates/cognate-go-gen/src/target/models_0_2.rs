@@ -62,10 +62,20 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
         } else {
             ""
         };
+        let cast =
+            if app.driver == Driver::Sqlite && matches!(f.ty, FieldType::F32 | FieldType::F64) {
+                match f.cast.as_deref().map(str::to_ascii_lowercase).as_deref() {
+                    Some("float" | "real" | "double") => " cognate:\"sqlite_float\"",
+                    None => " cognate:\"sqlite_float_raw\"",
+                    _ => "",
+                }
+            } else {
+                ""
+            };
         rows.push(vec![
             model_field(m, &f.name),
             ty,
-            format!("`db:\"{column}{options}\"`"),
+            format!("`db:\"{column}{options}\"{cast}`"),
         ]);
     }
     for r in &m.relations {
@@ -173,7 +183,6 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
         s.push_str("\t\t}\n\t}\n");
     }
     s.push_str("\n\treturn out\n}\n");
-    let _ = app;
     s
 }
 

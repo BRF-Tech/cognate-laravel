@@ -6488,6 +6488,16 @@ const FLOAT_GAP_PATHS: &[(&str, &str, &str, &[&str])] = &[
     ),
 ];
 
+#[test]
+fn only_sqlite_models_mark_their_float_casts_for_read_checks() {
+    let sqlite = outputs("errors-app");
+    let pg = outputs("tenant-app");
+    let tag = r#"cognate:"sqlite_float""#;
+    assert!(sqlite["models/chronlet.go"].contains(&format!("`db:\"qrate\" {tag}`")));
+    assert!(!pg["models/fathomlet.go"].contains("sqlite_float"));
+    assert!(!pg["models/plumb.go"].contains(tag));
+}
+
 /// Every app's JSON writer answers 501 for a NAN or INF, where PHP's json_encode throws (the
 /// finite floats it writes are already json_encode's: the runtime's float table), and its php
 /// package has the DB parameter writer.

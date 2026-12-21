@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"math"
 	"reflect"
 	"slices"
 	"strconv"
@@ -239,7 +240,7 @@ func Create[T any](ctx context.Context, table string, values db.Values, stamps [
 		return row, err
 	}
 
-	return ReadDB(row)
+	return readDB(row, false)
 }
 
 // FromDB moves the times a query read into the app's zone (FromDBTime): a model's date and
@@ -248,21 +249,29 @@ func Create[T any](ctx context.Context, table string, values db.Values, stamps [
 // model that was read) is right. It is for what this code has just written; a query's rows go
 // through ReadDB.
 func FromDB[T any](v T) T {
-	_ = fromDB(reflect.ValueOf(&v).Elem())
+	_ = fromDB(reflect.ValueOf(&v).Elem(), false)
 
 	return v
 }
 
-// ReadDB is FromDB of what a query read: the first time in it outside the years this code
-// follows is the 501 (carbonOutOfRange), never a time left in UTC.
+// ReadDB checks the times and SQLite float casts of a freshly fetched model.
 func ReadDB[T any](v T) (T, error) {
-	err := fromDB(reflect.ValueOf(&v).Elem())
+	return readDB(v, true)
+}
+
+// An insert returns the model PHP just filled. Its attributes have not been
+// fetched again. Check its stored times without refusing a successful write.
+func readDB[T any](v T, fresh bool) (T, error) {
+	err := fromDB(reflect.ValueOf(&v).Elem(), fresh)
 
 	return v, err
 }
 
+const sqliteFloatReadGap = "PHP casts SQLite NAN/INF text to 0.0 and the scanned float no longer preserves the text"
+const sqliteRawFloatReadGap = "PHP reads SQLite NAN/INF text as a string on an uncast REAL column"
+
 // fromDB moves every time in v and answers the first error; a time it can't move stays.
-func fromDB(v reflect.Value) error {
+func fromDB(v reflect.Value, fresh bool) error {
 	var first error
 	keep := func(err error) {
 		if first == nil {
@@ -281,11 +290,11 @@ func fromDB(v reflect.Value) error {
 	switch v.Kind() {
 	case reflect.Pointer:
 		if !v.IsNil() {
-			keep(fromDB(v.Elem()))
+			keep(fromDB(v.Elem(), fresh))
 		}
 	case reflect.Slice, reflect.Array:
 		for i := range v.Len() {
-			keep(fromDB(v.Index(i)))
+			keep(fromDB(v.Index(i), fresh))
 		}
 	case reflect.Interface:
 		if t, ok := v.Interface().(time.Time); ok && v.CanSet() {
@@ -305,8 +314,22 @@ func fromDB(v reflect.Value) error {
 			if !f.IsExported() {
 				continue
 			}
-			if _, column := f.Tag.Lookup("db"); column || f.Tag.Get("model") != "" {
-				keep(fromDB(v.Field(i)))
+			// database/sql has already parsed the column into a float64.
+			// A stored infinity and text such as "INF" are indistinguishable.
+			tag := f.Tag.Get("cognate")
+			if fresh && (tag == "sqlite_float" || tag == "sqlite_float_raw") {
+				x := reflect.Indirect(v.Field(i))
+				if x.Kind() == reflect.Float64 && (math.IsInf(x.Float(), 0) || math.IsNaN(x.Float())) {
+					reason := sqliteFloatReadGap
+					if tag == "sqlite_float_raw" {
+						reason = sqliteRawFloatReadGap
+					}
+					keep(NotTranslatedHere(reason))
+				}
+			}
+			relation := f.Tag.Get("model") != ""
+			if _, column := f.Tag.Lookup("db"); column || relation {
+				keep(fromDB(v.Field(i), fresh || relation))
 			}
 		}
 	}
@@ -329,6 +352,23 @@ func Pluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]an
 	values, err := q.Pluck[any](ctx, column)
 	if err != nil {
 		return values, err
+	}
+	// Pluck retains SQLite's original TEXT, so PHP's cast is unambiguous.
+	ty := reflect.TypeFor[T]()
+	for _, f := range db.Fields(ty) {
+		if f.Column == column && ty.FieldByIndex(f.Index).Tag.Get("cognate") == "sqlite_float" {
+			for i, v := range values {
+				switch n := v.(type) {
+				case int64:
+					values[i] = float64(n)
+				case string:
+					if n == "NAN" || n == "INF" || n == "-INF" {
+						values[i] = float64(0)
+					}
+				}
+			}
+			break
+		}
 	}
 
 	return ReadDB(values)
@@ -510,7 +550,8 @@ func Load[T any](ctx context.Context, m T, relations ...string) (T, error) {
 		loaded.PHPLoaded(relations...)
 	}
 
-	return ReadDB(m)
+	// Load only fetched the relations. The parent can still hold its original input.
+	return readDB(m, false)
 }
 
 // MarkLoaded records relations a query's with() loaded on each of its models.
@@ -618,7 +659,7 @@ func FirstOrCreate[T any](ctx context.Context, table string, find, values db.Val
 	if err != nil {
 		return m, false, err
 	}
-	m, err = ReadDB(m)
+	m, err = readDB(m, false)
 
 	return m, err == nil, err
 }

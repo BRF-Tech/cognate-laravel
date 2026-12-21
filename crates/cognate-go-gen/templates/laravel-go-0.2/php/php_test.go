@@ -27,6 +27,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/hash"
+	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
@@ -628,6 +629,126 @@ func TestDatabaseTimesWestOfUTC(t *testing.T) {
 	stored := time.Date(2024, 11, 3, 1, 30, 0, 0, time.UTC)
 	if got := FromDBTime(stored); !got.Equal(at(2024, 11, 3, 5, 30, 0, 0)) {
 		t.Errorf("FromDBTime(2024-11-03 01:30) = %s; want 05:30 UTC", got.UTC().Format(time.RFC3339))
+	}
+}
+
+type sqliteFloatRow struct {
+	ID       int64                `db:"id"`
+	Rate     *float64             `db:"rate,default" cognate:"sqlite_float"`
+	Raw      string               `db:"raw"`
+	Children []sqliteFloatReading `model:"has_many,foreign_key=parent_id,local_key=id"`
+}
+
+func (sqliteFloatRow) TableName() string { return "float_rows" }
+
+type sqliteFloatReading struct {
+	ID       int64    `db:"id"`
+	ParentID int64    `db:"parent_id"`
+	Rate     *float64 `db:"rate" cognate:"sqlite_float"`
+	Amount   *float64 `db:"amount" cognate:"sqlite_float_raw"`
+}
+
+func (sqliteFloatReading) TableName() string { return "readings" }
+
+func TestSQLiteFloatLoadChecksTheFetchedRelations(t *testing.T) {
+	conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, sqlite.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := conn.Context(t.Context())
+	for _, sql := range []string{
+		"create table float_rows (id integer primary key, rate real, raw text)",
+		"create table readings (id integer primary key, parent_id integer, rate numeric, amount real)",
+	} {
+		if _, err := db.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	parent, err := Create[sqliteFloatRow](ctx, "float_rows", db.Values{"rate": FloatParam(math.Inf(1)), "raw": "kept"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Table("readings").Insert(ctx, db.Values{"parent_id": parent.ID, "rate": "1.5"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(ctx, parent, "children")
+	if err != nil || len(got.Children) != 1 || got.Rate == nil || !math.IsInf(*got.Rate, 1) {
+		t.Fatalf("loading a finite child changed or refused the parent: %+v, %v", got, err)
+	}
+	for _, tc := range []struct {
+		rate, amount, reason string
+	}{
+		{"NAN", "1.5", sqliteFloatReadGap},
+		{"1.5", "-INF", sqliteRawFloatReadGap},
+	} {
+		values := db.Values{"rate": tc.rate, "amount": tc.amount}
+		if _, err := db.Table("readings").Where("parent_id", "=", parent.ID).Update(ctx, values); err != nil {
+			t.Fatal(err)
+		}
+		_, err := Load(ctx, parent, "children")
+		if e, ok := errors.AsType[*Exception](err); !ok || !failsClosed(err) || e.Message != tc.reason {
+			t.Fatalf("child %+v returned %v, want %q", values, err, tc.reason)
+		}
+	}
+	if _, err := db.Table("readings").Where("parent_id", "=", parent.ID).Update(ctx, db.Values{"rate": "1000000000000000"}); err != nil {
+		t.Fatal(err)
+	}
+	rates, err := Pluck(ctx, model.Query[sqliteFloatReading](), "rate")
+	if err != nil || len(rates) != 1 || rates[0] != float64(1e15) {
+		t.Fatalf("pluck on a float cast of an INTEGER = %v, %v", rates, err)
+	}
+	values, err := Pluck(ctx, model.Query[sqliteFloatReading](), "amount")
+	if err != nil || len(values) != 1 || values[0] != "-INF" {
+		t.Fatalf("pluck on an uncast REAL column = %v, %v", values, err)
+	}
+}
+
+// SQLite stores these parameter spellings as TEXT. PHP's float cast reads
+// all three as 0.0 (float-writes.json), while an uncast column keeps the text.
+func TestSQLiteFloatCastOnFreshRead(t *testing.T) {
+	conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, sqlite.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := conn.Context(t.Context())
+	if _, err := db.Exec(ctx, "create table float_rows (id integer primary key, rate real, raw text)"); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"NAN", "INF", "-INF"} {
+		row, err := Create[sqliteFloatRow](ctx, "float_rows", db.Values{"rate": text, "raw": text}, nil)
+		if err != nil || row.ID == 0 || row.Rate == nil {
+			t.Fatalf("create(%s) = %+v, %v", text, row, err)
+		}
+		_, err = Find[sqliteFloatRow](ctx, row.ID)
+		if e, ok := errors.AsType[*Exception](err); !ok || !failsClosed(err) || e.Message != sqliteFloatReadGap {
+			t.Fatalf("find(%s) = %v, want the SQLite float 501", text, err)
+		}
+		q := model.Query[sqliteFloatRow]().Where("id", "=", row.ID)
+		values, err := Pluck(ctx, q, "rate")
+		if err != nil || len(values) != 1 || values[0] != float64(0) {
+			t.Fatalf("pluck rate(%s) = %v, %v", text, values, err)
+		}
+		values, err = Pluck(ctx, q, "raw")
+		if err != nil || len(values) != 1 || values[0] != text {
+			t.Fatalf("pluck raw(%s) = %v, %v", text, values, err)
+		}
+	}
+}
+
+func TestSQLiteFloatCastChecksOnlyMarkedFieldsAndLoadedRows(t *testing.T) {
+	type row struct {
+		Rate  float64  `db:"rate" cognate:"sqlite_float"`
+		Maybe *float64 `db:"maybe" cognate:"sqlite_float"`
+		Other float64  `db:"other"`
+		Kids  []row    `model:"has_many,foreign_key=row_id,local_key=id"`
+	}
+	if _, err := ReadDB(row{Rate: 0.3, Other: math.Inf(1)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadDB(row{Kids: []row{{Rate: math.NaN()}}}); !failsClosed(err) {
+		t.Fatalf("a loaded relation returned %v, want a 501", err)
 	}
 }
 
