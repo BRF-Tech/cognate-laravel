@@ -65,8 +65,8 @@
   "coverage": {
     "methods_total": 42,
     "methods_translated": 39,
-    "expressions_total": 171,
-    "expressions_translated": 147
+    "expressions_total": 175,
+    "expressions_translated": 151
   },
   "units": [
     {
@@ -1132,8 +1132,8 @@
       "file": "handlers/skiff_controller.go",
       "source": "app/Http/Controllers/SkiffController.php:9",
       "details": {
-        "expressions": 12,
-        "expressions_translated": 12,
+        "expressions": 16,
+        "expressions_translated": 16,
         "methods": 1,
         "methods_translated": 1
       }
@@ -1259,7 +1259,7 @@
       "file": "inputs/skiff_controller_inputs.go",
       "source": "app/Http/Controllers/SkiffController.php:11",
       "details": {
-        "fields": 1
+        "fields": 3
       }
     },
     {

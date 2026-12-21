@@ -18,6 +18,8 @@ import (
 // Who may submit it: anyone (decision `D-2`, an explicit answer, never a default).
 type SkiffStoreInput struct {
 	Name string
+	Rig  *string
+	Hull *string
 }
 
 // ValidateSkiffStoreInput validates the request's input as PHP's validate() does.
@@ -26,6 +28,12 @@ func ValidateSkiffStoreInput(r *web.Request) (SkiffStoreInput, error) {
 	v := php.NewValidator(r)
 	if x, ok := v.Field("name", php.KindText, php.Required, false).(string); ok {
 		in.Name = x
+	}
+	if x, ok := v.Field("rig", php.KindText, php.Nullable, false, php.OneOf("sloop", "ketch")).(string); ok {
+		in.Rig = &x
+	}
+	if x, ok := v.Field("hull", php.KindText, php.Nullable, false, php.NotOneOf("steel", "iron")).(string); ok {
+		in.Hull = &x
 	}
 
 	return in, v.Err()

@@ -1,0 +1,285 @@
+//! What laravel-rust's database drivers read and write, one value at a time, through models with
+//! the types the generator gives a column: a baseline of today's version, which a run on another
+//! one is compared with. `tests/fixtures/driver-values.json` has the columns and the values,
+//! `driver-values.rust.json` the answers; `COGNATE_BLESS=1` writes them. SQLite always runs;
+//! PostgreSQL runs when `COGNATE_TEST_PG_URL` names a database the test may write a table to.
+
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
+use app::clock::{DbTime, db_time};
+use laravel::db::{self, sqlx::AssertSqlSafe};
+use laravel::model::model;
+use laravel::numeric::Decimal;
+use laravel::time::Timestamp;
+use laravel::time::civil::{Date, Time};
+use serde_json::Value as Json;
+
+const ANSWERS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../fixtures/driver-values.rust.json"
+);
+
+/// Held while the answers are read or written: the two tests run at the same time.
+static FILE: Mutex<()> = Mutex::new(());
+
+/// A column's value as the answers show it, and from the text the cases give.
+trait Shown: Sized {
+    fn parse(text: &str) -> Self;
+    fn show(&self) -> String;
+}
+
+macro_rules! shown {
+    ($($ty:ty),*) => {$(
+        impl Shown for $ty {
+            fn parse(text: &str) -> Self {
+                text.parse().unwrap()
+            }
+            fn show(&self) -> String {
+                format!("{self:?}")
+            }
+        }
+    )*};
+}
+shown!(f64, f32, i64, i32, bool);
+
+impl Shown for Decimal {
+    fn parse(text: &str) -> Self {
+        text.parse().unwrap()
+    }
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl Shown for Date {
+    fn parse(text: &str) -> Self {
+        text.parse().unwrap()
+    }
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl Shown for Time {
+    fn parse(text: &str) -> Self {
+        text.parse().unwrap()
+    }
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl Shown for DbTime {
+    fn parse(text: &str) -> Self {
+        db_time(text.parse::<Timestamp>().unwrap())
+    }
+    fn show(&self) -> String {
+        self.at().to_string()
+    }
+}
+
+/// A model of `driver_values` with one driver's types, and both ways through it.
+macro_rules! values {
+    ($model:ident, $read:ident, $write:ident { $($column:ident: $ty:ident),* $(,)? }) => {
+        #[model(table = "driver_values")]
+        pub struct $model {
+            pub id: i64,
+            $(pub $column: Option<$ty>,)*
+        }
+
+        async fn $read(column: &str) -> laravel::Result<String> {
+            let row = $model::find(1).await?.expect("the row");
+            match column {
+                $(stringify!($column) => Ok(row.$column.map_or("NULL".to_owned(), |v| v.show())),)*
+                _ => panic!("no column {column}"),
+            }
+        }
+
+        async fn $write(column: &str, value: Option<&str>) -> laravel::Result<()> {
+            match column {
+                $(stringify!($column) => {
+                    $model::create().$column(value.map(<$ty as Shown>::parse)).await?;
+                })*
+                _ => panic!("no column {column}"),
+            }
+            Ok(())
+        }
+    };
+}
+
+// The types `sqlite_type()` and `pg_type()` give the columns (cognate-gen's models.rs).
+values!(
+    SqliteValues,
+    read_sqlite,
+    write_sqlite {
+        d_float: f64,
+        d_real: f64,
+        d_numeric: Decimal,
+        d_decimal: Decimal,
+        d_integer: i64,
+        d_bool: bool,
+        d_date: Date,
+        d_time: Time,
+        d_datetime: DbTime,
+    }
+);
+values!(
+    PgValues,
+    read_pgsql,
+    write_pgsql {
+        d_float: f64,
+        d_real: f32,
+        d_numeric: Decimal,
+        d_decimal: Decimal,
+        d_integer: i32,
+        d_bool: bool,
+        d_date: Date,
+        d_time: Time,
+        d_datetime: DbTime,
+    }
+);
+
+/// column => stored or written value => answer.
+type Table = BTreeMap<String, BTreeMap<String, String>>;
+
+async fn run(sql: String) -> laravel::Result<()> {
+    db::default_connection()?
+        .query(AssertSqlSafe(sql))
+        .unprepared()
+        .await?;
+    Ok(())
+}
+
+async fn answers(driver: &str, cases: &Json) -> laravel::Result<BTreeMap<&'static str, Table>> {
+    let sqlite = driver == "sqlite";
+    let columns: Vec<String> = cases["columns"][driver]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(column, ty)| format!("{column} {}", ty.as_str().unwrap()))
+        .collect();
+    let id = if sqlite {
+        "integer PRIMARY KEY AUTOINCREMENT"
+    } else {
+        "bigserial PRIMARY KEY"
+    };
+    run("DROP TABLE IF EXISTS driver_values".to_owned()).await?;
+    run(format!(
+        "CREATE TABLE driver_values (id {id}, {})",
+        columns.join(", ")
+    ))
+    .await?;
+
+    let mut read = Table::new();
+    for (column, stored) in cases["stored"][driver].as_object().unwrap() {
+        for literal in stored.as_array().unwrap() {
+            let literal = literal.as_str().unwrap();
+            run("DELETE FROM driver_values".to_owned()).await?;
+            run(format!(
+                "INSERT INTO driver_values (id, {column}) VALUES (1, {literal})"
+            ))
+            .await?;
+            let answer = if sqlite {
+                read_sqlite(column).await
+            } else {
+                read_pgsql(column).await
+            };
+            read.entry(column.clone()).or_default().insert(
+                literal.to_owned(),
+                answer.unwrap_or_else(|_| "error".to_owned()),
+            );
+        }
+    }
+
+    let mut written = Table::new();
+    for (column, values) in cases["written"].as_object().unwrap() {
+        // SQLite keeps a type with each value: quote() is the value with all its digits.
+        let text = if sqlite {
+            format!("typeof({column}) || ' ' || quote({column})")
+        } else {
+            format!("coalesce({column}::text, 'NULL')")
+        };
+        for value in values.as_array().unwrap() {
+            run("DELETE FROM driver_values".to_owned()).await?;
+            let answer = if sqlite {
+                write_sqlite(column, value.as_str()).await
+            } else {
+                write_pgsql(column, value.as_str()).await
+            };
+            // A write reads the row back, so it may fail with the row stored.
+            let stored = db::default_connection()?
+                .query(AssertSqlSafe(format!("SELECT {text} FROM driver_values")))
+                .scalar::<String>()
+                .await?;
+            let answer = match (answer, stored) {
+                (Ok(()), Some(stored)) => stored,
+                (Ok(()), None) => panic!("{column} {value}: no row"),
+                (Err(_), Some(stored)) => format!("error, stored {stored}"),
+                (Err(_), None) => "error".to_owned(),
+            };
+            written
+                .entry(column.clone())
+                .or_default()
+                .insert(value.as_str().unwrap_or("NULL").to_owned(), answer);
+        }
+    }
+    run("DROP TABLE driver_values".to_owned()).await?;
+
+    Ok(BTreeMap::from([("read", read), ("written", written)]))
+}
+
+/// Compares one driver's answers with the file, or writes them into it.
+async fn check(driver: &str) -> laravel::Result<()> {
+    let cases: Json =
+        serde_json::from_str(include_str!("../../fixtures/driver-values.json")).unwrap();
+    let got = serde_json::to_value(answers(driver, &cases).await?).unwrap();
+    let _held = FILE.lock().unwrap();
+    let mut file: Json = std::fs::read_to_string(ANSWERS)
+        .map_or(Json::Null, |text| serde_json::from_str(&text).unwrap());
+    if std::env::var_os("COGNATE_BLESS").is_some() {
+        file[driver] = got;
+        let text = serde_json::to_string_pretty(&file).unwrap() + "\n";
+        std::fs::write(ANSWERS, text).unwrap();
+        return Ok(());
+    }
+    let mut moved = Vec::new();
+    for (way, columns) in got.as_object().unwrap() {
+        for (column, values) in columns.as_object().unwrap() {
+            for (value, answer) in values.as_object().unwrap() {
+                let want = &file[driver][way][column][value];
+                if answer != want {
+                    moved.push(format!("{way} {column} {value}: {answer}, was {want}"));
+                }
+            }
+        }
+    }
+    assert!(moved.is_empty(), "{driver}:\n{}", moved.join("\n"));
+    assert_eq!(got, file[driver], "{driver}: the file has other cases");
+    Ok(())
+}
+
+fn sqlite() -> laravel::Application {
+    crate::routes_app(&[("DATABASE_URL", "sqlite::memory:")])
+}
+
+fn postgres() -> laravel::Application {
+    match std::env::var("COGNATE_TEST_PG_URL") {
+        Ok(url) => crate::routes_app(&[("DATABASE_URL", &url)]),
+        Err(_) => sqlite(),
+    }
+}
+
+#[laravel::test(app = sqlite)]
+async fn values_on_sqlite() -> laravel::Result<()> {
+    check("sqlite").await
+}
+
+#[laravel::test(app = postgres)]
+async fn values_on_postgres() -> laravel::Result<()> {
+    if std::env::var_os("COGNATE_TEST_PG_URL").is_none() {
+        eprintln!("not checked: COGNATE_TEST_PG_URL isn't set");
+        return Ok(());
+    }
+    check("pgsql").await
+}

@@ -24,7 +24,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/SkiffController.php",
-          "sha256": "6ac9df99d0f05e09b8510dc853502daa00c36f166e7d9ad0c1d19eb526a8ce2e"
+          "sha256": "ad0d8e2327dae39aae4c47fafeacfb3541f9b6e1c91e1a5d7f8840015d0000bd"
         }
       },
       "note": "synthetic: a test fixture's answer for the route-methods table's skiffs rows (a form or JSON body validated), so the route takes requests from anyone"
@@ -38,7 +38,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/SkiffController.php",
-          "sha256": "6ac9df99d0f05e09b8510dc853502daa00c36f166e7d9ad0c1d19eb526a8ce2e"
+          "sha256": "ad0d8e2327dae39aae4c47fafeacfb3541f9b6e1c91e1a5d7f8840015d0000bd"
         }
       },
       "note": "synthetic: a test fixture's answer for the route-methods table's skiffs/docs route (a multipart body with a file validated), so the route takes requests from anyone"
