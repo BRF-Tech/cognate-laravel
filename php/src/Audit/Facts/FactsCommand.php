@@ -61,6 +61,9 @@ final class FactsCommand
     /** @var array{unguarded: bool, prevents_silent_discards: bool}|null the booted app's mass assignment switches */
     private ?array $massAssignment = null;
 
+    /** @var array{global: list<string>, groups: object, aliases: object}|null */
+    private ?array $httpMiddleware = null;
+
     /** @var array<string, mixed> */
     private array $lazyLoading = ['recorded' => false, 'violations' => []];
 
@@ -603,7 +606,7 @@ final class FactsCommand
         if (is_array($routes)) {
             $this->routes = $routes;
 
-            return ['status' => 'ok', 'routes' => count($routes), 'router' => $this->routerFacts(), 'providers' => $this->providerFacts(), 'events' => $this->eventFacts(), 'mass_assignment' => $this->massAssignmentFacts()];
+            return ['status' => 'ok', 'routes' => count($routes), 'router' => $this->routerFacts(), 'providers' => $this->providerFacts(), 'events' => $this->eventFacts(), 'mass_assignment' => $this->massAssignmentFacts(), 'http_middleware' => $this->httpMiddlewareFacts()];
         }
         if (str_contains($result['stdout'], "doesn't have any routes")) {
             return ['status' => 'ok', 'routes' => 0];
@@ -743,6 +746,25 @@ final class FactsCommand
             return 'failed';
         }
         $this->massAssignment = ['unguarded' => $facts->unguarded, 'prevents_silent_discards' => $facts->prevents_silent_discards];
+
+        return 'read';
+    }
+
+    /**
+     * The global middleware, the middleware groups and the aliases of the app booted as for a web
+     * request (http-middleware.php). A failure is a warning: the generator then answers 501 on
+     * every route it would generate, since any of them may run a middleware it doesn't know of.
+     */
+    private function httpMiddlewareFacts(): string
+    {
+        $result = $this->shell->run($this->copy->script(__DIR__.'/http-middleware.php'), $this->appDir, $this->childEnv(), 600);
+        $facts = self::decodeJson($result['stdout'], '{');
+        if (! $facts instanceof stdClass || ! is_array($facts->global ?? null) || ! ($facts->groups ?? null) instanceof stdClass || ! ($facts->aliases ?? null) instanceof stdClass) {
+            $this->error('route:list', "reading the app's HTTP middleware failed (exit ".$result['exit'].'): '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6), 'warning');
+
+            return 'failed';
+        }
+        $this->httpMiddleware = ['global' => $facts->global, 'groups' => $facts->groups, 'aliases' => $facts->aliases];
 
         return 'read';
     }
@@ -1035,6 +1057,7 @@ final class FactsCommand
                 'providers' => $this->providers,
                 'events' => $this->events,
                 'mass_assignment' => $this->massAssignment,
+                'http_middleware' => $this->httpMiddleware,
             ], static fn (mixed $v): bool => $v !== null),
             'lazy_loading' => $this->lazyLoading,
             'errors' => $this->errors,

@@ -122,6 +122,30 @@ $check(RouteMiddleware::expand(new class
         throw new RuntimeException('no');
     }
 }, $route) === null, 'middleware: a router that throws leaves the route without middleware_expanded');
+$router = new class
+{
+    public function getMiddlewareGroups(): array
+    {
+        return ['api' => ['throttle:api', static fn () => null], 'empty' => []];
+    }
+
+    public function getMiddleware(): array
+    {
+        return [];
+    }
+};
+$expected = '{"global":["Acme\\\\First","Closure"],"groups":{"api":["throttle:api","Closure"],"empty":[]},"aliases":{}}';
+$check(json_encode(RouteMiddleware::http(new class
+{
+    public function getGlobalMiddleware(): array
+    {
+        return [3 => 'Acme\\First', 7 => static fn () => null];
+    }
+}, $router)) === $expected, 'middleware: the global list, the groups and the aliases, with no alias still an object');
+$check(json_encode(RouteMiddleware::http(new class
+{
+    protected $middleware = ['Acme\\First', 'Closure'];
+}, $router)) === $expected, "middleware: Laravel 10's kernel has no getter for its global list");
 
 // 1c. Workspace
 $source = $tmp.'/source';
@@ -405,6 +429,9 @@ if (is_array($facts)) {
     $check(($facts['laravel']['providers'] ?? null) === ['App\Providers\AppServiceProvider'], "golden: the app's own service providers, in registration order (packages' left out)");
     $digest = ['class' => 'App\Listeners\QueuePostDigest', 'method' => 'handle', 'queued' => false];
     $check(($facts['laravel']['events']['events']['App\Events\PostPublished'] ?? null) === [$digest, $digest] && ($facts['laravel']['events']['wildcards'] ?? null) === [], "golden: an app event's listeners as the dispatcher holds them (found by discovery and registered with Event::listen(): twice)");
+    $http = $facts['laravel']['http_middleware'] ?? [];
+    $check(in_array('Illuminate\\Foundation\\Http\\Middleware\\TrimStrings', $http['global'] ?? [], true) && ($http['aliases']['auth'] ?? null) === 'Illuminate\\Auth\\Middleware\\Authenticate', "golden: the booted app's global middleware and aliases");
+    $check(($http['groups']['api'] ?? null) === ['throttle:api', 'Illuminate\\Routing\\Middleware\\SubstituteBindings', 'Illuminate\\Http\\Middleware\\SetCacheHeaders'] && isset($http['aliases']['fixture.cache']), "golden: a group's members as bootstrap/app.php and then a service provider set them");
     $check(($facts['laravel']['mass_assignment'] ?? null) === ['unguarded' => false, 'prevents_silent_discards' => false], "golden: the booted app's mass assignment switches");
 
     // Route model binding, read from the router: a `{x:col}` field (route:list prints it in a

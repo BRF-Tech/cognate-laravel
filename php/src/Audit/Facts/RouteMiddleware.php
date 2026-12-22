@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cognate\Audit\Facts;
 
 use Closure;
+use ReflectionProperty;
 use Throwable;
 
 /**
@@ -19,8 +20,9 @@ use Throwable;
  * configuration when the kernel is resolved (src/Illuminate/Foundation/Configuration/
  * ApplicationBuilder.php:259-261, afterResolving(HttpKernel)). php-facts runs under the console
  * kernel, so route-wheres.php builds the HTTP kernel once (its constructor only: no request, no
- * middleware runs). Every failure leaves the field out, so the connector's table compiler treats
- * the route as possibly throttled: never "known, no throttle" by mistake.
+ * middleware runs), before the providers boot: what they add to the router stays. Every failure
+ * leaves the field out, so the connector's table compiler treats the route as possibly throttled:
+ * never "known, no throttle" by mistake.
  */
 final class RouteMiddleware
 {
@@ -70,6 +72,41 @@ final class RouteMiddleware
         }
 
         return $expanded;
+    }
+
+    /**
+     * The middleware the HTTP kernel runs on every request, and the router's groups and aliases
+     * (http-middleware.php's output). A kernel whose list can't be read throws, and the facts then
+     * leave the whole field out.
+     *
+     * @return array{global: list<string>, groups: object, aliases: object}
+     */
+    public static function http(object $kernel, object $router): array
+    {
+        // Laravel 10's kernel has no getter.
+        $global = method_exists($kernel, 'getGlobalMiddleware')
+            ? $kernel->getGlobalMiddleware()
+            : (new ReflectionProperty($kernel, 'middleware'))->getValue($kernel);
+
+        return [
+            'global' => self::names($global),
+            'groups' => (object) array_map(self::names(...), $router->getMiddlewareGroups()),
+            'aliases' => (object) array_map(self::name(...), $router->getMiddleware()),
+        ];
+    }
+
+    /**
+     * @param  array<mixed>  $middleware
+     * @return list<string>
+     */
+    private static function names(array $middleware): array
+    {
+        return array_map(self::name(...), array_values($middleware));
+    }
+
+    private static function name(mixed $middleware): string
+    {
+        return is_string($middleware) ? $middleware : 'Closure';
     }
 
     /**

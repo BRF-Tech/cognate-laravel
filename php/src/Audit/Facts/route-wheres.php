@@ -42,13 +42,14 @@ if (! class_exists(Cognate\Audit\Facts\RouteMiddleware::class, false)) {
 }
 
 $app = require $root.'/bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
-// The groups and aliases reach the router when the HTTP kernel is built (RouteMiddleware).
+// The groups and aliases reach the router when the HTTP kernel is built (RouteMiddleware). Before
+// the providers boot, as in a web request: built after them, it would take out what they added.
 $unavailable = Cognate\Audit\Facts\RouteMiddleware::kernel(static fn () => $app->make(Illuminate\Contracts\Http\Kernel::class));
 if ($unavailable !== null) {
     fwrite(STDERR, Cognate\Audit\Facts\RouteMiddleware::WARNING.$unavailable."\n");
 }
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 $router = $app->make('router');
 $routes = [];
