@@ -1,0 +1,520 @@
+//! The middleware the PHP app runs on a route without the route naming it: the global list, the
+//! members of the route's groups, and what an alias stands for.
+//!
+//! `route:list` prints a group's name, never its members, and no global middleware. php-facts'
+//! `laravel.http_middleware` has them (http-middleware.php: the HTTP kernel and the router of the
+//! app booted as for a web request), whoever added them: `bootstrap/app.php`, an
+//! `app/Http/Kernel.php`, a service provider or a package. [`HttpMiddleware::apply`] rewrites each
+//! route's `middleware` with them, so everything after it treats a group's member as one the
+//! route names: applied as PHP does, or a 501 stub. A middleware that isn't in the lists below is
+//! never taken for harmless.
+//!
+//! What the generated app does differently and can't leave out is in [`PhpRoute::unapplied`]:
+//! the route answers 501. With php-facts from before the field, that is every route.
+
+use std::collections::BTreeMap;
+
+use serde_json::Value;
+
+use crate::facts::PhpRoute;
+
+/// Global middleware that needs nothing from the generated app, and why. An app class that
+/// extends one isn't it.
+pub const GLOBAL_KNOWN: &[(&str, &str)] = &[
+    (
+        "Illuminate\\Http\\Middleware\\ValidatePathEncoding",
+        "refuses only a path whose encoding is broken",
+    ),
+    (
+        "Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks",
+        "runs what `defer()` queued, and a handler with `defer()` isn't translated",
+    ),
+    (
+        "Illuminate\\Http\\Middleware\\TrustProxies",
+        "refuses nothing: it says whose `X-Forwarded-*` headers count, which the generated app's own settings decide",
+    ),
+    (
+        "Illuminate\\Http\\Middleware\\HandleCors",
+        "refuses nothing: its headers let another origin's page read an answer",
+    ),
+    (
+        "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestsDuringMaintenance",
+        "acts only while `php artisan down` holds, which is a state of the PHP deployment",
+    ),
+    (
+        "Illuminate\\Http\\Middleware\\ValidatePostSize",
+        "applies PHP's `post_max_size`; the generated app's server has a body limit of its own",
+    ),
+    (
+        TRIM,
+        "the generated app trims input where a handler reads it",
+    ),
+    (
+        EMPTY_TO_NULL,
+        "the generated app reads an empty input as null",
+    ),
+    (
+        "Cognate\\Bridge\\Http\\ForwardedRequests",
+        "Cognate's own: it acts only on a request the generated app forwards to PHP",
+    ),
+    (
+        "Livewire\\Features\\SupportDisablingBackButtonCache\\DisableBackButtonCacheMiddleware",
+        "adds headers only after a Livewire component ran, and a route with one is PHP's",
+    ),
+];
+
+const TRIM: &str = "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings";
+const EMPTY_TO_NULL: &str = "Illuminate\\Foundation\\Http\\Middleware\\ConvertEmptyStringsToNull";
+
+/// Global middleware the generated app applies whether the PHP app runs it or not.
+const GLOBAL_ALWAYS: &[&str] = &[TRIM, EMPTY_TO_NULL];
+
+/// Members of the `web` group the generated app's `web` group runs as well, always.
+const WEB_ALWAYS: &[&str] = &[
+    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+    "Illuminate\\Session\\Middleware\\StartSession",
+    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+];
+
+/// Laravel's CSRF middleware under its three names; [`crate::csrf`] reads which one runs and how.
+pub const CSRF: &[&str] = &[
+    crate::csrf::PREVENT_REQUEST_FORGERY,
+    "Illuminate\\Foundation\\Http\\Middleware\\ValidateCsrfToken",
+    "Illuminate\\Foundation\\Http\\Middleware\\VerifyCsrfToken",
+];
+
+/// Route model binding: `routes::route_binds` reads from each route whether it runs.
+const SUBSTITUTE_BINDINGS: &str = "Illuminate\\Routing\\Middleware\\SubstituteBindings";
+
+/// The aliases the generator knows by name, and the class each must stand for.
+const ALIASES: &[(&str, &str)] = &[
+    ("auth", "Illuminate\\Auth\\Middleware\\Authenticate"),
+    (
+        "auth.session",
+        "Illuminate\\Session\\Middleware\\AuthenticateSession",
+    ),
+    ("bindings", SUBSTITUTE_BINDINGS),
+    ("can", "Illuminate\\Auth\\Middleware\\Authorize"),
+    (
+        "guest",
+        "Illuminate\\Auth\\Middleware\\RedirectIfAuthenticated",
+    ),
+    (
+        "signed",
+        "Illuminate\\Routing\\Middleware\\ValidateSignature",
+    ),
+    (
+        "throttle",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests",
+    ),
+    (
+        "verified",
+        "Illuminate\\Auth\\Middleware\\EnsureEmailIsVerified",
+    ),
+];
+
+/// Something about a route's middleware the generated app can't do as PHP does.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Unapplied {
+    /// What the report calls it.
+    pub name: String,
+    pub why: String,
+}
+
+impl Unapplied {
+    fn new(name: String, why: &str) -> Self {
+        Unapplied {
+            name,
+            why: why.to_owned(),
+        }
+    }
+}
+
+/// php-facts' `laravel.http_middleware`.
+#[derive(Debug, Clone, Default)]
+pub struct HttpMiddleware {
+    /// Every request's middleware, in the order PHP runs it.
+    pub global: Vec<String>,
+    groups: BTreeMap<String, Vec<String>>,
+    aliases: BTreeMap<String, String>,
+}
+
+/// Whether a route runs a middleware one of its groups holds or it names.
+enum Runs {
+    Yes,
+    /// The route leaves it out (`withoutMiddleware()`).
+    No,
+    /// The route leaves something out, and the router doesn't list this one.
+    Unknown,
+}
+
+impl HttpMiddleware {
+    /// `None` when the facts don't have the field, or not in the form php-facts writes.
+    pub fn of(facts: &Value) -> Option<Self> {
+        let v = facts["laravel"].get("http_middleware")?;
+        let groups = map(&v["groups"], list)?;
+        let aliases = map(&v["aliases"], |c| c.as_str().map(class))?;
+        Some(HttpMiddleware {
+            global: list(&v["global"])?,
+            groups,
+            aliases,
+        })
+    }
+
+    /// The global middleware the generated app must run or answer 501 for, in PHP's order.
+    pub fn global_own(&self) -> Vec<String> {
+        self.global
+            .iter()
+            .filter(|m| !GLOBAL_KNOWN.iter().any(|(known, _)| known == m))
+            .cloned()
+            .collect()
+    }
+
+    /// Whether the `web` group runs the CSRF middleware `class` and no other, or none for `None`:
+    /// what [`crate::csrf`] read from the app's code is what the booted app holds.
+    pub fn web_runs_csrf(&self, class: Option<&str>) -> bool {
+        let members = self.group("web").unwrap_or_default();
+        let laravels = members.iter().any(|m| CSRF.contains(&m.as_str()));
+        match class {
+            None => !laravels,
+            Some(c) if CSRF.contains(&c) => laravels,
+            Some(c) => !laravels && members.iter().any(|m| m == c),
+        }
+    }
+
+    /// Rewrites `routes`' middleware with what each route runs without naming it.
+    pub fn apply(http: Option<&Self>, routes: &mut [PhpRoute]) {
+        for r in routes {
+            match http {
+                Some(http) => http.apply_to(r),
+                None => r.unapplied.push(Unapplied::new(
+                    "unknown HTTP middleware".to_owned(),
+                    "these php-facts don't record the app's HTTP middleware (`laravel.http_middleware`), so the route may run one the generated app leaves out: run php-facts again",
+                )),
+            }
+        }
+    }
+
+    fn apply_to(&self, r: &mut PhpRoute) {
+        let mut unapplied: Vec<Unapplied> = GLOBAL_ALWAYS
+            .iter()
+            .filter(|m| !self.global.iter().any(|g| g == *m))
+            .map(|m| {
+                Unapplied::new(
+                    format!("no global {}", base(m)),
+                    "the PHP app took it out of the global middleware, and the generated app can't: a handler would read other input",
+                )
+            })
+            .collect();
+        let excluded: Vec<String> = r
+            .excluded_middleware
+            .iter()
+            .flatten()
+            .flat_map(|m| self.resolve(m))
+            .collect();
+        let mut out: Vec<String> = Vec::new();
+        for name in &r.middleware {
+            let Some(members) = self.group(name) else {
+                let class = self.class_of(name);
+                let known = ALIASES.iter().find(|(alias, _)| *alias == base_name(name));
+                // An alias the generator knows by name that stands for another class here.
+                let shown = match known {
+                    Some((_, laravel)) if base_name(&class) != *laravel => class.clone(),
+                    _ => name.clone(),
+                };
+                self.take(r, &excluded, &class, shown, &mut out, &mut unapplied);
+                continue;
+            };
+            out.push(name.clone());
+            let web = name == "web";
+            if !web && name != "api" {
+                // Another group has no counterpart: its name is a stub.
+                continue;
+            }
+            for m in &members {
+                let known = m == SUBSTITUTE_BINDINGS
+                    || (web && (WEB_ALWAYS.contains(&m.as_str()) || CSRF.contains(&m.as_str())));
+                if !known && !members_named(&r.middleware, self, m) {
+                    self.take(r, &excluded, m, m.clone(), &mut out, &mut unapplied);
+                }
+            }
+            for m in WEB_ALWAYS.iter().filter(|_| web) {
+                let runs =
+                    members.iter().any(|x| x == m) && matches!(runs(r, &excluded, m), Runs::Yes);
+                if !runs {
+                    unapplied.push(Unapplied::new(
+                        format!("web without {}", base(m)),
+                        "the PHP app doesn't run it on this route, and the generated app's `web` group can't leave it out",
+                    ));
+                }
+            }
+        }
+        // The session middleware outside the `web` group: the generated app has all of the
+        // group's or none.
+        let is = |list: &[&str]| out.iter().any(|m| list.contains(&m.as_str()));
+        let named = is(WEB_ALWAYS) || is(CSRF);
+        let all = WEB_ALWAYS.iter().all(|m| is(&[*m])) && is(CSRF);
+        if !out.iter().any(|m| m == "web") && named && !all {
+            unapplied.push(Unapplied::new(
+                "part of the web group".to_owned(),
+                "the route runs some of the `web` group's middleware without the others, and the generated app has them only together",
+            ));
+        }
+        self.sort(r, &mut out, &mut unapplied);
+        r.middleware = out;
+        unapplied.append(&mut r.unapplied);
+        r.unapplied = unapplied;
+    }
+
+    /// Adds the middleware `class`, `shown` in the report, unless the route leaves it out.
+    fn take(
+        &self,
+        r: &PhpRoute,
+        excluded: &[String],
+        class: &str,
+        shown: String,
+        out: &mut Vec<String>,
+        unapplied: &mut Vec<Unapplied>,
+    ) {
+        match runs(r, excluded, class) {
+            Runs::Yes if out.contains(&shown) => {}
+            Runs::Yes => out.push(shown),
+            Runs::No => {}
+            Runs::Unknown => unapplied.push(Unapplied::new(
+                format!("{shown} or not"),
+                "the route leaves middleware out, and php-facts' resolved list doesn't say whether this one runs",
+            )),
+        }
+    }
+
+    /// Puts the middleware in the order the router runs it: Laravel sorts a route's middleware
+    /// by its priority list (`SortedMiddleware`), so `['App\X', 'auth']` runs `auth` first.
+    fn sort(&self, r: &PhpRoute, out: &mut [String], unapplied: &mut Vec<Unapplied>) {
+        let Some(order) = &r.middleware_expanded else {
+            return;
+        };
+        let place = |m: &String| {
+            if self.groups.contains_key(m) {
+                return Some(0);
+            }
+            let class = self.class_of(m);
+            order.iter().position(|x| same(x, &class)).map(|i| i + 1)
+        };
+        if out.iter().any(|m| place(m).is_none()) {
+            if out.iter().filter(|m| place(m) != Some(0)).count() > 1 {
+                unapplied.push(Unapplied::new(
+                    "middleware in an unknown order".to_owned(),
+                    "php-facts' resolved list lacks one of the route's middleware, so the order PHP runs them in isn't known",
+                ));
+            }
+            return;
+        }
+        out.sort_by_key(place);
+    }
+
+    /// The classes a middleware name stands for: a group's members, or one.
+    fn resolve(&self, name: &str) -> Vec<String> {
+        self.group(name)
+            .unwrap_or_else(|| vec![self.class_of(name)])
+    }
+
+    /// The members of the group `name`, groups inside it resolved, as
+    /// `MiddlewareNameResolver::parseMiddlewareGroup` does; `None` when it isn't a group.
+    fn group(&self, name: &str) -> Option<Vec<String>> {
+        fn walk(
+            http: &HttpMiddleware,
+            name: &str,
+            within: &mut Vec<String>,
+            out: &mut Vec<String>,
+        ) {
+            for m in http.groups.get(name).into_iter().flatten() {
+                if http.groups.contains_key(m) {
+                    // A group inside itself: PHP throws.
+                    if !within.contains(m) {
+                        within.push(m.clone());
+                        walk(http, m, within, out);
+                        within.pop();
+                    }
+                } else {
+                    out.push(http.class_of(m));
+                }
+            }
+        }
+        self.groups.get(name)?;
+        let mut out = Vec::new();
+        walk(self, name, &mut vec![name.to_owned()], &mut out);
+        Some(out)
+    }
+
+    /// The class one name stands for, its parameters kept: `throttle:api` is
+    /// `Illuminate\Routing\Middleware\ThrottleRequests:api`.
+    fn class_of(&self, name: &str) -> String {
+        let name = name.trim_start_matches('\\');
+        let (alias, parameters) = match name.split_once(':') {
+            Some((alias, p)) => (alias, format!(":{p}")),
+            None => (name, String::new()),
+        };
+        let class = self.aliases.get(alias).map_or(alias, String::as_str);
+        format!("{class}{parameters}")
+    }
+}
+
+/// Whether the route names the group member `class` itself: the router runs it once.
+fn members_named(names: &[String], http: &HttpMiddleware, class: &str) -> bool {
+    names
+        .iter()
+        .any(|n| !http.groups.contains_key(n) && http.class_of(n) == class)
+}
+
+/// Whether `r`, which leaves `excluded` out, runs `class`. The router takes a subclass of an
+/// excluded class out as well, which only its resolved list shows.
+fn runs(r: &PhpRoute, excluded: &[String], class: &str) -> Runs {
+    if excluded.iter().any(|x| x == class) {
+        return Runs::No;
+    }
+    match &r.middleware_expanded {
+        Some(list) if !excluded.is_empty() && !list.iter().any(|x| same(x, class)) => Runs::Unknown,
+        _ => Runs::Yes,
+    }
+}
+
+fn same(listed: &str, class: &str) -> bool {
+    listed.trim_start_matches('\\') == class
+}
+
+fn base_name(m: &str) -> &str {
+    m.split(':').next().unwrap_or(m)
+}
+
+fn base(class: &str) -> &str {
+    class.rsplit('\\').next().unwrap_or(class)
+}
+
+fn class(name: &str) -> String {
+    name.trim_start_matches('\\').to_owned()
+}
+
+fn list(v: &Value) -> Option<Vec<String>> {
+    v.as_array()?
+        .iter()
+        .map(|m| m.as_str().map(class))
+        .collect()
+}
+
+fn map<T>(v: &Value, of: impl Fn(&Value) -> Option<T>) -> Option<BTreeMap<String, T>> {
+    v.as_object()?
+        .iter()
+        .map(|(k, v)| Some((k.clone(), of(v)?)))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const ENCRYPT: &str = "Illuminate\\Cookie\\Middleware\\EncryptCookies";
+    const SESSION: &str = "Illuminate\\Session\\Middleware\\StartSession";
+    const AUTH: &str = "Illuminate\\Auth\\Middleware\\Authenticate";
+
+    /// A default app's, with `change`.
+    fn http(change: impl FnOnce(&mut Value)) -> HttpMiddleware {
+        let mut web: Vec<&str> = WEB_ALWAYS.to_vec();
+        web.extend([CSRF[0], SUBSTITUTE_BINDINGS]);
+        let mut v = json!({
+            "global": [TRIM, EMPTY_TO_NULL],
+            "groups": { "web": web, "api": [SUBSTITUTE_BINDINGS] },
+            "aliases": { "auth": AUTH },
+        });
+        change(&mut v);
+        HttpMiddleware::of(&json!({ "laravel": { "http_middleware": v } })).expect("read")
+    }
+
+    /// What a route naming `names` and leaving `out` out runs, and what isn't applied.
+    fn run(
+        http: &HttpMiddleware,
+        names: &[&str],
+        out: &[&str],
+        resolved: Option<&[&str]>,
+    ) -> (Vec<String>, Vec<String>) {
+        let facts = json!({ "laravel": { "routes": [{
+            "method": "GET", "uri": "a", "middleware": names,
+            "excluded_middleware": out, "middleware_expanded": resolved,
+        }] } });
+        let mut routes = crate::facts::routes_of(&facts);
+        routes[0].unapplied.clear();
+        HttpMiddleware::apply(Some(http), &mut routes);
+        let r = routes.remove(0);
+        let unapplied = r.unapplied.into_iter().map(|u| u.name).collect();
+        (r.middleware, unapplied)
+    }
+
+    #[test]
+    fn a_default_app_adds_nothing() {
+        let http = http(|_| ());
+        assert!(http.global_own().is_empty());
+        for names in [&["web"][..], &["api"], &["web", "auth"], &[]] {
+            let (runs, unapplied) = run(&http, names, &[], None);
+            assert_eq!(runs, names);
+            assert!(unapplied.is_empty(), "{unapplied:?}");
+        }
+    }
+
+    #[test]
+    fn a_subclass_is_not_the_framework_class() {
+        let own = "App\\Http\\Middleware\\EncryptCookies";
+        let http = http(|v| {
+            v["groups"]["web"][0] = own.into();
+            v["global"][0] = "App\\Http\\Middleware\\TrimStrings".into();
+        });
+        assert_eq!(http.global_own(), ["App\\Http\\Middleware\\TrimStrings"]);
+        let (runs, unapplied) = run(&http, &["web"], &[], None);
+        assert_eq!(runs, ["web", own]);
+        assert_eq!(
+            unapplied,
+            ["no global TrimStrings", "web without EncryptCookies"]
+        );
+    }
+
+    #[test]
+    fn the_session_middleware_comes_all_together_or_not_at_all() {
+        let (_, unapplied) = run(&http(|_| ()), &["web"], &[SESSION], None);
+        assert_eq!(unapplied, ["web without StartSession"]);
+        let stateful = http(|v| v["groups"]["api"] = json!([ENCRYPT, SESSION]));
+        let (_, unapplied) = run(&stateful, &["api"], &[], None);
+        assert_eq!(unapplied, ["part of the web group"]);
+    }
+
+    #[test]
+    fn what_a_route_leaves_out_follows_the_resolved_list() {
+        let http = http(|v| v["groups"]["api"] = json!(["auth", "Acme\\Gate"]));
+        let gate = "Acme\\Gate".to_owned();
+        let (runs, unapplied) = run(&http, &["api"], &["auth"], Some(&["Acme\\Gate"]));
+        assert_eq!((runs, unapplied.len()), (vec!["api".to_owned(), gate], 0));
+        // `Acme\Gate` may extend what the route leaves out: the router then leaves it out too.
+        let (runs, unapplied) = run(&http, &["api"], &["Acme\\Base"], Some(&[AUTH]));
+        assert_eq!(runs, ["api", AUTH]);
+        assert_eq!(unapplied, ["Acme\\Gate or not"]);
+    }
+
+    #[test]
+    fn the_csrf_middleware_must_be_the_one_the_code_configures() {
+        let web = http(|_| ());
+        assert!(web.web_runs_csrf(Some(CSRF[0])));
+        assert!(!web.web_runs_csrf(None));
+        assert!(!web.web_runs_csrf(Some("App\\Csrf")));
+        let own = http(|v| v["groups"]["web"][4] = "App\\Csrf".into());
+        assert!(own.web_runs_csrf(Some("App\\Csrf")));
+        assert!(!own.web_runs_csrf(Some(CSRF[0])));
+    }
+
+    #[test]
+    fn facts_of_another_form_are_not_read() {
+        let of = |v: Value| HttpMiddleware::of(&json!({ "laravel": { "http_middleware": v } }));
+        assert!(HttpMiddleware::of(&json!({ "laravel": {} })).is_none());
+        assert!(of(json!({ "global": [], "groups": {} })).is_none());
+        assert!(of(json!({ "global": [1], "groups": {}, "aliases": {} })).is_none());
+        assert!(of(json!({ "global": [], "groups": {}, "aliases": {} })).is_some());
+    }
+}

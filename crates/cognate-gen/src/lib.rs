@@ -34,6 +34,7 @@ pub mod flash;
 pub mod forwarded;
 pub mod guards;
 pub mod health;
+pub mod http_middleware;
 pub mod inputs;
 pub mod ir;
 pub mod lang;

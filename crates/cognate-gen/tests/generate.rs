@@ -166,6 +166,8 @@ mod objects;
 mod policy_reach;
 #[path = "common/report_counts.rs"]
 mod report_counts;
+#[path = "common/route_middleware.rs"]
+mod route_middleware;
 #[path = "common/stub_reach.rs"]
 mod stub_reach;
 #[path = "common/unparsed_files.rs"]
@@ -2641,6 +2643,16 @@ fn other_csrf_configurations_are_read_or_reviewed() {
         std::fs::write(&file, changed).unwrap();
         let mut opts = options("observatory-app");
         opts.app_dir = app;
+        if name == "removed" {
+            // php-facts of that app: its `web` group is without it.
+            let text = std::fs::read_to_string(&opts.php_facts).unwrap();
+            let mut facts: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let web = &mut facts["laravel"]["http_middleware"]["groups"]["web"];
+            let class = fqn.trim_start_matches('\\');
+            web.as_array_mut().unwrap().retain(|m| m != class);
+            opts.php_facts = dir.path().join("php-facts.json");
+            std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        }
         let (facts, db) = cognate_gen::load(&opts).expect("load");
         let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
         let csrf = analysis.app.csrf.clone();
@@ -11088,4 +11100,26 @@ fn a_broken_file_outside_the_running_app_changes_nothing() {
     let (expected, got) = (files(&expected), files(&generated));
     let difference = unparsed_files::first_difference(&expected, &got);
     assert!(difference.is_none(), "{difference:?}");
+}
+
+/// A middleware the route doesn't name (its group's, a global one, an alias's class here) is
+/// applied as PHP does or the route answers 501 and the report names it, never left out.
+#[test]
+fn a_middleware_the_route_does_not_name_is_applied_or_refused() {
+    let generate = |opts: &Options| cognate_gen::generate(opts).unwrap();
+    let target = route_middleware::Target {
+        routes: "src/routes/api.rs",
+        line: "route.get(\"/orders/queue\"",
+        refuses: |r| r.contains(".middleware(middleware::") && !r.contains("EnsureRole(&["),
+        applies: |role| format!("middleware::ensure_role::EnsureRole(&[\"{role}\"])"),
+    };
+    for case in route_middleware::CASES {
+        let mut opts = options("tx-app");
+        let dir = tempfile::tempdir().unwrap();
+        let (app, plain, changed) = case.write(&opts.app_dir, &opts.php_facts, dir.path());
+        (opts.app_dir, opts.php_facts) = (app, plain);
+        let plain = generate(&opts);
+        opts.php_facts = changed;
+        case.check(&generate(&opts), &plain, &target);
+    }
 }

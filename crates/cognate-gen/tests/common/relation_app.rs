@@ -363,6 +363,9 @@ fn facts() -> Value {
             })
         })
         .collect();
+    // A default app's middleware, as tx-app's facts have it.
+    let tx: Value =
+        serde_json::from_str(include_str!("../fixtures/tx-app/php-facts.json")).unwrap();
     json!({
         "schema": "cognate.php-facts/1",
         "generated_at": "2026-12-04T00:00:00Z",
@@ -385,6 +388,7 @@ fn facts() -> Value {
             "models": models,
             "providers": [],
             "events": { "events": {}, "wildcards": [] },
+            "http_middleware": tx["laravel"]["http_middleware"],
         },
         "errors": [],
     })

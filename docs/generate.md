@@ -584,6 +584,43 @@ and an app middleware whose `handle()` isn't translated in full, becomes a stand
 `src/http/middleware/` that answers `501 Not Implemented`: a check that isn't written must fail
 closed, never pass.
 
+That holds for a middleware the route doesn't name, too. `route:list` prints a group's name and no
+global middleware, so php-facts records what the booted app holds (`laravel.http_middleware`,
+[php-facts.md](php-facts.md)), whether `bootstrap/app.php`, an `app/Http/Kernel.php`, a service
+provider or a package put it there, and `src/http_middleware.rs` gives each route what it runs:
+
+- **A member of `web` or `api`** that isn't Laravel's own there is a middleware of every route in
+  the group, applied or a stand-in like one the route names (`appendToGroup`, `web(append:)`,
+  `throttleApi()`, `Route::pushMiddlewareToGroup()`). Any other group a route names is a
+  stand-in itself.
+- **A global middleware** runs on every route the generated app answers. One that isn't translated
+  makes all of them answer `501`, `/up` too. Those that need nothing are in one list with the
+  reason for each (`GLOBAL_KNOWN`): Laravel's defaults, Cognate's own and Livewire's back-button
+  headers. A class that isn't in the list is never taken for harmless.
+- **An alias** counts as Laravel's only while it stands for Laravel's class: `can` that the app
+  points at `App\Http\Middleware\Can` is that class. An app class that extends a framework
+  middleware isn't the framework's: it is translated or a stand-in.
+- **An app upgraded from Laravel 10 or older** often still has `App\Http\Middleware\TrimStrings`,
+  `TrustProxies`, `EncryptCookies` or `VerifyCsrfToken`, which extend Laravel's. They are app
+  classes, so every route that runs one answers `501`, even when the class changes nothing: a
+  global one stops all routes the generated app answers, one in `web` stops that group. Where the
+  class only sets properties, move them to `withMiddleware()` in `bootstrap/app.php` and take
+  Laravel's own class.
+- **What the generated app can't leave out**: a route without `EncryptCookies`,
+  `AddQueuedCookiesToResponse`, `StartSession` or `ShareErrorsFromSession` of the `web` group, an
+  app without the global `TrimStrings` or `ConvertEmptyStringsToNull`, and a route with only part
+  of the session middleware answer `501`.
+- **The order** is the router's (`middleware_expanded`), which Laravel's priority list decides.
+  `withoutMiddleware()` works by class as in Laravel: `->withoutMiddleware(Authenticate::class)`
+  takes `auth` out.
+
+With php-facts from before `laravel.http_middleware` every route answers `501`: run php-facts
+again. Known limits: a middleware added only for some requests isn't in the facts; the settings
+of Laravel's own middleware are read only for CSRF, so `trustProxies(at:)`,
+`trimStrings(except:)`, `convertEmptyStringsToNull(except:)` or `redirectGuestsTo()` change nothing
+in the generated app; and a request no route matches (`404`, `405`) doesn't run the app's global
+middleware.
+
 Sessions aren't shared between the two apps (see [compat.md](compat.md#sessions) and
 [bridge.md](bridge.md)), so `Authenticate` in the Rust app sees a user logged in to PHP as a
 guest until the session question is wired through the bridge's `PhpUser`. Routes a package owns
@@ -1062,12 +1099,13 @@ with `file:line` evidence, so every target checks with the same facts: `bootstra
 allowSameSite:)` with literal values, `validateCsrfTokens(except:)`, which sets both flags back to
 false, the class's static `except()`, `allowSameSite()`, `useOriginOnly()`, and a group change
 that takes the middleware out of the `web` group or puts an app class that extends it in its
-place), that class's `$except` and `$addHttpCookie`, and the routes that leave it out (php-facts
-records each route's `excluded_middleware`: exactly those routes skip the check). A value the
-code computes, a call inside a condition, a static call in a service provider or a route file, or
-an app class that overrides a method is never guessed: a `csrf` review entry (`csrf:web`) lists
-what was found, and the generated check answers `501` on the `web` group until the code owner
-writes the configuration literally.
+place; php-facts' group must hold the same class, or the `web` routes answer `501`), that class's
+`$except` and `$addHttpCookie`, and the routes that leave it out (php-facts records each route's
+`excluded_middleware`: exactly those routes skip the check). A value the code computes, a call
+inside a condition, a static call in a service provider or a route file, or an app class that
+overrides a method is never guessed: a `csrf` review entry (`csrf:web`) lists what was found, and
+the generated check answers `501` on the `web` group until the code owner writes the configuration
+literally.
 
 **Which major's rules.** The check is generated from the Laravel major php-facts records, never
 guessed. On Laravel 13 a `POST` whose `Sec-Fetch-Site` says `same-origin` passes without a token;
@@ -1082,7 +1120,7 @@ that step, so there it is unread (a `csrf` review entry, `501`).
 
 **Older php-facts** don't record the excluded middleware. A `withoutMiddleware()` in
 the route files that may name the CSRF middleware is then a `csrf` review entry too, but the check
-runs on every `web` route, as laravel-rust's own check does: nothing answers `501`, and a
+runs on every `web` route, as laravel-rust's own check does: that alone answers no `501`, and a
 route PHP leaves out answers `419` to a request without a token where PHP may pass (it fails
 safe). The entry names each site with `file:line` and the routes the route file lets the generator
 name (a `Route::<verb>` chain with a literal URI, or every route of a group whose chain leaves the

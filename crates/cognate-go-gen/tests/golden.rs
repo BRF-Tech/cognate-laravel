@@ -22,6 +22,8 @@ mod objects;
 mod policy_reach;
 #[path = "../../cognate-gen/tests/common/report_counts.rs"]
 mod report_counts;
+#[path = "../../cognate-gen/tests/common/route_middleware.rs"]
+mod route_middleware;
 #[path = "../../cognate-gen/tests/common/stub_reach.rs"]
 mod stub_reach;
 #[path = "../../cognate-gen/tests/common/unparsed_files.rs"]
@@ -7444,4 +7446,30 @@ fn a_broken_file_outside_the_running_app_changes_nothing() {
     opts.app_dir = unparsed_files::copy(&opts.app_dir, dir.path(), unparsed_files::write_unrelated);
     let difference = unparsed_files::first_difference(&expected, &outputs_of(&opts, false));
     assert!(difference.is_none(), "{difference:?}");
+}
+
+/// A middleware the route doesn't name (its group's, a global one, an alias's class here) is
+/// applied as PHP does or the route answers 501 and the report names it, never left out.
+#[test]
+fn a_middleware_the_route_does_not_name_is_applied_or_refused() {
+    let generate = |opts: &Options| {
+        let (facts, db) = cognate_gen::load(opts).expect("load");
+        let analysis = cognate_gen::analyze(opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    let target = route_middleware::Target {
+        routes: "routes/api.go",
+        line: "route.Get(\"/orders/queue\"",
+        refuses: |r| r.contains("php.FailClosed"),
+        applies: |role| format!("handlers.MiddlewareEnsureRole(\"{role}\")"),
+    };
+    for case in route_middleware::CASES {
+        let mut opts = options("tx-app");
+        let dir = tempfile::tempdir().unwrap();
+        let (app, plain, changed) = case.write(&opts.app_dir, &opts.php_facts, dir.path());
+        (opts.app_dir, opts.php_facts) = (app, plain);
+        let plain = generate(&opts);
+        opts.php_facts = changed;
+        case.check(&generate(&opts), &plain, &target);
+    }
 }
