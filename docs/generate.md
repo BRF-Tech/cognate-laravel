@@ -2519,6 +2519,10 @@ in the checked list makes them unknown, and the write answers 501 with the reaso
   column, a value that isn't a literal, a class that overrides `usesTimestamps()` or another of
   `HasTimestamps`' methods or writes `$timestamps`, and a stamped column the table hasn't got
   (PHP's query fails).
+- **`$touches`.** A model with a non-empty `$touches` writes its parents' `updated_at` after a
+  save: its `create()`, `update([..])`, `save()`, `firstOrCreate()`, `updateOrCreate()` and
+  `forceFill([..])->saveQuietly()` answer 501 naming the relations. `increment()`, `decrement()` and
+  a query's `update()` touch no parent in PHP and are translated.
 
 The [write examples](../crates/cognate-gen/tests/fixtures/writes-app/cases.json) give the
 translated and refused forms, with PHP's answers on Laravel 12 and 13.

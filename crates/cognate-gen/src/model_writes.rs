@@ -1,6 +1,6 @@
 //! What Eloquent does on a model's write beyond the values the code gives: the timestamps it
-//! stamps (`HasTimestamps`). They are read from the classes the model is built from, in PHP's
-//! order (the class, its traits, its parent), and are known exactly or not at all: what isn't
+//! stamps (`HasTimestamps`) and the parents it touches (`$touches`). Each is read from the classes the model is built from, in PHP's
+//! order (the class, its traits, its parent), and is known exactly or not at all: what isn't
 //! proven answers 501 on the write that depends on it.
 
 use crate::facts::{Facts, PhpModel};
@@ -12,6 +12,9 @@ use crate::php::{self, Expr};
 pub struct Writes {
     created: Stamp,
     updated: Stamp,
+    /// Why a write that fires the model's events isn't translated: PHP touches its parents then
+    /// (`Model::finishSave()`), or whether it does isn't known.
+    touches: Option<String>,
 }
 
 /// What PHP does with one of a model's two timestamps on a write.
@@ -45,6 +48,11 @@ impl Writes {
                 _ => None,
             })
     }
+
+    /// Why a write that fires the model's events isn't translated for the parents it touches.
+    pub fn touches(&self) -> Option<&str> {
+        self.touches.as_deref()
+    }
 }
 
 /// Methods whose override decides what `HasTimestamps` stamps.
@@ -61,6 +69,16 @@ const STAMP_METHODS: &[&str] = &[
     "initializeHasTimestamps",
 ];
 
+/// Methods whose override decides which parents a write touches.
+const TOUCH_METHODS: &[&str] = &[
+    "getTouchedRelations",
+    "setTouchedRelations",
+    "touches",
+    "touchOwners",
+    "finishSave",
+    "initializeHasRelationships",
+];
+
 /// The write rules of model `m`.
 pub(crate) fn of(facts: &Facts, m: &PhpModel) -> Writes {
     let chain = match chain(facts, &m.class) {
@@ -68,12 +86,17 @@ pub(crate) fn of(facts: &Facts, m: &PhpModel) -> Writes {
         Err(why) => {
             return Writes {
                 created: Stamp::Unknown(why.clone()),
-                updated: Stamp::Unknown(why),
+                updated: Stamp::Unknown(why.clone()),
+                touches: Some(why),
             };
         }
     };
     let (created, updated) = stamps(&chain);
-    Writes { created, updated }
+    Writes {
+        created,
+        updated,
+        touches: touches(&chain),
+    }
 }
 
 /// The classes a model is built from, in the order PHP looks a property or a constant up.
@@ -146,9 +169,9 @@ impl Chain {
             .map(|(_, e)| e)
     }
 
-    /// Why the app's code decides on it at run time: a class overrides one of `methods`, or
-    /// writes or hooks one of the properties `props`.
-    fn decided(&self, methods: &[&str], props: &[&str]) -> Option<String> {
+    /// Why the app's code decides on it at run time: a class overrides one of `methods`, writes
+    /// the property `props` names or calls one of `calls` on itself, or hooks the property.
+    fn decided(&self, methods: &[&str], props: &[&str], calls: &[&str]) -> Option<String> {
         for c in &self.classes {
             if let Some(m) = c
                 .methods
@@ -163,12 +186,19 @@ impl Chain {
             for m in &c.methods {
                 let mut found = None;
                 for s in &m.body {
-                    php::visit_stmt(s, &mut |e| {
-                        if let Expr::Assign { target, .. } = e
-                            && let Some(p) = props.iter().find(|p| writes(target, p))
-                        {
-                            found.get_or_insert_with(|| format!("writes `${p}`"));
+                    php::visit_stmt(s, &mut |e| match e {
+                        Expr::Assign { target, .. } => {
+                            if let Some(p) = props.iter().find(|p| writes(target, p)) {
+                                found.get_or_insert_with(|| format!("writes `${p}`"));
+                            }
                         }
+                        Expr::MethodCall { object, method, .. }
+                            if php::is_this(object)
+                                && calls.iter().any(|n| n.eq_ignore_ascii_case(method)) =>
+                        {
+                            found.get_or_insert_with(|| format!("calls `{method}()`"));
+                        }
+                        _ => {}
                     });
                 }
                 if let Some(what) = found {
@@ -190,12 +220,12 @@ fn writes(e: &Expr, prop: &str) -> bool {
 }
 
 fn stamps(chain: &Chain) -> (Stamp, Stamp) {
-    let why = chain.decided(STAMP_METHODS, &["timestamps"]).or_else(|| {
-        match chain.declared("timestamps") {
+    let why = chain
+        .decided(STAMP_METHODS, &["timestamps"], &[])
+        .or_else(|| match chain.declared("timestamps") {
             None | Some(Expr::Bool(_)) => None,
             Some(_) => Some("`$timestamps` isn't a literal".to_owned()),
-        }
-    });
+        });
     if let Some(why) = why {
         return (Stamp::Unknown(why.clone()), Stamp::Unknown(why));
     }
@@ -213,4 +243,37 @@ fn stamps(chain: &Chain) -> (Stamp, Stamp) {
         one("CREATED_AT", "created_at"),
         one("UPDATED_AT", "updated_at"),
     )
+}
+
+fn touches(chain: &Chain) -> Option<String> {
+    if let Some(why) = chain.decided(TOUCH_METHODS, &["touches"], &["setTouchedRelations"]) {
+        return Some(why);
+    }
+    match chain.declared("touches").as_ref().map(names) {
+        None => None,
+        Some(Some(relations)) if relations.is_empty() => None,
+        Some(Some(relations)) => Some(format!(
+            "`$touches` names {}, whose `updated_at` PHP writes after the save",
+            relations
+                .iter()
+                .map(|r| format!("`{r}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+        Some(None) => Some("`$touches` isn't a literal array of names".to_owned()),
+    }
+}
+
+/// A literal list of names.
+fn names(e: &Expr) -> Option<Vec<String>> {
+    let Expr::Array(items) = e else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|i| match (i.spread, &i.key, &i.value) {
+            (false, None, Expr::Str(v)) => Some(v.clone()),
+            _ => None,
+        })
+        .collect()
 }

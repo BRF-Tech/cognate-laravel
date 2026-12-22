@@ -1,5 +1,5 @@
 //! What a write of a model depends on beyond the values it is given (`model_writes.rs`): a write
-//! PHP stamps in a way that isn't known answers 501.
+//! PHP stamps or touches from in a way that isn't known answers 501.
 
 use super::T;
 use crate::ir;
@@ -19,7 +19,7 @@ pub(super) enum Write {
 impl T<'_, '_> {
     /// Whether a write of `m` isn't translated for what PHP adds to it (then the gap is made): a
     /// timestamp it stamps that isn't known, that the model leaves out or that the table hasn't
-    /// got.
+    /// got, or a parent it touches.
     pub(super) fn write_rules_gap(&mut self, line: u32, m: &ir::Model, write: Write) -> bool {
         let insert = write == Write::Insert;
         let found = if let Some(why) = m.writes.stamps_unknown(insert) {
@@ -35,16 +35,23 @@ impl T<'_, '_> {
                     m.table
                 ),
             ))
+        } else if let Some(column) = m.stamp_missing(insert) {
+            Some((
+                "write of a model whose table hasn't got its timestamp column",
+                format!(
+                    "`{}` has no column `{column}`, which PHP stamps on this write: its query fails",
+                    m.table
+                ),
+            ))
+        } else if write != Write::Query
+            && let Some(why) = m.writes.touches()
+        {
+            Some((
+                "write of a model that touches its parents ($touches)",
+                format!("`{}`: {why}", m.class),
+            ))
         } else {
-            m.stamp_missing(insert).map(|column| {
-                (
-                    "write of a model whose table hasn't got its timestamp column",
-                    format!(
-                        "`{}` has no column `{column}`, which PHP stamps on this write: its query fails",
-                        m.table
-                    ),
-                )
-            })
+            None
         };
         let Some((construct, evidence)) = found else {
             return false;
