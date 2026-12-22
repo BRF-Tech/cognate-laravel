@@ -363,14 +363,23 @@ One `#[model]` struct per PHP model:
 - **Relations** from `model:show`, with their arguments read from the relation method's
   `return $this->belongsTo(...)`: `belongs_to`, `has_one` (always `Option`), `has_many`,
   `belongs_to_many`, `morph_to`, `morph_many`, `morph_one`. Key arguments are written only when
-  they differ from Laravel Rust's conventions, and they name Rust fields. A relation is checked
-  against the schema (its key columns, its pivot table) and dropped with a note if it doesn't
-  fit. Filtered relations (`->where()` on the relation) and `*Through` relations aren't generated yet.
+  they differ from Laravel Rust's conventions, and they name Rust fields. The arguments
+  are bound to Eloquent's parameters by place or by name, and a key that isn't given is
+  Eloquent's default, from the models' own `$primaryKey`. A relation is checked against the
+  schema (its key columns, its pivot table and the pivot's two columns) and left out with a gap
+  if it doesn't fit, or if PHP joins on a key that can't be read or generated: a computed or
+  unpacked argument, a helper of the app's instead of Eloquent's own method, a `parentKey` or
+  `relatedKey` other than the models' own keys, a morph's custom columns. What reads it answers
+  501. Filtered relations (`->where()` on the relation) and `*Through` relations aren't generated yet.
 - **Morphs**: the parents of a `morph_to` are the models whose `morphMany`/`morphOne` point at
   it. They become a `#[morph]` enum, the `*_type` column becomes `MorphType<Enum>`, and every
   model's `morph` name is its alias in the app's morph map (`Relation::morphMap`/
   `enforceMorphMap` in the app's providers) or, without one, its PHP class name, which is what
-  PHP stores.
+  PHP stores. When the child can't hold the morph (its columns aren't there, a column already
+  has the relation's name, the key types differ, its own `morphTo()` isn't modelled), neither
+  side is generated.
+- **Composite keys**: a model whose table has no single-column primary key and no `id` column
+  stays in PHP; neither target has a model without one key column.
 - **Soft deletes** and **tenancy**: noted on the struct. Laravel Rust 0.1.4 has no query-level
   soft delete, and stancl/tenancy has no counterpart.
 - **The user model** (config/auth.php's `users` provider, `App\Models\User` by default) with a
