@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use cognate_gen::body::walk::{Visit, each_call_in_stmts};
+use cognate_gen::body::walk::reached;
 use cognate_gen::body::{Body, S};
 use cognate_gen::ir::{
     App, BridgeWiring, Driver, MiddlewareRef, MiddlewareStub, Route, RouteTarget,
@@ -997,6 +997,16 @@ impl Target for LaravelGo {
             ),
         );
 
+        // A stub has no run-time guard: the services' members, the units and the middleware that
+        // fail closed here.
+        let closed: BTreeSet<String> = app
+            .middleware
+            .iter()
+            .filter(|m| mw.get(&m.module).is_some_and(|w| w.go.is_none()))
+            .map(|m| format!("middleware:{}", m.php_class))
+            .collect();
+        n.guards(app, &stubbed.keys().cloned().collect(), &closed);
+
         out.sort_by(|a, b| a.path.cmp(&b.path));
         out
     }
@@ -1214,48 +1224,20 @@ fn stub_gap(
     if stubbed.is_empty() && tiny_functions.is_empty() {
         return None;
     }
-    let mut functions: BTreeSet<String> = BTreeSet::new();
-    let mut members: BTreeSet<String> = BTreeSet::new();
-    let mut bodies = vec![body];
-    while let Some(body) = bodies.pop() {
-        each_call_in_stmts(body, &mut |v| match v {
-            Visit::Call { function, .. } => {
-                if functions.insert(function.to_owned())
-                    && let Some(f) = app.app_fns.iter().find(|f| f.rust == function)
-                {
-                    bodies.extend(f.body.as_deref().ok());
-                }
-            }
-            Visit::Service(member) => {
-                members.insert(member.to_owned());
-            }
-            Visit::View(_) | Visit::ViewComputed { .. } => {}
-        });
-    }
-    if let Some(column) = functions.iter().find_map(|f| tiny_functions.get(f)) {
+    // Nothing after a stub runs.
+    let ran = reached(app, body, &|member| stubbed.contains_key(member));
+    if let Some(column) = ran.functions.iter().find_map(|f| tiny_functions.get(f)) {
         return Some(tiny_gap(column));
     }
-    let mut next: Vec<String> = members.iter().cloned().collect();
-    while let Some(member) = next.pop() {
-        // Nothing after a stub runs.
-        if stubbed.contains_key(&member) {
-            continue;
-        }
-        for m in app.service_calls.get(&member).into_iter().flatten() {
-            if members.insert(m.clone()) {
-                next.push(m.clone());
-            }
-        }
-    }
-    let reached: Vec<String> = stubbed
+    let stubs: Vec<String> = stubbed
         .iter()
-        .filter(|(member, _)| members.contains(*member))
+        .filter(|(member, _)| ran.members.contains(*member))
         .map(|(_, name)| format!("`{name}`"))
         .collect();
-    (!reached.is_empty()).then(|| {
+    (!stubs.is_empty()).then(|| {
         not_yet(
             "a call that reaches a services method the target doesn't render",
-            &format!("{}: it answers 501 there", reached.join(", ")),
+            &format!("{}: it answers 501 there", stubs.join(", ")),
         )
     })
 }

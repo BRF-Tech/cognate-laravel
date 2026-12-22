@@ -77,6 +77,9 @@ pub struct App {
     /// How the app's PHP versions round a float; `None` when they don't settle it and nothing
     /// rounds (`src/php_round.rs`).
     pub rounding: Option<crate::php_range::Rounding>,
+    /// The translated code's calls that can stop a request on a float the app's PHP versions round
+    /// differently, for the report (`guards.rs`).
+    pub guards: crate::guards::Guards,
     /// The app's value classes that hold models: structs of `src/app_code.rs`.
     pub records: Vec<crate::body::app::RecordDef>,
     /// A translated body sends a request with Laravel's `Http` client: `src/http_client.rs`.

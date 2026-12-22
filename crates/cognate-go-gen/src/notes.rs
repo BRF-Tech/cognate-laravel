@@ -6,7 +6,7 @@
 //! the coverage and the diff coverage's split count the Go code, not the analysis's Rust body.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use cognate_gen::Generated;
 use cognate_gen::body::adapters::AdapterUse;
@@ -39,6 +39,8 @@ pub struct Notes {
     /// Unit id -> the methods and expressions it counts as translated that the Go code writes
     /// as stubs or leaves out (a services class's methods that fail closed).
     pub untranslated: BTreeMap<String, (usize, usize)>,
+    /// Unit id -> its run-time guards (`cognate_gen::guards`), for `details.run_time_guards`.
+    pub guards: BTreeMap<String, Vec<String>>,
 }
 
 /// The stub category of a unit that fails closed from `gap`, worded as the analysis words its own
@@ -123,6 +125,21 @@ impl Recorder {
         if e.is_none() {
             *e = category;
         }
+    }
+
+    /// The run-time guards of the Go code, once every stub is known: `stubbed` are the services'
+    /// members it doesn't write, `closed` further units that fail closed.
+    pub fn guards(
+        &self,
+        app: &cognate_gen::ir::App,
+        stubbed: &BTreeSet<String>,
+        closed: &BTreeSet<String>,
+    ) {
+        let mut notes = self.0.borrow_mut();
+        let found = cognate_gen::guards::found(app, stubbed, &|unit| {
+            notes.whole.contains_key(unit) || closed.contains(unit)
+        });
+        notes.guards = found;
     }
 
     /// Part of `unit` the analysis translated doesn't run in the Go code: `methods` and
@@ -290,6 +307,9 @@ pub fn apply(generated: &mut Generated, mut notes: Notes) {
             }
         }
     }
+    // A kind the target doesn't render has become a stub above.
+    notes.guards.retain(|id, _| !notes.whole.contains_key(id));
+    cognate_gen::guards::note(report, &notes.guards);
     report.review.extend(notes.review);
     report.warnings.extend(notes.warnings);
     report.finish();

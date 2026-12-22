@@ -32,6 +32,7 @@ pub mod exceptions;
 pub mod facts;
 pub mod flash;
 pub mod forwarded;
+pub mod guards;
 pub mod health;
 pub mod inputs;
 pub mod ir;
@@ -181,8 +182,12 @@ pub fn generate_with(
 ) -> Result<Generated> {
     let analysis = analyze_with_models(options, facts, db, ModelRules::Rust)?;
     let not_here = analysis.app.rust_order.not_here.clone();
+    let guards = guards::found(&analysis.app, &Default::default(), &|unit| {
+        not_here.iter().any(|(id, _)| id == unit)
+    });
     let mut generated = render(analysis, &target::default_target());
     route_order_notes(&mut generated, &not_here);
+    guards::note(&mut generated.report, &guards);
     Ok(generated)
 }
 
@@ -636,8 +641,6 @@ fn analyze_with_models(
 
     // (c) gaps: every dynamic construct in a unit's PHP, wherever its translation stopped.
     dynamic::annotate(&facts, &mut units);
-    // The units whose PHP rounds a float, when the app's PHP versions round some differently.
-    dynamic::note_rounding(&facts, &mut units);
 
     // Files the PHP parser can't read in full: nothing read from them counts as complete.
     if let Some(at) = facts.unexpected_unparsed() {
@@ -652,7 +655,7 @@ fn analyze_with_models(
         .clone()
         .unwrap_or_else(|| package_name(&facts.app_name()));
     let has_services = !svc.modules.is_empty();
-    let app = ir::App {
+    let mut app = ir::App {
         package,
         php_app: facts.app_name(),
         driver,
@@ -709,6 +712,7 @@ fn analyze_with_models(
         request_context,
         laravel_major: csrf::laravel_major(&facts),
         rounding: facts.php_range.rounding().ok(),
+        guards: guards::Guards::default(),
         records,
         http_client: r.http_client,
         php_cache: r.php_cache.clone(),
@@ -717,6 +721,8 @@ fn analyze_with_models(
         csrf: csrf_settings,
         flash_readers: r.flash_readers.clone(),
     };
+    // The calls that round a float, when the app's PHP versions round some differently.
+    app.guards = guards::read(&facts, &app, &units);
     let mut review_items = r.review;
     if php_session && let Some(item) = csrf::review(&app.csrf) {
         review_items.push(item);

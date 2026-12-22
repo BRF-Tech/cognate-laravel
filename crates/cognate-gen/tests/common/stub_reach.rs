@@ -7,6 +7,10 @@
 //! A row is checked more than once, with another method in the place of its `@`: one that is
 //! translated (the route is complete, so the row's shape itself is), one that isn't, and one only
 //! the Go target doesn't render (complete on Rust).
+//!
+//! The translated method rounds a float, and the app's PHP range admits versions that round some
+//! differently: the route that reaches it names the call (`details.run_time_guards`) and stays
+//! complete, and one that doesn't has none.
 
 use std::path::{Path, PathBuf};
 
@@ -247,7 +251,11 @@ fn filled(row: &Row, code: &str, reaches: Reaches) -> String {
 
 /// One copy of `code` per kind of method, `@` replaced by its name and `%` by its body's value.
 fn each(code: &str) -> String {
-    let values = ["'plain'", "php_uname()", "sprintf('%.1f', 2.5)"];
+    let values = [
+        "round(2.5) > 1.0 ? 'plain' : 'flat'",
+        "php_uname()",
+        "sprintf('%.1f', 2.5)",
+    ];
     METHODS
         .iter()
         .zip(values)
@@ -613,6 +621,19 @@ pub fn check(
                 "complete"
             } else {
                 "not complete: it can reach a method that answers `Cognate\\NotTranslated`"
+            }
+        ));
+    }
+    // A provider's own expression isn't followed for its rounding.
+    let rounds = matches!(reaches, Reaches::Translated) && row.names != VALUES;
+    let guards = route["details"]["run_time_guards"].to_string();
+    if guards.contains("round() at app/Services/Flora/") != rounds {
+        bad.push(format!(
+            "{what}: the route's run-time guards are {guards}, expected {}",
+            if rounds {
+                "the call it reaches"
+            } else {
+                "none"
             }
         ));
     }
