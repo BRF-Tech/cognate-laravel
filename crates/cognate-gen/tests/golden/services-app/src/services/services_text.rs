@@ -29,7 +29,7 @@ impl Cleaner {
 
     /// PHP: `::amounts()` (app/Services/Text/Cleaner.php:31).
     pub fn amounts(cents: i64, rate: f64) -> php_rt::Result<php_rt::Value> {
-        return Ok(php_rt::array_lit(vec![(Some(php_rt::Value::Str(php_rt::Str::from("int"))), php_rt::Value::Str(php_rt::number_format_long(cents, 0_i64, &php_rt::Str::from("."), &php_rt::Str::from(",")))), (Some(php_rt::Value::Str(php_rt::Str::from("hundreds"))), php_rt::Value::Str(php_rt::number_format_long(cents, -2_i64, &php_rt::Str::from(","), &php_rt::Str::from(".")))), (Some(php_rt::Value::Str(php_rt::Str::from("rate"))), php_rt::Value::Str(php_rt::number_format(rate, 3_i64, &php_rt::Str::from("."), &php_rt::Str::from(",")))), (Some(php_rt::Value::Str(php_rt::Str::from("mixed"))), php_rt::Value::Str(php_rt::number_format(((cents as f64) * rate), 2_i64, &php_rt::Str::from(","), &php_rt::Str::from(" "))))])?);
+        return Ok(php_rt::array_lit(vec![(Some(php_rt::Value::Str(php_rt::Str::from("int"))), php_rt::Value::Str(php_rt::number_format_long(cents, 0_i64, &php_rt::Str::from("."), &php_rt::Str::from(","))?)), (Some(php_rt::Value::Str(php_rt::Str::from("hundreds"))), php_rt::Value::Str(php_rt::number_format_long(cents, -2_i64, &php_rt::Str::from(","), &php_rt::Str::from("."))?)), (Some(php_rt::Value::Str(php_rt::Str::from("rate"))), php_rt::Value::Str(php_rt::number_format(rate, 3_i64, &php_rt::Str::from("."), &php_rt::Str::from(","))?)), (Some(php_rt::Value::Str(php_rt::Str::from("mixed"))), php_rt::Value::Str(php_rt::number_format(((cents as f64) * rate), 2_i64, &php_rt::Str::from(","), &php_rt::Str::from(" "))?))])?);
     }
 
     /// PHP: `::labels()` (app/Services/Text/Cleaner.php:21).

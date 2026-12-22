@@ -9,6 +9,7 @@ pub mod console_php;
 pub mod http;
 pub mod php_cache;
 pub mod models;
+pub mod php_round;
 pub mod php_rt;
 pub mod app_code;
 pub mod clock;

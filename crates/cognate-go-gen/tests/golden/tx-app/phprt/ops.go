@@ -316,63 +316,17 @@ func Abs(v Value) Value {
 	}
 }
 
-// pow10 is 10^n as PHP's round computes it.
-func pow10(n int) float64 {
-	return math.Pow(10, float64(n))
-}
-
-// Round is round() of a float (PHP 8.4's _php_math_round, the pre-rounding check).
+// Round is round() of a float.
 func Round(value float64, places int64) float64 {
-	if math.IsNaN(value) || math.IsInf(value, 0) || value == 0 {
-		return value
-	}
-	p := max(min(places, math.MaxInt32), math.MinInt32+1)
-	if p == 0 && value == math.Trunc(value) {
-		return value
-	}
-	exponent := pow10(int(absInt(p)))
-	var scaled float64
-	if p > 0 {
-		scaled = value * exponent
-	} else {
-		scaled = value / exponent
-	}
-	var tmp, tmp2 float64
-	if value >= 0 {
-		tmp, tmp2 = math.Floor(scaled), math.Floor(scaled)+1
-	} else {
-		tmp, tmp2 = math.Ceil(scaled), math.Ceil(scaled)-1
-	}
-	var back float64
-	if p > 0 {
-		back = tmp2 / exponent
-	} else {
-		back = tmp2 * exponent
-	}
-	if back == value {
-		tmp = tmp2
-	}
-	if math.Abs(tmp) >= 1e16 {
-		return value
-	}
-	half := tmp + math.Copysign(0.5, tmp)
-	var edge float64
-	if p > 0 {
-		edge = math.Abs(half / exponent)
-	} else {
-		edge = math.Abs(half * exponent)
-	}
-	if math.Abs(value) >= edge {
-		tmp += math.Copysign(1, tmp)
-	}
-	if p > 0 {
-		return tmp / exponent
+	answer, settled := roundFor(appRounding, value, places)
+	if !settled {
+		stop(roundingGap)
 	}
 
-	return tmp * exponent
+	return answer
 }
 
-// RoundValue is round() of an untyped value.
+// RoundValue is round() of an untyped value: an int is itself, as a float, when places >= 0.
 func RoundValue(v Value, places int64) Value {
 	n := number(v, "round")
 	if i, ok := n.(int64); ok && places >= 0 {

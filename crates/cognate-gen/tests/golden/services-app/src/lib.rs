@@ -6,6 +6,7 @@
 
 pub mod http;
 pub mod models;
+pub mod php_round;
 pub mod php_rt;
 pub mod clock;
 pub mod route_check;

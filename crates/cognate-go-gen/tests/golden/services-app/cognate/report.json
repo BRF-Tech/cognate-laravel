@@ -74,7 +74,10 @@
         "expressions": 66,
         "expressions_translated": 66,
         "methods": 4,
-        "methods_translated": 4
+        "methods_translated": 4,
+        "run_time_guards": [
+          "round() at app/Services/Codes/CodeMaker.php:36: PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it"
+        ]
       }
     },
     {
@@ -120,7 +123,12 @@
         "expressions": 221,
         "expressions_translated": 221,
         "methods": 4,
-        "methods_translated": 4
+        "methods_translated": 4,
+        "run_time_guards": [
+          "round() at app/Services/Mosaic/Tray.php:82: PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it",
+          "round() at app/Services/Mosaic/Tray.php:90: PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it",
+          "round() at app/Services/Mosaic/Tray.php:91: PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it"
+        ]
       }
     },
     {
@@ -140,7 +148,10 @@
         "expressions": 130,
         "expressions_translated": 98,
         "methods": 6,
-        "methods_translated": 5
+        "methods_translated": 5,
+        "run_time_guards": [
+          "number_format() at app/Services/Odds/Ladder.php:74: PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it"
+        ]
       }
     },
     {
@@ -275,7 +286,13 @@
         "expressions": 53,
         "expressions_translated": 31,
         "methods": 4,
-        "methods_translated": 3
+        "methods_translated": 3,
+        "run_time_guards": [
+          "number_format() at app/Services/Text/Cleaner.php:34: PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it",
+          "number_format() at app/Services/Text/Cleaner.php:35: PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it",
+          "number_format() at app/Services/Text/Cleaner.php:36: PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it",
+          "number_format() at app/Services/Text/Cleaner.php:37: PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it"
+        ]
       }
     },
     {
