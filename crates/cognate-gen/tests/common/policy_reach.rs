@@ -95,7 +95,8 @@ fn request_guard(path: &str, text: &str) -> Option<usize> {
         .skip_while(|(_, line)| *line != "pub async fn validate<T>(")
         .take_while(|(_, line)| *line != "}");
     body.find(|(_, line)| {
-        line.trim() == "T: serde::de::DeserializeOwned + laravel::validation::ValidatesRequest + Send,"
+        line.trim()
+            == "T: serde::de::DeserializeOwned + laravel::validation::ValidatesRequest + Send,"
     })?;
     let (at, _) = body.find(|(_, line)| line.trim() == "if !T::authorize(request).await? {")?;
     let (_, refusal) = body.next()?;
