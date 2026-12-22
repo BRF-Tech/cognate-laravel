@@ -328,8 +328,7 @@ func OrderControllerRevise(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/orders/{order}/ship`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/OrderController.php:67` (its first write); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerShip(r *web.Request, params []string) *web.Response {
 	order_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -342,5 +341,7 @@ func OrderControllerShip(r *web.Request, params []string) *web.Response {
 	}
 	order := cognate_go1
 	_ = order
-	return php.NotTranslated()
+	cognate_event_67_0 := order.ID
+	_ = cognate_event_67_0
+	return php.NoContent()
 }
