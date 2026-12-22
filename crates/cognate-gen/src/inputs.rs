@@ -302,7 +302,7 @@ fn field(key: &str, rules: &[String], untranslated: &mut Vec<String>) -> ir::Inp
             ("timezone", _) if arg.is_none() => Some(Rule::Timezone),
             ("date", _) => {
                 untranslated.push(format!(
-                    "`{key}`: PHP's `date` accepts anything strtotime() parses; Laravel Rust's `date` takes a calendar date (YYYY-MM-DD)"
+                    "PHP's `date` rule for `{key}` uses `strtotime()` and accepts formats beyond YYYY-MM-DD. The generator cannot reproduce the full set of accepted dates."
                 ));
                 Some(Rule::Date)
             }

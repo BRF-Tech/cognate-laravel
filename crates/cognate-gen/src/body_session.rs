@@ -534,7 +534,7 @@ impl T<'_, '_> {
                 class: GapClass::NotYet,
                 construct: "tenancy()->end() inside a tenant".to_owned(),
                 location: Some(location.clone()),
-                evidence: "the rest of the request would leave the tenant's connection, which the generated scopes can't: the generated code answers 501 there (crate::bridge::end_tenant)".to_owned(),
+                evidence: "PHP leaves the tenant connection for the rest of the request. The generated app cannot end an active tenant scope here and returns 501.".to_owned(),
                 bridge: None,
             };
             if !self.runtime_gaps.contains(&g) {

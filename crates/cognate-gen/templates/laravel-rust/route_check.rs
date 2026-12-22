@@ -551,17 +551,14 @@ mod cognate_tests {
         assert!(!refused_before_routing(Some(""), true));
     }
 
-    /// The `app_key`, `directive.route_mismatch` and `route_header` parts of Cognate's shared
-    /// connector vectors (php/tests/fixtures/connector-vectors.json), which cognate-gen's tests
-    /// keep equal to that file. The keys are public test values.
+    /// The shared app key, route headers and this audience's route mismatches from
+    /// php/tests/fixtures/connector-vectors.json. The generator checks this copy.
+    /// The keys are public test values.
     const SHARED_VECTORS: &str = r#"{
 "app_key": "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
 "route_mismatch": [
 {"audience": "laravel-rust", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIHRoaW5ncy97dGhpbmd9Iiwia2luZCI6ImVycm9yIiwibWF0Y2hlZCI6IkdFVHxIRUFEIHRoaW5ncy9jcmVhdGUiLCJ2IjoxfQ", "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD things/{thing}\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "fee85dcceea155b986091a7e3fdd6147a58537143ed26e734cca1484ad62cea3", "nonce": "00112233445566778899aabbccddeeff", "signature": "f1b84b27345a6e217dc3ec56f7c1c99803763f971096a969a45868a94e5d5493", "status": 409},
-{"audience": "laravel-go", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIHRoaW5ncy97dGhpbmd9Iiwia2luZCI6ImVycm9yIiwibWF0Y2hlZCI6IkdFVHxIRUFEIHRoaW5ncy9jcmVhdGUiLCJ2IjoxfQ", "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD things/{thing}\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "1b1ea17d1c31c3326e5fb2052ee4786ab4b884fd78bc4d5a9147825c13a6cf6f", "nonce": "00112233445566778899aabbccddeeff", "signature": "7ffd3e4f2ba1c9ee3a98eb7b7a6fd708494719b09b32a4c30135d06508f8aefb", "status": 409},
-{"audience": "laravel-rust", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IiIsImtpbmQiOiJlcnJvciIsIm1hdGNoZWQiOiJHRVR8SEVBRCB0aGluZ3MvY3JlYXRlIiwidiI6MX0", "json": "{\"code\":\"route_mismatch\",\"expected\":\"\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "fee85dcceea155b986091a7e3fdd6147a58537143ed26e734cca1484ad62cea3", "nonce": "", "signature": "dfe508e4691aba40e1332f6e3ceec809d92138f8d190023eb7f3f3b6553dc8b9", "status": 409},
-{"audience": "laravel-go", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIGNhZiVDMyVBOS97eH0iLCJraW5kIjoiZXJyb3IiLCJtYXRjaGVkIjoiIiwidiI6MX0", "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD caf%C3%A9/{x}\",\"kind\":\"error\",\"matched\":\"\",\"v\":1}", "key": "1b1ea17d1c31c3326e5fb2052ee4786ab4b884fd78bc4d5a9147825c13a6cf6f", "nonce": "00112233445566778899aabbccddeeff", "signature": "96c7ff543f01986149316d0ffc87f6ce9f4adfd0f52a83991bebb8f661644210", "status": 409},
-{"audience": "laravel-go", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IiIsImtpbmQiOiJlcnJvciIsIm1hdGNoZWQiOiJHRVR8SEVBRCB0aGluZ3MvY3JlYXRlIiwidiI6MX0", "json": "{\"code\":\"route_mismatch\",\"expected\":\"\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "1b1ea17d1c31c3326e5fb2052ee4786ab4b884fd78bc4d5a9147825c13a6cf6f", "nonce": "", "signature": "08693a0682ca21f9cbc4df6e91a843489b0db2f7d7095469633ec2a6c5f1d15e", "status": 409}
+{"audience": "laravel-rust", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IiIsImtpbmQiOiJlcnJvciIsIm1hdGNoZWQiOiJHRVR8SEVBRCB0aGluZ3MvY3JlYXRlIiwidiI6MX0", "json": "{\"code\":\"route_mismatch\",\"expected\":\"\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "fee85dcceea155b986091a7e3fdd6147a58537143ed26e734cca1484ad62cea3", "nonce": "", "signature": "dfe508e4691aba40e1332f6e3ceec809d92138f8d190023eb7f3f3b6553dc8b9", "status": 409}
 ],
 "route_header": [
 {"header": "GET|HEAD things/{thing}", "id": "GET|HEAD things/{thing}"},
@@ -581,22 +578,25 @@ mod cognate_tests {
     fn the_answer_and_the_header_match_the_shared_vectors() {
         let vectors: serde_json::Value = serde_json::from_str(SHARED_VECTORS).unwrap();
         let app_key = text(&vectors, "app_key");
-        let mut own = 0;
-        for d in vectors["route_mismatch"].as_array().unwrap() {
+        let cases = vectors["route_mismatch"].as_array().unwrap();
+        assert!(cases.len() >= 2, "{} {AUDIENCE} vectors", cases.len());
+        for d in cases {
+            assert_eq!(d["audience"], AUDIENCE);
+            let nonce = text(d, "nonce");
             let json: serde_json::Value = serde_json::from_str(&text(d, "json")).unwrap();
             let (expected, matched) = (text(&json, "expected"), text(&json, "matched"));
             assert_eq!(d["status"], 409);
             assert_eq!(
-                route_mismatch_directive(&app_key, &text(d, "audience"), &text(d, "nonce"), &expected, &matched),
+                route_mismatch_directive(&app_key, AUDIENCE, &nonce, &expected, &matched),
                 Some((text(d, "header"), text(d, "signature"))),
                 "{d}"
             );
-            if text(d, "audience") != AUDIENCE {
-                continue;
-            }
-            own += 1;
-            // This app's answer: an empty 409 carrying them.
-            let response = mismatch(&app_key, &text(d, "nonce"), &expected, &matched).unwrap();
+            // A different audience signs the same directive with a different peer key.
+            let (header, signature) =
+                route_mismatch_directive(&app_key, "other-peer", &nonce, &expected, &matched).unwrap();
+            assert_eq!(header, text(d, "header"));
+            assert_ne!(signature, text(d, "signature"));
+            let response = mismatch(&app_key, &nonce, &expected, &matched).unwrap();
             assert_eq!(response.status(), laravel::http::StatusCode::CONFLICT);
             assert_eq!(response.headers()[HEADER_DIRECTIVE].to_str().unwrap(), text(d, "header"));
             assert_eq!(
@@ -604,9 +604,20 @@ mod cognate_tests {
                 text(d, "signature")
             );
         }
-        assert!(own >= 2, "{own} {AUDIENCE} vectors");
         for r in vectors["route_header"].as_array().unwrap() {
-            assert_eq!(route_header(&text(r, "id")), text(r, "header"));
+            let expected = route_header(&text(r, "id"));
+            assert_eq!(expected, text(r, "header"));
+            // Even an encoded route ID survives a missing match without a second encoding.
+            let (header, _) =
+                route_mismatch_directive(&app_key, AUDIENCE, "", &expected, "").unwrap();
+            let bytes = base64::Engine::decode(
+                &base64::engine::general_purpose::URL_SAFE_NO_PAD,
+                header,
+            )
+            .unwrap();
+            let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body["expected"], expected);
+            assert_eq!(body["matched"], "");
         }
         assert!(route_mismatch_directive("", AUDIENCE, "", "a", "b").is_none());
         assert!(route_mismatch_directive("base64:%%", AUDIENCE, "", "a", "b").is_none());

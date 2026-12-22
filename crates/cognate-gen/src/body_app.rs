@@ -3276,7 +3276,7 @@ impl T<'_, '_> {
                 self.app_gap(
                     line,
                     "stancl/tenancy's tenant after `$next`",
-                    "a tenant the handler starts stays initialized for the rest of the PHP request (the middleware sees it after `$next`), but in the Rust app it ends with the handler (`crate::bridge::in_tenant` scopes it to the handler's future)".to_owned(),
+                    "PHP middleware can read the handler's current tenant after `$next` returns. The translation cannot establish which tenant is active at this point.".to_owned(),
                 );
                 Some(None)
             }
@@ -8264,9 +8264,9 @@ impl T<'_, '_> {
                         self.gap(
                             line,
                             GapClass::NoEquivalent,
-                            "row lock laravel-rust's query builder can't write",
+                            "row lock the generator cannot express",
                             format!(
-                                "`lock('{sql}')`: laravel-rust-database 0.1.5 locks rows only `for update` or `for share` (`lock in share mode` on MySQL), with `nowait` or `skip locked` (src/db/builder.rs:620-670, src/db/builder/compile.rs:318-333)"
+                                "The generator cannot map `lock('{sql}')`. It recognizes `for update` or `for share`, optionally followed by `nowait` or `skip locked`."
                             ),
                         );
                         return None;

@@ -695,7 +695,7 @@ pub fn analyze(facts: &Facts, lang: bool) -> Output {
                         Some(Expr::Closure(cb)) => match r.json_when(cb) {
                             Some(callback) => {
                                 json_when = JsonWhen::Translated(callback);
-                                notes.push("`shouldRenderJsonWhen`: translated into `should_render_json` (src/errors.rs), which decides between Laravel's HTML error page and Laravel Rust's own JSON".to_owned());
+                                notes.push("The translated `shouldRenderJsonWhen` callback decides when to render an exception as JSON.".to_owned());
                             }
                             None => {
                                 json_when = JsonWhen::NotTranslated;

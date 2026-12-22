@@ -369,7 +369,7 @@ pub(crate) fn analyze_with_tables(
                     Bridge::HttpForward,
                     format!("middleware {}", names::basename(m)),
                     source,
-                    "every route that runs it is forwarded to the PHP app whole (cognate::forward_routes), so the PHP app runs it there; no Rust counterpart".to_owned(),
+                    "The generator forwards every affected route to PHP, where this middleware runs.".to_owned(),
                 ),
         );
     }
@@ -491,7 +491,7 @@ pub(crate) fn analyze_with_tables(
                             package.clone(),
                             r.path.clone(),
                             format!(
-                                "forwarded to the PHP app under `{prefix}` (cognate::forward_routes)"
+                                "The generated app forwards requests under `{prefix}` to the PHP app."
                             ),
                         );
                 }
@@ -502,7 +502,7 @@ pub(crate) fn analyze_with_tables(
                         construct: package.clone(),
                         location: r.path.clone(),
                         evidence: format!(
-                            "{evidence}; but the route has no path prefix that doesn't also hold a route of the Rust app's own, so it can't be forwarded by prefix"
+                            "{evidence}. Every matching prefix also covers a route handled locally, so the generator cannot forward the prefix."
                         ),
                         bridge: Some(Bridge::HttpForward),
                     });
@@ -563,7 +563,7 @@ pub(crate) fn analyze_with_tables(
                     let mut unit =
                         Unit::new(Kind::Route, format!("route:{label}"), Status::Partial)
                             .file("src/app.rs")
-                            .reason("Laravel's health route: Laravel Rust's own `.health(..)`, whose page differs from PHP's")
+                            .reason("The generated health route cannot reproduce the PHP application's health page.")
                             .detail("diff_key", r.diff_key());
                     unit.gaps.push(Gap {
                         class: GapClass::NotYet,
@@ -834,7 +834,7 @@ pub(crate) fn analyze_with_tables(
                 class: GapClass::NoEquivalent,
                 construct: "the QUERY method".to_owned(),
                 location: r.path.clone(),
-                evidence: "laravel-rust 0.1.5's router registers GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE and CONNECT only (laravel-rust-http-0.1.5/src/routing/router.rs:166, `Router::on`); the route is registered without QUERY, so a QUERY request isn't answered as PHP answers it".to_owned(),
+                evidence: "The generator omits `QUERY` when registering this route, so the route cannot handle PHP's `QUERY` requests.".to_owned(),
                 bridge: None,
             });
         }
@@ -854,10 +854,10 @@ pub(crate) fn analyze_with_tables(
         let why = match (&rust_uri, &bad_where) {
             (Err(why), _) => Some(why.clone()),
             (_, Some((p, w))) => Some(format!(
-                "the `where('{p}', '{w}')` constraint isn't a regex Rust's `regex` crate accepts (PCRE-only syntax such as look-around or possessive quantifiers)"
+                "The generator cannot parse the `where('{p}', '{w}')` constraint. It rejects PCRE features such as look-around."
             )),
             _ if methods.is_empty() => Some(
-                "the route takes only the QUERY method, which laravel-rust 0.1.5's router can't register (laravel-rust-http-0.1.5/src/routing/router.rs:166)".to_owned(),
+                "The route accepts only `QUERY`, which the generator omits from the registered method list.".to_owned(),
             ),
             _ => None,
         };
@@ -868,11 +868,11 @@ pub(crate) fn analyze_with_tables(
                 class: GapClass::NoEquivalent,
             });
             let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::KeptInPhp)
-                .reason("not registered: Laravel Rust 0.1.4 can't express the URI")
+                .reason("The generator cannot register this route with its PHP pattern and methods.")
                 .detail("diff_key", r.diff_key());
             unit.gaps.push(Gap {
                 class: GapClass::NoEquivalent,
-                construct: "route URI Laravel Rust can't express".to_owned(),
+                construct: "route pattern or method the generator cannot register".to_owned(),
                 location: r.path.clone(),
                 evidence: why.clone(),
                 bridge: None,
@@ -952,7 +952,21 @@ pub(crate) fn analyze_with_tables(
             ));
         }
         if !body_ok {
-            unit = unit.reason("handler body is a 501 stub (see its handler unit)");
+            // The target may guard one path or reject the whole handler.
+            if let RouteTarget::Handler { module, function } = &target
+                && let Some(m) = b.handlers.get(module)
+                && let Some(h) = m.handlers.iter().find(|h| &h.function == function)
+                && let Body::Translated(t) = &h.body
+                && t.cut.is_none()
+                && !t.runtime_gaps.is_empty()
+            {
+                unit = unit.reason(format!(
+                    "See `handler:{}` for the scope of the 501 response.",
+                    h.php
+                ));
+            } else {
+                unit = unit.reason("handler body is a 501 stub (see its handler unit)");
+            }
         }
         if !rust_uri.checks.is_empty() {
             unit = unit.detail(
@@ -1276,7 +1290,7 @@ fn forwarded_package(facts: &Facts, r: &PhpRoute) -> Option<(String, String)> {
         return Some((
             package.clone(),
             format!(
-                "`{}` is registered by `{package}` ({file}), which has no Rust counterpart: the request goes to PHP whole",
+                "`{}` is registered by `{package}` ({file}). The package requires the entire request in PHP",
                 r.uri
             ),
         ));
@@ -1294,7 +1308,7 @@ fn forwarded_package(facts: &Facts, r: &PhpRoute) -> Option<(String, String)> {
         "Livewire component" => "livewire/livewire".to_owned(),
         other => other.trim_end_matches(" route").to_owned(),
     };
-    Some((package, format!("{why}: the request goes to PHP whole")))
+    Some((package, format!("{why}. PHP must handle the entire request")))
 }
 
 /// The package a (b) gap names: its construct's class or function, or its evidence.
@@ -1598,7 +1612,7 @@ fn dispatch(
                         construct: "routes on one pattern with different middleware".to_owned(),
                         location: None,
                         evidence: format!(
-                            "`{}` shares its Laravel Rust pattern `{}` with `{}`, whose middleware the dispatcher runs; Laravel Rust attaches middleware to the registered route",
+                            "`{}` shares the generated pattern `{}` with `{}`. Their middleware differs, and the dispatcher cannot preserve both stacks.",
                             p.label, uri, first_label
                         ),
                         bridge: None,
@@ -2628,7 +2642,7 @@ fn stub_reason(class: &str) -> (String, GapClass) {
         if name.starts_with(prefix) {
             return (
                 format!(
-                    "part of `{package}`, which has no Rust counterpart; the route goes to PHP whole (bridge `http_forward`)"
+                    "The generated app forwards the entire request to PHP for `{package}` (bridge `http_forward`)."
                 ),
                 GapClass::ThirdParty,
             );
@@ -2645,14 +2659,14 @@ fn stub_reason(class: &str) -> (String, GapClass) {
     if let Some(package) = alias_package {
         return (
             format!(
-                "`{name}` is a middleware alias `{package}` registers; it has no Rust counterpart, so the route goes to PHP whole (bridge `http_forward`)"
+                "`{package}` registers the middleware alias `{name}`. The generated app forwards the entire request to PHP (bridge `http_forward`)."
             ),
             GapClass::ThirdParty,
         );
     }
     match name {
         "Illuminate\\Session\\Middleware\\AuthenticateSession" | "auth.session" => (
-            "laravel-rust 0.1.4 has no session-invalidating middleware (laravel-rust-http src/auth/mod.rs exports Authenticate, AuthenticateVia, RedirectIfAuthenticated, RequireVerifiedEmail)".to_owned(),
+            "The generator has no equivalent for the session invalidation performed by `AuthenticateSession`.".to_owned(),
             GapClass::NoEquivalent,
         ),
         "can" | "Illuminate\\Auth\\Middleware\\Authorize" => (
@@ -2919,7 +2933,7 @@ impl Builder {
                         Bridge::TenantContext,
                         "tenancy()->initialize()".to_owned(),
                         Some(source.clone()),
-                        "the PHP app resolves the tenant (`resolve_context(\"tenant\", \"id\", ..)`, `cognate-bridge.contexts.tenant`); the rest of the middleware and the request run on its schema (`cognate::context_connection`)".to_owned(),
+                        "The PHP app resolves the tenant by ID through `cognate-bridge.contexts.tenant`. The remaining middleware and request handler use its database schema.".to_owned(),
                     );
                 }
                 self.units.push(unit);
@@ -3212,7 +3226,7 @@ impl Builder {
                                 class: GapClass::NotYet,
                                 construct: "route registered by Laravel itself".to_owned(),
                                 location: Some(file.to_owned()),
-                                evidence: format!("`{}` is a framework route (such as the local disk's file serving); it isn't mapped yet to Laravel Rust's own (a local disk with a mount path serves signed temporary URLs, laravel-rust docs/filesystem.md)", r.uri),
+                                evidence: format!("The generator has no mapping for the framework route `{}`.", r.uri),
                                 bridge: None,
                             });
                         } else {
@@ -3220,7 +3234,7 @@ impl Builder {
                                 class: GapClass::ThirdParty,
                                 construct: format!("{package} route"),
                                 location: Some(file.to_owned()),
-                                evidence: format!("`{}` is registered by `{package}`'s code, which has no Rust counterpart", r.uri),
+                                evidence: format!("`{}` is registered by `{package}` and has no generated handler.", r.uri),
                                 bridge: None,
                             });
                         }
@@ -3474,7 +3488,7 @@ impl Builder {
             && !t.runtime_gaps.is_empty()
         {
             unit = unit.reason(
-                "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does",
+                "The analysis covers the full body. The listed gaps identify paths that require a 501 response.",
             );
         }
         // A route whose handler fails closed on some path isn't complete.
@@ -3803,7 +3817,7 @@ fn package_of(facts: &Facts, class: &str) -> Option<(String, String)> {
         return Some((
             "Filament page or resource".to_owned(),
             format!(
-                "`{class}` is a Filament page (a Livewire component): Filament has no Rust counterpart (Filament for Rust is a placeholder crate); the bridge calls plain PHP methods and can't render components"
+                "`{class}` is a Filament page (a Livewire component). The bridge cannot render components"
             ),
         ));
     }
@@ -3811,7 +3825,7 @@ fn package_of(facts: &Facts, class: &str) -> Option<(String, String)> {
         return Some((
             "Livewire component".to_owned(),
             format!(
-                "`{class}` is a Livewire component: Livewire has no Rust counterpart; the bridge can't render components"
+                "`{class}` is a Livewire component. The bridge cannot render Livewire components"
             ),
         ));
     }

@@ -267,7 +267,7 @@ impl Conv {
             Ex::Bool(b) => b.to_string(),
             Ex::None => "nil".to_owned(),
             Ex::Name(n) if n == "loop" || n == "self" || n == "super" => {
-                return Err(format!("MiniJinja's `{n}`"));
+                return Err(format!("unsupported template variable `{n}`"));
             }
             Ex::Name(n) => {
                 if self.local(n) {
@@ -772,4 +772,15 @@ pub(super) fn convert_all(views: &[(String, String)]) -> AllViews {
         .map(|(file, (_, c))| (format!("resources/{file}"), c.text))
         .collect();
     (files, converted, failed)
+}
+
+#[test]
+fn an_error_view_names_the_unsupported_template_variable() {
+    let views = [(
+        "resources/errors/404.html".to_owned(),
+        "{{ (loop.index)|php }}".to_owned(),
+    )];
+    let (files, converted, failed) = convert_all(&views);
+    assert!(files.is_empty() && converted.is_empty());
+    assert_eq!(failed["errors::404"], "unsupported template variable `loop`");
 }

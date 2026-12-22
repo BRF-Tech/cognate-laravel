@@ -181,13 +181,13 @@ impl PhpUri {
                     .iter()
                     .all(|s| matches!(s.as_slice(), [Part::Param { optional: true, .. }]))
                 {
-                    return Err("an optional parameter before a required segment; laravel-rust-http 0.1.4 routing/pattern.rs: \"only trailing parameters may be optional\"".to_owned());
+                    return Err("The generator supports optional parameters only at the end of the route. An optional parameter precedes a required segment.".to_owned());
                 }
                 let req = self.requirement(i, 0, wheres);
                 if can_span_segments(&req) {
                     if i != last {
                         return Err(format!(
-                            "optional parameter `{name}` whose constraint `{req}` spans segments, before other segments; laravel-rust-http 0.1.4 allows a wildcard only as the last segment"
+                            "Optional parameter `{name}` spans segments under constraint `{req}`. The generator can map a wildcard only in the final segment."
                         ));
                     }
                     // `horizon/{view?}` with `(.*)`: `/horizon` and `/horizon/{*view}`.
@@ -229,7 +229,7 @@ impl PhpUri {
                 .iter()
                 .any(|p| matches!(p, Part::Param { optional: true, .. }))
             {
-                return Err("an optional parameter that shares its segment with text or another parameter; laravel-rust-http 0.1.4 routing/pattern.rs: \"optional parameters must occupy a whole trailing segment\"".to_owned());
+                return Err("An optional parameter must occupy a whole trailing segment. This parameter shares its segment with text or another parameter.".to_owned());
             }
             // The segment's regex, as Symfony compiles it.
             let first = seg
@@ -280,7 +280,7 @@ impl PhpUri {
                 let single = matches!(seg.as_slice(), [Part::Param { .. }]);
                 if i != last || !single {
                     return Err(format!(
-                        "parameter `{first}` matches across segments (its constraint allows `/`) but isn't the whole last segment; laravel-rust-http 0.1.4 allows a wildcard only as the last segment"
+                        "Parameter `{first}` can match `/`. A parameter that spans segments must occupy the whole last segment."
                     ));
                 }
                 uri.push_str(&format!("{{*{first}}}"));

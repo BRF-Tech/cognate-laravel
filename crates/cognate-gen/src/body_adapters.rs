@@ -725,7 +725,7 @@ fn session_guard(facts: &crate::facts::Facts, guard: &str) -> Result<(), String>
         });
     if provider.is_some() && provider == own_provider {
         return Err(format!(
-            "`{guard}` logs in the first provider's model, the Rust app's own session guard (`with_auth`); reading its user (`auth()`) isn't translated yet"
+            "`{guard}` uses the first provider's model. The generator cannot translate this guard operation here."
         ));
     }
     let driver = entry.and_then(|g| item(g, "driver"));

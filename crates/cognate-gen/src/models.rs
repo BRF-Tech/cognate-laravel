@@ -1196,7 +1196,7 @@ fn analyze_with(
                 .any(|t| soft_deletes(t.trim_start_matches('\\')))
             {
                 p.model.notes.push(
-                    "PHP soft-deletes this model (`SoftDeletes`). Laravel Rust 0.1.4 has the `deleted_at` column but no query-level soft delete: filter `deleted_at` in every query."
+                    "PHP applies `SoftDeletes` to this model. Ordinary reads should exclude rows with a non-null `deleted_at` unless the PHP query includes deleted rows."
                         .to_owned(),
                 );
             }
@@ -1666,7 +1666,7 @@ fn analyze_with(
                 construct: "morph-to relation with no known parents".to_owned(),
                 location: pending[*child].file.clone(),
                 evidence: format!(
-                    "`{}::{morph}`: no generated model declares a morphMany/morphOne to it, so the parent list (Laravel Rust's #[morph] enum) can't be built",
+                    "No generated model declares a morphMany or morphOne relation to `{}::{morph}`, so the generator cannot determine its parent models.",
                     pending[*child].name
                 ),
                 bridge: None,
@@ -3233,7 +3233,7 @@ fn field_type(
     {
         if !confirmed {
             return Err(not_exact(
-                " (an enum, which becomes a Rust enum only where model:show confirms the cast)",
+                " (an enum that can be generated only when `model:show` confirms its cast)",
             ));
         }
         if class.backing.as_deref() == Some("string") && base == FieldType::Text {
@@ -3260,7 +3260,7 @@ fn field_type(
             }
         }
         return Err(not_exact(&format!(
-            " (a {}-backed enum: a Laravel Rust enum is a string-backed one on a text column)",
+            " ({} backing, conversion requires a string-backed enum on a text column and a value for every case)",
             class.backing.as_deref().unwrap_or("pure")
         )));
     }

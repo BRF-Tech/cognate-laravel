@@ -626,7 +626,7 @@ impl T<'_, '_> {
                     self,
                     "that sets the relation's foreign key",
                     format!(
-                        "`{f}`: PHP sets the parent's key over it, laravel-rust keeps the given value"
+                        "PHP overwrites `{f}` with the parent's key. The generator cannot preserve that override."
                     ),
                 );
                 return None;
@@ -662,7 +662,7 @@ impl T<'_, '_> {
             gap(
                 self,
                 "that sets nothing beyond its find",
-                "laravel-rust's create needs at least one value".to_owned(),
+                "The generator requires at least one value for the model's `create()` call.".to_owned(),
             );
             return None;
         }

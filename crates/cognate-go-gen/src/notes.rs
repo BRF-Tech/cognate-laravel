@@ -88,7 +88,7 @@ impl Recorder {
                 construct: SERVICES_GAP.to_owned(),
                 location: location.clone(),
                 evidence: format!(
-                    "{construct}: Cognate's IR holds it as Rust text (docs/go.md, E1); the Laravel Go target renders it once Cognate's R2 gives it a structured form"
+                    "The Go target needs a structured representation of `{construct}` to translate it."
                 ),
                 bridge: None,
             },
@@ -167,7 +167,7 @@ fn services_review(unit: &str, location: Option<String>) -> Review {
         kind: "target_gap".to_owned(),
         question: "This unit uses the application services (or an island of PHP values the services rules translate). The Laravel Go target can't render it yet: it answers 501 from there (fails closed).".to_owned(),
         found: location.into_iter().collect(),
-        why: "Cognate's IR carries the services layer as Rust source text (ServiceModule.code, E::Service, E::Island); a Go target needs it structured. Cognate's R2 restructures it.".to_owned(),
+        why: "The Go target cannot translate this use of application services from the available representation.".to_owned(),
         proposed: serde_json::Value::Null,
         options: vec![
             "wait for Cognate R2, then regenerate".to_owned(),
@@ -270,9 +270,23 @@ pub fn apply(generated: &mut Generated, mut notes: Notes) {
             }
         }
         if let Some(reasons) = notes.reasons.get(&u.id) {
+            // A whole stub does not run even the prefix the analysis could translate.
+            let blocked = matches!(u.kind, Kind::Handler | Kind::Function)
+                && notes.whole.contains_key(&u.id);
+            // The analysis records the cut as the first reason for both kinds of body.
+            if blocked
+                && let Some(cut) = u.details.get("cut").and_then(|v| v.as_str())
+                && let Some(prefix) = u.reasons.first_mut()
+            {
+                *prefix = format!("The analysis stopped at {cut}. No part of this body runs.");
+            }
             for r in reasons {
                 if !u.reasons.contains(r) {
-                    u.reasons.push(r.clone());
+                    if blocked {
+                        u.reasons.insert(0, r.clone());
+                    } else {
+                        u.reasons.push(r.clone());
+                    }
                 }
             }
         }

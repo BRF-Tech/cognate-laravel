@@ -145,6 +145,10 @@ const RUNTIME: &[(&str, &str)] = &[
         "php/session.go",
         include_str!("../../templates/laravel-go/php/session.go"),
     ),
+    // Keep these cases aligned with cognate-gen's INT_PARAMS and FRACTION_INT_PARAMS
+    // in tests/php_rt.rs, FRAMEWORK_CATCHABLE in src/exceptions.rs, and the Rust
+    // php_input_tests.rs cases php_reads_each_shape_from_this_source and
+    // a_shape_php_reads_by_version_is_not_here. Go can read additional input shapes.
     (
         "php/php_test.go",
         include_str!("../../templates/laravel-go/php/php_test.go"),
@@ -161,6 +165,7 @@ const RUNTIME: &[(&str, &str)] = &[
         "php/request.go",
         include_str!("../../templates/laravel-go/php/request.go"),
     ),
+    // RaisedAsPHP supports the catch guard in cognate-gen/src/body_try.rs.
     (
         "php/errors.go",
         include_str!("../../templates/laravel-go/php/errors.go"),
@@ -173,6 +178,7 @@ const RUNTIME: &[(&str, &str)] = &[
         "php/views.go",
         include_str!("../../templates/laravel-go/php/views.go"),
     ),
+    // Keep InputSource's refusal reasons aligned with the Rust input tests.
     (
         "php/input.go",
         include_str!("../../templates/laravel-go/php/input.go"),
@@ -209,6 +215,7 @@ const RUNTIME: &[(&str, &str)] = &[
         "php/callbacks.go",
         include_str!("../../templates/laravel-go/php/callbacks.go"),
     ),
+    // Array and conversion operations mirror the Rust runtime's src/php.rs.
     (
         "php/values.go",
         include_str!("../../templates/laravel-go/php/values.go"),
@@ -511,6 +518,16 @@ impl Target for LaravelGo {
         let mut fn_code = Vec::new();
         for f in &app.app_fns {
             let unit = format!("function:{}", f.key);
+            let omit = |unit: String| {
+                if f.body.is_ok()
+                    && (f.cut.is_some()
+                        || !f.runtime_gaps.is_empty()
+                        || !f.tx_runtime_gaps.is_empty())
+                {
+                    n.reason(&unit, RuntimeBlock::OmittedFunction.reason());
+                }
+                n.whole(unit, None);
+            };
             match fn_failed.get(&f.rust) {
                 Some(e) => {
                     for g in e.all() {
@@ -519,7 +536,7 @@ impl Target for LaravelGo {
                     if e.services {
                         n.services(&unit, &e.construct, Some(f.source.clone()));
                     }
-                    n.whole(unit, None);
+                    omit(unit);
                 }
                 None => match handlers::app_function(&cx, f) {
                     Ok(r) => {
@@ -534,7 +551,7 @@ impl Target for LaravelGo {
                         n.file(unit, "handlers/app_code.go");
                         fn_code.push(r);
                     }
-                    Err(_) => n.whole(unit, None),
+                    Err(_) => omit(unit),
                 },
             }
         }
@@ -578,6 +595,11 @@ impl Target for LaravelGo {
                 }
                 if let Some(first) = gaps.first() {
                     n.whole(&unit, Some(crate::notes::category(first)));
+                    if let Body::Translated(t) = &h.body
+                        && (t.cut.is_some() || !t.runtime_gaps.is_empty())
+                    {
+                        n.reason(&unit, RuntimeBlock::HandlerStub.reason());
+                    }
                 }
                 for u in r.failed.iter().filter(|u| u.services) {
                     n.services(&unit, &u.construct, h.source.clone());
@@ -840,6 +862,8 @@ impl Target for LaravelGo {
             );
         }
         if tenancy(app) && app.driver == Driver::Postgres {
+            // See tenant and in_tenant in the Rust target's src/bridge.rs and
+            // cognate::context_connection for the corresponding schema selection.
             add(
                 "bridgeapp/tenancy.go",
                 include_str!("../../templates/laravel-go/bridgeapp/tenancy.go").to_owned(),
@@ -1163,8 +1187,9 @@ fn csrf_excluded(app: &App, r: &Route) -> bool {
 /// `bridgeapp/bridge.go`: the app's client of the Go target's go/bridge (cognate.bridge/1), its
 /// forwarded routes and the replay it carries to PHP on them.
 fn bridge_go(app: &App) -> String {
+    // The Rust bridge client reads the same settings at boot.
     let mut s = format!(
-        "{HEADER}\n// Package bridgeapp holds the app's client of the PHP app's bridge (the Go target's go/bridge,\n// cognate.bridge/1), built at boot from COGNATE_BRIDGE_* and APP_KEY like Cognate's Rust client.\n//\n// Forwarded prefixes (http_forward), whose requests PHP answers whole:\n"
+        "{HEADER}\n// Package bridgeapp holds the app's client of the PHP app's bridge (the Go target's go/bridge,\n// cognate.bridge/1), built at boot from COGNATE_BRIDGE_* and APP_KEY.\n//\n// Forwarded prefixes (http_forward), whose requests PHP answers whole:\n"
     );
     for f in &app.bridge.forward {
         let _ = writeln!(
@@ -1227,6 +1252,21 @@ fn lang_lines(lang: &cognate_gen::ir::Lang) -> String {
     }
     s.push_str("}\n");
     s
+}
+
+/// The analysis lists runtime checks or a guard prefix, but this target cannot reach them.
+enum RuntimeBlock {
+    HandlerStub,
+    OmittedFunction,
+}
+
+impl RuntimeBlock {
+    fn reason(self) -> &'static str {
+        match self {
+            Self::HandlerStub => "The handler returns 501 before running any checks in the body.",
+            Self::OmittedFunction => "This function is omitted. Calls to it cannot be translated.",
+        }
+    }
 }
 
 fn not_yet(construct: &str, evidence: &str) -> Gap {
@@ -1359,7 +1399,7 @@ pub(crate) fn checked_route(app: &App, r: &Route) -> Option<Result<Checked, Stri
     };
     let [c] = d.candidates.as_slice() else {
         return Some(Err(format!(
-            "{} PHP routes share its Laravel Rust pattern, and the Laravel Go target answers a dispatcher of one route only",
+            "the dispatcher needs exactly one candidate route but has {}",
             d.candidates.len()
         )));
     };

@@ -507,7 +507,7 @@ impl T<'_, '_> {
                 line,
                 GapClass::NotYet,
                 "DB::transaction() with retries",
-                "`$attempts` above 1: laravel-rust's `transaction_with_attempts` calls a fresh clone of its callback (laravel-rust-database 0.1.5 `src/db.rs:1014`), and the translated block borrows the caller's variables".to_owned(),
+                "An `$attempts` value above 1 requires retrying the transaction callback with the caller's variables. The generator does not support these retries.".to_owned(),
             );
             return None;
         }
@@ -947,7 +947,7 @@ impl T<'_, '_> {
                 construct: "job pushed to a queue inside a transaction".to_owned(),
                 location: Some(site.clone()),
                 evidence: format!(
-                    "`{base}` isn't `afterCommit` for every connection: PHP pushes it to a non-`sync` queue at once even inside `DB::transaction()` (Laravel 13 `Queue::enqueueUsing`), while laravel-rust holds every dispatch until the transaction commits (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, which runs outside the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`). The generated code answers 501 on that path only; outside a transaction, on `sync` and after commit it dispatches like PHP"
+                    "PHP can push `{base}` to a non-`sync` queue before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). Deferring the push until commit would lose it on rollback. Only this timing requires a 501 response. Where job dispatch is supported, dispatch outside a transaction, on the `sync` driver or after commit follows PHP's timing."
                 ),
                 bridge: None,
             };

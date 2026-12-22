@@ -6269,8 +6269,6 @@ mod cognate_tests {
         assert_eq!(join_uri("", "/"), "/");
     }
 
-    /// src/route_check.rs's own test carries a copy of the shared connector vectors' signing parts
-    /// (an app can't read Cognate's fixtures): it must equal php/tests/fixtures/connector-vectors.json.
     #[test]
     fn the_replay_shims_header_lists_are_the_shared_vectors() {
         let template = include_str!("../../templates/laravel-rust/replay.rs");
@@ -6304,6 +6302,8 @@ mod cognate_tests {
         }
     }
 
+    /// Generated applications cannot read Cognate's fixtures. Check the embedded copy against
+    /// the shared app key, the route headers and every route mismatch for this audience.
     #[test]
     fn the_route_checks_copy_of_the_shared_vectors_is_current() {
         let template = include_str!("../../templates/laravel-rust/route_check.rs");
@@ -6320,11 +6320,18 @@ mod cognate_tests {
         let shared: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         let signing = &shared["signing"];
+        let mismatches: Vec<_> = signing["directive"]["route_mismatch"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["audience"] == "laravel-rust")
+            .collect();
+        assert!(!mismatches.is_empty());
         assert_eq!(
             copy,
             serde_json::json!({
                 "app_key": signing["app_key"],
-                "route_mismatch": signing["directive"]["route_mismatch"],
+                "route_mismatch": mismatches,
                 "route_header": signing["route_header"],
             }),
             "python3 tools/vectors/generate.py --write"

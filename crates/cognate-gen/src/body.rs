@@ -3532,7 +3532,7 @@ fn category(gaps: &[Gap]) -> String {
     match by.first() {
         Some(g) => match g.class {
             GapClass::ThirdParty => format!("third-party package: {}", g.construct),
-            GapClass::NoEquivalent => format!("no Laravel Rust 0.1.4 counterpart: {}", g.construct),
+            GapClass::NoEquivalent => format!("no counterpart in the target: {}", g.construct),
             GapClass::Dynamic => format!("dynamic PHP: {}", g.construct),
             GapClass::NotYet => format!("not translated yet: {}", g.construct),
         },
@@ -4102,7 +4102,7 @@ impl T<'_, '_> {
                     line,
                     GapClass::NotYet,
                     "the request after `$next`",
-                    "Laravel Rust's `Next::run` takes the request; reading it after `$next` isn't translated yet".to_owned(),
+                    "The generator cannot translate reads of the request after `$next` returns.".to_owned(),
                 );
                 Some(None)
             }
@@ -5953,7 +5953,7 @@ impl T<'_, '_> {
                                 Some((read(o, t.clone()), t))
                             }
                             None => {
-                                self.gap(line, GapClass::NotYet, "read of a model relation or accessor", format!("`{m}->{name}`: relations must be eager-loaded in Laravel Rust (lazy loading panics); handler code doesn't plan the loads yet (views do)"));
+                                self.gap(line, GapClass::NotYet, "read of a model relation or accessor", format!("The generator cannot plan the eager load needed to read `{m}->{name}` in this handler."));
                                 None
                             }
                         }
@@ -6756,7 +6756,7 @@ impl T<'_, '_> {
             let hit = match x {
                 Expr::Call(name, _) if matches!(name.as_str(), "tenancy" | "tenant") => Some((
                     GapClass::ThirdParty,
-                    "stancl/tenancy (`tenancy()`/`tenant()`): no Rust counterpart; the bridge can't carry it either, because the tenant is process state of the PHP request".to_owned(),
+                    "This use of stancl/tenancy (`tenancy()`/`tenant()`) depends on state in the PHP request that a separate bridge call cannot access.".to_owned(),
                 )),
                 Expr::Call(name, _) if matches!(name.as_str(), "call_user_func" | "call_user_func_array" | "compact" | "extract") => Some((
                     GapClass::Dynamic,
@@ -6785,12 +6785,12 @@ impl T<'_, '_> {
                 {
                     Some((
                         GapClass::ThirdParty,
-                        format!("`{class}`: Filament/Livewire have no Rust counterpart (Filament for Rust is a placeholder crate); the bridge can call plain PHP methods, not render their components"),
+                        format!("The generator has no mapping for this use of `{class}`. The bridge cannot render Filament or Livewire components."),
                     ))
                 }
                 Expr::StaticCall { class, .. } | Expr::New { class, .. } if class.starts_with("Stancl\\") => Some((
                     GapClass::ThirdParty,
-                    format!("`{class}`: stancl/tenancy has no Rust counterpart"),
+                    format!("`{class}` uses a stancl/tenancy operation the generator cannot translate."),
                 )),
                 // A model PHP keeps (`models::Output::kept`): why.
                 Expr::StaticCall { class, .. } | Expr::New { class, .. } => self

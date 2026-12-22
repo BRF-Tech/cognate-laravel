@@ -1223,23 +1223,22 @@ record no version, or a major the generator has no rules for, get the token only
 closed and never takes the origin step. An `originOnly` configuration can't be honoured without
 that step, so there it is unread (a `csrf` review entry, `501`).
 
-**Older php-facts** don't record the excluded middleware. A `withoutMiddleware()` in
-the route files that may name the CSRF middleware is then a `csrf` review entry too, but the check
-runs on every `web` route, as laravel-rust's own check does: that alone answers no `501`, and a
-route PHP leaves out answers `419` to a request without a token where PHP may pass (it fails
-safe). The entry names each site with `file:line` and the routes the route file lets the generator
-name (a `Route::<verb>` chain with a literal URI, or every route of a group whose chain leaves the
-middleware out, under the groups' literal prefixes), as php-facts names them; a site it can't map
-(a computed URI, `Route::resource`, a call outside a route chain) is the site only, and the entry
-says so. Generate the facts again with this release to make it exact.
+**Older php-facts** omit middleware exclusions. When `withoutMiddleware()` may remove CSRF
+protection, the generator records a `csrf` review entry and keeps the middleware. This uncertainty
+alone does not cause a `501`. The check exempts `GET`, `HEAD`, `OPTIONS` and known exceptions.
+Laravel 13 can also accept a valid request origin. An origin-only policy can reject a request
+with `403`. When a token is required, a missing or invalid token can cause a `419` on a route
+that PHP exempts. Each entry gives the source file and line. For a literal URI or a route
+group with literal prefixes, it also lists the affected routes by their php-facts names.
+For a computed URI, `Route::resource` or a call outside a route chain, the entry identifies
+only the call site. Regenerate php-facts with this release to record the actual exclusions.
 
 **A replay doesn't judge the CSRF check.** PHP's replay shim lets every request through and so
 does the generated check in a replay copy (the recorded requests come from tests, which carry no
 token), so `cargo cognate diff` never sees a `419` from it. `generate --diff` marks each route the
-`csrf` review names (`details.diff.csrf`: "CSRF not judged: the replay runs with the check off;
-answers 419 where PHP may pass (review csrf:web, `<site>`)", counted in
-`diff_coverage.csrf_not_judged`). The check itself is measured against the PHP app served outside
-a replay copy (below).
+`csrf` review names in `details.diff.csrf` and counts them in `diff_coverage.csrf_not_judged`.
+The note explains that a replay skips CSRF checks and points to the review site. The check
+itself is measured against the PHP app served outside a replay copy (below).
 
 **The app's own session cookie** (`SESSION_COOKIE`, `app_rust_session`) is laravel-rust's
 framework session, kept apart from PHP's by design; PHP never sends it. The generated

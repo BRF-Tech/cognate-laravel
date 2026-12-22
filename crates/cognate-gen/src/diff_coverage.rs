@@ -378,7 +378,7 @@ pub fn apply(report: &mut Report, results: &DiffResults, csrf_checked: &[(String
             .find(|(route, _)| u.id == format!("route:{route}"))
         {
             rc.csrf = Some(format!(
-                "CSRF not judged: the replay runs with the check off; answers 419 where PHP may pass (review csrf:web, {site})"
+                "CSRF not judged. Replay skips CSRF checks. A missing required token can cause a 419 (review csrf:web, {site})"
             ));
             summary.csrf_not_judged += 1;
         }

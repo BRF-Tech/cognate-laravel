@@ -1410,6 +1410,10 @@ fn a_cache_over_the_database_waits_for_a_recompute_decision() {
         .unwrap_or_else(|| panic!("no cache review entry: {}", report["review"]));
     assert_eq!(item["unit"], "cache:app/Models/Edition.php:36");
     assert_eq!(item["proposed"]["answer"], "recompute");
+    let why = item["why"].as_str().unwrap();
+    assert!(why.contains("Until you approve recomputation, translation stops at this call."));
+    assert!(why.contains("the generated app reruns the closure on each translated call"));
+    assert!(why.contains("invalidates the key whenever the data changes"));
     assert!(
         item["why"].as_str().is_some_and(
             |w| w.contains("the default store `file` (driver `file`) isn't `database`")
@@ -2526,6 +2530,36 @@ fn session_writes_go_through_the_bridge_with_the_keys_the_code_proves() {
     assert!(report.needs_decision.iter().any(|d| d.unit == review.unit));
 }
 
+#[test]
+fn a_first_provider_check_reports_the_guard_operation() {
+    let mut opts = options("bridge-app");
+    let copy = tempfile::tempdir().unwrap();
+    copy_tree(&opts.app_dir, copy.path());
+    opts.app_dir = copy.path().to_owned();
+    let path = opts.app_dir.join("app/Http/Controllers/OrderController.php");
+    let content = std::fs::read_to_string(&path).unwrap();
+    assert!(content.contains("Auth::guard('staff')->check()"));
+    let edited = content.replacen("Auth::guard('staff')->check()", "Auth::guard('web')->check()", 1);
+    std::fs::write(path, edited).unwrap();
+
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let unit = generated
+        .report
+        .units
+        .iter()
+        .find(|u| u.id == r"handler:App\Http\Controllers\OrderController@staff")
+        .unwrap();
+    let gap = unit
+        .gaps
+        .iter()
+        .find(|g| g.construct == "Auth::guard()->check()")
+        .unwrap();
+    assert_eq!(
+        gap.evidence,
+        "`web` uses the first provider's model. The generator cannot translate this guard operation here."
+    );
+}
+
 /// The bridge fixture's handler that forgets a session key (behind a second session guard) is
 /// translated in full through the bridge, and asks that guard about the user through it.
 #[test]
@@ -2995,9 +3029,9 @@ fn excluded_middleware_from_old_facts_is_reviewed_and_checked() {
     assert_eq!(
         csrf.checked_anyway,
         vec![
-            "routes/web.php:19: `withoutMiddleware()` may leave the CSRF middleware out of POST feeds/telescope; older php-facts don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass".to_owned(),
-            "routes/web.php:22: `withoutMiddleware()` may leave the CSRF middleware out of POST relays/north; older php-facts don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass".to_owned(),
-            "routes/web.php:27: `withoutMiddleware()` may leave the CSRF middleware out of routes the generator can't name from older php-facts (the site only); the generated app checks the token on them: they answer 419 where PHP may pass".to_owned(),
+            "routes/web.php:19: `withoutMiddleware()` may leave the CSRF middleware out of POST feeds/telescope. The generated app keeps CSRF protection. A request PHP accepts can receive 419 if a required token is missing or invalid.".to_owned(),
+            "routes/web.php:22: `withoutMiddleware()` may leave the CSRF middleware out of POST relays/north. The generated app keeps CSRF protection. A request PHP accepts can receive 419 if a required token is missing or invalid.".to_owned(),
+            "routes/web.php:27: `withoutMiddleware()` may leave the CSRF middleware out of routes the generator can't name from older php-facts (the site only). The generated app keeps CSRF protection. A request PHP accepts can receive 419 if a required token is missing or invalid.".to_owned(),
         ],
         "{csrf:?}"
     );
@@ -3021,11 +3055,15 @@ fn excluded_middleware_from_old_facts_is_reviewed_and_checked() {
         .iter()
         .find(|r| r.kind == "csrf")
         .expect("a csrf review entry");
-    assert!(
-        review.why.contains("checks the token on every `web` route"),
-        "{review:?}"
-    );
-    assert!(review.why.contains("Nothing answers 501"), "{review:?}");
+    for rule in [
+        "GET, HEAD, OPTIONS and known exceptions are exempt",
+        "In Laravel 13 a valid request origin also suffices",
+        "An origin-only check can return 403",
+        "When a token is required, a missing or mismatched token can cause a 419",
+        "This uncertainty alone does not cause a 501",
+    ] {
+        assert!(review.why.contains(rule), "{rule}: {review:?}");
+    }
     assert!(
         review
             .found
@@ -3071,7 +3109,10 @@ fn excluded_middleware_from_old_facts_is_reviewed_and_checked() {
     let feed = unit("route:POST feeds/telescope");
     assert_eq!(feed["class"], "verified", "{feed}");
     let note = feed["csrf"].as_str().expect("csrf on the checked route");
-    assert!(note.starts_with("CSRF not judged: the replay runs with the check off; answers 419 where PHP may pass (review csrf:web, routes/web.php:19)"), "{note}");
+    assert!(
+        note.starts_with("CSRF not judged. Replay skips CSRF checks. A missing required token can cause a 419 (review csrf:web, routes/web.php:19)"),
+        "{note}"
+    );
     assert!(unit("route:POST hooks/{source}").get("csrf").is_none());
     assert_eq!(
         generated

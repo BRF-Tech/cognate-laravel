@@ -430,7 +430,7 @@ fn analyze_with_models(
             unit.gaps = cut.gaps.clone();
         } else if !f.runtime_gaps.is_empty() || !f.tx_runtime_gaps.is_empty() {
             unit = unit.reason(
-                "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does",
+                "The analysis covers the full body. The listed gaps identify paths that require a 501 response.",
             );
             unit.gaps = f.runtime_gaps.clone();
             for g in &f.tx_runtime_gaps {
@@ -562,7 +562,7 @@ fn analyze_with_models(
         if t.name == "migrations" {
             migration.skipped.push((
                 t.name.clone(),
-                "Laravel's migration log; Laravel Rust keeps its own".to_owned(),
+                "Laravel's migration history is excluded from the generated base schema".to_owned(),
             ));
             continue;
         }
@@ -888,7 +888,7 @@ fn csrf_config(facts: &facts::Facts, routes: &ir::Routes) -> ir::CsrfConfig {
                 })
         }) {
             config.unread.push(format!(
-                "route {} {}: one Laravel Rust route stands for PHP routes with and without the CSRF middleware",
+                "The generated route {} {} combines PHP routes with and without CSRF middleware",
                 w.methods.join("|"),
                 w.php_uri
             ));
@@ -923,12 +923,12 @@ fn bridge_package_config(units: &mut [Unit], bridge: &ir::BridgeWiring) {
                     construct: g.construct.clone(),
                     location: g.location.clone(),
                     how: format!(
-                        "read by `{package}` in the PHP app, whose routes the Rust app forwards under `{}`",
+                        "`{package}` reads these settings in PHP. The generated app forwards its routes under `{}`",
                         f.prefix
                     ),
                 });
             } else if package == "nwidart/laravel-modules" {
-                u.reasons.push("module discovery for the PHP app; the generator reads `Modules/` itself, so the Rust app needs none of it".to_owned());
+                u.reasons.push("The PHP app uses this package for module discovery. The generator reads `Modules/` directly.".to_owned());
             } else {
                 kept.push(g);
             }

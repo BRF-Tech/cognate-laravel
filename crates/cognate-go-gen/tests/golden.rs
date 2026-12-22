@@ -330,9 +330,6 @@ fn the_report_names_the_laravel_go_target() {
     }
 }
 
-/// The generated route check's test (php/php_test.go) carries a copy of the shared connector
-/// vectors' signing parts (an app can't read Cognate's fixtures): it must equal
-/// php/tests/fixtures/connector-vectors.json.
 #[test]
 fn the_replay_shims_header_lists_are_the_shared_vectors() {
     let template = include_str!("../templates/laravel-go/php/replay.go");
@@ -363,6 +360,8 @@ fn the_replay_shims_header_lists_are_the_shared_vectors() {
     }
 }
 
+/// Generated applications cannot read Cognate's fixtures. Check the embedded copy against
+/// the shared app key, the route headers and every route mismatch for this audience.
 #[test]
 fn the_route_checks_copy_of_the_shared_vectors_is_current() {
     let template = include_str!("../templates/laravel-go/php/php_test.go");
@@ -376,11 +375,18 @@ fn the_route_checks_copy_of_the_shared_vectors_is_current() {
     let shared: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let signing = &shared["signing"];
+    let mismatches: Vec<_> = signing["directive"]["route_mismatch"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["audience"] == "laravel-go")
+        .collect();
+    assert!(!mismatches.is_empty());
     assert_eq!(
         copy,
         serde_json::json!({
             "app_key": signing["app_key"],
-            "route_mismatch": signing["directive"]["route_mismatch"],
+            "route_mismatch": mismatches,
             "route_header": signing["route_header"],
         }),
         "python3 tools/vectors/generate.py --write"
@@ -6103,6 +6109,111 @@ fn go_whole(app: &Path, report: &serde_json::Value) -> report_counts::Whole {
         }
     }
     whole
+}
+
+#[test]
+fn go_report_distinguishes_runtime_checks_from_whole_stubs() {
+    use cognate_gen::report::{Kind, Status};
+
+    let stub = "The handler returns 501 before running any checks in the body.";
+    let omitted = "This function is omitted. Calls to it cannot be translated.";
+    for fixture in ["coll-app", "errors-app", "tenant-app", "tx-app"] {
+        let options = options(fixture);
+        let (facts, db) = cognate_gen::load(&options).unwrap();
+        let analysis = cognate_gen::analyze(&options, facts, db).unwrap();
+        let before: BTreeMap<_, _> = analysis
+            .report
+            .units
+            .iter()
+            .map(|u| (u.id.clone(), u.reasons.clone()))
+            .collect();
+        let target = cognate_go_gen::LaravelGo::new(Some("../../../../../go".to_owned()));
+        let generated = cognate_go_gen::render(analysis, &target);
+        let units = &generated.report.units;
+        let out: BTreeMap<_, _> = generated
+            .files
+            .into_iter()
+            .map(|f| (f.path, f.contents))
+            .collect();
+        let check = |controller: &str, method: &str, guard: Option<&str>| {
+            let php = format!(r"App\Http\Controllers\{controller}@{method}");
+            let id = format!("handler:{php}");
+            let source = handler_fn(&out, controller, method).unwrap();
+            let body = source.split_once(" {\n").unwrap().1;
+            let handler = units.iter().find(|u| u.id == id).unwrap();
+            let mut reasons = before[&id].clone();
+            assert_eq!(reasons.len(), 1, "{php}");
+            if let Some(guard) = guard {
+                assert!(body.contains(guard), "{php}");
+                assert!(!body.contains("return php.NotTranslated()"), "{php}");
+            } else {
+                assert_eq!(body, "\treturn php.NotTranslated()\n}", "{php}");
+                reasons.insert(0, stub.into());
+            }
+            assert_eq!(handler.status, Status::Partial, "{php}");
+            assert_eq!(handler.reasons, reasons, "{php}");
+            let methods = u8::from(guard.is_some());
+            assert_eq!(handler.details["methods_translated"], methods, "{php}");
+            let route = units
+                .iter()
+                .find(|u| {
+                    u.kind == Kind::Route
+                        && u.details.get("php").and_then(|v| v.as_str()) == Some(php.as_str())
+                })
+                .unwrap();
+            assert_eq!(route.status, Status::Partial, "{php}");
+            assert_eq!(route.details["body"], "stub", "{php}");
+            let summary = format!("See `{id}` for the scope of the 501 response.");
+            assert_eq!(route.reasons, [summary], "{php}");
+        };
+        if fixture == "coll-app" {
+            check("ShelfController", "store", None);
+        }
+        if fixture == "errors-app" {
+            check(
+                "ChronletController",
+                "saveJstampText",
+                Some("php.OptDateFromText("),
+            );
+            check("ChronletController", "updateJstampText", None);
+            check("HeirletController", "createAt", None);
+            // A guard prefix the target can't render: the handler doesn't reach it.
+            let id = r"handler:App\Http\Controllers\HeirletController@freshNote";
+            let source = handler_fn(&out, "HeirletController", "freshNote").unwrap();
+            assert!(source.ends_with("{\n\treturn php.NotTranslated()\n}"));
+            assert!(before[id][0].starts_with("guard prefix:"));
+            let handler = units.iter().find(|u| u.id == id).unwrap();
+            let cut = handler.details["cut"].as_str().unwrap();
+            let boundary = format!("The analysis stopped at {cut}. No part of this body runs.");
+            assert_eq!(handler.reasons, [stub, boundary.as_str()]);
+            let time = "TimeletController";
+            check(time, "since", Some(r#"php.UncastTimeText("2026-01-02")"#));
+            check(time, "sinceGiven", Some("php.UncastTimeText(at)"));
+            check(
+                time,
+                "storeLiteral",
+                Some(r#"php.UncastTimeText("2026-01-02 03:04:05")"#),
+            );
+            check(time, "storeText", Some("php.OptUncastTimeText("));
+        }
+        if fixture == "tenant-app" {
+            check("ShoalController", "store", Some("php.OptUncastTimeText("));
+        }
+        if fixture == "tx-app" {
+            check("OrderController", "store", None);
+            let id = r"function:App\Services\Checkout::place";
+            let function = units.iter().find(|u| u.id == id).unwrap();
+            let functions = &out["handlers/app_code.go"];
+            assert!(functions.contains("func AppCheckoutReopen("));
+            assert!(!functions.contains("func AppCheckoutPlace("));
+            assert_eq!(function.status, Status::Partial);
+            assert_eq!(function.details["methods_translated"], 0);
+            let mut reasons = before[id].clone();
+            assert_eq!(reasons.len(), 1);
+            reasons.insert(0, omitted.into());
+            assert_eq!(function.reasons, reasons);
+        }
+    }
 }
 
 /// Every Go golden report counts what its Go code runs (`crates/cognate-gen/tests/common/
