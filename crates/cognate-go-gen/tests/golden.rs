@@ -24,6 +24,8 @@ mod policy_reach;
 mod report_counts;
 #[path = "../../cognate-gen/tests/common/stub_reach.rs"]
 mod stub_reach;
+#[path = "../../cognate-gen/tests/common/unparsed_files.rs"]
+mod unparsed_files;
 
 /// Cognate's fixtures the Laravel Go target is checked on: the first six since the start, then
 /// the ones with application services, tenants and try/catch, then the differential-test apps of
@@ -7264,4 +7266,40 @@ fn a_model_is_translated_only_with_every_listener_of_its_events() {
         wrong.extend(model_events::wrong(&row, &report));
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// An app file the parser can't read in full is never translated from what is left of it: its
+/// routes answer 501 and the report names the file and the line, and where the file reaches the
+/// rest of the app, so does everything else.
+#[test]
+fn nothing_is_translated_from_a_file_that_does_not_parse() {
+    for case in unparsed_files::CASES {
+        let mut opts = options("translate-app");
+        let dir = tempfile::tempdir().unwrap();
+        opts.app_dir = case.write(&opts.app_dir, dir.path());
+        // On the generators' own stack, as the command runs: one case nests past the parser's limit.
+        let generated = cognate_gen::own_stack::run(|| {
+            let (facts, db) = cognate_gen::load(&opts).expect("load");
+            let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+            cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+        })
+        .unwrap();
+        case.check(
+            &generated,
+            "handlers/post_controller.go",
+            "return php.NotTranslated()",
+            "php.JSONResponse(",
+        );
+    }
+}
+
+/// A broken file that isn't the running app's code (a test, a package) changes nothing.
+#[test]
+fn a_broken_file_outside_the_running_app_changes_nothing() {
+    let mut opts = options("translate-app");
+    let expected = outputs_of(&opts, false);
+    let dir = tempfile::tempdir().unwrap();
+    opts.app_dir = unparsed_files::copy(&opts.app_dir, dir.path(), unparsed_files::write_unrelated);
+    let difference = unparsed_files::first_difference(&expected, &outputs_of(&opts, false));
+    assert!(difference.is_none(), "{difference:?}");
 }

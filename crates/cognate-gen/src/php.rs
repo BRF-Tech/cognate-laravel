@@ -376,6 +376,8 @@ pub struct File {
     /// Statements outside classes and functions, in order (route files, config files).
     pub statements: Vec<Stmt>,
     pub parse_errors: usize,
+    /// The first of them in the source: its line and what the parser says.
+    pub first_error: Option<(u32, String)>,
     /// `declare(strict_types=1)`.
     pub strict_types: bool,
 }
@@ -935,7 +937,7 @@ fn continues(s: &Stmt) -> bool {
 }
 
 /// Parses PHP source. Never fails: what the parser couldn't read is counted in `parse_errors`
-/// and left out.
+/// and left out (`Facts::parse` keeps such a file from being translated, `crate::unparsed`).
 pub fn parse(source: &[u8]) -> File {
     let arena = LocalArena::new();
     let program = parse_file_content(&arena, FileId::zero(), source);
@@ -947,6 +949,15 @@ pub fn parse(source: &[u8]) -> File {
     }
     let mut file = File {
         parse_errors: program.errors.len(),
+        first_error: program
+            .errors
+            .iter()
+            .map(|e| {
+                let message = e.to_string();
+                let words: Vec<&str> = message.split_whitespace().collect();
+                (c.line(e.span()), words.join(" "))
+            })
+            .min_by_key(|(line, _)| *line),
         strict_types: strict_types(source),
         ..File::default()
     };

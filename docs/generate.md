@@ -101,7 +101,16 @@ The generator has three layers, so that a new Laravel Rust release changes only 
 
 1. **Facts** (`facts.rs`, `php.rs`, `schema.rs`): php-facts, the audit, the schema, and the
    PHP sources parsed with [mago-syntax](https://crates.io/crates/mago-syntax), the same parser
-   the auditor uses.
+   the auditor uses. A file the parser can't read in full (a syntax error, syntax newer than the
+   parser, nesting past its limit of 512 levels) isn't translated from what is left of it
+   (`unparsed.rs`). If the file is a controller that no other file names, its routes answer 501.
+   Any other file under `app/`, `Modules/`, `bootstrap/`, `config/`, `lang/`, `routes/` or the
+   app's PSR-4 directories, or among the framework's default config files, can change what the
+   rest of the app does, so every route the generated app answers itself is a 501 and nothing
+   counts as complete. The report names the file, the line and the parser's first error. A
+   file in the test directory of the app or a module, in `vendor` or in `node_modules` counts
+   only if running code names what it declares; otherwise nothing is read from it. Blade
+   templates are checked one expression at a time.
 2. **Decisions** (`models.rs`, `config.rs`, `routes.rs`, `inputs.rs`, `body.rs`) into an
    intermediate representation (`ir.rs`, the body IR in `body.rs`, the services tree in `php_ir.rs` and the `withExceptions`
    callbacks' tree in `error_ir.rs`). It says what the app

@@ -55,6 +55,7 @@ pub mod routes;
 pub mod schema;
 pub mod services;
 pub mod target;
+pub mod unparsed;
 pub mod uri;
 pub mod view_files;
 pub mod view_ns;
@@ -630,6 +631,14 @@ fn analyze_with_models(
 
     // (c) gaps: every dynamic construct in a unit's PHP, wherever its translation stopped.
     dynamic::annotate(&facts, &mut units);
+
+    // Files the PHP parser can't read in full: nothing read from them counts as complete.
+    if let Some(at) = facts.unexpected_unparsed() {
+        return Err(Error::new(format!(
+            "{at}: the PHP parser can't read this file in full, and the generator read it"
+        )));
+    }
+    unparsed::note(&facts, &mut units, &mut warnings);
 
     let package = options
         .package

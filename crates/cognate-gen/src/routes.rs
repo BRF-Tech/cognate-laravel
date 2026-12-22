@@ -359,7 +359,13 @@ pub(crate) fn analyze_with_tables(
             app.record_attributes(body);
         }
     }
-    let served = crate::disks::analyze(facts);
+    // A file that doesn't parse may change any answer (`unparsed.rs`): every route is a 501.
+    let refused = facts.unparsed().refuses_app().is_some();
+    let served = if refused {
+        crate::disks::Served::default()
+    } else {
+        crate::disks::analyze(facts)
+    };
     let mut pending: Vec<Pending> = Vec::new();
     let mut blockers: Vec<Blocker> = Vec::new();
     let mut health: Option<ir::Health> = None;
@@ -426,7 +432,8 @@ pub(crate) fn analyze_with_tables(
         }
 
         // Laravel's health route: the page PHP renders, from the app's own template.
-        if r.action == "Closure"
+        if !refused
+            && r.action == "Closure"
             && r.middleware.is_empty()
             && r.methods.iter().any(|m| m == "GET")
             && r.path
@@ -579,7 +586,9 @@ pub(crate) fn analyze_with_tables(
             (a, Some(p)) if a == "Closure" => format!("Closure ({p})"),
             (a, _) => a.clone(),
         };
-        let target = if r.action == "Illuminate\\Routing\\RedirectController" {
+        let target = if refused {
+            None
+        } else if r.action == "Illuminate\\Routing\\RedirectController" {
             match find_redirect(&redirects, &r.uri) {
                 Some(source) => {
                     // PHP's `RedirectController`, written out: laravel-rust's `route.redirect`
@@ -965,6 +974,18 @@ pub(crate) fn analyze_with_tables(
 }
 
 const SUBSTITUTE_BINDINGS: &str = "Illuminate\\Routing\\Middleware\\SubstituteBindings";
+
+/// The gap of a route whose action is in a file that doesn't parse, or any route when such a file
+/// reaches the whole app.
+fn unparsed_gap(facts: &Facts, class: &str, path: Option<&str>) -> Option<Gap> {
+    let file = if class == "Closure" {
+        path.and_then(|p| p.rsplit_once(':'))
+            .map(|(f, _)| f.to_owned())
+    } else {
+        facts.class_file(class)
+    };
+    facts.unparsed().gap(file.as_deref())
+}
 
 /// How PHP binds the route's handler parameters, from php-facts' `bindings` (the router's
 /// `bindingFieldFor()`, the model's `getRouteKeyName()`): the column each implicit binding
@@ -2869,6 +2890,8 @@ impl Builder {
                 evidence: why,
                 bridge: None,
             });
+        } else if let Some(gap) = unparsed_gap(facts, &class, r.path.as_deref()) {
+            gaps.push(gap);
         } else {
             // Find the PHP function.
             let found: Option<(String, php::FunctionLike)> = if class == "Closure" {
