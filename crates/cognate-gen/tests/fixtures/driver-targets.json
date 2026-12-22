@@ -1,0 +1,26 @@
+{
+  "accept": [
+    "postgresql://localhost/cognate_test",
+    "postgres://db.example:5432/test-1",
+    "postgresql://[::1]:5432/test_1",
+    "postgres://test%2Duser@db/example?sslmode=require",
+    "postgresql:///postgres?host=/tmp/pg.42",
+    "postgresql:///test?host=/tmp/pg&user=postgres&port=5432&sslmode=disable"
+  ],
+  "reject": [
+    "postgres:///example",
+    "postgres://localhost/",
+    "postgres://localhost/example?service=other",
+    "postgresql:///example?host=/tmp&host=/tmp/other",
+    "postgres://localhost/example?dbname=other",
+    "postgres://db1,db2/example",
+    "postgres://db/%2F",
+    "postgres://db/%2Fsample",
+    "postgres://db/first/../second",
+    "postgres://db/first%2Fsecond",
+    "postgres://db/example?sslmode=disable&sslmode=prefer",
+    "postgresql:///test?host=/tmp&user=one&user=two",
+    "postgresql:///test?host=/tmp&port=123&port=456",
+    "sqlite::memory:"
+  ]
+}

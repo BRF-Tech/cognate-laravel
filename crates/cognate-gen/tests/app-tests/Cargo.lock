@@ -513,6 +513,7 @@ name = "cognate-gen-app-tests"
 version = "0.0.0"
 dependencies = [
  "laravel-rust",
+ "regex",
  "routes-fixture-rust",
  "serde",
  "serde_json",
