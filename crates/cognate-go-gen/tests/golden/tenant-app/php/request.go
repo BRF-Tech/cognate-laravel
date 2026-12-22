@@ -38,7 +38,7 @@ func Header(r *web.Request, name string) *string {
 // last "Bearer " of the Authorization header in any letter case (strripos), up to a comma.
 func BearerToken(r *web.Request) *string {
 	header := r.Header.Get("Authorization")
-	at := strings.LastIndex(strings.ToLower(header), "bearer ")
+	at := strings.LastIndex(StrToLower(header), "bearer ")
 	if at < 0 {
 		return nil
 	}

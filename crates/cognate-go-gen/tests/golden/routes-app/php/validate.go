@@ -126,21 +126,37 @@ var messages = map[string]string{
 	"ends_with":       "The :attribute field must end with one of the following: :values.",
 }
 
-// attributeName is Validator::getDisplayableAttribute without custom names: the key with
-// `_` as spaces, in snake case.
+// attributeName is Validator::getDisplayableAttribute without custom names: Str::snake() of the
+// key, with `_` as spaces. Str::snake() is ucwords(), the whitespace dropped, a `_` before every
+// ASCII capital but a first one, then Str::lower() (mb_strtolower()).
 func attributeName(key string) string {
+	if key != "" && strings.Trim(key, "abcdefghijklmnopqrstuvwxyz") == "" {
+		return key
+	}
+	words := []byte(key)
+	for i, c := range words {
+		if c >= 'a' && c <= 'z' && (i == 0 || strings.IndexByte(" \t\r\n\f\v", words[i-1]) >= 0) {
+			words[i] = c - 32
+		}
+	}
 	var b strings.Builder
-	for i, r := range key {
-		if unicode.IsUpper(r) {
-			if i > 0 {
-				b.WriteByte('_')
-			}
-			r = unicode.ToLower(r)
+	for _, r := range caseRunes(string(words)) {
+		if patternSpace(r) {
+			continue
+		}
+		if r >= 'A' && r <= 'Z' && b.Len() > 0 {
+			b.WriteByte('_')
 		}
 		b.WriteRune(r)
 	}
 
-	return strings.ReplaceAll(b.String(), "_", " ")
+	return strings.ReplaceAll(MbStrToLower(b.String()), "_", " ")
+}
+
+// patternSpace is `\s` of a PHP pattern with the `u` modifier (PCRE2 with UCP): the horizontal and
+// vertical spaces and every separator.
+func patternSpace(r rune) bool {
+	return r >= '\t' && r <= '\r' || r == 0x85 || r == 0x180E || unicode.Is(unicode.Z, r)
 }
 
 // Field validates one field and returns its value (nil when missing or null), with the field's
@@ -383,13 +399,28 @@ func Alpha() Rule     { return patternRule("alpha", alphaPattern) }
 func AlphaNum() Rule  { return patternRule("alpha_num", alphaNumPattern) }
 func AlphaDash() Rule { return patternRule("alpha_dash", alphaDashPattern) }
 
-// Lowercase is Laravel's lowercase rule: Str::lower(), which is mb_strtolower(), leaves the value as it is.
+// Lowercase and Uppercase are Laravel's rules of those names: Str::lower() or Str::upper(), which
+// are mb_strtolower() and mb_strtoupper(), `===` the value.
 func Lowercase() Rule {
-	return Rule{Name: "lowercase", Check: func(v any, _ float64, _ Object) bool { s := Str(v); return MbStrToLower(s) == s }}
+	return Rule{Name: "lowercase", Check: func(v any, _ float64, _ Object) bool { return unchangedBy(MbStrToLower, v) }}
 }
 
 func Uppercase() Rule {
-	return Rule{Name: "uppercase", Check: func(v any, _ float64, _ Object) bool { return strings.ToUpper(Str(v)) == Str(v) }}
+	return Rule{Name: "uppercase", Check: func(v any, _ float64, _ Object) bool { return unchangedBy(MbStrToUpper, v) }}
+}
+
+// unchangedBy is `Str::lower($value) === $value` (Str::upper() alike). mbstring's answer is UTF-8
+// text: a value that isn't text, or whose bytes aren't UTF-8, is never identical to it. An array
+// is PHP's TypeError, which isn't translated.
+func unchangedBy(mapping func(string) string, v any) bool {
+	switch s := v.(type) {
+	case string:
+		return utf8.ValidString(s) && mapping(s) == s
+	case Object, []any:
+		stop("the lowercase and uppercase rules of an array aren't translated: PHP throws a TypeError")
+	}
+
+	return false
 }
 
 func JSONRule() Rule {

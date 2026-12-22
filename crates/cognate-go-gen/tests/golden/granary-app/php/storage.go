@@ -397,7 +397,7 @@ func filterBoolean(v any) bool {
 	case nil, Object, []any:
 		return false
 	}
-	text := strings.ToLower(strings.Trim(Str(v), " \t\r\n\v"))
+	text := StrToLower(strings.Trim(Str(v), " \t\r\n\v"))
 
 	return text == "1" || text == "true" || text == "on" || text == "yes"
 }
@@ -628,7 +628,7 @@ func diskMimeType(path string, contents []byte) (string, bool) {
 	name := path[strings.LastIndexByte(path, '/')+1:]
 	extension := ""
 	if i := strings.LastIndexByte(name, '.'); i >= 0 {
-		extension = strings.ToLower(name[i+1:])
+		extension = StrToLower(name[i+1:])
 	}
 
 	return extensionMimeType(extension)

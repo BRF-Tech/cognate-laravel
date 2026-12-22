@@ -23,13 +23,22 @@ pub struct ShelfStoreInput {
     pub opens_at: Option<String>,
     #[validate(min_value(1), max_value(5))]
     pub count: Option<i64>,
+    #[validate(lowercase)]
+    pub code: Option<String>,
+    #[validate(uppercase)]
+    pub mark: Option<String>,
 }
 
 impl ShelfStoreInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
+    /// What src/http/php_input.rs `before_validate` asks of the rules: whether a key is a
+    /// number or starts with `*`, and the keys with a `lowercase` or `uppercase` rule.
+    pub const PHP_ODD_KEYS: crate::http::php_input::RuleKeys = crate::http::php_input::RuleKeys {
+        odd: false,
+        lowercase: &["code"],
+        uppercase: &["mark"],
+    };
     /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["name", "opens_at", "count"];
+    pub const PHP_KEYS: &'static [&'static str] = &["name", "opens_at", "count", "code", "mark"];
     /// All fields are plain text with request-independent checks.
     pub const PHP_QUERY_TEXT: bool = false;
 }

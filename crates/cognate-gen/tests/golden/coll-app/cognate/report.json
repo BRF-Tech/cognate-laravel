@@ -77,8 +77,8 @@
   "coverage": {
     "methods_total": 36,
     "methods_translated": 31,
-    "expressions_total": 850,
-    "expressions_translated": 772
+    "expressions_total": 854,
+    "expressions_translated": 776
   },
   "units": [
     {
@@ -628,8 +628,8 @@
       "file": "src/http/handlers/shelf_controller.rs",
       "source": "app/Http/Controllers/ShelfController.php:32",
       "details": {
-        "expressions": 65,
-        "expressions_translated": 65,
+        "expressions": 69,
+        "expressions_translated": 69,
         "methods": 1,
         "methods_translated": 1
       }
@@ -665,7 +665,7 @@
       "file": "src/http/inputs/shelf_controller_inputs.rs",
       "source": "app/Http/Controllers/ShelfController.php:34",
       "details": {
-        "fields": 3
+        "fields": 5
       }
     },
     {
@@ -959,7 +959,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/ShelfController.php",
-          "sha256": "ba4080ba73777cfd3e3a1c7adf24c4595013270a71b61a6f860353dd4b1e0b12"
+          "sha256": "137bb0ee202dc9902e1d9d164666177f88a9c1746a85fcdc166a529cccaeb882"
         }
       }
     }
@@ -983,7 +983,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/ShelfController.php",
-            "sha256": "ba4080ba73777cfd3e3a1c7adf24c4595013270a71b61a6f860353dd4b1e0b12"
+            "sha256": "137bb0ee202dc9902e1d9d164666177f88a9c1746a85fcdc166a529cccaeb882"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"

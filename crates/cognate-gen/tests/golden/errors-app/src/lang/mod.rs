@@ -88,23 +88,22 @@ impl Locale {
     /// `__($key, $replace, $locale)` / `trans()`: the line, or a whole group.
     pub fn get(&self, key: &str, replace: &[(&str, Arg)], locale: Option<&str>) -> Line {
         let fallback = fallback_locale();
+        let translator = self.translator(&fallback);
+        settled(&translator, translator.get(key, replace, locale, true))
+    }
+
+    fn translator<'a>(&'a self, fallback: &'a str) -> translator::Translator<'a> {
         translator::Translator {
             tables: &lines::TABLES,
             locale: &self.0,
-            fallback: &fallback,
+            fallback,
+            unsettled: std::cell::Cell::new(false),
         }
-        .get(key, replace, locale, true)
     }
 
     /// `Lang::has($key)`: the key has a line (or a group) in this locale or the fallback.
     pub fn has(&self, key: &str) -> bool {
-        let fallback = fallback_locale();
-        translator::Translator {
-            tables: &lines::TABLES,
-            locale: &self.0,
-            fallback: &fallback,
-        }
-        .has(key)
+        self.translator(&fallback_locale()).has(key)
     }
 
     /// `__()` as text (a group prints `Array`, as PHP's `echo` prints an array).
@@ -132,13 +131,18 @@ impl Locale {
         locale: Option<&str>,
     ) -> String {
         let fallback = fallback_locale();
-        translator::Translator {
-            tables: &lines::TABLES,
-            locale: &self.0,
-            fallback: &fallback,
-        }
-        .choice(key, number.into(), replace, locale)
+        let translator = self.translator(&fallback);
+        settled(&translator, translator.choice(key, number.into(), replace, locale))
     }
+}
+
+/// The translator's answer; one with a replacement whose case PHP 8.3 to 8.6 don't all change
+/// alike stops the request (`crate::php_case`).
+fn settled<T>(translator: &translator::Translator<'_>, answer: T) -> T {
+    if translator.unsettled.get() {
+        crate::php::stop_request(crate::php_case::GAP);
+    }
+    answer
 }
 
 /// The request's locale, from its extensions (a middleware's [`set_locale`]), or the

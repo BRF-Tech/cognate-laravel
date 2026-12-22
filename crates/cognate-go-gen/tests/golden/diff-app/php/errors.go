@@ -84,7 +84,7 @@ func (e *Exception) StatusCode() int {
 
 // InstanceOf is `$e instanceof $class`, case-insensitive like PHP's class names.
 func (e *Exception) InstanceOf(class string) bool {
-	return slices.ContainsFunc(e.Classes, func(c string) bool { return strings.EqualFold(c, class) })
+	return slices.ContainsFunc(e.Classes, func(c string) bool { return EqualFold(c, class) })
 }
 
 // Thrown is a PHP exception of these classes (the class first, then its parents and
@@ -211,6 +211,13 @@ func NotTranslated() *web.Response {
 // Laravel Go's log names.
 func NotTranslatedHere(what string) error {
 	return &Exception{Classes: []string{NotTranslatedClass}, Message: what}
+}
+
+// stop raises NotTranslatedHere from a function that returns a value and no error. Laravel Go hands
+// a handler's panic to Render as the error it holds, so the request answers the same 501
+// (web/web.go's Handler.Respond), and phprt.Catch returns it as the services' error.
+func stop(why string) {
+	panic(NotTranslatedHere(why))
 }
 
 // ViewNotFound is FileViewFinder::find()'s InvalidArgumentException for a view name the app

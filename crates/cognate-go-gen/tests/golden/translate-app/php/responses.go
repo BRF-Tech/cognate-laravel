@@ -282,7 +282,7 @@ func headerUnquote(s string) string {
 // and the match's version (preg_replace('/(MSIE )(.*?);/', '$2', ...), case-sensitive, so a
 // lower-case "msie" reads as 0) is below 9 as PHP's (int) reads it.
 func msieBefore9(userAgent string) bool {
-	at := strings.Index(strings.ToLower(userAgent), "msie ")
+	at := strings.Index(StrToLower(userAgent), "msie ")
 	if at < 0 {
 		return false
 	}
