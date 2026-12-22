@@ -40,6 +40,9 @@ pub mod model_events;
 pub mod model_writes;
 pub mod models;
 pub mod names;
+/// Not an API: public only for the two commands, which run all of `generate` on it.
+#[doc(hidden)]
+pub mod own_stack;
 pub mod php;
 pub mod php_ir;
 pub mod php_range;
@@ -137,10 +140,14 @@ pub struct Analysis {
     pub schema: schema::DbSchema,
 }
 
-/// Runs the generators.
+/// Runs the generators, on a stack of their own ([`own_stack`]): the caller's doesn't limit how
+/// deep the app's PHP may nest. [`load`], [`generate_with`], [`analyze`] and [`render`] run on the
+/// caller's: the facts they pass on stay on one thread.
 pub fn generate(options: &Options) -> Result<Generated> {
-    let (facts, db) = load(options)?;
-    generate_with(options, facts, db)
+    own_stack::run(|| {
+        let (facts, db) = load(options)?;
+        generate_with(options, facts, db)
+    })?
 }
 
 /// Reads the inputs `generate` runs on: the facts and the database schema.

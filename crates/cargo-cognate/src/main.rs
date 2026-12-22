@@ -75,7 +75,11 @@ fn main() -> ExitCode {
         Some("bridge") => bridge::run(&args[1..]),
         Some("connector-table") => connector::main(&args[1..]),
         Some("diff") => diff::main(&args[1..]),
-        Some("generate") => generate::main(&args[1..]),
+        Some("generate") => cognate_gen::own_stack::run(|| generate::main(&args[1..]))
+            .unwrap_or_else(|e| {
+                eprintln!("error: {e}");
+                ExitCode::from(1)
+            }),
         Some("convert") => {
             eprintln!("`cargo cognate convert` is not implemented yet.");
             eprintln!("Roadmap: https://github.com/brf-tech/cognate-laravel#roadmap");

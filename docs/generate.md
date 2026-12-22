@@ -117,6 +117,10 @@ review list, none of which depends on a target), and `cognate_gen::render` write
 any `target::Target`, the report naming that target. `generate` is `render(analyze(..))` with this
 version's target, so another target, in this crate or in another one, renders the same analysis.
 
+Both commands' `generate`, and `cognate_gen::generate`, work on a thread of their own with a
+256 MiB stack, so how deep the app's PHP nests doesn't depend on the caller's stack. `load`,
+`analyze` and `render`, called one by one, run on the caller's.
+
 The IR names what the app's code is, never how a target spells it. The application services and
 the handlers' islands are a typed tree of PHP-level operations (`php_ir`): expressions with the
 type the translator decided, statements, function bodies, and the classes as items (structs with
