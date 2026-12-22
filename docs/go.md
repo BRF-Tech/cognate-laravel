@@ -627,6 +627,9 @@ the app takes and no render callback sees. One constructor makes the error,
 `php.Render` answers it with `Not Implemented`, and Laravel Go's log names the reason. The Go
 guards:
 
+- `round()` of a float that PHP 8.3 and PHP 8.4 round differently, when the app's PHP range admits
+  both; the report names the calls (`details.run_time_guards`), and `~8.3.0` or `^8.4` in
+  composer.json removes the guard ([generate.md](generate.md#run-time-guards)).
 - a letter whose title case isn't its upper case (`ß`) as the first of a translation's `:Name`
   replacement, which Laravel 12 and 13 change differently.
 - a character whose case PHP 8.3 to 8.6 change differently, in `mb_strtolower()`,

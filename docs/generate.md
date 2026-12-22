@@ -1287,6 +1287,14 @@ The guards, each with its reason:
   or the `file:line` where the translation stops; the report's unit lists why. Also a route a
   dispatcher can't decide, a request without an optional route parameter the handler needs, and a
   view a computed name picks that didn't convert.
+- **`round()` and `number_format()` of a float** when the app's PHP range (`require.php` in
+  composer.json) admits PHP 8.3 and a later version. 8.3 rounds to 15 digits first, 8.4 doesn't, so
+  a few values have two answers (`round(57.49999999999999)` is `58` on 8.3, `57` from 8.4; most
+  prices and averages have one). The generated code computes both and stops only where they differ
+  in any bit, a zero's sign included. The report names each call in its unit's
+  `details.run_time_guards`; the unit stays `generated`. `~8.3.0` or `^8.4` in composer.json removes
+  the guard. A range that admits a version older than 8.3, or none, is a gap instead: those aren't
+  measured. `number_format()` with a count of decimals past 32 bits stops on every range.
 - **A letter whose title case isn't its upper case** (`ß`, `ǆ`, `ﬁ`, Georgian) as the first of a
   translation's `:Name` replacement: Laravel 13 gives `Ss`, Laravel 12 `SS`.
 - **A character whose case PHP 8.3 to 8.6 change differently** (their Unicode versions differ: a few
@@ -3741,10 +3749,10 @@ thousands of generated values through both):
   `serialize()` / `var_export` (`1.0E+17`). These rules are one source: the generator copies
   this section of `php_rt.rs` into every generated `src/php.rs` too (v0.12), so handlers,
   views and the cache codec print floats exactly as the services do, with or without services.
-  `round` is PHP 8.4's `_php_math_round` step by step (the integral part is corrected when
-  `integral ± 1` scaled back is the value; `round(1.005, 2)` is `1.01`); `sprintf('%.Nf')` rounds
+  `round` is PHP's `_php_math_round` step by step, 8.3's or 8.4's by the app's PHP range
+  ([Run-time guards](#run-time-guards)); `sprintf('%.Nf')` rounds
   the exact binary value half to even, as PHP does (`sprintf('%.1f', 0.25)` is `0.2`).
-  `number_format` takes PHP's integer path for ints and for floats of 2^52 and more (exact),
+  `number_format` takes PHP's integer path for ints and, from 8.4, for floats of 2^52 and more (exact),
   rounds to tens or hundreds with negative decimals, and prints `inf`/`nan` as PHP does.
 - `zend_dtoa`'s quirks are kept: the shortest form rounds an exact tie to the even digit
   (`842892308120621.25` prints `842892308120621.2`), and with `precision=14` a 15-digit integer

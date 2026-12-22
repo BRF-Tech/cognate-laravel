@@ -25,6 +25,7 @@ use mago_syntax::walker::MutWalker;
 
 use crate::facts::Facts;
 use crate::php;
+use crate::php_range::Rounding;
 use crate::report::{Gap, GapClass, Kind, Status, Unit};
 
 /// One dynamic construct in a file.
@@ -70,7 +71,7 @@ pub fn scan(source: &[u8]) -> Vec<Finding> {
 /// with the gap a translator already wrote for the same statement.
 pub fn annotate(facts: &Facts, units: &mut [Unit]) {
     let mut scanned: BTreeMap<String, Vec<Finding>> = BTreeMap::new();
-    for unit in units.iter_mut() {
+    for unit in units.iter_mut().filter(|u| u.kind != Kind::Function) {
         let Some((file, regions)) = regions(facts, unit) else {
             continue;
         };
@@ -128,10 +129,79 @@ pub fn annotate(facts: &Facts, units: &mut [Unit]) {
     }
 }
 
+/// Names, on every unit the target runs (`details.run_time_guards`), its calls that round a float
+/// when the app's PHP range admits versions that round some floats differently: where they do, the
+/// generated code stops the request. The unit's status stays: it is translated.
+pub fn note_rounding(facts: &Facts, units: &mut [Unit]) {
+    let Ok(Rounding::Both(why)) = facts.php_range.rounding() else {
+        return;
+    };
+    let mut scanned: BTreeMap<String, Vec<(u32, String)>> = BTreeMap::new();
+    for unit in units {
+        if !matches!(unit.status, Status::Generated | Status::Partial) {
+            continue;
+        }
+        let Some((file, regions)) = regions(facts, unit) else {
+            continue;
+        };
+        let calls = scanned
+            .entry(file.clone())
+            .or_insert_with(|| read(facts, &file).map(|s| rounds(&s)).unwrap_or_default());
+        let guards: Vec<String> = calls
+            .iter()
+            .filter(|(line, _)| regions.iter().any(|(a, b)| (*a..=*b).contains(line)))
+            .map(|(line, name)| format!("{name}() at {file}:{line}: {why}"))
+            .collect();
+        if !guards.is_empty() {
+            unit.details
+                .insert("run_time_guards".to_owned(), serde_json::json!(guards));
+        }
+    }
+}
+
+/// The calls of `round()` and `number_format()` in a PHP source, with their lines.
+fn rounds(source: &[u8]) -> Vec<(u32, String)> {
+    let arena = LocalArena::new();
+    let program = parse_file_content(&arena, FileId::zero(), source);
+    let mut calls = Vec::new();
+    RoundCalls.walk_program(program, &mut calls);
+    calls
+        .into_iter()
+        .map(|(offset, name)| {
+            let before = &source[..(offset as usize).min(source.len())];
+            let line = 1 + before.iter().filter(|b| **b == b'\n').count() as u32;
+            (line, name)
+        })
+        .collect()
+}
+
+struct RoundCalls;
+
+impl<'ast, 'arena> MutWalker<'ast, 'arena, Vec<(u32, String)>> for RoundCalls {
+    fn walk_in_function_call(
+        &mut self,
+        call: &'ast FunctionCall<'arena>,
+        calls: &mut Vec<(u32, String)>,
+    ) {
+        if let Expression::Identifier(id) = unparenthesized(call.function) {
+            let raw = String::from_utf8_lossy(id.value());
+            let name = raw.trim_start_matches('\\').to_ascii_lowercase();
+            if matches!(name.as_str(), "round" | "number_format") {
+                calls.push((call.span().start.offset, name));
+            }
+        }
+    }
+}
+
 /// The file and the line ranges of the PHP a unit stands for.
 fn regions(facts: &Facts, unit: &Unit) -> Option<(String, Vec<(u32, u32)>)> {
     let (file, line) = match unit.kind {
-        Kind::Handler | Kind::Job | Kind::Command | Kind::Policy | Kind::Service => {
+        Kind::Handler
+        | Kind::Function
+        | Kind::Job
+        | Kind::Command
+        | Kind::Policy
+        | Kind::Service => {
             let (file, line) = unit.source.as_deref()?.rsplit_once(':')?;
             (file.to_owned(), line.parse::<u32>().ok()?)
         }
@@ -148,7 +218,7 @@ fn regions(facts: &Facts, unit: &Unit) -> Option<(String, Vec<(u32, u32)>)> {
         return None;
     }
     let parsed = facts.parse(&file)?;
-    if unit.kind == Kind::Handler {
+    if matches!(unit.kind, Kind::Handler | Kind::Function) {
         for class in &parsed.classes {
             if let Some(m) = class.methods.iter().find(|m| m.line == line) {
                 return Some((file, helper_regions(class, m)));
@@ -678,6 +748,19 @@ mod tests {
     fn the_middleware_pipeline_is_not_a_variable_function() {
         let src = "<?php\nclass M {\n    public function handle($request, \\Closure $next)\n    {\n        return $next($request);\n    }\n    public function other(\\Closure $next)\n    {\n        return $next(1);\n    }\n}\n";
         assert_eq!(found(src), vec![(9, "dynamic function call".to_owned())]);
+    }
+
+    #[test]
+    fn the_calls_that_round_are_found_with_their_lines() {
+        let src = "<?php\n$a = round($x, 2)\n  + \\Round($y);\n$o->round($x);\n// round($x)\necho number_format($x);\n";
+        assert_eq!(
+            rounds(src.as_bytes()),
+            vec![
+                (2, "round".to_owned()),
+                (3, "round".to_owned()),
+                (6, "number_format".to_owned())
+            ]
+        );
     }
 
     #[test]

@@ -303,6 +303,7 @@ impl Target for LaravelRust {
                 "src/php_rt.rs",
                 include_str!("../../templates/laravel-rust/php_rt.rs").to_owned(),
             );
+            add("src/php_round.rs", php_round(app));
             add("src/services/mod.rs", services_mod(app));
             for m in &app.services {
                 add(&format!("src/services/{}.rs", m.module), service_module(m));
@@ -537,7 +538,7 @@ fn lib_rs(app: &App) -> String {
     }
     s.push_str("pub mod models;\n");
     if !app.services.is_empty() {
-        s.push_str("pub mod php_rt;\n");
+        s.push_str("pub mod php_round;\npub mod php_rt;\n");
     }
     if !app.policies.is_empty() {
         s.push_str("pub mod policies;\n");
@@ -568,6 +569,56 @@ fn lib_rs(app: &App) -> String {
     }
     s.push_str("\nmod app;\n#[cfg(test)]\nmod boot;\n\npub use app::configure;\n");
     s
+}
+
+/// The test of `src/php_round.rs` in an app whose PHP versions round some floats differently.
+const ROUND_GUARD_TEST: &str = r#"
+#[cfg(test)]
+mod tests {
+    // Outside a request, as a job or a command runs it: the error a body propagates is the 501's,
+    // which names the reason and which no `catch` takes.
+    #[test]
+    fn a_value_the_versions_round_differently_fails_a_job_or_a_command() {
+        let round = |value: f64| {
+            crate::php_rt::round(value, 0).map_err(crate::errors::Exception::php)
+        };
+        let error = round(57.499_999_999_999_99).unwrap_err();
+        crate::errors::guard_tests::assert_guard("round()", &error);
+        assert!(
+            crate::errors::Exception::caught(&error, &[])
+                .message
+                .contains(super::GAP)
+        );
+        assert_eq!(round(57.5).unwrap(), 58.0);
+    }
+}
+"#;
+
+/// `src/php_round.rs`: PHP's rounding, with the rule of the app's PHP versions.
+fn php_round(app: &App) -> String {
+    use crate::php_range::Rounding;
+    let text = include_str!("../../templates/laravel-rust/php_round.rs");
+    let (rule, gap) = match &app.rounding {
+        Some(Rounding::Php83) => ("Php83", None),
+        Some(Rounding::Php84) => ("Php84", None),
+        Some(Rounding::Both(why)) => ("Both", Some(why)),
+        None => ("Both", None),
+    };
+    let text = text.replacen(
+        "ROUNDING: Rounding = Rounding::Both;",
+        &format!("ROUNDING: Rounding = Rounding::{rule};"),
+        1,
+    );
+    match gap {
+        Some(why) => {
+            text.replacen(
+                &format!("{:?}", crate::php_range::ROUNDING_GAP),
+                &format!("{why:?}"),
+                1,
+            ) + ROUND_GUARD_TEST
+        }
+        None => text,
+    }
 }
 
 /// `php_config()`: the configuration the services read with `config()`, from the environment as

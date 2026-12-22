@@ -3,6 +3,9 @@
 //! few thousand generated floats and integers (string conversion, `json_encode`, `round`,
 //! `sprintf`, `number_format`, `intdiv`/`%`/shifts, `mt_rand`).
 
+#[allow(dead_code)]
+#[path = "../templates/laravel-rust/php_round.rs"]
+mod php_round;
 #[path = "../templates/laravel-rust/php_rt.rs"]
 mod php_rt;
 
@@ -65,6 +68,139 @@ fn floats_print_as_php_prints_them() {
 }
 
 #[test]
+fn round_follows_the_apps_php_range() {
+    use php_round::{Rounding, round_83, round_84};
+    // (value, places, PHP 8.3, PHP 8.4): where the two differ, to the sign of a zero, an app that
+    // admits both stops the request.
+    let differ: &[(f64, i64, f64, f64)] = &[
+        (1_857.024_999_999_999_9, 2, 1857.03, 1857.02),
+        (57.499_999_999_999_99, 0, 58.0, 57.0),
+        (0.499_999_999_999_999_94, 0, 1.0, 0.0),
+        (-5e-324, -10, 0.0, -0.0),
+    ];
+    for (v, p, old, now) in differ {
+        assert_eq!(round_83(*v, *p).to_bits(), old.to_bits(), "8.3 {v} {p}");
+        assert_eq!(round_84(*v, *p).to_bits(), now.to_bits(), "8.4 {v} {p}");
+        let stopped = php_rt::round(*v, *p).unwrap_err();
+        assert_eq!(stopped.class, "Cognate\\NotTranslated", "{v} {p}");
+    }
+    let old = php_rt::number_format_on(Rounding::Php83, 57.499_999_999_999_99, 0, &s("."), &s(","));
+    let now = php_rt::number_format_on(Rounding::Php84, 57.499_999_999_999_99, 0, &s("."), &s(","));
+    assert_eq!(
+        (old.to_string(), now.to_string()),
+        ("58".into(), "57".into())
+    );
+    assert!(php_rt::number_format(57.499_999_999_999_99, 0, &s("."), &s(",")).is_err());
+    assert!(php_rt::number_format_long(5, 1 << 31, &s("."), &s(",")).is_err());
+    // An int is itself with places; a float of the same value isn't always, from 8.4.
+    let int = php_rt::round_value(&Value::Int(897_296_494_307_695), 1).unwrap();
+    assert!(matches!(int, Value::Float(f) if f == 897_296_494_307_695.0));
+    assert_ne!(round_84(897_296_494_307_695.0, 1), 897_296_494_307_695.0);
+}
+
+/// A double as round-answers.txt writes it: its 16 hexadecimal digits, or `=` for the value.
+fn round_cell(text: &str, itself: f64) -> f64 {
+    if text == "=" {
+        return itself;
+    }
+    f64::from_bits(u64::from_str_radix(text, 16).unwrap_or_else(|e| panic!("{text}: {e}")))
+}
+
+/// Each value PHP was asked to round, with its cells (php/tests/fixtures/`name`).
+fn round_rows(name: &str) -> Vec<(Value, Vec<String>)> {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../php/tests/fixtures");
+    std::fs::read_to_string(dir.join(name))
+        .unwrap()
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| {
+            let mut cells = l.split(' ');
+            let value = cells.next().unwrap();
+            let value = match value.strip_prefix("int:") {
+                Some(n) => Value::Int(n.parse().unwrap()),
+                None => Value::Float(round_cell(value, 0.0)),
+            };
+            (value, cells.map(str::to_owned).collect())
+        })
+        .collect()
+}
+
+/// `round()` of every value PHP 8.3 and PHP 8.4 to 8.6 were asked, by both rules, and by an app
+/// that admits both.
+#[test]
+fn round_answers_as_php() {
+    let same = |a: f64, b: f64| a.to_bits() == b.to_bits() || a.is_nan() && b.is_nan();
+    let (mut rows, mut differ) = (0, 0);
+    for (value, cells) in round_rows("round-answers.txt") {
+        let float = php_rt::to_float(&value);
+        for cell in cells {
+            let parts: Vec<&str> = cell.split(':').collect();
+            let places: i64 = parts[0].parse().unwrap();
+            let old = round_cell(parts[1], float);
+            let now = round_cell(parts[parts.len() - 1], float);
+            rows += 1;
+            let is_int = matches!(value, Value::Int(_)) && places >= 0;
+            if !is_int {
+                let got = (
+                    php_round::round_83(float, places),
+                    php_round::round_84(float, places),
+                );
+                assert!(same(got.0, old), "8.3 {float:e} {cell}: {}", got.0);
+                assert!(same(got.1, now), "8.4 {float:e} {cell}: {}", got.1);
+            }
+            match php_rt::round_value(&value, places) {
+                Ok(Value::Float(got)) => {
+                    assert!(parts.len() == 2 && same(got, now), "{float:e} {cell}")
+                }
+                Ok(other) => panic!("{float:e} {cell}: {other:?}"),
+                Err(_) => {
+                    assert!(
+                        parts.len() == 3 || float.is_nan(),
+                        "{float:e} {cell} stopped"
+                    );
+                    differ += 1;
+                }
+            }
+        }
+    }
+    assert_eq!((rows, differ), (48_788, 12_888));
+}
+
+/// `number_format($value, $places, '.', ',')` of the values PHP 8.3 and PHP 8.4 to 8.6 were asked:
+/// `places:text`, and `places:8.3's text:8.4's text` where they differ.
+#[test]
+fn number_format_answers_as_php() {
+    use php_round::Rounding;
+    let (dot, comma) = (s("."), s(","));
+    let (mut rows, mut differ) = (0, 0);
+    for (value, cells) in round_rows("number-format-answers.txt") {
+        for cell in cells {
+            let parts: Vec<&str> = cell.split(':').collect();
+            let places: i64 = parts[0].parse().unwrap();
+            let (old, now) = (parts[1], parts[parts.len() - 1]);
+            rows += 1;
+            if let Value::Float(f) = value {
+                for (php, want) in [(Rounding::Php83, old), (Rounding::Php84, now)] {
+                    let got = php_rt::number_format_on(php, f, places, &dot, &comma);
+                    assert_eq!(got.to_string(), want, "{php:?} {f:e} {cell}");
+                }
+            }
+            match php_rt::number_format_value(&value, places, &dot, &comma) {
+                Ok(got) => assert_eq!((got.to_string().as_str(), old), (now, now), "{cell}"),
+                Err(_) => {
+                    assert_eq!(parts.len(), 3, "{value:?} {cell} stopped");
+                    differ += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        rows > 10_000 && differ > 1_000,
+        "{rows} rows, {differ} differ"
+    );
+}
+
+#[test]
 fn round_is_php_8_4s() {
     let cases: &[(f64, i64, f64)] = &[
         (0.285, 2, 0.29),
@@ -78,40 +214,61 @@ fn round_is_php_8_4s() {
         (3.0, 0, 3.0),
     ];
     for (v, p, want) in cases {
-        assert_eq!(php_rt::round(*v, *p), *want, "round({v}, {p})");
+        assert_eq!(php_round::round_84(*v, *p), *want, "round({v}, {p})");
     }
     assert_eq!(
-        php_rt::number_format(1_234_567.891, 0, &s("."), &s(",")).to_string(),
+        php_rt::number_format(1_234_567.891, 0, &s("."), &s(","))
+            .unwrap()
+            .to_string(),
         "1,234,568"
     );
     assert_eq!(
-        php_rt::number_format(1_234_567.891, 2, &s("."), &s(",")).to_string(),
+        php_rt::number_format(1_234_567.891, 2, &s("."), &s(","))
+            .unwrap()
+            .to_string(),
         "1,234,567.89"
     );
     assert_eq!(
-        php_rt::number_format(-0.4, 0, &s("."), &s(",")).to_string(),
+        php_rt::number_format(-0.4, 0, &s("."), &s(","))
+            .unwrap()
+            .to_string(),
         "0"
     );
     assert_eq!(
-        php_rt::number_format(0.5, 0, &s("."), &s(",")).to_string(),
+        php_rt::number_format(0.5, 0, &s("."), &s(","))
+            .unwrap()
+            .to_string(),
         "1"
     );
     assert_eq!(
-        php_rt::number_format(-1234.567, 2, &s(","), &s(".")).to_string(),
+        php_rt::number_format(-1234.567, 2, &s(","), &s("."))
+            .unwrap()
+            .to_string(),
         "-1.234,57"
     );
     // From 23 places on PHP reads the rounded number back from text, which drops a zero's sign.
     for places in [-23, -100] {
-        assert_eq!(php_rt::round(-1.5, places).to_bits(), 0, "round(-1.5, {places})");
+        assert_eq!(
+            php_rt::round(-1.5, places).unwrap().to_bits(),
+            0,
+            "round(-1.5, {places})"
+        );
     }
-    assert_eq!(php_rt::round(-1.5, -22).to_bits(), (-0.0_f64).to_bits());
+    assert_eq!(
+        php_rt::round(-1.5, -22).unwrap().to_bits(),
+        (-0.0_f64).to_bits()
+    );
     // A negative count of decimals rounds to tens, hundreds, ... (PHP 8.4).
     assert_eq!(
-        php_rt::number_format(-1234.5, -2, &s("."), &s(",")).to_string(),
+        php_rt::number_format(-1234.5, -2, &s("."), &s(","))
+            .unwrap()
+            .to_string(),
         "-1,200"
     );
     assert_eq!(
-        php_rt::number_format(f64::NEG_INFINITY, 0, &s("."), &s(",")).to_string(),
+        php_rt::number_format(f64::NEG_INFINITY, 0, &s("."), &s(","))
+            .unwrap()
+            .to_string(),
         "inf"
     );
 }
@@ -519,10 +676,22 @@ fn matches_php_on_generated_values() {
         eprintln!("php isn't installed: skipped");
         return;
     }
+    let version = Command::new("php")
+        .args(["-r", "echo PHP_VERSION_ID;"])
+        .output()
+        .expect("php");
+    let rule = match String::from_utf8_lossy(&version.stdout).parse::<u32>() {
+        Ok(id) if id >= 80_400 => php_round::Rounding::Php84,
+        Ok(id) if id >= 80_300 => php_round::Rounding::Php83,
+        other => {
+            eprintln!("PHP {other:?} isn't one the runtime follows: skipped");
+            return;
+        }
+    };
     let floats = sample_floats();
     let mut rust = String::new();
     for f in &floats {
-        let r = |p: i64| php_rt::float_to_string(php_rt::round(*f, p));
+        let r = |p: i64| php_rt::float_to_string(rule.round(*f, p));
         rust.push_str(&format!(
             "{}|{}|{}|{}|{}|{}|{}|{}\n",
             php_rt::float_to_string(*f),
@@ -531,8 +700,8 @@ fn matches_php_on_generated_values() {
             r(2),
             r(-2),
             php_rt::sprintf(&s("%.6f|%.3e"), &[Value::Float(*f), Value::Float(*f)]).unwrap(),
-            php_rt::number_format(*f, 2, &s("."), &s(",")),
-            php_rt::number_format(*f, -2, &s(","), &s(" "))
+            php_rt::number_format_on(rule, *f, 2, &s("."), &s(",")),
+            php_rt::number_format_on(rule, *f, -2, &s(","), &s(" "))
         ));
     }
     php_rt::mt_srand(20_261_202, php_rt::MT_RAND_MT19937);

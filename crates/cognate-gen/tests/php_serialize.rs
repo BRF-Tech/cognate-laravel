@@ -9,6 +9,9 @@ use std::process::Command;
 
 use serde_json::Value;
 
+#[allow(dead_code)]
+#[path = "../templates/laravel-rust/php_round.rs"]
+mod php_round;
 #[path = "../templates/laravel-rust/php_rt.rs"]
 mod php_rt;
 

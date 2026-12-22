@@ -16,8 +16,8 @@
 //!   `intdiv` and `%` by zero throw `DivisionByZeroError`; `%` takes the dividend's sign;
 //!   `<<`/`>>` by a negative count throw `ArithmeticError`, by 64 or more give 0 (or -1).
 //! - Floats print with `precision=14` (`echo`, string conversion) and with
-//!   `serialize_precision=-1` (`json_encode`, the shortest round-trip form). `round` is PHP 8.4's
-//!   (the value is compared with the decimal edge, so `round(1.005, 2)` is `1.01`); `sprintf`'s
+//!   `serialize_precision=-1` (`json_encode`, the shortest round-trip form). `round` and
+//!   `number_format` follow the app's PHP versions (`crate::php_round`); `sprintf`'s
 //!   `%f` rounds the exact binary value half-to-even, as PHP does.
 //! - `mt_srand`/`mt_rand` are PHP's MT19937 (the corrected `MT_RAND_MT19937`, and `MT_RAND_PHP`),
 //!   with `mt_rand()` shifted right by one and `mt_rand(min, max)` by PHP's rejection sampling.
@@ -1906,109 +1906,61 @@ pub fn hash_hmac(name: &Str, data: &Str, key: &Str, binary: bool) -> Result<Str>
 // Numbers
 // ---------------------------------------------------------------------------------------------
 
-fn pow10(p: i32) -> f64 {
-    const P: [f64; 23] = [
-        1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16,
-        1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
-    ];
-    if (0..=22).contains(&p) {
-        P[p as usize]
-    } else {
-        // C's `pow(10.0, power)`, as `php_intpow10` calls it: the nearest double but at 23 and
-        // 210 (one up), whatever the platform's own `pow`.
-        match p {
-            23 => f64::from_bits(0x44B5_2D02_C7E1_4AF7),
-            210 => f64::from_bits(0x6B88_557F_3132_6BBC),
-            _ => format!("1e{p}").parse().unwrap_or(f64::INFINITY),
-        }
-    }
+/// `round($value, $places)` as the app's PHP versions answer it, or the 501 where they differ
+/// (`crate::php_round`).
+pub fn round(value: f64, places: i64) -> Result<f64> {
+    crate::php_round::round(value, places).ok_or_else(|| Throwable::stop(crate::php_round::GAP))
 }
 
-/// `round($value, $places)` (`PHP_ROUND_HALF_UP`): PHP 8.4's `_php_math_round` and
-/// `php_round_helper` (ext/standard/math.c), step by step. The integral part is taken from
-/// `value * 10^places` and corrected by one when `integral ± 1` scaled back is `value` itself
-/// (`0.285 * 1e10` is `2849999999.9999995`); it then moves away from zero when `|value|` reaches
-/// the half-way point computed back in `value`'s scale.
-pub fn round(value: f64, places: i64) -> f64 {
-    if !value.is_finite() || value == 0.0 {
-        return value;
-    }
-    let places = places.clamp(i64::from(i32::MIN) + 1, i64::from(i32::MAX)) as i32;
-    if places == 0 && value == value.trunc() {
-        return value;
-    }
-    let exponent = pow10(places.abs());
-    let scaled = if places > 0 {
-        value * exponent
-    } else {
-        value / exponent
-    };
-    let (mut tmp, tmp2) = if value >= 0.0 {
-        (scaled.floor(), scaled.floor() + 1.0)
-    } else {
-        (scaled.ceil(), scaled.ceil() - 1.0)
-    };
-    let back = if places > 0 {
-        tmp2 / exponent
-    } else {
-        tmp2 * exponent
-    };
-    if back == value {
-        tmp = tmp2;
-    }
-    if tmp.abs() >= 1e16 {
-        return value;
-    }
-    let half = tmp + 0.5f64.copysign(tmp);
-    let edge = if places > 0 {
-        (half / exponent).abs()
-    } else {
-        (half * exponent).abs()
-    };
-    if value.abs() >= edge {
-        tmp += 1.0f64.copysign(tmp);
-    }
-    if places.abs() < 23 {
-        if places > 0 {
-            tmp / exponent
-        } else {
-            tmp * exponent
-        }
-    } else {
-        // `snprintf("%15fe%d", tmp, -places)` and `zend_strtod`: `tmp` is integral, so its
-        // six decimals are zeros. PHP's text of a negative zero has no sign.
-        if tmp == 0.0 {
-            return 0.0;
-        }
-        let text = format!("{tmp:.6}e{}", -i64::from(places));
-        text.parse::<f64>()
-            .ok()
-            .filter(|f| f.is_finite())
-            .unwrap_or(value)
-    }
-}
-
-/// `round` of an untyped value: an int stays an int when `places >= 0`.
+/// `round` of an untyped value: an int is itself, as a float, when `places >= 0`.
 pub fn round_value(v: &Value, places: i64) -> Result<Value> {
     match number(v, "round")? {
         Value::Int(i) if places >= 0 => Ok(Value::Float(i as f64)),
-        n => Ok(Value::Float(round(to_float(&n), places))),
+        n => Ok(Value::Float(round(to_float(&n), places)?)),
     }
 }
 
-/// `number_format($num, $decimals, $decimal_separator, $thousands_separator)`: PHP 8.4's
-/// `_php_math_number_format_ex`. The magnitude is rounded with the decimals as given (a negative
-/// count rounds to tens, hundreds, ...), then printed with `%.*F` and at least zero decimals.
-pub fn number_format(num: f64, decimals: i64, dec_point: &Str, thousands: &Str) -> Str {
-    // A float of 2^52 or more has no fraction left: PHP formats it as an int (exactly).
-    if (num >= 4_503_599_627_370_496.0 || num <= -4_503_599_627_370_496.0)
+/// `number_format($num, $decimals, $decimal_separator, $thousands_separator)` of a float as the
+/// app's PHP versions answer it, or the 501 where they differ (`crate::php_round`).
+pub fn number_format(num: f64, decimals: i64, dec_point: &Str, thousands: &Str) -> Result<Str> {
+    decimals_fit(decimals)?;
+    crate::php_round::answer(
+        |php| number_format_on(php, num, decimals, dec_point, thousands),
+        |a, b| a == b,
+    )
+    .ok_or_else(|| Throwable::stop(crate::php_round::GAP))
+}
+
+/// A count of decimals past C's int: PHP 8.6 throws, the versions before it clamp the count.
+fn decimals_fit(decimals: i64) -> Result<()> {
+    if i32::try_from(decimals).is_err() {
+        return Err(Throwable::stop(
+            "number_format() with a count of decimals past 32 bits isn't translated",
+        ));
+    }
+    Ok(())
+}
+
+/// PHP's `_php_math_number_format_ex`: the magnitude is rounded with the decimals as given (a
+/// negative count rounds to tens, hundreds, ...), then printed with `%.*F` and at least zero
+/// decimals.
+pub fn number_format_on(
+    php: crate::php_round::Rounding,
+    num: f64,
+    decimals: i64,
+    dec_point: &Str,
+    thousands: &Str,
+) -> Str {
+    // From PHP 8.4 a float of 2^52 or more, which has no fraction left, is formatted as an int.
+    if php != crate::php_round::Rounding::Php83
+        && (num >= 4_503_599_627_370_496.0 || num <= -4_503_599_627_370_496.0)
         && (-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0).contains(&num)
     {
-        return number_format_long(num as i64, decimals, dec_point, thousands);
+        return format_long(num as i64, decimals, dec_point, thousands);
     }
     let mut negative = num < 0.0;
     let places = decimals.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
-    let d = round(num.abs(), places);
+    let d = php.round(num.abs(), places);
     let dec = places.max(0) as usize;
     if d.is_nan() {
         return Str::from("nan");
@@ -2042,9 +1994,19 @@ pub fn number_format(num: f64, decimals: i64, dec_point: &Str, thousands: &Str) 
     Str::from(out)
 }
 
-/// `number_format()` of an int: PHP 8.4's `_php_math_number_format_long`. A negative count of
+/// `number_format()` of an int, from PHP 8.3 (`_php_math_number_format_long`). A negative count of
 /// decimals rounds half up in unsigned arithmetic (wrapping like C's `zend_ulong`).
-pub fn number_format_long(num: i64, decimals: i64, dec_point: &Str, thousands: &Str) -> Str {
+pub fn number_format_long(
+    num: i64,
+    decimals: i64,
+    dec_point: &Str,
+    thousands: &Str,
+) -> Result<Str> {
+    decimals_fit(decimals)?;
+    Ok(format_long(num, decimals, dec_point, thousands))
+}
+
+fn format_long(num: i64, decimals: i64, dec_point: &Str, thousands: &Str) -> Str {
     let mut negative = num < 0;
     let mut n = num.unsigned_abs();
     if decimals < 0 {
@@ -2116,10 +2078,10 @@ pub fn number_format_value(
             )));
         }
     };
-    Ok(match n {
+    match n {
         Value::Int(i) => number_format_long(i, decimals, dec_point, thousands),
         other => number_format(to_float(&other), decimals, dec_point, thousands),
-    })
+    }
 }
 
 /// `abs`, `floor`, `ceil` of an untyped number.

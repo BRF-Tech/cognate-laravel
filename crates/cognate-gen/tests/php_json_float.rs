@@ -4,6 +4,9 @@
 //! where PHP's json_encode throws, and every other byte as serde_json's own writer
 //! (laravel-rust's `Json`) writes it.
 
+#[allow(dead_code)]
+#[path = "../templates/laravel-rust/php_round.rs"]
+mod php_round;
 #[path = "../templates/laravel-rust/php_rt.rs"]
 mod php_rt;
 

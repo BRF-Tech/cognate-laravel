@@ -9607,25 +9607,29 @@ fn php_range_paths() -> Vec<RangeRow> {
 /// <version>`.
 const FACTS_PHP: &str = "; facts taken with PHP ";
 
-/// tenant-app generated from a copy whose composer.json declares `require.php` = `range` (`""`:
+/// An app of the fixtures generated from a copy whose composer.json declares `require.php` = `range` (`""`:
 /// the fixture as committed, which declares none; with [`FACTS_PHP`], the copy's facts'
 /// `generator.php` is that version), with the copy's path taken out of every file.
-fn tenant_with_php_range(range: &str) -> BTreeMap<String, String> {
+fn app_with_php_range(name: &str, range: &str) -> BTreeMap<String, String> {
     let (range, facts_php) = match range.split_once(FACTS_PHP) {
         Some((range, php)) => (range, Some(php)),
         None => (range, None),
     };
     let dir = tempfile::tempdir().unwrap();
     let app = dir.path().join("app");
-    copy_tree(&root().join("tests/fixtures/tenant-app/app"), &app);
-    if !range.is_empty() {
+    copy_tree(&root().join("tests/fixtures").join(name).join("app"), &app);
+    {
         let path = app.join("composer.json");
         let mut composer: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        composer["require"] = serde_json::json!({ "php": range });
+        composer["require"] = if range.is_empty() {
+            serde_json::json!({})
+        } else {
+            serde_json::json!({ "php": range })
+        };
         std::fs::write(&path, serde_json::to_string_pretty(&composer).unwrap()).unwrap();
     }
-    let mut opts = options("tenant-app");
+    let mut opts = options(name);
     if let Some(php) = facts_php {
         let mut facts: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
@@ -9649,6 +9653,75 @@ fn tenant_with_php_range(range: &str) -> BTreeMap<String, String> {
     out
 }
 
+fn tenant_with_php_range(range: &str) -> BTreeMap<String, String> {
+    app_with_php_range("tenant-app", range)
+}
+
+/// An app whose code calls `round()` follows its PHP range (`php_range::ROUNDING`): one rule where
+/// every version it admits has it; both rules on a range that admits both, where the report names
+/// each call that can stop a request (`details.run_time_guards`) and the unit's status stays; a gap
+/// where the range admits a version that isn't measured, or there is no range.
+#[test]
+fn round_follows_the_apps_declared_php_range() {
+    let unit = |out: &BTreeMap<String, String>| -> serde_json::Value {
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == "service:App\\Services\\Mosaic\\Tray")
+            .unwrap()
+            .clone()
+    };
+    let settled = app_with_php_range("services-app", "^8.4");
+    for (range, rule) in [
+        ("~8.3.0", "ROUNDING: Rounding = Rounding::Php83;"),
+        ("^8.4", "ROUNDING: Rounding = Rounding::Php84;"),
+        ("^8.3", "ROUNDING: Rounding = Rounding::Both;"),
+    ] {
+        let out = app_with_php_range("services-app", range);
+        assert!(out["src/php_round.rs"].contains(rule), "{range}: {rule}");
+        let (got, want) = (unit(&out), unit(&settled));
+        assert_eq!(got["status"], want["status"], "{range}");
+        assert_eq!(got["gaps"], want["gaps"], "{range}");
+        let guards = got["details"]["run_time_guards"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        if range == "^8.3" {
+            assert_eq!(guards.len(), 3, "{guards:?}");
+            for g in &guards {
+                let text = g.as_str().unwrap();
+                for word in [
+                    "round() at app/Services/Mosaic/Tray.php:",
+                    "`^8.3`",
+                    "`~8.3.0` or `^8.4`",
+                ] {
+                    assert!(text.contains(word), "{word}: {text}");
+                }
+            }
+            assert!(
+                out["src/php_round.rs"]
+                    .contains("the app's PHP range `^8.3` (composer.json require.php) admits both")
+            );
+        } else {
+            assert!(guards.is_empty(), "{range}: {guards:?}");
+        }
+    }
+    for (range, word) in [
+        ("^8.2", "PHP 8.2 too, where this isn't measured"),
+        ("", "the app declares no PHP range"),
+    ] {
+        let got = unit(&app_with_php_range("services-app", range));
+        let gaps = got["gaps"].to_string();
+        assert_eq!(got["status"], "partial", "{range}");
+        assert!(
+            gaps.contains("round()") && gaps.contains(word),
+            "{range}: {gaps}"
+        );
+    }
+}
+
 /// Behaviour PHP changed between minor versions keys on the app's declared PHP range (the root
 /// composer.json's `require.php`), never on the PHP the facts were taken with: a PostgreSQL
 /// `double precision` or `real` column without a cast, which PHP's PDO fetches as text on 8.3 and
@@ -9662,7 +9735,8 @@ fn tenant_with_php_range(range: &str) -> BTreeMap<String, String> {
 /// newer than every one the generator lists (rows `<range>; facts taken with PHP <version>`) make
 /// every such use a 501, as no range does, and the report warns, naming both versions. Writes,
 /// filters, null tests and `mb_strtoupper()` never depend on the range, and nothing else moves:
-/// every other unit, and every file but the controller's and the report, is the same under every
+/// every other unit, and every file but the controller's, the report and the rounding rule, is the
+/// same under every
 /// range.
 #[test]
 fn php_version_keyed_sites_follow_the_apps_declared_php_range() {
@@ -9749,7 +9823,8 @@ fn php_version_keyed_sites_follow_the_apps_declared_php_range() {
     for (range, out) in &outs {
         let paths: Vec<&String> = out.keys().chain(base.keys()).collect();
         for path in paths {
-            if path == file || path == "cognate/report.json" {
+            // The rounding rule is the range's own (`round_follows_the_apps_declared_php_range`).
+            if path == file || path == "cognate/report.json" || path == "src/php_round.rs" {
                 continue;
             }
             if out.get(path) != base.get(path) {

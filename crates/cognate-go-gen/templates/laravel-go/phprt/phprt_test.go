@@ -421,8 +421,47 @@ func TestRoundReadsManyPlacesBackFromText(t *testing.T) {
 		{0x8021fa182c40c60c, 307, 0x0000000000000000},
 		{0x8000000000000000, -22, 0x8000000000000000},
 	} {
-		if got := math.Float64bits(Round(math.Float64frombits(c.value), c.places)); got != c.want {
-			t.Errorf("round(%016x, %d) = %016x, PHP answers %016x", c.value, c.places, got, c.want)
+		got, settled := roundFor(roundsBoth, math.Float64frombits(c.value), c.places)
+		if !settled || math.Float64bits(got) != c.want {
+			t.Errorf("round(%016x, %d) = %016x, %v; PHP answers %016x", c.value, c.places, math.Float64bits(got), settled, c.want)
 		}
+	}
+}
+
+// Where PHP 8.3 and 8.4 round alike the app gets the answer whatever its PHP range; where they
+// don't, an app that admits both stops with the 501 no catch takes, and names its range. A zero's
+// sign is an answer too.
+func TestRoundFollowsTheAppsPHPRange(t *testing.T) {
+	for _, c := range []struct {
+		value    float64
+		places   int64
+		old, now float64
+	}{
+		{0.285, 2, 0.29, 0.29},
+		{1.955, 2, 1.96, 1.96},
+		{-0.4, 0, math.Copysign(0, -1), math.Copysign(0, -1)},
+		{1857.0249999999999, 2, 1857.03, 1857.02},
+		{57.49999999999999, 0, 58, 57},
+		{-math.SmallestNonzeroFloat64, -10, 0, math.Copysign(0, -1)},
+	} {
+		same := math.Float64bits(c.old) == math.Float64bits(c.now)
+		if got, settled := roundFor(roundsPHP83, c.value, c.places); !settled || math.Float64bits(got) != math.Float64bits(c.old) {
+			t.Errorf("round(%v, %d) on 8.3 = %v, %v; want %v", c.value, c.places, got, settled, c.old)
+		}
+		if got, settled := roundFor(roundsPHP84, c.value, c.places); !settled || math.Float64bits(got) != math.Float64bits(c.now) {
+			t.Errorf("round(%v, %d) on 8.4 = %v, %v; want %v", c.value, c.places, got, settled, c.now)
+		}
+		if _, settled := roundFor(roundsBoth, c.value, c.places); settled != same {
+			t.Errorf("round(%v, %d) on both: settled %v, want %v", c.value, c.places, settled, same)
+		}
+	}
+	if appRounding != roundsBoth {
+		return
+	}
+	// Outside a request, as a job or a command enters the services.
+	_, err := Catch(func() float64 { return Round(57.49999999999999, 0) })
+	var e *php.Exception
+	if !errors.As(err, &e) || e.InstanceOf("Throwable") || !e.InstanceOf(php.NotTranslatedClass) || e.Message != roundingGap {
+		t.Errorf("round() of a value the versions round differently: %v, want the guard", err)
 	}
 }

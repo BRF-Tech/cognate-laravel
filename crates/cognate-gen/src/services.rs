@@ -261,6 +261,9 @@ pub(crate) struct World {
     fully: BTreeSet<String>,
     /// The container bindings the app's service providers make, by abstract.
     bindings: BTreeMap<String, Vec<Binding>>,
+    /// Why the app's PHP versions don't settle how a float is rounded
+    /// ([`crate::php_range::Range::rounding`]), as a gap's evidence.
+    rounding_gap: Option<String>,
 }
 
 impl World {
@@ -1252,6 +1255,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
         booted: BTreeSet::new(),
         fully: BTreeSet::new(),
         bindings: BTreeMap::new(),
+        rounding_gap: facts.php_range.rounding().err(),
     };
     for (file, c, strict) in &parsed {
         let mut info = class_info(
@@ -6146,6 +6150,9 @@ impl<'w> Tr<'w> {
                 rt(RtFn::Sprintf, vs, T::Str)
             }
             "number_format" => {
+                if let Some(why) = &w.rounding_gap {
+                    return self.not_yet("number_format()", why.clone());
+                }
                 // `int|float $num`: an int takes PHP's integer path (exact, `_long`).
                 let num = self.expr(arg(0)?)?;
                 let dec = opt!(1, T::Int, lit(K::Int(0), T::Int));
@@ -6290,11 +6297,16 @@ impl<'w> Tr<'w> {
                 if n > 2 {
                     return self.not_yet("round() with a mode", "");
                 }
+                if let Some(why) = &w.rounding_gap {
+                    return self.not_yet("round()", why.clone());
+                }
                 let places = opt!(1, T::Int, lit(K::Int(0), T::Int));
                 let e = arg(0)?;
                 let v = self.expr(e)?;
                 match v.ty {
-                    T::Float | T::Int => rt(RtFn::Round, vec![self.as_f64(&v), places], T::Float),
+                    // An int with places is itself: PHP 8.4 moves some floats of the same value
+                    // (`round(897296494307695.0, 1)` is 897296494307695.1).
+                    T::Float => rt(RtFn::Round, vec![v.node, places], T::Float),
                     _ => {
                         let call = nk(
                             w,

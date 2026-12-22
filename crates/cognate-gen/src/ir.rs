@@ -74,6 +74,9 @@ pub struct App {
     /// The app's Laravel major, when the facts name it: PHP's `isJson()` differs between majors
     /// (`src/http/php_input.rs`).
     pub laravel_major: Option<u64>,
+    /// How the app's PHP versions round a float; `None` when they don't settle it and nothing
+    /// rounds (`src/php_round.rs`).
+    pub rounding: Option<crate::php_range::Rounding>,
     /// The app's value classes that hold models: structs of `src/app_code.rs`.
     pub records: Vec<crate::body::app::RecordDef>,
     /// A translated body sends a request with Laravel's `Http` client: `src/http_client.rs`.
