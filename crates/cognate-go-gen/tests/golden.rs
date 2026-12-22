@@ -6284,6 +6284,20 @@ fn a_key_is_dropped_only_where_php_drops_it() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// A listener PHP runs on a write's events keeps the write in PHP, whatever is known of its
+/// stamps and keys.
+#[test]
+fn a_write_whose_event_has_a_listener_is_a_gap() {
+    let fixtures = cognate_dir().join("crates/cognate-gen/tests/fixtures");
+    let bad = model_writes::check_listeners(&fixtures, "go", |facts| {
+        let mut options = options("writes-app");
+        options.php_facts = facts.to_owned();
+        let outputs = outputs_of(&options, false);
+        serde_json::from_str(&outputs["cognate/report.json"]).unwrap()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// What is wrong with handles-app's routes of one group of cases (`common/objects.rs`).
 fn objects(group: &str) -> Vec<String> {
     let outputs = outputs("handles-app");

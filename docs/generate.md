@@ -2541,6 +2541,10 @@ in the checked list makes them unknown, and the write answers 501 with the reaso
   aren't filtered. With php-facts from before `laravel.mass_assignment`, a write whose keys are all
   fillable is translated and any other is a gap.
 
+These rules only take writes away. A write that fires a model event is translated only when the
+listeners of that event are known and translated too ([model events](#transactions-jobs-and-model-events)); a query's
+`update()` and `saveQuietly()` fire none.
+
 The [write examples](../crates/cognate-gen/tests/fixtures/writes-app/cases.json) give the
 translated and refused forms, with PHP's answers on Laravel 12 and 13.
 

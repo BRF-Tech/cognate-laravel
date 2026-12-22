@@ -172,6 +172,93 @@ pub fn check_drops(
     bad
 }
 
+/// The model events PHP fires on the way of an `exact` case's write: those it always fires, and
+/// those another run of the same code fires (a `firstOrNew()` that finds a row, say).
+fn fired(case: &str) -> (&'static [&'static str], &'static [&'static str]) {
+    let is = |ends: &[&str]| ends.iter().any(|e| case.ends_with(e));
+    if is(&["Forced", "Mass"]) {
+        (&[], &[])
+    } else if is(&["Increment"]) {
+        (&["updating"], &[])
+    } else if is(&["Update", "Save", "Set"]) {
+        (&["saving", "updating"], &[])
+    } else if is(&["Upserted"]) {
+        (&["saving", "updating"], &["creating"])
+    } else if is(&["New", "Inserted"]) {
+        (&["saving", "creating"], &["updating"])
+    } else if is(&["Create", "Kept", "Local", "Keyed"]) {
+        (&["saving", "creating"], &[])
+    } else {
+        panic!("{case}: which events does its write fire?")
+    }
+}
+
+/// What is wrong when PHP runs a listener on the models' events: a write whose stamps, parents and
+/// keys are known still isn't translated when it fires one. The writes that fire none (a query's
+/// `update()`, `saveQuietly()`) are as before, and without the listeners in php-facts no model is
+/// translated at all. `report` generates the app with the facts at its argument.
+pub fn check_listeners(
+    fixtures: &Path,
+    target: &str,
+    report: impl Fn(&Path) -> Value,
+) -> Vec<String> {
+    let cases = read(fixtures, "cases.json");
+    let mut bad = Vec::new();
+    for (mode, event, why) in [
+        ("a listener", "saving", "`Stamped`'s `saving` event"),
+        ("a listener", "creating", "`Stamped`'s `creating` event"),
+        ("a listener", "updating", "`Stamped`'s `updating` event"),
+        ("a wildcard", "saving", "`Stamped`'s `saving` event"),
+        ("facts without the listeners", "", "collect the facts again"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let facts = facts(fixtures, dir.path(), |f| {
+            if mode == "a wildcard" {
+                f["laravel"]["events"]["wildcards"] =
+                    serde_json::json!([format!("eloquent.{event}: *")]);
+                return;
+            }
+            for m in f["laravel"]["models"].as_array_mut().unwrap() {
+                let raw = m["raw"].as_object_mut().unwrap();
+                if event.is_empty() {
+                    raw.remove("observers");
+                } else {
+                    raw["observers"] =
+                        serde_json::json!([{"event": event, "observer": ["Closure"]}]);
+                }
+            }
+        });
+        let report = report(&facts);
+        if !report.to_string().contains(why) {
+            bad.push(format!("{mode} {event}: the report doesn't say {why:?}"));
+        }
+        let (mut kept, mut open) = (0, 0);
+        for case in cases.as_array().unwrap() {
+            let (group, name) = (text(case, "group"), text(case, "case"));
+            let expect = case[target].as_str().or(case["expect"].as_str()).unwrap();
+            let route = route(&report, group, name);
+            let exact = expect == "exact" && !event.is_empty() && {
+                let (always, sometimes) = fired(name);
+                if sometimes.contains(&event) {
+                    continue;
+                }
+                !always.contains(&event)
+            };
+            kept += usize::from(expect == "exact" && !exact);
+            open += usize::from(exact);
+            if (route["status"] == "generated") != exact {
+                bad.push(format!(
+                    "{mode} {event}: {name}: the route is {} {}",
+                    route["status"], route["gaps"]
+                ));
+            }
+        }
+        assert!(kept > 5, "{mode} {event}: {kept} writes fire it");
+        assert!(event.is_empty() || open > 3, "{mode} {event}: {open} don't");
+    }
+    bad
+}
+
 fn copy(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap().flatten() {
