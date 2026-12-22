@@ -52,7 +52,7 @@ crates/cognate-bridge-gen  Typed Rust clients from a PHP app's bridge schema (`c
 crates/cognate-compat   Laravel PHP <-> Laravel Rust compatibility kit (Rust side)
 crates/cognate-diff     The differential test harness behind `cargo cognate diff`
 crates/cognate-gen      The deterministic generators behind `cargo cognate generate`
-crates/cognate-go-gen        The Laravel Go target over the generators' IR (templates/laravel-go-0.2/)
+crates/cognate-go-gen        The Laravel Go target over the generators' IR (templates/laravel-go/)
 crates/cargo-cognate-go      CLI: `cargo cognate-go generate` (the options of `cargo cognate generate`)
 go/                    Go module: the bridge client (go/bridge), the connector (go/connector, go/cmd/cognate-connector) and the kit's Go side (go/compat)
 compat/                The kit's PHP harness, test keys and fixtures (PHP, Rust and Go)

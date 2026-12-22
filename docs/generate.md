@@ -574,7 +574,7 @@ don't have this problem: they go to PHP whole, with the browser's cookies.
 `DELETE`, `OPTIONS`) on `Illuminate\Routing\RedirectController` with the destination and status as
 route defaults; `permanentRedirect` is the same with `301`. laravel-rust's `route.redirect` answers
 with another `Location` and no body, so the generator writes the handler itself
-(`src/http/handlers/route_redirects.rs`, over `templates/laravel-rust-0.1/redirect.rs`),
+(`src/http/handlers/route_redirects.rs`, over `templates/laravel-rust/redirect.rs`),
 registered with `route.any` on the source URI with the route's middleware, in its group (`web`,
 `api`, or none). It follows `RedirectController::__invoke` (Laravel 13) and Symfony's
 `RedirectResponse`:
@@ -645,7 +645,7 @@ serves a local disk from a mount, but with its own scheme (an `operation` query 
 absolute signature payload) and its own headers (`nosniff`, another CSP, byte ranges; see
 `laravel-rust-http-0.1.4/src/storage/web.rs`), so a URL PHP signed fails there and the answers
 differ. The generator writes the handlers itself instead (`src/http/handlers/storage.rs`, over
-`templates/laravel-rust-0.1/storage.rs`), registered on the PHP URIs as `{uri}/{*path}`:
+`templates/laravel-rust/storage.rs`), registered on the PHP URIs as `{uri}/{*path}`:
 
 - the disk's root and `visibility` come from `config/filesystems.php`, or from Laravel's own copy
   when the app doesn't configure the disk (Laravel merges `filesystems.disks` by name); `{uri}`
@@ -3275,7 +3275,7 @@ read), the v0.11 rule stays: a closure over the code and its constants is recomp
 waits for a `recompute` decision (`cache:<file>:<line>`); its review entry now says why the store
 isn't shared.
 
-**What the generated app does** (`src/php_cache.rs`, from `templates/laravel-rust-0.1/php_cache.rs`
+**What the generated app does** (`src/php_cache.rs`, from `templates/laravel-rust/php_cache.rs`
 and `php_serialize.rs`, generated only when a translated body uses it):
 
 | Store (run time) | Generated app |
@@ -3402,7 +3402,7 @@ Attachments are gaps.
 The app's own classes that no other generator owns (under `app/**` and `Modules/**`, outside
 `Http`, `Models`, `Jobs`, `Console`, `Policies`, `Providers`, `Filament`, `Livewire` and the like)
 are translated into plain Rust modules, `src/services/<namespace>.rs`, over PHP's value semantics
-(`src/php_rt.rs`, copied from `crates/cognate-gen/templates/laravel-rust-0.1/php_rt.rs`). The
+(`src/php_rt.rs`, copied from `crates/cognate-gen/templates/laravel-rust/php_rt.rs`). The
 translation uses no Laravel Rust API, so it doesn't depend on the release.
 
 The translation is a tree (`php_ir`, see [Layers](#layers-facts-ir-target)) the target prints:
