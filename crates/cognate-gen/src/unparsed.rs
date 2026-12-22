@@ -173,7 +173,11 @@ pub fn read(facts: &Facts, parsed: &mut Vec<(String, File)>) -> Unparsed {
         let file = php::parse(&source);
         if let Some(b) = broken(&file) {
             if outside(rel) {
-                not_running.push((rel.clone(), b, String::from_utf8_lossy(&source).into_owned()));
+                not_running.push((
+                    rel.clone(),
+                    b,
+                    String::from_utf8_lossy(&source).into_owned(),
+                ));
             } else {
                 out.files.insert(rel.clone(), b);
             }
@@ -238,9 +242,7 @@ fn only_its_routes(facts: &Facts, rel: &str, candidates: &BTreeSet<String>) -> b
     };
     let mut names = declared(&String::from_utf8_lossy(&source));
     names.extend(stem(rel));
-    !named_by_running_code(facts, &names, candidates, |f| {
-        f != rel && !is_route_file(f)
-    })
+    !named_by_running_code(facts, &names, candidates, |f| f != rel && !is_route_file(f))
 }
 
 fn stem(rel: &str) -> Option<String> {
