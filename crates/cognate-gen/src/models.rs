@@ -17,6 +17,7 @@ use crate::facts::{Facts, PhpModel};
 use crate::ir::{self, Driver, FieldType, RelationKind};
 use crate::names;
 use crate::php::{self, Expr};
+use crate::relation_keys;
 use crate::report::{Gap, GapClass, Kind, Status, Unit};
 use crate::schema::{Column, DbSchema, Table};
 
@@ -1263,6 +1264,10 @@ fn analyze_with(
         .collect();
     // (child index, morph name) -> parents (index)
     let mut morph_groups: BTreeMap<(usize, String), BTreeSet<usize>> = BTreeMap::new();
+    // Each morph-one and morph-many: (parent index, its method, child index, morph name).
+    let mut morph_links: Vec<(usize, String, usize, String)> = Vec::new();
+    // The child's own morph-to method, when it is modelled.
+    let mut morph_methods: BTreeMap<(usize, String), String> = BTreeMap::new();
     let mut relations: Vec<Vec<ir::Relation>> = vec![Vec::new(); pending.len()];
     let mut gaps: Vec<Vec<Gap>> = vec![Vec::new(); pending.len()];
     for (i, p) in pending.iter().enumerate() {
@@ -1302,6 +1307,10 @@ fn analyze_with(
                 .and_then(|s| s.class(&p.php.class))
                 .and_then(|c| c.method(&rel.name))
                 .and_then(relation_call);
+            // Another method than Eloquent's own (a helper of the app's) takes its own arguments.
+            let call = call.filter(|c| {
+                !relation_keys::modelled(&rel.kind) || relation_keys::builds(&c.method, &rel.kind)
+            });
             let Some(call) = call else {
                 gaps[i].push(gap(
                     "relation whose definition isn't a plain `return $this->...()`",
@@ -1354,23 +1363,74 @@ fn analyze_with(
             let related = by_class.get(&rel.related).copied();
             let field = names::unique(names::ident(&rel.name), &mut rel_names);
             let kind = rel.kind.as_str();
-            let str_arg = |n: usize| call.args.get(n).and_then(|a| a.as_str()).map(str::to_owned);
-            let has_dynamic_arg = call
-                .args
-                .iter()
-                .skip(1)
-                .any(|a| !matches!(a, Expr::Str(_) | Expr::Null));
-            if has_dynamic_arg && !matches!(kind, "MorphTo") {
+            let at = format!("`{}::{}()`", names::basename(&p.php.class), rel.name);
+            let keys = match relation_keys::bind(kind, &call.args) {
+                Ok(keys) => keys,
+                Err(why) => {
+                    gaps[i].push(gap(
+                        "relation with computed key arguments",
+                        format!("{at} {why}"),
+                    ));
+                    continue;
+                }
+            };
+            // What PHP joins on is the call's arguments and the models' own key names, unless
+            // the app replaces one of the methods Eloquent asks.
+            let own = relation_keys::overridden(
+                facts,
+                &p.php.class,
+                &[
+                    call.method.as_str(),
+                    "getForeignKey",
+                    "joiningTable",
+                    "joiningTableSegment",
+                ],
+            )
+            .or_else(|| {
+                relation_keys::overridden(
+                    facts,
+                    &rel.related,
+                    &["getForeignKey", "joiningTableSegment"],
+                )
+            });
+            if let Some(why) = own {
                 gaps[i].push(gap(
-                    "relation with computed key arguments",
-                    format!(
-                        "`{}::{}()` passes keys that aren't string literals",
-                        names::basename(&p.php.class),
-                        rel.name
-                    ),
+                    "relation whose keys the app's own method picks",
+                    format!("{at}: {why}"),
                 ));
                 continue;
             }
+            // The relation's name in PHP, when the call gives another than the method's.
+            if let Some(name) = keys.get("relation").filter(|n| *n != rel.name) {
+                gaps[i].push(gap(
+                    "relation under another name",
+                    format!("{at} names its relation `{name}`"),
+                ));
+                continue;
+            }
+            // The key names of this model and of the related one, as PHP's `getKeyName()`.
+            let key_names = relation_keys::key_name(facts, &p.php.class)
+                .and_then(|own| Ok((own, relation_keys::key_name(facts, &rel.related)?)));
+            let (own_key, related_key) = match key_names {
+                Ok(names) => names,
+                Err(why) => {
+                    gaps[i].push(gap(
+                        "relation on a key whose name isn't known",
+                        format!("{at}: {why}"),
+                    ));
+                    continue;
+                }
+            };
+            // A key column the table hasn't got: PHP's query fails on it, and the generated
+            // model has no field for it.
+            let absent = |table: &Table, column: &str| {
+                (!table.columns.iter().any(|c| c.name == column)).then(|| {
+                    gap(
+                        "relation whose key column isn't in the schema",
+                        format!("{at}: `{}.{column}`", table.name),
+                    )
+                })
+            };
             match kind {
                 "BelongsTo" | "HasOne" | "HasMany" | "BelongsToMany" => {
                     let Some(ri) = related else {
@@ -1383,16 +1443,22 @@ fn analyze_with(
                     let target = pending[ri].name.clone();
                     let mut args = Vec::new();
                     let optional;
-                    let mut keys = None;
+                    let mut joined = None;
                     match kind {
                         "BelongsTo" => {
-                            let fk = str_arg(1).unwrap_or_else(|| format!("{}_id", names::snake(&rel.name)));
+                            let fk = keys.get("foreignKey").map_or_else(
+                                || relation_keys::foreign_key(&rel.name, &related_key),
+                                str::to_owned,
+                            );
+                            let owner = keys.get("ownerKey").unwrap_or(&related_key).to_owned();
                             let Some(col) = p.table.columns.iter().find(|c| c.name == fk) else {
-                                gaps[i].push(gap("relation whose key column isn't in the schema", format!("`{}.{fk}`", p.table.name)));
+                                gaps[i].extend(absent(&p.table, &fk));
                                 continue;
                             };
-                            let owner = str_arg(2).unwrap_or_else(|| "id".to_owned());
-                            if let Some(g) = left_key(i, &fk).or_else(|| left_key(ri, &owner)) {
+                            if let Some(g) = absent(&pending[ri].table, &owner)
+                                .or_else(|| left_key(i, &fk))
+                                .or_else(|| left_key(ri, &owner))
+                            {
                                 gaps[i].push(g);
                                 continue;
                             }
@@ -1400,40 +1466,97 @@ fn analyze_with(
                             if fk != format!("{field}_id") {
                                 args.push(("foreign_key".to_owned(), field_of(&p.model, &fk)));
                             }
-                            if let Some(owner) = str_arg(2).filter(|o| o != "id") {
-                                args.push(("owner_key".to_owned(), field_of(&pending[ri].model, &owner)));
+                            if owner != "id" || key_column(&pending[ri]) != "id" {
+                                args.push((
+                                    "owner_key".to_owned(),
+                                    field_of(&pending[ri].model, &owner),
+                                ));
                             }
-                            keys = Some((fk.clone(), str_arg(2).unwrap_or_else(|| "id".to_owned())));
+                            joined = Some((fk, owner));
                         }
                         "HasOne" | "HasMany" => {
-                            let fk = str_arg(1).unwrap_or_else(|| format!("{}_id", names::snake(names::basename(&p.php.class))));
-                            if !pending[ri].table.columns.iter().any(|c| c.name == fk) {
-                                gaps[i].push(gap("relation whose key column isn't in the schema", format!("`{}.{fk}`", pending[ri].table.name)));
-                                continue;
-                            }
-                            let local = str_arg(2).unwrap_or_else(|| "id".to_owned());
-                            if let Some(g) = left_key(ri, &fk).or_else(|| left_key(i, &local)) {
+                            let fk = keys.get("foreignKey").map_or_else(
+                                || {
+                                    relation_keys::foreign_key(
+                                        names::basename(&p.php.class),
+                                        &own_key,
+                                    )
+                                },
+                                str::to_owned,
+                            );
+                            let local = keys.get("localKey").unwrap_or(&own_key).to_owned();
+                            if let Some(g) = absent(&pending[ri].table, &fk)
+                                .or_else(|| absent(&p.table, &local))
+                                .or_else(|| left_key(ri, &fk))
+                                .or_else(|| left_key(i, &local))
+                            {
                                 gaps[i].push(g);
                                 continue;
                             }
                             if fk != format!("{}_id", names::snake(&p.name)) {
-                                args.push(("foreign_key".to_owned(), field_of(&pending[ri].model, &fk)));
+                                args.push((
+                                    "foreign_key".to_owned(),
+                                    field_of(&pending[ri].model, &fk),
+                                ));
                             }
-                            if let Some(local) = str_arg(2).filter(|o| o != "id") {
+                            if local != "id" || key_column(p) != "id" {
                                 args.push(("local_key".to_owned(), field_of(&p.model, &local)));
                             }
-                            keys = Some((fk.clone(), str_arg(2).unwrap_or_else(|| "id".to_owned())));
+                            joined = Some((fk, local));
                             optional = true;
                         }
                         _ => {
-                            let (a, b) = (names::snake(names::basename(&p.php.class)), names::snake(names::basename(&rel.related)));
-                            let mut pair = [a.clone(), b.clone()];
-                            pair.sort();
-                            let table = str_arg(1).unwrap_or_else(|| pair.join("_"));
-                            let fpk = str_arg(2).unwrap_or_else(|| format!("{a}_id"));
-                            let rpk = str_arg(3).unwrap_or_else(|| format!("{b}_id"));
-                            if schema.table(&table).is_none() {
-                                gaps[i].push(gap("relation whose pivot table isn't in the schema", format!("`{table}`")));
+                            // The generated relation joins on both models' own keys.
+                            let parent = keys.get("parentKey").unwrap_or(&own_key);
+                            let other = keys.get("relatedKey").unwrap_or(&related_key);
+                            if parent != key_column(p) || other != key_column(&pending[ri]) {
+                                gaps[i].push(gap(
+                                    "many-to-many relation on another key than the models' own",
+                                    format!(
+                                        "{at} joins on `{}.{parent}` and `{}.{other}`",
+                                        p.table.name, pending[ri].table.name
+                                    ),
+                                ));
+                                continue;
+                            }
+                            let table = keys.get("table").map_or_else(
+                                || relation_keys::joining_table(&p.php.class, &rel.related),
+                                str::to_owned,
+                            );
+                            let fpk = keys.get("foreignPivotKey").map_or_else(
+                                || {
+                                    relation_keys::foreign_key(
+                                        names::basename(&p.php.class),
+                                        &own_key,
+                                    )
+                                },
+                                str::to_owned,
+                            );
+                            let rpk = keys.get("relatedPivotKey").map_or_else(
+                                || {
+                                    relation_keys::foreign_key(
+                                        names::basename(&rel.related),
+                                        &related_key,
+                                    )
+                                },
+                                str::to_owned,
+                            );
+                            let Some(pivot) = schema.table(&table) else {
+                                gaps[i].push(gap(
+                                    "relation whose pivot table isn't in the schema",
+                                    format!("{at}: `{table}`"),
+                                ));
+                                continue;
+                            };
+                            if let Some(g) = absent(pivot, &fpk).or_else(|| absent(pivot, &rpk)) {
+                                gaps[i].push(g);
+                                continue;
+                            }
+                            if fpk == rpk {
+                                gaps[i].push(gap(
+                                    "many-to-many relation with one pivot column for both keys",
+                                    format!("{at}: `{table}.{fpk}`"),
+                                ));
                                 continue;
                             }
                             let (ra, rb) = (names::snake(&p.name), names::snake(&target));
@@ -1465,17 +1588,19 @@ fn analyze_with(
                         args,
                         morph_field: None,
                         php_name: rel.name.clone(),
-                        keys,
+                        keys: joined,
                         order: order.clone(),
                     });
                 }
                 "MorphMany" | "MorphOne" => {
-                    let (Some(ri), Some(morph)) = (related, str_arg(1)) else {
+                    let (Some(ri), Some(morph)) = (related, keys.get("name").map(str::to_owned)) else {
                         gaps[i].push(gap("morph relation to a model that wasn't generated", format!("`{}::{}()`", names::basename(&p.php.class), rel.name)));
                         continue;
                     };
-                    if call.args.len() > 2 {
-                        gaps[i].push(gap("morph relation with custom columns", format!("`{}::{}()`", names::basename(&p.php.class), rel.name)));
+                    if ["type", "id", "localKey"].iter().any(|k| keys.get(k).is_some())
+                        || own_key != key_column(p)
+                    {
+                        gaps[i].push(gap("morph relation with custom columns", at));
                         continue;
                     }
                     if let Some(g) = left_key(ri, &format!("{morph}_type")).or_else(|| left_key(ri, &format!("{morph}_id"))) {
@@ -1483,6 +1608,7 @@ fn analyze_with(
                         continue;
                     }
                     morph_groups.entry((ri, morph.clone())).or_default().insert(i);
+                    morph_links.push((i, rel.name.clone(), ri, morph.clone()));
                     relations[i].push(ir::Relation {
                         kind: if kind == "MorphMany" { RelationKind::MorphMany } else { RelationKind::MorphOne },
                         field,
@@ -1497,17 +1623,21 @@ fn analyze_with(
                 }
                 "MorphTo" => {
                     // Built below from the parents that point at it.
-                    let name = str_arg(0).unwrap_or_else(|| rel.name.clone());
-                    if call.args.len() > 1 {
-                        gaps[i].push(gap("morph relation with custom columns", format!("`{}::{}()`", names::basename(&p.php.class), rel.name)));
+                    // Its columns are the snake case of its name, the method's by default.
+                    let name = keys.get("name").unwrap_or(&rel.name);
+                    let morph = relation_keys::php_snake(name);
+                    if ["type", "id", "ownerKey"].iter().any(|k| keys.get(k).is_some())
+                        || name != rel.name
+                    {
+                        gaps[i].push(gap("morph relation with custom columns", at));
                         continue;
                     }
-                    let morph = names::snake(&name);
                     if let Some(g) = left_key(i, &format!("{morph}_type")).or_else(|| left_key(i, &format!("{morph}_id"))) {
                         gaps[i].push(g);
                         continue;
                     }
-                    morph_groups.entry((i, morph)).or_default();
+                    morph_groups.entry((i, morph.clone())).or_default();
+                    morph_methods.insert((i, morph), rel.name.clone());
                 }
                 other => gaps[i].push(gap(
                     &format!("{other} relation"),
@@ -1533,22 +1663,54 @@ fn analyze_with(
             });
             continue;
         }
-        let type_col = format!("{morph}_type");
-        let id_col = format!("{morph}_id");
-        let table = &pending[*child].table;
-        let (Some(tc), Some(ic)) = (
-            table.columns.iter().find(|c| c.name == type_col),
-            table.columns.iter().find(|c| c.name == id_col),
-        ) else {
+        // The child's `#[morph_to]` field, which every parent's relation names. Where it can't be
+        // written, no parent's relation is modelled either.
+        let field = names::ident(morph);
+        let refused = morph_refusal(
+            &pending,
+            *child,
+            morph,
+            &field,
+            parents,
+            &relations[*child],
+            morph_methods.contains_key(&(*child, morph.clone())),
+        );
+        if let Some((construct, evidence)) = refused {
+            for (parent, method, ..) in morph_links
+                .iter()
+                .filter(|(_, _, c, m)| c == child && m == morph)
+            {
+                relations[*parent].retain(|r| r.php_name != *method);
+                gaps[*parent].push(Gap {
+                    class: GapClass::NotYet,
+                    construct: "morph relation whose other side isn't modelled".to_owned(),
+                    location: pending[*parent].file.clone(),
+                    evidence: format!(
+                        "`{}::{method}()`: {construct}: {evidence}",
+                        pending[*parent].name
+                    ),
+                    bridge: None,
+                });
+            }
+            let method = morph_methods
+                .get(&(*child, morph.clone()))
+                .map_or_else(|| morph.clone(), |m| format!("{m}()"));
             gaps[*child].push(Gap {
                 class: GapClass::NotYet,
-                construct: "morph relation whose columns aren't in the schema".to_owned(),
+                construct: construct.to_owned(),
                 location: pending[*child].file.clone(),
-                evidence: format!("`{}.{type_col}` / `{id_col}`", table.name),
+                evidence: format!("`{}::{method}`: {evidence}", pending[*child].name),
                 bridge: None,
             });
             continue;
+        }
+        let type_col = format!("{morph}_type");
+        let id_col = format!("{morph}_id");
+        let nullable = |column: &str| {
+            let columns = &pending[*child].table.columns;
+            columns.iter().any(|c| c.name == column && c.nullable)
         };
+        let optional = nullable(&type_col) || nullable(&id_col);
         let enum_name = names::unique(
             format!("{}{}", pending[*child].name, names::type_name(morph)),
             &mut enum_names,
@@ -1562,7 +1724,6 @@ fn analyze_with(
             module: pending[*child].module.clone(),
             variants,
         });
-        let optional = tc.nullable || ic.nullable;
         if let Some(f) = pending[*child]
             .model
             .fields
@@ -1571,25 +1732,6 @@ fn analyze_with(
         {
             f.ty = FieldType::MorphType(enum_name.clone());
         }
-        let mut taken: BTreeSet<String> = pending[*child]
-            .model
-            .fields
-            .iter()
-            .map(|f| f.name.clone())
-            .chain(relations[*child].iter().map(|r| r.field.clone()))
-            .collect();
-        let field = names::ident(morph);
-        if taken.contains(&field) {
-            gaps[*child].push(Gap {
-                class: GapClass::NotYet,
-                construct: "morph-to field name taken".to_owned(),
-                location: pending[*child].file.clone(),
-                evidence: format!("`{field}` is already a field of `{}`", pending[*child].name),
-                bridge: None,
-            });
-            continue;
-        }
-        taken.insert(field.clone());
         relations[*child].push(ir::Relation {
             kind: RelationKind::MorphTo,
             field,
@@ -1597,7 +1739,10 @@ fn analyze_with(
             optional,
             args: Vec::new(),
             morph_field: None,
-            php_name: morph.clone(),
+            php_name: morph_methods
+                .get(&(*child, morph.clone()))
+                .unwrap_or(morph)
+                .clone(),
             keys: None,
             order: Vec::new(),
         });
@@ -1670,14 +1815,93 @@ fn analyze_with(
     }
 }
 
-/// Why PHP keeps the model `p`: the model leaves out its key column (the single primary key
-/// column, else `id`), and a generated model needs one. `None`: it keeps its key, or the table
-/// has none.
+/// Why the `#[morph_to]` field `field` of `child` (the morph `morph` of `parents`) isn't written:
+/// the gap's construct and evidence. Laravel Rust reads the morph from the fields
+/// `<field>_type` and `<field>_id`, and every model of its enum has the id field's key type.
+fn morph_refusal(
+    pending: &[Pending],
+    child: usize,
+    morph: &str,
+    field: &str,
+    parents: &BTreeSet<usize>,
+    relations: &[ir::Relation],
+    declared: bool,
+) -> Option<(&'static str, String)> {
+    let c = &pending[child];
+    if !declared && c.php.relations.iter().any(|r| r.kind == "MorphTo") {
+        return Some((
+            "morph-to relation that isn't modelled",
+            format!("`{}` has no plain morph-to for `{morph}`", c.name),
+        ));
+    }
+    let (type_col, id_col) = (format!("{morph}_type"), format!("{morph}_id"));
+    let held = |column: &str| {
+        c.model
+            .fields
+            .iter()
+            .find(|f| f.column.as_deref().unwrap_or(&f.name) == column)
+    };
+    let (Some(ty), Some(id)) = (held(&type_col), held(&id_col)) else {
+        return Some((
+            "morph relation whose columns aren't in the schema",
+            format!("`{}.{type_col}` / `{id_col}`", c.table.name),
+        ));
+    };
+    if c.model.fields.iter().any(|f| f.name == field)
+        || relations.iter().any(|r| r.field == field)
+        || ty.name != format!("{field}_type")
+        || id.name != format!("{field}_id")
+    {
+        return Some((
+            "morph-to field name taken",
+            format!("`{field}` can't be a field of `{}`", c.name),
+        ));
+    }
+    let other = parents.iter().map(|&pi| &pending[pi]).find(|p| {
+        let key = p.model.fields.iter().find(|f| f.key);
+        key.or_else(|| p.model.fields.iter().find(|f| f.name == "id"))
+            .is_none_or(|k| k.ty != id.ty)
+    })?;
+    Some((
+        "morph relation whose key types differ",
+        format!(
+            "`{}.{id_col}` hasn't the type of `{}.{}`",
+            c.table.name,
+            other.table.name,
+            key_column(other)
+        ),
+    ))
+}
+
+/// The column the generated model `p` has for its key: the table's own single key, else `id`.
+fn key_column(p: &Pending) -> &str {
+    p.model
+        .fields
+        .iter()
+        .find(|f| f.key)
+        .map_or("id", |f| f.column.as_deref().unwrap_or(&f.name))
+}
+
+/// Why PHP keeps the model `p`: the model has no key column (the single primary key column, else
+/// `id`) or leaves it out, and a generated model needs one: Laravel Rust's `#[model]` doesn't
+/// compile without, Laravel Go's `model.Query` panics. `None`: it keeps its key.
 fn kept_without_key(p: &Pending) -> Option<String> {
     let key = match p.table.primary_key.as_slice() {
         [single] => single.as_str(),
         _ if p.table.columns.iter().any(|c| c.name == "id") => "id",
-        _ => return None,
+        [] => {
+            return Some(format!(
+                "its table `{}` has no primary key and no `id` column, and a generated model needs one key column",
+                p.table.name
+            ));
+        }
+        several => {
+            return Some(format!(
+                "its table `{}` has the primary key ({}) and no `id` column, and a generated model needs one key column",
+                p.table.name,
+                several.join(", ")
+            ));
+        }
     };
     if let Some((_, why)) = p.model.left_out.iter().find(|(c, _)| c == key) {
         return Some(format!(
@@ -2643,7 +2867,9 @@ fn field_of(model: &ir::Model, column: &str) -> String {
 
 /// `return $this->belongsTo(User::class, 'author_id')->withDefault();` -> the relation call.
 struct RelationCall {
-    args: Vec<Expr>,
+    /// The method called on `$this`.
+    method: String,
+    args: Vec<php::Arg>,
     chain: Vec<String>,
     /// The arguments of each chained call, in `chain`'s order.
     chain_args: Vec<Vec<Expr>>,
@@ -2669,7 +2895,8 @@ fn relation_call(method: &php::FunctionLike) -> Option<RelationCall> {
                     chain.reverse();
                     chain_args.reverse();
                     return Some(RelationCall {
-                        args: args.iter().map(|a| a.value.clone()).collect(),
+                        method: method.clone(),
+                        args: args.clone(),
                         chain,
                         chain_args,
                     });
