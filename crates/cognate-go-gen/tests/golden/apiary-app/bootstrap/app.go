@@ -106,7 +106,7 @@ func databaseURL(env *config.Env) string {
 // first, and the session guard of the app's user model on the web routes.
 func stacks(m *laravel.Middleware, _ *config.Config) {
 	m.Global.Remove(middleware.SecurityHeaders{}, middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
-	m.Global.Prepend(php.Replay{Forward: bridgeapp.Replay, IdleConnections: 2})
+	m.Global.Prepend(php.Replay{Forward: bridgeapp.Replay, ReconnectTenants: bridgeapp.ReconnectTenants, IdleConnections: 2})
 	m.Global.Append(php.Localized)
 	// The connector's route check, first in both stacks (php/cognate.go), and behind the
 	// connector (TRUSTED_PROXIES) its address the only proxy whose forwarding headers count.

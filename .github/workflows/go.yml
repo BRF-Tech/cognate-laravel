@@ -48,7 +48,7 @@ jobs:
           GOFLAGS: -mod=readonly
         run: |
           set -euo pipefail
-          for name in routes-app diff-app errors-app bridge-app; do
+          for name in routes-app diff-app errors-app bridge-app tenant-app; do
             test -f "crates/cognate-go-gen/tests/golden/$name/go.mod"
           done
           failed=""

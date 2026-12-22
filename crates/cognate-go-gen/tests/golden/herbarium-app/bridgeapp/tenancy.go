@@ -141,6 +141,20 @@ func TenancyInitialized(ctx context.Context) bool {
 	return ok
 }
 
+// ReconnectTenants discards idle connections left over from an earlier replay.
+// A schema being opened holds the same lock until its pool is in the map.
+func ReconnectTenants() {
+	schemasMu.Lock()
+	defer schemasMu.Unlock()
+	for _, conn := range schemas {
+		pool := conn.Pool()
+		// Laravel Go's db.Config.Apply sets the idle and open limits alike.
+		limit := pool.Stats().MaxOpenConnections
+		pool.SetMaxIdleConns(0)
+		pool.SetMaxIdleConns(limit)
+	}
+}
+
 // schemaConnection is the pool of the tenant's PostgreSQL schema: the default connection's
 // settings, and SET search_path TO "<schema>", public on every new connection, opened the
 // first time a tenant of that schema is asked for.
