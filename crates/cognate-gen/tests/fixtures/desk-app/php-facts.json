@@ -50,7 +50,8 @@
     "events": {
       "events": {},
       "wildcards": []
-    }
+    },
+    "providers": []
   },
   "lazy_loading": {
     "recorded": false,

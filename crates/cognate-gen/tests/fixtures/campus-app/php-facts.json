@@ -94,7 +94,61 @@
               "cast": "array"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [
+            {
+              "event": "saving",
+              "class": "Stancl\\Tenancy\\Events\\SavingTenant"
+            },
+            {
+              "event": "saved",
+              "class": "Stancl\\Tenancy\\Events\\TenantSaved"
+            },
+            {
+              "event": "creating",
+              "class": "Stancl\\Tenancy\\Events\\CreatingTenant"
+            },
+            {
+              "event": "created",
+              "class": "Stancl\\Tenancy\\Events\\TenantCreated"
+            },
+            {
+              "event": "updating",
+              "class": "Stancl\\Tenancy\\Events\\UpdatingTenant"
+            },
+            {
+              "event": "updated",
+              "class": "Stancl\\Tenancy\\Events\\TenantUpdated"
+            },
+            {
+              "event": "deleting",
+              "class": "Stancl\\Tenancy\\Events\\DeletingTenant"
+            },
+            {
+              "event": "deleted",
+              "class": "Stancl\\Tenancy\\Events\\TenantDeleted"
+            }
+          ],
+          "observers": [
+            {
+              "event": "creating",
+              "observer": [
+                "Closure"
+              ]
+            },
+            {
+              "event": "saved",
+              "observer": [
+                "Closure"
+              ]
+            },
+            {
+              "event": "deleting",
+              "observer": [
+                "Closure"
+              ]
+            }
+          ]
         }
       },
       {
@@ -177,7 +231,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -236,7 +292,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -307,7 +365,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       }
     ],

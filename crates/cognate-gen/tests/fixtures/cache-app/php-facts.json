@@ -142,7 +142,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -261,7 +263,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -355,7 +359,9 @@
               "type": "HasMany",
               "related": "App\\Models\\Fare"
             }
-          ]
+          ],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -426,7 +432,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       }
     ],

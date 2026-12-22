@@ -155,7 +155,9 @@
               "type": "HasMany",
               "related": "App\\Models\\Seedling"
             }
-          ]
+          ],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -268,6 +270,28 @@
               "type": "BelongsTo",
               "related": "App\\Models\\Bed"
             }
+          ],
+          "events": [],
+          "observers": [
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\SeedlingObserver@created"
+              ]
+            },
+            {
+              "event": "updated",
+              "observer": [
+                "App\\Observers\\SeedlingObserver@updated"
+              ]
+            },
+            {
+              "event": "saved",
+              "observer": [
+                "App\\Observers\\SeedlingObserver@saved",
+                "App\\Observers\\GrowthLedger@saved"
+              ]
+            }
           ]
         }
       },
@@ -339,7 +363,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -446,7 +472,28 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": [
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\StationObserver@created"
+              ]
+            },
+            {
+              "event": "updated",
+              "observer": [
+                "App\\Observers\\StationObserver@updated"
+              ]
+            },
+            {
+              "event": "saved",
+              "observer": [
+                "App\\Observers\\StationObserver@saved"
+              ]
+            }
+          ]
         }
       },
       {
@@ -529,10 +576,19 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       }
-    ]
+    ],
+    "providers": [
+      "App\\Providers\\AppServiceProvider"
+    ],
+    "events": {
+      "events": {},
+      "wildcards": []
+    }
   },
   "lazy_loading": {
     "recorded": false,

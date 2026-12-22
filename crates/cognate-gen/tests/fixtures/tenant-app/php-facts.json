@@ -3228,7 +3228,61 @@
                             "cast": "array"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [
+                        {
+                            "event": "saving",
+                            "class": "Stancl\\Tenancy\\Events\\SavingTenant"
+                        },
+                        {
+                            "event": "saved",
+                            "class": "Stancl\\Tenancy\\Events\\TenantSaved"
+                        },
+                        {
+                            "event": "creating",
+                            "class": "Stancl\\Tenancy\\Events\\CreatingTenant"
+                        },
+                        {
+                            "event": "created",
+                            "class": "Stancl\\Tenancy\\Events\\TenantCreated"
+                        },
+                        {
+                            "event": "updating",
+                            "class": "Stancl\\Tenancy\\Events\\UpdatingTenant"
+                        },
+                        {
+                            "event": "updated",
+                            "class": "Stancl\\Tenancy\\Events\\TenantUpdated"
+                        },
+                        {
+                            "event": "deleting",
+                            "class": "Stancl\\Tenancy\\Events\\DeletingTenant"
+                        },
+                        {
+                            "event": "deleted",
+                            "class": "Stancl\\Tenancy\\Events\\TenantDeleted"
+                        }
+                    ],
+                    "observers": [
+                        {
+                            "event": "creating",
+                            "observer": [
+                                "Closure"
+                            ]
+                        },
+                        {
+                            "event": "saved",
+                            "observer": [
+                                "Closure"
+                            ]
+                        },
+                        {
+                            "event": "deleting",
+                            "observer": [
+                                "Closure"
+                            ]
+                        }
+                    ]
                 }
             },
             {
@@ -3299,7 +3353,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3382,7 +3438,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3441,7 +3499,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3572,7 +3632,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3582,7 +3644,9 @@
                     "database": "pgsql",
                     "table": "sketches",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3592,7 +3656,9 @@
                     "database": "pgsql",
                     "table": "murals",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3663,7 +3729,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3746,7 +3814,9 @@
                             "cast": null
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3829,7 +3899,9 @@
                             "cast": null
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3924,7 +3996,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3934,7 +4008,9 @@
                     "database": "pgsql",
                     "table": "reefs",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3944,7 +4020,9 @@
                     "database": "pgsql",
                     "table": "gauges",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3954,7 +4032,9 @@
                     "database": "pgsql",
                     "table": "meters",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3964,7 +4044,9 @@
                     "database": "pgsql",
                     "table": "cairns",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -3999,7 +4081,9 @@
                             "cast": "float"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4009,7 +4093,9 @@
                     "database": "pgsql",
                     "table": "spindles",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4019,7 +4105,9 @@
                     "database": "pgsql",
                     "table": "ledgers",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4029,7 +4117,9 @@
                     "database": "pgsql",
                     "table": "shelves",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4039,7 +4129,9 @@
                     "database": "pgsql",
                     "table": "crates",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4049,7 +4141,9 @@
                     "database": "pgsql",
                     "table": "bins",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4059,7 +4153,9 @@
                     "database": "pgsql",
                     "table": "coffers",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4094,7 +4190,9 @@
                             "cast": "App\\Enums\\MeterMode"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4104,7 +4202,9 @@
                     "database": "pgsql",
                     "table": "veils",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4114,7 +4214,9 @@
                     "database": "pgsql",
                     "table": "masks",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4124,7 +4226,9 @@
                     "database": "pgsql",
                     "table": "shrouds",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4134,7 +4238,9 @@
                     "database": "pgsql",
                     "table": "cowls",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4144,7 +4250,9 @@
                     "database": "pgsql",
                     "table": "hoods",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4185,7 +4293,9 @@
                             "type": "HasMany",
                             "related": "App\\Models\\Shroud"
                         }
-                    ]
+                    ],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4195,7 +4305,9 @@
                     "database": "pgsql",
                     "table": "wimples",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4205,7 +4317,9 @@
                     "database": "pgsql",
                     "table": "snoods",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4420,7 +4534,9 @@
                             "cast": "timestamp"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4430,7 +4546,9 @@
                     "database": "pgsql",
                     "table": "quills",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4440,7 +4558,9 @@
                     "database": "pgsql",
                     "table": "ingots",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4450,7 +4570,9 @@
                     "database": "pgsql",
                     "table": "visors",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4460,7 +4582,9 @@
                     "database": "pgsql",
                     "table": "cloaks",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4470,7 +4594,9 @@
                     "database": "pgsql",
                     "table": "beacons",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4480,7 +4606,9 @@
                     "database": "pgsql",
                     "table": "drapes",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4490,7 +4618,9 @@
                     "database": "pgsql",
                     "table": "prisms",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4500,7 +4630,9 @@
                     "database": "pgsql",
                     "table": "vanes",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4510,7 +4642,9 @@
                     "database": "pgsql",
                     "table": "mantles",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4520,7 +4654,9 @@
                     "database": "pgsql",
                     "table": "sashes",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4530,7 +4666,9 @@
                     "database": "pgsql",
                     "table": "tabards",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4540,7 +4678,9 @@
                     "database": "pgsql",
                     "table": "gorgets",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4550,7 +4690,9 @@
                     "database": "pgsql",
                     "table": "pennons",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4560,7 +4702,9 @@
                     "database": "pgsql",
                     "table": "gambesons",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4570,7 +4714,9 @@
                     "database": "pgsql",
                     "table": "jupons",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4580,7 +4726,9 @@
                     "database": "pgsql",
                     "table": "surcoats",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4590,7 +4738,9 @@
                     "database": "pgsql",
                     "table": "brigandines",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4600,7 +4750,9 @@
                     "database": "pgsql",
                     "table": "hauberks",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4610,7 +4762,9 @@
                     "database": "pgsql",
                     "table": "camails",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4620,7 +4774,9 @@
                     "database": "pgsql",
                     "table": "aventails",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4630,7 +4786,9 @@
                     "database": "pgsql",
                     "table": "coifs",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4686,7 +4844,9 @@
                             "type": "MorphMany",
                             "related": "App\\Models\\Tassel"
                         }
-                    ]
+                    ],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4727,7 +4887,9 @@
                             "type": "BelongsTo",
                             "related": "App\\Models\\Sword"
                         }
-                    ]
+                    ],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4768,7 +4930,9 @@
                             "type": "MorphTo",
                             "related": "App\\Models\\Tassel"
                         }
-                    ]
+                    ],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4778,7 +4942,9 @@
                     "database": "pgsql",
                     "table": "bracers",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4788,7 +4954,9 @@
                     "database": "pgsql",
                     "table": "vambraces",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4823,7 +4991,9 @@
                             "cast": null
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4870,7 +5040,9 @@
                             "cast": null
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4905,7 +5077,9 @@
                             "cast": null
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4940,7 +5114,9 @@
                             "cast": null
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -4975,7 +5151,9 @@
                             "cast": null
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -5010,7 +5188,9 @@
                             "cast": null
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -5057,7 +5237,9 @@
                             "cast": "decimal:2"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -5164,7 +5346,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -5174,10 +5358,17 @@
                     "database": "pgsql",
                     "table": "fathomdecks",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             }
-        ]
+        ],
+        "providers": [],
+        "events": {
+            "events": {},
+            "wildcards": []
+        }
     },
     "lazy_loading": {
         "recorded": false,

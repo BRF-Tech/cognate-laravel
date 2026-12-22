@@ -125,7 +125,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -238,7 +240,9 @@
               "type": "HasMany",
               "related": "App\\Models\\PartnerNotice"
             }
-          ]
+          ],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -375,10 +379,17 @@
               "type": "BelongsTo",
               "related": "App\\Models\\Partner"
             }
-          ]
+          ],
+          "events": [],
+          "observers": []
         }
       }
-    ]
+    ],
+    "providers": [],
+    "events": {
+      "events": {},
+      "wildcards": []
+    }
   },
   "lazy_loading": {
     "recorded": false,
