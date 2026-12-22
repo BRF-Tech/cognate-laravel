@@ -1,6 +1,6 @@
 //! The generators run on a thread of their own, with a stack of a known size.
 //!
-//! The syntax tree, the translation and the renderers are recursive: how deep they go follows the
+//! The syntax tree, the translation and the rendering are recursive: how deep they go follows the
 //! PHP app. The caller's stack is whatever its thread got (8 MiB on Linux's main thread, 1 MiB on
 //! Windows', 2 MiB on a thread Rust starts), and running out of it aborts the process.
 
