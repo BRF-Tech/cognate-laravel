@@ -836,7 +836,7 @@ fn analyze_with(
                 notes: Vec::new(),
                 authenticatable: false,
                 left_out: Vec::new(),
-                writes,
+                writes: Box::new(writes),
             },
             gaps: Vec::new(),
         });

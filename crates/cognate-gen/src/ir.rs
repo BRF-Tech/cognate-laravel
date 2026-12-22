@@ -561,7 +561,8 @@ pub struct Model {
     /// table's order, then those php-facts reports and the schema hasn't got.
     pub left_out: Vec<(String, String)>,
     /// What PHP does on its writes beyond the values given (`model_writes.rs`).
-    pub writes: crate::model_writes::Writes,
+    /// Boxed: the translation clones models into the frames of its recursion.
+    pub writes: Box<crate::model_writes::Writes>,
 }
 
 impl Model {
