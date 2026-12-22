@@ -5,8 +5,8 @@
     "version": "0.0.1"
   },
   "target": {
-    "id": "laravel-go-0.2",
-    "laravel_rust": "go.laravel.com v0.2.0"
+    "id": "laravel-go-0.4",
+    "laravel_rust": "go.laravel.com v0.4.0"
   },
   "inputs": {
     "app": "keyed-app",
@@ -62,7 +62,7 @@
     "body_only": 0,
     "stub_categories": {
       "not translated yet: getRouteKeyName() that doesn't return a literal column": 1,
-      "not translated yet: laravel-go-0.2: a route dispatcher": 2,
+      "not translated yet: laravel-go-0.4: a route dispatcher": 2,
       "not translated yet: route model binding a model resolves itself": 1,
       "not translated yet: route parameter a router binder resolves": 2,
       "not translated yet: route parameter of an unsupported type": 6
@@ -279,7 +279,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a route dispatcher",
+          "construct": "laravel-go-0.4: a route dispatcher",
           "evidence": "PHP routes Laravel Go's router can't register as they are; the Laravel Go target answers a dispatcher's route as PHP does only when it can check the route's constraints itself, and here: 2 PHP routes share its Laravel Rust pattern, and the Laravel Go target answers a dispatcher of one route only; the path answers 501 for every method"
         }
       ],
@@ -300,7 +300,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a route dispatcher",
+          "construct": "laravel-go-0.4: a route dispatcher",
           "evidence": "PHP routes Laravel Go's router can't register as they are; the Laravel Go target answers a dispatcher's route as PHP does only when it can check the route's constraints itself, and here: 2 PHP routes share its Laravel Rust pattern, and the Laravel Go target answers a dispatcher of one route only; the path answers 501 for every method"
         }
       ],
@@ -875,7 +875,7 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: a route dispatcher",
+      "construct": "laravel-go-0.4: a route dispatcher",
       "count": 2,
       "first": null
     },

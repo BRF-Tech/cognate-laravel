@@ -26,7 +26,7 @@ import (
 
 // AppConfig configures the kit's Laravel Go application. Everything else is Laravel Go's
 // default: the global and web middleware stacks (EncryptCookies, StartSession,
-// ValidateCSRFToken, laravel.go:998-1015) with auth.Session appended to the web stack.
+// ValidateCSRFToken, laravel.go:1022-1038) with auth.Session appended to the web stack.
 type AppConfig struct {
 	// Cipher is APP_CIPHER, such as aes-256-cbc.
 	Cipher string
@@ -45,7 +45,7 @@ type AppConfig struct {
 }
 
 // SessionsDir is where the file session driver of an app with this APP_BASE_PATH keeps its
-// sessions (laravel.go:1090-1093, config/config.go:141).
+// sessions (laravel.go:1113-1116, config/config.go:143).
 func SessionsDir(basePath string) string {
 	return filepath.Join(basePath, "storage", "framework", "sessions")
 }
@@ -74,8 +74,7 @@ type SessionView struct {
 	PHPUser bool `json:"php_user"`
 }
 
-// User is the kit's user type. Laravel Go's session guard reads its ID, Password and
-// RememberToken fields by name (auth/users.go:149-189).
+// User is the kit's user for the session guard.
 type User struct {
 	ID            int64
 	Email         string
@@ -86,7 +85,7 @@ type User struct {
 const userEmail = "user@example.test"
 
 // userPassword is the kit's user's password hash, made once per process: Laravel Go signs it
-// into the session's fingerprint (auth/guard.go:467-473), so a session written by one process
+// into the session's fingerprint (auth/guard.go:719-726), so a session written by one process
 // keeps its user only in that process.
 var userPassword = sync.OnceValue(func() string {
 	hashed, err := hash.Hasher{Rounds: hash.MinRounds}.Make(Password)
@@ -99,6 +98,25 @@ var userPassword = sync.OnceValue(func() string {
 
 func kitUser() User {
 	return User{ID: UserID, Email: userEmail, Password: userPassword()}
+}
+
+// AuthIdentifier is the text key accepted by the kit's user provider.
+func (u User) AuthIdentifier() string {
+	return strconv.FormatInt(u.ID, 10)
+}
+
+// AuthPassword returns the hash used to sign the session.
+func (u User) AuthPassword() string {
+	return u.Password
+}
+
+// AuthRememberToken returns the current token or the empty string.
+func (u User) AuthRememberToken() string {
+	if u.RememberToken == nil {
+		return ""
+	}
+
+	return *u.RememberToken
 }
 
 var errReadOnly = errors.New("compat: the kit's users are read-only")
@@ -122,6 +140,11 @@ func (kitUsers) FindForLogin(_ context.Context, login string) (*User, error) {
 	user := kitUser()
 
 	return &user, nil
+}
+
+// FindByEmail is for password resets. The kit's read-only user cannot reset a password.
+func (kitUsers) FindByEmail(context.Context, string) (*User, error) {
+	return nil, nil
 }
 
 func (kitUsers) UpdatePassword(context.Context, *User, string) error {
@@ -223,7 +246,7 @@ func routes(route *routing.Router, _ *config.Config) {
 		s.Flash("status", "Saved!")
 
 		// A real login: the guard regenerates the session ID and stores the user's ID and
-		// password fingerprint (auth/guard.go:311-331, 407-411).
+		// password fingerprint (auth/guard.go:654-658).
 		user := kitUser()
 		if err := auth.Login(r, &user, false); err != nil {
 			return web.Fail(err)

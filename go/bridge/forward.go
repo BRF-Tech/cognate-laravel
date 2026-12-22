@@ -530,10 +530,12 @@ func (f Forwarder) Handle(r *web.Request, _ web.Next) *web.Response {
 
 		return web.Fail(&web.Error{Status: http.StatusBadGateway, Err: err})
 	}
-	r.OnFinish(func() { answer.Body.Close() })
+	// HEAD and responses without a body never run the stream callback.
+	closeBody := sync.OnceFunc(func() { answer.Body.Close() })
+	r.AfterResponse(closeBody)
 
 	res := web.Stream(func(w io.Writer) error {
-		defer answer.Body.Close()
+		defer closeBody()
 		_, err := io.CopyBuffer(w, answer.Body, make([]byte, 32<<10))
 
 		return err

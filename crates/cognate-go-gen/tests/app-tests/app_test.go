@@ -2,15 +2,27 @@
 package apptests
 
 import (
+	"net/http/httptest"
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/cookie"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
 
 	"app/bootstrap"
+	"app/php"
 )
 
 // routesApp is the golden routes-app as its main builds it, with APP_DEBUG off.
 func routesApp(t *testing.T) *laravel.App {
+	t.Helper()
+
+	return routesAppWith(t, nil)
+}
+
+func routesAppWith(t *testing.T, configure func(*laravel.Options)) *laravel.App {
 	t.Helper()
 	for name, value := range map[string]string{
 		"APP_KEY":          "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -22,11 +34,69 @@ func routesApp(t *testing.T) *laravel.App {
 	} {
 		t.Setenv(name, value)
 	}
-	app, err := laravel.New(bootstrap.Options())
+	opt := bootstrap.Options()
+	if configure != nil {
+		configure(&opt)
+	}
+	app, err := laravel.New(opt)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = app.Close() })
 
 	return app
+}
+
+// Exercise the encrypted cookie middleware as well as the native session.
+// A cookie encrypted for the session itself must not serve as a token.
+func TestNativeCSRFWithEncryptedCookies(t *testing.T) {
+	app := routesAppWith(t, func(opt *laravel.Options) {
+		stacks := opt.Middleware
+		opt.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
+			stacks(m, cfg)
+			php.WrapNativeCSRF(m.Web)
+		}
+		opt.Routes.Web = func(routes *routing.Router, _ *config.Config) {
+			ok := func(*web.Request) *web.Response { return web.NoContent() }
+			routes.Get("/form", ok)
+			routes.Post("/form", ok)
+		}
+	})
+	first := httptest.NewRecorder()
+	app.ServeHTTP(first, httptest.NewRequest("GET", "/form", nil))
+	if first.Code != 204 {
+		t.Fatalf("opening the form: %d", first.Code)
+	}
+	cookies := first.Result().Cookies()
+	var xsrf, other string
+	for _, c := range cookies {
+		if c.Name == "XSRF-TOKEN" {
+			xsrf = cookie.Unescape(c.Value)
+		} else {
+			other = cookie.Unescape(c.Value)
+		}
+	}
+	if xsrf == "" || other == "" {
+		t.Fatal("missing session or XSRF cookie")
+	}
+	for _, c := range []struct {
+		token, query string
+		want         int
+	}{
+		{other, "", 419},
+		{xsrf, "?_token=invalid", 419},
+		{xsrf, "", 204},
+	} {
+		req := httptest.NewRequest("POST", "/form"+c.query, nil)
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("X-XSRF-TOKEN", c.token)
+		for _, sent := range cookies {
+			req.AddCookie(sent)
+		}
+		out := httptest.NewRecorder()
+		app.ServeHTTP(out, req)
+		if out.Code != c.want {
+			t.Errorf("encrypted header with query %q: got %d, want %d", c.query, out.Code, c.want)
+		}
+	}
 }

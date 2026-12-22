@@ -5,8 +5,8 @@
     "version": "0.0.1"
   },
   "target": {
-    "id": "laravel-go-0.2",
-    "laravel_rust": "go.laravel.com v0.2.0"
+    "id": "laravel-go-0.4",
+    "laravel_rust": "go.laravel.com v0.4.0"
   },
   "inputs": {
     "app": "app",
@@ -72,8 +72,8 @@
     "complete": 21,
     "body_only": 0,
     "stub_categories": {
-      "not translated yet: laravel-go-0.2: an app-level statement (body_app)": 1,
-      "not translated yet: laravel-go-0.2: route_param() with these argument types": 1
+      "not translated yet: laravel-go-0.4: an app-level statement (body_app)": 1,
+      "not translated yet: laravel-go-0.4: route_param() with these argument types": 1
     },
     "route_gaps": []
   },
@@ -151,7 +151,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: config sections",
+          "construct": "laravel-go-0.4: config sections",
           "evidence": "config sections aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -167,7 +167,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: config sections",
+          "construct": "laravel-go-0.4: config sections",
           "evidence": "config sections aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -251,7 +251,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: route_param() with these argument types",
+          "construct": "laravel-go-0.4: route_param() with these argument types",
           "location": "routes/web.php:28",
           "evidence": "[Str]"
         }
@@ -442,7 +442,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.4: an app-level statement (body_app)",
           "location": "app/Http/Controllers/UserController.php:25",
           "evidence": "AppS::Fill"
         }
@@ -537,7 +537,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.4: an app-level statement (body_app)",
           "location": "app/Http/Controllers/UserController.php:25",
           "evidence": "AppS::Fill"
         }
@@ -649,7 +649,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: route_param() with these argument types",
+          "construct": "laravel-go-0.4: route_param() with these argument types",
           "location": "routes/web.php:28",
           "evidence": "[Str]"
         }
@@ -774,7 +774,7 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: queued jobs",
+          "construct": "laravel-go-0.4: queued jobs",
           "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -793,7 +793,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: queued jobs",
+          "construct": "laravel-go-0.4: queued jobs",
           "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -827,7 +827,7 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: console commands",
+          "construct": "laravel-go-0.4: console commands",
           "evidence": "console commands aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -856,7 +856,7 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: console commands",
+          "construct": "laravel-go-0.4: console commands",
           "evidence": "console commands aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -876,7 +876,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: console commands",
+          "construct": "laravel-go-0.4: console commands",
           "evidence": "console commands aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -896,7 +896,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: console commands",
+          "construct": "laravel-go-0.4: console commands",
           "evidence": "console commands aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -925,7 +925,7 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: policies",
+          "construct": "laravel-go-0.4: policies",
           "evidence": "policies aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -944,7 +944,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: policies",
+          "construct": "laravel-go-0.4: policies",
           "evidence": "policies aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -1128,7 +1128,7 @@
   "gaps": [
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: console commands",
+      "construct": "laravel-go-0.4: console commands",
       "count": 4,
       "first": null
     },
@@ -1140,31 +1140,31 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: an app-level statement (body_app)",
+      "construct": "laravel-go-0.4: an app-level statement (body_app)",
       "count": 2,
       "first": "app/Http/Controllers/UserController.php:25"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: config sections",
+      "construct": "laravel-go-0.4: config sections",
       "count": 2,
       "first": null
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: policies",
+      "construct": "laravel-go-0.4: policies",
       "count": 2,
       "first": null
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: queued jobs",
+      "construct": "laravel-go-0.4: queued jobs",
       "count": 2,
       "first": null
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: route_param() with these argument types",
+      "construct": "laravel-go-0.4: route_param() with these argument types",
       "count": 2,
       "first": "routes/web.php:28"
     },

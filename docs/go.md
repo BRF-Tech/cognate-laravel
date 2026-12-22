@@ -299,6 +299,17 @@ differential test sees (status, `content-type`, `location`, `content-disposition
 
 ### Sessions, auth and the bridge
 
+A native session keeps its ID while the store has a live entry. For a missing or expired
+entry, Laravel Go issues a new ID even when the cookie contained a well-formed one. PHP can
+keep that ID. The compatibility tests check this difference and verify that stale user data
+does not survive. The generator reports unsupported reads of the session ID and the affected
+handler returns 501. PHP still owns sessions handled through the bridge.
+
+The session guard needs an unambiguous, non-null integer or text key (including UUIDs).
+If the model cannot provide it or a field conflicts with a required authentication method,
+the report identifies the affected routes. Their guards return 501. Public routes that do
+not use the guard keep working.
+
 | IR | Laravel Go v0.2.0 | Where PHP differs, and what the generated code does | vs Rust |
 |---|---|---|---|
 | session | `StartSession` (`middleware/session.go:19-71`); `SESSION_DRIVER` defaults to `cookie` (`config/config.go:298`), PHP 13 to `database`; payload `{"token","data","flash_new","flash_old","previous_url"}` (`session/session.go:57-66`) | the two apps keep separate sessions under different cookie names, as with Cognate (see the kit below) | same decision |
@@ -655,7 +666,7 @@ its harness `compat/php/cognate-compat.php`, its PHP fixtures `compat/fixtures/p
 13.45.0 on PHP 8.4.22) and its test-only keys `compat/keys.json`.
 
 - **Laravel PHP produces, Laravel Go consumes.** The tests of `go/compat` open Cognate's PHP
-  fixtures with Laravel Go v0.2.0's own API:
+  fixtures with Laravel Go's own API:
   - `crypt.New`, and the application's own `crypt.DecryptString` (APP_KEY, APP_PREVIOUS_KEYS and
     APP_CIPHER read from the environment);
   - `Decrypt[T]`;
@@ -666,18 +677,20 @@ its harness `compat/php/cognate-compat.php`, its PHP fixtures `compat/fixtures/p
   - `StartSession` with the `file` driver, over a copy of each PHP session file.
 - **Laravel Go produces, Laravel PHP consumes.** `go run ./compat/cmd/generate ../compat/fixtures/go`
   writes the fixtures in the layout of Cognate's `compat/fixtures/rust`, with
-  `producer = {side: go, framework: laravel-go, version: 0.2.0, runtime: go1.27.4}`. It runs
+  `producer = {side: go, framework: laravel-go, version: 0.4.0, runtime: go1.27.4}`. It runs
   through the same app: `EncryptCookies` on the response cookies, `StartSession` with the `file`
   driver (plain, and with `SESSION_ENCRYPT`), and a real `auth.Login`, which regenerates the ID
-  and stores the user's ID and password fingerprint. The version comes from the build
-  information, because `laravel.Version` still says `0.1.0` in v0.2.0
-  (`internal/version/version.go:6`). `compat/php/verify-go.php` includes Cognate's harness
+  and stores the user's ID and password fingerprint. The tests compare the linked module
+  with `laravel.Version` and the version in `go/go.mod`.
+  `compat/php/verify-go.php` includes Cognate's harness
   (Cognate PR #23, E2) and checks the fixtures with Laravel PHP. The harness keeps all the
   wiring; this file only states Laravel Go's expectations.
 
 ### Results
 
-Laravel Go v0.2.0 (go1.27.4) against Laravel PHP 13.45.0 and 12.75.0 (`illuminate/*`), on PHP 8.4.
+With freshly generated fixtures, Laravel Go v0.4.0 passed 70 checks against each of
+Laravel PHP 12.77.0 on PHP 8.3 and 13.48.0 on PHP 8.4. In the reverse direction, each PHP
+version passed 53 checks on the Go fixtures. These include checks for known differences.
 
 | Area | PHP → Go | Go → PHP | Notes |
 |---|---|---|---|
@@ -689,7 +702,7 @@ Laravel Go v0.2.0 (go1.27.4) against Laravel PHP 13.45.0 and 12.75.0 (`illuminat
 | `$2a$` hashes from `golang.org/x/crypto/bcrypt` | n/a | no | Go code outside `hash.Make` writes `$2a$`. `password_verify()` accepts it, but `Hash::check()` with `hashing.bcrypt.verify` on throws "This password does not use the Bcrypt algorithm." |
 | Passwords longer than 72 bytes | **yes** | n/a | PHP's hash of a 100-byte password checks in Go, and so do its first 72 bytes alone. `hash.Make` refuses such a password with `ErrTooLong`, a 422 (`hash/hash.go:151-154`), where PHP hashes it. |
 | Argon2i / Argon2id hashes | no | n/a | `hash.Check` is bcrypt-only, so it returns `false` (`hash/hash.go:184-205`). `NeedsRehash` returns `true`. |
-| Session cookie → session ID | **yes** | **yes** | The 40-letter-and-digit ID matches on both sides (`session/session.go:105-123`). Laravel Go keeps a PHP session's ID: `StartSession` reuses any valid ID (`middleware/session.go:162-192`). |
+| Session cookie → session ID | **yes** | **yes** | Both sides decode the same 40-character ID. With a live entry, Laravel Go keeps the ID. With a missing or expired entry, Laravel Go rotates it while PHP can keep it (`middleware/session.go:194-226`). |
 | Session data, PHP `serialization = 'php'` (the default) | no | no | Known incompatibility, and destructive. Laravel Go gives the handler an empty session under PHP's ID with a fresh CSRF token. At the end of the request it saves its own payload over the PHP file (`session/session.go:74-91`, `middleware/session.go:194-222`), and PHP's data and login are gone. PHP's `php` serialization reads a Go payload as an empty session. |
 | Session data, PHP `serialization = 'json'` | no | no | Known incompatibility, destructive the same way. Laravel Go nests the data under `data`, next to its own `token`, `flash_new`, `flash_old` and `previous_url` (`session/session.go:57-67`). It reads a PHP JSON payload as an empty session. PHP's `json` `Store::start()` sees Go's five keys plus a fresh `_token`: no `theme`, no `_flash`, no `_previous.url`, and `data.theme` is there. (With Laravel Rust, `json` matched.) |
 | Logged-in user | no | no | Laravel Go keeps `data._auth.web.id` (the ID as a string, `"42"`) and `_auth.web.fingerprint` (`session/session.go:56`, `auth/guard.go:407-411, 467-495`). PHP keeps `login_web_<sha1>`. Each side sees a guest. Go's fingerprint is HMAC-SHA256 of the password hash under the raw key bytes. PHP's `password_hash_web` is keyed by the `APP_KEY` string. |

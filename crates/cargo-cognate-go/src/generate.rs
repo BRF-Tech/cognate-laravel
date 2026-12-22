@@ -14,7 +14,7 @@ USAGE:
     cargo cognate-go generate <APP_DIR> --php-facts <FILE> (--database <URL> | --schema <FILE>) [OPTIONS]
 
 APP_DIR is only read (.env files are never opened). The output is a Laravel Go app for
-go.laravel.com v0.2.0, plus cognate/report.json: what was generated, what fails closed and why,
+go.laravel.com, plus cognate/report.json: what was generated, what fails closed and why,
 and the decisions left to a human (Cognate's report, with this target's gaps).
 
 OPTIONS:

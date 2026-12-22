@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com"
 	"go.laravel.com/auth"
@@ -186,6 +187,8 @@ func TestLaravelGoForwardRefusalsAndFailures(t *testing.T) {
 	client := s.client(t, func(cfg *Config) {
 		cfg.Forward = []string{"/admin"}
 		cfg.ForwardMaxBody = 1024
+		cfg.ForwardMaxConcurrency = 1
+		cfg.QueueTimeout = time.Second
 	})
 	app := goApp(t, client)
 
@@ -221,6 +224,38 @@ func TestLaravelGoForwardRefusalsAndFailures(t *testing.T) {
 	}
 	if last := s.seen()[len(s.seen())-1]; last.Method != http.MethodHead {
 		t.Errorf("PHP saw %s", last.Method)
+	}
+
+	// A HEAD response has no stream callback. The next request needs its slot.
+	next, body := send(t, "GET", app.URL+"/admin/page", nil, nil)
+	if next.StatusCode != http.StatusOK || string(body) != "hello, head!" {
+		t.Error("the next forward could not stream after HEAD")
+	}
+}
+
+func TestPhpUserRequestIdentity(t *testing.T) {
+	for _, c := range []struct{ raw, id string }{{"7", "7"}, {`"007"`, "007"}} {
+		raw := `{"type":"user","id":` + c.raw + `,"attributes":{},"via":"remember"}`
+		var user PhpUser
+		if err := json.Unmarshal([]byte(raw), &user); err != nil {
+			t.Fatal(err)
+		}
+		ctx := auth.WithUser(t.Context(), &user)
+		got := auth.User[PhpUser](ctx)
+		if got == nil || !auth.Check(ctx) || auth.ID(ctx) != c.id || got.AuthIdentifier() != c.id {
+			t.Fatal("the request guard lost PHP's user identifier")
+		}
+		if got.AuthPassword() != "" || got.AuthRememberToken() != "" || auth.ViaRemember(ctx) {
+			t.Error("the PHP identity must not supply credentials to the Go guard")
+		}
+		if encoded, err := json.Marshal(got); err != nil || string(encoded) != raw {
+			t.Error("the PHP identity changed on its way back to the bridge")
+		}
+	}
+
+	guest := auth.WithUser(t.Context(), (*PhpUser)(nil))
+	if auth.Check(guest) || auth.ID(guest) != "" || auth.User[PhpUser](guest) != nil {
+		t.Error("a guest must stay unauthenticated")
 	}
 }
 
