@@ -533,7 +533,7 @@
                             "nullable": true,
                             "default": null,
                             "unique": false,
-                            "fillable": false,
+                            "fillable": true,
                             "hidden": false,
                             "appended": null,
                             "cast": null
@@ -545,7 +545,7 @@
                             "nullable": false,
                             "default": null,
                             "unique": false,
-                            "fillable": false,
+                            "fillable": true,
                             "hidden": false,
                             "appended": null,
                             "cast": null

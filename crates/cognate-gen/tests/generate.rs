@@ -9519,6 +9519,28 @@ fn a_write_that_touches_parents_is_a_gap() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// `create()`, `update()` and the like keep the keys the model fills and drop the others, as PHP
+/// does; an array the code builds has no keys to filter yet, so its write isn't translated.
+#[test]
+fn a_write_fills_what_the_model_fills() {
+    let bad = model_writes("fills");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A key is only dropped when nothing in the app can make PHP throw on it or fill it.
+#[test]
+fn a_key_is_dropped_only_where_php_drops_it() {
+    let fixtures = root().join("tests/fixtures");
+    let bad = model_writes::check_drops(&fixtures, "rust", |facts, app| {
+        let mut options = options("writes-app");
+        options.php_facts = facts.to_owned();
+        options.app_dir = app.to_owned();
+        let generated = cognate_gen::generate(&options).expect("generate");
+        serde_json::to_value(&generated.report).unwrap()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// What is wrong with handles-app's routes of one group of cases (`common/objects.rs`).
 fn objects(group: &str) -> Vec<String> {
     let generated = cognate_gen::generate(&options("handles-app")).expect("generate");

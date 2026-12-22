@@ -486,7 +486,7 @@ fn soft_deletes(class: &str) -> bool {
 }
 
 /// Eloquent's pivot base, whose key doesn't increment unless the class says so.
-const PIVOT: &str = "Illuminate\\Database\\Eloquent\\Relations\\Pivot";
+pub(crate) const PIVOT: &str = "Illuminate\\Database\\Eloquent\\Relations\\Pivot";
 
 /// Methods whose override changes a model's casts or the key and timestamp columns they cover.
 const CAST_METHODS: &[&str] = &[
@@ -505,7 +505,7 @@ const CAST_METHODS: &[&str] = &[
 ];
 
 /// The namespace of Eloquent's model attributes (Laravel 13).
-const ELOQUENT_ATTRIBUTES: &str = "Illuminate\\Database\\Eloquent\\Attributes\\";
+pub(crate) const ELOQUENT_ATTRIBUTES: &str = "Illuminate\\Database\\Eloquent\\Attributes\\";
 
 /// Eloquent's model attributes that set the key, its type, the timestamps or the date format
 /// (`Model::initializeModelAttributes()`, `HasTimestamps::initializeHasTimestamps()`,
@@ -607,7 +607,7 @@ pub(crate) fn model_attributes(c: &php::Class) -> ModelAttributes {
 /// The names `#[Hidden(..)]`, `#[Visible(..)]` or `#[Appends(..)]` gives (`...$columns`: a first
 /// argument that is an array is the list, else every argument is a name), when each is a literal
 /// string: positional, with no spread and no key.
-fn attribute_names(args: &[php::Arg]) -> Option<Vec<String>> {
+pub(crate) fn attribute_names(args: &[php::Arg]) -> Option<Vec<String>> {
     if args.iter().any(|a| a.spread || a.name.is_some()) {
         return None;
     }
@@ -784,6 +784,7 @@ fn analyze_with(
     }
 
     let mut pending: Vec<Pending> = Vec::new();
+    let mass_assignment = crate::model_writes::app_wide(facts);
     for m in classes {
         let base = names::type_name(names::basename(&m.class));
         let name = if basenames[&base] > 1 {
@@ -815,7 +816,8 @@ fn analyze_with(
             .find(|(_, class)| *class == m.class)
             .map(|(alias, _)| alias.clone())
             .unwrap_or_else(|| m.class.clone());
-        let writes = crate::model_writes::of(facts, m);
+        let columns = table.columns.iter().map(|c| c.name.clone()).collect();
+        let writes = crate::model_writes::of(facts, m, columns, &mass_assignment);
         pending.push(Pending {
             php: m.clone(),
             name: name.clone(),

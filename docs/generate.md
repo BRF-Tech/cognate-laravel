@@ -2523,6 +2523,23 @@ in the checked list makes them unknown, and the write answers 501 with the reaso
   save: its `create()`, `update([..])`, `save()`, `firstOrCreate()`, `updateOrCreate()` and
   `forceFill([..])->saveQuietly()` answer 501 naming the relations. `increment()`, `decrement()` and
   a query's `update()` touch no parent in PHP and are translated.
+- **Mass assignment.** `create()`, `update([..])`, `new Model([..])` and the values of
+  `firstOrNew()`, `firstOrCreate()` and `updateOrCreate()` keep the keys the model fills
+  (`$fillable`, `$guarded`; on Laravel 13 `#[Fillable]`, `#[Guarded]` and `#[Unguarded]` too, which
+  Laravel 12 doesn't read) and leave the others out, as PHP does. The arrays have literal keys, so
+  the choice is made when the code is generated; an array the code builds is still a gap. A key is
+  left out only when PHP can't do anything else with it: php-facts says the booted app neither lifts
+  the guards nor makes a dropped key throw (`laravel.mass_assignment`), no code of the app calls
+  `unguard()`, `reguard()`, `unguarded()`, `shouldBeStrict()` or
+  `preventSilentlyDiscardingAttributes()`, and the value left out computes nothing (a literal, a
+  variable, `now()`). Otherwise the write answers 501, as does one on a model that guards every key
+  (PHP throws a `MassAssignmentException`), with a key the table hasn't got on a model with
+  `$guarded`, on a model that overrides or calls what decides its fillable keys, or where
+  model:show's `fillable` flag says otherwise. `firstOrNew()` looks for a key that isn't fillable and
+  leaves it out of the new model; the same in `firstOrCreate()` or `updateOrCreate()` is a gap.
+  `forceFill()`, an assignment, a query's `update()` and the foreign key a relation's write sets
+  aren't filtered. With php-facts from before `laravel.mass_assignment`, a write whose keys are all
+  fillable is translated and any other is a gap.
 
 The [write examples](../crates/cognate-gen/tests/fixtures/writes-app/cases.json) give the
 translated and refused forms, with PHP's answers on Laravel 12 and 13.

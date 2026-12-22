@@ -442,7 +442,7 @@
               "nullable": false,
               "default": null,
               "unique": true,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "int"
@@ -454,7 +454,7 @@
               "nullable": false,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": null
@@ -466,7 +466,7 @@
               "nullable": false,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "integer"
@@ -478,7 +478,7 @@
               "nullable": true,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "datetime"
@@ -490,7 +490,7 @@
               "nullable": true,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "datetime"
@@ -515,7 +515,7 @@
               "nullable": false,
               "default": null,
               "unique": true,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "int"
@@ -527,7 +527,7 @@
               "nullable": false,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": null
@@ -539,7 +539,7 @@
               "nullable": false,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": null
@@ -551,7 +551,7 @@
               "nullable": true,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "datetime"
@@ -563,7 +563,7 @@
               "nullable": true,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "datetime"
@@ -588,7 +588,7 @@
               "nullable": false,
               "default": null,
               "unique": true,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "int"
@@ -600,7 +600,7 @@
               "nullable": false,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": null
@@ -612,7 +612,7 @@
               "nullable": false,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "integer"
@@ -624,7 +624,7 @@
               "nullable": true,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "datetime"
@@ -636,7 +636,7 @@
               "nullable": true,
               "default": null,
               "unique": false,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "datetime"

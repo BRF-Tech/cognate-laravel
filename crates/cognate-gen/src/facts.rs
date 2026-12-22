@@ -157,6 +157,23 @@ pub enum EventListener {
     Unknown(String),
 }
 
+/// What php-facts' mass-assignment.php read from the booted app: the switches Eloquent holds for
+/// every model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MassAssignment {
+    /// `Model::isUnguarded()`: `fill()` keeps every key.
+    pub unguarded: bool,
+    /// `Model::preventsSilentlyDiscardingAttributes()`: a key `fill()` doesn't keep throws.
+    pub prevents_silent_discards: bool,
+}
+
+fn mass_assignment(v: &Value) -> Option<MassAssignment> {
+    Some(MassAssignment {
+        unguarded: v.get("unguarded")?.as_bool()?,
+        prevents_silent_discards: v.get("prevents_silent_discards")?.as_bool()?,
+    })
+}
+
 fn event_facts(v: &Value) -> Option<EventFacts> {
     // PHP writes an empty map as `[]` when nothing makes it an object.
     let events = match v.get("events")? {
@@ -245,6 +262,9 @@ pub struct Facts {
     /// The registrations of model event listeners the app's source may make after the app has
     /// booted, read once on first use.
     model_event_sites: std::cell::OnceCell<Vec<crate::model_events::Site>>,
+    /// The mass assignment switches of the booted app (`laravel.mass_assignment`, php-facts'
+    /// mass-assignment.php). `None` with older php-facts.
+    pub mass_assignment: Option<MassAssignment>,
     pub audit: Option<Value>,
     /// PSR-4 prefixes (`App\`) and their directories, longest first.
     psr4: Vec<(String, PathBuf)>,
@@ -484,6 +504,7 @@ impl Facts {
                 })
                 .collect(),
             model_event_sites: std::cell::OnceCell::new(),
+            mass_assignment: mass_assignment(&facts["laravel"]["mass_assignment"]),
             routes,
             models,
             audit,

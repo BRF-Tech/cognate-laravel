@@ -378,7 +378,7 @@
               "nullable": false,
               "default": null,
               "unique": true,
-              "fillable": false,
+              "fillable": true,
               "hidden": false,
               "appended": null,
               "cast": "int"

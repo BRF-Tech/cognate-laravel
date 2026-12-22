@@ -5648,6 +5648,10 @@ impl T<'_, '_> {
                     self.app_gap(line, "update() with a computed array", String::new());
                     return Some(None);
                 };
+                let Some(filled) = self.fill_items(line, &m, "update()", items) else {
+                    return Some(None);
+                };
+                let items = &filled;
                 for item in items {
                     let Some(Expr::Str(k)) = &item.key else {
                         self.app_gap(line, "update() with a computed key", String::new());
@@ -5670,6 +5674,11 @@ impl T<'_, '_> {
                         format!("`${var}`: PHP's `fill()->save()` writes those too"),
                     );
                     return Some(None);
+                }
+                // Nothing to fill: `save()` writes nothing, and still fires `saved`.
+                if sets.is_empty() {
+                    let saved: Vec<_> = calls.into_iter().filter(|(_, e)| e != "updated").collect();
+                    return Some(self.observer_effects(line, var, &saved));
                 }
                 // The change check, when every value is compared as PHP compares it.
                 let mut fill = Vec::new();
@@ -8462,6 +8471,7 @@ impl T<'_, '_> {
                     self.app_gap(line, "create() with a computed array", String::new());
                     return None;
                 };
+                let items = &self.fill_items(line, m, "create()", items)?;
                 let mut fields = Vec::new();
                 // A relation's create sets the foreign key.
                 for (f, op, v) in &q.filters {
@@ -8542,6 +8552,10 @@ impl T<'_, '_> {
                     if m.stamps(ts) && !fields.iter().any(|(f, _)| f == ts) {
                         fields.push((ts.to_owned(), self.now_for(m, ts)));
                     }
+                }
+                if fields.is_empty() {
+                    self.app_gap(line, "create() that sets no column", String::new());
+                    return None;
                 }
                 *create = Some(E::App(Box::new(AppE::Create {
                     model: m.name.clone(),

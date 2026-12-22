@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Runs in the app's directory (the work copy): boots the app the way `artisan` does and prints,
+ * as JSON, the two switches Eloquent holds for every model's mass assignment: whether the guards
+ * are off (`Model::unguard()`), and whether a key a model doesn't fill throws instead of being
+ * dropped (`Model::preventSilentlyDiscardingAttributes()`, `Model::shouldBeStrict()`). What the
+ * app turns on or off later, for one request, isn't here: the generator reads its source for it.
+ *
+ * Output: {"unguarded": false, "prevents_silent_discards": false}.
+ */
+
+define('LARAVEL_START', microtime(true));
+
+$root = getcwd();
+require $root.'/vendor/autoload.php';
+
+$app = require $root.'/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+echo json_encode([
+    'unguarded' => Illuminate\Database\Eloquent\Model::isUnguarded(),
+    'prevents_silent_discards' => Illuminate\Database\Eloquent\Model::preventsSilentlyDiscardingAttributes(),
+], JSON_THROW_ON_ERROR);

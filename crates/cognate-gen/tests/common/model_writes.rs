@@ -87,3 +87,99 @@ pub fn laravel(facts: &mut Value, version: &str) {
         .expect("the facts' Laravel version");
     *held = version.into();
 }
+
+/// What is wrong when a dropped key may throw or be filled: the app's switches aren't known, it is
+/// strict, or its code turns the guards off. A case whose key PHP drops without a word (it throws
+/// under `preventSilentlyDiscardingAttributes()`) isn't translated then; every other case is as
+/// before. `report` generates the app at its second argument with the facts at its first.
+pub fn check_drops(
+    fixtures: &Path,
+    target: &str,
+    report: impl Fn(&Path, &Path) -> Value,
+) -> Vec<String> {
+    let cases = read(fixtures, "cases.json");
+    let php = read(fixtures, "answers-laravel-13.json");
+    let source = fixtures.join("writes-app/app");
+    let call = |code: &str| {
+        Some(format!(
+            "<?php\n\nnamespace App\\Support;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass Loose\n{{\n    public static function run(\\Closure $write): mixed\n    {{\n        {code}\n    }}\n}}\n"
+        ))
+    };
+    let switches = |unguarded: bool, strict: bool| {
+        Some(serde_json::json!({"unguarded": unguarded, "prevents_silent_discards": strict}))
+    };
+    let mut bad = Vec::new();
+    for (mode, held, code) in [
+        ("facts without the switches", None, None),
+        ("a strict app", switches(false, true), None),
+        (
+            "code that lifts the guards for a while",
+            switches(false, false),
+            call("return Model::unguarded($write);"),
+        ),
+        (
+            "code that lifts the guards",
+            switches(false, false),
+            call("Model::unguard(); return $write();"),
+        ),
+        (
+            "code that makes models strict",
+            switches(false, false),
+            call("Model::shouldBeStrict(); return $write();"),
+        ),
+        (
+            "code that puts the guards back",
+            switches(true, false),
+            call("Model::reguard(); return $write();"),
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("app");
+        copy(&source, &app);
+        if let Some(code) = code {
+            std::fs::write(app.join("app/Support/Loose.php"), code).unwrap();
+        }
+        let facts = facts(fixtures, dir.path(), |f| {
+            let laravel = f["laravel"].as_object_mut().unwrap();
+            laravel.remove("mass_assignment");
+            if let Some(held) = &held {
+                laravel.insert("mass_assignment".to_owned(), held.clone());
+            }
+        });
+        let report = report(&facts, &app);
+        let mut dropped = 0;
+        for case in cases.as_array().unwrap() {
+            if case["group"] != "fills" {
+                continue;
+            }
+            let name = text(case, "case");
+            let key = format!("fills/{name}");
+            let drops =
+                php["answers"][&key]["status"] == 200 && php["strict"][&key]["status"] != 200;
+            let expect = case[target].as_str().or(case["expect"].as_str()).unwrap();
+            dropped += usize::from(drops && expect == "exact");
+            let exact = expect == "exact" && !drops;
+            let route = route(&report, "fills", name);
+            if (route["status"] == "generated") != exact {
+                bad.push(format!(
+                    "{mode}: {name}: the route is {} {}",
+                    route["status"], route["gaps"]
+                ));
+            }
+        }
+        assert!(dropped > 5, "{dropped} cases drop a key");
+    }
+    bad
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        let (path, to) = (entry.path(), to.join(entry.file_name()));
+        if path.is_dir() {
+            copy(&path, &to);
+        } else {
+            std::fs::copy(&path, &to).unwrap();
+        }
+    }
+}

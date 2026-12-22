@@ -552,6 +552,7 @@ impl T<'_, '_> {
                 return None;
             }
         };
+        let value_items = &self.fill_items(line, m, &format!("{name}()"), value_items)?;
         if q.filters.iter().any(|(_, op, _)| *op != "eq_raw")
             || !q.groups.is_empty()
             || !q.guards.is_empty()
@@ -585,6 +586,17 @@ impl T<'_, '_> {
                 gap(self, "with a computed key", String::new());
                 return None;
             };
+            if !self.fill_key(line, m, &format!("{name}()"), k, None)? {
+                gap(
+                    self,
+                    "whose find has a key that isn't fillable",
+                    format!(
+                        "`{}::{k}`: PHP looks for it and leaves it out of the new row",
+                        m.name
+                    ),
+                );
+                return None;
+            }
             let (f, v) = self.column_value(line, m, k, &item.value)?;
             // PHP's `where($col, null)` is `whereNull`; laravel-rust's `eq` takes the value.
             if matches!(&v, E::App(a) if matches!(&**a, AppE::Column { col: ColTy { from_opt: true, .. }, .. }))
@@ -1018,6 +1030,27 @@ impl T<'_, '_> {
                 return Some(None);
             }
         };
+        // The new model is filled: the keys mass assignment drops stay in the find alone, and a
+        // value of theirs isn't computed.
+        let call = if fresh.is_some() {
+            "new model's fill()"
+        } else {
+            "firstOrNew()"
+        };
+        let items: Vec<&php::ArrayItem> = find_items.iter().chain(value_items).collect();
+        let mut filled = Vec::new();
+        for ((k, temp, in_find), item) in temps.into_iter().zip(items) {
+            let value = (!in_find).then_some(&item.value);
+            match self.fill_key(line, &m, call, &k, value) {
+                Some(true) => filled.push((k, temp, in_find)),
+                Some(false) if in_find => {}
+                Some(false) => {
+                    out.retain(|s| !matches!(s, S::Let { name, .. } if *name == temp));
+                }
+                None => return Some(None),
+            }
+        }
+        let temps = filled;
         // `getAttributes()` of the new model (v0.11), when a `created` observer reads it.
         let mut raw: Result<Vec<(String, String, &'static str)>, String> = Ok(Vec::new());
         if self.observers_read_attributes(&m.class) {

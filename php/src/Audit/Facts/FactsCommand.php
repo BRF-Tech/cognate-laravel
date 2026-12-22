@@ -58,6 +58,9 @@ final class FactsCommand
     /** @var array{events: object, wildcards: list<string>}|null the listeners of the app's own events */
     private ?array $events = null;
 
+    /** @var array{unguarded: bool, prevents_silent_discards: bool}|null the booted app's mass assignment switches */
+    private ?array $massAssignment = null;
+
     /** @var array<string, mixed> */
     private array $lazyLoading = ['recorded' => false, 'violations' => []];
 
@@ -600,7 +603,7 @@ final class FactsCommand
         if (is_array($routes)) {
             $this->routes = $routes;
 
-            return ['status' => 'ok', 'routes' => count($routes), 'router' => $this->routerFacts(), 'providers' => $this->providerFacts(), 'events' => $this->eventFacts()];
+            return ['status' => 'ok', 'routes' => count($routes), 'router' => $this->routerFacts(), 'providers' => $this->providerFacts(), 'events' => $this->eventFacts(), 'mass_assignment' => $this->massAssignmentFacts()];
         }
         if (str_contains($result['stdout'], "doesn't have any routes")) {
             return ['status' => 'ok', 'routes' => 0];
@@ -724,6 +727,24 @@ final class FactsCommand
         $this->events = ['events' => $events->events, 'wildcards' => array_values(array_filter($events->wildcards, 'is_string'))];
 
         return count((array) $events->events);
+    }
+
+    /**
+     * The mass assignment switches the booted app holds for every model (mass-assignment.php). A
+     * failure is a warning: the generator then leaves a write that drops a key as a gap.
+     */
+    private function massAssignmentFacts(): string
+    {
+        $result = $this->shell->run($this->copy->script(__DIR__.'/mass-assignment.php'), $this->appDir, $this->childEnv(), 600);
+        $facts = self::decodeJson($result['stdout'], '{');
+        if (! $facts instanceof stdClass || ! is_bool($facts->unguarded ?? null) || ! is_bool($facts->prevents_silent_discards ?? null)) {
+            $this->error('route:list', "reading the app's mass assignment switches failed (exit ".$result['exit'].'): '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6), 'warning');
+
+            return 'failed';
+        }
+        $this->massAssignment = ['unguarded' => $facts->unguarded, 'prevents_silent_discards' => $facts->prevents_silent_discards];
+
+        return 'read';
     }
 
     /**
@@ -1013,6 +1034,7 @@ final class FactsCommand
                 'models' => $this->models,
                 'providers' => $this->providers,
                 'events' => $this->events,
+                'mass_assignment' => $this->massAssignment,
             ], static fn (mixed $v): bool => $v !== null),
             'lazy_loading' => $this->lazyLoading,
             'errors' => $this->errors,
