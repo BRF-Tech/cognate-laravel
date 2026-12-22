@@ -1225,7 +1225,8 @@ fn analyze_with(
             .or_else(|| global_scope(facts, &sites, &p.php.class))
             .or_else(|| kept_without_key(p))
             .or_else(|| {
-                let why = keep(p)?;
+                // No model event fires for an aggregate either.
+                let why = crate::model_events::kept(facts, &p.php.class).or_else(|| keep(p))?;
                 // The checks above also apply to aggregates. Keep this descriptor
                 // out of the model registry, relation graph and implicit bindings.
                 if standard_aggregate_query(facts, &p.php.class)
@@ -3610,7 +3611,7 @@ mod tests {
         let app = dir.path();
         std::fs::write(
             app.join("php-facts.json"),
-            r#"{"schema": "cognate.php-facts/1", "generator": {"laravel": "13.45.0"}, "laravel": {"routes": [], "models": [{"class": "App\\Models\\Tide", "raw": {"table": "tides", "attributes": [{"name": "id", "cast": "int"}, {"name": "noted_at", "cast": "datetime"}, {"name": "logged_at", "cast": "datetime"}, {"name": "seen_at", "cast": "datetime"}]}}]}}"#,
+            r#"{"schema": "cognate.php-facts/1", "generator": {"laravel": "13.45.0"}, "laravel": {"routes": [], "providers": [], "events": {"events": {}, "wildcards": []}, "models": [{"class": "App\\Models\\Tide", "raw": {"table": "tides", "events": [], "observers": [], "attributes": [{"name": "id", "cast": "int"}, {"name": "noted_at", "cast": "datetime"}, {"name": "logged_at", "cast": "datetime"}, {"name": "seen_at", "cast": "datetime"}]}}]}}"#,
         )
         .unwrap();
         std::fs::write(

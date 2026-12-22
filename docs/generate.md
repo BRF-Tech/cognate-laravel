@@ -2817,6 +2817,23 @@ example app's `ModelNotFoundTest`).
 `$model::observe(X::class)` (unrolled in the list's order); each method is translated once into
 `src/app_code.rs` and called on the model after the write.
 
+A listener can also come from elsewhere: `X::creating(fn ..)`, `Event::listen('eloquent.*', ..)`,
+a package. So a write is translated only when the listeners of its events are exactly those
+observers' methods, and a model's reads only when nothing listens for `retrieved`, `booting` or
+`booted`; otherwise the write, or everything that reads the model, answers 501 and the report
+names the listener. Two sources decide:
+
+- php-facts: `model:show` lists what the booted app's dispatcher holds for each model
+  (`observers`, and `$dispatchesEvents` as `events`), `laravel.events` the wildcard listeners.
+  Facts without one of the two don't show a listener, so the models stay in PHP until the facts
+  are collected again.
+- The app's source, for a listener registered after the app has booted (in a controller, a
+  middleware, a job) or only under a condition in a provider. One whose model or event is computed
+  counts for every model. A package that registers a listener during a request isn't seen.
+
+An observer the queue runs (`ShouldQueue`) or that waits for the commit
+(`ShouldHandleEventsAfterCommit`, `$afterCommit`) is a gap too.
+
 - An observer method that runs before the query (`saving`, `creating`, `updating`) is a gap: it
   can change or stop the write; v0.12 runs `saving` and `creating` before a find-or-create's
   insert (below).

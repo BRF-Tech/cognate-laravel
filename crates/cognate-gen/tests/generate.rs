@@ -156,6 +156,8 @@ use std::path::{Path, PathBuf};
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "common/model_events.rs"]
+mod model_events;
 #[path = "common/objects.rs"]
 mod objects;
 #[path = "common/policy_reach.rs"]
@@ -5334,7 +5336,7 @@ const GLAZE_PATHS: &[GlazePath] = &[
     ("corbel", "501", &["`Corbel::toArray()`"]),
     ("finial", "501", &["`Finial::gleam`", "`finials.gloss`"]),
     ("finialGloss", "501", &["gloss"]),
-    ("lintel", "501", &["`Lintel`", "makeHidden"]),
+    ("lintel", "501", &["`Lintel`", "`retrieved`"]),
     ("plinth", "exact", &[]),
     ("plinthHidden", "501", &["makeHidden"]),
     ("plinthVisible", "501", &["makeVisible"]),
@@ -10813,4 +10815,55 @@ fn sqlite_date_json_reports_only_exposed_casts() {
             }
         }
     }
+}
+
+/// A model's reads and writes are translated only when every listener PHP runs on its events is
+/// known and translated (`common/model_events.rs`).
+#[test]
+fn a_model_is_translated_only_with_every_listener_of_its_events() {
+    let mut wrong = Vec::new();
+    for row in model_events::rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("coll-app");
+        let fixture = opts.php_facts.parent().unwrap().to_owned();
+        (opts.app_dir, opts.php_facts) = model_events::write(&row, &fixture, dir.path());
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let report = serde_json::to_string(&generated.report).unwrap();
+        wrong.extend(model_events::wrong(&row, &report));
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Facts without `laravel.events` don't say who listens to `OrderShipped`: tx-app's
+/// `OrderController@ship`, translated with them, answers 501.
+#[test]
+fn a_dispatched_event_answers_501_when_the_facts_have_no_listeners() {
+    let ship = |without: bool| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("tx-app");
+        let mut facts: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+        if without {
+            facts["laravel"].as_object_mut().unwrap().remove("events");
+        }
+        opts.php_facts = dir.path().join("php-facts.json");
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let report = serde_json::to_value(&generated.report).unwrap();
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == "handler:App\\Http\\Controllers\\OrderController@ship")
+            .expect("the handler's unit")
+            .clone();
+        (unit["status"].clone(), report.to_string())
+    };
+    assert_eq!(ship(false).0, "generated");
+    let (status, report) = ship(true);
+    assert_ne!(status, "generated");
+    assert!(
+        report.contains("event `OrderShipped` dispatched"),
+        "{report}"
+    );
 }
