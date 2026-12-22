@@ -2325,6 +2325,15 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
     if tenancy(app) && app.driver == Driver::Postgres {
         s.push_str("\t// A tenant's connection is the default one on the tenant's schema.\n\tbridgeapp.Database = cfg.Database.Connection\n");
     }
+    if app.requires_db_sticky {
+        s.push_str(
+            "\t// The PHP connection may set sticky. Require the effective setting for split reads.\n\tif len(cfg.Database.ReadHosts) > 0 {\n\t\tenv.Require(\"DB_STICKY\")\n\t}\n",
+        );
+    } else {
+        s.push_str(
+            "\t// PHP keeps reads on replicas unless the connection enables sticky.\n\tif _, set := env.Lookup(\"DB_STICKY\"); !set && len(cfg.Database.ReadHosts) > 0 {\n\t\tcfg.Database.Sticky = config.NeverSticky\n\t}\n",
+        );
+    }
     if !app.services.is_empty() {
         s.push_str("\t// The services read env() as PHP does: the process environment, with .env's values.\n\t_ = env.Export()\n");
     }

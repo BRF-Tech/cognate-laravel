@@ -22,6 +22,15 @@ pub fn configure() -> ApplicationBuilder {
                 .api(routes::api::routes)
                 .routes(routes::plain::routes);
         })
+        .with_config(|config, env| {
+            // PHP keeps reading from replicas after writes unless sticky is enabled.
+            let database = &mut config.database;
+            if let Some(connection) = database.connections.get_mut(&database.default)
+                && connection.read.as_ref().is_some_and(|read| !read.hosts.is_empty())
+            {
+                connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
+            }
+        })
         // PHP's `input()`: the query added to the body's input when it is read, from the
         // request's real method and Content-Type, before any middleware reads it
         // (src/http/php_input.rs).

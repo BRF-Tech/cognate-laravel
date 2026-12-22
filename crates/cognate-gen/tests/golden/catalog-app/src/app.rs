@@ -24,6 +24,15 @@ pub fn configure() -> ApplicationBuilder {
                 .api(routes::api::routes)
                 .routes(routes::plain::routes);
         })
+        .with_config(|config, env| {
+            // PHP keeps reading from replicas after writes unless sticky is enabled.
+            let database = &mut config.database;
+            if let Some(connection) = database.connections.get_mut(&database.default)
+                && connection.read.as_ref().is_some_and(|read| !read.hosts.is_empty())
+            {
+                connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
+            }
+        })
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::replay::replay);
         })

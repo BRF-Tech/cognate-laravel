@@ -70,6 +70,10 @@ func configure(cfg *config.Config, env *config.Env) {
 	bridgeapp.Setup(env)
 	// A tenant's connection is the default one on the tenant's schema.
 	bridgeapp.Database = cfg.Database.Connection
+	// PHP keeps reads on replicas unless the connection enables sticky.
+	if _, set := env.Lookup("DB_STICKY"); !set && len(cfg.Database.ReadHosts) > 0 {
+		cfg.Database.Sticky = config.NeverSticky
+	}
 	// The services read env() as PHP does: the process environment, with .env's values.
 	_ = env.Export()
 	php.AppDebug = env.Bool("APP_DEBUG", false)

@@ -29,11 +29,48 @@ const FRAMEWORK: &[&str] = &[
 ];
 
 pub struct Output {
+    pub requires_db_sticky: bool,
     pub sections: Vec<ir::Section>,
     pub units: Vec<Unit>,
 }
 
+/// Only a literal list of connections with no sticky option is known to use
+/// PHP's default. Never guess which deployment a computed key will select.
+fn needs_sticky_setting(facts: &Facts, rel: &str) -> bool {
+    fn fields(value: &Expr) -> Option<impl Iterator<Item = (&str, &Expr)>> {
+        let Expr::Array(items) = value else {
+            return None;
+        };
+        if items
+            .iter()
+            .any(|item| item.spread || !matches!(&item.key, Some(Expr::Str(_))))
+        {
+            return None;
+        }
+        Some(items.iter().filter_map(|item| match &item.key {
+            Some(Expr::Str(key)) => Some((key.as_str(), &item.value)),
+            _ => None,
+        }))
+    }
+
+    let Some(file) = facts.parse(rel) else {
+        return true;
+    };
+    let Some(mut entries) = file.returned().and_then(fields) else {
+        return true;
+    };
+    entries.any(|(key, value)| {
+        key == "connections"
+            && fields(value).is_none_or(|mut connections| {
+                connections.any(|(_, config)| {
+                    fields(config).is_none_or(|mut options| options.any(|(key, _)| key == "sticky"))
+                })
+            })
+    })
+}
+
 pub fn analyze(facts: &Facts) -> Output {
+    let mut requires_db_sticky = false;
     let packages: Vec<String> = facts
         .packages()
         .iter()
@@ -48,6 +85,15 @@ pub fn analyze(facts: &Facts) -> Output {
             .trim_end_matches(".php")
             .to_owned();
         let id = format!("config:{key}");
+        if key == "database" && needs_sticky_setting(facts, &rel) {
+            requires_db_sticky = true;
+            units.push(
+                Unit::new(Kind::Config, id, Status::Partial)
+                    .source(Some(rel.clone()))
+                    .reason("The database configuration sets sticky or computes its connection settings. With read replicas, set DB_STICKY to the effective PHP boolean for the default connection. The generated application requires it at startup."),
+            );
+            continue;
+        }
         if FRAMEWORK.contains(&key.as_str()) {
             units.push(
                 Unit::new(Kind::Config, id, Status::Partial)
@@ -162,7 +208,11 @@ pub fn analyze(facts: &Facts) -> Output {
         }
         units.push(unit);
     }
-    Output { sections, units }
+    Output {
+        requires_db_sticky,
+        sections,
+        units,
+    }
 }
 
 /// `pricing.levels-max` -> `PRICING_LEVELS_MAX`.

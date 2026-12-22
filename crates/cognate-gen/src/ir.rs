@@ -13,6 +13,8 @@ pub struct App {
     /// The PHP app's name (its directory), for comments.
     pub php_app: String,
     pub driver: Driver,
+    /// Read replicas need an explicit setting when PHP may override its default.
+    pub requires_db_sticky: bool,
     /// `config('app.timezone')`: the zone of the generated clock (`src/clock.rs`).
     pub timezone: LangSetting,
     /// The app's own methods handlers call, translated (`src/app_code.rs`).

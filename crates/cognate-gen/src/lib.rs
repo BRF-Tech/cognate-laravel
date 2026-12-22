@@ -630,6 +630,7 @@ fn analyze_with_models(
         package,
         php_app: facts.app_name(),
         driver,
+        requires_db_sticky: c.requires_db_sticky,
         models: m.models,
         enums: m.enums,
         morphs: m.morphs,

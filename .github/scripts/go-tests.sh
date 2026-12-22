@@ -28,6 +28,7 @@ case "$name" in
       apptests:TestOnlyPHPDecidesWhichDisksHaveRoutes
       apptests:TestNativeCSRFWithEncryptedCookies
       apptests:TestValuesOnSQLite
+      apptests:TestDefaultConnectionSticky
       apptests:TestValuesInAndNotInAListAnswerAsPHP
       apptests:TestABodyThatStallsIsWaitedFor
     )

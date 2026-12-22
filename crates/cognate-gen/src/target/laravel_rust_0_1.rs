@@ -1293,6 +1293,24 @@ fn app_rs(app: &App) -> String {
         let _ = write!(s, "\n                .health({})", lit(health));
     }
     s.push_str(";\n        })");
+    let sticky = if app.requires_db_sticky {
+        r#"env.require::<bool>("DB_STICKY")"#
+    } else {
+        r#"env.get::<bool>("DB_STICKY").unwrap_or(false)"#
+    };
+    let _ = write!(
+        s,
+        r#"
+        .with_config(|config, env| {{
+            // PHP keeps reading from replicas after writes unless sticky is enabled.
+            let database = &mut config.database;
+            if let Some(connection) = database.connections.get_mut(&database.default)
+                && connection.read.as_ref().is_some_and(|read| !read.hosts.is_empty())
+            {{
+                connection.sticky = {sticky};
+            }}
+        }})"#,
+    );
     let php_input = carries_php_input(app);
     if php_input {
         // Prepended before the replay shim and the route claim are, so it runs after them and

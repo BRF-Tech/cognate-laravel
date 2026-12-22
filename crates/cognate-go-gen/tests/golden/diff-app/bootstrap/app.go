@@ -68,6 +68,10 @@ func configure(cfg *config.Config, env *config.Env) {
 		}
 	}
 	php.SetConnector(env.String("TRUSTED_PROXIES", ""), env.String("APP_KEY", ""))
+	// PHP keeps reads on replicas unless the connection enables sticky.
+	if _, set := env.Lookup("DB_STICKY"); !set && len(cfg.Database.ReadHosts) > 0 {
+		cfg.Database.Sticky = config.NeverSticky
+	}
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	php.LaravelMajor = 13
 	// The diff harness copies a snapshot over the file between requests: no WAL file, and

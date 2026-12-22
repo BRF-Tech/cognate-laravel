@@ -4354,6 +4354,54 @@ class OrderController {
     }
 }
 
+/// Only a known absence of the PHP option can use the implicit false.
+#[test]
+fn split_read_settings_require_a_value_for_custom_connections() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("tx-app");
+    copy_tree(&opts.app_dir, dir.path());
+    opts.app_dir = dir.path().to_owned();
+    for (config, required) in [
+        (
+            "['connections' => ['orders' => ['driver' => 'pgsql']]]",
+            false,
+        ),
+        ("['connections' => ['orders' => ['sticky' => true]]]", true),
+        (
+            "['connections' => ['orders' => ['sticky' => env('READ_WRITES')]]]",
+            true,
+        ),
+        ("['connections' => ['orders' => [...$options]]]", true),
+        ("['connections' => $connections]", true),
+        ("connectionSettings()", true),
+    ] {
+        std::fs::write(
+            opts.app_dir.join("config/database.php"),
+            format!("<?php return {config};\n"),
+        )
+        .unwrap();
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == "config:database")
+            .unwrap();
+        assert_eq!(unit.status, cognate_gen::report::Status::Partial);
+        assert_eq!(
+            unit.reasons.iter().any(|r| r.contains("DB_STICKY")),
+            required,
+            "{config}"
+        );
+        let file = file_of(&generated, "src/app.rs").unwrap();
+        assert_eq!(
+            file.contains(r#"env.require::<bool>("DB_STICKY")"#),
+            required,
+            "{config}"
+        );
+    }
+}
+
 /// The row comes from the writer. A relation already loaded, even a null
 /// one, must be queried using the new row's keys and ordinary read routing.
 #[test]

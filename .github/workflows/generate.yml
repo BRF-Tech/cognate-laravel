@@ -145,6 +145,7 @@ jobs:
             in_rule::values_in_and_not_in_a_list_answer_as_php
             stalled_body::a_body_that_stalls_is_waited_for
             driver_values::values_on_sqlite
+            driver_values::split_reads_follow_php_only_on_the_default_connection
             driver_values::sqlite_cells::numeric_cells_round_trip_without_exposing_hidden_values
             driver_values::sqlite_tinyints::tinyint_json_preserves_integers_booleans_and_nulls
             driver_values::sqlite_tinyints::unsupported_tinyint_storage_fails_only_on_access

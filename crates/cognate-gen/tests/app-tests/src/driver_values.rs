@@ -287,6 +287,56 @@ async fn check(driver: &str) -> laravel::Result<()> {
     Ok(())
 }
 
+#[test]
+fn split_reads_follow_php_only_on_the_default_connection() {
+    use laravel::config::database::{ConnectionConfig, Endpoint};
+    use laravel::config::{Config, Env};
+    use laravel::foundation::ServiceProvider;
+
+    struct Reporting;
+    impl ServiceProvider for Reporting {
+        fn config(&self, config: &mut Config, _: &Env) {
+            let reporting =
+                ConnectionConfig::new("sqlite::memory:").read(Endpoint::new("sqlite://:memory:"));
+            config.database.add_connection("reporting", reporting);
+        }
+    }
+
+    const READER: &str = "sqlite://:memory:";
+    // Empty environment values count as unset and mask any process settings.
+    for (reader, sticky, expected) in [
+        ("", "", true),
+        ("", "false", false),
+        (READER, "", false),
+        (READER, "true", true),
+        (READER, "false", false),
+    ] {
+        let app = app::configure()
+            .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/../golden/routes-app"))
+            .with_envs([
+                ("DB_CONNECTION", "orders"),
+                ("DATABASE_URL", "sqlite::memory:"),
+                ("DB_READ_HOSTS", reader),
+                ("DB_WRITE_URL", ""),
+                ("DB_STICKY", sticky),
+                ("DB_MAX_CONNECTIONS", "3"),
+            ])
+            .with_providers(|providers| {
+                providers.add(Reporting);
+            })
+            .create();
+        let database = &app.config().database;
+        assert_eq!(database.default, "orders");
+        let orders = &database.connections["orders"];
+        assert_eq!(orders.read.is_some(), !reader.is_empty());
+        assert_eq!(orders.max_connections, 3);
+        assert_eq!(
+            orders.sticky, expected,
+            "reader={reader:?} sticky={sticky:?}"
+        );
+        assert!(database.connections["reporting"].sticky);
+    }
+}
 fn sqlite() -> laravel::Application {
     crate::routes_app(&[("DATABASE_URL", "sqlite::memory:")])
 }
