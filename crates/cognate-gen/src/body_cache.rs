@@ -377,7 +377,7 @@ impl T<'_, '_> {
         let saved = self.vars.clone();
         self.vars
             .retain(|k, _| f.uses.contains(k) || k == "this" || k == "cognate_this");
-        // The `return`'s own count covers the closure's expressions (`credit_stmt`, lesson #161).
+        // `credit_stmt` counts the closure's expressions when it visits the enclosing `return`.
         let counted = self.counts.translated;
         let body = if f.arrow {
             match f.body.as_slice() {
