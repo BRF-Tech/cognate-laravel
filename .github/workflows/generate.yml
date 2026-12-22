@@ -154,6 +154,7 @@ jobs:
             driver_values::sqlite_tinyints::unsupported_tinyint_storage_fails_only_on_access
             driver_values::sqlite_dates::date_casts_are_checked_only_when_visible
             driver_values::sqlite_dates::date_casts_use_the_app_zone
+            driver_values::postgres_requires_an_explicit_target
             driver_values::values_on_postgres
           )
           bash .github/scripts/rust-tests.sh "${required[*]}" \

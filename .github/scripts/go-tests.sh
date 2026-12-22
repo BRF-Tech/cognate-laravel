@@ -36,6 +36,7 @@ case "$name" in
       apptests:TestAnUnknownAPIPathAnswersAsPHP
       apptests:TestOnlyPHPDecidesWhichDisksHaveRoutes
       apptests:TestNativeCSRFWithEncryptedCookies
+      apptests:TestPostgresRequiresAnExplicitTarget
       apptests:TestValuesOnSQLite
       apptests:TestDefaultConnectionSticky
       apptests:TestValuesInAndNotInAListAnswerAsPHP

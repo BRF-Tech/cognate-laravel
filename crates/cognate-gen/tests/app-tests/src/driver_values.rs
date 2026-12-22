@@ -395,7 +395,9 @@ fn postgres_requires_an_explicit_target() {
     let cases: Json =
         serde_json::from_str(include_str!("../../fixtures/driver-targets.json")).unwrap();
     for (group, expected) in [("accept", true), ("reject", false)] {
-        for (i, case) in cases[group].as_array().unwrap().iter().enumerate() {
+        let targets = cases[group].as_array().unwrap();
+        assert!(!targets.is_empty(), "missing {group} cases");
+        for (i, case) in targets.iter().enumerate() {
             let accepted = explicit_database(case.as_str().unwrap());
             assert_eq!(accepted, expected, "{group} case {i}");
         }

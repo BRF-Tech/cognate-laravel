@@ -4079,7 +4079,9 @@ The suites ignore inherited reader and writer settings.
 
 The test needs permission to create, write and drop its own `driver_values` table. If the name
 is already taken, the test stops before writing. An interrupted run can leave a table behind.
-Review it before retrying or use a fresh test database. Use separate databases for concurrent suites.
+Review it before retrying or use a fresh test database. Reserve the database for one suite until
+it finishes. The tests use the table name throughout the run, so another session must never
+rename, drop or replace the table during the test.
 The expected results live in `driver-values.rust.json` and `driver-values.go.json`.
 Use `COGNATE_BLESS=1` only when deliberately updating those results.
 
