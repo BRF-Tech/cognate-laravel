@@ -9,7 +9,7 @@ Every test pins today's behaviour, compatible or not. When a release of either f
 
 ## Results
 
-Laravel Rust 0.1.4 against Laravel PHP 12.75 and 13.45 (`illuminate/*`), PHP 8.3 and 8.4.
+The kit exercises Laravel Rust 0.4.0 against Laravel PHP 12 on PHP 8.3 and Laravel PHP 13 on PHP 8.4. The committed fixtures also preserve results from earlier releases.
 
 | Area | PHP → Rust | Rust → PHP | Notes |
 |---|---|---|---|
@@ -20,7 +20,8 @@ Laravel Rust 0.1.4 against Laravel PHP 12.75 and 13.45 (`illuminate/*`), PHP 8.3
 | bcrypt hashes | **yes** | **yes** | `$2y$`, cost 10 and 12, ASCII and UTF-8 passwords. `Hash::check` (with `hashing.bcrypt.verify` on, Laravel's default) accepts `hash::make`; `needsRehash` and `needs_rehash` agree. |
 | Passwords longer than 72 bytes | **yes** | n/a | Existing hashes verify in Rust (bcrypt uses the first 72 bytes on both sides), but Laravel Rust's `hash::make` refuses such passwords with a 422, where Laravel PHP hashes them. |
 | Argon2i / Argon2id hashes | no | n/a | Known incompatibility: Laravel Rust hashes and checks bcrypt only; `hash::check` returns `false`. |
-| Session cookie → session ID | **yes** | **yes** | The encrypted session cookie decrypts to the same 40-character ID on both sides (same ID format). |
+| Session cookie → session ID | **yes** | **yes** | The decrypted ID has the same 40-character format. Reusing it depends on whether the session is still live. |
+| Reuse of unknown or expired IDs | differs | differs | With the file driver, Laravel Rust 0.4.0 issues a new ID. Laravel PHP keeps a well-formed ID. Both replace malformed IDs. |
 | Session data, PHP `serialization = 'php'` (the default) | no | no | Known incompatibility, and destructive: Rust starts an empty session under the same ID and **saves it over the PHP session** at the end of the request. See [Sessions](#sessions). |
 | Session data, PHP `serialization = 'json'` | **yes** | **yes** | Data, the CSRF token (`_token`) and the flash bookkeeping (`_flash.new` / `_flash.old`) have the same layout. |
 | Logged-in user | no | no | Known incompatibility: different session keys, so each side sees a guest. |
@@ -52,7 +53,9 @@ The kit stores sessions with the `file` driver on both sides, then sends the ses
 
 What carries over: the session cookie (it decrypts to the session ID on both sides) and the ID format (40 ASCII letters and digits). With Laravel PHP set to `'serialization' => 'json'` in `config/session.php`, the data itself also carries over, including the CSRF token (`_token`), `_flash.new` / `_flash.old` and `_previous.url`.
 
-An ID no live session has (one the store never saw, or one whose session expired) is kept on both sides, and the session under it starts empty; a value that isn't an ID gets a new one (`compat/fixtures/php/session-ids.json`, tested on both targets).
+The file driver treats a missing or expired file differently on the two sides. Laravel Rust 0.4.0 retains the ID and attributes of a live session. It creates an empty session under a fresh ID if the incoming ID is unknown, expired or malformed. Laravel PHP 12 and 13 keep a well-formed ID even without a live session and start with empty data. They replace a malformed ID. The [session ID tests](../crates/cognate-compat/tests/session_ids.rs) compare the PHP recording with a live Rust file store and check that stale attributes never carry over.
+
+This protection does not make a shared store safe. A live file can still contain data that the other framework cannot decode.
 
 What doesn't:
 
@@ -62,7 +65,7 @@ What doesn't:
 
 Until a session adapter exists, don't share a session store, and give the two apps **different session cookie names** (`SESSION_COOKIE`): on the same domain, a Rust response that sets a cookie with the PHP app's name replaces the PHP session cookie in the browser, even when the stores are separate.
 
-The Rust app still reaches the PHP session through the bridge, never through the store: it reads the logged-in PHP user (`POST /_cognate-bridge/auth/user`, [bridge.md](bridge.md#the-logged-in-php-user-phpuser)) and, for a route it serves that wrote the PHP session in PHP, writes the keys that route wrote (`POST /_cognate-bridge/session/write`, an allow list of exact keys, [bridge.md](bridge.md#writing-the-php-session-session_write)). PHP's code does the reading and the writing, so the payload format stays PHP's. On the `web` routes it answers, a generated Rust app also has PHP do what `StartSession` does on every request (`POST /_cognate-bridge/session/touch`, [bridge.md](bridge.md#phps-session-on-the-web-routes-sessiontouch)) and sends PHP's session cookie and `XSRF-TOKEN` with every response, as PHP's own routes do; it checks the CSRF token against PHP's session's ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes)). Its own framework session keeps its own cookie (`SESSION_COOKIE`).
+A generated app configured for the bridge leaves PHP in charge of the browser's PHP session. Signed requests ask PHP to [identify the user](bridge.md#the-logged-in-php-user-phpuser), [write approved keys](bridge.md#writing-the-php-session-session_write) and [touch the session](bridge.md#phps-session-on-the-web-routes-sessiontouch). PHP opens and saves its own store, so its rules for reusing IDs still apply. The Rust framework uses a separate session and cookie. On bridged `web` routes the generated middleware checks the PHP session's CSRF token and returns the cookies [PHP would send](generate.md#phps-session-and-csrf-check-on-the-web-routes).
 
 ### What a session adapter would need
 
@@ -103,4 +106,4 @@ php compat/php/cognate-compat.php verify     # Laravel PHP consumes the Rust fix
 
 The keys in `compat/keys.json` are test-only keys generated for these fixtures. They are public; never use them in an application, and never point the kit at real keys or real session files.
 
-CI runs the whole cycle for Laravel PHP 12 (PHP 8.3) and 13 (PHP 8.4), each against the locked `laravel-rust` version and the latest 0.1.x release, on every push, every pull request, and daily.
+CI runs the whole cycle for Laravel PHP 12 (PHP 8.3) and 13 (PHP 8.4), each against the locked `laravel-rust` version and the latest compatible 0.4.x release, on pushes to `main`, pull requests and a daily schedule.

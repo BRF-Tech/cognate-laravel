@@ -167,7 +167,7 @@ Every unit in the report has one status:
 | Status | Meaning |
 |---|---|
 | `generated` | Generated in full. Still a candidate until the differential test passes it. |
-| `partial` | Generated, with parts left out or stubbed. `gaps` says which. |
+| `partial` | Some code is missing or stubbed, or the code runs with a [known difference](#postgresql-errors-caught-inside-a-transaction). Check `reasons` and any `gaps`. |
 | `kept-in-PHP` | Not generated. Only for units with no Laravel Rust target at all (for example a URI Laravel Rust can't register). |
 | `needs_decision` | Generated in a form that denies, until a human answers the question in `needs_decision`. |
 
@@ -475,9 +475,9 @@ Rust identifies routes by handler) and middleware chain:
 **Matching like PHP.** Laravel compiles each route to a regex with Symfony's RouteCompiler: a
 parameter gets its `where()` constraint, or a default that stops at `/` and at the separator
 after it (`{component}.css` gives `[^/.]+\.css`), and the first route in router order that
-matches answers. laravel-rust 0.1.4 matches a parameter as a whole segment
-(`routing/pattern.rs`: "a parameter must end its segment") and has no `where()` (its type is the
-constraint). So:
+matches answers. Laravel Rust 0.4.0 searches a separate route tree for each HTTP method
+(`laravel-rust-http/src/routing/dispatch.rs`). A parameter must end its segment and the
+generated dispatcher checks PHP's `where()` constraints.
 
 - A route Laravel Rust can register as it is, alone on its pattern, is registered as it is.
 - A segment with text after a parameter (`{component}.js`), two parameters in one segment, or a
@@ -494,8 +494,8 @@ constraint). So:
   backslash (`a\$`).
 - PHP routes that land on one Laravel Rust pattern with overlapping methods
   (`{component}.css` and `{component}.global.css`) share one dispatcher, which tries them in PHP's
-  router order (php-facts' `order`) and answers the router's own 404 (`laravel::abort(404)`, what
-  laravel-rust's `routing/table.rs` answers for an unknown path) when none matches.
+  router order (php-facts' `order`). If none matches, the dispatcher checks the
+  [allowed methods](#the-routers-own-answers) before returning a router `404`.
 - A constraint that allows `/` (`->where('path', '.*')`) becomes Laravel Rust's wildcard
   `{*path}`; an optional one (`horizon/{view?}` with `(.*)`) is registered twice, with and without
   the wildcard, since `{*path}` needs a character.
@@ -511,14 +511,12 @@ constraint). So:
   takes on that pattern stays registered on that route. When no candidate takes the method but
   some match the path, the dispatcher answers PHP's 405, with `Allow` from those
   (`RouteCollection::checkForAlternateVerbs`, in `Router::$verbs` order).
-- **PHP passing over a route.** PHP also goes on to a later route on a path an earlier one
-  matches, where matchit stops at the earlier route's pattern: when the earlier route doesn't take
-  the request's method and no route before it on the same segments does (`POST maps/new`, then
-  `GET maps/{map?}`, on `GET maps/new`), or when one of its constraints fails
-  (`spools/{spool}` with `[0-9]+`, on `spools/new`). Methods and constraints decide only here:
-  where the earlier route takes the method and its constraints can't fail, PHP never reaches the
-  later one. The later route joins the dispatcher of the earlier route's pattern, laid over its
-  segments (`map` is `new`), and the dispatcher tries both in PHP's order.
+- **Alternate methods.** PHP can pass over a route for its method or its constraints.
+  For example, with `POST spools/new` and `GET spools/{spool}` restricted to digits,
+  `GET /spools/new` reaches the parameter dispatcher and fails the digit check.
+  The dispatcher includes the literal route in `Allow` only at the matching path and
+  domain. The result is `405` with `Allow: POST`, or `200` with the same header for
+  `OPTIONS`. A request to `/spools/abc` still gets `404`.
 - A pair a dispatcher can't express answers **501** (not translated here, a gap and a review
   entry), never the wrong route's handler: for **both routes** where matchit takes the later one
   first, for **the later route** where PHP passes over the earlier one (the earlier route answers
@@ -607,8 +605,8 @@ registered with `route.any` on the source URI with the route's middleware, in it
   `Cache-Control: no-cache, private` (none for a `301`, whose constructor removes it), and the
   `Redirecting to` page with the URL escaped like `htmlspecialchars(.., ENT_QUOTES)`.
 
-Laravel 13.45's `any` takes `QUERY` too (13.15's doesn't), and laravel-rust 0.1.5's router
-can't register it (`laravel-rust-http-0.1.5/src/routing/router.rs:166`): the route is registered
+Laravel 13.45's `any` takes `QUERY` too (13.15's doesn't). Laravel Rust 0.4.0's router
+cannot register it (`laravel-rust-http/src/routing/router.rs`, `Router::on`). The route is registered
 without it and keeps a `no_equivalent` gap, so it counts as `partial`, not `complete`. The same
 holds for any route that takes `QUERY`.
 
@@ -803,11 +801,14 @@ app forwards it to the PHP app whole, through the bridge ([bridge.md](bridge.md#
   of `sha256(APP_KEY . 'livewire-endpoint')`; `cognate::forward_prefix`, and the PHP side's
   `forward.prefixes`). A smoke request to Livewire's assets in a copy with another key found the
   hard-coded prefix answering `404`.
-- **Generated code.** `src/bridge.rs` holds the prefixes (`FORWARD`), the bridge provider
-  (`PhpBridgeServiceProvider::new().forwarding(FORWARD)`, so the routes and the allow list can't
-  drift apart) and `routes`, which registers `cognate::forward_routes` outside any middleware
-  group. `src/app.rs` adds both. `.env.example` lists the prefixes in `COGNATE_BRIDGE_FORWARD`,
-  and `cognate/php/cognate-bridge.php` the keys the PHP side needs (`forward.prefixes`).
+- **Generated code.** `src/bridge.rs` supplies one list to the bridge provider and
+  `cognate::forward::forward_routes_with_api_prefix`. In `src/app.rs` the default API
+  miss handler comes first. The bridge registers next, outside the `web` and `api` groups.
+  The application's route files come last, so a custom fallback wins at the same prefix.
+  A root prefix of `/` forwards unmatched paths under the API prefix too. Native routes
+  retain their method checks. See [forwarding order](bridge.md#http_forward-routes-a-package-owns).
+  `.env.example` lists the prefixes in `COGNATE_BRIDGE_FORWARD` and
+  `cognate/php/cognate-bridge.php` lists them in `forward.prefixes`.
 - **Exact paths.** A route whose body only calls package APIs that read the browser's request (in
   a Filament app, the home page that redirects by `Filament::auth()->check()` to
   `$panel->getUrl()` or `getLoginUrl()`) is forwarded on its exact path (`/$`): an adapter call runs
@@ -984,14 +985,22 @@ app's own cache and disk calls; translated bodies don't make such calls yet.
 
 ## PHP's session and CSRF check on the web routes
 
-The Rust app's sessions are its own, but the browser's session is PHP's: PHP's pages logged the
-user in and hand out its CSRF token. Laravel's `StartSession` sends the session cookie back with
-every response of the `web` group (its expiry slides with every request) and its CSRF middleware
-sends `XSRF-TOKEN`; a route the Rust app answers must too, or the PHP session's cookie expires a
-lifetime after the last PHP page while the user is still busy on Rust's pages, and a token PHP
-handed out fails Rust's check. In a bridge app with `web` routes the target writes
-`src/php_session.rs` and puts two middleware at the end of the `web` group (`src/app.rs`), in
-place of laravel-rust's `PreventRequestForgery`, which checks the Rust session's token:
+**Native web sessions.** Laravel Rust 0.4.0 issues a fresh ID for an unknown or expired
+session in a server-side store. Laravel PHP can keep that well-formed ID. Both replace
+malformed IDs. Keep the [stores and cookie names separate](compat.md#sessions).
+
+On a native web route that checks CSRF, Laravel 12 requires a token for writes even with
+`Sec-Fetch-Site: same-origin`. Laravel 13 accepts same-origin requests. For a token check,
+a form or JSON object's `_token` takes precedence over the query key, even when null.
+A falsey value falls through to `X-CSRF-TOKEN`, then to the encrypted `X-XSRF-TOKEN`
+verified for the `XSRF-TOKEN` cookie name. A mismatch becomes `419` before the app's
+error callbacks run. The native `X-CSRF-Error: token-mismatch` header is removed.
+
+**Web routes using the PHP session bridge.** PHP owns the browser's PHP session and
+decides which ID to keep. A signed session touch refreshes its lifetime and supplies
+the token for the generated web routes. The target writes `src/php_session.rs` and
+installs two middleware at the end of the `web` group in place of Laravel Rust's
+`PreventRequestForgery`.
 
 - **`php_session`**: PHP does to the session what `StartSession` does
   ([bridge.md](bridge.md#phps-session-on-the-web-routes-sessiontouch)): start it, run the
@@ -1190,6 +1199,49 @@ driver can bind directly. Comparisons other than equality require a numeric lite
 since PHP can turn an inequality with a null operand into an `IS NOT NULL` query.
 A filter on the affected numeric column keeps the gap. The same applies when a
 model overrides the query methods or customizes how Eloquent builds the query.
+
+The Rust driver preserves PostgreSQL's declared scale for `numeric(8,2)`. Reading zero
+as a decimal gives `0.00`, and reading `0.1` gives `0.10`. The
+[driver fixtures](../crates/cognate-gen/tests/fixtures/driver-values.rust.json) record
+both reads and writes. This check concerns decimal values stored with a fixed scale.
+
+SQLite can return an integer, a float or text from the same `numeric` or `decimal` column.
+PHP preserves the stored type for a raw attribute and applies a cast such as `decimal:2`
+when reading a cast attribute. If a model's JSON exposes either kind of column, generation
+reports `JSON of a model with a SQLite numeric column` and the affected handler answers
+`501`. This includes a single model, a collection and models in a loaded relation.
+The decision depends on the fields the response exposes, even when a particular row
+contains null. A proven hidden field alone does not trigger this guard. An answer that
+returns only the ID, `count()` or `exists()` remains eligible. Reading an ID from a loaded
+model still requires the driver to decode the row.
+
+### SQLite model values
+
+A `tinyint(1)` declaration gives a column integer affinity in SQLite. For an ordinary
+non-key attribute, the model's cast determines the JSON type on both targets. The table shows the
+JSON values that PHP and the generated models return.
+
+| SQLite value | No cast or `integer` | `bool` or `boolean` |
+|---|---|---|
+| `2` | `2` | `true` |
+| `-1` | `-1` | `true` |
+| `1` | `1` | `true` |
+| `0` | `0` | `false` |
+| `NULL` | `null` | `null` |
+
+Hidden attributes stay out of the response. On both targets, reading a `tinyint(1)` attribute
+stored as text, a real number or a blob returns `501` with the diagnostic
+`SQLite tinyint(1) value outside INTEGER or NULL storage`. Loading a model just to
+read its key does not trigger this check.
+
+When PHP writes `2026-02-28` to a SQLite `DATE` column, it stores `2026-02-28`
+without a cast and `2026-02-28 00:00:00` with a `date` cast. Both generated apps
+return `501` before writing either form. Reading an existing row is a separate case.
+The Rust target serializes a visible `date` cast from a valid `Y-m-d` or
+`Y-m-d 00:00:00` value at midnight in the application time zone. For example,
+`2026-02-28` in `Europe/Berlin` becomes `2026-02-27T23:00:00.000000Z`.
+Null stays null. Other visible values return `501`. A hidden date does not prevent
+the model from loading.
 
 ### Run-time guards
 
@@ -1529,17 +1581,12 @@ with `X-Cognate-Replay-Diff-Error`; the headers are removed before the app sees 
   the recording holds for them, in order, and refuses any other call
   ([Laravel's HTTP client](#laravels-http-client)); a replayed request without it gets no
   answers. A malformed value is `403`.
-- `X-Cognate-Replay-Reconnect: 1` closes every pool of the database manager before the request
-  (`DatabaseManager::disconnect` for each of `connection_names()`, the tenant connections the
-  bridge added included). The harness sends it with the first request after it rebuilt the
-  database: on PostgreSQL it drops and re-creates it (`DROP DATABASE .. WITH (FORCE)`), which kills
-  every open connection, and laravel-rust 0.1.4 neither checks a pooled connection before it hands
-  it out (`db/pools.rs`: `test_before_acquire(false)`, a ping only after a minute idle) nor lets a
-  connection its own queries finished with go back to SQLx (`db/pools.rs:67-77`, `Parking`).
-  `disconnect` retires the old pools and closes the parked connections too
-  (`Parking::close`), so the request's queries open fresh ones. SQLx logs a warning for each dead
-  connection it tests on release while retiring; no request fails. Outside a replay copy the
-  header is refused like any other replay header.
+- The comparison tool sends `X-Cognate-Replay-Reconnect: 1` with the first authenticated
+  replay request after it rebuilds the candidate database. On PostgreSQL,
+  `DROP DATABASE ... WITH (FORCE)` terminates old connections. The Rust replay
+  middleware calls `disconnect` for each connection name in the database manager
+  before the handler runs. The Go replay middleware drains idle connections in the
+  default writer pool. A stale connection in another pool can still affect a comparison.
 
 ```sh
 cargo cognate diff recording --candidate-url http://127.0.0.1:8080 --candidate-db ... \
@@ -1847,6 +1894,23 @@ Each inline `$request->validate([...])` (and `request()->validate`) becomes a
   `date` accepts anything `strtotime()` parses; Laravel Rust's takes a calendar date, so it is
   noted.
 
+**Query values.** For ordinary `input()` reads, a form or JSON object supplies the first
+value for each key. The query fills only missing keys, so a body value of `null` still
+wins. On a bodyless `GET` or a `text/plain` POST with `?name=A`, `input('name')` reads
+`A`. The same query fallback works with an empty JSON body or a JSON list.
+
+When validation needs a query field and there is no form or JSON object to merge it
+into, the generated Rust validator supports flat, required or nullable text fields,
+including literal `in` and `not_in` choices. Authorization and rule selection keep the
+original request. A denial remains `403`. For a client that asks for JSON with
+`Accept: application/json`, invalid input produces
+`422`. An unrelated query parameter does not replace a missing required field.
+
+If the validator depends on another kind of rule, cannot decode a query value as text
+or would need to redirect a browser with flashed input, this query path returns a
+[documented `501`](#run-time-guards). A form or JSON object continues through the
+request validator with body values taking precedence.
+
 **Who may submit it** is derived from the middleware of every route that reaches the method:
 
 - every route runs `auth` → `#[validate(authenticated)]`;
@@ -1937,10 +2001,9 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   `$request->input('k')` and `$request->query('k', 'default')` read as PHP does after its global
   `TrimStrings` and `ConvertEmptyStringsToNull`, and (v0.8) `$request->boolean('k')` is
   `filter_var(.., FILTER_VALIDATE_BOOLEAN)` on that value (`crate::php::filter_bool`: `1`, `true`,
-  `on`, `yes` in any case; anything else and no value are false); a `validate()` that isn't the
-  first statement validates where it stands (`request.validate::<Input>()`). Such a handler takes
-  the request
-  itself (`mut request: laravel::http::Request`, last) instead of `Valid<T>`.
+  `on`, `yes` in any case, otherwise false). A later `validate()` runs at that statement.
+  The handler passes the original request to
+  [the generated validator](#validated-inputs) in `src/http/php_input.rs`.
 - **A parameter the container validates when it resolves it**: a form request of the app's (a
   class extending `Illuminate\Foundation\Http\FormRequest`), or one implementing
   `ValidatesWhenResolved`, in a handler's parameters or the controller's constructor, makes the
@@ -2576,6 +2639,59 @@ is translated, no handler parameter is a gap, and the prefix doesn't already end
   view for raises PHP's `View [x] not found.` (a package namespace answers 501). Otherwise the
   v0.11 rule stays (the literal start and end), and the comment says so.
 
+## Database connections and transaction errors
+
+### Reads after writes
+
+For a split default connection, both generated applications keep reading from
+replicas after a write unless you set `DB_STICKY=true`. Set `DB_STICKY=false`
+to keep ordinary reads on replicas. Reads inside a transaction still use its
+connection. A write in one request does not change how a later request reads.
+
+`DB_STICKY` is a deployment setting for the generated application. The generator
+does not copy the effective value from the PHP environment. If `config/database.php`
+sets `sticky` or builds the list of connections dynamically, check the effective
+setting of the PHP default connection. With `DB_READ_HOSTS` set, the generated
+application will then require an explicit boolean at startup. A connection without
+read replicas needs no extra setting. Set the corresponding option separately for
+any additional connections you configure in your own code.
+
+A plain `fresh()` or `refresh()` reads the parent row on its writer. A missing
+row gives `null` for `fresh()` and a model-not-found response for `refresh()`.
+After `refresh()`, the application loads the same top-level relations again from
+the new row's keys. These queries follow the ordinary read rules above. A query
+outside the reload does not inherit the writer selection. A request for extra
+relations through `fresh([...])` is still a reported gap.
+
+### PostgreSQL errors caught inside a transaction
+
+A statement that violates a unique constraint or exceeds a column's length can
+abort a PostgreSQL transaction even when the closure catches the exception and
+returns normally. PostgreSQL rolls back the changes when the caller tries to commit.
+
+In the Laravel 12 and 13 checks, `DB::transaction()` returned the closure's value,
+the request returned `200` and the after-commit callback ran. The generated Rust
+and Go applications reported the failed commit with `500` and skipped the callback.
+None of the applications persisted the attempted changes. On a successful commit,
+all four applications ran the callback once.
+
+Catching the exception outside a nested `DB::transaction()` lets the inner transaction
+roll back to its savepoint. The outer transaction can then commit on all four paths.
+Catching the error outside the entire transaction also gives PHP's result.
+
+A `catch (QueryException $e)` handling either database error takes a separate path.
+The generated code returns `501` and rolls back because it cannot reproduce that
+exception as PHP raises it. The checks above exercise translated catches for
+`UniqueConstraintViolationException` and `Throwable`.
+
+For PostgreSQL, the generator marks an otherwise complete handler and its routes
+`partial` for two specific catches. The handler must contain a top-level
+`DB::transaction()` on the default connection outside a tenant. A `try` directly
+inside its closure runs just one `Model::create()` statement. A single catch for
+`Throwable` or `QueryException` immediately returns a scalar literal, `null`
+or no value. The report gives the reason on each affected unit and a warning
+for each route. Check other catch types and control flow separately.
+
 ## Transactions, jobs and model events
 
 **`DB::transaction(function () use (..) { .. })`** (v0.7) is translated where it stands: returned
@@ -3065,7 +3181,7 @@ as PHP's `dirname(__DIR__)` is), and `public_path()`, `storage_path()`, `resourc
 ### More command rules (v0.11)
 
 Commands (and the app's model methods they call) gained the constructs a setup or seeding
-command uses (`src/body_console.rs`, `target/console_0_1.rs`); each follows Laravel 13's source:
+command uses (`src/body_console.rs`, `target/console.rs`); each follows Laravel 13's source:
 
 - **A query's `delete()` and `update([...])`** (`Model::query()->whereIn(..)->update([..])`, also on
   a relation): Eloquent's `Builder::delete()` / `update()`, one statement, no model events, no
@@ -3652,8 +3768,8 @@ routes            { total, registered, complete, body_only, stub_categories { ca
 coverage          { methods_total, methods_translated, expressions_total, expressions_translated,
                     methods_forwarded?, expressions_forwarded? }
 lang?             { locales[], groups, lines, json_lines, locale, fallback_locale, uses }
-units[]           { kind, id, status, reasons[], gaps[] { class, construct, location?, evidence, bridge? },
-                    bridged[] { strategy, construct, location?, how }, file?, source?, details }
+units[]           { kind, id, status, reasons[]?, gaps[]? { class, construct, location?, evidence, bridge? },
+                    bridged[]? { strategy, construct, location?, how }, file?, source?, details }
 needs_decision[]  { unit, question, options[], emitted, hint?, binds?, stale? }
 derived[]         { unit, answer, middleware[], evidence[] { class, file, sha256, guards[], records[] } }
                                                          inputs proved from the app's middleware
@@ -3680,6 +3796,7 @@ diff_coverage?    { recorded, replayed, only[]?, complete { routes, verified_by_
   error pages, `details.views`, `details.converted`) or `lang` (one unit per language table,
   `lang:<locale>/<group>`, `lang:<namespace>::<locale>/<group>`, `lang:<locale>.json`, and
   `lang:settings`).
+- A unit omits `reasons`, `gaps` and `bridged` when the corresponding lists are empty.
 - A guard-prefix handler is `partial` with `details.cut` and `details.cut_reason`, and is counted
   in `routes.stub_categories` as `guard prefix`. So is one of the app's functions translated up to
   a guard prefix (v0.8; before, such a function was reported `generated` and counted in
@@ -3835,17 +3952,35 @@ differential test covers behaviour, on the same requests.
   `ConvertEmptyStringsToNull`); `post_max_size` isn't applied to uploads. Files a web server
   serves before PHP (the `public/storage` link of `storage:link`) aren't routes: serve `public/`
   in front of the Rust app the way it was served in front of PHP.
-- Request body size: the generated app answers a body over 2 MB with `413` once a route matches
-  (laravel-rust's `LimitBody`, which the app never changes). PHP's limit comes from the deployment:
-  `post_max_size` (8 MB by PHP's default) and the web server in front of it; Laravel's global
-  `ValidatePostSize` compares the request's `Content-Length` with `post_max_size` before routing,
-  for every method (Laravel 13 `Http/Middleware/ValidatePostSize.php:19-24`, the same in
-  Laravel 12). So a body between the two limits gets `413` from the generated app where PHP serves
-  the route; over PHP's limit, PHP answers `413` before routing, a missing route included, where
-  the generated app answers `404`. Both say `The POST data is too large.`, but the generated
-  app's `413` body adds laravel-rust's own text about its limit.
+- **Request body timeouts.** Laravel Rust 0.4.0 returns `408 Request Timeout` when the
+  server's body reader exceeds `SERVER_BODY_TIMEOUT` (seconds, default `60`, disabled
+  with `0`). A short pause followed by a complete body can still succeed. A broken stream
+  can produce `400`. A transport failure alone does not establish a timeout.
+- **Request body limits.** A confirmed size violation returns `413`. The default
+  `LimitBody` is 2 MiB for JSON, URL-encoded forms and raw bodies. The multipart upload
+  limit defaults to 16 MiB, with the body limit also applying to the combined text
+  fields. PHP's `ValidatePostSize` compares `Content-Length` with the deployment's
+  `post_max_size` before routing. A request can therefore reach different limits or
+  get a different answer on a missing route. Forwarded requests also have their own
+  [bridge limits](bridge.md#http_forward-routes-a-package-owns).
+- **Unsupported input.** A route that needs input the generator cannot interpret
+  consistently with PHP, such as malformed JSON, reports the reason and returns `501`.
+  A failed CSRF token check is handled separately as `419`.
 
 ## Tests
+
+The [Rust application tests](../crates/cognate-gen/tests/app-tests) and
+[Go application tests](../crates/cognate-go-gen/tests/app-tests) send HTTP requests
+to the generated `routes-app`. They check unmatched API paths and `in` and `not_in`
+rules against the [API responses](../crates/cognate-gen/tests/fixtures/api-not-found.json)
+and [validation responses](../crates/cognate-gen/tests/fixtures/in-rule.json) from
+Laravel 12 and 13. They also check what happens when the request body stalls.
+
+The driver tests read and write the [same set of values](../crates/cognate-gen/tests/fixtures/driver-values.json)
+through models on both targets. SQLite runs by default. To include PostgreSQL, set
+`COGNATE_TEST_PG_URL` to a test database where the suite can create and write a table.
+The expected results live in `driver-values.rust.json` and `driver-values.go.json`.
+Use `COGNATE_BLESS=1` only when deliberately updating those results.
 
 `cargo test -p cognate-gen` runs the unit tests and the golden tests. The generator runs on the
 fixtures, with committed php-facts and schemas, and its output must match
@@ -4064,4 +4199,4 @@ fixtures, with committed php-facts and schemas, and its output must match
   tests.
 
 `COGNATE_BLESS=1` rewrites the golden files. The `generate` workflow runs `cargo check` on the
-golden crates against laravel-rust 0.1.5, with warnings denied.
+golden crates against laravel-rust 0.4.0, with warnings denied.

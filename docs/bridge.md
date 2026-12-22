@@ -247,10 +247,10 @@ and the bridge implements each:
   the route prefixes the package owns (from `route:list`: the URI before its first parameter, cut
   at a segment boundary), written to both lists: `COGNATE_BRIDGE_FORWARD` (Rust, comma-separated,
   and in code through `PhpBridgeServiceProvider::forwarding`) and `cognate-bridge.forward.prefixes`
-  (PHP). The Rust router gets `cognate::forward_routes(route, &prefixes)` outside the `web` group.
-  A prefix must match whole segments: `/admin` covers `/admin` and `/admin/users`, never
-  `/administrator`. A prefix ending in `$` is one exact path (`/$`: the home page alone). Never
-  write `/` unless the whole app stays in PHP.
+  (PHP). Register the full list once, outside the `web` and `api` groups and before the
+  application's own routes. A prefix matches whole segments. `/admin` covers `/admin` and
+  `/admin/users`, and `/admin$` covers only `/admin`. Use `/$` for the home page alone.
+  Reserve `/` for an application that delegates every unmatched path to PHP.
 - **`tenant_context`** (classified, not written yet: the middleware that resolves the tenant is the
   app's own, and middleware bodies aren't translated yet): `cognate-bridge.contexts` gets `'tenant' => StanclTenancy::class` (or the
   app's initializer), and every handler of a tenant route resolves the tenant the way the PHP
@@ -398,10 +398,10 @@ middleware live in the package. The Rust app forwards those requests to the PHP 
 use cognate::BridgeConfig;
 
 laravel::Application::configure().with_routing(|routing, config| {
-    routing.web(|route| { /* the Rust app's own pages */ });
-    // Outside the `web` group: the browser's cookies must reach PHP as they are.
+    // Keep the browser's cookies and request body intact for PHP.
     let prefixes = config.section::<BridgeConfig>().forward.clone();
     routing.routes(move |route| cognate::forward_routes(route, &prefixes));
+    routing.web(|route| { /* the Rust app's own pages */ });
 });
 ```
 
@@ -429,8 +429,18 @@ Livewire 4 derives its endpoint prefix from `APP_KEY`
 app's key, so the prefix follows a key rotation and a copy with another key. A generated app
 writes `{livewire}`.
 
-`forward_routes` registers `cognate::forward_to_php` on each prefix and every path below it. The
-handler takes the client's address, scheme and host from Laravel Rust's request (behind trusted
+Register the bridge before the application's route files. `cognate::forward_routes` assumes
+the default API prefix `/api`. For another prefix, pass the same value to `routing.api_prefix`
+and `cognate::forward::forward_routes_with_api_prefix(route, &prefixes, "/v2")`.
+
+An ordinary prefix registers a route for itself and one for its descendants. A trailing
+`$` selects only that path. With `/` the bridge registers fallbacks at the root and at the
+API prefix, including the API root itself. Other entries in that list become redundant.
+Native routes keep their paths, including `405` and `OPTIONS` replies for other methods.
+A later application fallback at the same prefix replaces the bridge fallback. Generated
+apps install their default API miss handler first, then the bridge, then the app's routes.
+
+The forwarding handler takes the client's address, scheme and host from Laravel Rust's request (behind trusted
 proxies, the ones they report), and sends the request to `/{prefix}/forward{target}` on the PHP
 server. On the PHP side, `ForwardedRequests`, prepended to the HTTP kernel's global middleware,
 checks it before anything else runs, rebuilds the request as the browser sent it, and hands it to
@@ -993,6 +1003,8 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
 - **Which session.** The one the browser's PHP session cookie names (decrypted with the app's own
   `EncryptCookies` when it arrives encrypted), never an ID from the body; without a valid one, a
   new session with a new CSRF token (`StartSession::getSession`, `Store::setId`, `Store::start`).
+  PHP can reuse a well-formed ID after expiry or a missing store entry. The separate
+  [native Rust session](compat.md#sessions) gets a fresh ID in those cases.
 - **What PHP does to it**, as `StartSession` does for its own requests: the garbage collection
   lottery (`collectGarbage`), the previous URL and route name when the Rust app sends them (it
   does when `storeCurrentUrl` would keep them: a `GET` on a route, not AJAX, not a prefetch), then
@@ -1355,7 +1367,7 @@ bytes. The golden test checks it on the example's schema.
 - Dates cross as strings: the generated type is `String`, holding RFC 3339.
 - A `None` for an optional parameter leaves it out, so it can't pass an explicit `null` to a
   parameter that is both nullable and has a default.
-- Laravel 12 and 13, PHP 8.3+, Laravel Rust 0.1.4, stancl/tenancy 3 for `StanclTenancy`.
+- Laravel 12 and 13, PHP 8.3+, Laravel Rust 0.4.0, stancl/tenancy 3 for `StanclTenancy`.
 
 ## How it is tested
 

@@ -3,8 +3,8 @@
 #
 #   docker build -t cognate-go-dev:1 docker/cognate-go-dev
 #
-# Go: the version go.laravel.com v0.2.0's go.mod needs (go 1.27; the module uses generic methods),
-# at the patch release current when it was pinned. The checksum is go.dev/dl's for this archive.
+# go.laravel.com v0.4.0 requires Go 1.27. This image pins a patch release
+# and verifies the archive against the checksum published at go.dev/dl.
 FROM cognate-dev:1
 
 ARG GO_VERSION=1.27.4
