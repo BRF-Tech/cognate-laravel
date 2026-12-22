@@ -242,7 +242,7 @@ Below, `templates/..` is `crates/cognate-go-gen/templates/laravel-go/..` and `go
 | `database/migrations/migrations.go` | the base schema as the live DDL |
 | `resources/{views,errors}/*.tmpl`, `resources/resources.go` | converted Blade views, embedded |
 | `php/*.go` | the PHP-behaviour runtime for handlers (templates, not per app); `php/error_callbacks.go` is generated ([below](#the-apps-withexceptions-callbacks-error_ir)) |
-| `cognate/php/cognate-bridge.php` | the PHP side's bridge config, `cognate_gen::bridge_php::php_config` (the file the Rust target writes) |
+| `cognate/php/cognate-bridge.php` | the PHP configuration for the generated Go application, including services only for emitted adapter calls |
 | `cognate/cognate-diff.toml` | `clock = "recorded"` |
 
 ## IR → Laravel Go
@@ -302,7 +302,7 @@ differential test sees (status, `content-type`, `location`, `content-disposition
 | `ErrorPages`, Blade views | `html/template` only (`internal/viewset/viewset.go:1-3`); `errors.404`/`4xx`/`5xx` views get `web.ErrorPage` (`web/view.go:251-286`) | `html/template` escapes `"` as `&#34;` and `'` as `&#39;`, Blade as `&quot;` and `&#039;`; no raw output without `template.HTML`: converted Blade views render with `text/template` and generated PHP escaping functions, served with `web.HTML` | Rust: MiniJinja + PHP filters |
 | `Lang` | none (no translator, no locale: a search for `translat\|locali[sz]\|trans_choice\|i18n` finds only unrelated hits; validation messages are a fixed English map, `validation/messages.go:123`) | (a): the generated translator (Laravel's `Translator` rules), as in Rust | same |
 | `Health` | `Routes.Health` (`laravel.go:354-382`) | PHP's `/up` page is generated | same |
-| replay shim | global middleware, prepended | `X-Cognate-Replay-Now`: Laravel Go's clock is one per application and only tests can stop it (`internal/scope/clock.go:9-38`, `laraveltest/clock.go:18-63`): the generated clock is a per-request `context.Context` value. `X-Cognate-Replay-Http-Fakes`: a per-request `http.RoundTripper` through `httpclient.Transport` (`httpclient/application.go:222`). On an authenticated replay with `X-Cognate-Replay-Reconnect: 1`, the shim drains idle connections in the default writer pool through `DB.Pool()` | Rust: task-local values; the same limit on the framework's own clock |
+| replay shim | global middleware, prepended | `X-Cognate-Replay-Now`: Laravel Go's clock is one per application and only tests can stop it (`internal/scope/clock.go:9-38`, `laraveltest/clock.go:18-63`): the generated clock is a per-request `context.Context` value. `X-Cognate-Replay-Http-Fakes`: a per-request `http.RoundTripper` through `httpclient.Transport` (`httpclient/application.go:222`). On an authenticated replay with `X-Cognate-Replay-Reconnect: 1`, the shim drains idle connections in the default writer pool through `DB.Pool()` and in each cached PostgreSQL tenant schema pool. See [pooled candidates](diff.md#pooled-candidates) | Rust: task-local values; the same limit on the framework's own clock |
 
 ### Sessions, auth and the bridge
 
@@ -546,7 +546,9 @@ bare router, and `bridge.WithReplay` carrying a checked replay to PHP on a forwa
 (`php.Replay.Forward`). go.mod requires `github.com/brf-tech/cognate-laravel/go` with a `replace` from
 `--cognate-go-path`. `.env.example` carries COGNATE_BRIDGE_URL and COGNATE_BRIDGE_FORWARD (Livewire's
 endpoint prefix as `{livewire}`). An act-as on a guard only PHP logs users in to is passed on
-(`php.BridgedActAs`). `cognate/php/cognate-bridge.php` is `bridge_php::php_config`'s.
+(`php.BridgedActAs`). Install the PHP configuration from this application's output directory.
+See [PHP adapter setup for Go](bridge.md#installing-php-adapters-for-a-generated-go-application) for
+commands and handlers that remain partial.
 
 Tenants (`tenant_context`): `tenancy()->initialize($tenant)` (in a translated middleware, a
 handler or an app function) is `bridgeapp.InTenant(r, key)`: `Client.ResolveContext(r, "tenant",

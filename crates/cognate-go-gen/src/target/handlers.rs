@@ -98,6 +98,8 @@ pub(super) struct Rendered {
     pub code: String,
     pub imports: BTreeSet<String>,
     pub tiny: Option<String>,
+    /// Service and method of each package call in the emitted body.
+    pub adapters: Vec<(String, String)>,
     pub failed: Vec<Unsupported>,
 }
 
@@ -161,6 +163,7 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
             Rendered {
                 code: stub(&mut doc, &reasons, &mut imports),
                 tiny: None,
+                adapters: Vec::new(),
                 imports,
                 failed: Vec::new(),
             }
@@ -194,6 +197,7 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
                     Rendered {
                         code: format!("{}{sig}{body}}}\n", golang::comment(&doc, "")),
                         tiny: b.tiny,
+                        adapters: b.adapters,
                         imports,
                         failed: Vec::new(),
                     }
@@ -212,6 +216,7 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
                     Rendered {
                         code: stub(&mut doc, &reasons, &mut imports),
                         tiny: None,
+                        adapters: Vec::new(),
                         imports,
                         failed: e.all(),
                     }
@@ -350,6 +355,7 @@ pub(super) fn app_function(
         code,
         imports,
         tiny: g.tiny,
+        adapters: g.adapters,
         failed: Vec::new(),
     })
 }
@@ -452,6 +458,7 @@ pub(super) fn middleware(
         code,
         imports: g.imports,
         tiny: g.tiny,
+        adapters: g.adapters,
         failed: Vec::new(),
     })
 }
@@ -622,6 +629,7 @@ struct Gen<'a, 'c> {
     reads_input: bool,
     /// A read that may encounter unsupported SQLite storage at runtime.
     tiny: Option<String>,
+    adapters: Vec<(String, String)>,
 }
 
 impl<'a, 'c> Gen<'a, 'c> {
@@ -646,6 +654,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             snapshots: BTreeMap::new(),
             reads_input: false,
             tiny: None,
+            adapters: Vec::new(),
         }
     }
 
@@ -784,6 +793,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         sub.line(&format!("return {}, nil", bare(code)));
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        self.adapters.append(&mut sub.adapters);
         if self.tiny.is_none() {
             self.tiny = sub.tiny.take();
         }
@@ -859,6 +869,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        self.adapters.append(&mut sub.adapters);
         if self.tiny.is_none() {
             self.tiny = sub.tiny.take();
         }
@@ -995,6 +1006,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        self.adapters.append(&mut sub.adapters);
         if self.tiny.is_none() {
             self.tiny = sub.tiny.take();
         }
@@ -1054,6 +1066,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        self.adapters.append(&mut sub.adapters);
         if self.tiny.is_none() {
             self.tiny = sub.tiny.take();
         }
@@ -2144,6 +2157,14 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.aliases.truncate(aliases);
                 self.passed.push(e);
                 continue;
+            }
+            // Only a successfully rendered statement can require a PHP adapter.
+            // A later failure discards the whole body's calls along with its code.
+            if let S::PackageCall {
+                service, method, ..
+            } = s
+            {
+                self.adapters.push((service.clone(), method.clone()));
             }
             // the app-fn-tenant fix: a call that may start a tenant, anywhere in a statement other than as its
             // whole value, can't carry the tenant to the code after it. Cognate's typed walk counts

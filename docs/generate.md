@@ -27,7 +27,7 @@ which routes can be judged that way.
 | `--database <URL>` | The live schema. `sqlite:<path>` opens the file read-only. `pgsql:<database>` runs one catalog query through `psql`, with `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment (the password goes through `PGPASSWORD`, never the command line). |
 | `--pg-schema <NAME>` | A PostgreSQL schema to read, repeatable, in order. Default `public`. The first one is the default schema; give a tenant schema after it to type the tenant models. |
 | `--schema <FILE>` | A `cognate.db-schema/1` file instead of a database (every run writes one, see below). |
-| `--out <DIR>` | The crate's directory. Default `./cognate-generated`. A directory inside the app is refused; so is a non-empty directory that doesn't hold `cognate/report.json` from an earlier run. |
+| `--out <DIR>` | The crate's directory. Default `./cognate-generated`. A directory inside the app is refused; so is a non-empty directory that doesn't hold `cognate/report.json` from an earlier run. If a previous `cognate/bridge-adapters.json` or `cognate/php/cognate-bridge.php` would be left behind, generation stops before writing anything. Choose an empty `--out` or review and remove those files first. |
 | `--name <NAME>` | The crate's package name. Default `<app>-rust`. |
 | `--cognate-path <DIR>` | Take the `cognate` crate (the bridge's Rust side) from this path, written into `Cargo.toml` as given. Default: the git repository. Only apps that use the bridge depend on it. |
 | `--decisions <FILE>` | A `cognate.decisions/1` file: a human's answers to the report's `needs_decision` questions, each bound to the code it answers ([Decisions](#decisions---decisions)). The `decisions` object of a run's `cognate/review.json`, once approved, is such a file. |
@@ -137,7 +137,8 @@ expressions over the values a callback handles (integers, text, booleans, arrays
 the conversions spelled out (an array element, PHP's truthiness of text). The Rust target prints
 the trees (`target/services.rs`, `target/errors.rs`). Another target prints the same
 trees over its own runtime. `cognate/php/cognate-bridge.php`, which the PHP side of the bridge
-reads, comes from the analysis alone (`bridge_php::php_config`).
+reads, uses each target's bridge configuration. An adapter call found during analysis can
+appear in the Rust application even when the Go target cannot translate its caller.
 
 ### Upgrading to Laravel Rust 0.4.0
 
@@ -877,6 +878,10 @@ crate::bridge::call("acme_attachments", "attachLabel", serde_json::json!({
   before its first package call, as before its first write.
 - **Report.** The handler unit lists the call under `bridged` (`adapter_call`, the package, the
   location and the adapter method), counted in `bridge.wired.adapter_call`.
+  Go counts only calls in the code it emits. For instance, a command that the Go target
+  leaves partial can require an adapter on Rust alone. If the analysis found calls but Go
+  emitted none, its report records an explicit zero and its PHP configuration needs no
+  generated service list. See [PHP adapter setup for Go](bridge.md#installing-php-adapters-for-a-generated-go-application).
 
 Not wired yet: a package call whose result the body uses, one with named or spread arguments or
 arguments of other types, a call on something other than a model variable (a facade, a

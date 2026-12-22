@@ -182,6 +182,8 @@ type Replay struct {
 	Forward func(ctx context.Context, path string, replay ForwardedReplay) (context.Context, bool)
 	// IdleConnections is the pool's idle size, restored after X-Cognate-Replay-Reconnect drained it.
 	IdleConnections int
+	// ReconnectTenants drains schema pools after the default pool.
+	ReconnectTenants func()
 }
 
 type bridgedActAsKey struct{}
@@ -275,6 +277,9 @@ func (m Replay) Handle(r *web.Request, next web.Next) *web.Response {
 		pool := db.From(ctx).Pool()
 		pool.SetMaxIdleConns(0)
 		pool.SetMaxIdleConns(m.IdleConnections)
+		if m.ReconnectTenants != nil {
+			m.ReconnectTenants()
+		}
 	}
 	if m.Forward != nil {
 		if toPHP, ok := m.Forward(ctx, r.URL.Path, forwarded); ok {

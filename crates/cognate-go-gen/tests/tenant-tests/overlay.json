@@ -1,0 +1,7 @@
+{
+  "Replace": {
+    "bridgeapp/pool_fixture.go": "../../tenant-tests/bridgeapp/schemas.go",
+    "php/pool_marker_test.go": "../../tenant-tests/php/marker_test.go",
+    "php/tenant_pool_test.go": "../../tenant-tests/php/tenant_pool_test.go"
+  }
+}

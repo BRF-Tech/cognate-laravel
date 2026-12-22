@@ -709,13 +709,16 @@ Both must be on `PATH`, and must be at least as new as the server.
   `--env DB_HOST=127.0.0.1 --env DB_PORT=55433 --env DB_USERNAME=postgres --env DB_PASSWORD=...`.
   Use a throwaway server: the harness needs `CREATE DATABASE`, and restoring with
   `session_replication_role` needs a superuser.
-- **Pooled candidates.** The candidate's database is dropped and created again before every
+- <a id="pooled-candidates"></a>**Pooled candidates.** The candidate's database is dropped and created again before every
   request, which kills the connections a pooled candidate holds; a pool that hands a dead
   connection out answers that request with a `500` ("terminating connection due to
   administrator command"). The harness therefore sends `X-Cognate-Replay-Reconnect: 1` with the first
-  request after a reset, and a generated Laravel Rust app closes all its pools on it
-  (`DatabaseManager::disconnect`, which also drops the connections laravel-rust 0.1.4 parks
-  outside SQLx). The other ways were weighed against it: a separate database name per request
+  request after a reset. A generated Laravel Rust app closes its pools with
+  `DatabaseManager::disconnect`. A generated Go app discards idle connections on its default
+  writer and each cached PostgreSQL tenant schema pool. The tenant pools retain their
+  configured limits. The shim leaves checked-out connections alone and only runs on an
+  authenticated replay request. It does not retry application queries. The other ways were
+  weighed against it. A separate database name per request
   would need the candidate to switch its default and its tenant connections per request, and
   restarting the candidate between requests would make the harness own the candidate's process
   and add its boot to every request. On a 103-request pilot the earlier stopgap (a 1 ms

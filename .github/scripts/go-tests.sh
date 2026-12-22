@@ -41,6 +41,42 @@ if ! CGO_ENABLED=1 go test -json -count=1 "${race[@]}" ./... > "$log"; then
   exit 1
 fi
 
+# CI supplies a private PostgreSQL server only for the tenant app.
+# A local run may supply an existing test server instead.
+if [[ $name == tenant-app ]]; then
+  if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    bin=$(pg_config --bindir)
+    "$bin/postgres" --version
+    pgdir=$(mktemp -d "$RUNNER_TEMP/tenant-pg.XXXXXXXX")
+    [[ $pgdir =~ ^/[a-zA-Z0-9._/-]+$ ]]
+    timeout 30s "$bin/initdb" -D "$pgdir/data" --no-locale --encoding=UTF8 --auth-local=trust >/dev/null
+    stop_postgres() {
+      if [[ -f $pgdir/data/postmaster.pid ]]; then
+        "$bin/pg_ctl" -D "$pgdir/data" -w -t 25 -m fast stop || exit 1
+      fi
+    }
+    trap stop_postgres EXIT
+    "$bin/pg_ctl" -D "$pgdir/data" -l "$pgdir/postgres.log" -w -t 25 \
+      -o "-c listen_addresses='' -k $pgdir -c unix_socket_permissions=0700" start
+    export COGNATE_TEST_PG_URL="postgresql:///postgres?host=$pgdir&sslmode=disable"
+  fi
+  unformatted=$(gofmt -l ../../tenant-tests)
+  if [[ -n $unformatted ]]; then
+    echo "::error::$name: gofmt -l lists $unformatted"
+    exit 1
+  fi
+  if [[ -n ${COGNATE_TEST_PG_URL:-} ]]; then
+    required+=(app/php:TestTenantReplayReconnect)
+    if ! CGO_ENABLED=1 go test -race -count=1 -timeout=90s -json \
+      -overlay=../../tenant-tests/overlay.json -run '^TestTenantReplayReconnect$' ./php >> "$log"; then
+      jq -rj 'select(.Test == "TestTenantReplayReconnect" and .Output) | .Output' "$log"
+      exit 1
+    fi
+  else
+    echo "PostgreSQL tenant pools not exercised (no test database configured)"
+  fi
+fi
+
 # No subtest or similarly named test can stand in for the expected test.
 passed=$(jq -r --arg pg "${COGNATE_TEST_PG_URL:+yes}" '
   select(.Test != null) |

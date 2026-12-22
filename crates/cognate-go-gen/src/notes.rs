@@ -9,7 +9,8 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use cognate_gen::Generated;
-use cognate_gen::report::{Gap, GapClass, Kind, Review, Status};
+use cognate_gen::body::adapters::AdapterUse;
+use cognate_gen::report::{Bridge, Gap, GapClass, Kind, Review, Status};
 use cognate_gen::target::OutFile;
 
 /// The construct of the gap every unit that needs the services layer gets.
@@ -20,6 +21,8 @@ pub const SERVICES_GAP: &str = "services/islands: pending Cognate R2";
 pub struct Notes {
     /// Unit id -> the Go file that holds it.
     pub files: BTreeMap<String, String>,
+    /// The same calls used for this target's PHP configuration and manifest.
+    pub adapters: Vec<AdapterUse>,
     /// Unit id -> gaps of the Go target (the unit fails closed from its first one).
     pub gaps: BTreeMap<String, Vec<Gap>>,
     /// Unit id -> why the Go target left it out or stopped.
@@ -131,6 +134,10 @@ impl Recorder {
         e.1 += expressions;
     }
 
+    pub(crate) fn adapters(&self, calls: Vec<AdapterUse>) {
+        self.0.borrow_mut().adapters = calls;
+    }
+
     pub fn take(&self) -> Notes {
         std::mem::take(&mut self.0.borrow_mut())
     }
@@ -210,7 +217,26 @@ pub fn apply(generated: &mut Generated, mut notes: Notes) {
             }
         }
     }
+    let mut had_adapters = false;
     for u in &mut report.units {
+        u.bridged.retain_mut(|w| {
+            if w.strategy != Bridge::AdapterCall {
+                return true;
+            }
+            had_adapters = true;
+            let Some(call) = notes.adapters.iter().find(|call| {
+                call.unit == u.id
+                    && call.package == w.construct
+                    && w.location.as_ref() == Some(&call.location)
+            }) else {
+                return false;
+            };
+            w.how = format!(
+                "Through the PHP adapter `{}.{}` in cognate/bridge-adapters.json",
+                call.service, call.method.name
+            );
+            true
+        });
         u.file = match notes.files.get(&u.id) {
             Some(f) => Some(f.clone()),
             None if notes.kinds.iter().any(|(k, _)| *k == u.kind) => None,
@@ -267,6 +293,13 @@ pub fn apply(generated: &mut Generated, mut notes: Notes) {
     report.review.extend(notes.review);
     report.warnings.extend(notes.warnings);
     report.finish();
+    if had_adapters {
+        report
+            .bridge
+            .wired
+            .entry("adapter_call".to_owned())
+            .or_default();
+    }
     generated.files.retain(|f| f.path != "cognate/review.json");
     if !report.review.is_empty() {
         generated.files.push(OutFile {

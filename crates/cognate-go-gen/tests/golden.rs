@@ -5857,57 +5857,137 @@ fn bridge_with_a_checked_trait(dir: &Path) -> Options {
     opts
 }
 
-/// What `report`'s `OrderController@label` unit breaks of a package call through the bridge: the
-/// unit has `status`, bridges `->attachLabel()` (`adapter_call`), carries the gap evidence `gap`
-/// when one is given, and no gap names a global scope.
-fn package_call_rows(report: &serde_json::Value, status: &str, gap: Option<&str>) -> Vec<String> {
-    let id = "handler:App\\Http\\Controllers\\OrderController@label";
-    let units = report["units"].as_array().unwrap();
-    let Some(u) = units.iter().find(|u| u["id"] == id) else {
-        return vec![format!("{id}: no unit")];
-    };
-    let (gaps, bridged) = (u["gaps"].to_string(), u["bridged"].to_string());
-    let mut bad = Vec::new();
-    if u["status"] != status {
-        bad.push(format!(
-            "{id}: status {}, want {status}: {gaps}",
-            u["status"]
-        ));
-    }
-    if !bridged.contains("\"strategy\":\"adapter_call\"") || !bridged.contains("->attachLabel()") {
-        bad.push(format!(
-            "{id}: no adapter_call for ->attachLabel(): {bridged}"
-        ));
-    }
-    let evidence = gap.map(|e| format!("\"evidence\":\"{e}\""));
-    if evidence.is_some_and(|e| !gaps.contains(&e)) {
-        bad.push(format!("{id}: no gap evidence {gap:?}: {gaps}"));
-    }
-    if gaps.contains("global scope") {
-        bad.push(format!("{id}: a gap names a global scope: {gaps}"));
-    }
-    bad
+const BRIDGE_CONFIG: &str = "cognate/php/cognate-bridge.php";
+const ADAPTER_MANIFEST: &str = "cognate/bridge-adapters.json";
+
+fn written_files(dir: &Path) -> BTreeMap<String, String> {
+    let mut files = BTreeMap::new();
+    read_tree(dir, dir, &mut files);
+    files
 }
 
-/// bridge-app with a checked package trait (`bridge_with_a_checked_trait`), on Go: `Order` is
-/// generated, and `OrderController@label` bridges the package call (`adapter_call`) in the
-/// analysis both targets share. The Go target doesn't render the call yet (the `PackageCall` gap),
-/// and the PHP bridge requires the adapters' services. No gap of the handler names a global scope.
-#[test]
-fn a_handlers_package_call_goes_through_the_bridge_on_go() {
-    let dir = tempfile::tempdir().unwrap();
-    let out = outputs_of(&bridge_with_a_checked_trait(dir.path()), false);
-    let label = "bridge-app with a checked package trait";
-    let none: &[&str] = &[];
-    let mut bad = model_rows(label, &out, &[("Order", "generated", none)]);
+/// Prove the shared analysis found the call before Go decides whether it can render it.
+fn write_go_package_call(opts: &Options, dir: &Path, id: &str, call: &str) {
+    let (facts, db) = cognate_gen::load(opts).unwrap();
+    let analysis = cognate_gen::analyze(opts, facts, db).unwrap();
+    let unit = analysis.report.units.iter().find(|u| u.id == id).unwrap();
+    let found = unit
+        .bridged
+        .iter()
+        .any(|b| b.strategy == cognate_gen::report::Bridge::AdapterCall && b.how.contains(call));
+    assert!(found, "{id}: expected {call} in the shared analysis");
+    let app = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None));
+    cognate_gen::write(&app, &opts.app_dir, dir).unwrap();
+}
+
+fn unwired_unit(out: &BTreeMap<String, String>, id: &str) -> serde_json::Value {
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
-    bad.extend(package_call_rows(&report, "partial", Some("PackageCall")));
-    let path = "cognate/php/cognate-bridge.php";
-    let part = "Cognate/Adapters/services.php";
-    if !out.get(path).is_some_and(|t| t.contains(part)) {
-        bad.push(format!("{label} {path}: no {part:?}"));
+    assert_eq!(report["bridge"]["wired"]["adapter_call"], 0);
+    let units = report["units"].as_array().unwrap();
+    let unit = units.iter().find(|u| u["id"] == id).unwrap();
+    assert_eq!(unit["status"], "partial", "{unit}");
+    for entry in unit["bridged"].as_array().into_iter().flatten() {
+        assert_ne!(entry["strategy"], "adapter_call");
     }
+    assert!(!out.contains_key(ADAPTER_MANIFEST));
+    if let Some(config) = out.get(BRIDGE_CONFIG) {
+        assert!(!config.contains("Cognate/Adapters/services.php"));
+    }
+    unit.clone()
+}
+
+#[test]
+fn an_unrendered_handler_call_needs_no_php_adapter_on_go() {
+    let dir = tempfile::tempdir().unwrap();
+    let opts = bridge_with_a_checked_trait(dir.path());
+    let id = "handler:App\\Http\\Controllers\\OrderController@label";
+    let go = dir.path().join("go");
+    write_go_package_call(&opts, &go, id, "->attachLabel()");
+    let out = written_files(&go);
+    let label = "bridge-app with a checked package trait";
+    let bad = model_rows(label, &out, &[("Order", "generated", &[])]);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let unit = unwired_unit(&out, id);
+    let gaps = unit["gaps"].as_array().unwrap();
+    assert!(gaps.iter().any(|g| g["evidence"] == "PackageCall"));
+    assert!(!unit["gaps"].to_string().contains("global scope"));
+}
+
+#[test]
+fn stale_bridge_files_block_regeneration_before_any_write() {
+    let opts = options("campus-app");
+    let mut rust = cognate_gen::generate(&opts).unwrap();
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let analysis = cognate_gen::analyze(&opts, facts, db).unwrap();
+    let go = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None));
+    let out = tempfile::tempdir().unwrap();
+    let dir = out.path();
+    cognate_gen::write(&rust, &opts.app_dir, dir).unwrap();
+    let before = written_files(dir);
+    assert!(before.contains_key(ADAPTER_MANIFEST));
+    assert!(before.contains_key(BRIDGE_CONFIG));
+    cognate_gen::write(&rust, &opts.app_dir, dir).unwrap();
+    assert!(before == written_files(dir));
+
+    let refused = |app: &cognate_gen::Generated, files: &[&str]| {
+        let error = cognate_gen::write(app, &opts.app_dir, dir).unwrap_err();
+        let message = error.to_string();
+        for path in files {
+            assert!(message.contains(path), "{message}");
+        }
+        assert!(message.contains("--out"), "{message}");
+        assert!(before == written_files(dir), "the previous output changed");
+    };
+    refused(&go, &[ADAPTER_MANIFEST]);
+    // The same target can also stop emitting a file after a package change.
+    rust.files.retain(|file| file.path != BRIDGE_CONFIG);
+    refused(&rust, &[BRIDGE_CONFIG]);
+    rust.files.retain(|file| file.path != ADAPTER_MANIFEST);
+    refused(&rust, &[ADAPTER_MANIFEST, BRIDGE_CONFIG]);
+}
+
+#[test]
+fn only_the_target_that_runs_the_campus_command_installs_its_adapter() {
+    let opts = options("campus-app");
+    let id = "command:campus:open";
+    let golden = cognate_dir().join("crates/cognate-gen/tests/golden/campus-app");
+    let manifest = std::fs::read_to_string(golden.join(ADAPTER_MANIFEST)).unwrap();
+    for [first, second] in [["go", "rust"], ["rust", "go"]] {
+        let dir = tempfile::tempdir().unwrap();
+        let generate = |target: &str| {
+            let path = dir.path().join(target);
+            if target == "go" {
+                write_go_package_call(&opts, &path, id, "->firstOrCreate()->getKey()");
+            } else {
+                let rust = cognate_gen::generate(&opts).unwrap();
+                assert_eq!(rust.report.bridge.wired["adapter_call"], 1);
+                cognate_gen::write(&rust, &opts.app_dir, &path).unwrap();
+            }
+            written_files(&path)
+        };
+        let before = generate(first);
+        let other = generate(second);
+        let after = written_files(&dir.path().join(first));
+        assert!(before == after, "{second} changed the {first} output");
+        let (go, rust) = if first == "go" {
+            (before, other)
+        } else {
+            (other, before)
+        };
+
+        let unit = unwired_unit(&go, id);
+        assert!(unit["file"].is_null());
+        let gaps = unit["gaps"].as_array().unwrap();
+        let reason = gaps.iter().any(|g| {
+            g["evidence"]
+                .as_str()
+                .is_some_and(|s| s.contains("console commands"))
+        });
+        assert!(reason, "{unit}");
+        assert_eq!(rust[ADAPTER_MANIFEST], manifest);
+        let require = "require app_path('Cognate/Adapters/services.php')";
+        assert!(rust[BRIDGE_CONFIG].contains(require));
+    }
 }
 
 /// What a Go golden app answers 501 as a whole, read from its source: a function whose body is

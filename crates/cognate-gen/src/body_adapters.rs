@@ -524,6 +524,14 @@ pub fn calls_package(stmts: &[S]) -> bool {
     })
 }
 
+/// Serialize the calls a target emitted. Omit the file when there are none.
+pub fn manifest_text(uses: &[AdapterUse]) -> Option<String> {
+    if uses.is_empty() {
+        return None;
+    }
+    Some(serde_json::to_string_pretty(&manifest(uses)).expect("adapter manifest") + "\n")
+}
+
 /// The adapter manifest (`cognate.bridge-adapters/1`, docs/bridge.md) for the wired calls: one
 /// adapter per package, one method per distinct call shape.
 pub fn manifest(uses: &[AdapterUse]) -> serde_json::Value {
