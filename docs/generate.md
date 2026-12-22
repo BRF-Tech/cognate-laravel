@@ -1291,10 +1291,14 @@ The guards, each with its reason:
   composer.json) admits PHP 8.3 and a later version. 8.3 rounds to 15 digits first, 8.4 doesn't, so
   a few values have two answers (`round(57.49999999999999)` is `58` on 8.3, `57` from 8.4; most
   prices and averages have one). The generated code computes both and stops only where they differ
-  in any bit, a zero's sign included. The report names each call in its unit's
-  `details.run_time_guards`; the unit stays `generated`. `~8.3.0` or `^8.4` in composer.json removes
-  the guard. A range that admits a version older than 8.3, or none, is a gap instead: those aren't
-  measured. `number_format()` with a count of decimals past 32 bits stops on every range.
+  in any bit, a zero's sign included. The report names each call in the
+  `details.run_time_guards` of its unit and of every route whose handler or middleware reaches it,
+  through the app's functions and services; they stay `generated`. A route doesn't name a call it
+  reaches only through a model event, an event listener, a queued job or a service provider's own
+  code. An int's `number_format()` rounds nothing and isn't named. `~8.3.0` or `^8.4` in
+  composer.json removes the guard. A range that admits a version older than 8.3, or none, is a gap
+  instead: those aren't measured. `number_format()` with a count of decimals past 32 bits stops on
+  every range.
 - **A letter whose title case isn't its upper case** (`ß`, `ǆ`, `ﬁ`, Georgian) as the first of a
   translation's `:Name` replacement: Laravel 13 gives `Ss`, Laravel 12 `SS`.
 - **A character whose case PHP 8.3 to 8.6 change differently** (their Unicode versions differ: a few

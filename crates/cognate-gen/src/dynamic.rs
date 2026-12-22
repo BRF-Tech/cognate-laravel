@@ -25,7 +25,6 @@ use mago_syntax::walker::MutWalker;
 
 use crate::facts::Facts;
 use crate::php;
-use crate::php_range::Rounding;
 use crate::report::{Gap, GapClass, Kind, Status, Unit};
 
 /// One dynamic construct in a file.
@@ -129,72 +128,70 @@ pub fn annotate(facts: &Facts, units: &mut [Unit]) {
     }
 }
 
-/// Names, on every unit the target runs (`details.run_time_guards`), its calls that round a float
-/// when the app's PHP range admits versions that round some floats differently: where they do, the
-/// generated code stops the request. The unit's status stays: it is translated.
-pub fn note_rounding(facts: &Facts, units: &mut [Unit]) {
-    let Ok(Rounding::Both(why)) = facts.php_range.rounding() else {
-        return;
-    };
-    let mut scanned: BTreeMap<String, Vec<(u32, String)>> = BTreeMap::new();
-    for unit in units {
-        if !matches!(unit.status, Status::Generated | Status::Partial) {
-            continue;
-        }
-        let Some((file, regions)) = regions(facts, unit) else {
-            continue;
-        };
-        let calls = scanned
-            .entry(file.clone())
-            .or_insert_with(|| read(facts, &file).map(|s| rounds(&s)).unwrap_or_default());
-        let guards: Vec<String> = calls
-            .iter()
-            .filter(|(line, _)| regions.iter().any(|(a, b)| (*a..=*b).contains(line)))
-            .map(|(line, name)| format!("{name}() at {file}:{line}: {why}"))
-            .collect();
-        if !guards.is_empty() {
-            unit.details
-                .insert("run_time_guards".to_owned(), serde_json::json!(guards));
-        }
-    }
+/// A call of `round()` or `number_format()`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Round {
+    pub line: u32,
+    pub name: String,
+    /// The number it takes, when that is a variable: its name, without the `$`.
+    pub variable: Option<String>,
 }
 
-/// The calls of `round()` and `number_format()` in a PHP source, with their lines.
-fn rounds(source: &[u8]) -> Vec<(u32, String)> {
+/// The calls of `round()` and `number_format()` in one of the app's PHP files.
+pub(crate) fn rounds_in(facts: &Facts, file: &str) -> Vec<Round> {
+    read(facts, file).map(|s| rounds(&s)).unwrap_or_default()
+}
+
+fn rounds(source: &[u8]) -> Vec<Round> {
     let arena = LocalArena::new();
     let program = parse_file_content(&arena, FileId::zero(), source);
     let mut calls = Vec::new();
     RoundCalls.walk_program(program, &mut calls);
     calls
         .into_iter()
-        .map(|(offset, name)| {
+        .map(|(offset, name, variable)| {
             let before = &source[..(offset as usize).min(source.len())];
             let line = 1 + before.iter().filter(|b| **b == b'\n').count() as u32;
-            (line, name)
+            Round {
+                line,
+                name,
+                variable,
+            }
         })
         .collect()
 }
 
 struct RoundCalls;
 
-impl<'ast, 'arena> MutWalker<'ast, 'arena, Vec<(u32, String)>> for RoundCalls {
+impl<'ast, 'arena> MutWalker<'ast, 'arena, Vec<(u32, String, Option<String>)>> for RoundCalls {
     fn walk_in_function_call(
         &mut self,
         call: &'ast FunctionCall<'arena>,
-        calls: &mut Vec<(u32, String)>,
+        calls: &mut Vec<(u32, String, Option<String>)>,
     ) {
         if let Expression::Identifier(id) = unparenthesized(call.function) {
             let raw = String::from_utf8_lossy(id.value());
             let name = raw.trim_start_matches('\\').to_ascii_lowercase();
             if matches!(name.as_str(), "round" | "number_format") {
-                calls.push((call.span().start.offset, name));
+                let variable = match call.argument_list.arguments.iter().next() {
+                    Some(Argument::Positional(first)) => match unparenthesized(first.value) {
+                        Expression::Variable(Variable::Direct(v)) => Some(
+                            String::from_utf8_lossy(v.name)
+                                .trim_start_matches('$')
+                                .to_owned(),
+                        ),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                calls.push((call.span().start.offset, name, variable));
             }
         }
     }
 }
 
 /// The file and the line ranges of the PHP a unit stands for.
-fn regions(facts: &Facts, unit: &Unit) -> Option<(String, Vec<(u32, u32)>)> {
+pub(crate) fn regions(facts: &Facts, unit: &Unit) -> Option<(String, Vec<(u32, u32)>)> {
     let (file, line) = match unit.kind {
         Kind::Handler
         | Kind::Function
@@ -753,12 +750,18 @@ mod tests {
     #[test]
     fn the_calls_that_round_are_found_with_their_lines() {
         let src = "<?php\n$a = round($x, 2)\n  + \\Round($y);\n$o->round($x);\n// round($x)\necho number_format($x);\n";
+        let found: Vec<(u32, String, Option<String>)> = rounds(src.as_bytes())
+            .into_iter()
+            .map(|r| (r.line, r.name, r.variable))
+            .collect();
+        let row =
+            |line, name: &str, variable: &str| (line, name.to_owned(), Some(variable.to_owned()));
         assert_eq!(
-            rounds(src.as_bytes()),
+            found,
             vec![
-                (2, "round".to_owned()),
-                (3, "round".to_owned()),
-                (6, "number_format".to_owned())
+                row(2, "round", "x"),
+                row(3, "round", "y"),
+                row(6, "number_format", "x")
             ]
         );
     }

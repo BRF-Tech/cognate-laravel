@@ -9720,6 +9720,24 @@ fn round_follows_the_apps_declared_php_range() {
             "{range}: {gaps}"
         );
     }
+    // `number_format()` of a float has a guard, of an int none.
+    let out = app_with_php_range("services-app", "^8.3");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let guards = |class: &str| -> Vec<String> {
+        let id = format!("service:App\\Services\\{class}");
+        let units = report["units"].as_array().unwrap();
+        let unit = units.iter().find(|u| u["id"] == id.as_str()).unwrap();
+        let calls = unit["details"]["run_time_guards"].as_array();
+        let at = |g: &serde_json::Value| g.as_str().unwrap().split(": ").next().unwrap().to_owned();
+        calls.into_iter().flatten().map(at).collect()
+    };
+    let number =
+        |file: &str, line: u32| format!("number_format() at app/Services/{file}.php:{line}");
+    assert_eq!(
+        guards("Text\\Cleaner"),
+        [number("Text/Cleaner", 36), number("Text/Cleaner", 37)]
+    );
+    assert_eq!(guards("Odds\\Ladder"), [number("Odds/Ladder", 74)]);
 }
 
 /// Behaviour PHP changed between minor versions keys on the app's declared PHP range (the root

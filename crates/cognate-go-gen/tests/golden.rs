@@ -6582,6 +6582,21 @@ fn round_follows_the_apps_declared_php_range() {
             "{range}: {gaps}"
         );
     }
+    // `number_format()` of a float has a guard, of an int none. A method this target writes as a
+    // stub has none either: both classes' calls are in one.
+    let out = app_with_php_range("services-app", "^8.3");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let guards = |class: &str| -> Vec<String> {
+        let id = format!("service:App\\Services\\{class}");
+        let units = report["units"].as_array().unwrap();
+        let unit = units.iter().find(|u| u["id"] == id.as_str()).unwrap();
+        let calls = unit["details"]["run_time_guards"].as_array();
+        let at = |g: &serde_json::Value| g.as_str().unwrap().split(": ").next().unwrap().to_owned();
+        calls.into_iter().flatten().map(at).collect()
+    };
+    assert_eq!(guards("Mosaic\\Tray").len(), 3);
+    assert!(guards("Text\\Cleaner").is_empty());
+    assert!(guards("Odds\\Ladder").is_empty());
 }
 
 /// cognate-gen's `php_version_keyed_sites_follow_the_apps_declared_php_range` on the Go target:

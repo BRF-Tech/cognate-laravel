@@ -86,6 +86,48 @@ pub fn renders(stmts: &[S]) -> Renders {
     r
 }
 
+/// What running a body may run: the app's functions, by their generated names, and the members of
+/// the services, by `php_ir::member_key`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Reached {
+    pub functions: std::collections::BTreeSet<String>,
+    pub members: std::collections::BTreeSet<String>,
+}
+
+/// What `body` reaches through the app's functions and the services' own calls, at any depth. A
+/// member `stops` names is reached, and nothing after it: a stub, which fails closed.
+pub fn reached(app: &crate::ir::App, body: &[S], stops: &dyn Fn(&str) -> bool) -> Reached {
+    let mut out = Reached::default();
+    let mut bodies = vec![body];
+    while let Some(body) = bodies.pop() {
+        each_call_in_stmts(body, &mut |v| match v {
+            Visit::Call { function, .. } => {
+                if out.functions.insert(function.to_owned())
+                    && let Some(f) = app.app_fns.iter().find(|f| f.rust == function)
+                {
+                    bodies.extend(f.body.as_deref().ok());
+                }
+            }
+            Visit::Service(member) => {
+                out.members.insert(member.to_owned());
+            }
+            Visit::View(_) | Visit::ViewComputed { .. } => {}
+        });
+    }
+    let mut next: Vec<String> = out.members.iter().cloned().collect();
+    while let Some(member) = next.pop() {
+        if stops(&member) {
+            continue;
+        }
+        for m in app.service_calls.get(&member).into_iter().flatten() {
+            if out.members.insert(m.clone()) {
+                next.push(m.clone());
+            }
+        }
+    }
+    out
+}
+
 /// Every `AppE::Call` in `stmts`, at any depth, in the order they appear.
 pub fn each_call_in_stmts(stmts: &[S], f: &mut OnCall<'_>) {
     for s in stmts {
