@@ -162,6 +162,8 @@ mod model_events;
 mod model_writes;
 #[path = "common/objects.rs"]
 mod objects;
+#[path = "common/output_terms.rs"]
+mod output_terms;
 #[path = "common/policy_reach.rs"]
 mod policy_reach;
 #[path = "common/report_counts.rs"]
@@ -427,6 +429,11 @@ fn the_tenant_call_walk_goes_through_every_fixture() {
         apiary > 0,
         "apiary-app's methods that start a tenant aren't called"
     );
+}
+
+#[test]
+fn generated_files_name_only_their_own_target() {
+    output_terms::check("laravel-rust");
 }
 
 #[test]

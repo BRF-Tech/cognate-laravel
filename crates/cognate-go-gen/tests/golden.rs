@@ -18,6 +18,8 @@ mod model_events;
 mod model_writes;
 #[path = "../../cognate-gen/tests/common/objects.rs"]
 mod objects;
+#[path = "../../cognate-gen/tests/common/output_terms.rs"]
+mod output_terms;
 #[path = "../../cognate-gen/tests/common/policy_reach.rs"]
 mod policy_reach;
 #[path = "../../cognate-gen/tests/common/report_counts.rs"]
@@ -187,6 +189,11 @@ fn read_tree(dir: &Path, base: &Path, out: &mut BTreeMap<String, String>) {
             out.insert(rel, std::fs::read_to_string(&path).unwrap());
         }
     }
+}
+
+#[test]
+fn generated_files_name_only_their_own_target() {
+    output_terms::check("laravel-go");
 }
 
 #[test]
@@ -1477,6 +1484,12 @@ fn all_gaps_lists_every_statements_gap_and_changes_no_code() {
     for fixture in FIXTURES {
         let plain = outputs_with(fixture, false);
         let all = outputs_with(fixture, true);
+        let hits = output_terms::inspect(
+            "laravel-go",
+            &format!("{fixture}/cognate/report.json (--all-gaps)"),
+            &all["cognate/report.json"],
+        );
+        assert!(hits.is_empty(), "{}", hits.join("\n"));
         let code = |o: &BTreeMap<String, String>| {
             o.iter()
                 .filter(|(p, _)| p.as_str() != "cognate/report.json")
