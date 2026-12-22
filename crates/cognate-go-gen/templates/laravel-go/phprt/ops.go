@@ -5,6 +5,7 @@ package phprt
 
 import (
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -316,9 +317,20 @@ func Abs(v Value) Value {
 	}
 }
 
-// pow10 is 10^n as PHP's round computes it.
+// pow10 is 10^n (n >= 0) as PHP's round computes it: exact up to 22, then as C's pow(10.0, n)
+// answers, which is the nearest double but at 23 and 210 (one up). math.Pow gives others.
 func pow10(n int) float64 {
-	return math.Pow(10, float64(n))
+	switch {
+	case n == 23:
+		return math.Float64frombits(0x44B52D02C7E14AF7)
+	case n == 210:
+		return math.Float64frombits(0x6B88557F31326BBC)
+	case n > 308:
+		return math.Inf(1)
+	}
+	f, _ := strconv.ParseFloat("1e"+strconv.Itoa(n), 64)
+
+	return f
 }
 
 // Round is round() of a float (PHP 8.4's _php_math_round, the pre-rounding check).
@@ -364,6 +376,19 @@ func Round(value float64, places int64) float64 {
 	}
 	if math.Abs(value) >= edge {
 		tmp += math.Copysign(1, tmp)
+	}
+	if absInt(p) >= 23 {
+		// The power isn't exact: PHP prints the rounded number with `e` and the places, and reads
+		// it back. Its text of a negative zero has no sign.
+		if tmp == 0 {
+			return 0
+		}
+		f, _ := strconv.ParseFloat(strconv.FormatFloat(tmp, 'f', 0, 64)+"e"+strconv.FormatInt(-p, 10), 64)
+		if math.IsInf(f, 0) {
+			return value
+		}
+
+		return f
 	}
 	if p > 0 {
 		return tmp / exponent

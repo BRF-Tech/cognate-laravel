@@ -100,6 +100,11 @@ fn round_is_php_8_4s() {
         php_rt::number_format(-1234.567, 2, &s(","), &s(".")).to_string(),
         "-1.234,57"
     );
+    // From 23 places on PHP reads the rounded number back from text, which drops a zero's sign.
+    for places in [-23, -100] {
+        assert_eq!(php_rt::round(-1.5, places).to_bits(), 0, "round(-1.5, {places})");
+    }
+    assert_eq!(php_rt::round(-1.5, -22).to_bits(), (-0.0_f64).to_bits());
     // A negative count of decimals rounds to tens, hundreds, ... (PHP 8.4).
     assert_eq!(
         php_rt::number_format(-1234.5, -2, &s("."), &s(",")).to_string(),

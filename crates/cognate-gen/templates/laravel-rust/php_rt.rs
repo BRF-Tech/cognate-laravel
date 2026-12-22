@@ -1914,8 +1914,13 @@ fn pow10(p: i32) -> f64 {
     if (0..=22).contains(&p) {
         P[p as usize]
     } else {
-        // `pow(10.0, power)`, as `php_intpow10` calls it (not repeated multiplication).
-        10f64.powf(f64::from(p))
+        // C's `pow(10.0, power)`, as `php_intpow10` calls it: the nearest double but at 23 and
+        // 210 (one up), whatever the platform's own `pow`.
+        match p {
+            23 => f64::from_bits(0x44B5_2D02_C7E1_4AF7),
+            210 => f64::from_bits(0x6B88_557F_3132_6BBC),
+            _ => format!("1e{p}").parse().unwrap_or(f64::INFINITY),
+        }
     }
 }
 
@@ -1971,7 +1976,10 @@ pub fn round(value: f64, places: i64) -> f64 {
         }
     } else {
         // `snprintf("%15fe%d", tmp, -places)` and `zend_strtod`: `tmp` is integral, so its
-        // six decimals are zeros.
+        // six decimals are zeros. PHP's text of a negative zero has no sign.
+        if tmp == 0.0 {
+            return 0.0;
+        }
         let text = format!("{tmp:.6}e{}", -i64::from(places));
         text.parse::<f64>()
             .ok()

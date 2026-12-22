@@ -395,3 +395,34 @@ func BenchmarkAnErrorReturnedInstead(b *testing.B) {
 		_, _ = errorReturning()
 	}
 }
+
+// From 23 places on PHP reads the rounded number back from text: the nearest double, and a zero
+// without its sign (PHP 8.3.37 to 8.6.1 answer each row alike).
+func TestRoundReadsManyPlacesBackFromText(t *testing.T) {
+	for _, c := range []struct {
+		value  uint64
+		places int64
+		want   uint64
+	}{
+		{0x7f9c7b1f3cac7433, -307, 0x7fac7b1f3cac7433},
+		{0xff9c7b1f3cac7433, -307, 0xffac7b1f3cac7433},
+		{0xd4a249ad2594c37c, -100, 0x0000000000000000},
+		{0x54a249ad2594c37d, -100, 0x54b249ad2594c37d},
+		{0xc4a52d02c7e14af5, -23, 0x0000000000000000},
+		{0x44a52d02c7e14af6, -23, 0x0000000000000000},
+		{0xc470f0cf064dd591, -22, 0x8000000000000000},
+		{0x3b182db34012b251, 23, 0x3b282db34012b251},
+		{0xbb182db34012b251, 23, 0xbb282db34012b251},
+		{0xbae357c299a88ea6, 24, 0x0000000000000000},
+		{0x3ae357c299a88ea8, 24, 0x3af357c299a88ea7},
+		{0x2b1bff2ee48e0530, 100, 0x2b2bff2ee48e0530},
+		{0xab1bff2ee48e0530, 100, 0xab2bff2ee48e0530},
+		{0x0021fa182c40c60c, 307, 0x0000000000000000},
+		{0x8021fa182c40c60c, 307, 0x0000000000000000},
+		{0x8000000000000000, -22, 0x8000000000000000},
+	} {
+		if got := math.Float64bits(Round(math.Float64frombits(c.value), c.places)); got != c.want {
+			t.Errorf("round(%016x, %d) = %016x, PHP answers %016x", c.value, c.places, got, c.want)
+		}
+	}
+}
