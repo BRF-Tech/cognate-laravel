@@ -9309,6 +9309,24 @@ fn every_service_unit_counts_its_members() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Finish the shared analysis and render before running the Rust-specific generator.
+/// Keeping both calls in one test frame can exhaust the default test thread stack.
+fn check_shared_policy_reach(fixture: &str, opts: &Options, bad: &mut Vec<String>) -> Vec<String> {
+    let (facts, _) = cognate_gen::load(opts).expect("load");
+    let (facts_a, db) = cognate_gen::load(opts).expect("load");
+    let analysis = cognate_gen::analyze(opts, facts_a, db).expect("analyze");
+    bad.extend(policy_reach::check_ir(fixture, &facts, &analysis.app));
+    let names = policy_reach::policy_names(&analysis.app);
+    let generated = cognate_gen::render(analysis, &cognate_gen::target::default_target());
+    let files = generated
+        .files
+        .into_iter()
+        .map(|f| (f.path, f.contents))
+        .collect();
+    bad.extend(policy_reach::check_code(fixture, &files, &names));
+    names
+}
+
 /// No route the Rust target generates reaches a policy ability (`common/policy_reach.rs`).
 #[test]
 fn no_generated_route_reaches_a_policy_ability() {
@@ -9340,18 +9358,7 @@ fn no_generated_route_reaches_a_policy_ability() {
     let mut bad = Vec::new();
     for fixture in FIXTURES {
         let options = options(fixture);
-        let (facts, _) = cognate_gen::load(&options).expect("load");
-        let (facts_a, db) = cognate_gen::load(&options).expect("load");
-        let analysis = cognate_gen::analyze(&options, facts_a, db).expect("analyze");
-        bad.extend(policy_reach::check_ir(fixture, &facts, &analysis.app));
-        let names = policy_reach::policy_names(&analysis.app);
-        let generated = cognate_gen::render(analysis, &cognate_gen::target::default_target());
-        let files: BTreeMap<String, String> = generated
-            .files
-            .iter()
-            .map(|f| (f.path.clone(), f.contents.clone()))
-            .collect();
-        bad.extend(policy_reach::check_code(fixture, &files, &names));
+        let names = check_shared_policy_reach(fixture, &options, &mut bad);
         // The Rust-specific analysis can change field reads in policy bodies.
         let generated = cognate_gen::generate(&options).expect("generate");
         let files = generated
