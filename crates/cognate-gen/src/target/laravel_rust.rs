@@ -44,7 +44,9 @@ impl Target for LaravelRust {
     }
 
     fn known_differences(&self, app: &App) -> Vec<crate::report::KnownDifference> {
-        super::bridge::known_differences(app)
+        let mut known = super::bridge::known_differences(app);
+        known.extend(throttle_difference(&app.routes));
+        known
     }
 
     fn render(&self, app: &App) -> Vec<OutFile> {
@@ -1903,6 +1905,36 @@ fn method_call(methods: &[String]) -> (String, Option<String>) {
     }
     let list: Vec<String> = set.iter().map(|m| format!("Method::{m}")).collect();
     ("on".to_owned(), Some(format!("&[{}]", list.join(", "))))
+}
+
+/// Where laravel-rust's `Throttle` counts another way than PHP's `ThrottleRequests`, when a route
+/// has one: PHP keeps one count per user, or per route domain and exact address for a guest, until
+/// a minute after its first request.
+fn throttle_difference(routes: &Routes) -> Option<crate::report::KnownDifference> {
+    let throttled: BTreeSet<&str> = registrations(routes)
+        .filter(|(r, _)| {
+            r.middleware
+                .iter()
+                .any(|m| matches!(m, MiddlewareRef::ThrottlePerMinute(_)))
+        })
+        .map(|(r, _)| r.php_uri.as_str())
+        .collect();
+    if throttled.is_empty() {
+        return None;
+    }
+    Some(crate::report::KnownDifference {
+        what: format!(
+            "`throttle` limits other requests than PHP on {}: a client at its limit gets one request back every part of the minute where PHP refuses all until the minute ends, guests in one IPv6 /64 network share a count that PHP keeps per address, and routes with different limits have separate counts where PHP has one per client",
+            throttled
+                .iter()
+                .map(|uri| format!("`{uri}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        path: "header/x-ratelimit-remaining".to_owned(),
+        diff: "compared".to_owned(),
+        why: "laravel-rust's Throttle gives requests back at the limit's rate (laravel-rust-cache 0.5.0 src/rate_limit.rs, `Bucket`), where PHP's RateLimiter counts in a window of one minute, so `Retry-After` differs too. It makes its key from the limit and the user, or the guest's IPv4 address or IPv6 /64 network (laravel-rust-http 0.5.0 src/http/middleware/throttle.rs, `Throttle::key`), and PHP's ThrottleRequests from the user, or the route's domain and the guest's address (`resolveRequestSignature`). A client can get a 429 earlier or later than from PHP. Counts aren't shared with the PHP app".to_owned(),
+    })
 }
 
 fn middleware_expr(m: &MiddlewareRef) -> String {
@@ -6005,6 +6037,43 @@ mod cognate_tests {
             constants: Vec::new(),
             not_here: None,
         }
+    }
+
+    /// laravel-rust groups the requests it counts another way than PHP, which the report says
+    /// exactly when a route is throttled.
+    #[test]
+    fn a_throttled_route_names_how_its_count_differs() {
+        let route = |php_uri: &str, middleware: Vec<MiddlewareRef>| Route {
+            methods: vec!["POST".to_owned()],
+            uri: format!("/{php_uri}"),
+            php_uri: php_uri.to_owned(),
+            domain: None,
+            name: None,
+            middleware,
+            target: RouteTarget::Handler {
+                module: "closures".to_owned(),
+                function: "x".to_owned(),
+            },
+            php_action: "Closure".to_owned(),
+            order: None,
+        };
+        let mut routes = Routes {
+            web: vec![route("notes", vec![MiddlewareRef::Authenticate])],
+            api: Vec::new(),
+            plain: Vec::new(),
+            api_prefix: None,
+            health: None,
+            unregistered: Vec::new(),
+        };
+        assert!(throttle_difference(&routes).is_none());
+        let throttled = vec![MiddlewareRef::ThrottlePerMinute(60)];
+        routes.web.push(route("letters", throttled));
+        let named = throttle_difference(&routes).expect("a known difference");
+        assert!(named.what.contains("`letters`"), "{}", named.what);
+        assert!(!named.what.contains("`notes`"), "{}", named.what);
+        assert!(named.what.contains("IPv6 /64"), "{}", named.what);
+        assert!(named.what.contains("until the minute ends"), "{}", named.what);
+        assert_eq!(named.treatment(), "compared as it is");
     }
 
     /// A dispatcher serving three PHP routes: its selection function tests each in PHP's order
