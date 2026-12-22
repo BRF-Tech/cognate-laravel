@@ -1,0 +1,9 @@
+{
+    "name": "cognate/writes-fixture",
+    "description": "What Eloquent does on a model's write beyond the values given: its timestamps, the parents it touches and the keys mass assignment drops, one route per case. Never installed.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

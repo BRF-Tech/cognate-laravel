@@ -14,6 +14,8 @@ use cognate_gen::{Options, SchemaSource};
 
 #[path = "../../cognate-gen/tests/common/model_events.rs"]
 mod model_events;
+#[path = "../../cognate-gen/tests/common/model_writes.rs"]
+mod model_writes;
 #[path = "../../cognate-gen/tests/common/objects.rs"]
 mod objects;
 #[path = "../../cognate-gen/tests/common/policy_reach.rs"]
@@ -45,6 +47,7 @@ const FIXTURES: &[&str] = &[
     "routes-app",
     "handles-app",
     "keyed-app",
+    "writes-app",
 ];
 
 /// The fixtures whose app is a whole Laravel app under Cognate's `php/tests/fixtures/<name>`
@@ -6223,6 +6226,39 @@ fn no_generated_go_route_reaches_a_policy_ability() {
             .collect();
         bad.extend(policy_reach::check_code(fixture, &files, &names));
     }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// What is wrong with writes-app's routes of one group of cases (`common/model_writes.rs`), on
+/// both Laravel versions.
+fn model_writes(group: &str) -> Vec<String> {
+    let fixtures = cognate_dir().join("crates/cognate-gen/tests/fixtures");
+    let mut bad = Vec::new();
+    for (major, version) in [(12, "12.77.0"), (13, "13.48.0")] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut options = options("writes-app");
+        options.php_facts = model_writes::facts(&fixtures, dir.path(), |f| {
+            model_writes::laravel(f, version);
+        });
+        let outputs = outputs_of(&options, false);
+        let report = serde_json::from_str(&outputs["cognate/report.json"]).unwrap();
+        bad.extend(model_writes::check(&fixtures, group, "go", major, &report));
+    }
+    bad
+}
+
+/// A write stamps the timestamps the model has in PHP and no other: `$timestamps = false` and a
+/// null `CREATED_AT` or `UPDATED_AT` stamp none, on the class or its parent.
+#[test]
+fn a_write_stamps_what_the_model_stamps() {
+    let bad = model_writes("stamps");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A write of a model with `$touches` isn't translated: PHP stamps its parents after it.
+#[test]
+fn a_write_that_touches_parents_is_a_gap() {
+    let bad = model_writes("touches");
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
