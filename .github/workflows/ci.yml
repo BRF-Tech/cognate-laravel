@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    # Daily, so a new laravel-rust 0.1.x or illuminate release runs through the compatibility kit.
+    # Daily, so a new compatible laravel-rust or illuminate release runs through the compatibility kit.
     - cron: '17 5 * * *'
 
 permissions:
@@ -38,6 +38,20 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # Includes the compatibility kit's Rust tests against the committed PHP fixtures.
       - run: cargo test --workspace
+      - name: PHP forwarding with the Laravel HTTP router
+        run: |
+          required=(
+            every_method_no_route_takes_reaches_php
+            the_apps_own_routes_stay_in_rust
+            a_root_forward_preserves_native_routes_and_method_negotiation
+            a_native_root_wildcard_still_owns_its_paths
+            a_grouped_root_forward_stays_under_its_prefix
+            a_custom_api_prefix_forwards_past_the_frameworks_automatic_404
+            an_applications_api_fallback_keeps_its_own_method_rules
+            overlapping_exact_and_tree_prefixes_are_registered_once
+          )
+          bash .github/scripts/rust-tests.sh "${required[*]}" \
+            cargo test --locked -p cognate --all-features --test forward_root
       - run: cargo run -p cargo-cognate -- cognate version
 
   php:
@@ -62,7 +76,7 @@ jobs:
       fail-fast: false
       matrix:
         laravel: ['12', '13']
-        # locked: the version in Cargo.lock. latest: the newest 0.1.x release on crates.io.
+        # locked: the version in Cargo.lock. latest: the newest compatible release on crates.io.
         laravel-rust: [locked, latest]
         include:
           - laravel: '12'
@@ -87,7 +101,7 @@ jobs:
             target
           key: compat-${{ runner.os }}-${{ matrix.laravel-rust }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: compat-${{ runner.os }}-${{ matrix.laravel-rust }}-
-      - name: Use the latest laravel-rust 0.1.x
+      - name: Use the latest compatible laravel-rust release
         if: matrix.laravel-rust == 'latest'
         run: cargo update
       - name: Show the versions under test

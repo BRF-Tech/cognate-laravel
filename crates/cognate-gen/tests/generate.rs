@@ -1,6 +1,6 @@
 //! The golden tests: the generator on each fixture app must write exactly the files under
 //! `tests/golden/<fixture>`, and the same bytes twice in a row. The `generate` workflow then
-//! runs `cargo check` on the golden crates against laravel-rust 0.1.4.
+//! runs `cargo check` on the golden crates against the pinned framework.
 //! `COGNATE_BLESS=1 cargo test -p cognate-gen --test generate` rewrites them.
 //!
 //! - `diff-app`: the differential-test fixture (`php/tests/fixtures/diff-app`), so the
@@ -265,6 +265,39 @@ fn options(fixture: &str) -> Options {
         decisions: Some(fixtures.join("decisions.json")).filter(|p| p.is_file()),
         // A fixture may carry a differential test's results (synthetic `cognate.diff/1`).
         diff: Some(fixtures.join("diff.json")).filter(|p| p.is_file()),
+    }
+}
+
+#[test]
+fn forward_the_actual_api_prefix_before_custom_fallbacks() {
+    use cognate_gen::target::{Target, default_target};
+
+    let opts = options("bridge-app");
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let mut app = cognate_gen::analyze(&opts, facts, db).unwrap().app;
+    for (configured, expected) in [(None, "/api"), (Some("/v2"), "/v2")] {
+        app.routes.api_prefix = configured.map(str::to_owned);
+        let files: BTreeMap<_, _> = default_target()
+            .render(&app)
+            .into_iter()
+            .map(|file| (file.path, file.contents))
+            .collect();
+        let routes = &files["src/app.rs"];
+        let miss = routes
+            .find("route.fallback(|| async { crate::route_check::not_found() });")
+            .unwrap();
+        let bridge = routes.find(".routes(crate::bridge::routes)").unwrap();
+        assert!(miss < bridge);
+        for group in [
+            ".web(routes::web::routes)",
+            ".api(routes::api::routes)",
+            ".routes(routes::plain::routes)",
+        ] {
+            assert!(bridge < routes.find(group).unwrap());
+        }
+        assert!(files["src/bridge.rs"].contains(&format!(
+            "forward_routes_with_api_prefix(route, &forward(), \"{expected}\")"
+        )));
     }
 }
 
@@ -5344,8 +5377,9 @@ fn time_columns_without_a_date_cast_answer_501_where_php_shows_the_text() {
 }
 
 /// Every app that carries src/http/php_input.rs carries the template and its tests as they are:
-/// the generator adds only the app's Laravel major and the routes that read their input between
-/// them. It arms it too: the global `merge_input`, the input check in both groups, and the
+/// the generator adds the application's Laravel major, its input routes and, where the
+/// native session checks writes, the two token templates. It also installs the global
+/// `merge_input`, the input check in both groups, and the
 /// dependency the body check reads a body's limit with.
 #[test]
 fn the_php_input_module_is_the_template() {
@@ -5368,8 +5402,23 @@ fn the_php_input_module_is_the_template() {
             "{fixture}: only the header before the template"
         );
         let rest = &module[start + template.len()..];
-        assert!(rest.ends_with(tests), "{fixture}: the tests last");
-        let lines: Vec<&str> = rest[..rest.len() - tests.len()]
+        let rest = rest
+            .strip_suffix(tests)
+            .unwrap_or_else(|| panic!("{fixture}: the tests last"));
+        let manifest = &out["Cargo.toml"];
+        let rest = if out["src/app.rs"].contains("web.append(crate::http::php_input::NativeCsrf(") {
+            assert_eq!(manifest.matches("laravel_http = ").count(), 1, "{fixture}");
+            assert_eq!(manifest.matches("subtle = ").count(), 1, "{fixture}");
+            rest.strip_suffix(include_str!("../templates/laravel-rust-0.1/native_csrf.rs"))
+                .and_then(|s| {
+                    s.strip_suffix(include_str!("../templates/laravel-rust-0.1/csrf_input.rs"))
+                })
+                .unwrap_or_else(|| panic!("{fixture}: the native CSRF templates"))
+        } else {
+            assert!(!manifest.contains("subtle = "), "{fixture}");
+            rest
+        };
+        let lines: Vec<&str> = rest
             .lines()
             .filter(|l| !l.trim().is_empty() && !l.starts_with("///"))
             .collect();
@@ -9700,6 +9749,167 @@ fn the_numeric_cast_guard_leaves_the_shared_analysis_for_go_intact() {
         ],
     );
     assert!(gaps.is_empty(), "{gaps:?}");
+}
+
+/// A numeric field affects the JSON that exposes it, including a loaded relation.
+/// Exercise both the analysis shared with Go and the Rust generation entry point.
+#[test]
+fn sqlite_numeric_json_checks_only_visible_fields() {
+    use cognate_gen::facts::PhpAttribute;
+    use cognate_gen::report::Status;
+    use cognate_gen::schema::Column;
+
+    const GAP: &str = "JSON of a model with a SQLite numeric column";
+    let fields = [
+        ("raw_value", "numeric(24,2)", None),
+        ("amount", "numeric(24,2)", Some("decimal:2")),
+        ("secret_amount", "numeric(24,2)", Some("decimal:2")),
+        ("password", "varchar", Some("hashed")),
+    ];
+    let cases = [
+        ("one", "Book::findOrFail(1)", true),
+        ("many", "Book::query()->get()", true),
+        ("loaded", "Shelf::query()->with('books')->get()", true),
+        ("plain", "Shelf::query()->get()", false),
+        ("key", "['id' => Book::findOrFail(1)->id]", false),
+        ("total", "['count' => Book::count()]", false),
+        ("present", "['exists' => Book::exists()]", false),
+    ];
+    let mut opts = options("coll-app");
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    opts.app_dir = app;
+    opts.decisions = None;
+    let file = opts.app_dir.join("app/Models/Book.php");
+    let book = std::fs::read_to_string(&file).unwrap().replace(
+        "'price' => 'integer'",
+        "'price' => 'integer', 'amount' => 'decimal:2', 'secret_amount' => 'decimal:2', 'password' => 'hashed'",
+    );
+    let controller = "app/Http/Controllers/NumericController.php";
+    let mut php = String::from(
+        "<?php\nnamespace App\\Http\\Controllers;\nuse App\\Models\\Book;\n\
+         use App\\Models\\Shelf;\nclass NumericController {\n",
+    );
+    for (method, expr, _) in cases {
+        php.push_str(&format!(
+            "public function {method}() {{ return {expr}; }}\n"
+        ));
+    }
+    php.push_str("}\n");
+    std::fs::write(opts.app_dir.join(controller), php).unwrap();
+
+    for visible in [Some("raw_value"), Some("amount"), None] {
+        let hidden = fields
+            .iter()
+            .filter(|(name, _, _)| Some(*name) != visible)
+            .map(|(name, _, _)| format!("'{name}'"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let source = book.replace(
+            "protected $guarded = [];",
+            &format!("protected $guarded = [];\n    protected $hidden = [{hidden}];"),
+        );
+        std::fs::write(&file, source).unwrap();
+        for shared in [true, false] {
+            let (mut facts, mut db) = cognate_gen::load(&opts).unwrap();
+            let mut route = facts.routes[0].clone();
+            facts.routes.clear();
+            for (i, (method, _, _)) in cases.into_iter().enumerate() {
+                route.uri = format!("api/probe/{method}");
+                route.action = format!("App\\Http\\Controllers\\NumericController@{method}");
+                route.path = Some(format!("{controller}:{}", i + 6));
+                route.order = Some(i);
+                facts.routes.push(route.clone());
+            }
+            let model = facts
+                .models
+                .iter_mut()
+                .find(|m| m.table == "books")
+                .unwrap();
+            let table = db.tables.iter_mut().find(|t| t.name == "books").unwrap();
+            for (name, ty, cast) in fields {
+                table.columns.push(Column {
+                    name: name.into(),
+                    ty: ty.into(),
+                    nullable: true,
+                    default: None,
+                    auto_increment: false,
+                    generated: false,
+                    user_defined: false,
+                });
+                model.attributes.push(PhpAttribute {
+                    name: name.into(),
+                    cast: cast.map(str::to_owned),
+                    hidden: Some(name) != visible,
+                    appended: false,
+                    fillable: true,
+                    column: true,
+                });
+            }
+            let generated = if shared {
+                let analysis = cognate_gen::analyze(&opts, facts, db).unwrap();
+                cognate_gen::render(analysis, &cognate_gen::target::default_target())
+            } else {
+                cognate_gen::generate_with(&opts, facts, db).unwrap()
+            };
+            let out: BTreeMap<_, _> = generated
+                .files
+                .into_iter()
+                .map(|f| (f.path, f.contents))
+                .collect();
+            let code = &out["src/models/book.rs"];
+            for (name, _, _) in fields {
+                let ty = if name == "password" {
+                    "PasswordHash"
+                } else {
+                    "crate::php::SqliteNumeric"
+                };
+                let field = format!("    pub {name}: Option<{ty}>,");
+                assert!(code.contains(&field), "{name}");
+                assert_eq!(
+                    code.contains(&format!("#[serde(skip)]\n{field}")),
+                    Some(name) != visible,
+                    "{name}"
+                );
+            }
+            for (method, _, shows_book) in cases {
+                let id = format!("handler:App\\Http\\Controllers\\NumericController@{method}");
+                let unit = generated.report.units.iter().find(|u| u.id == id).unwrap();
+                let body = handler_fn(&out, "NumericController", method).unwrap();
+                let context = format!("shared={shared}, visible={visible:?}, method={method}");
+                let exposed = visible.filter(|_| shows_book);
+                assert_eq!(
+                    body.contains("crate::php::not_translated("),
+                    exposed.is_some(),
+                    "{context}"
+                );
+                if let Some(column) = exposed {
+                    assert_eq!(unit.status, Status::Partial, "{context}");
+                    let gap = unit
+                        .gaps
+                        .iter()
+                        .find(|g| g.construct == GAP)
+                        .unwrap_or_else(|| panic!("{context}: {:?}", unit.gaps));
+                    assert!(
+                        gap.evidence.contains(&format!("books.{column}")),
+                        "{context}"
+                    );
+                    for (name, _, _) in fields {
+                        if name != column {
+                            assert!(
+                                !gap.evidence.contains(&format!("books.{name}")),
+                                "{context}"
+                            );
+                        }
+                    }
+                } else {
+                    assert_eq!(unit.status, Status::Generated, "{context}");
+                    assert!(unit.gaps.is_empty(), "{context}");
+                }
+            }
+        }
+    }
 }
 
 /// COUNT and EXISTS read scalars. They can filter on independent columns of

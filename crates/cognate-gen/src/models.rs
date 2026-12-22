@@ -43,6 +43,7 @@ const RESERVED: &[&str] = &[
     "fresh",
     "refresh",
     "load",
+    "load_where",
     "with",
     "replicate",
     "increment",

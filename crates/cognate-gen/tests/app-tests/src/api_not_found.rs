@@ -55,3 +55,83 @@ async fn an_unknown_api_path_answers_as_php(app: laravel::Application) {
         }
     }
 }
+
+fn prefixed_app(custom: bool) -> laravel::Application {
+    app::configure()
+        .with_routing(move |routing, _| {
+            routing.api_prefix("/v2").api(move |route| {
+                route.get("/intentional", || async { laravel::abort(404) });
+                if custom {
+                    route.fallback(|| async { laravel::abort_with(404, "application fallback") });
+                }
+            });
+        })
+        .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/../golden/routes-app"))
+        .with_envs([
+            ("APP_DEBUG", "false"),
+            ("QUEUE_CONNECTION", "sync"),
+            ("CACHE_STORE", "memory"),
+            ("SESSION_DRIVER", "memory"),
+        ])
+        .create()
+}
+
+fn prefixed() -> laravel::Application {
+    prefixed_app(false)
+}
+
+fn with_fallback() -> laravel::Application {
+    prefixed_app(true)
+}
+
+#[laravel::test(app = prefixed)]
+async fn api_misses_follow_the_prefix_and_preserve_handler_errors(app: laravel::Application) {
+    for path in ["/v2", "/v2/a%20b/missing"] {
+        app.get(format!("{path}?page=2"))
+            .header("accept", "application/json")
+            .await
+            .assert_status(404_u16)
+            .assert_json_path(
+                "message",
+                format!("The route {} could not be found.", &path[1..]),
+            );
+    }
+    app.get("/v2/intentional")
+        .header("accept", "application/json")
+        .await
+        .assert_status(404_u16)
+        .assert_json_path("message", "Not Found");
+}
+
+#[laravel::test(app = with_fallback)]
+async fn the_application_can_replace_the_api_fallback(app: laravel::Application) {
+    app.get("/v2/missing")
+        .header("accept", "application/json")
+        .await
+        .assert_status(404_u16)
+        .assert_json_path("message", "application fallback");
+}
+
+#[laravel::test(app = app)]
+async fn a_rejected_parameter_preserves_other_verbs_only_at_the_literal(app: laravel::Application) {
+    for method in [Method::GET, Method::HEAD, Method::DELETE, Method::OPTIONS] {
+        let options = method == Method::OPTIONS;
+        let response = app
+            .request(method, "/route-methods/spools/new?sort=asc")
+            .header("accept", "application/json")
+            .await;
+        assert_eq!(response.status().as_u16(), if options { 200 } else { 405 });
+        assert_eq!(response.header("allow"), Some("POST"));
+    }
+    for (path, status, allow) in [
+        ("/route-methods/spools/abc", 404_u16, None),
+        ("/route-methods/spools/5", 405_u16, Some("GET, HEAD")),
+    ] {
+        let response = app
+            .request(Method::DELETE, path)
+            .header("accept", "application/json")
+            .await;
+        assert_eq!(response.status().as_u16(), status);
+        assert_eq!(response.header("allow"), allow);
+    }
+}

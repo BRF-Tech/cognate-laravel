@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use app::clock::{DbTime, db_time};
-use laravel::db::{self, sqlx::AssertSqlSafe};
+use laravel::db::{self, AssertSqlSafe};
 use laravel::model::model;
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
@@ -151,6 +151,29 @@ async fn run(sql: String) -> laravel::Result<()> {
     Ok(())
 }
 
+/// The value table records decode failures as "error". Check the generated
+/// exception separately, while the model still has the driver's original cause.
+async fn postgres_numeric_specials() -> laravel::Result<()> {
+    for (id, value) in [(1_i64, "NaN"), (2, "Infinity"), (3, "-Infinity")] {
+        run(format!(
+            "INSERT INTO driver_values (id, d_numeric) VALUES ({id}, '{value}')"
+        ))
+        .await?;
+        let Err(error) = PgValues::find(id).await else {
+            panic!("expected a numeric decode failure for {value}");
+        };
+        let caught = app::errors::Exception::caught(&error, &[]);
+        assert_eq!(
+            caught.classes,
+            app::errors::NOT_TRANSLATED,
+            "{value}: {error}"
+        );
+        assert_eq!(caught.status, Some(501), "{value}: {error}");
+        assert_eq!(caught.message, "PHP reads numeric NaN/Infinity as text");
+    }
+    Ok(())
+}
+
 async fn answers(driver: &str, cases: &Json) -> laravel::Result<BTreeMap<&'static str, Table>> {
     let sqlite = driver == "sqlite";
     let columns: Vec<String> = cases["columns"][driver]
@@ -170,6 +193,10 @@ async fn answers(driver: &str, cases: &Json) -> laravel::Result<BTreeMap<&'stati
         columns.join(", ")
     ))
     .await?;
+
+    if driver == "pgsql" {
+        postgres_numeric_specials().await?;
+    }
 
     let mut read = Table::new();
     for (column, stored) in cases["stored"][driver].as_object().unwrap() {
@@ -273,6 +300,61 @@ fn postgres() -> laravel::Application {
 #[laravel::test(app = sqlite)]
 async fn values_on_sqlite() -> laravel::Result<()> {
     check("sqlite").await
+}
+
+// The regular driver table records the framework's Decimal behavior. Generated
+// SQLite models use this template so even a hidden numeric cell can be loaded.
+mod sqlite_cells {
+    use super::{db, model, run, sqlite};
+
+    include!("../../../templates/laravel-rust-0.1/sqlite_numeric.rs");
+
+    #[model(table = "numeric_cells")]
+    pub struct NumericCell {
+        pub id: i64,
+        #[serde(skip)]
+        pub secret_amount: Option<SqliteNumeric>,
+    }
+
+    #[laravel::test(app = sqlite)]
+    async fn numeric_cells_round_trip_without_exposing_hidden_values() -> laravel::Result<()> {
+        use SqliteNumeric::{Integer, Real, Text};
+
+        let sql =
+            "CREATE TABLE numeric_cells (id INTEGER PRIMARY KEY, secret_amount NUMERIC(24,2))";
+        run(sql.to_owned()).await?;
+        for (literal, expected) in [
+            ("9007199254740993", Some(Integer(9_007_199_254_740_993))),
+            (
+                "12345678901234567890.123456789",
+                Some(Real(1.234_567_890_123_456_7e19)),
+            ),
+            ("1e999", Some(Real(f64::INFINITY))),
+            ("'N/A'", Some(Text("N/A".to_owned()))),
+            ("NULL", None),
+        ] {
+            run(format!(
+                "INSERT INTO numeric_cells (secret_amount) VALUES ({literal})"
+            ))
+            .await?;
+            let row = db::default_connection()?
+                .query("SELECT secret_amount FROM numeric_cells ORDER BY id DESC LIMIT 1")
+                .select_one()
+                .await?
+                .unwrap();
+            let value = row.try_get::<Option<SqliteNumeric>>("secret_amount")?;
+            assert_eq!(value, expected, "{literal}");
+
+            let saved = NumericCell::create().secret_amount(value).await?;
+            let loaded = NumericCell::find(saved.id).await?.unwrap();
+            assert_eq!(loaded.secret_amount, expected, "{literal}");
+            assert_eq!(
+                serde_json::to_value(&loaded).unwrap(),
+                serde_json::json!({"id": saved.id})
+            );
+        }
+        Ok(())
+    }
 }
 
 #[laravel::test(app = postgres)]

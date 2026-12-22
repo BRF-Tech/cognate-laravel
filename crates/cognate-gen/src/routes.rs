@@ -164,6 +164,7 @@ pub fn analyze(
         answers,
         models,
         &[],
+        None,
         classes,
     )
 }
@@ -179,6 +180,7 @@ pub(crate) fn analyze_with_tables(
     answers: &[crate::decisions::Decision],
     models: &[ir::Model],
     query_only: &[ir::Model],
+    driver: Option<ir::Driver>,
     classes: &ClassesFn<'_>,
 ) -> Output {
     let mut b = Builder {
@@ -258,6 +260,7 @@ pub(crate) fn analyze_with_tables(
     let mut app = body::AppCtx::new(facts, structs, models, &route_names, services);
     app.kept_models = kept.clone();
     app.query_only = query_only;
+    app.driver = driver;
     *app.resolve_answers.borrow_mut() = answers
         .iter()
         .filter(|d| d.unit.starts_with("resolve:") || d.unit.starts_with("cache:"))

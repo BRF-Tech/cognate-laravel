@@ -19,7 +19,7 @@ pub struct OutFile {
 }
 
 pub trait Target {
-    /// `laravel-rust-0.1`
+    /// Target identifier recorded in the report.
     fn id(&self) -> &'static str;
     /// The exact release the templates were checked against.
     fn laravel_rust(&self) -> &'static str;

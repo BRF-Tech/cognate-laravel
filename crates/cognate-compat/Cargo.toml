@@ -16,7 +16,7 @@ publish = false
 [dependencies]
 # Laravel Rust itself: the kit calls the framework's own functions wherever they
 # are public. No default features: Inertia, MiniJinja and SQLx aren't needed.
-laravel-rust = { version = "0.1.4", default-features = false }
+laravel-rust = { version = "0.4.0", default-features = false }
 # Only for the `$2b$` fixture: what other Rust code writes with the plain bcrypt crate.
 bcrypt = "0.19"
 serde = { version = "1", features = ["derive"] }

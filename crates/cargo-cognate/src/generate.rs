@@ -12,7 +12,7 @@ USAGE:
     cargo cognate generate <APP_DIR> --php-facts <FILE> (--database <URL> | --schema <FILE>) [OPTIONS]
 
 APP_DIR is only read (.env files are never opened). The output is a Laravel Rust crate for
-laravel-rust 0.1.5, plus cognate/report.json: what was generated, what is a stub and why, and
+laravel-rust, plus cognate/report.json: what was generated, what is a stub and why, and
 the decisions left to a human.
 
 OPTIONS:

@@ -7,17 +7,16 @@
 //! - [`php_source`] is the one rule of which source PHP reads, for the app's Laravel major
 //!   ([`LARAVEL_MAJOR`]); a request whose source isn't the same on every PHP version this app may
 //!   run on is [`Source::NotHere`].
-//! - [`merge_input`] (global, first) makes laravel-rust's input tree PHP's `input()`: a transform
-//!   that keeps the query as laravel-rust parses it, and adds it to the body's input when the body is
-//!   read (PHP's `+`: the body's key wins), once. It reads nothing itself, so the raw body
-//!   (`content()`), the JSON body (`json()`) and the query (`query()`) keep their own sources.
+//! - [`merge_input`] records the source and arms the merge on forms. For other requests,
+//!   [`input_tree`] adds the query to a copy of the body input. Laravel Rust shares a JSON
+//!   object's tree with `json()` and has no input tree for some bodies.
 //! - [`input_check`] (on the routes that read input: [`INPUT_ROUTES`]) answers `501` for a
 //!   request whose source is `NotHere` and for a JSON body laravel-rust can't read (its `400`), and
 //!   marks a JSON body that is a non-empty list or a scalar, before the session, CSRF and the
 //!   handler's extractor read the body. The same bytes go on; a body over its limit still gets
 //!   laravel-rust's own `413`.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError};
 
 use laravel::axum::http::{HeaderMap, Method, header};
 use laravel::http::{Next, Request, Response, middleware};
@@ -174,67 +173,77 @@ fn has_body(headers: &HeaderMap) -> bool {
     }
 }
 
-/// The query as laravel-rust parses it, for [`merge_input`]'s transform to keep.
-#[laravel::query]
-struct QueryProbe {
-    cognate_probe: Option<String>,
+/// Read all query keys through the framework, including bracketed and repeated keys.
+/// The map represents the whole input. There is no individual field to validate.
+#[derive(laravel::validation::Validate)]
+struct QueryValues {
+    #[serde(skip)]
+    fields: Map<String, Value>,
 }
 
-/// What the transform has done so far.
-enum Merge {
-    /// It hasn't seen the query yet.
-    Capturing,
-    /// It holds the query, until the body's input comes.
-    Armed(Map<String, Value>),
-    /// It added the query to the body's input; it does nothing more.
-    Disarmed,
+impl laravel::http::QueryInput for QueryValues {}
+
+impl<'de> serde::Deserialize<'de> for QueryValues {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self { fields: serde::Deserialize::deserialize(deserializer)? })
+    }
 }
 
-/// The transform: first the query (kept), then the body's input, once: PHP's `source + query`
-/// (the source alone's keys first, the query's keys it lacks after), or the query alone for
-/// [`Source::Query`]. A map equal to the query it holds is the query read again (or a body that
-/// is the query): left as it is, still armed.
-fn merge(state: &Mutex<Merge>, source: Source, map: &mut Map<String, Value>) {
-    let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
-    match std::mem::replace(&mut *state, Merge::Disarmed) {
-        Merge::Capturing => *state = Merge::Armed(map.clone()),
-        Merge::Armed(query) if *map == query => *state = Merge::Armed(query),
-        Merge::Armed(query) => {
+/// The framework reads the URI synchronously. Keep the poll local so a middleware
+/// never holds a request borrow across a suspension point.
+fn query_values(request: &Request) -> laravel::Result<Map<String, Value>> {
+    if request.uri().query().is_none() {
+        return Ok(Map::new());
+    }
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    let mut probe = std::pin::pin!(request.query::<QueryValues>());
+    match std::future::Future::poll(probe.as_mut(), &mut cx) {
+        std::task::Poll::Ready(Ok(query)) => Ok(query.fields),
+        std::task::Poll::Ready(Err(_)) => Err(not_here(request, "a query laravel-rust cannot decode")),
+        std::task::Poll::Pending => Err(not_here(request, "a query laravel-rust doesn't read at once")),
+    }
+}
+
+fn has_form(request: &Request) -> bool {
+    matches!(rust_kind(request.header(header::CONTENT_TYPE)), RustKind::Form | RustKind::Multipart)
+}
+
+/// PHP's array union leaves the body's keys intact, including an explicit null.
+fn add_missing(input: &mut Map<String, Value>, query: Map<String, Value>) {
+    for (key, value) in query {
+        input.entry(key).or_insert(value);
+    }
+}
+
+/// A repeated query read presents the same map. Keep the transform armed until
+/// a different map (the body) arrives, then leave every subsequent read alone.
+fn merge_once(request: &mut Request, source: Source, query: Map<String, Value>) {
+    let pending = Mutex::new(Some(query));
+    request.transform_input(move |input| {
+        let mut slot = pending.lock().unwrap_or_else(PoisonError::into_inner);
+        if slot.as_ref().is_some_and(|query| *query == *input) {
+            return;
+        }
+        if let Some(query) = slot.take() {
             if source == Source::Query {
-                *map = query;
+                *input = query;
             } else {
-                for (key, value) in query {
-                    map.entry(key).or_insert(value);
-                }
+                add_missing(input, query);
             }
         }
-        Merge::Disarmed => {}
-    }
+    });
 }
 
-/// Sets the request's [`InputSource`] and, for a source read here, arms the merge: the query is
-/// read once, through the transform, here. `query()` reads the URI only and never waits, so it
-/// is polled here to its end, holding no borrow of the request across an `.await` (a middleware's
-/// future must be `Send`); were it ever to wait, the request's input is not read here (`501`).
+/// Only forms have a body input tree separate from the JSON reader.
 pub fn arm(request: &mut Request) {
-    let source = php_source(request.method(), request.headers(), LARAVEL_MAJOR);
+    let mut source = php_source(request.method(), request.headers(), LARAVEL_MAJOR);
+    if !matches!(source, Source::NotHere(_)) && has_form(request) {
+        match query_values(request) {
+            Ok(query) => merge_once(request, source, query),
+            Err(_) => source = Source::NotHere("the request query could not be read"),
+        }
+    }
     request.extensions_mut().insert(InputSource(source));
-    if matches!(source, Source::NotHere(_)) {
-        return;
-    }
-    let state = Arc::new(Mutex::new(Merge::Capturing));
-    let held = Arc::clone(&state);
-    request.transform_input(move |map| merge(&held, source, map));
-    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    let ready = {
-        let mut probe = std::pin::pin!(request.query::<QueryProbe>());
-        std::future::Future::poll(probe.as_mut(), &mut context).is_ready()
-    };
-    if !ready {
-        request
-            .extensions_mut()
-            .insert(InputSource(Source::NotHere("a query laravel-rust doesn't read at once")));
-    }
 }
 
 /// The global middleware, first of all: [`arm`].
@@ -295,13 +304,20 @@ pub async fn input_check(request: Request, next: Next) -> laravel::Result<Respon
 pub async fn check_json(request: Request) -> laravel::Result<Request> {
     let mut http = request.into_http();
     let body = std::mem::take(http.body_mut());
-    let bytes = match laravel::axum::body::to_bytes(body, BODY_LIMIT).await {
-        Ok(bytes) => bytes,
-        Err(error) if is_over_limit(&error) => {
+    // Read the transport through Laravel Rust. Without a content type this
+    // reads only bytes and preserves the framework's distinction between
+    // a stalled body (408) and a broken stream (400). Check the JSON below.
+    let limited = http_body_util::Limited::new(body, BODY_LIMIT);
+    let mut raw = Request::from_http(laravel::axum::http::Request::new(
+        laravel::axum::body::Body::new(limited),
+    ));
+    let bytes = match raw.load_input().await {
+        Ok(()) => raw.content().cloned().ok_or_else(|| laravel::abort(400))?,
+        Err(error) if error.status().as_u16() == 413 => {
             *http.body_mut() = laravel::axum::body::Body::from(vec![b' '; BODY_LIMIT + 1]);
             return Ok(Request::from_http(http));
         }
-        Err(error) => return Err(laravel::Error::new(laravel::http::StatusCode::BAD_REQUEST, error)),
+        Err(error) => return Err(error),
     };
     let mut non_object = false;
     if !bytes.is_empty() {
@@ -317,10 +333,17 @@ pub async fn check_json(request: Request) -> laravel::Result<Request> {
                 "a JSON body laravel-rust can't read (invalid JSON, or only whitespace)",
             ));
         }
-        non_object = matches!(
-            serde_json::from_slice::<Value>(&bytes),
-            Ok(Value::String(_) | Value::Number(_) | Value::Bool(_))
-        ) || matches!(serde_json::from_slice::<Value>(&bytes), Ok(Value::Array(list)) if !list.is_empty());
+        // The framework's fast syntax scan skips string values. A lone
+        // UTF-16 surrogate can pass it and then lose the whole input object.
+        non_object = match serde_json::from_slice::<Value>(&bytes) {
+            Ok(Value::String(_) | Value::Number(_) | Value::Bool(_)) => true,
+            Ok(Value::Array(list)) => !list.is_empty(),
+            Ok(_) => false,
+            Err(_) => return Err(not_here(
+                &Request::from_http(http),
+                "a JSON body whose values cannot be decoded",
+            )),
+        };
     }
     *http.body_mut() = laravel::axum::body::Body::from(bytes);
     if non_object {
@@ -329,10 +352,11 @@ pub async fn check_json(request: Request) -> laravel::Result<Request> {
     Ok(Request::from_http(http))
 }
 
-/// laravel-rust's own test for a body read past its limit (http/request.rs `is_over_limit`).
-fn is_over_limit(error: &(dyn std::error::Error + 'static)) -> bool {
-    std::iter::successors(Some(error), |&error| error.source())
-        .any(<dyn std::error::Error>::is::<http_body_util::LengthLimitError>)
+/// The framework creates an input object for a JSON body only if it starts with
+/// an opening brace after whitespace. The body has already passed its JSON check.
+fn json_object(request: &Request) -> bool {
+    matches!(request.extension::<InputSource>(), Some(InputSource(Source::Json)))
+        && request.content().is_some_and(|body| body.trim_ascii_start().starts_with(b"{"))
 }
 
 /// Before `$request->validate([...])`: the body read, and `501` when a rule key is all digits or
@@ -347,12 +371,74 @@ pub async fn before_validate(request: &mut Request, odd_keys: bool) -> laravel::
             "a JSON body that is a list or a scalar, validated with a rule key that is a number or starts with `*`",
         ));
     }
+    // The validator reads the request itself. Delay the JSON merge until this point
+    // so ordinary input reads never change what the JSON extractor returns.
+    if json_object(request) && request.uri().query().is_some() {
+        let query = query_values(request)?;
+        if !query.is_empty() {
+            merge_once(request, Source::Json, query);
+        }
+    }
     Ok(())
 }
 
-/// PHP's `$request->input()`: laravel-rust's input tree after the body is read, files left out.
+/// Keep authorization and rule selection on the original request. Only
+/// generated text validators with request-independent rules can validate
+/// a query when the framework has no body input object to transform.
+pub async fn validate<T>(
+    request: &mut Request,
+    odd_keys: bool,
+    keys: &[&str],
+    query_text: bool,
+) -> laravel::Result<T>
+where
+    T: serde::de::DeserializeOwned + laravel::validation::ValidatesRequest + Send,
+{
+    before_validate(request, odd_keys).await?;
+    let query = (!has_form(request) && !json_object(request) && !keys.is_empty() && request.uri().query().is_some())
+        .then(|| query_values(request));
+    if query_text && let Some(Ok(query)) = &query && keys.iter().any(|key| query.contains_key(*key)) {
+        if !T::authorize(request).await? {
+            return Err(laravel::abort_with(403, "This action is unauthorized."));
+        }
+        let mut value: T = serde_json::from_value(Value::Object(query.clone()))
+            .map_err(|_| not_here(request, "query fields that do not decode as plain text"))?;
+        value.transform();
+        let rules = value.rules(request, T::declared_rules()).await?;
+        match rules.validate(query).await {
+            // Standalone validation cannot flash old input for a browser redirect.
+            Err(laravel::validation::ValidationError::Invalid(_)) if !request.wants_json() => {
+                return Err(not_here(request, "a validation redirect with old query input"));
+            }
+            result => result?,
+        }
+        return Ok(value);
+    }
+
+    // Even on an unsupported query, honor authorization failures first.
+    let result = match request.validate::<T>().await {
+        Err(laravel::validation::ValidationError::Failed(error)) => return Err(error),
+        result => result,
+    };
+    if let Some(query) = query {
+        let query = query?;
+        if let Some(key) = keys.iter().copied().find(|key| query.contains_key(*key)) {
+            return Err(not_here(request, &format!(
+                "validation cannot read query field `{key}` without a body input object"
+            )));
+        }
+    }
+    Ok(result?)
+}
+
+/// PHP's `$request->input()`: add the transformed query when there was no form merge.
+/// A text body, an empty body and a JSON list have no framework input object to transform.
 pub async fn input_tree(request: &mut Request) -> laravel::Result<Map<String, Value>> {
     here(request)?;
     request.load_input().await?;
-    request.parse::<Map<String, Value>>()
+    let mut input = request.parse::<Map<String, Value>>()?;
+    if !has_form(request) {
+        add_missing(&mut input, query_values(request)?);
+    }
+    Ok(input)
 }

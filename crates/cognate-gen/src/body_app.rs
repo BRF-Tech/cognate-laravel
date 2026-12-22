@@ -40,6 +40,8 @@ pub struct AppCtx<'a> {
     pub kept_models: BTreeMap<String, String>,
     /// Never exposed to the model registry, including polymorphic relations.
     pub(crate) query_only: &'a [ir::Model],
+    /// The schema's driver, when the caller supplied a schema.
+    pub(crate) driver: Option<ir::Driver>,
     /// PHP classes needed as tables for scalar aggregates, never as row values.
     pub(crate) aggregate_tables: RefCell<BTreeSet<String>>,
     pub route_names: &'a BTreeMap<String, String>,
@@ -159,6 +161,7 @@ impl<'a> AppCtx<'a> {
             models: models.iter().map(|m| (m.name.clone(), m.clone())).collect(),
             kept_models: BTreeMap::new(),
             query_only: &[],
+            driver: None,
             aggregate_tables: RefCell::new(BTreeSet::new()),
             route_names,
             lang: Some(&facts.lang().lang),
@@ -7199,6 +7202,22 @@ impl T<'_, '_> {
                     extras.push(e);
                 }
             }
+            // SQLite can return an integer, a float or text from the same
+            // column. Neither a decimal string nor the driver's text gives
+            // PHP's JSON for both raw attributes and decimal casts.
+            if app.driver == Some(ir::Driver::Sqlite) {
+                for c in self.read_serialized(m, |f| {
+                    (f.ty == FieldType::Decimal).then(|| match &f.cast {
+                        Some(cast) => format!("PHP applies `{cast}` to the stored value on access"),
+                        None => "PHP preserves the stored value's JSON type".to_owned(),
+                    })
+                }) {
+                    let e = (SQLITE_NUMERIC_JSON, c);
+                    if !extras.contains(&e) {
+                        extras.push(e);
+                    }
+                }
+            }
             for c in self.real4_serialized(m) {
                 let e = (REAL4_JSON, c);
                 if !extras.contains(&e) {
@@ -8562,6 +8581,8 @@ const VERSION_READ_JSON: &str = "JSON of a model with a float column PHP fetches
 
 /// The gap of a view's read of such a column.
 const VERSION_READ_VIEW: &str = "view read of a float column PHP fetches by PHP version";
+
+const SQLITE_NUMERIC_JSON: &str = "JSON of a model with a SQLite numeric column";
 
 /// The gap of a JSON of a model with a PostgreSQL `real` column (`ir::Field::real4`).
 const REAL4_JSON: &str = "JSON of a model with a PostgreSQL real column";

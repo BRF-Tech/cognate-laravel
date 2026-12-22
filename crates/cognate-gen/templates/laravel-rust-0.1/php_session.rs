@@ -43,9 +43,6 @@
 
 #![allow(dead_code)]
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
-
 use laravel::axum::http::HeaderName;
 use laravel::axum::http::header::{COOKIE, SET_COOKIE};
 use laravel::http::{HeaderValue, Method, Next, Request, Response, middleware};
@@ -355,7 +352,8 @@ impl Php {
 /// prefix) cut unchecked, as `CookieValuePrefix::remove` does; compared in constant time
 /// (`hash_equals`).
 async fn tokens_match(request: &mut Request, session_token: &str) -> laravel::Result<bool> {
-    let mut token = input_token(request).await?;
+    let (field, _) = csrf_input(request).await?;
+    let mut token = Php::of(&field);
     if !token.truthy() {
         token = match request.headers().get("x-csrf-token") {
             Some(value) => Php::Str(value.as_bytes().to_vec()),
@@ -379,64 +377,6 @@ async fn tokens_match(request: &mut Request, session_token: &str) -> laravel::Re
         Php::Str(token) => hash_equals(session_token.as_bytes(), &token),
         _ => false,
     })
-}
-
-/// `$request->input('_token')`: the body's input (form or JSON, after the global middleware's
-/// TrimStrings and ConvertEmptyStringsToNull), then the query string's
-/// (`getInputSource()->all() + $this->query->all()`).
-async fn input_token(request: &mut Request) -> laravel::Result<Php> {
-    request.load_input().await?;
-    // laravel-rust 0.1.5 reads the input only inside the framework (`Request::input` is
-    // crate-private); a transform sees it as it is now, and is switched off right after.
-    let seen: Arc<Mutex<Option<Option<serde_json::Value>>>> = Arc::default();
-    let armed = Arc::new(AtomicBool::new(true));
-    let (into, live) = (Arc::clone(&seen), Arc::clone(&armed));
-    request.transform_input(move |input| {
-        if live.load(Ordering::SeqCst) {
-            *into.lock().unwrap_or_else(PoisonError::into_inner) = Some(input.get("_token").cloned());
-        }
-    });
-    armed.store(false, Ordering::SeqCst);
-    let body = seen.lock().unwrap_or_else(PoisonError::into_inner).take();
-    if let Some(Some(value)) = body {
-        return Ok(Php::of(&value));
-    }
-    let Some(query) = request.uri().query() else {
-        return Ok(Php::Null);
-    };
-    let mut found = None;
-    for pair in query.split('&') {
-        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        if url_decode(key) == b"_token" {
-            found = Some(url_decode(value));
-        }
-    }
-    Ok(match found {
-        // TrimStrings, then ConvertEmptyStringsToNull.
-        Some(value) => {
-            let trimmed = trim_php(&value);
-            if trimmed.is_empty() {
-                Php::Null
-            } else {
-                Php::Str(trimmed)
-            }
-        }
-        None => Php::Null,
-    })
-}
-
-/// TrimStrings' pattern (`~^[\s\x{FEFF}\x{200B}\x{200E}]+|..+$~u`) on a value.
-fn trim_php(value: &[u8]) -> Vec<u8> {
-    let Ok(text) = std::str::from_utf8(value) else {
-        return value.to_vec();
-    };
-    let space = |c: char| {
-        matches!(
-            c,
-            ' ' | '\t' | '\n' | '\r' | '\u{0B}' | '\u{0C}' | '\u{FEFF}' | '\u{200B}' | '\u{200E}'
-        )
-    };
-    text.trim_matches(space).as_bytes().to_vec()
 }
 
 /// PHP's `hash_equals`: the same length, then every byte, in constant time.
@@ -1102,6 +1042,39 @@ mod php_session_tests {
         );
         let expired = set_cookie("XSRF-TOKEN", "abc", 1_711_800_000, &settings, false, false);
         assert!(expired.starts_with("XSRF-TOKEN=abc; expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=0; path=/"));
+    }
+
+    // Exercise the PHP session's actual token reader through the web middleware,
+    // with a synthetic session token and no call to a PHP application.
+    #[middleware]
+    async fn check_token(mut request: Request, next: Next) -> laravel::Result<Response> {
+        if !tokens_match(&mut request, "cognate-boot-token").await? {
+            return Err(laravel::abort_with(419, "CSRF token mismatch."));
+        }
+        Ok(next.run(request).await)
+    }
+
+    fn token_app() -> laravel::Application {
+        laravel::Application::configure()
+            .with_routing(|routing, _| {
+                routing.web(|route| {
+                    route.post("/cognate-boot-csrf", || async { "accepted" });
+                });
+            })
+            .with_middleware(|middleware, _| {
+                middleware.web(|web| {
+                    web.remove::<laravel::http::middleware::PreventRequestForgery>();
+                    web.append(check_token);
+                });
+            })
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_envs([("SESSION_DRIVER", "memory"), ("CACHE_STORE", "memory"), ("QUEUE_CONNECTION", "sync")])
+            .create()
+    }
+
+    #[laravel::test(app = token_app)]
+    async fn php_session_token_sources(app: laravel::Application) {
+        check_csrf_sources(&app).await;
     }
 
     #[test]

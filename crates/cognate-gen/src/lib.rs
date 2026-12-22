@@ -324,6 +324,7 @@ fn analyze_with_models(
         &decided,
         &m.models,
         &m.query_only,
+        Some(driver),
         &|app, fields, relations| classes::analyze(&facts, structs, fields, relations, Some(app)),
     );
     // Add the required table descriptors only after the model and relation
