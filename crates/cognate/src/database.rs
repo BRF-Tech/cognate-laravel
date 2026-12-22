@@ -8,7 +8,7 @@
 //! default for one future (a task-local override). [`context_connection`] puts the three
 //! together: one small pool per tenant schema, whose connections start with `SET search_path`.
 
-use laravel::db::sqlx::AssertSqlSafe;
+use laravel::db::AssertSqlSafe;
 
 use crate::bridge::PhpContext;
 

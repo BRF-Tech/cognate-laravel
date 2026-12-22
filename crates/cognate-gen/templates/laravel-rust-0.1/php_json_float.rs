@@ -41,11 +41,16 @@ pub fn json_is_finite<T: ?Sized + serde::Serialize>(v: &T) -> bool {
 #[derive(Clone, Copy)]
 struct FiniteProbe;
 
-/// Why [`FiniteProbe`] stopped: a NAN or an INF, or the value's own `Serialize` failing (left to
-/// the writer, which fails the same way).
+/// Eloquent's date cast is applied on access. Keep the diagnostic independent of the cell.
+pub const SQLITE_DATE_GAP: &str = "SQLite date cast outside Y-m-d or Y-m-d 00:00:00";
+pub const SQLITE_TINY_GAP: &str = "SQLite tinyint(1) value outside INTEGER or NULL storage";
+
+/// Why the probe stopped, with unrelated serialization errors left to the writer.
 #[derive(Debug)]
 enum ProbeError {
     NotFinite,
+    SqliteDate,
+    SqliteTiny,
     Other,
 }
 
@@ -53,6 +58,8 @@ impl std::fmt::Display for ProbeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ProbeError::NotFinite => f.write_str("Inf and NaN cannot be JSON encoded"),
+            ProbeError::SqliteDate => f.write_str(SQLITE_DATE_GAP),
+            ProbeError::SqliteTiny => f.write_str(SQLITE_TINY_GAP),
             ProbeError::Other => f.write_str("the value can't be serialized"),
         }
     }
@@ -61,8 +68,12 @@ impl std::fmt::Display for ProbeError {
 impl std::error::Error for ProbeError {}
 
 impl serde::ser::Error for ProbeError {
-    fn custom<T: std::fmt::Display>(_msg: T) -> Self {
-        ProbeError::Other
+    fn custom<T: std::fmt::Display>(msg: T) -> Self {
+        match msg.to_string().as_str() {
+            SQLITE_DATE_GAP => ProbeError::SqliteDate,
+            SQLITE_TINY_GAP => ProbeError::SqliteTiny,
+            _ => ProbeError::Other,
+        }
     }
 }
 

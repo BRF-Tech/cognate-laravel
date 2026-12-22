@@ -469,18 +469,6 @@ pub async fn forward_to_php(
     }
 }
 
-/// Registers [`forward_to_php`] for each prefix: the prefix itself and every path below it (`/`
-/// forwards every path the app has no route for; a prefix ending in `$`, such as `/$`, only its
-/// exact path). Register them outside the `web` group.
-///
-/// ```no_run
-/// use cognate::BridgeConfig;
-///
-/// let app = laravel::Application::configure().with_routing(|routing, config| {
-///     let prefixes = config.section::<BridgeConfig>().forward.clone();
-///     routing.routes(move |route| cognate::forward_routes(route, &prefixes));
-/// });
-/// ```
 /// A forwarded prefix Livewire computes from the app key: its endpoints live under
 /// `/livewire-` and the first 8 hex digits of `sha256(APP_KEY . 'livewire-endpoint')`
 /// (Livewire's `EndpointResolver::prefix()`), so `route:list` shows the prefix of whatever key the
@@ -518,16 +506,82 @@ pub fn forward_prefix(prefix: &str) -> String {
     }
 }
 
+// A regular catch-all route would compete with the app's own root and
+// wildcard routes. It would also take wrong-method requests before the
+// router can answer 405 or OPTIONS. Keep this in the fallback table instead.
+//
+// Laravel Rust registers a fallback for GET and HEAD only. Its router
+// returns a mutable route for both registrations. Build the seven-method
+// route in an empty group with the same prefix, domain and middleware,
+// then put it in the fallback slot. The temporary router is never mounted.
+#[cfg(feature = "laravel")]
+fn forward_fallback(route: &mut laravel::routing::Router) {
+    let mut scoped = laravel::routing::Router::default();
+    route.group(|group| scoped = std::mem::take(group));
+    std::mem::swap(
+        route.fallback(forward_to_php),
+        scoped.any("{fallback}", forward_to_php),
+    );
+}
+
+/// Register the PHP prefixes for an application using the default `/api` prefix.
+/// See [`forward_routes_with_api_prefix`] for registration order and exact paths.
 #[cfg(feature = "laravel")]
 pub fn forward_routes(route: &mut laravel::routing::Router, prefixes: &[String]) {
+    forward_routes_with_api_prefix(route, prefixes, "/api");
+}
+
+/// Register [`forward_to_php`] outside the web and API middleware groups. Pass
+/// the same prefix as `routing.api_prefix`. Register the entire list in one
+/// `routing.routes` call **before** the application's own route files. The
+/// framework installs its API fallback first. A later application fallback
+/// for the same prefix replaces the bridge's fallback.
+///
+/// The root prefix `/` covers every unmatched path, including the API root.
+/// It makes other prefixes redundant. Native routes still own their paths,
+/// including responses for an unsupported method. Without `/`, each prefix
+/// covers itself and its descendants. A trailing `$` selects the exact path
+/// alone, so `/$` selects the home page.
+///
+/// ```no_run
+/// use cognate::forward::forward_routes_with_api_prefix;
+///
+/// let _app = laravel::Application::configure().with_routing(|routing, _| {
+///     let prefixes = vec!["/".to_owned()];
+///     routing.api_prefix("/v2");
+///     routing.routes(move |route| forward_routes_with_api_prefix(route, &prefixes, "/v2"));
+///     routing.api(|route| {
+///         route.get("/version", || async { "v2" });
+///     });
+/// });
+/// ```
+#[cfg(feature = "laravel")]
+pub fn forward_routes_with_api_prefix(
+    route: &mut laravel::routing::Router,
+    prefixes: &[String],
+    api_prefix: &str,
+) {
+    if prefixes.iter().any(|prefix| prefix == "/") {
+        forward_fallback(route);
+        if !api_prefix.trim_matches('/').is_empty() {
+            route.prefix(api_prefix).group(forward_fallback);
+        }
+        return;
+    }
+
+    // An exact prefix and a subtree may share their first route.
+    let mut registered = std::collections::BTreeSet::new();
+    let mut add = |path: &str| {
+        if registered.insert(path.to_owned()) {
+            route.any(path, forward_to_php);
+        }
+    };
     for prefix in prefixes {
         if let Some(exact) = prefix.strip_suffix('$') {
-            route.any(exact, forward_to_php);
-        } else if prefix == "/" {
-            route.fallback(forward_to_php);
+            add(exact);
         } else {
-            route.any(prefix, forward_to_php);
-            route.any(&format!("{prefix}/{{*path}}"), forward_to_php);
+            add(prefix);
+            add(&format!("{prefix}/{{*path}}"));
         }
     }
 }

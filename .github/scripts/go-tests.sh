@@ -12,6 +12,7 @@ required=(
   app/php:TestNativeCSRFInputPrecedence
   app/php:TestNativeCSRFPrecognition
   app/php:TestParserLimitsSurviveRendering
+  app/php:TestSQLiteTinyIntReads
 )
 packages=(app/php)
 if [[ -d services || -d phprt ]]; then packages+=(app/phprt); fi
@@ -27,6 +28,7 @@ case "$name" in
       apptests:TestOnlyPHPDecidesWhichDisksHaveRoutes
       apptests:TestNativeCSRFWithEncryptedCookies
       apptests:TestValuesOnSQLite
+      apptests:TestDefaultConnectionSticky
       apptests:TestValuesInAndNotInAListAnswerAsPHP
       apptests:TestABodyThatStallsIsWaitedFor
     )

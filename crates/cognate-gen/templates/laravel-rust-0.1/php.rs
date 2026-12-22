@@ -38,18 +38,17 @@ pub fn not_translated(message: impl Into<String>) -> laravel::Error {
     )
 }
 
-/// PostgreSQL NUMERIC special values reach PHP as text. Only these three
-/// SQLx column decode failures refer to them. All other errors pass through.
+/// PostgreSQL NUMERIC special values reach PHP as text. Match only the driver's
+/// column decode errors. The PostgreSQL decoder reports both infinities alike.
 pub(crate) fn numeric_decode(error: &laravel::Error) -> Option<laravel::Error> {
-    use laravel::db::sqlx::Error::ColumnDecode;
+    use laravel::db::DatabaseError;
 
-    let ColumnDecode { source, .. } = error.downcast_ref::<laravel::db::sqlx::Error>()? else {
+    let DatabaseError::ColumnDecode { source, .. } = error.downcast_ref::<DatabaseError>()? else {
         return None;
     };
     match source.to_string().as_str() {
-        "BigDecimal does not support NaN values"
-        | "invalid value for PgNumericSign: 0xD000"
-        | "invalid value for PgNumericSign: 0xF000" => {
+        "PostgreSQL numeric NaN is not supported"
+        | "PostgreSQL numeric infinity is not supported" => {
             Some(not_translated("PHP reads numeric NaN/Infinity as text"))
         }
         _ => None,
@@ -1112,7 +1111,7 @@ pub fn time_changed_opt_in(
 /// text's day, the `Date` the generated model writes; another driver would keep text that
 /// differs, so the write answers 501 there instead of diverging. So does text in another form
 /// than [`date_from_text`] reads.
-pub fn date_cast_from_text(v: String) -> laravel::Result<laravel::time::civil::Date> {
+pub fn date_cast_from_text(v: String) -> laravel::Result<DateColumn> {
     let driver = laravel::db::default_connection()?.driver();
     if !matches!(driver, laravel::db::Driver::Postgres) {
         return Err(not_translated(
@@ -1129,10 +1128,12 @@ pub fn date_cast_from_text(v: String) -> laravel::Result<laravel::time::civil::D
         return Err(not_translated(OTHER_DATE_TEXT));
     };
     // PHP rolls an overflowing day into the next month: not translated (as `date_from_text`).
-    laravel::time::civil::Date::new(y, mo, d).map_err(|_| not_translated(OTHER_DATE_TEXT))
+    laravel::time::civil::Date::new(y, mo, d)
+        .map(Into::into)
+        .map_err(|_| not_translated(OTHER_DATE_TEXT))
 }
 
-pub fn opt_date_cast_from_text(v: Option<String>) -> laravel::Result<Option<laravel::time::civil::Date>> {
+pub fn opt_date_cast_from_text(v: Option<String>) -> laravel::Result<Option<DateColumn>> {
     v.map(date_cast_from_text).transpose()
 }
 
@@ -1485,10 +1486,25 @@ pub async fn json_request<F: std::future::Future>(future: F) -> laravel::Result<
         .await
 }
 
+/// Inspect model casts before serde_json::json! can unwrap a serialization error.
+fn checked_finite<T: ?Sized + serde::Serialize>(value: &T) -> laravel::Result<bool> {
+    match value.serialize(FiniteProbe) {
+        Err(ProbeError::SqliteDate) => Err(not_translated(SQLITE_DATE_GAP)),
+        Err(ProbeError::SqliteTiny) => Err(not_translated(SQLITE_TINY_GAP)),
+        // A later field may have unsupported storage. Never hand a value that
+        // fails serialization to json!, even after marking a non-finite float.
+        Err(ProbeError::NotFinite) if serde_json::to_value(value).is_err() => {
+            Err(not_translated(FLOAT_JSON_GAP))
+        }
+        Err(ProbeError::NotFinite) => Ok(false),
+        _ => Ok(true),
+    }
+}
+
 /// Inspect a leaf before building a JSON value. Keep the original type and ownership.
 /// Commands, jobs and spawned tasks without an HTTP scope must stop at the conversion.
 pub fn json_leaf<T: serde::Serialize>(value: T) -> laravel::Result<T> {
-    if !json_is_finite(&value) {
+    if !checked_finite(&value)? {
         JSON_GAP
             .try_with(|gap| gap.set(true))
             .map_err(|_| not_translated(FLOAT_JSON_GAP))?;
@@ -1502,7 +1518,7 @@ pub const FLOAT_VIEW_GAP: &str = "a view renders NAN/INF: PHP prints NAN/INF, an
 
 pub fn view_float<T: serde::Serialize>(value: T) -> laravel::Result<T> {
     check_json_gap()?;
-    if !json_is_finite(&value) {
+    if !checked_finite(&value)? {
         return Err(not_translated(FLOAT_VIEW_GAP));
     }
     Ok(value)
@@ -2479,21 +2495,20 @@ mod tests {
     #[test]
     fn only_postgres_numeric_special_values_stop_a_column_decode() {
         use crate::errors::guard_tests::assert_guard;
-        use laravel::db::sqlx;
+        use laravel::db::DatabaseError;
 
         let decode = |message: &str| {
             laravel::Error::new(
                 500,
-                sqlx::Error::ColumnDecode {
+                DatabaseError::ColumnDecode {
                     index: "amount".into(),
-                    source: message.to_owned().into(),
+                    source: laravel::Error::msg(message).into(),
                 },
             )
         };
         for message in [
-            "BigDecimal does not support NaN values",
-            "invalid value for PgNumericSign: 0xD000",
-            "invalid value for PgNumericSign: 0xF000",
+            "PostgreSQL numeric NaN is not supported",
+            "PostgreSQL numeric infinity is not supported",
         ] {
             let error = decode(message);
             let guard = numeric_decode(&error).unwrap();
@@ -2507,9 +2522,15 @@ mod tests {
             let app = Exception::http(500, error.to_string());
             assert!(numeric_decode(&app).is_none());
             assert!(numeric_decode(&laravel::Error::msg(message)).is_none());
+            let protocol = laravel::Error::new(500, DatabaseError::Protocol(message.into()));
+            assert!(numeric_decode(&protocol).is_none());
             assert!(numeric_decode(&decode(&format!("{message} (other cause)"))).is_none());
         }
-        for message in ["invalid value for PgNumericSign: 0xB000", "mismatched types"] {
+        for message in [
+            "invalid PostgreSQL numeric sign",
+            "unexpected null; try decoding as an `Option`",
+            "mismatched types",
+        ] {
             assert!(numeric_decode(&decode(message)).is_none());
         }
     }

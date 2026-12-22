@@ -83,6 +83,27 @@ pub fn policy_names(ir: &App) -> Vec<String> {
         .collect()
 }
 
+/// Only the generated query validator calls the form request's own authorization
+/// hook. Keep checking the rest of the function and every other authorize call.
+fn request_guard(path: &str, text: &str) -> Option<usize> {
+    if path != "src/http/php_input.rs" {
+        return None;
+    }
+    let mut body = text
+        .lines()
+        .enumerate()
+        .skip_while(|(_, line)| *line != "pub async fn validate<T>(")
+        .take_while(|(_, line)| *line != "}");
+    body.find(|(_, line)| {
+        line.trim()
+            == "T: serde::de::DeserializeOwned + laravel::validation::ValidatesRequest + Send,"
+    })?;
+    let (at, _) = body.find(|(_, line)| line.trim() == "if !T::authorize(request).await? {")?;
+    let (_, refusal) = body.next()?;
+    (refusal.trim() == r#"return Err(laravel::abort_with(403, "This action is unauthorized."));"#)
+        .then_some(at)
+}
+
 /// The generated code: outside the policies' own files, no line that isn't a comment names a
 /// policy class or calls a gate or an ability (`->can()`, `authorize()`, `Gate::`), in either
 /// target's spelling.
@@ -113,6 +134,7 @@ pub fn check_code(app: &str, files: &BTreeMap<String, String>, names: &[String])
         if !code || path.contains("policies/") {
             continue;
         }
+        let guard = request_guard(path, text);
         for (i, line) in text.lines().enumerate() {
             let t = line.trim_start();
             if t.starts_with("//") {
@@ -135,7 +157,8 @@ pub fn check_code(app: &str, files: &BTreeMap<String, String>, names: &[String])
                 t.match_indices(a).any(|(at, _)| {
                     let before = t[..at].trim_end();
                     let ident = t[..at].chars().next_back();
-                    !before.ends_with("fn")
+                    Some(i) != guard
+                        && !before.ends_with("fn")
                         && !before.ends_with(')')
                         && !ident.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
                 })
@@ -153,4 +176,36 @@ pub fn check_code(app: &str, files: &BTreeMap<String, String>, names: &[String])
         }
     }
     bad
+}
+
+#[test]
+fn only_the_generated_form_request_guard_is_exempt() {
+    let path = "src/http/php_input.rs";
+    let input = r#"pub async fn validate<T>(
+    request: &mut Request,
+) -> laravel::Result<T>
+where
+    T: serde::de::DeserializeOwned + laravel::validation::ValidatesRequest + Send,
+{
+    if !T::authorize(request).await? {
+        return Err(laravel::abort_with(403, "This action is unauthorized."));
+    }
+}"#;
+    let count = |path: &str, code: &str| {
+        let files = BTreeMap::from([(path.to_owned(), code.to_owned())]);
+        check_code("probe", &files, &[]).len()
+    };
+    assert_eq!(count(path, input), 0);
+    assert_eq!(count("src/http/handlers/x.rs", input), 1);
+    assert_eq!(count(path, &input.replace("ValidatesRequest", "Policy")), 1);
+    assert_eq!(count(path, &input.replace("403", "200")), 1);
+    for call in [
+        "Gate::authorize(request)",
+        "request.authorize(user, ability)",
+        "authorize(request, ability)",
+        "T::authorize(request).await?",
+    ] {
+        let code = input.replace("\n}", &format!("\n    {call};\n}}"));
+        assert_eq!(count(path, &code), 1, "{call}");
+    }
 }

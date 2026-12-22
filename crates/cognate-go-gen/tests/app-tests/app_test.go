@@ -47,6 +47,42 @@ func routesAppWith(t *testing.T, configure func(*laravel.Options)) *laravel.App 
 	return app
 }
 
+func TestDefaultConnectionSticky(t *testing.T) {
+	for _, tc := range []struct {
+		name, hosts, sticky string
+		want                config.Sticky
+	}{
+		{"single", "", "", config.StickyAfterWrites},
+		{"split", "reader", "", config.NeverSticky},
+		{"split on", "reader", "true", config.StickyAfterWrites},
+		{"split off", "reader", "false", config.NeverSticky},
+		{"split blank", "reader", "  ", config.NeverSticky},
+		{"split invalid", "reader", "invalid", config.StickyAfterWrites},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			vars := map[string]string{"DB_READ_HOSTS": tc.hosts}
+			if tc.sticky != "" {
+				vars["DB_STICKY"] = tc.sticky
+			}
+			env := config.NewEnv(vars)
+			cfg := config.FromEnv(env)
+			cfg.Database.Connections = map[string]config.Connection{
+				"other": {ReadHosts: []string{"other-reader"}, Sticky: config.StickyAfterWrites},
+			}
+			bootstrap.Options().Configure(cfg, env)
+			if (env.Err() != nil) != (tc.sticky == "invalid") {
+				t.Fatalf("unexpected configuration error: %v", env.Err())
+			}
+			if cfg.Database.Sticky != tc.want {
+				t.Errorf("default sticky = %v, want %v", cfg.Database.Sticky, tc.want)
+			}
+			if other, ok := cfg.Database.Connections["other"]; !ok || other.Sticky != config.StickyAfterWrites {
+				t.Error("named connection changed")
+			}
+		})
+	}
+}
+
 // Exercise the encrypted cookie middleware as well as the native session.
 // A cookie encrypted for the session itself must not serve as a token.
 func TestNativeCSRFWithEncryptedCookies(t *testing.T) {

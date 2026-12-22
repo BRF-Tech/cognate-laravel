@@ -43,6 +43,7 @@ const RESERVED: &[&str] = &[
     "fresh",
     "refresh",
     "load",
+    "load_where",
     "with",
     "replicate",
     "increment",
@@ -642,14 +643,14 @@ struct Pending {
 }
 
 pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
-    analyze_with(facts, schema, driver, |_| None)
+    analyze_with(facts, schema, driver, false, |_| None)
 }
 
 /// Loading a model decodes every selected column, even when the handler only
 /// uses its key. Rust cannot decode a PostgreSQL NUMERIC or a SQLite INTEGER
 /// stored by numeric affinity as f64. Go reads the column through its text.
 pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
-    analyze_with(facts, schema, driver, |p| {
+    analyze_with(facts, schema, driver, driver == Driver::Sqlite, |p| {
         let field = p.model.fields.iter().find(|f| {
             f.ty == FieldType::F64
                 && p.table.columns.iter().any(|c| {
@@ -759,6 +760,7 @@ fn analyze_with(
     facts: &Facts,
     schema: &DbSchema,
     driver: Driver,
+    check_tiny_storage: bool,
     keep: impl Fn(&Pending) -> Option<String>,
 ) -> Output {
     let morph_map = morph_map(facts);
@@ -1106,6 +1108,11 @@ fn analyze_with(
                         .trim(),
                     "real" | "float4"
                 );
+            let sqlite_tiny = check_tiny_storage
+                && column.ty.trim().eq_ignore_ascii_case("tinyint(1)")
+                && key_column.as_deref() != Some(column.name.as_str())
+                && column.name != "id"
+                && matches!(ty, FieldType::I64 | FieldType::Bool);
             p.model.fields.push(ir::Field {
                 column: (name != column.name).then(|| column.name.clone()),
                 ty,
@@ -1118,6 +1125,7 @@ fn analyze_with(
                 uncast_time,
                 version_read,
                 real4,
+                sqlite_tiny,
                 name,
             });
         }
@@ -3271,9 +3279,10 @@ fn pg_type(ty: &str) -> Option<FieldType> {
 fn sqlite_type(ty: &str) -> Option<FieldType> {
     let head = ty.split('(').next().unwrap_or(ty).trim();
     Some(match head {
-        "tinyint" if ty.contains("(1)") => FieldType::Bool,
+        // SQLite stores tinyint(1) as an integer. Only a model cast makes it a boolean.
+        name if name.eq_ignore_ascii_case("tinyint") => FieldType::I64,
         "boolean" | "bool" => FieldType::Bool,
-        "integer" | "int" | "bigint" | "smallint" | "tinyint" | "mediumint" => FieldType::I64,
+        "integer" | "int" | "bigint" | "smallint" | "mediumint" => FieldType::I64,
         "varchar" | "text" | "char" | "clob" | "string" | "nvarchar" | "character varying" => {
             FieldType::Text
         }
@@ -3335,6 +3344,34 @@ mod tests {
             generated: false,
             user_defined,
         }
+    }
+
+    #[test]
+    fn sqlite_tinyint_values_stay_integers_without_a_boolean_cast() {
+        let (_dir, facts) = app(None);
+        let column = column("active", "tinyint(1)", false);
+        for (cast, want) in [
+            (None, FieldType::I64),
+            (Some("integer"), FieldType::I64),
+            (Some("bool"), FieldType::Bool),
+            (Some("boolean"), FieldType::Bool),
+        ] {
+            for confirmed in [false, true] {
+                let (ty, _) = field_type(
+                    Driver::Sqlite,
+                    &column,
+                    cast,
+                    confirmed,
+                    &facts,
+                    &mut BTreeMap::new(),
+                    &mut BTreeSet::new(),
+                )
+                .unwrap();
+                assert_eq!(ty.as_ref(), Some(&want), "{cast:?} confirmed={confirmed}");
+            }
+        }
+        assert_eq!(pg_type("boolean"), Some(FieldType::Bool));
+        assert_eq!(sqlite_type("boolean"), Some(FieldType::Bool));
     }
 
     /// An app with one model on `tides` (its source a plain Eloquent model, the Laravel version

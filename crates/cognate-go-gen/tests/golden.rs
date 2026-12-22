@@ -121,6 +121,44 @@ fn outputs_of(options: &Options, all_gaps: bool) -> BTreeMap<String, String> {
     out
 }
 
+#[test]
+fn sqlite_tinyint_reads_are_runtime_gaps_only_where_used() {
+    let options = options("tx-app");
+    let (facts, mut db) = cognate_gen::load(&options).expect("load");
+    let orders = db.tables.iter_mut().find(|t| t.name == "orders").unwrap();
+    let total = orders
+        .columns
+        .iter_mut()
+        .find(|c| c.name == "total")
+        .unwrap();
+    total.ty = "TINYINT(1)".to_owned();
+    let analysis = cognate_gen::analyze(&options, facts, db).expect("analyze");
+    let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
+    let file = |path: &str| {
+        generated
+            .files
+            .iter()
+            .find(|f| f.path == path)
+            .unwrap()
+            .contents
+            .as_str()
+    };
+    let model = file("models/order.go");
+    assert!(model.contains("cognate:\"sqlite_tiny_int\""));
+    assert!(model.contains("m.CognateTiny_Total.JSON(m.Total)"));
+    assert!(!model.contains("CognateTiny_Revision"));
+    assert!(file("handlers/order_controller.go").contains("order.CognateTiny_Total.Check()"));
+    let route = |name: &str| {
+        let id = format!("route:GET|HEAD api/orders/{name}");
+        let unit = generated.report.units.iter().find(|u| u.id == id).unwrap();
+        serde_json::to_string(unit).unwrap()
+    };
+    let lookup = route("lookup");
+    assert!(lookup.contains("SQLite tinyint(1)"));
+    assert!(lookup.contains("orders.total"));
+    assert!(!route("queue").contains("SQLite tinyint(1)"));
+}
+
 fn read_tree(dir: &Path, base: &Path, out: &mut BTreeMap<String, String>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -1195,6 +1233,149 @@ fn the_go_runtimes_model_not_found_table_is_the_shared_one() {
         rows, shared,
         "copy php/tests/fixtures/model-not-found.json into php_test.go"
     );
+}
+
+#[test]
+fn only_fresh_and_refresh_use_the_writer() {
+    let files = outputs("tx-app");
+    let reload = handler_fn(&files, "OrderController", "reload").unwrap();
+    assert!(files["handlers/order_controller.go"].contains("\"go.laravel.com/db\""));
+    assert!(reload.contains("php.Bind[models.Order](r, "), "{reload}");
+    assert_eq!(reload.matches("db.Writer(r)").count(), 2, "{reload}");
+    assert!(
+        reload.contains("php.Find[models.Order](db.Writer(r), (order).ID)"),
+        "{reload}"
+    );
+    assert!(
+        reload.contains(
+            r#"php.FirstOrFail(db.Writer(r), model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")"#
+        ),
+        "{reload}"
+    );
+    let lookup = handler_fn(&files, "OrderController", "lookup").unwrap();
+    assert!(lookup.contains("php.FirstOrFail(r, "), "{lookup}");
+    assert!(!lookup.contains("db.Writer("), "{lookup}");
+}
+
+#[test]
+fn a_reload_uses_the_transactions_request_and_leaves_the_next_read_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("tx-app");
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/OrderController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "$copy = $order->fresh();\n        $order->refresh();";
+    assert_eq!(source.matches(old).count(), 1);
+    let body = r#"DB::transaction(function () use ($order) {
+            $inside = Order::findOrFail($order->id);
+            $snapshot = $inside->fresh();
+            $inside->refresh();
+        });
+        $copy = Order::query()->where('id', $order->id)->first();"#;
+    std::fs::write(file, source.replace(old, body)).unwrap();
+    opts.app_dir = app;
+    let files = outputs_of(&opts, false);
+    let reload = handler_fn(&files, "OrderController", "reload").unwrap();
+    let (_, callback) = reload
+        .split_once("r := r.WithContext(ctx)")
+        .expect("transaction");
+    let (inside, after) = callback
+        .split_once("}); err != nil {")
+        .expect("transaction end");
+    assert!(
+        inside.contains("php.Find[models.Order](db.Writer(r), "),
+        "{inside}"
+    );
+    assert!(
+        inside.contains("php.FirstOrFail(db.Writer(r), "),
+        "{inside}"
+    );
+    assert!(inside.contains("inside.PHPLoadedRelations()"), "{inside}");
+    assert!(inside.contains("php.Load(r, "), "{inside}");
+    assert!(!inside.contains("php.Load(db.Writer("), "{inside}");
+    assert!(after.contains("php.First(r, "), "{after}");
+    assert!(!after.contains("db.Writer("), "{after}");
+}
+
+#[test]
+fn refresh_reloads_only_the_relations_marked_on_the_old_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("tx-app");
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/OrderController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = r#"$copy = $order->fresh();
+        $order->refresh();
+
+        return response()->json(['status' => $order->status, 'copy' => $copy]);"#;
+    assert_eq!(source.matches(old).count(), 1);
+    let body = r#"$loaded = $order->load('invoices');
+        $loaded->refresh();
+
+        return response()->json(['model' => $loaded]);"#;
+    std::fs::write(file, source.replace(old, body)).unwrap();
+    opts.app_dir = app;
+    let files = outputs_of(&opts, false);
+    let order = &files["models/order.go"];
+    // The name list survives a nil relation or an empty collection. Nested
+    // loads record only their first step on the root model.
+    assert!(order.contains("func (m *Order) PHPLoadedRelations() []string"));
+    assert!(order.contains("return slices.Clone(m.cognate_goLoaded)"));
+
+    let reload = handler_fn(&files, "OrderController", "reload").unwrap();
+    assert_eq!(reload.matches("db.Writer(r)").count(), 1, "{reload}");
+    let (prefix, tail) = reload
+        .split_once(", err := php.FirstOrFail(db.Writer(r), ")
+        .expect("reload the parent from the writer");
+    assert!(prefix.contains(r#"php.Load(r, order, "invoices")"#));
+    let row = prefix.lines().last().unwrap().trim();
+    let (checked, rest) = tail
+        .split_once(" := loaded.PHPLoadedRelations(); ")
+        .expect("remember the old model's relations");
+    assert!(checked.contains("return web.Fail(err)"), "{reload}");
+    let names = checked.split_whitespace().last().unwrap();
+    let call = format!("php.Load(r, {row}, {names}...)");
+    assert!(rest.starts_with(&format!("len({names}) != 0 {{")));
+    let (_, loaded) = rest.split_once(call.as_str()).expect("use the new row");
+    assert!(loaded.contains(&format!("loaded = {row}\n")), "{reload}");
+    assert_eq!(reload.matches("php.Load(").count(), 2, "{reload}");
+}
+
+#[test]
+fn loaded_relation_getter_avoids_column_and_relation_names() {
+    let opts = options("tx-app");
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let mut analysis = cognate_gen::analyze(&opts, facts, db).unwrap();
+    let order = analysis
+        .app
+        .models
+        .iter_mut()
+        .find(|m| m.name == "Order")
+        .unwrap();
+    let mut column = order
+        .fields
+        .iter()
+        .find(|f| f.name == "total")
+        .unwrap()
+        .clone();
+    column.name = "p_h_p_loaded_relations".to_owned();
+    order.fields.push(column);
+    let mut relation = order.relations[0].clone();
+    relation.field = "p_h_p_loaded_relations2".to_owned();
+    relation.php_name = relation.field.clone();
+    order.relations.push(relation);
+
+    let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
+    let files: BTreeMap<_, _> = generated
+        .files
+        .into_iter()
+        .map(|f| (f.path, f.contents))
+        .collect();
+    assert!(files["models/order.go"].contains("func (m *Order) PHPLoadedRelations3() []string"));
+    let reload = handler_fn(&files, "OrderController", "reload").unwrap();
+    assert!(reload.contains("order.PHPLoadedRelations3()"));
 }
 
 /// firstOrFail()/findOrFail() behind a null guard (tx-app's OrderController@parent): where no row

@@ -155,6 +155,36 @@ mod tests {
         }
     }
 
+    #[test]
+    fn query_input_survives_a_body_without_an_object() {
+        run(async {
+            let uri = "/x?name=first&name=%20last%20&filter%5Bkey%5D=a%2Bb";
+            for (method, kind, raw) in [
+                ("GET", None, ""),
+                ("POST", Some("text/plain"), "name=body"),
+                ("POST", Some("application/json"), ""),
+                ("POST", Some("application/json"), "[]"),
+                ("POST", Some("application/json"), "null"),
+            ] {
+                let mut req = request(method, uri, kind, raw.as_bytes());
+                arm(&mut req);
+                req.transform_input(|values| {
+                    if let Some(Value::String(name)) = values.get_mut("name") {
+                        *name = format!("{}!", name.trim());
+                    }
+                });
+                for _ in 0..2 {
+                    let input = input_tree(&mut req).await.unwrap();
+                    assert_eq!(input.get("name").and_then(Value::as_str), Some("last!"), "{method} {kind:?}");
+                    assert_eq!(input["filter"]["key"], "a+b");
+                    assert_eq!(run_query(&req).name.as_deref(), Some("last!"));
+                    assert_eq!(req.uri().to_string(), uri);
+                    assert_eq!(req.content().unwrap().as_ref(), raw.as_bytes());
+                }
+            }
+        });
+    }
+
     /// A transform a later middleware adds (as `TrimStrings` does) sees the merged input.
     #[test]
     fn a_later_transform_applies_to_the_merged_input() {
@@ -236,6 +266,34 @@ mod tests {
             arm(&mut request);
             check_json(request).await
         })
+    }
+
+    /// Only the server's typed body timeout is a 408. An ordinary I/O
+    /// error stays a 400 even if its message or error kind suggests a timeout.
+    #[test]
+    fn a_broken_body_stream_stays_a_bad_request() {
+        use http_body_util::{BodyExt, Limited};
+        use laravel::axum::body::Body;
+        use std::io::{Error, ErrorKind};
+
+        run(async {
+            for kind in [ErrorKind::UnexpectedEof, ErrorKind::TimedOut] {
+                // Fail the first frame with a plain I/O error.
+                let stream = Limited::new(Body::from("x"), 0)
+                    .map_err(move |_| Error::new(kind, "the request body stopped arriving"));
+                let mut http = request("POST", "/x", Some("application/json"), b"").into_http();
+                *http.body_mut() = Body::new(stream);
+                let error = check_json(Request::from_http(http)).await.err().expect("400");
+                assert_eq!(error.status().as_u16(), 400, "{kind:?}");
+            }
+        });
+    }
+
+    #[test]
+    fn json_value_strings_must_decode() {
+        let error = checked("application/json", br#"{"name":"\ud800"}"#).err().expect("501");
+        crate::errors::guard_tests::assert_guard("a lone surrogate", &error);
+        checked("application/json", br#"{"name":"\ud83d\ude00"}"#).unwrap();
     }
 
     /// The final rows: `[]`, `null`, an empty body exact; an invalid body and one of whitespace
@@ -343,6 +401,190 @@ mod tests {
                 crate::errors::guard_tests::assert_guard("a PUT without a Content-Type", &error);
             }
         });
+    }
+
+    // PHP counterparts: an authorized request validates name as required|string|in:A,B,
+    // or display-name as nullable|string. Return only the submitted value.
+    #[laravel::input]
+    struct RequiredName {
+        #[validate(required, one_of(["A", "B"]))]
+        name: String,
+    }
+
+    #[laravel::input]
+    struct OptionalName {
+        #[serde(rename = "display-name")]
+        display_name: Option<String>,
+    }
+
+    #[derive(Clone)]
+    struct AuthorizationProbe {
+        calls: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        rule_calls: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        uri: String,
+        method: Method,
+    }
+
+    fn permitted(request: &Request) -> bool {
+        let probe = request.extension::<AuthorizationProbe>().expect("original request");
+        assert_eq!(request.uri().to_string(), probe.uri);
+        assert_eq!(request.method(), &probe.method);
+        probe.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        request.header("x-allowed") == Some("yes")
+    }
+
+    impl laravel::validation::ValidatesRequest for RequiredName {
+        async fn authorize(request: &Request) -> laravel::Result<bool> {
+            Ok(permitted(request))
+        }
+
+        async fn rules(
+            &self,
+            request: &Request,
+            rules: laravel::validation::Rules,
+        ) -> laravel::Result<laravel::validation::Rules> {
+            let probe = request.extension::<AuthorizationProbe>().expect("original request");
+            assert_eq!(request.uri().to_string(), probe.uri);
+            assert_eq!(request.method(), &probe.method);
+            assert_eq!(request.header("x-allowed"), Some("yes"));
+            probe.rule_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if request.header("x-reject") == Some("rules") {
+                return Err(laravel::abort_with(403, "Rejected by rule selection."));
+            }
+            Ok(rules)
+        }
+    }
+
+    impl laravel::validation::ValidatesRequest for OptionalName {
+        async fn authorize(request: &Request) -> laravel::Result<bool> {
+            Ok(permitted(request))
+        }
+    }
+
+    async fn validate_name(mut request: Request) -> laravel::Result<Response> {
+        let probe = AuthorizationProbe {
+            calls: Default::default(),
+            rule_calls: Default::default(),
+            uri: request.uri().to_string(),
+            method: request.method().clone(),
+        };
+        request.extensions_mut().insert(probe.clone());
+        let result = if request.path() == "/optional" {
+            validate::<OptionalName>(&mut request, false, &["display-name"], true)
+                .await
+                .map(|v| v.display_name.unwrap_or_default())
+        } else {
+            let query_text = request.path() != "/unsupported";
+            validate::<RequiredName>(&mut request, false, &["name"], query_text).await.map(|v| v.name)
+        };
+        assert_eq!(probe.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        let checks = probe.rule_calls.load(std::sync::atomic::Ordering::SeqCst);
+        if request.path() == "/check" && result.is_ok() {
+            assert_eq!(checks, 1);
+        }
+        if request.header("x-allowed") != Some("yes") {
+            assert_eq!(checks, 0);
+        }
+        if let Err(error) = &result
+            && error.status().as_u16() == 501
+        {
+            crate::errors::guard_tests::assert_guard("a missing query field in validation", error);
+        }
+        Ok(Response::new(result?))
+    }
+
+    fn validation_app() -> laravel::Application {
+        laravel::Application::configure()
+            .with_middleware(|middleware, _| {
+                middleware.prepend(merge_input);
+            })
+            .with_routing(|routing, _| {
+                routing.routes(|route| {
+                    route.get("/check", validate_name);
+                    route.post("/check", validate_name);
+                    route.get("/unsupported", validate_name);
+                    route.get("/optional", validate_name);
+                });
+            })
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_envs([("SESSION_DRIVER", "memory"), ("CACHE_STORE", "memory"), ("QUEUE_CONNECTION", "sync")])
+            .create()
+    }
+
+    #[laravel::test(app = validation_app)]
+    async fn query_validation_propagates_rule_selection_errors(app: laravel::Application) {
+        use laravel::testing::MakesHttpRequests;
+
+        let response = app.request(Method::GET, "/check?name=A")
+            .header("accept", "application/json")
+            .header("x-allowed", "yes")
+            .header("x-reject", "rules")
+            .body("")
+            .await;
+        response.assert_status(403);
+    }
+
+    #[laravel::test(app = validation_app)]
+    async fn validation_reads_query_without_a_body_object(app: laravel::Application) {
+        use laravel::testing::MakesHttpRequests;
+
+        let mut observed = Vec::new();
+        let json = Some("application/json");
+        for (method, path, kind, body) in [
+            (Method::GET, "/check?name=A", None, ""),
+            (Method::POST, "/check?name=A", Some("text/plain"), "name=B"),
+            (Method::POST, "/check?name=A", json, ""),
+            (Method::POST, "/check?name=A", json, "[]"),
+            (Method::POST, "/check?name=A", json, "null"),
+            (Method::POST, "/check?name=A", json, r#"["B"]"#),
+            (Method::POST, "/check?name=A", json, r#""B""#),
+            (Method::GET, "/optional?display-name=A", None, ""),
+        ] {
+            let mut request = app.request(method, path).header("accept", "application/json").header("x-allowed", "yes");
+            if let Some(kind) = kind {
+                request = request.header("content-type", kind);
+            }
+            let response = request.body(body).await;
+            let status = response.status().as_u16();
+            let text = if status == 200 { response.text() } else { String::new() };
+            observed.push((status, text));
+        }
+        assert_eq!(observed, vec![(200, "A".to_owned()); 8]);
+    }
+
+    #[laravel::test(app = validation_app)]
+    async fn validation_keeps_body_priority_and_authorization(app: laravel::Application) {
+        use laravel::testing::MakesHttpRequests;
+
+        let json = Some("application/json");
+        let form = Some("application/x-www-form-urlencoded");
+        for (method, path, kind, body, allowed, status, value) in [
+            (Method::POST, "/check?name=A", json, "{}", "yes", 200_u16, "A"),
+            (Method::POST, "/check?name=A", json, r#"{"name":"B"}"#, "yes", 200, "B"),
+            (Method::POST, "/check?name=A", json, r#"{"name":null}"#, "yes", 422, ""),
+            (Method::POST, "/check?name=A", form, "name=B", "yes", 200, "B"),
+            (Method::POST, "/check?name=A", form, "other=B", "yes", 200, "A"),
+            (Method::GET, "/check", None, "", "yes", 422, ""),
+            (Method::GET, "/check?name=C", None, "", "yes", 422, ""),
+            (Method::GET, "/unsupported?name=A", None, "", "yes", 501, ""),
+            (Method::GET, "/unsupported?name=A", None, "", "no", 403, ""),
+            (Method::GET, "/check?other=C", None, "", "yes", 422, ""),
+            (Method::GET, "/optional?other=C", None, "", "yes", 200, ""),
+            (Method::GET, "/check?name=A", None, "", "no", 403, ""),
+            (Method::GET, "/optional?display-name=A", None, "", "no", 403, ""),
+            (Method::POST, "/check?name=A", Some("text/plain"), "name=B", "no", 403, ""),
+            (Method::POST, "/check?name=A", json, r#"{"name":"B"}"#, "no", 403, ""),
+        ] {
+            let mut request = app.request(method, path).header("accept", "application/json").header("x-allowed", allowed);
+            if let Some(kind) = kind {
+                request = request.header("content-type", kind);
+            }
+            let response = request.body(body).await;
+            response.assert_status(status);
+            if status == 200 {
+                assert_eq!(response.text(), value, "{path} {kind:?}");
+            }
+        }
     }
 
     /// laravel-rust runs a middleware's future on any thread: every future here is `Send`.

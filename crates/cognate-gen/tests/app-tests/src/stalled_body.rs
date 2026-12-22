@@ -1,67 +1,88 @@
-//! A request body that stops half-way and goes on later: the app waits for the rest and answers as
-//! it does when the body comes whole. laravel-rust 0.1.5 has no limit on the wait; 0.4 has one
-//! (`SERVER_BODY_TIMEOUT`, 60 seconds, a 408), which the test sets below its pause, so that the new
-//! answer shows here. PHP has no part in it: the web server in front holds the request until the body
-//! is whole.
+//! A partial request sent to the generated app's HTTP server. Only a response
+//! from the server while the body is still incomplete can establish a 408.
 
-use std::time::Duration;
+use std::net::SocketAddr;
+use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
+use tokio::time::timeout;
 
-const PAUSE: Duration = Duration::from_secs(3);
+async fn connect(address: SocketAddr) -> TcpStream {
+    for _ in 0..100 {
+        match TcpStream::connect(address).await {
+            Ok(stream) => return stream,
+            Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            Err(e) => panic!("connecting to the app: {e}"),
+        }
+    }
+    panic!("the app did not start");
+}
 
-/// `POST /route-methods/skiffs` (it validates and shows `name`) with the body cut in two and a pause
-/// between: what came back during the pause, and the whole answer.
-async fn post(port: u16, pause: Duration) -> (String, String) {
+/// Withhold the rest of the JSON until `resume`, or indefinitely for the timeout case.
+async fn post(address: SocketAddr, resume: Option<Duration>) -> (Duration, String) {
     let body = r#"{"name":"jib and mainsail"}"#;
     let (first, rest) = body.split_at(9);
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let mut stream = connect(address).await;
     let head = format!(
         "POST /route-methods/skiffs HTTP/1.1\r\nHost: localhost\r\nAccept: application/json\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{first}",
         body.len()
     );
+    let started = Instant::now();
     stream.write_all(head.as_bytes()).await.unwrap();
-    let mut early = vec![0; 4096];
-    let early = match tokio::time::timeout(pause, stream.read(&mut early)).await {
-        Ok(n) => String::from_utf8_lossy(&early[..n.unwrap()]).into_owned(),
-        Err(_) => String::new(),
-    };
-    let mut answer = String::new();
-    if early.is_empty() {
+    let mut first_byte = [0; 1];
+    if let Some(pause) = resume {
+        // An early response, EOF or a socket error all fail this control.
+        assert!(
+            timeout(pause, stream.peek(&mut first_byte)).await.is_err(),
+            "the connection ended or the app replied before the body was complete"
+        );
         stream.write_all(rest.as_bytes()).await.unwrap();
-        stream.read_to_string(&mut answer).await.unwrap();
     }
-    (early, answer)
+    assert_eq!(stream.peek(&mut first_byte).await.unwrap(), 1, "early EOF");
+    let elapsed = started.elapsed();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    (elapsed, answer)
 }
 
-/// The status line and the body: the headers have a date.
-fn parts(answer: &str) -> (&str, &str) {
-    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
-    (head.lines().next().unwrap(), body)
+async fn check(seconds: u64, resume: Option<Duration>) {
+    let address = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let app = crate::routes_app(&[("SERVER_BODY_TIMEOUT", &seconds.to_string())]);
+    let limit = Duration::from_secs(seconds);
+    assert_eq!(*app.config().server.body_timeout, limit);
+    let server = tokio::spawn(async move { app.serve(address).await });
+    let result = timeout(Duration::from_secs(12), post(address, resume)).await;
+    server.abort();
+    assert!(server.await.unwrap_err().is_cancelled());
+
+    let (elapsed, answer) = result.expect("no complete HTTP response within the client budget");
+    let (head, body) = answer.split_once("\r\n\r\n").expect("HTTP headers");
+    let status = head.lines().next().unwrap();
+    if resume.is_some() {
+        assert_eq!(status, "HTTP/1.1 200 OK");
+        assert_eq!(body, "name=jib and mainsail");
+    } else {
+        assert!(
+            elapsed >= limit,
+            "response after {elapsed:?}, limit {limit:?}"
+        );
+        assert_eq!(status, "HTTP/1.1 408 Request Timeout");
+        let json: serde_json::Value = serde_json::from_str(body).expect("JSON timeout response");
+        assert_eq!(json["message"], "The request body took too long to arrive.");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_body_that_stalls_is_waited_for() {
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let app = crate::routes_app(&[("SERVER_BODY_TIMEOUT", "1")]);
-    let server = tokio::spawn(async move { app.serve(("127.0.0.1", port)).await });
-    for _ in 0..100 {
-        if TcpStream::connect(("127.0.0.1", port)).await.is_ok() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-
-    let (early, whole) = post(port, Duration::from_millis(10)).await;
-    assert_eq!(early, "", "an answer before the body was whole");
-    let (early, stalled) = post(port, PAUSE).await;
-    assert_eq!(early, "", "an answer while the body stalled");
-    assert_eq!(parts(&whole), ("HTTP/1.1 200 OK", "name=jib and mainsail"));
-    assert_eq!(parts(&stalled), parts(&whole));
-    server.abort();
+    check(1, Some(Duration::from_millis(10))).await;
+    check(1, None).await;
+    let long = Some(Duration::from_millis(1500));
+    check(3, long).await;
+    check(0, long).await;
 }

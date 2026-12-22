@@ -15,7 +15,7 @@ categories.workspace = true
 base64 = "0.22"
 regex = "1"
 # SQLite snapshots and database dumps. Bundled: no system libsqlite3 needed.
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.37", features = ["backup", "bundled", "serialize"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Line diff of normalized HTML bodies.

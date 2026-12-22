@@ -1,6 +1,5 @@
-//! The session ID a request's cookie names, when no live session has it (never seen, expired, not
-//! an ID at all): which of them the request's session keeps, beside what Laravel PHP does with the
-//! same cookies (`compat/fixtures/php/session-ids.json`, written by the PHP harness).
+//! PHP's recorded cookie behavior and the generated server's session protection.
+//! A stored, unexpired file is the only reason to reuse an incoming session ID.
 
 use std::fs::{self, File};
 use std::path::Path;
@@ -29,26 +28,40 @@ async fn session(app: &Application, set_cookie: &str) -> (String, Value) {
         .await;
     assert_eq!(response.status(), 200);
     let json = response.json();
+    assert!(json["attributes"].is_object());
     (
         json["id"].as_str().unwrap().to_owned(),
         json["attributes"].clone(),
     )
 }
 
-#[tokio::test]
-async fn an_id_no_live_session_has_is_kept_where_php_keeps_it() {
+fn session_cases() -> Vec<Value> {
     let fixture: Value = read_json(&fixtures_dir("php").join("session-ids.json")).unwrap();
     let cases = fixture["cases"].as_array().unwrap();
     let names: Vec<_> = cases.iter().map(|c| c["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["unknown", "expired", "malformed"]);
+    cases.clone()
+}
 
-    for case in cases {
+#[test]
+fn php_keeps_well_formed_ids_even_without_a_live_session() {
+    for case in session_cases() {
+        let name = case["name"].as_str().unwrap();
+        assert_eq!(case["kept"].as_bool(), Some(name != "malformed"), "{name}");
+        assert!(case.get("theme").is_some_and(Value::is_null), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn only_a_live_session_keeps_its_id_and_data() {
+    for case in session_cases() {
         let name = case["name"].as_str().unwrap();
         let id = case["id"].as_str().unwrap();
+        let cookie = case["set_cookie"].as_str().unwrap();
         let directory = tempfile::tempdir().unwrap();
         let app = application(directory.path());
         if name == "expired" {
-            // The app's own session file under that ID, idle for three hours.
+            // First prove that the same cookie opens a live session with its data.
             let written = app.get("/session/write").await.json();
             let file = directory.path().join(id);
             fs::rename(
@@ -56,6 +69,10 @@ async fn an_id_no_live_session_has_is_kept_where_php_keeps_it() {
                 &file,
             )
             .unwrap();
+            let (active, attributes) = session(&app, cookie).await;
+            assert!(active == id, "a live session changed its ID");
+            assert_eq!(attributes["theme"], "dark");
+
             File::options()
                 .write(true)
                 .open(&file)
@@ -64,17 +81,14 @@ async fn an_id_no_live_session_has_is_kept_where_php_keeps_it() {
                 .unwrap();
         }
 
-        let (seen, attributes) = session(&app, case["set_cookie"].as_str().unwrap()).await;
-
-        assert_eq!(
-            seen == id,
-            case["kept"].as_bool().unwrap(),
-            "{name}: {seen}"
-        );
-        assert_eq!(attributes["theme"], case["theme"], "{name}");
+        let (seen, attributes) = session(&app, cookie).await;
+        assert!(seen != id, "{name}: reused an ID without a live session");
         assert!(
             seen.len() == 40 && seen.bytes().all(|b| b.is_ascii_alphanumeric()),
-            "{name}: {seen}"
+            "{name}: invalid replacement ID"
         );
+        for key in ["theme", "cart", "_auth.web"] {
+            assert!(attributes.get(key).is_none(), "{name}: retained {key}");
+        }
     }
 }

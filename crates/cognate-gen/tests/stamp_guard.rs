@@ -1,6 +1,6 @@
 //! A build-level guard of the generated models' stamps, run on its own (`#[ignore]`: it builds a
 //! scratch crate against laravel-rust): `cargo test -p cognate-gen --test stamp_guard -- --ignored`,
-//! with `COGNATE_STAMP_GUARD_LARAVEL_RUST` naming the laravel-rust version (0.1.5 when unset).
+//! `COGNATE_STAMP_GUARD_LARAVEL_RUST` selects a release or `target` (the generator pin by default).
 //!
 //! The generated models declare `created_at` and `updated_at` as raw identifiers
 //! (`pub r#created_at: Option<DbTime>`) of the app's column time (`DbTime`, src/clock.rs).
@@ -13,11 +13,12 @@
 //! `From<Timestamp>`, which the column time doesn't have). If a laravel-rust version recognised the
 //! raw form, the stamp would need `From<Timestamp>` there too and the raw build would fail.
 
+use cognate_gen::target::{Target, default_target};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The lines around the column time's code in the template's src/clock.rs. The code between them
-/// is compiled unchanged. Only the surrounding clock and error helpers are supplied here.
+/// is compiled unchanged for the generated target. Older releases use a different row type.
 const BEGIN: &str = "// --- The column time (`DbTime`): begin.\n";
 const END: &str = "// --- The column time (`DbTime`): end.\n";
 
@@ -87,12 +88,18 @@ fn cargo_check(dir: &Path, name: &str) -> (bool, String) {
 #[test]
 #[ignore = "builds a scratch crate against laravel-rust; run with --ignored"]
 fn a_stamp_builds_only_as_a_raw_identifier() {
-    let version =
-        std::env::var("COGNATE_STAMP_GUARD_LARAVEL_RUST").unwrap_or_else(|_| "0.1.5".to_owned());
+    let active = default_target().laravel_rust();
+    let requested = std::env::var("COGNATE_STAMP_GUARD_LARAVEL_RUST");
+    let version = match requested.as_deref() {
+        Ok("target") | Err(std::env::VarError::NotPresent) => active,
+        Ok(version) => version,
+        Err(error) => panic!("invalid stamp guard version: {error}"),
+    };
     assert!(
-        version.chars().all(|c| c.is_ascii_digit() || c == '.'),
+        !version.is_empty() && version.chars().all(|c| c.is_ascii_digit() || c == '.'),
         "{version}"
     );
+    println!("Checking model stamps against laravel-rust {version}");
     let template = include_str!("../templates/laravel-rust-0.1/clock.rs");
     let start = template.find(BEGIN).expect("the column time's begin line") + BEGIN.len();
     let len = template[start..]
@@ -107,7 +114,16 @@ fn a_stamp_builds_only_as_a_raw_identifier() {
             "[package]\nname = \"stamp-guard\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n[workspace]\n\n[[bin]]\nname = \"raw\"\npath = \"src/bin/raw.rs\"\n\n[[bin]]\nname = \"plain\"\npath = \"src/bin/plain.rs\"\n\n[dependencies]\nlaravel-rust = {{ version = \"={version}\", default-features = false, features = [\"database-sqlite\"] }}\nserde = {{ version = \"1\", features = [\"derive\"] }}\nserde_json = \"1\"\ntokio = {{ version = \"1\", default-features = false, features = [\"rt\"] }}\n"
         ),
     );
-    write(&dir, "db_time.rs", section);
+    if matches!(version, "0.1.5" | "0.2.0") {
+        // Keep the historical derives under test. Adapt only Decode's row parameter.
+        assert_ne!(version, active, "must check the exact target template");
+        const ROW: &str = "fn decode(row: &laravel::db::Row,";
+        const ANY_ROW: &str = "fn decode(row: &laravel::db::AnyRow,";
+        assert_eq!(section.matches(ROW).count(), 1);
+        write(&dir, "db_time.rs", &section.replace(ROW, ANY_ROW));
+    } else {
+        write(&dir, "db_time.rs", section);
+    }
     write(&dir, "src/bin/raw.rs", &bin("r#created_at"));
     write(&dir, "src/bin/plain.rs", &bin("created_at"));
 
@@ -122,7 +138,10 @@ fn a_stamp_builds_only_as_a_raw_identifier() {
         "the plain form built on laravel-rust {version}: the derive no longer needs From<Timestamp> for a stamp; check that it doesn't stamp `r#created_at` either"
     );
     assert!(
-        stderr.contains("E0277") && stderr.contains("From<"),
+        stderr.contains("E0277")
+            && stderr.contains("From<")
+            && stderr.contains("Timestamp")
+            && stderr.contains("DbTime"),
         "the plain form failed for another reason on laravel-rust {version}:\n{stderr}"
     );
 }

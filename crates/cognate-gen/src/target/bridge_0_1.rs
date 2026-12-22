@@ -27,6 +27,9 @@ pub fn php_session_module(app: &App) -> String {
         "{HEADER}\n{}",
         include_str!("../../templates/laravel-rust-0.1/php_session.rs")
     );
+    s.push_str(include_str!(
+        "../../templates/laravel-rust-0.1/csrf_input.rs"
+    ));
     let c = &app.csrf;
     s.push_str("\n/// The `web` group's CSRF middleware, as the PHP app configures it (read from its code):\n");
     let _ = writeln!(s, "/// {}.", c.rules);
@@ -230,7 +233,11 @@ pub fn module(app: &App) -> String {
     }
     s.push_str("];\n\n");
     s.push_str("/// The bridge's service provider (`Inject<dyn PhpBridge>`, `PhpUser`, the boot check of the PHP\n/// side), with the forwarded prefixes allowed on top of `COGNATE_BRIDGE_FORWARD`.\npub fn provider() -> cognate::PhpBridgeServiceProvider {\n    cognate::PhpBridgeServiceProvider::new().forwarding(FORWARD)\n}\n\n/// [`FORWARD`] as the running app has it: `{livewire}` is Livewire's endpoint prefix for this\n/// app's `APP_KEY` (`cognate::forward_prefix`; the provider's allow list expands it the same way).\npub fn forward() -> Vec<String> {\n    FORWARD.iter().map(|p| cognate::forward_prefix(p)).collect()\n}\n\n");
-    s.push_str("/// The forwarded routes: each prefix and every path below it, outside any middleware group,\n/// so the browser's cookies and body reach PHP as they are.\npub fn routes(route: &mut laravel::routing::Router) {\n    cognate::forward_routes(route, &forward());\n}\n");
+    let api = lit(app.routes.api_prefix.as_deref().unwrap_or("/api"));
+    let _ = writeln!(
+        s,
+        "/// Register before the application's route files. A local fallback at the same prefix\n/// takes priority. Forward outside the web and API middleware groups to keep the original\n/// cookies and request body intact.\npub fn routes(route: &mut laravel::routing::Router) {{\n    cognate::forward::forward_routes_with_api_prefix(route, &forward(), {api});\n}}"
+    );
     if app.bridge.tenant {
         s.push_str(TENANT);
     }

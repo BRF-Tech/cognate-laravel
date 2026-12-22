@@ -40,6 +40,10 @@ pub struct AppCtx<'a> {
     pub kept_models: BTreeMap<String, String>,
     /// Never exposed to the model registry, including polymorphic relations.
     pub(crate) query_only: &'a [ir::Model],
+    /// The schema's driver, when the caller supplied a schema.
+    pub(crate) driver: Option<ir::Driver>,
+    /// Laravel Rust checks the text of SQLite date casts at serialization time.
+    pub(crate) sqlite_date_json: bool,
     /// PHP classes needed as tables for scalar aggregates, never as row values.
     pub(crate) aggregate_tables: RefCell<BTreeSet<String>>,
     pub route_names: &'a BTreeMap<String, String>,
@@ -159,6 +163,8 @@ impl<'a> AppCtx<'a> {
             models: models.iter().map(|m| (m.name.clone(), m.clone())).collect(),
             kept_models: BTreeMap::new(),
             query_only: &[],
+            driver: None,
+            sqlite_date_json: false,
             aggregate_tables: RefCell::new(BTreeSet::new()),
             route_names,
             lang: Some(&facts.lang().lang),
@@ -3683,6 +3689,17 @@ impl T<'_, '_> {
                         })),
                         t,
                     ),
+                    None if f.sqlite_tiny => (
+                        E::App(Box::new(AppE::Php {
+                            op: if matches!(t, Ty::Opt(_)) {
+                                "opt_tiny_read"
+                            } else {
+                                "tiny_read"
+                            },
+                            args: vec![e],
+                        })),
+                        t,
+                    ),
                     None => (e, t),
                 }
             };
@@ -3693,6 +3710,11 @@ impl T<'_, '_> {
                     format!("`{model}::{name}`"),
                 );
                 return Some(None);
+            }
+            if f.sqlite_tiny {
+                self.sqlite_tiny_reads
+                    .borrow_mut()
+                    .push(format!("`{}.{name}`", m.table));
             }
             // A time column without a date cast: PHP's attribute is the text, the model holds a
             // point in time. Only a comparison with null reads it.
@@ -3763,6 +3785,7 @@ impl T<'_, '_> {
                 return Some(Some(cast(read, t)));
             }
             let read = E::Field(Box::new(o), fname, t.clone());
+            let (read, _) = cast(read, t.clone());
             let read = if widen {
                 E::App(Box::new(AppE::Widen(Box::new(read), f.nullable)))
             } else {
@@ -5765,6 +5788,14 @@ impl T<'_, '_> {
                     }
                 };
                 let f = m.fields.iter().find(|f| column_of(f) == col.as_str())?;
+                if f.sqlite_tiny {
+                    self.app_gap(
+                        line,
+                        "increment of a SQLite tinyint(1) field",
+                        col.to_owned(),
+                    );
+                    return Some(None);
+                }
                 if !matches!(f.ty, FieldType::I16 | FieldType::I32 | FieldType::I64) {
                     self.app_gap(
                         line,
@@ -6697,6 +6728,20 @@ impl T<'_, '_> {
         }))
     }
 
+    fn tiny_parameter(v: E, f: &ir::Field, optional: bool) -> E {
+        if !f.sqlite_tiny {
+            return v;
+        }
+        E::App(Box::new(AppE::Php {
+            op: if optional {
+                "opt_sqlite_tiny"
+            } else {
+                "sqlite_tiny"
+            },
+            args: vec![v],
+        }))
+    }
+
     /// A value written to a column: (field, the value in the column's Rust type).
     pub(super) fn column_value(
         &mut self,
@@ -6922,7 +6967,7 @@ impl T<'_, '_> {
         Some((
             f.name.clone(),
             E::App(Box::new(AppE::Column {
-                value: Box::new(v),
+                value: Box::new(Self::tiny_parameter(v, &f, from_opt)),
                 col: ColTy {
                     ty: f.ty.clone(),
                     nullable: f.nullable,
@@ -7085,6 +7130,38 @@ impl T<'_, '_> {
         }
     }
 
+    pub(super) fn sqlite_date_json_gap(&mut self, line: u32, column: String) {
+        let gap = Gap {
+            class: GapClass::NotYet,
+            construct: super::SQLITE_DATE_GAP.to_owned(),
+            location: Some(format!("{}:{line}", self.ctx.file)),
+            evidence: format!(
+                "{column}: Eloquent serializes the start of the day in the app's time zone. The generated model accepts null, Y-m-d and Y-m-d 00:00:00, and answers 501 for other cells when the value is visible."
+            ),
+            bridge: None,
+        };
+        if !self.runtime_gaps.contains(&gap) {
+            self.runtime_gaps.push(gap);
+        }
+    }
+
+    fn sqlite_date_projection(&self, model: &ir::Model, field: &ir::Field) {
+        if field.sqlite_tiny {
+            self.sqlite_tiny_reads.borrow_mut().push(format!(
+                "`{}.{}`",
+                model.table,
+                column_of(field)
+            ));
+        }
+        if self.app().is_some_and(|app| app.sqlite_date_json) && field.ty == FieldType::Date {
+            self.json_sqlite_dates.borrow_mut().push(format!(
+                "`{}.{}`",
+                model.table,
+                column_of(field)
+            ));
+        }
+    }
+
     /// A model value made JSON (`json()`), the relations an eager load put on it included: the
     /// columns its models leave out that PHP's JSON shows ([`Self::left_out_serialized`]), noted
     /// for the statement, which answers 501 naming them.
@@ -7197,6 +7274,36 @@ impl T<'_, '_> {
                 let e = (VERSION_READ_JSON, c);
                 if !extras.contains(&e) {
                     extras.push(e);
+                }
+            }
+            self.sqlite_tiny_reads
+                .borrow_mut()
+                .extend(self.read_serialized(m, |f| {
+                    f.sqlite_tiny
+                        .then(|| "INTEGER or NULL storage required".to_owned())
+                }));
+            if app.sqlite_date_json {
+                self.json_sqlite_dates
+                    .borrow_mut()
+                    .extend(self.read_serialized(m, |f| {
+                        (f.ty == FieldType::Date && f.uncast_time.is_none())
+                            .then(|| "date cast".to_owned())
+                    }));
+            }
+            // SQLite can return an integer, a float or text from the same
+            // column. Neither a decimal string nor the driver's text gives
+            // PHP's JSON for both raw attributes and decimal casts.
+            if app.driver == Some(ir::Driver::Sqlite) {
+                for c in self.read_serialized(m, |f| {
+                    (f.ty == FieldType::Decimal).then(|| match &f.cast {
+                        Some(cast) => format!("PHP applies `{cast}` to the stored value on access"),
+                        None => "PHP preserves the stored value's JSON type".to_owned(),
+                    })
+                }) {
+                    let e = (SQLITE_NUMERIC_JSON, c);
+                    if !extras.contains(&e) {
+                        extras.push(e);
+                    }
                 }
             }
             for c in self.real4_serialized(m) {
@@ -7965,7 +8072,7 @@ impl T<'_, '_> {
                 }
             };
             Some(E::App(Box::new(AppE::Column {
-                value: Box::new(x),
+                value: Box::new(Self::tiny_parameter(x, f, from_opt)),
                 col: ColTy {
                     ty: f.ty.clone(),
                     nullable: false,
@@ -8238,6 +8345,7 @@ impl T<'_, '_> {
                         self.version_read_gap(line, "get() of the columns", m, &f);
                         return None;
                     }
+                    self.sqlite_date_projection(m, &f);
                     cols.push(f.name);
                 }
                 q.end = QEnd::GetFields(cols);
@@ -8320,6 +8428,7 @@ impl T<'_, '_> {
                     }
                     None => q.end = QEnd::Pluck(f.name.clone()),
                 }
+                self.sqlite_date_projection(m, &f);
                 *ty = Ty::Json;
                 *ended = true;
             }
@@ -8562,6 +8671,8 @@ const VERSION_READ_JSON: &str = "JSON of a model with a float column PHP fetches
 
 /// The gap of a view's read of such a column.
 const VERSION_READ_VIEW: &str = "view read of a float column PHP fetches by PHP version";
+
+const SQLITE_NUMERIC_JSON: &str = "JSON of a model with a SQLite numeric column";
 
 /// The gap of a JSON of a model with a PostgreSQL `real` column (`ir::Field::real4`).
 const REAL4_JSON: &str = "JSON of a model with a PostgreSQL real column";

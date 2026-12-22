@@ -16,6 +16,7 @@ path = "src/lib.rs"
 
 [dev-dependencies]
 app = { package = "routes-fixture-rust", path = "../golden/routes-app" }
-laravel-rust = { version = "=0.1.5", default-features = false, features = ["database-postgres", "database-sqlite", "minijinja"] }
+laravel-rust = { version = "=0.4.0", default-features = false, features = ["database-postgres", "database-sqlite", "minijinja"] }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }

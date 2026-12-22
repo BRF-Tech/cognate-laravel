@@ -267,6 +267,86 @@ func readDB[T any](v T, fresh bool) (T, error) {
 	return v, err
 }
 
+const sqliteTinyGap = "SQLite tinyint(1) value outside INTEGER or NULL storage"
+
+// SQLiteTiny scans the storage class before applying a model's explicit PHP
+// boolean cast. Defer unsupported values until that attribute is actually read:
+// a hidden field must not prevent a query from returning the model's ID.
+type SQLiteTiny struct {
+	n       int64
+	pending bool
+	null    bool
+	invalid bool
+}
+
+func (c *SQLiteTiny) Scan(src any) error {
+	*c = SQLiteTiny{pending: true}
+	switch n := src.(type) {
+	case nil:
+		c.null = true
+	case int64:
+		c.n = n
+	default:
+		c.invalid = true
+	}
+
+	return nil
+}
+
+// Hydrate once per scan. A later load of a relation must not undo a local edit.
+func (c *SQLiteTiny) fill(v reflect.Value) {
+	if !c.pending {
+		return
+	}
+	c.pending = false
+	if c.invalid || c.null {
+		c.invalid = c.invalid || v.Kind() != reflect.Pointer
+		v.SetZero()
+
+		return
+	}
+	if v.Kind() == reflect.Pointer {
+		v.Set(reflect.New(v.Type().Elem()))
+		v = v.Elem()
+	}
+	if v.Kind() == reflect.Bool {
+		v.SetBool(c.n != 0)
+	} else {
+		v.SetInt(c.n)
+	}
+}
+
+// Check guards a direct model attribute read.
+func (c SQLiteTiny) Check() error {
+	if c.invalid {
+		return NotTranslatedHere(sqliteTinyGap)
+	}
+
+	return nil
+}
+
+type unsupportedSQLiteTiny struct{}
+
+// JSON defers the gap to the JSON response, including nested collections.
+func (c SQLiteTiny) JSON(value any) any {
+	if c.invalid {
+		return unsupportedSQLiteTiny{}
+	}
+	if c.pending {
+		if c.null {
+			return nil
+		}
+		switch value.(type) {
+		case bool, *bool:
+			return c.n != 0
+		}
+
+		return c.n
+	}
+
+	return value
+}
+
 const sqliteFloatReadGap = "PHP casts SQLite NAN/INF text to 0.0 and the scanned float no longer preserves the text"
 const sqliteRawFloatReadGap = "PHP reads SQLite NAN/INF text as a string on an uncast REAL column"
 
@@ -314,6 +394,10 @@ func fromDB(v reflect.Value, fresh bool) error {
 			if !f.IsExported() {
 				continue
 			}
+			if name := f.Tag.Get("tiny"); name != "" {
+				v.Field(i).Addr().Interface().(*SQLiteTiny).fill(v.FieldByName(name))
+				continue
+			}
 			// database/sql has already parsed the column into a float64.
 			// A stored infinity and text such as "INF" are indistinguishable.
 			tag := f.Tag.Get("cognate")
@@ -356,7 +440,26 @@ func Pluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]an
 	// Pluck retains SQLite's original TEXT, so PHP's cast is unambiguous.
 	ty := reflect.TypeFor[T]()
 	for _, f := range db.Fields(ty) {
-		if f.Column == column && ty.FieldByIndex(f.Index).Tag.Get("cognate") == "sqlite_float" {
+		if f.Column != column {
+			continue
+		}
+		tag := ty.FieldByIndex(f.Index).Tag.Get("cognate")
+		if tag == "sqlite_tiny_bool" || tag == "sqlite_tiny_int" {
+			for i, value := range values {
+				if value == nil {
+					continue
+				}
+				n, ok := value.(int64)
+				if !ok {
+					return nil, NotTranslatedHere(sqliteTinyGap)
+				}
+				if tag == "sqlite_tiny_bool" {
+					values[i] = n != 0
+				}
+			}
+			break
+		}
+		if tag == "sqlite_float" {
 			for i, v := range values {
 				switch n := v.(type) {
 				case int64:

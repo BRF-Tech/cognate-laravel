@@ -2,9 +2,10 @@
 //! and dumping a database after a replayed request.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use base64::Engine as _;
+use rusqlite::backup::{Backup, StepResult};
 use rusqlite::types::{Value as SqlValue, ValueRef};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{Value, json};
@@ -100,58 +101,134 @@ pub fn build(snapshot: &Snapshot, path: &Path) -> Result<()> {
     fs::rename(&tmp, path).map_err(|e| io_error("can't move into place", path, e))
 }
 
-/// Resets a target's database file to a built snapshot. Stale journal files of an earlier
-/// request are removed first; they belong to `target` only.
-pub fn reset(template: &Path, target: &Path) -> Result<()> {
+/// Check the side files before SQLite has an opportunity to open a WAL or replay a
+/// rollback journal. A dangling link, an inaccessible entry or an unknown header
+/// also makes the database unsafe to restore.
+fn no_side_files(path: &Path) -> Result<()> {
     for suffix in ["-wal", "-shm", "-journal"] {
-        let side = PathBuf::from(format!("{}{suffix}", target.display()));
-        if side.is_file() {
-            fs::remove_file(&side).map_err(|e| io_error("can't remove", &side, e))?;
+        let mut side = path.as_os_str().to_owned();
+        side.push(suffix);
+        match fs::symlink_metadata(&side) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(io_error("can't inspect", Path::new(&side), e)),
+            Ok(_) => {
+                return Err(Error::Database(format!(
+                    "SQLite {} has a {suffix} side file. Stop its users and close it cleanly in DELETE mode before replay.",
+                    path.display()
+                )));
+            }
         }
     }
-    let before = change_counter(target);
-    fs::copy(template, target).map_err(|e| io_error("can't copy the snapshot to", target, e))?;
-    // A target that keeps its connection open between requests (a pooled Laravel Rust app)
-    // trusts its page cache while the file's change counter is unchanged. Every built snapshot
-    // starts at the same counter, so each reset writes a new one; the open connection then
-    // rereads the file.
-    if let Some(before) = before {
-        let next = before
-            .max(change_counter(target).unwrap_or(0))
-            .wrapping_add(1);
-        set_change_counter(target, next)?;
+    Ok(())
+}
+
+/// The file name is data, including any URI delimiters. An immutable connection
+/// does no recovery and does not create WAL side files. Its reported journal mode
+/// need not reflect the on-disk mode, so read the actual file format versions.
+fn rollback_header(path: &Path, allow_missing: bool) -> Result<()> {
+    no_side_files(path)?;
+    let meta = match fs::symlink_metadata(path) {
+        Err(e) if allow_missing && e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(io_error("can't inspect", path, e)),
+        Ok(meta) => meta,
+    };
+    if !meta.is_file() {
+        return Err(Error::Database(format!(
+            "SQLite replay needs a regular file at {}",
+            path.display()
+        )));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        if meta.nlink() != 1 {
+            return Err(Error::Database(format!(
+                "SQLite replay needs a single file name for {}",
+                path.display()
+            )));
+        }
+    }
+    if meta.len() == 0 {
+        return Ok(());
+    }
+
+    // Do not open and close a separate std::fs::File here. On Unix that can
+    // release a different SQLite connection's locks in the same process.
+    let absolute = std::path::absolute(path).map_err(|e| io_error("can't resolve", path, e))?;
+    let name = absolute
+        .to_str()
+        .ok_or_else(|| Error::Database("SQLite replay needs a UTF-8 path".to_owned()))?;
+    #[cfg(windows)]
+    let name = format!("/{}", name.replace('\\', "/"));
+    let name = name
+        .replace('%', "%25")
+        .replace('?', "%3F")
+        .replace('#', "%23");
+    let check = Connection::open_with_flags(
+        format!("file:{name}?immutable=1"),
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+            | OpenFlags::SQLITE_OPEN_URI
+            | OpenFlags::SQLITE_OPEN_PRIVATE_CACHE,
+    )?;
+    let data = check.serialize("main").map_err(|e| {
+        Error::Database(format!(
+            "can't verify the SQLite header of {} before replay. WAL is unsupported: {e}",
+            path.display()
+        ))
+    })?;
+    if !data.starts_with(b"SQLite format 3\0") || data.get(18..20) != Some(&[1, 1][..]) {
+        return Err(Error::Database(format!(
+            "SQLite replay requires DELETE mode for {}. WAL and unknown file formats are unsupported.",
+            path.display()
+        )));
     }
     Ok(())
 }
 
-/// The SQLite file change counter (header offset 24), if the file has a header.
-fn change_counter(path: &Path) -> Option<u32> {
-    use std::io::Read as _;
-    let mut header = [0u8; 100];
-    let mut file = fs::File::open(path).ok()?;
-    file.read_exact(&mut header).ok()?;
-    header
-        .starts_with(b"SQLite format 3\0")
-        .then(|| u32::from_be_bytes([header[24], header[25], header[26], header[27]]))
+/// Hold the SQLite lock across the backup without leaving an SQL transaction
+/// open on either connection. The backup API manages its own transactions.
+fn exclusive(path: &Path, create: bool) -> Result<Connection> {
+    let mut flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_PRIVATE_CACHE;
+    if create {
+        flags |= OpenFlags::SQLITE_OPEN_CREATE;
+    }
+    no_side_files(path)?;
+    let conn = Connection::open_with_flags(path, flags)?;
+    conn.busy_handler(None)?;
+    no_side_files(path)?;
+    conn.execute_batch("PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE; ROLLBACK;")
+        .map_err(|e| {
+            Error::Database(format!(
+                "SQLite replay needs exclusive access to {}. Finish any active reader or writer first: {e}",
+                path.display()
+            ))
+        })?;
+    Ok(conn)
 }
 
-/// Writes the change counter and the matching "version-valid-for" number (offset 92).
-fn set_change_counter(path: &Path, value: u32) -> Result<()> {
-    use std::io::{Seek as _, SeekFrom, Write as _};
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .open(path)
-        .map_err(|e| io_error("can't open", path, e))?;
-    for offset in [24, 92] {
-        file.seek(SeekFrom::Start(offset))
-            .and_then(|_| file.write_all(&value.to_be_bytes()))
-            .map_err(|e| io_error("can't write the change counter of", path, e))?;
+/// Restore through SQLite so a failed copy rolls back and idle connections
+/// invalidate their cached pages on the next read.
+pub fn reset(template: &Path, target: &Path) -> Result<()> {
+    // Drop each serialized image before inspecting the next file. Validate both
+    // before opening either for writing or creating a missing target.
+    rollback_header(template, false)?;
+    rollback_header(target, true)?;
+    let source = exclusive(template, false)?;
+    let mut dest = exclusive(target, true)?;
+    let backup = Backup::new(&source, &mut dest)?;
+    match backup.step(-1)? {
+        StepResult::Done => Ok(()),
+        _ => Err(Error::Database(format!(
+            "SQLite could not finish restoring {}. Check for an active reader or writer.",
+            target.display()
+        ))),
     }
-    Ok(())
 }
 
 /// Every table's rows, `sqlite_sequence` included, with primary and foreign keys.
 pub fn dump(path: &Path) -> Result<DbState> {
+    // The harness dumps a cached template before the first reset.
+    rollback_header(path, false)?;
     let conn = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -217,6 +294,8 @@ pub fn dump(path: &Path) -> Result<DbState> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
     use crate::snapshot::diff_states;
     use serde_json::json;
@@ -273,8 +352,104 @@ mod tests {
         assert_eq!(dump(&target).unwrap().tables["posts"].rows.len(), 1);
     }
 
-    /// A candidate that keeps its connection open (a pooled Laravel Rust app) must see each
-    /// reset: built snapshots share a change counter, so the reset writes a new one.
+    fn pair(dir: &Path, reverse: bool) -> (PathBuf, PathBuf) {
+        let one = dir.join("source%23#.sqlite");
+        let two = dir.join("target.sqlite");
+        for (path, n) in [(&one, 1), (&two, 2)] {
+            let c = Connection::open(path).unwrap();
+            c.execute_batch("CREATE TABLE items (n INTEGER)").unwrap();
+            c.execute("INSERT INTO items VALUES (?)", [n]).unwrap();
+        }
+        if reverse { (two, one) } else { (one, two) }
+    }
+
+    fn files(dir: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+        fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| {
+                let path = entry.unwrap().path();
+                let data = fs::read(&path).unwrap();
+                (path, data)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn reset_preserves_side_files_on_either_database() {
+        for reverse in [false, true] {
+            for suffix in ["-wal", "-shm", "-journal"] {
+                let dir = tempfile::tempdir().unwrap();
+                let (source, target) = pair(dir.path(), reverse);
+                let side = dir.path().join(format!("target.sqlite{suffix}"));
+                fs::write(side, b"pending recovery").unwrap();
+                let before = files(dir.path());
+                let error = reset(&source, &target).unwrap_err().to_string();
+                assert!(error.contains(suffix), "{error}");
+                assert_eq!(files(dir.path()), before);
+            }
+        }
+    }
+
+    #[test]
+    fn a_wal_header_is_rejected_even_after_the_last_connection_closed() {
+        for reverse in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let (source, target) = pair(dir.path(), reverse);
+            let path = dir.path().join("target.sqlite");
+            let c = Connection::open(&path).unwrap();
+            let mode: String = c
+                .query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(mode, "wal");
+            c.execute("INSERT INTO items VALUES (3)", []).unwrap();
+            let wal = dir.path().join("target.sqlite-wal");
+            let shm = dir.path().join("target.sqlite-shm");
+            assert!(wal.is_file() && shm.is_file());
+            let pending = fs::read(&wal).unwrap();
+            assert!(reset(&source, &target).is_err());
+            assert_eq!(fs::read(&wal).unwrap(), pending);
+            assert!(shm.is_file());
+            drop(c);
+            assert!(!wal.exists() && !shm.exists());
+            let before = files(dir.path());
+            assert_eq!(&before[&path][18..20], &[2, 2]);
+            let error = reset(&source, &target).unwrap_err().to_string();
+            assert!(error.contains("WAL"), "{error}");
+            assert!(dump(&path).is_err());
+            assert_eq!(files(dir.path()), before);
+        }
+    }
+
+    #[test]
+    fn an_active_reader_or_writer_prevents_reset_on_either_database() {
+        for reverse in [false, true] {
+            for begin in ["BEGIN", "BEGIN IMMEDIATE", "BEGIN EXCLUSIVE"] {
+                let dir = tempfile::tempdir().unwrap();
+                let (source, target) = pair(dir.path(), reverse);
+                let before = files(dir.path());
+                let owner = Connection::open(dir.path().join("target.sqlite")).unwrap();
+                owner.execute_batch(begin).unwrap();
+                let read = || {
+                    owner
+                        .query_row("SELECT n FROM items", [], |r| r.get::<_, i64>(0))
+                        .unwrap()
+                };
+                assert_eq!(read(), 2);
+                let error = reset(&source, &target).unwrap_err().to_string();
+                assert!(error.contains("exclusive access"), "{begin}: {error}");
+                assert_eq!(read(), 2);
+                owner.execute_batch("ROLLBACK").unwrap();
+                assert_eq!(files(dir.path()), before);
+                reset(&source, &target).unwrap();
+                assert_eq!(fs::read(&source).unwrap(), before[&source]);
+                no_side_files(&source).unwrap();
+                no_side_files(&target).unwrap();
+            }
+        }
+    }
+
+    /// An idle pooled connection sees both resets even when the two snapshots
+    /// started with the same SQLite change counter.
     #[test]
     fn an_open_connection_sees_every_reset() {
         let dir = tempfile::tempdir().unwrap();
@@ -296,10 +471,19 @@ mod tests {
             c.query_row("SELECT title FROM notes WHERE id = 1", [], |r| r.get(0))
                 .unwrap()
         };
+        let counter = || {
+            let data = fs::read(&target).unwrap();
+            assert_eq!(data[24..28], data[92..96]);
+            u32::from_be_bytes(data[24..28].try_into().unwrap())
+        };
         assert_eq!(title(&conn), "One");
+        let before = counter();
         reset(&two, &target).unwrap();
+        assert_ne!(counter(), before);
         assert_eq!(title(&conn), "First");
+        let before = counter();
         reset(&one, &target).unwrap();
+        assert_ne!(counter(), before);
         assert_eq!(title(&conn), "One");
     }
 }

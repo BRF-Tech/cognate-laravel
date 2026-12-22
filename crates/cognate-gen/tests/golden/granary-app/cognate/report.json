@@ -5,8 +5,8 @@
     "version": "0.0.1"
   },
   "target": {
-    "id": "laravel-rust-0.1",
-    "laravel_rust": "0.1.5"
+    "id": "laravel-rust-0.4",
+    "laravel_rust": "0.4.0"
   },
   "inputs": {
     "app": "granary-app",

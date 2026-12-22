@@ -11,6 +11,8 @@ use crate::names::{self, string_literal as lit};
 
 /// Runtime operations that can fail (PHP throws): the call ends with `?`.
 const FALLIBLE: &[&str] = &[
+    "tiny_read",
+    "opt_tiny_read",
     "config_json",
     "bind_int",
     "bind_opt_int",
@@ -45,6 +47,48 @@ const FALLIBLE: &[&str] = &[
     "opt_route_int",
 ];
 
+const REFRESH: &str = "crate::models::cognate_refresh_";
+
+/// Emit one helper per model that a generated body refreshes. Only the Rust
+/// target knows the relation fields and the methods its model derive adds.
+pub(super) fn refresh_helpers(s: &mut String, app: &App, files: &[super::OutFile]) {
+    let used: std::collections::BTreeSet<_> = files
+        .iter()
+        .filter(|f| f.path.starts_with("src/") && f.path.ends_with(".rs"))
+        .flat_map(|f| f.contents.lines())
+        .filter_map(|line| {
+            line.trim_start()
+                .strip_prefix(REFRESH)?
+                .split_once("(&mut ")
+        })
+        .map(|(name, _)| name)
+        .collect();
+    for m in &app.models {
+        let suffix = names::ident(&m.name);
+        if !used.contains(suffix.as_str()) {
+            continue;
+        }
+        let _ = writeln!(
+            s,
+            "\n/// Refresh the row on its writer, then reload its relations with ordinary reads.\npub(crate) async fn cognate_refresh_{suffix}(model: &mut {}) -> laravel::Result<()> {{",
+            m.name
+        );
+        let mutable = if m.relations.is_empty() { "" } else { "mut " };
+        let _ = writeln!(
+            s,
+            "    let {mutable}row = {};",
+            found_or_missing("model.fresh().await?", &m.class, false)
+        );
+        for r in &m.relations {
+            let _ = writeln!(
+                s,
+                "    if model.{}.is_loaded() {{\n        row.load({}::{}).await?;\n    }}",
+                r.field, m.name, r.field
+            );
+        }
+        s.push_str("    *model = row;\n    Ok(())\n}\n");
+    }
+}
 /// `src/app_code.rs`: one function per translated PHP method.
 pub fn module(app: &App) -> String {
     let mut s = format!(
@@ -333,14 +377,10 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
         } => super::upsert::fill(s, var, model, sets, touch, on_updated, changes, &ind),
         AppS::DraftNew(d) => super::upsert::draft_new(s, d, &ind),
         AppS::DraftSave(d) => super::upsert::draft_save(s, d, &ind),
-        AppS::Refresh { var, model, class } => {
+        AppS::Refresh { var, model, .. } => {
             let v = names::ident(var);
-            let first = format!("{model}::query().filter({model}::id.eq({v}.id)).first().await?");
-            let _ = writeln!(
-                s,
-                "{ind}{v}.clone_from(&{});",
-                found_or_missing(&first, class, false)
-            );
+            let suffix = names::ident(model);
+            let _ = writeln!(s, "{ind}{REFRESH}{suffix}(&mut {v}).await?;");
         }
         AppS::LetCreated {
             name,
@@ -687,12 +727,12 @@ pub fn app_expr(e: &AppE) -> String {
         // PHP's `validate()` reads `input()`: the body read (src/http/php_input.rs), then
         // laravel-rust's validation on that tree.
         AppE::Validated(path) => format!(
-            "{{\n        crate::http::php_input::before_validate(&mut request, {path}::PHP_ODD_KEYS).await?;\n        request.validate::<{path}>().await?\n    }}"
+            "crate::http::php_input::validate::<{path}>(&mut request, {path}::PHP_ODD_KEYS, {path}::PHP_KEYS, {path}::PHP_QUERY_TEXT).await?"
         ),
         AppE::ValidatedJson { path, keys } => {
             let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
             format!(
-                "{{\n        crate::http::php_input::before_validate(&mut request, {path}::PHP_ODD_KEYS).await?;\n        request.validate::<{path}>().await?;\n        crate::http::middleware::validated_json(&mut request, &[{}]).await?\n    }}",
+                "{{\n        crate::http::php_input::validate::<{path}>(&mut request, {path}::PHP_ODD_KEYS, {path}::PHP_KEYS, {path}::PHP_QUERY_TEXT).await?;\n        crate::http::middleware::validated_json(&mut request, &[{}]).await?\n    }}",
                 keys.join(", ")
             )
         }
@@ -1043,7 +1083,11 @@ pub fn app_expr(e: &AppE) -> String {
             expr(list),
             json(body)
         ),
-        AppE::Fresh { model, of } => format!("{model}::find(({}).id).await?", expr(of)),
+        // fresh() reads from this model's writer without pinning later reads.
+        AppE::Fresh { of, .. } => match of.as_ref() {
+            E::Var(v, _) => format!("{}.fresh().await?", names::ident(v)),
+            _ => format!("({}).fresh().await?", expr(of)),
+        },
         AppE::PreferredLanguage(list) => {
             format!("crate::php::preferred_language(&request, {})", expr(list))
         }
@@ -1750,6 +1794,16 @@ mod tests {
         );
     }
 
+    #[test]
+    fn fresh_uses_the_models_writer_and_keeps_a_missing_row_optional() {
+        let fresh = AppE::Fresh {
+            model: "Packet".to_owned(),
+            of: Box::new(E::Var("packet".to_owned(), Ty::Model("Packet".to_owned()))),
+        };
+        assert_eq!(app_expr(&fresh), "packet.fresh().await?");
+        let first = packets(QEnd::First, Vec::new(), None);
+        assert_eq!(query(&first), "Packet::query().first().await?");
+    }
     /// `firstOrFail()`, also when a filter's value is null (no row matches it), and `refresh()`:
     /// `ModelNotFoundException` without ids.
     #[test]
@@ -1783,9 +1837,7 @@ mod tests {
         );
         assert_eq!(
             s.trim(),
-            format!(
-                "packet.clone_from(&match Packet::query().filter(Packet::id.eq(packet.id)).first().await? {{ Some(cognate_found) => cognate_found, None => {MISSING}Vec::new())) }});"
-            )
+            "crate::models::cognate_refresh_packet(&mut packet).await?;"
         );
     }
 }

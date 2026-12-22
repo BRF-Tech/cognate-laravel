@@ -636,6 +636,103 @@ func TestDatabaseTimesWestOfUTC(t *testing.T) {
 	}
 }
 
+type sqliteTinyRow struct {
+	ID         int64      `db:"id"`
+	Raw        *int64     `db:"-"`
+	RawScan    SQLiteTiny `db:"raw" tiny:"Raw" cognate:"sqlite_tiny_int"`
+	Flag       *bool      `db:"-"`
+	FlagScan   SQLiteTiny `db:"flag,default" tiny:"Flag" cognate:"sqlite_tiny_bool"`
+	Hidden     bool       `db:"-"`
+	HiddenScan SQLiteTiny `db:"hidden" tiny:"Hidden" cognate:"sqlite_tiny_bool"`
+}
+
+func (sqliteTinyRow) TableName() string { return "tiny_rows" }
+
+func (m sqliteTinyRow) PHPArray() Object {
+	return Object{
+		{Key: "raw", Value: m.RawScan.JSON(m.Raw)},
+		{Key: "flag", Value: m.FlagScan.JSON(m.Flag)},
+	}
+}
+
+func TestSQLiteTinyIntReads(t *testing.T) {
+	conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, sqlite.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := conn.Context(t.Context())
+	for _, sql := range []string{
+		"create table tiny_rows (id integer primary key, raw tinyint(1), flag tinyint(1) default 0, hidden tinyint(1))",
+		"insert into tiny_rows values (1,NULL,NULL,'bad'), (2,0,0,1.5), (3,1,1,2), (4,2,2,-1), (5,-1,-1,0)",
+		"insert into tiny_rows values (6,1.5,0,0), (7,1,'bad',0), (8,x'01',0,0)",
+	} {
+		if _, err := db.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, want := range []string{
+		`{"raw":null,"flag":null}`,
+		`{"raw":0,"flag":false}`,
+		`{"raw":1,"flag":true}`,
+		`{"raw":2,"flag":true}`,
+		`{"raw":-1,"flag":true}`,
+	} {
+		row, err := Find[sqliteTinyRow](ctx, int64(i+1))
+		if err != nil || row == nil {
+			t.Fatalf("row %d: %v", i+1, err)
+		}
+		if got := JSONEncode(row, 0); got != want {
+			t.Errorf("row %d: got %s, want %s", i+1, got, want)
+		}
+	}
+	row, err := Create[sqliteTinyRow](ctx, "tiny_rows", db.Values{"raw": 2, "flag": -1, "hidden": 0}, nil)
+	if err != nil || row.Raw == nil || *row.Raw != 2 || row.Flag == nil || !*row.Flag {
+		t.Fatalf("returning: %+v, %v", row, err)
+	}
+	*row.Raw, *row.Flag = 9, false
+	if edited, err := ReadDB(row); err != nil || JSONEncode(edited, 0) != `{"raw":9,"flag":false}` {
+		t.Errorf("second hydration changed local edits: %+v, %v", edited, err)
+	}
+	for column, want := range map[string]string{"raw": "[null,0,1,2,-1]", "flag": "[null,false,true,true,true]"} {
+		q := model.Query[sqliteTinyRow]().Where("id", "<=", 5).OrderBy("id")
+		values, err := Pluck(ctx, q, column)
+		if err != nil || JSONEncode(values, 0) != want {
+			t.Errorf("pluck %s: %v, %v", column, values, err)
+		}
+		if _, err := Pluck(ctx, model.Query[sqliteTinyRow](), column); err == nil {
+			t.Errorf("pluck %s accepted unsupported storage", column)
+		}
+	}
+	for _, id := range []int64{6, 7, 8} {
+		m, err := Find[sqliteTinyRow](ctx, id)
+		if err != nil || m == nil || m.ID != id {
+			t.Fatalf("reading the ID of row %d: %v", id, err)
+		}
+		if (m.RawScan.Check() != nil) != (id != 7) || (m.FlagScan.Check() != nil) != (id == 7) {
+			t.Errorf("wrong unsupported column for row %d", id)
+		}
+		if got := JSONEncodeError(m); got != sqliteTinyGap {
+			t.Fatalf("row %d: %q, want a named storage gap", id, got)
+		}
+		kernel := web.Kernel{
+			Handler: func(*web.Request) *web.Response { return JSONResponse([]any{m}, 200) },
+			Errors:  web.Errors{Render: Render},
+		}
+		out := httptest.NewRecorder()
+		kernel.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/", nil))
+		if out.Code != http.StatusNotImplemented {
+			t.Errorf("row %d: got HTTP %d, want 501", id, out.Code)
+		}
+	}
+	if count, err := Count(ctx, model.Query[sqliteTinyRow]()); err != nil || count != 9 {
+		t.Errorf("count: %d, %v", count, err)
+	}
+	if yes, err := model.Query[sqliteTinyRow]().Where("id", "=", 7).Exists(ctx); err != nil || !yes {
+		t.Errorf("exists: %v, %v", yes, err)
+	}
+}
+
 type sqliteFloatRow struct {
 	ID       int64                `db:"id"`
 	Rate     *float64             `db:"rate,default" cognate:"sqlite_float"`

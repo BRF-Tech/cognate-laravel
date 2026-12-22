@@ -12,12 +12,13 @@ import (
 
 // Post is `App\Models\Post` (table `posts`).
 type Post struct {
-	ID               int64      `db:"id"`
-	Title            string     `db:"title"`
-	Published        bool       `db:"published,default"`
-	CreatedAt        *time.Time `db:"created_at"`
-	UpdatedAt        *time.Time `db:"updated_at"`
-	cognate_goLoaded []string
+	ID                    int64          `db:"id"`
+	Title                 string         `db:"title"`
+	Published             bool           `db:"-"`
+	CognateTiny_Published php.SQLiteTiny `db:"published,default" json:"-" tiny:"Published" cognate:"sqlite_tiny_bool"`
+	CreatedAt             *time.Time     `db:"created_at"`
+	UpdatedAt             *time.Time     `db:"updated_at"`
+	cognate_goLoaded      []string
 }
 
 // TableName is the model's table.
@@ -40,7 +41,7 @@ func (m Post) PHPArray() php.Object {
 	out := php.Object{}
 	out = append(out, php.Pair{Key: "id", Value: m.ID})
 	out = append(out, php.Pair{Key: "title", Value: m.Title})
-	out = append(out, php.Pair{Key: "published", Value: m.Published})
+	out = append(out, php.Pair{Key: "published", Value: m.CognateTiny_Published.JSON(m.Published)})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
 

@@ -1,7 +1,7 @@
 name: generate
 
 # cargo cognate generate: the generator's golden output (the differential-test fixture app,
-# generated from committed php-facts and schema) must compile against laravel-rust 0.1.5.
+# generated from committed php-facts and schema) must compile against the generator's pinned release.
 # The golden files themselves are checked byte for byte by `cargo test` in the CI workflow.
 # See docs/generate.md.
 
@@ -33,7 +33,7 @@ permissions:
 
 jobs:
   golden-compiles:
-    name: generated crate compiles (laravel-rust 0.1.5)
+    name: generated crates compile against the pinned laravel-rust release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,16 +50,17 @@ jobs:
           restore-keys: generate-${{ runner.os }}-
       - name: The golden files are what the generator writes
         run: |
-          bash .github/scripts/rust-tests.sh output_matches_the_golden_files \
+          bash .github/scripts/rust-tests.sh 'output_matches_the_golden_files sqlite_numeric_json_checks_only_visible_fields forward_the_actual_api_prefix_before_custom_fallbacks the_php_input_module_is_the_template' \
             cargo test --locked -p cognate-gen --test generate
-      # The generated models' stamps are raw identifiers laravel-rust's derive doesn't stamp from its
-      # own clock; the plain form must not build (tests/stamp_guard.rs), on both pinned versions.
-      - name: The stamp guard (laravel-rust 0.1.5 and 0.2.0)
+      # Only the raw form may build. Run both checks on the generated target and on each
+      # historical derive (tests/stamp_guard.rs).
+      - name: The stamp guard on the target and historical releases
         run: |
-          for v in 0.1.5 0.2.0; do
+          set -euo pipefail
+          for v in target 0.1.5 0.2.0; do
             COGNATE_STAMP_GUARD_LARAVEL_RUST=$v \
               bash .github/scripts/rust-tests.sh a_stamp_builds_only_as_a_raw_identifier \
-              cargo test --locked -p cognate-gen --test stamp_guard -- --ignored
+              cargo test --locked -p cognate-gen --test stamp_guard -- --ignored --show-output
           done
       # Every golden crate. Warnings in generated code are errors: the user's own CI may deny
       # them. The crates share one target directory, so laravel-rust compiles once per driver
@@ -77,6 +78,31 @@ jobs:
             cargo check --locked --all-targets --manifest-path "crates/cognate-gen/tests/golden/$crate/Cargo.toml"
             echo "::endgroup::"
           done
+      - name: Request input, CSRF and route precedence
+        env:
+          RUSTFLAGS: -D warnings
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
+        run: |
+          set -euo pipefail
+          golden=crates/cognate-gen/tests/golden
+          required=(
+            boot::boot_php_input_csrf_query_token
+            boot::boot_csrf_laravel_12
+            boot::boot_csrf_laravel_13
+            http::php_input::tests::query_input_survives_a_body_without_an_object
+            http::php_input::tests::validation_reads_query_without_a_body_object
+            http::php_input::tests::validation_keeps_body_priority_and_authorization
+            http::php_input::tests::query_validation_propagates_rule_selection_errors
+            http::php_input::tests::json_value_strings_must_decode
+          )
+          for app in diff-app errors-app; do
+            bash .github/scripts/rust-tests.sh "${required[*]}" \
+              cargo test --locked --lib --manifest-path "$golden/$app/Cargo.toml"
+          done
+          bash .github/scripts/rust-tests.sh php_session::php_session_tests::php_session_token_sources \
+            cargo test --locked --lib --manifest-path "$golden/bridge-app/Cargo.toml" php_session_token_sources
+          bash .github/scripts/rust-tests.sh boot::the_routes_answer_as_php \
+            cargo test --locked --lib --manifest-path "$golden/routes-app/Cargo.toml" the_routes_answer_as_php
       # The generated runtime's own tests: the request clock (frozen per request, never leaking
       # into another), the replay shim's checks, PHP's conversions (src/php.rs).
       - name: the generated crate's unit tests
@@ -115,9 +141,16 @@ jobs:
         run: |
           required=(
             api_not_found::an_unknown_api_path_answers_as_php
+            api_not_found::a_rejected_parameter_preserves_other_verbs_only_at_the_literal
             in_rule::values_in_and_not_in_a_list_answer_as_php
             stalled_body::a_body_that_stalls_is_waited_for
             driver_values::values_on_sqlite
+            driver_values::split_reads_follow_php_only_on_the_default_connection
+            driver_values::sqlite_cells::numeric_cells_round_trip_without_exposing_hidden_values
+            driver_values::sqlite_tinyints::tinyint_json_preserves_integers_booleans_and_nulls
+            driver_values::sqlite_tinyints::unsupported_tinyint_storage_fails_only_on_access
+            driver_values::sqlite_dates::date_casts_are_checked_only_when_visible
+            driver_values::sqlite_dates::date_casts_use_the_app_zone
             driver_values::values_on_postgres
           )
           bash .github/scripts/rust-tests.sh "${required[*]}" \

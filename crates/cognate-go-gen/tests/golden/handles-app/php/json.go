@@ -256,6 +256,10 @@ func (c *jsonCheck) walk(v any, depth int) bool {
 		}
 	}
 	switch v := v.(type) {
+	case unsupportedSQLiteTiny:
+		c.msg = sqliteTinyGap
+
+		return false
 	case string:
 		return c.text(v)
 	case float64:

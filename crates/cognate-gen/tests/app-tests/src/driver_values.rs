@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use app::clock::{DbTime, db_time};
-use laravel::db::{self, sqlx::AssertSqlSafe};
+use laravel::db::{self, AssertSqlSafe};
 use laravel::model::model;
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
@@ -108,7 +108,8 @@ macro_rules! values {
     };
 }
 
-// The types `sqlite_type()` and `pg_type()` give the columns (cognate-gen's models.rs).
+// The baseline keeps a boolean cast for SQLite d_bool. An uncast tinyint(1)
+// is an integer, covered alongside the cast below.
 values!(
     SqliteValues,
     read_sqlite,
@@ -151,6 +152,29 @@ async fn run(sql: String) -> laravel::Result<()> {
     Ok(())
 }
 
+/// The value table records decode failures as "error". Check the generated
+/// exception separately, while the model still has the driver's original cause.
+async fn postgres_numeric_specials() -> laravel::Result<()> {
+    for (id, value) in [(1_i64, "NaN"), (2, "Infinity"), (3, "-Infinity")] {
+        run(format!(
+            "INSERT INTO driver_values (id, d_numeric) VALUES ({id}, '{value}')"
+        ))
+        .await?;
+        let Err(error) = PgValues::find(id).await else {
+            panic!("expected a numeric decode failure for {value}");
+        };
+        let caught = app::errors::Exception::caught(&error, &[]);
+        assert_eq!(
+            caught.classes,
+            app::errors::NOT_TRANSLATED,
+            "{value}: {error}"
+        );
+        assert_eq!(caught.status, Some(501), "{value}: {error}");
+        assert_eq!(caught.message, "PHP reads numeric NaN/Infinity as text");
+    }
+    Ok(())
+}
+
 async fn answers(driver: &str, cases: &Json) -> laravel::Result<BTreeMap<&'static str, Table>> {
     let sqlite = driver == "sqlite";
     let columns: Vec<String> = cases["columns"][driver]
@@ -170,6 +194,10 @@ async fn answers(driver: &str, cases: &Json) -> laravel::Result<BTreeMap<&'stati
         columns.join(", ")
     ))
     .await?;
+
+    if driver == "pgsql" {
+        postgres_numeric_specials().await?;
+    }
 
     let mut read = Table::new();
     for (column, stored) in cases["stored"][driver].as_object().unwrap() {
@@ -259,6 +287,56 @@ async fn check(driver: &str) -> laravel::Result<()> {
     Ok(())
 }
 
+#[test]
+fn split_reads_follow_php_only_on_the_default_connection() {
+    use laravel::config::database::{ConnectionConfig, Endpoint};
+    use laravel::config::{Config, Env};
+    use laravel::foundation::ServiceProvider;
+
+    struct Reporting;
+    impl ServiceProvider for Reporting {
+        fn config(&self, config: &mut Config, _: &Env) {
+            let reporting =
+                ConnectionConfig::new("sqlite::memory:").read(Endpoint::new("sqlite://:memory:"));
+            config.database.add_connection("reporting", reporting);
+        }
+    }
+
+    const READER: &str = "sqlite://:memory:";
+    // Empty environment values count as unset and mask any process settings.
+    for (reader, sticky, expected) in [
+        ("", "", true),
+        ("", "false", false),
+        (READER, "", false),
+        (READER, "true", true),
+        (READER, "false", false),
+    ] {
+        let app = app::configure()
+            .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/../golden/routes-app"))
+            .with_envs([
+                ("DB_CONNECTION", "orders"),
+                ("DATABASE_URL", "sqlite::memory:"),
+                ("DB_READ_HOSTS", reader),
+                ("DB_WRITE_URL", ""),
+                ("DB_STICKY", sticky),
+                ("DB_MAX_CONNECTIONS", "3"),
+            ])
+            .with_providers(|providers| {
+                providers.add(Reporting);
+            })
+            .create();
+        let database = &app.config().database;
+        assert_eq!(database.default, "orders");
+        let orders = &database.connections["orders"];
+        assert_eq!(orders.read.is_some(), !reader.is_empty());
+        assert_eq!(orders.max_connections, 3);
+        assert_eq!(
+            orders.sticky, expected,
+            "reader={reader:?} sticky={sticky:?}"
+        );
+        assert!(database.connections["reporting"].sticky);
+    }
+}
 fn sqlite() -> laravel::Application {
     crate::routes_app(&[("DATABASE_URL", "sqlite::memory:")])
 }
@@ -275,6 +353,168 @@ async fn values_on_sqlite() -> laravel::Result<()> {
     check("sqlite").await
 }
 
+// Use the same SQLite literal for the raw, boolean-cast and hidden model fields.
+mod sqlite_tinyints {
+    use super::{model, run, sqlite};
+    use app::php::{self, SQLITE_TINY_GAP, not_translated};
+
+    include!("../../../templates/laravel-rust-0.1/sqlite_tiny.rs");
+
+    #[model(table = "tinyint_cells")]
+    pub struct TinyintCell {
+        pub id: i64,
+        pub raw_flag: Option<SqliteTiny<i64>>,
+        pub cast_flag: Option<SqliteTiny<bool>>,
+        #[serde(skip)]
+        pub secret_flag: Option<SqliteTiny<i64>>,
+    }
+
+    #[laravel::test(app = sqlite)]
+    async fn tinyint_json_preserves_integers_booleans_and_nulls() -> laravel::Result<()> {
+        run(
+            "CREATE TABLE tinyint_cells (id INTEGER PRIMARY KEY, raw_flag TINYINT(1), \
+             cast_flag TINYINT(1), secret_flag TINYINT(1))"
+                .to_owned(),
+        )
+        .await?;
+        for (id, literal, raw, cast) in [
+            (1, "2", Some(2), Some(true)),
+            (2, "-1", Some(-1), Some(true)),
+            (3, "0", Some(0), Some(false)),
+            (4, "1", Some(1), Some(true)),
+            (5, "NULL", None, None),
+        ] {
+            run(format!(
+                "INSERT INTO tinyint_cells VALUES ({id}, {literal}, {literal}, {literal})"
+            ))
+            .await?;
+            let loaded = TinyintCell::find(id).await?.unwrap();
+            assert_eq!(loaded.id, id);
+            assert_eq!(opt_tiny_read(loaded.raw_flag)?, raw);
+            assert_eq!(opt_tiny_read(loaded.cast_flag)?, cast);
+            assert_eq!(opt_tiny_read(loaded.secret_flag)?, raw);
+            assert_eq!(
+                serde_json::to_value(&loaded).unwrap(),
+                serde_json::json!({"id": id, "raw_flag": raw, "cast_flag": cast}),
+                "{literal}"
+            );
+        }
+        assert_eq!(TinyintCell::query().count().await?, 5);
+        assert!(TinyintCell::query().exists().await?);
+        Ok(())
+    }
+
+    #[laravel::test(app = sqlite)]
+    async fn unsupported_tinyint_storage_fails_only_on_access() -> laravel::Result<()> {
+        run(
+            "CREATE TABLE tinyint_cells (id INTEGER PRIMARY KEY, raw_flag TINYINT(1), \
+             cast_flag TINYINT(1), secret_flag TINYINT(1))"
+                .to_owned(),
+        )
+        .await?;
+        run("INSERT INTO tinyint_cells VALUES
+            (1, 2, -1, 'N/A'), (2, NULL, 0, x'ff'),
+            (3, 1.25, 1, NULL), (4, 'N/A', 1, 1.25), (5, x'ff', 1, NULL),
+            (6, 1, 'N/A', NULL), (7, 1, 1.25, NULL), (8, 1, x'ff', NULL)"
+            .to_owned())
+        .await?;
+        assert_eq!(TinyintCell::query().count().await?, 8);
+        assert!(TinyintCell::query().exists().await?);
+        assert_eq!(
+            TinyintCell::query()
+                .filter(TinyintCell::raw_flag.eq(sqlite_tiny(2_i64)))
+                .count()
+                .await?,
+            1
+        );
+        for id in 1_i64..=8 {
+            let row = TinyintCell::find(id).await?.unwrap();
+            assert_eq!(row.id, id);
+            if id <= 2 {
+                assert_eq!(
+                    php::json_finite(&row)?,
+                    serde_json::json!({"id": id, "raw_flag": (id == 1).then_some(2), "cast_flag": id == 1})
+                );
+                let hidden = opt_tiny_read(row.secret_flag).unwrap_err();
+                assert_eq!(hidden.status().as_u16(), 501);
+                continue;
+            }
+            let error = if id <= 5 {
+                opt_tiny_read(row.raw_flag).unwrap_err()
+            } else {
+                opt_tiny_read(row.cast_flag).unwrap_err()
+            };
+            assert_eq!(error.status().as_u16(), 501);
+            assert_eq!(php::json_finite(&row).unwrap_err().status().as_u16(), 501);
+            assert_eq!(php::json_leaf(&row).unwrap_err().status().as_u16(), 501);
+            assert_eq!(php::view_float(&row).unwrap_err().status().as_u16(), 501);
+            let nested = php::json_request(async { php::json_finite(&[&row]) }).await?;
+            assert_eq!(nested.unwrap_err().status().as_u16(), 501);
+        }
+        assert_eq!(opt_tiny_read(opt_sqlite_tiny(Some(-1_i64)))?, Some(-1));
+        assert_eq!(
+            php::json_finite(&TinyintCell::find(1).await?.unwrap())?["raw_flag"],
+            2
+        );
+        Ok(())
+    }
+}
+
+// The regular driver table records the framework's Decimal behavior. Generated
+// SQLite models use this template so even a hidden numeric cell can be loaded.
+mod sqlite_cells {
+    use super::{db, model, run, sqlite};
+
+    include!("../../../templates/laravel-rust-0.1/sqlite_numeric.rs");
+
+    #[model(table = "numeric_cells")]
+    pub struct NumericCell {
+        pub id: i64,
+        #[serde(skip)]
+        pub secret_amount: Option<SqliteNumeric>,
+    }
+
+    #[laravel::test(app = sqlite)]
+    async fn numeric_cells_round_trip_without_exposing_hidden_values() -> laravel::Result<()> {
+        use SqliteNumeric::{Integer, Real, Text};
+
+        let sql =
+            "CREATE TABLE numeric_cells (id INTEGER PRIMARY KEY, secret_amount NUMERIC(24,2))";
+        run(sql.to_owned()).await?;
+        for (literal, expected) in [
+            ("9007199254740993", Some(Integer(9_007_199_254_740_993))),
+            (
+                "12345678901234567890.123456789",
+                Some(Real(1.234_567_890_123_456_7e19)),
+            ),
+            ("1e999", Some(Real(f64::INFINITY))),
+            ("'N/A'", Some(Text("N/A".to_owned()))),
+            ("NULL", None),
+        ] {
+            run(format!(
+                "INSERT INTO numeric_cells (secret_amount) VALUES ({literal})"
+            ))
+            .await?;
+            let row = db::default_connection()?
+                .query("SELECT secret_amount FROM numeric_cells ORDER BY id DESC LIMIT 1")
+                .select_one()
+                .await?
+                .unwrap();
+            let value = row.try_get::<Option<SqliteNumeric>>("secret_amount")?;
+            assert_eq!(value, expected, "{literal}");
+
+            let saved = NumericCell::create().secret_amount(value).await?;
+            let loaded = NumericCell::find(saved.id).await?.unwrap();
+            assert_eq!(loaded.secret_amount, expected, "{literal}");
+            assert_eq!(
+                serde_json::to_value(&loaded).unwrap(),
+                serde_json::json!({"id": saved.id})
+            );
+        }
+        Ok(())
+    }
+}
+
 #[laravel::test(app = postgres)]
 async fn values_on_postgres() -> laravel::Result<()> {
     if std::env::var_os("COGNATE_TEST_PG_URL").is_none() {
@@ -282,4 +522,91 @@ async fn values_on_postgres() -> laravel::Result<()> {
         return Ok(());
     }
     check("pgsql").await
+}
+
+mod sqlite_dates {
+    use super::{model, run, sqlite};
+    use app::clock;
+    use app::php::{self, SQLITE_DATE_GAP, time_json};
+    use laravel::time::tz::TimeZone;
+    use serde_json::json;
+
+    include!("../../../templates/laravel-rust-0.1/sqlite_date.rs");
+
+    #[model(table = "observations")]
+    pub struct Observation {
+        pub id: i64,
+        pub observed_on: Option<SqliteDate>,
+        #[serde(skip)]
+        pub secret_on: Option<SqliteDate>,
+    }
+
+    #[test]
+    fn date_casts_use_the_app_zone() {
+        let zone = TimeZone::get("Europe/Berlin").unwrap();
+        for (text, want) in [
+            ("2026-02-28", "2026-02-27T23:00:00.000000Z"),
+            ("2026-07-01 00:00:00", "2026-06-30T22:00:00.000000Z"),
+        ] {
+            let date = SqliteDate::<true>(text.to_owned().into());
+            assert_eq!(date.json_in(&zone), Some(json!(want)));
+        }
+        for text in [
+            "2026-02-29",
+            "2026-2-28 ",
+            "2026-02-28T00:00:00Z",
+            "2026-02-28 00:00:01",
+            "tomorrow",
+        ] {
+            let date = SqliteDate::<true>(text.to_owned().into());
+            assert_eq!(date.json_in(&zone), None, "{text}");
+        }
+    }
+
+    #[laravel::test(app = sqlite)]
+    async fn date_casts_are_checked_only_when_visible() -> laravel::Result<()> {
+        run(
+            "CREATE TABLE observations (id INTEGER PRIMARY KEY, observed_on DATE, secret_on DATE)"
+                .to_owned(),
+        )
+        .await?;
+        run("INSERT INTO observations VALUES
+            (1, '2026-02-28 00:00:00', 'not a date'),
+            (2, '2026-02-28', x'ff'),
+            (3, NULL, 17),
+            (4, '2026-02-29', NULL),
+            (5, '2026-02-28 07:00:00', NULL),
+            (6, 17, NULL),
+            (7, 1.25, NULL),
+            (8, x'ff', NULL)"
+            .to_owned())
+        .await?;
+        assert_eq!(Observation::query().count().await?, 8);
+        assert!(Observation::query().exists().await?);
+        let day = "2026-02-28T00:00:00.000000Z";
+        for id in 1_i64..=8 {
+            let row = Observation::find(id).await?.unwrap();
+            assert_eq!(row.id, id);
+            if id < 4 {
+                let expected = json!({"id": id, "observed_on": (id != 3).then_some(day)});
+                assert_eq!(php::json_finite(&row)?, expected);
+                assert_eq!(serde_json::to_value(&row).unwrap(), expected);
+                continue;
+            }
+            assert!(serde_json::to_value(&row).is_err());
+            assert_eq!(php::json_finite(&row).unwrap_err().status().as_u16(), 501);
+            assert_eq!(php::json_leaf(&row).unwrap_err().status().as_u16(), 501);
+            assert_eq!(php::view_float(&row).unwrap_err().status().as_u16(), 501);
+            let nested = php::json_request(async { php::json_finite(&[&row]) }).await?;
+            assert_eq!(nested.unwrap_err().status().as_u16(), 501);
+            let mixed = php::json_request(async { php::json_leaf((f64::NAN, &row)) }).await?;
+            assert_eq!(mixed.unwrap_err().status().as_u16(), 501);
+        }
+        let visible = Observation::find(1).await?.unwrap();
+        assert_eq!(php::json_finite(&visible)?["observed_on"], day);
+        let write = php::date_cast_from_text("2026-02-28".to_owned()).unwrap_err();
+        assert_eq!(write.status().as_u16(), 501);
+        assert_eq!(Observation::query().count().await?, 8);
+        Ok(())
+    }
 }

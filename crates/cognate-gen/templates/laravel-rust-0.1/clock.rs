@@ -315,7 +315,7 @@ impl From<&&DbTime> for laravel::db::Value<'_> {
 /// offset); PostgreSQL's `timestamp` is a wall clock, and its `timestamp with time zone` (mapped
 /// in an app whose zone is a fixed `UTC` only) a point in time.
 impl laravel::db::Decode for DbTime {
-    fn decode(row: &laravel::db::AnyRow, index: usize) -> laravel::Result<Self> {
+    fn decode(row: &laravel::db::Row, index: usize) -> laravel::Result<Self> {
         if let Ok(text) = <String as laravel::db::Decode>::decode(row, index) {
             return from_db_text_in(&text, timezone());
         }

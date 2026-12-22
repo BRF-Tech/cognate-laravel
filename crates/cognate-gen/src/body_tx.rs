@@ -18,6 +18,65 @@ use crate::names;
 use crate::php::{self, Expr, Stmt};
 use crate::report::{Gap, GapClass};
 
+pub(crate) enum InsertCatch {
+    AbortedCommit,
+    QueryException,
+}
+
+/// A direct insert and a catch that immediately returns from the transaction. Stay at
+/// the same level. A nested transaction rolls back to its savepoint before the catch,
+/// and a second query in the catch can itself fail before commit.
+pub(crate) fn insert_catch(stmts: &[S]) -> Option<InsertCatch> {
+    fn caught(stmt: &S) -> Option<InsertCatch> {
+        let S::App(app) = stmt else { return None };
+        let AppS::Try(t) = &**app else { return None };
+        let [S::App(write)] = t.body.as_slice() else {
+            return None;
+        };
+        let AppS::Effect(E::App(expr)) = &**write else {
+            return None;
+        };
+        let [catch] = t.catches.as_slice() else {
+            return None;
+        };
+        let [class] = catch.classes.as_slice() else {
+            return None;
+        };
+        let [S::App(exit)] = catch.body.as_slice() else {
+            return None;
+        };
+        if !matches!(&**expr, AppE::Create { .. })
+            || !matches!(
+                &**exit,
+                AppS::Return(E::Str(_) | E::Int(_) | E::Bool(_) | E::Float(_) | E::Null)
+                    | AppS::ReturnVoid
+            )
+        {
+            return None;
+        }
+        if catch.foreign_fails_closed
+            && class.eq_ignore_ascii_case(r"Illuminate\Database\QueryException")
+        {
+            Some(InsertCatch::QueryException)
+        } else if !catch.foreign_fails_closed && class.eq_ignore_ascii_case("Throwable") {
+            Some(InsertCatch::AbortedCommit)
+        } else {
+            None
+        }
+    }
+
+    stmts.iter().find_map(|stmt| {
+        let S::App(app) = stmt else { return None };
+        let AppS::Transaction {
+            body, tenant: None, ..
+        } = &**app
+        else {
+            return None;
+        };
+        body.iter().find_map(caught)
+    })
+}
+
 /// What a `return` inside a transaction's closure gives.
 #[derive(Debug, Clone, Default)]
 pub struct TxScope {
@@ -1291,7 +1350,8 @@ impl T<'_, '_> {
                     crate::ir::FieldType::I16
                         | crate::ir::FieldType::I32
                         | crate::ir::FieldType::I64
-                ) && !f.nullable =>
+                ) && !f.nullable
+                    && !f.sqlite_tiny =>
             {
                 let (v, ty) = self.expr(line, value)?;
                 if ty != Ty::Int {

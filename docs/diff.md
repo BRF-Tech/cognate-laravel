@@ -373,10 +373,10 @@ the recorder took right before it ran:
 - **SQLite.** Each distinct snapshot is built once into `replay/snap/<sha>.sqlite`: the
   `sqlite_master` statements, then the rows (`sqlite_sequence` included, so auto-increment
   ids continue where the test's did), then indexes and triggers, so restoring fires no
-  trigger. Before each request the file is copied over the target's database, with a new
-  SQLite change counter: built snapshots share one, and a target that keeps its connection
-  open between requests (a pooled Laravel Rust app) would otherwise go on reading its cached
-  pages of the previous snapshot.
+  trigger. SQLite restores it through its backup API. Before restoring, the harness
+  checks both file headers and obtains exclusive access to both databases. SQLite
+  updates the change counter so an idle pooled connection sees each restored snapshot.
+  The header check reads one database image into memory at a time.
 - **PostgreSQL** (experimental): see section 6.
 
 `--reset test` restores only at a test's first request; later requests of the test see
@@ -643,10 +643,11 @@ following.
    for replays only, in the bridge's signed envelope (`replay.http_fakes`, [bridge.md](bridge.md)),
    and PHP's shim applies them there; a PHP app that isn't a replay copy drops them.
 3. **The database snapshot.** It uses the database the harness resets:
-   - SQLite: `--candidate-db path/to/file.sqlite`. The harness copies the snapshot over this
-     file before every request (with a new change counter, so pooled connections reread it)
-     and reads it afterwards, so the candidate must not hold a write lock, an uncommitted
-     transaction or a WAL file between requests.
+   - SQLite: `--candidate-db path/to/file.sqlite`. Use a dedicated, writable file in
+     DELETE journal mode. Finish reads and writes between requests. Idle connections
+     can stay open. The harness stops on a WAL header, a `-wal`, `-shm` or `-journal`
+     side file, or an active reader or writer. Let SQLite recover and close the
+     database cleanly before replay. Never remove recovery files by hand.
    - PostgreSQL (experimental): `--candidate-db pgsql:cognate_<name>`. The harness drops and
      recreates this database from the snapshot's template before every request, with
      `WITH (FORCE)`, so connections are dropped; the next request carries
