@@ -6,7 +6,10 @@
 //! `getPluralIndex`) and `FileLoader` (the tables in `lines.rs` were merged the way it merges
 //! files), as of Laravel 13. Plain Rust, no I/O: the tables are data.
 
+use std::cell::Cell;
 use std::cmp::Ordering;
+
+use crate::php_case::{ucfirst_settled, upper_settled};
 
 /// A value in a PHP language file.
 #[derive(Debug, Clone, Copy)]
@@ -357,13 +360,16 @@ fn falsy(s: &str) -> bool {
 }
 
 /// The translator for one locale, with the app's fallback locale.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Translator<'a> {
     pub tables: &'a Tables,
     /// The current locale (`app()->getLocale()`).
     pub locale: &'a str,
     /// `config('app.fallback_locale')`.
     pub fallback: &'a str,
+    /// A `:Key` or `:KEY` of an answer needed a case mapping PHP 8.3 to 8.6 don't all agree on
+    /// (`crate::php_case`): the answer isn't to be used.
+    pub unsettled: Cell<bool>,
 }
 
 impl<'a> Translator<'a> {
@@ -406,7 +412,7 @@ impl<'a> Translator<'a> {
         let locale = self.pick(locale);
         if let Some(line) = self.json_line(locale, key) {
             let text = if falsy(line) { key } else { line };
-            return Line::Text(make_replacements(text, replace));
+            return Line::Text(self.replace(text, replace));
         }
         let (namespace, group, item) = parse_key(key);
         let locales = if fallback {
@@ -419,7 +425,7 @@ impl<'a> Translator<'a> {
                 return line;
             }
         }
-        Line::Text(make_replacements(key, replace))
+        Line::Text(self.replace(key, replace))
     }
 
     /// `Translator::getLine`: a string, or a non-empty array with every leaf replaced.
@@ -442,8 +448,8 @@ impl<'a> Translator<'a> {
             Some(item) => arr_get(lines, item)?,
         };
         match node {
-            Node::Text(text) => Some(Line::Text(make_replacements(text, replace))),
-            Node::Group(items) if !items.is_empty() => Some(walk(node, replace)),
+            Node::Text(text) => Some(Line::Text(self.replace(text, replace))),
+            Node::Group(items) if !items.is_empty() => Some(self.walk(node, replace)),
             _ => None,
         }
     }
@@ -490,7 +496,31 @@ impl<'a> Translator<'a> {
             Some(_) => {}
             None => replace.push(("count", number.into())),
         }
-        make_replacements(&choose(&line, number, locale), &replace)
+        self.replace(&choose(&line, number, locale), &replace)
+    }
+
+    fn replace(&self, line: &str, replace: &[(&str, Arg)]) -> String {
+        if !replacements_settled(line, replace) {
+            self.unsettled.set(true);
+        }
+        make_replacements(line, replace)
+    }
+
+    /// `array_walk_recursive` with `makeReplacements` on every leaf.
+    fn walk(&self, node: Node, replace: &[(&str, Arg)]) -> Line {
+        match node {
+            Node::Text(text) => Line::Text(self.replace(text, replace)),
+            Node::Scalar(php, json) if replace.is_empty() => {
+                Line::Scalar(php.to_owned(), json.to_owned())
+            }
+            Node::Scalar(php, _) => Line::Text(self.replace(php, replace)),
+            Node::Group(items) => Line::Group(
+                items
+                    .iter()
+                    .map(|(k, v)| ((*k).to_owned(), self.walk(*v, replace)))
+                    .collect(),
+            ),
+        }
     }
 }
 
@@ -524,26 +554,6 @@ fn arr_get(lines: &'static [(&'static str, Node)], item: &str) -> Option<Node> {
     Some(current)
 }
 
-/// `array_walk_recursive` with `makeReplacements` on every leaf.
-fn walk(node: Node, replace: &[(&str, Arg)]) -> Line {
-    match node {
-        Node::Text(text) => Line::Text(make_replacements(text, replace)),
-        Node::Scalar(php, json) => {
-            if replace.is_empty() {
-                Line::Scalar(php.to_owned(), json.to_owned())
-            } else {
-                Line::Text(make_replacements(php, replace))
-            }
-        }
-        Node::Group(items) => Line::Group(
-            items
-                .iter()
-                .map(|(k, v)| ((*k).to_owned(), walk(*v, replace)))
-                .collect(),
-        ),
-    }
-}
-
 /// `Str::upper`: `mb_strtoupper`.
 fn upper(s: &str) -> String {
     s.to_uppercase()
@@ -556,6 +566,22 @@ fn ucfirst(s: &str) -> String {
         Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
         None => String::new(),
     }
+}
+
+/// Whether PHP 8.3 to 8.6, and Laravel 12 and 13, all give [`make_replacements`] alike: a value's
+/// `:Key` and `:KEY` are asked only where the line has them.
+pub fn replacements_settled(line: &str, replace: &[(&str, Arg)]) -> bool {
+    replace.iter().all(|(key, value)| {
+        let value = value.php_string();
+        let (first, all) = (ucfirst(key), upper(key));
+        upper_settled(key)
+            && ucfirst_settled(key)
+            // A key of one letter has one of them, `:KEY`, which PHP sets last.
+            && (first == all
+                || ucfirst_settled(&value)
+                || !line.contains(&format!(":{first}")))
+            && (upper_settled(&value) || !line.contains(&format!(":{all}")))
+    })
 }
 
 /// `Translator::makeReplacements`: `:key`, `:Key` and `:KEY`, by `strtr`.

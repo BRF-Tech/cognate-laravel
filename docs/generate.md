@@ -1287,6 +1287,12 @@ The guards, each with its reason:
   or the `file:line` where the translation stops; the report's unit lists why. Also a route a
   dispatcher can't decide, a request without an optional route parameter the handler needs, and a
   view a computed name picks that didn't convert.
+- **A letter whose title case isn't its upper case** (`ß`, `ǆ`, `ﬁ`, Georgian) as the first of a
+  translation's `:Name` replacement: Laravel 13 gives `Ss`, Laravel 12 `SS`.
+- **A character whose case PHP 8.3 to 8.6 change differently** (their Unicode versions differ: a few
+  dozen newer letters, and Σ beside some newer marks) in `mb_strtolower()`, `mb_strtoupper()`, a
+  translation's `:Name` or `:NAME` replacement, and a value under the `lowercase` or `uppercase`
+  rule.
 - **A JSON response** stops before writing its status or body if the value contains a
   non-finite number or more than 512 nested arrays and objects. The outer response
   counts toward that limit. Rust strings always contain valid UTF-8. The same depth
@@ -2655,7 +2661,8 @@ translated and refused forms, with PHP's answers on Laravel 12 and 13.
   `json_decode(.., true)` reads it. Named arguments written out of the parameters' order are a
   gap unless each is a plain value (their order of evaluation would change).
 - **`mb_strtolower()` / `mb_strtoupper()`**: Unicode's full case mapping, the Greek final sigma
-  included (PHP 8.3's mbstring), as Rust's `str::to_lowercase` / `to_uppercase`.
+  included (PHP 8.3's mbstring), as Rust's `str::to_lowercase` / `to_uppercase`. A character PHP 8.3
+  to 8.6 change differently stops the request ([Run-time guards](#run-time-guards)).
 - **Redirects** answer like Laravel's `Redirector`: Symfony's `RedirectResponse`, its HTML page
   (`setTargetUrl()`), `text/html; charset=utf-8` and `Location` (`crate::php::redirect_response`;
   laravel-rust's `Redirect` has no body). `redirect()->away($url)` keeps the URL as given;

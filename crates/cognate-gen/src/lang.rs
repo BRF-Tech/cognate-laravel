@@ -772,6 +772,7 @@ mod tests {
             tables: &TABLES,
             locale,
             fallback: "en",
+            unsettled: std::cell::Cell::new(false),
         }
     }
 
@@ -842,6 +843,52 @@ mod tests {
             make_replacements(":n", &[("n", Arg::Float(0.1 + 0.2))]),
             "0.3"
         );
+    }
+
+    /// The rows of php/tests/fixtures/text-case.json, which Laravel's translator wrote.
+    #[test]
+    fn replacements_change_case_like_php() {
+        let table: serde_json::Value =
+            serde_json::from_str(include_str!("../../../php/tests/fixtures/text-case.json"))
+                .unwrap();
+        let old = &table["answers"]["12"]["lines"];
+        let rows = table["answers"]["13"]["lines"].as_array().unwrap();
+        assert!(rows.len() >= 10);
+        for (i, row) in rows.iter().enumerate() {
+            let replace: Vec<(&str, Arg)> = row[1]
+                .as_object()
+                .unwrap()
+                .iter()
+                .map(|(k, v)| (k.as_str(), Arg::from(v.as_str().unwrap())))
+                .collect();
+            let line = row[0].as_str().unwrap();
+            // Laravel 13's `Str::ucfirst()` is another: where they differ the answer is marked.
+            let alike = old[i] == *row;
+            assert_eq!(replacements_settled(line, &replace), alike, "{row}");
+            if alike {
+                assert_eq!(
+                    make_replacements(line, &replace),
+                    row[2].as_str().unwrap(),
+                    "{row}"
+                );
+            }
+        }
+    }
+
+    /// A replacement PHP 8.3 to 8.6 upper-case differently marks the answer, only where the line
+    /// asks for it in upper case.
+    #[test]
+    fn a_replacement_the_versions_change_differently_is_marked() {
+        for (key, value, unsettled) in [
+            ("messages.nested.deep", "\u{19B}", true),
+            ("messages.nested", "\u{19B}", true),
+            ("messages.nested.deep", "a\u{19B}", false),
+            ("messages.welcome", "\u{19B}", false),
+        ] {
+            let t = t("en");
+            t.get(key, &[("name", Arg::from(value))], None, true);
+            assert_eq!(t.unsettled.get(), unsettled, "{key} {value:?}");
+        }
     }
 
     #[test]

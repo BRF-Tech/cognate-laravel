@@ -8,11 +8,12 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
-	"strings"
+
+	"app/php"
 )
 
 func hashAlgo(name, f string) {
-	if !strings.EqualFold(name, "sha256") {
+	if !php.EqualFold(name, "sha256") {
 		stop(f + "() with another algorithm than sha256 isn't translated")
 	}
 }

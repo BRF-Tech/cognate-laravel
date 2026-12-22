@@ -6854,6 +6854,38 @@ fn the_go_runtimes_full_lowercase_is_unicodes() {
         got, want,
         "lowerFull isn't Unicode's full lowercase differences"
     );
+
+    // upperFull: every code point whose unconditional full uppercase mapping is more than one
+    // code point. No other line of SpecialCasing.txt has an uppercase mapping of its own, but
+    // U+0130's, which is itself.
+    let want_upper: BTreeMap<u32, Vec<u32>> = data
+        .lines()
+        .filter_map(|line| line.strip_prefix("special: "))
+        .map(|rest| rest.split('#').next().unwrap().split(';').map(str::trim))
+        .map(Iterator::collect::<Vec<&str>>)
+        .filter(|fields| fields.get(4).is_none_or(|c| c.is_empty()))
+        .map(|fields| {
+            let upper: Vec<u32> = fields[3].split_whitespace().map(code).collect();
+            (code(fields[0]), upper)
+        })
+        .filter(|(c, upper)| upper != &[*c])
+        .collect();
+    assert!(want_upper.values().all(|upper| upper.len() > 1));
+    let got_upper: BTreeMap<u32, Vec<u32>> = block("var upperFull = map[rune]string{")
+        .lines()
+        .filter_map(|line| line.trim().trim_end_matches(',').split_once(':'))
+        .map(|(c, upper)| {
+            let upper = upper.trim().trim_matches('"').split("\\u");
+            (
+                hex(c.trim().trim_start_matches("0x")),
+                upper.filter(|s| !s.is_empty()).map(hex).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got_upper, want_upper,
+        "upperFull isn't Unicode's full uppercase differences"
+    );
     let mut got_mid: Vec<u32> = block("var caseIgnorableMid = []rune{")
         .split(|ch: char| ch == ',' || ch.is_whitespace())
         .filter_map(|s| s.strip_prefix("0x"))
@@ -6868,6 +6900,27 @@ fn the_go_runtimes_full_lowercase_is_unicodes() {
     assert!(
         lower.contains("0x03A3") && lower.contains("0x03C2"),
         "mbStrToLowerChunk doesn't apply Final_Sigma to U+03A3"
+    );
+}
+
+/// The Go runtime's text case table (php/case_test.go's textCaseTable) is the shared one PHP
+/// wrote (php/tests/fixtures/text-case.json's `answers`).
+#[test]
+fn the_go_runtimes_text_case_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-go/php/case_test.go");
+    let copy = template
+        .split_once("const textCaseTable = `")
+        .and_then(|(_, rest)| rest.split_once('`'))
+        .expect("textCaseTable")
+        .0;
+    let copy: serde_json::Value = serde_json::from_str(copy).unwrap();
+    let path = cognate_dir().join("php/tests/fixtures/text-case.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert!(table["answers"]["13"]["names"].as_array().unwrap().len() > 20);
+    assert_eq!(
+        copy, table["answers"],
+        "copy php/tests/fixtures/text-case.json's answers into case_test.go"
     );
 }
 

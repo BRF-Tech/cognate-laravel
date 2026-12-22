@@ -34,7 +34,7 @@ class ShelfController
         $data = $request->validate([
             'name' => 'required|string|max:64',
             'opens_at' => 'nullable|date',
-            'count' => 'nullable|integer|min:1|max:5',
+            'count' => 'nullable|integer|min:1|max:5', 'code' => 'nullable|string|lowercase', 'mark' => 'nullable|string|uppercase',
         ]);
 
         $shelf = Shelf::create([
