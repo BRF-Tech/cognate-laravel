@@ -1,0 +1,1242 @@
+{
+    "format": "cognate.text-case/1",
+    "about": "Where Laravel changes a text's case, as PHP answers it, by Laravel major: `upper` = [text, mb_strtoupper()], `ucfirst` = [text, Str::ucfirst()] (mb_ucfirst() on 13, the upper case on 12), `names` = [field, Validator::getDisplayableAttribute()], `rules` = [value, whether `lowercase` passes, whether `uppercase` passes], `lines` = [line, replacements, the translator's answer]; `versions` = what wrote or confirmed every row. Written and checked by examples/medialibrary/php/tests/Feature/TextCaseTest.php.",
+    "versions": [
+        "PHP 8.3.37, Laravel 12.77.0",
+        "PHP 8.4.28, Laravel 13.46.0"
+    ],
+    "answers": {
+        "12": {
+            "upper": [
+                [
+                    "abc XYZ 09",
+                    "ABC XYZ 09"
+                ],
+                [
+                    "straße",
+                    "STRASSE"
+                ],
+                [
+                    "ß",
+                    "SS"
+                ],
+                [
+                    "ﬁn",
+                    "FIN"
+                ],
+                [
+                    "ﬄ",
+                    "FFL"
+                ],
+                [
+                    "ŉ",
+                    "ʼN"
+                ],
+                [
+                    "ǰ",
+                    "J̌"
+                ],
+                [
+                    "ΐ",
+                    "Ϊ́"
+                ],
+                [
+                    "ᾳ",
+                    "ΑΙ"
+                ],
+                [
+                    "ᾼ",
+                    "ΑΙ"
+                ],
+                [
+                    "ῷ",
+                    "Ω͂Ι"
+                ],
+                [
+                    "և",
+                    "ԵՒ"
+                ],
+                [
+                    "ǆ",
+                    "Ǆ"
+                ],
+                [
+                    "ǅ",
+                    "Ǆ"
+                ],
+                [
+                    "Ǆ",
+                    "Ǆ"
+                ],
+                [
+                    "ŷ",
+                    "Ŷ"
+                ],
+                [
+                    "ÿ",
+                    "Ÿ"
+                ],
+                [
+                    "µ",
+                    "Μ"
+                ],
+                [
+                    "ı",
+                    "I"
+                ],
+                [
+                    "i",
+                    "I"
+                ],
+                [
+                    "İ",
+                    "İ"
+                ],
+                [
+                    "iİ",
+                    "Iİ"
+                ],
+                [
+                    "οδος",
+                    "ΟΔΟΣ"
+                ],
+                [
+                    "ς",
+                    "Σ"
+                ],
+                [
+                    "ͅ",
+                    "Ι"
+                ],
+                [
+                    "ſ",
+                    "S"
+                ],
+                [
+                    "K",
+                    "K"
+                ],
+                [
+                    "ა",
+                    "Ა"
+                ],
+                [
+                    "Ა",
+                    "Ა"
+                ],
+                [
+                    "ꭰ",
+                    "Ꭰ"
+                ],
+                [
+                    "𐐨",
+                    "𐐀"
+                ],
+                [
+                    "çağrı ünal",
+                    "ÇAĞRI ÜNAL"
+                ],
+                [
+                    "中文",
+                    "中文"
+                ],
+                [
+                    "",
+                    ""
+                ]
+            ],
+            "ucfirst": [
+                [
+                    "abc XYZ 09",
+                    "Abc XYZ 09"
+                ],
+                [
+                    "straße",
+                    "Straße"
+                ],
+                [
+                    "ß",
+                    "SS"
+                ],
+                [
+                    "ﬁn",
+                    "FIn"
+                ],
+                [
+                    "ﬄ",
+                    "FFL"
+                ],
+                [
+                    "ŉ",
+                    "ʼN"
+                ],
+                [
+                    "ǰ",
+                    "J̌"
+                ],
+                [
+                    "ΐ",
+                    "Ϊ́"
+                ],
+                [
+                    "ᾳ",
+                    "ΑΙ"
+                ],
+                [
+                    "ᾼ",
+                    "ΑΙ"
+                ],
+                [
+                    "ῷ",
+                    "Ω͂Ι"
+                ],
+                [
+                    "և",
+                    "ԵՒ"
+                ],
+                [
+                    "ǆ",
+                    "Ǆ"
+                ],
+                [
+                    "ǅ",
+                    "Ǆ"
+                ],
+                [
+                    "Ǆ",
+                    "Ǆ"
+                ],
+                [
+                    "ŷ",
+                    "Ŷ"
+                ],
+                [
+                    "ÿ",
+                    "Ÿ"
+                ],
+                [
+                    "µ",
+                    "Μ"
+                ],
+                [
+                    "ı",
+                    "I"
+                ],
+                [
+                    "i",
+                    "I"
+                ],
+                [
+                    "İ",
+                    "İ"
+                ],
+                [
+                    "iİ",
+                    "Iİ"
+                ],
+                [
+                    "οδος",
+                    "Οδος"
+                ],
+                [
+                    "ς",
+                    "Σ"
+                ],
+                [
+                    "ͅ",
+                    "Ι"
+                ],
+                [
+                    "ſ",
+                    "S"
+                ],
+                [
+                    "K",
+                    "K"
+                ],
+                [
+                    "ა",
+                    "Ა"
+                ],
+                [
+                    "Ა",
+                    "Ა"
+                ],
+                [
+                    "ꭰ",
+                    "Ꭰ"
+                ],
+                [
+                    "𐐨",
+                    "𐐀"
+                ],
+                [
+                    "çağrı ünal",
+                    "Çağrı ünal"
+                ],
+                [
+                    "中文",
+                    "中文"
+                ],
+                [
+                    "",
+                    ""
+                ]
+            ],
+            "names": [
+                [
+                    "name",
+                    "name"
+                ],
+                [
+                    "first_name",
+                    "first name"
+                ],
+                [
+                    "firstName",
+                    "first name"
+                ],
+                [
+                    "FirstName",
+                    "first name"
+                ],
+                [
+                    "URL",
+                    "u r l"
+                ],
+                [
+                    "userID",
+                    "user i d"
+                ],
+                [
+                    "a1B2",
+                    "a1 b2"
+                ],
+                [
+                    "first name",
+                    "first name"
+                ],
+                [
+                    "first  name",
+                    "first name"
+                ],
+                [
+                    "first-name",
+                    "first-name"
+                ],
+                [
+                    "_x",
+                    " x"
+                ],
+                [
+                    "x_",
+                    "x "
+                ],
+                [
+                    "x__y",
+                    "x  y"
+                ],
+                [
+                    "items.0.unitPrice",
+                    "items.0.unit price"
+                ],
+                [
+                    "Été",
+                    "été"
+                ],
+                [
+                    "étéFin",
+                    "été fin"
+                ],
+                [
+                    "straßeNr",
+                    "straße nr"
+                ],
+                [
+                    "İl",
+                    "i̇l"
+                ],
+                [
+                    "ilÇe",
+                    "ilçe"
+                ],
+                [
+                    "ΟΔΟΣ",
+                    "οδος"
+                ],
+                [
+                    "οδοςA",
+                    "οδος a"
+                ],
+                [
+                    "a b",
+                    "ab"
+                ],
+                [
+                    "a Bc",
+                    "a bc"
+                ],
+                [
+                    "tab\tbed",
+                    "tab bed"
+                ],
+                [
+                    "x ünlü",
+                    "xünlü"
+                ],
+                [
+                    "K",
+                    "k"
+                ],
+                [
+                    "9lives",
+                    "9lives"
+                ],
+                [
+                    "aÀb",
+                    "aàb"
+                ],
+                [
+                    "",
+                    ""
+                ]
+            ],
+            "rules": [
+                [
+                    "abc",
+                    true,
+                    false
+                ],
+                [
+                    "ABC",
+                    false,
+                    true
+                ],
+                [
+                    "Abc",
+                    false,
+                    false
+                ],
+                [
+                    "123",
+                    true,
+                    true
+                ],
+                [
+                    "straße",
+                    true,
+                    false
+                ],
+                [
+                    "STRASSE",
+                    false,
+                    true
+                ],
+                [
+                    "STRAßE",
+                    false,
+                    false
+                ],
+                [
+                    "ŉ",
+                    true,
+                    false
+                ],
+                [
+                    "ʼN",
+                    false,
+                    true
+                ],
+                [
+                    "ﬁ",
+                    true,
+                    false
+                ],
+                [
+                    "ᾳ",
+                    true,
+                    false
+                ],
+                [
+                    "ᾼ",
+                    false,
+                    false
+                ],
+                [
+                    "ΑΙ",
+                    false,
+                    true
+                ],
+                [
+                    "ǅ",
+                    false,
+                    false
+                ],
+                [
+                    "İ",
+                    false,
+                    true
+                ],
+                [
+                    "i̇",
+                    true,
+                    false
+                ],
+                [
+                    "ı",
+                    true,
+                    false
+                ],
+                [
+                    "ς",
+                    true,
+                    false
+                ],
+                [
+                    "οδοσ",
+                    true,
+                    false
+                ],
+                [
+                    "οδος",
+                    true,
+                    false
+                ],
+                [
+                    "Σ",
+                    false,
+                    true
+                ],
+                [
+                    "ა",
+                    true,
+                    false
+                ],
+                [
+                    "中文",
+                    true,
+                    true
+                ],
+                [
+                    1,
+                    false,
+                    false
+                ],
+                [
+                    0,
+                    false,
+                    false
+                ],
+                [
+                    1.5,
+                    false,
+                    false
+                ],
+                [
+                    true,
+                    false,
+                    false
+                ],
+                [
+                    false,
+                    false,
+                    false
+                ],
+                [
+                    null,
+                    false,
+                    false
+                ]
+            ],
+            "lines": [
+                [
+                    "The :attribute field.",
+                    {
+                        "attribute": "straße"
+                    },
+                    "The straße field."
+                ],
+                [
+                    ":Name, :NAME, :name",
+                    {
+                        "name": "straße"
+                    },
+                    "Straße, STRASSE, straße"
+                ],
+                [
+                    ":Name, :NAME, :name",
+                    {
+                        "name": "ßa"
+                    },
+                    "SSa, SSA, ßa"
+                ],
+                [
+                    ":Name, :NAME, :name",
+                    {
+                        "name": "ŉ"
+                    },
+                    "ʼN, ʼN, ŉ"
+                ],
+                [
+                    ":Name, :NAME, :name",
+                    {
+                        "name": "ǆ"
+                    },
+                    "Ǆ, Ǆ, ǆ"
+                ],
+                [
+                    ":Name, :NAME, :name",
+                    {
+                        "name": "ilk"
+                    },
+                    "Ilk, ILK, ilk"
+                ],
+                [
+                    ":Größe :GRÖSSE :größe",
+                    {
+                        "größe": "ß"
+                    },
+                    "SS SS ß"
+                ],
+                [
+                    ":ßa :SSa :SSA",
+                    {
+                        "ßa": "x"
+                    },
+                    "x X X"
+                ],
+                [
+                    ":A :a",
+                    {
+                        "a": "ﬁn"
+                    },
+                    "FIN ﬁn"
+                ],
+                [
+                    ":Ab :AB :a",
+                    {
+                        "a": "x",
+                        "ab": "ﬁ"
+                    },
+                    "FI FI x"
+                ]
+            ]
+        },
+        "13": {
+            "upper": [
+                [
+                    "abc XYZ 09",
+                    "ABC XYZ 09"
+                ],
+                [
+                    "straße",
+                    "STRASSE"
+                ],
+                [
+                    "ß",
+                    "SS"
+                ],
+                [
+                    "ﬁn",
+                    "FIN"
+                ],
+                [
+                    "ﬄ",
+                    "FFL"
+                ],
+                [
+                    "ŉ",
+                    "ʼN"
+                ],
+                [
+                    "ǰ",
+                    "J̌"
+                ],
+                [
+                    "ΐ",
+                    "Ϊ́"
+                ],
+                [
+                    "ᾳ",
+                    "ΑΙ"
+                ],
+                [
+                    "ᾼ",
+                    "ΑΙ"
+                ],
+                [
+                    "ῷ",
+                    "Ω͂Ι"
+                ],
+                [
+                    "և",
+                    "ԵՒ"
+                ],
+                [
+                    "ǆ",
+                    "Ǆ"
+                ],
+                [
+                    "ǅ",
+                    "Ǆ"
+                ],
+                [
+                    "Ǆ",
+                    "Ǆ"
+                ],
+                [
+                    "ŷ",
+                    "Ŷ"
+                ],
+                [
+                    "ÿ",
+                    "Ÿ"
+                ],
+                [
+                    "µ",
+                    "Μ"
+                ],
+                [
+                    "ı",
+                    "I"
+                ],
+                [
+                    "i",
+                    "I"
+                ],
+                [
+                    "İ",
+                    "İ"
+                ],
+                [
+                    "iİ",
+                    "Iİ"
+                ],
+                [
+                    "οδος",
+                    "ΟΔΟΣ"
+                ],
+                [
+                    "ς",
+                    "Σ"
+                ],
+                [
+                    "ͅ",
+                    "Ι"
+                ],
+                [
+                    "ſ",
+                    "S"
+                ],
+                [
+                    "K",
+                    "K"
+                ],
+                [
+                    "ა",
+                    "Ა"
+                ],
+                [
+                    "Ა",
+                    "Ა"
+                ],
+                [
+                    "ꭰ",
+                    "Ꭰ"
+                ],
+                [
+                    "𐐨",
+                    "𐐀"
+                ],
+                [
+                    "çağrı ünal",
+                    "ÇAĞRI ÜNAL"
+                ],
+                [
+                    "中文",
+                    "中文"
+                ],
+                [
+                    "",
+                    ""
+                ]
+            ],
+            "ucfirst": [
+                [
+                    "abc XYZ 09",
+                    "Abc XYZ 09"
+                ],
+                [
+                    "straße",
+                    "Straße"
+                ],
+                [
+                    "ß",
+                    "Ss"
+                ],
+                [
+                    "ﬁn",
+                    "Fin"
+                ],
+                [
+                    "ﬄ",
+                    "Ffl"
+                ],
+                [
+                    "ŉ",
+                    "ʼN"
+                ],
+                [
+                    "ǰ",
+                    "J̌"
+                ],
+                [
+                    "ΐ",
+                    "Ϊ́"
+                ],
+                [
+                    "ᾳ",
+                    "ᾼ"
+                ],
+                [
+                    "ᾼ",
+                    "ᾼ"
+                ],
+                [
+                    "ῷ",
+                    "ῼ͂"
+                ],
+                [
+                    "և",
+                    "Եւ"
+                ],
+                [
+                    "ǆ",
+                    "ǅ"
+                ],
+                [
+                    "ǅ",
+                    "ǅ"
+                ],
+                [
+                    "Ǆ",
+                    "ǅ"
+                ],
+                [
+                    "ŷ",
+                    "Ŷ"
+                ],
+                [
+                    "ÿ",
+                    "Ÿ"
+                ],
+                [
+                    "µ",
+                    "Μ"
+                ],
+                [
+                    "ı",
+                    "I"
+                ],
+                [
+                    "i",
+                    "I"
+                ],
+                [
+                    "İ",
+                    "İ"
+                ],
+                [
+                    "iİ",
+                    "Iİ"
+                ],
+                [
+                    "οδος",
+                    "Οδος"
+                ],
+                [
+                    "ς",
+                    "Σ"
+                ],
+                [
+                    "ͅ",
+                    "Ι"
+                ],
+                [
+                    "ſ",
+                    "S"
+                ],
+                [
+                    "K",
+                    "K"
+                ],
+                [
+                    "ა",
+                    "ა"
+                ],
+                [
+                    "Ა",
+                    "Ა"
+                ],
+                [
+                    "ꭰ",
+                    "Ꭰ"
+                ],
+                [
+                    "𐐨",
+                    "𐐀"
+                ],
+                [
+                    "çağrı ünal",
+                    "Çağrı ünal"
+                ],
+                [
+                    "中文",
+                    "中文"
+                ],
+                [
+                    "",
+                    ""
+                ]
+            ],
+            "names": [
+                [
+                    "name",
+                    "name"
+                ],
+                [
+                    "first_name",
+                    "first name"
+                ],
+                [
+                    "firstName",
+                    "first name"
+                ],
+                [
+                    "FirstName",
+                    "first name"
+                ],
+                [
+                    "URL",
+                    "u r l"
+                ],
+                [
+                    "userID",
+                    "user i d"
+                ],
+                [
+                    "a1B2",
+                    "a1 b2"
+                ],
+                [
+                    "first name",
+                    "first name"
+                ],
+                [
+                    "first  name",
+                    "first name"
+                ],
+                [
+                    "first-name",
+                    "first-name"
+                ],
+                [
+                    "_x",
+                    " x"
+                ],
+                [
+                    "x_",
+                    "x "
+                ],
+                [
+                    "x__y",
+                    "x  y"
+                ],
+                [
+                    "items.0.unitPrice",
+                    "items.0.unit price"
+                ],
+                [
+                    "Été",
+                    "été"
+                ],
+                [
+                    "étéFin",
+                    "été fin"
+                ],
+                [
+                    "straßeNr",
+                    "straße nr"
+                ],
+                [
+                    "İl",
+                    "i̇l"
+                ],
+                [
+                    "ilÇe",
+                    "ilçe"
+                ],
+                [
+                    "ΟΔΟΣ",
+                    "οδος"
+                ],
+                [
+                    "οδοςA",
+                    "οδος a"
+                ],
+                [
+                    "a b",
+                    "ab"
+                ],
+                [
+                    "a Bc",
+                    "a bc"
+                ],
+                [
+                    "tab\tbed",
+                    "tab bed"
+                ],
+                [
+                    "x ünlü",
+                    "xünlü"
+                ],
+                [
+                    "K",
+                    "k"
+                ],
+                [
+                    "9lives",
+                    "9lives"
+                ],
+                [
+                    "aÀb",
+                    "aàb"
+                ],
+                [
+                    "",
+                    ""
+                ]
+            ],
+            "rules": [
+                [
+                    "abc",
+                    true,
+                    false
+                ],
+                [
+                    "ABC",
+                    false,
+                    true
+                ],
+                [
+                    "Abc",
+                    false,
+                    false
+                ],
+                [
+                    "123",
+                    true,
+                    true
+                ],
+                [
+                    "straße",
+                    true,
+                    false
+                ],
+                [
+                    "STRASSE",
+                    false,
+                    true
+                ],
+                [
+                    "STRAßE",
+                    false,
+                    false
+                ],
+                [
+                    "ŉ",
+                    true,
+                    false
+                ],
+                [
+                    "ʼN",
+                    false,
+                    true
+                ],
+                [
+                    "ﬁ",
+                    true,
+                    false
+                ],
+                [
+                    "ᾳ",
+                    true,
+                    false
+                ],
+                [
+                    "ᾼ",
+                    false,
+                    false
+                ],
+                [
+                    "ΑΙ",
+                    false,
+                    true
+                ],
+                [
+                    "ǅ",
+                    false,
+                    false
+                ],
+                [
+                    "İ",
+                    false,
+                    true
+                ],
+                [
+                    "i̇",
+                    true,
+                    false
+                ],
+                [
+                    "ı",
+                    true,
+                    false
+                ],
+                [
+                    "ς",
+                    true,
+                    false
+                ],
+                [
+                    "οδοσ",
+                    true,
+                    false
+                ],
+                [
+                    "οδος",
+                    true,
+                    false
+                ],
+                [
+                    "Σ",
+                    false,
+                    true
+                ],
+                [
+                    "ა",
+                    true,
+                    false
+                ],
+                [
+                    "中文",
+                    true,
+                    true
+                ],
+                [
+                    1,
+                    false,
+                    false
+                ],
+                [
+                    0,
+                    false,
+                    false
+                ],
+                [
+                    1.5,
+                    false,
+                    false
+                ],
+                [
+                    true,
+                    false,
+                    false
+                ],
+                [
+                    false,
+                    false,
+                    false
+                ],
+                [
+                    null,
+                    false,
+                    false
+                ]
+            ],
+            "lines": [
+                [
+                    "The :attribute field.",
+                    {
+                        "attribute": "straße"
+                    },
+                    "The straße field."
+                ],
+                [
+                    ":Name, :NAME, :name",
+                    {
+                        "name": "straße"
+                    },
+                    "Straße, STRASSE, straße"
+                ],
+                [
+                    ":Name, :NAME, :name",
+                    {
+                        "name": "ßa"
+                    },
+                    "Ssa, SSA, ßa"
+                ],
+                [
+                    ":Name, :NAME, :name",
+                    {
+                        "name": "ŉ"
+                    },
+                    "ʼN, ʼN, ŉ"
+                ],
+                [
+                    ":Name, :NAME, :name",
+                    {
+                        "name": "ǆ"
+                    },
+                    "ǅ, Ǆ, ǆ"
+                ],
+                [
+                    ":Name, :NAME, :name",
+                    {
+                        "name": "ilk"
+                    },
+                    "Ilk, ILK, ilk"
+                ],
+                [
+                    ":Größe :GRÖSSE :größe",
+                    {
+                        "größe": "ß"
+                    },
+                    "Ss SS ß"
+                ],
+                [
+                    ":ßa :SSa :SSA",
+                    {
+                        "ßa": "x"
+                    },
+                    "x :SSa X"
+                ],
+                [
+                    ":A :a",
+                    {
+                        "a": "ﬁn"
+                    },
+                    "FIN ﬁn"
+                ],
+                [
+                    ":Ab :AB :a",
+                    {
+                        "a": "x",
+                        "ab": "ﬁ"
+                    },
+                    "Fi FI x"
+                ]
+            ]
+        }
+    }
+}

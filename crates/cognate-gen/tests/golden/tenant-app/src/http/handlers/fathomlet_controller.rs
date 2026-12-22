@@ -319,5 +319,5 @@ pub async fn lower() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upper() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "upper": (crate::php::json_finite(&("οδος".to_owned().to_uppercase()))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "upper": (crate::php::json_finite(&(crate::php::mb_strtoupper(&"οδος".to_owned())?))?) })).checked()?.into_response())
 }

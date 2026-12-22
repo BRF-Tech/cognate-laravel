@@ -359,13 +359,55 @@ fn json_object(request: &Request) -> bool {
         && request.content().is_some_and(|body| body.trim_ascii_start().starts_with(b"{"))
 }
 
-/// Before `$request->validate([...])`: the body read, and `501` when a rule key is all digits or
-/// starts with `*` (`odd_keys`) and the JSON body is a non-empty list or a scalar (PHP's input
-/// then has keys `0`, `1`, ..; laravel-rust's none).
-pub async fn before_validate(request: &mut Request, odd_keys: bool) -> laravel::Result<()> {
+/// What [`before_validate`] asks of an input's rules.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RuleKeys {
+    /// A rule key is a number or starts with `*`.
+    pub odd: bool,
+    /// The keys with a `lowercase` rule, and those with an `uppercase` one.
+    pub lowercase: &'static [&'static str],
+    pub uppercase: &'static [&'static str],
+}
+
+impl From<bool> for RuleKeys {
+    fn from(odd: bool) -> Self {
+        Self {
+            odd,
+            ..Self::default()
+        }
+    }
+}
+
+/// Before `$request->validate([...])`: the body read, and `501` where laravel-rust's validation
+/// would answer otherwise than PHP's:
+///
+/// - a rule key is all digits or starts with `*` and the JSON body is a non-empty list or a scalar
+///   (PHP's input then has keys `0`, `1`, ..; laravel-rust's none);
+/// - a `lowercase` or `uppercase` rule of a value that isn't text (PHP compares `mb_strtolower()`'s
+///   text with the value by `===`, laravel-rust with the value's text), or of a text PHP 8.3 to 8.6
+///   don't all map alike (`crate::php_case`).
+pub async fn before_validate(request: &mut Request, rules: impl Into<RuleKeys>) -> laravel::Result<()> {
+    let rules = rules.into();
     here(request)?;
     request.load_input().await?;
-    if odd_keys && request.extension::<NonObjectJson>().is_some() {
+    if !rules.lowercase.is_empty() || !rules.uppercase.is_empty() {
+        let tree = request.parse::<Map<String, Value>>()?;
+        let settled: [(&[&str], fn(&str) -> bool); 2] = [
+            (rules.lowercase, crate::php_case::lower_settled),
+            (rules.uppercase, crate::php_case::upper_settled),
+        ];
+        for (keys, settled) in settled {
+            for value in keys.iter().filter_map(|key| tree.get(*key)) {
+                match value {
+                    Value::Null => {}
+                    Value::String(text) if settled(text) => {}
+                    Value::String(_) => return Err(not_here(request, crate::php_case::GAP)),
+                    _ => return Err(not_here(request, "a value that isn't text under a `lowercase` or `uppercase` rule")),
+                }
+            }
+        }
+    }
+    if rules.odd && request.extension::<NonObjectJson>().is_some() {
         return Err(not_here(
             request,
             "a JSON body that is a list or a scalar, validated with a rule key that is a number or starts with `*`",
@@ -387,14 +429,14 @@ pub async fn before_validate(request: &mut Request, odd_keys: bool) -> laravel::
 /// a query when the framework has no body input object to transform.
 pub async fn validate<T>(
     request: &mut Request,
-    odd_keys: bool,
+    rules: impl Into<RuleKeys>,
     keys: &[&str],
     query_text: bool,
 ) -> laravel::Result<T>
 where
     T: serde::de::DeserializeOwned + laravel::validation::ValidatesRequest + Send,
 {
-    before_validate(request, odd_keys).await?;
+    before_validate(request, rules).await?;
     let query = (!has_form(request) && !json_object(request) && !keys.is_empty() && request.uri().query().is_some())
         .then(|| query_values(request));
     if query_text && let Some(Ok(query)) = &query && keys.iter().any(|key| query.contains_key(*key)) {

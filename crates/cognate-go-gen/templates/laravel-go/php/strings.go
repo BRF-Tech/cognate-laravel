@@ -105,22 +105,34 @@ func LTrim(s string) string { return strings.TrimLeft(s, PHPWhitespace) }
 func RTrim(s string) string { return strings.TrimRight(s, PHPWhitespace) }
 
 // StrToLower and StrToUpper are PHP 8's strtolower() and strtoupper(): ASCII only.
+// They work on bytes: every other byte stays as it is, one that isn't UTF-8 included, so an offset
+// into the answer is an offset into s.
 func StrToLower(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= 'A' && r <= 'Z' {
-			return r + 32
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 32
 		}
-		return r
-	}, s)
+	}
+
+	return string(b)
 }
 
 func StrToUpper(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= 'a' && r <= 'z' {
-			return r - 32
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'a' && c <= 'z' {
+			b[i] = c - 32
 		}
-		return r
-	}, s)
+	}
+
+	return string(b)
+}
+
+// EqualFold is PHP's case-insensitive equality (strcasecmp() === 0, class names): only ASCII
+// letters fold. strings.EqualFold also folds Unicode's (`ſ` with `s`, the Kelvin sign with `k`).
+func EqualFold(a, b string) bool {
+	return len(a) == len(b) && StrToLower(a) == StrToLower(b)
 }
 
 // UcFirst is PHP's ucfirst(): the first byte upper-cased when it is an ASCII letter.
@@ -139,17 +151,11 @@ func UcFirst(s string) string {
 // (mbChunk), and the condition sees past a chunk's edge only as mbStrToLowerChunk says. The
 // generator translates the call only for an app whose PHP range admits no version before 8.3.
 func MbStrToLower(s string) string {
-	ascii := true
-	for i := 0; i < len(s); i++ {
-		if s[i] >= utf8.RuneSelf {
-			ascii = false
-			break
-		}
+	if isASCII(s) {
+		return StrToLower(s)
 	}
-	if ascii {
-		return strings.ToLower(s)
-	}
-	runes := []rune(s)
+	runes := caseRunes(s)
+	settledLower(runes)
 	var b strings.Builder
 	b.Grow(len(s))
 	var prev, cur []rune
@@ -186,8 +192,165 @@ func mbStrToLowerChunk(out, chunk, prev, rest []rune) []rune {
 	return out
 }
 
-// MbStrToUpper is mbstring's upper-case mapping, as far as Unicode's simple mapping goes.
-func MbStrToUpper(s string) string { return strings.ToUpper(s) }
+// MbStrToUpper is mb_strtoupper(): Unicode's full uppercase mapping (mbstring's since 7.3), with
+// no language's rules. No condition of SpecialCasing.txt changes an uppercase mapping, so each
+// code point maps on its own.
+func MbStrToUpper(s string) string {
+	if isASCII(s) {
+		return StrToUpper(s)
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range caseRunes(s) {
+		settledUpper(r)
+		if full, ok := upperFull[r]; ok {
+			b.WriteString(full)
+			continue
+		}
+		b.WriteRune(unicode.ToUpper(r))
+	}
+
+	return b.String()
+}
+
+// mbUcfirst is Str::ucfirst(): the first character through mb_strtoupper(), or the 501 where
+// Laravel 12 and 13 differ (titleIsNotUpper).
+func mbUcfirst(s string) string {
+	first, size := utf8.DecodeRuneInString(s)
+	if inRanges(titleIsNotUpper, first) {
+		stop(ucfirstGap)
+	}
+
+	return MbStrToUpper(s[:size]) + s[size:]
+}
+
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+
+	return true
+}
+
+// caseRunes is a text's code points for a case mapping. mbstring puts a `?` where the text isn't
+// UTF-8, by its own count of the broken sequences, which this code doesn't follow: 501.
+func caseRunes(s string) []rune {
+	if !utf8.ValidString(s) {
+		stop("a case mapping of text that isn't UTF-8 isn't translated: mbstring puts `?` in it")
+	}
+
+	return []rune(s)
+}
+
+// upperFull holds each code point whose full uppercase mapping (SpecialCasing.txt, with no
+// condition) is more than one code point; the others' is the simple one (unicode.ToUpper). The
+// generator's golden tests check it against the Unicode data they vendor.
+var upperFull = map[rune]string{
+	0x00DF: "\u0053\u0053",
+	0xFB00: "\u0046\u0046",
+	0xFB01: "\u0046\u0049",
+	0xFB02: "\u0046\u004C",
+	0xFB03: "\u0046\u0046\u0049",
+	0xFB04: "\u0046\u0046\u004C",
+	0xFB05: "\u0053\u0054",
+	0xFB06: "\u0053\u0054",
+	0x0587: "\u0535\u0552",
+	0xFB13: "\u0544\u0546",
+	0xFB14: "\u0544\u0535",
+	0xFB15: "\u0544\u053B",
+	0xFB16: "\u054E\u0546",
+	0xFB17: "\u0544\u053D",
+	0x0149: "\u02BC\u004E",
+	0x0390: "\u0399\u0308\u0301",
+	0x03B0: "\u03A5\u0308\u0301",
+	0x01F0: "\u004A\u030C",
+	0x1E96: "\u0048\u0331",
+	0x1E97: "\u0054\u0308",
+	0x1E98: "\u0057\u030A",
+	0x1E99: "\u0059\u030A",
+	0x1E9A: "\u0041\u02BE",
+	0x1F50: "\u03A5\u0313",
+	0x1F52: "\u03A5\u0313\u0300",
+	0x1F54: "\u03A5\u0313\u0301",
+	0x1F56: "\u03A5\u0313\u0342",
+	0x1FB6: "\u0391\u0342",
+	0x1FC6: "\u0397\u0342",
+	0x1FD2: "\u0399\u0308\u0300",
+	0x1FD3: "\u0399\u0308\u0301",
+	0x1FD6: "\u0399\u0342",
+	0x1FD7: "\u0399\u0308\u0342",
+	0x1FE2: "\u03A5\u0308\u0300",
+	0x1FE3: "\u03A5\u0308\u0301",
+	0x1FE4: "\u03A1\u0313",
+	0x1FE6: "\u03A5\u0342",
+	0x1FE7: "\u03A5\u0308\u0342",
+	0x1FF6: "\u03A9\u0342",
+	0x1F80: "\u1F08\u0399",
+	0x1F81: "\u1F09\u0399",
+	0x1F82: "\u1F0A\u0399",
+	0x1F83: "\u1F0B\u0399",
+	0x1F84: "\u1F0C\u0399",
+	0x1F85: "\u1F0D\u0399",
+	0x1F86: "\u1F0E\u0399",
+	0x1F87: "\u1F0F\u0399",
+	0x1F88: "\u1F08\u0399",
+	0x1F89: "\u1F09\u0399",
+	0x1F8A: "\u1F0A\u0399",
+	0x1F8B: "\u1F0B\u0399",
+	0x1F8C: "\u1F0C\u0399",
+	0x1F8D: "\u1F0D\u0399",
+	0x1F8E: "\u1F0E\u0399",
+	0x1F8F: "\u1F0F\u0399",
+	0x1F90: "\u1F28\u0399",
+	0x1F91: "\u1F29\u0399",
+	0x1F92: "\u1F2A\u0399",
+	0x1F93: "\u1F2B\u0399",
+	0x1F94: "\u1F2C\u0399",
+	0x1F95: "\u1F2D\u0399",
+	0x1F96: "\u1F2E\u0399",
+	0x1F97: "\u1F2F\u0399",
+	0x1F98: "\u1F28\u0399",
+	0x1F99: "\u1F29\u0399",
+	0x1F9A: "\u1F2A\u0399",
+	0x1F9B: "\u1F2B\u0399",
+	0x1F9C: "\u1F2C\u0399",
+	0x1F9D: "\u1F2D\u0399",
+	0x1F9E: "\u1F2E\u0399",
+	0x1F9F: "\u1F2F\u0399",
+	0x1FA0: "\u1F68\u0399",
+	0x1FA1: "\u1F69\u0399",
+	0x1FA2: "\u1F6A\u0399",
+	0x1FA3: "\u1F6B\u0399",
+	0x1FA4: "\u1F6C\u0399",
+	0x1FA5: "\u1F6D\u0399",
+	0x1FA6: "\u1F6E\u0399",
+	0x1FA7: "\u1F6F\u0399",
+	0x1FA8: "\u1F68\u0399",
+	0x1FA9: "\u1F69\u0399",
+	0x1FAA: "\u1F6A\u0399",
+	0x1FAB: "\u1F6B\u0399",
+	0x1FAC: "\u1F6C\u0399",
+	0x1FAD: "\u1F6D\u0399",
+	0x1FAE: "\u1F6E\u0399",
+	0x1FAF: "\u1F6F\u0399",
+	0x1FB3: "\u0391\u0399",
+	0x1FBC: "\u0391\u0399",
+	0x1FC3: "\u0397\u0399",
+	0x1FCC: "\u0397\u0399",
+	0x1FF3: "\u03A9\u0399",
+	0x1FFC: "\u03A9\u0399",
+	0x1FB2: "\u1FBA\u0399",
+	0x1FB4: "\u0386\u0399",
+	0x1FC2: "\u1FCA\u0399",
+	0x1FC4: "\u0389\u0399",
+	0x1FF2: "\u1FFA\u0399",
+	0x1FF4: "\u038F\u0399",
+	0x1FB7: "\u0391\u0342\u0399",
+	0x1FC7: "\u0397\u0342\u0399",
+	0x1FF7: "\u03A9\u0342\u0399",
+}
 
 // lowerFull holds each code point whose full lowercase mapping (SpecialCasing.txt, with no
 // condition) isn't its simple one (unicode.ToLower). The generator's golden tests check it

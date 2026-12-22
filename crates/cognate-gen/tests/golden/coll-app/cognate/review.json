@@ -20,7 +20,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/ShelfController.php",
-            "sha256": "ba4080ba73777cfd3e3a1c7adf24c4595013270a71b61a6f860353dd4b1e0b12"
+            "sha256": "137bb0ee202dc9902e1d9d164666177f88a9c1746a85fcdc166a529cccaeb882"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -43,7 +43,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/ShelfController.php",
-            "sha256": "ba4080ba73777cfd3e3a1c7adf24c4595013270a71b61a6f860353dd4b1e0b12"
+            "sha256": "137bb0ee202dc9902e1d9d164666177f88a9c1746a85fcdc166a529cccaeb882"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"

@@ -332,6 +332,39 @@ mod tests {
         });
     }
 
+    /// A `lowercase` or `uppercase` rule of a value PHP's `===` refuses and laravel-rust's text
+    /// comparison takes (a number, a boolean), of an array (PHP throws), or of a text the PHP
+    /// versions map differently answers `501`; any other text, `null` and a missing key go on.
+    #[test]
+    fn a_case_rule_this_code_doesnt_follow_is_a_guard() {
+        let rules = RuleKeys {
+            odd: false,
+            lowercase: &["low"],
+            uppercase: &["up"],
+        };
+        run(async {
+            for (body, stops) in [
+                ("{}", false),
+                (r#"{"low":"abc","up":"ABC"}"#, false),
+                (r#"{"low":"ABC","up":"straße"}"#, false),
+                (r#"{"low":null,"other":1}"#, false),
+                ("{\"low\":\"\u{19B}\",\"up\":\"\u{A7DC}\"}", false),
+                ("{\"low\":\"\u{A7DC}\"}", true),
+                ("{\"up\":\"\u{19B}\"}", true),
+                (r#"{"low":1}"#, true),
+                (r#"{"up":true}"#, true),
+                (r#"{"up":["A"]}"#, true),
+            ] {
+                let mut request = request("POST", "/x", Some("application/json"), body.as_bytes());
+                let answer = before_validate(&mut request, rules).await;
+                assert_eq!(answer.is_err(), stops, "{body}");
+                if let Err(error) = answer {
+                    crate::errors::guard_tests::assert_guard(body, &error);
+                }
+            }
+        });
+    }
+
     /// The bytes go on as they came: the raw body, the JSON body and the query read the same as
     /// on the request without the check, and `Content-Length` / `Transfer-Encoding` stay.
     #[test]

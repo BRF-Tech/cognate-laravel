@@ -11,7 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"go.laravel.com/web"
 )
@@ -192,7 +191,9 @@ func replaceAll(o Object, replace Object) Object {
 }
 
 // makeReplacements is Translator::makeReplacements: `:Key` with Str::ucfirst of the value,
-// `:KEY` with Str::upper, `:key` with the value, through strtr (longest match first).
+// `:KEY` with Str::upper, `:key` with the value, through strtr (longest match first). A value is
+// upper-cased only for a placeholder the line has: strtr reads no other, and a value this code
+// can't upper-case (a 501) isn't one PHP's answer shows.
 func makeReplacements(line string, replace Object) string {
 	if len(replace) == 0 {
 		return line
@@ -200,21 +201,18 @@ func makeReplacements(line string, replace Object) string {
 	pairs := map[string]string{}
 	for _, p := range replace {
 		value := Str(p.Value)
-		pairs[":"+mbUcfirst(p.Key)] = mbUcfirst(value)
-		pairs[":"+strings.ToUpper(p.Key)] = strings.ToUpper(value)
+		upper := ":" + MbStrToUpper(p.Key)
+		// A key of one letter has one of them, `:KEY`, which PHP sets last.
+		if first := ":" + mbUcfirst(p.Key); first != upper && strings.Contains(line, first) {
+			pairs[first] = mbUcfirst(value)
+		}
+		if strings.Contains(line, upper) {
+			pairs[upper] = MbStrToUpper(value)
+		}
 		pairs[":"+p.Key] = value
 	}
 
 	return strtr(line, pairs)
-}
-
-func mbUcfirst(s string) string {
-	r, size := utf8.DecodeRuneInString(s)
-	if size == 0 {
-		return s
-	}
-
-	return strings.ToUpper(string(r)) + s[size:]
 }
 
 // strtr is PHP's strtr($text, $pairs): at each position the longest key that matches, left to

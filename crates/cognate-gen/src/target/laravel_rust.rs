@@ -135,6 +135,10 @@ impl Target for LaravelRust {
         }
         add("src/clock.rs", clock_rs(app));
         add("src/php.rs", php_rs(app));
+        add(
+            "src/php_case.rs",
+            include_str!("../../templates/laravel-rust/php_case.rs").to_owned(),
+        );
         if !app.app_fns.is_empty() {
             add("src/app_code.rs", app_code::module(app));
         }
@@ -544,7 +548,9 @@ fn lib_rs(app: &App) -> String {
     if !app.app_fns.is_empty() {
         s.push_str("pub mod app_code;\n");
     }
-    s.push_str("pub mod clock;\npub mod route_check;\npub mod errors;\npub mod php;\n");
+    s.push_str(
+        "pub mod clock;\npub mod route_check;\npub mod errors;\npub mod php;\npub mod php_case;\n",
+    );
     if super::bridge::php_session_used(app) {
         s.push_str("pub mod php_session;\n");
     }
@@ -2735,9 +2741,25 @@ fn input_module(m: &InputModule) -> String {
             .map(|f| lit(f.key.as_deref().unwrap_or(&f.name)))
             .collect::<Vec<_>>()
             .join(", ");
+        let keys_with = |rule: &Rule| {
+            let keys = input.fields.iter().filter(|f| f.rules.contains(rule));
+            keys.map(|f| lit(f.key.as_deref().unwrap_or(&f.name)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let (lower, upper) = (keys_with(&Rule::Lowercase), keys_with(&Rule::Uppercase));
+        let rule_keys = if lower.is_empty() && upper.is_empty() {
+            format!(
+                "    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).\n    pub const PHP_ODD_KEYS: bool = {odd};"
+            )
+        } else {
+            format!(
+                "    /// What src/http/php_input.rs `before_validate` asks of the rules: whether a key is a\n    /// number or starts with `*`, and the keys with a `lowercase` or `uppercase` rule.\n    pub const PHP_ODD_KEYS: crate::http::php_input::RuleKeys = crate::http::php_input::RuleKeys {{\n        odd: {odd},\n        lowercase: &[{lower}],\n        uppercase: &[{upper}],\n    }};"
+            )
+        };
         let _ = writeln!(
             s,
-            "\nimpl {} {{\n    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).\n    pub const PHP_ODD_KEYS: bool = {odd};\n    /// The PHP field names consumed by this validator.\n    pub const PHP_KEYS: &'static [&'static str] = &[{keys}];\n    /// All fields are plain text with request-independent checks.\n    pub const PHP_QUERY_TEXT: bool = {query_text};\n}}",
+            "\nimpl {} {{\n{rule_keys}\n    /// The PHP field names consumed by this validator.\n    pub const PHP_KEYS: &'static [&'static str] = &[{keys}];\n    /// All fields are plain text with request-independent checks.\n    pub const PHP_QUERY_TEXT: bool = {query_text};\n}}",
             input.name
         );
         if let Authorization::Derived { middleware, .. } = &input.auth {
@@ -5282,10 +5304,9 @@ fn expr(e: &E) -> String {
                 ("strtolower", [x]) => format!("{x}.to_ascii_lowercase()"),
                 ("strtoupper", [x]) => format!("{x}.to_ascii_uppercase()"),
                 // PHP 8's mbstring: Unicode's full case mapping; lower case with the Greek final sigma
-                // as PHP 8.3 applies it, 64 code points at a time (`crate::php::mb_strtolower`), upper
-                // case as Rust's `str::to_uppercase`.
-                ("mb_strtolower", [x]) => format!("crate::php::mb_strtolower(&{x})"),
-                ("mb_strtoupper", [x]) => format!("{x}.to_uppercase()"),
+                // as PHP 8.3 applies it, 64 code points at a time (`crate::php::mb_strtolower`).
+                ("mb_strtolower", [x]) => format!("crate::php::mb_strtolower(&{x})?"),
+                ("mb_strtoupper", [x]) => format!("crate::php::mb_strtoupper(&{x})?"),
                 ("ucfirst", [x]) => format!(
                     "{{ let text = {x}; let mut chars = text.chars(); match chars.next() {{ Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(), None => String::new() }} }}"
                 ),

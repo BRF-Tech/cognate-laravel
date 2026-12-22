@@ -364,10 +364,14 @@ pub fn mb_substr(s: &str, start: i64, length: Option<i64>) -> String {
 /// sigma preceded by a cased letter and not followed by one, case-ignorable characters skipped
 /// on either side, lowers to final sigma. mbstring lowers 64 code points at a time, and the
 /// condition sees past a chunk's edge only as `mb_lower_chunk` says. The generator translates
-/// the call only for an app whose PHP range admits no version before 8.3.
-pub fn mb_strtolower(s: &str) -> String {
+/// the call only for an app whose PHP range admits no version before 8.3. A text PHP 8.3 to 8.6
+/// don't all lower alike answers 501 (`crate::php_case`).
+pub fn mb_strtolower(s: &str) -> laravel::Result<String> {
     if s.is_ascii() {
-        return s.to_ascii_lowercase();
+        return Ok(s.to_ascii_lowercase());
+    }
+    if !crate::php_case::lower_settled(s) {
+        return Err(not_translated(crate::php_case::GAP));
     }
     const CHUNK: usize = 64;
     let chars: Vec<char> = s.chars().collect();
@@ -380,7 +384,16 @@ pub fn mb_strtolower(s: &str) -> String {
         out.extend(cur.iter());
         std::mem::swap(&mut prev, &mut cur);
     }
-    out
+    Ok(out)
+}
+
+/// `mb_strtoupper($s)` in UTF-8: Unicode's full uppercase mapping (`str::to_uppercase`), with no
+/// language's rules. A text PHP 8.3 to 8.6 don't all map alike answers 501 (`crate::php_case`).
+pub fn mb_strtoupper(s: &str) -> laravel::Result<String> {
+    if !crate::php_case::upper_settled(s) {
+        return Err(not_translated(crate::php_case::GAP));
+    }
+    Ok(s.to_uppercase())
 }
 
 /// One chunk's lowercase, appended to `out`. A capital sigma's final-sigma condition skips
@@ -1470,7 +1483,16 @@ pub const FLOAT_JSON_GAP: &str = "PHP's json_encode throws on NAN/INF: the PHP a
 
 tokio::task_local! {
     // A worker may poll many requests, and a request may move to another worker.
-    static JSON_GAP: std::cell::Cell<bool>;
+    static JSON_GAP: std::cell::Cell<Option<&'static str>>;
+}
+
+/// Stop from a function that returns no error: the request answers the 501 with `why`, as after a
+/// lost float ([`json_request`]). Outside an HTTP request there is nothing to mark, so the job or
+/// command fails here, naming `why`.
+pub fn stop_request(why: &'static str) {
+    if JSON_GAP.try_with(|gap| gap.set(Some(why))).is_err() {
+        panic!("{why}");
+    }
 }
 
 /// Run one HTTP request, including error rendering. Once serde_json has replaced a non-finite
@@ -1478,7 +1500,7 @@ tokio::task_local! {
 /// the whole pipeline, including responses that do not use `Json`.
 pub async fn json_request<F: std::future::Future>(future: F) -> laravel::Result<F::Output> {
     JSON_GAP
-        .scope(std::cell::Cell::new(false), async move {
+        .scope(std::cell::Cell::new(None), async move {
             let output = future.await;
             check_json_gap()?;
             Ok(output)
@@ -1506,7 +1528,7 @@ fn checked_finite<T: ?Sized + serde::Serialize>(value: &T) -> laravel::Result<bo
 pub fn json_leaf<T: serde::Serialize>(value: T) -> laravel::Result<T> {
     if !checked_finite(&value)? {
         JSON_GAP
-            .try_with(|gap| gap.set(true))
+            .try_with(|gap| gap.set(Some(FLOAT_JSON_GAP)))
             .map_err(|_| not_translated(FLOAT_JSON_GAP))?;
     }
     Ok(value)
@@ -1526,8 +1548,8 @@ pub fn view_float<T: serde::Serialize>(value: T) -> laravel::Result<T> {
 
 /// Stop before a write or an RPC. Checking the flag never clears it.
 pub fn check_json_gap() -> laravel::Result<()> {
-    if JSON_GAP.try_with(std::cell::Cell::get).unwrap_or(false) {
-        return Err(not_translated(FLOAT_JSON_GAP));
+    if let Some(why) = JSON_GAP.try_with(std::cell::Cell::get).unwrap_or(None) {
+        return Err(not_translated(why));
     }
     Ok(())
 }
@@ -3560,7 +3582,7 @@ mod mb_case_tests {
 
     /// The Rust target's translation of `mb_strtolower()`.
     fn lowered(text: &str) -> String {
-        super::mb_strtolower(text)
+        super::mb_strtolower(text).unwrap()
     }
 
     fn fnv(bytes: &[u8], mut h: u64) -> u64 {
@@ -3693,6 +3715,27 @@ mod mb_case_tests {
             texts.push(cps.iter().map(|c| char::from_u32(*c).unwrap()).collect());
         }
         texts
+    }
+
+    /// A character the PHP versions map differently stops with the 501, in a request through
+    /// `stop_request` too, and outside one there with its reason.
+    #[test]
+    fn a_character_the_versions_map_differently_is_a_guard() {
+        for error in [
+            super::mb_strtolower("A\u{A7DC}").unwrap_err(),
+            super::mb_strtoupper("a\u{19B}").unwrap_err(),
+        ] {
+            assert_eq!(error.status().as_u16(), 501);
+            assert_eq!(super::Exception::caught(&error, &[]).message, crate::php_case::GAP);
+        }
+        assert_eq!(super::mb_strtoupper("straße ŉ").unwrap(), "STRASSE ʼN");
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let stopped = runtime.block_on(super::json_request(async {
+            super::stop_request(crate::php_case::GAP);
+        }));
+        assert_eq!(stopped.unwrap_err().status().as_u16(), 501);
+        assert!(runtime.block_on(super::json_request(async {})).is_ok());
+        assert!(std::panic::catch_unwind(|| super::stop_request(crate::php_case::GAP)).is_err());
     }
 
     #[test]

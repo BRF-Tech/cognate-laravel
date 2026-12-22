@@ -627,6 +627,11 @@ the app takes and no render callback sees. One constructor makes the error,
 `php.Render` answers it with `Not Implemented`, and Laravel Go's log names the reason. The Go
 guards:
 
+- a letter whose title case isn't its upper case (`ß`) as the first of a translation's `:Name`
+  replacement, which Laravel 12 and 13 change differently.
+- a character whose case PHP 8.3 to 8.6 change differently, in `mb_strtolower()`,
+  `mb_strtoupper()`, a translation's `:Name` or `:NAME` replacement, and a value under the
+  `lowercase` or `uppercase` rule.
 - a JSON response that would encode invalid UTF-8, more than 512 nested containers or
   a non-finite number. This includes JSON returned by an error renderer. A failed renderer
   sends the guard response without the original status or headers.
