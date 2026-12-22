@@ -3,7 +3,7 @@ module github.com/brf-tech/cognate-laravel/go
 go 1.27
 
 require (
-	go.laravel.com v0.4.0
+	go.laravel.com v0.5.0
 	golang.org/x/crypto v0.59.0
 )
 

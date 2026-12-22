@@ -633,7 +633,7 @@ pub enum S {
         quietly: bool,
         /// The model, when it has an `id` key: the write goes through a keyed query, so the
         /// `updated_at` the generated clock gives is written even when it equals the stored one
-        /// (a model-level `update!` replaces an unchanged `updated_at` with laravel-rust's clock).
+        /// (before 0.5.0 a model-level `update!` replaced it with laravel-rust's clock).
         model: Option<String>,
     },
     /// The end of a guard prefix: the rest of the PHP body, from this place (`file:line`), isn't

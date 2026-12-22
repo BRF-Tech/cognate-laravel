@@ -59,7 +59,7 @@ jobs:
       - name: The stamp guard on the target and historical releases
         run: |
           set -euo pipefail
-          for v in target 0.1.5 0.2.0; do
+          for v in target 0.1.5 0.2.0 0.4.0; do
             COGNATE_STAMP_GUARD_LARAVEL_RUST=$v \
               bash .github/scripts/rust-tests.sh a_stamp_builds_only_as_a_raw_identifier \
               cargo test --locked -p cognate-gen --test stamp_guard -- --ignored --show-output

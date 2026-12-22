@@ -7,7 +7,7 @@ use serde_json::json;
 fn go_report() -> serde_json::Value {
     json!({
         "schema": "cognate.generate/2",
-        "target": {"id": "laravel-go", "version": "go.laravel.com v0.4.0"},
+        "target": {"id": "laravel-go", "version": "go.laravel.com v0.5.0"},
         "summary": {"units": 2},
         "bridge": {"wired": {"adapter_call": 0, "http_forward": 1}},
         "units": [
@@ -93,7 +93,7 @@ fn incomplete_or_contradictory_evidence_fails() {
         ("/target/version", json!("")),
         ("/summary/units", json!(1)),
         ("/bridge/wired", json!([0, 1, 0, 0])),
-        ("/target", json!(["laravel-go", "0.4.0"])),
+        ("/target", json!(["laravel-go", "0.5.0"])),
         ("/summary", json!([2])),
         ("/bridge", json!([{"adapter_call": 0, "http_forward": 1}])),
         ("/units/0", json!(["handler", "handler:a", "partial", []])),
