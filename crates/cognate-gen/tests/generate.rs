@@ -168,6 +168,8 @@ mod policy_reach;
 mod report_counts;
 #[path = "common/stub_reach.rs"]
 mod stub_reach;
+#[path = "common/unparsed_files.rs"]
+mod unparsed_files;
 
 const FIXTURES: &[&str] = &[
     "diff-app",
@@ -10953,4 +10955,44 @@ fn a_dispatched_event_answers_501_when_the_facts_have_no_listeners() {
         report.contains("event `OrderShipped` dispatched"),
         "{report}"
     );
+}
+
+/// An app file the parser can't read in full is never translated from what is left of it: its
+/// routes answer 501 and the report names the file and the line, and where the file reaches the
+/// rest of the app, so does everything else.
+#[test]
+fn nothing_is_translated_from_a_file_that_does_not_parse() {
+    for case in unparsed_files::CASES {
+        let mut opts = options("translate-app");
+        let dir = tempfile::tempdir().unwrap();
+        opts.app_dir = case.write(&opts.app_dir, dir.path());
+        let generated = cognate_gen::generate(&opts).unwrap();
+        case.check(
+            &generated,
+            "src/http/handlers/post_controller.rs",
+            "the handler answers `501 Not Implemented`",
+            "Post::",
+        );
+    }
+}
+
+/// A broken file that isn't the running app's code (a test, a package) changes nothing.
+#[test]
+fn a_broken_file_outside_the_running_app_changes_nothing() {
+    let mut opts = options("translate-app");
+    let expected = cognate_gen::generate(&opts).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    opts.app_dir = unparsed_files::copy(&opts.app_dir, dir.path(), unparsed_files::write_unrelated);
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let files = |g: &cognate_gen::Generated| -> BTreeMap<String, String> {
+        let report = serde_json::to_string_pretty(&g.report).unwrap();
+        g.files
+            .iter()
+            .map(|f| (f.path.clone(), f.contents.clone()))
+            .chain([("the report".to_owned(), report)])
+            .collect()
+    };
+    let (expected, got) = (files(&expected), files(&generated));
+    let difference = unparsed_files::first_difference(&expected, &got);
+    assert!(difference.is_none(), "{difference:?}");
 }

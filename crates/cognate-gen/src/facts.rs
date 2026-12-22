@@ -269,6 +269,10 @@ pub struct Facts {
     /// PSR-4 prefixes (`App\`) and their directories, longest first.
     psr4: Vec<(String, PathBuf)>,
     cache: RefCell<HashMap<PathBuf, Rc<php::File>>>,
+    /// The files that don't parse, looked for once before the first file is used.
+    unparsed: std::cell::OnceCell<crate::unparsed::Unparsed>,
+    /// A file that doesn't parse and that look didn't cover (`Facts::unexpected_unparsed`).
+    unexpected: RefCell<Option<String>>,
     /// The app's language files, read once on first use.
     lang: std::cell::OnceCell<crate::lang::Loaded>,
     pub warnings: Vec<String>,
@@ -510,6 +514,8 @@ impl Facts {
             audit,
             psr4,
             cache: RefCell::new(HashMap::new()),
+            unparsed: std::cell::OnceCell::new(),
+            unexpected: RefCell::new(None),
             lang: std::cell::OnceCell::new(),
             warnings,
         })
@@ -540,8 +546,33 @@ impl Facts {
         None
     }
 
+    /// The app's files the PHP parser can't read in full (`unparsed.rs`).
+    pub fn unparsed(&self) -> &crate::unparsed::Unparsed {
+        self.unparsed.get_or_init(|| {
+            let mut parsed = Vec::new();
+            let unparsed = crate::unparsed::read(self, &mut parsed);
+            let mut cache = self.cache.borrow_mut();
+            for (rel, mut file) in parsed {
+                if unparsed.outside.contains(&rel) {
+                    crate::unparsed::empty(&mut file);
+                } else if let Some(why) = unparsed.replacement(&rel) {
+                    crate::unparsed::replace_bodies(&mut file, &why);
+                }
+                cache.insert(self.app_dir.join(&rel), Rc::new(file));
+            }
+            unparsed
+        })
+    }
+
+    /// A file that doesn't parse, was read, and isn't in [`Facts::unparsed`]: what was already
+    /// read may depend on it, so the analysis can't stand.
+    pub fn unexpected_unparsed(&self) -> Option<String> {
+        self.unexpected.borrow().clone()
+    }
+
     /// A file of the app, parsed once. `rel` is relative to the app; `.env*` and anything
-    /// outside the app are refused.
+    /// outside the app are refused. A file that doesn't parse, and every file when that reaches
+    /// the whole app, comes without its function bodies (`unparsed.rs`).
     pub fn parse(&self, rel: &str) -> Option<Rc<php::File>> {
         let rel_path = Path::new(rel);
         if rel_path.is_absolute()
@@ -554,12 +585,28 @@ impl Facts {
         {
             return None;
         }
+        let unparsed = self.unparsed();
         let path = self.app_dir.join(rel_path);
         if let Some(file) = self.cache.borrow().get(&path) {
             return Some(file.clone());
         }
         let source = std::fs::read(&path).ok()?;
-        let file = Rc::new(php::parse(&source));
+        let mut file = php::parse(&source);
+        if !crate::unparsed::is_blade(rel)
+            && let Some(b) = crate::unparsed::broken(&file)
+        {
+            if crate::unparsed::outside(rel) {
+                crate::unparsed::empty(&mut file);
+            } else {
+                self.unexpected
+                    .borrow_mut()
+                    .get_or_insert_with(|| format!("{rel}:{}: {}", b.line, b.message));
+            }
+        }
+        if let Some(why) = unparsed.replacement(rel) {
+            crate::unparsed::replace_bodies(&mut file, &why);
+        }
+        let file = Rc::new(file);
         self.cache.borrow_mut().insert(path, file.clone());
         Some(file)
     }
