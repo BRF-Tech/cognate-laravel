@@ -106,6 +106,28 @@ fn auth_methods(m: &Model, imports: &mut BTreeSet<String>) -> String {
     )
 }
 
+/// SQLite gives tinyint(1) integer affinity, but also accepts text, blobs and reals.
+/// Scan separately so database/sql cannot coerce or reject a value before PHP reads it.
+pub(super) fn tiny_slot(app: &App, m: &Model, f: &Field) -> Option<String> {
+    if app.driver != Driver::Sqlite || f.key || !matches!(f.ty, FieldType::I64 | FieldType::Bool) {
+        return None;
+    }
+    let name = f.column.as_deref().unwrap_or(&f.name);
+    let column = app
+        .migration
+        .tables
+        .iter()
+        .find(|t| t.name == m.table)?
+        .columns
+        .iter()
+        .find(|c| c.name == name)?;
+    column
+        .ty
+        .trim()
+        .eq_ignore_ascii_case("tinyint(1)")
+        .then(|| format!("CognateTiny_{}", model_field(m, &f.name)))
+}
+
 /// One model's file.
 pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
     let mut imports = BTreeSet::new();
@@ -122,6 +144,23 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
         } else {
             ""
         };
+        if let Some(slot) = tiny_slot(app, m, f) {
+            let field = model_field(m, &f.name);
+            let kind = if f.ty == FieldType::Bool {
+                "sqlite_tiny_bool"
+            } else {
+                "sqlite_tiny_int"
+            };
+            rows.push(vec![field.clone(), ty, "`db:\"-\"`".to_owned()]);
+            rows.push(vec![
+                slot,
+                "php.SQLiteTiny".to_owned(),
+                format!(
+                    "`db:\"{column}{options}\" json:\"-\" tiny:\"{field}\" cognate:\"{kind}\"`"
+                ),
+            ]);
+            continue;
+        }
         let cast =
             if app.driver == Driver::Sqlite && matches!(f.ty, FieldType::F32 | FieldType::F64) {
                 match f.cast.as_deref().map(str::to_ascii_lowercase).as_deref() {
@@ -217,6 +256,10 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
             (FieldType::Json, false) => format!("php.JSONColumn({value})"),
             (FieldType::Json, true) => format!("php.JSONColumnPtr({value})"),
             _ => value,
+        };
+        let value = match tiny_slot(app, m, f) {
+            Some(slot) => format!("m.{slot}.JSON({value})"),
+            None => value,
         };
         let _ = writeln!(
             s,

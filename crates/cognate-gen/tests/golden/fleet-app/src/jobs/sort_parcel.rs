@@ -29,7 +29,7 @@ impl SortParcel {
             let _ = laravel::model::create!(Routing { parcel_ref: parcel.id, depot_ref: (parcel.depot_id.clone()).expect("checked against null above"), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
         }
         let _ = crate::app_code::sort_parcel_recount({
-        let mut loaded = crate::php::must_some(Parcel::find((parcel.clone()).id).await?, "loadMissing".to_owned())?;
+        let mut loaded = crate::php::must_some(parcel.fresh().await?, "loadMissing".to_owned())?;
         loaded.load(Parcel::depot).await?;
         loaded
     }).await?;

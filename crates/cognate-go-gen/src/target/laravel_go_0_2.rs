@@ -449,6 +449,7 @@ impl Target for LaravelGo02 {
             functions: &sigs,
             all_gaps: self.all_gaps,
         };
+        let mut tiny_functions = BTreeMap::new();
         let mut fn_code = Vec::new();
         for f in &app.app_fns {
             let unit = format!("function:{}", f.key);
@@ -465,7 +466,11 @@ impl Target for LaravelGo02 {
                 None => match handlers::app_function(&cx, f) {
                     Ok(r) => {
                         let body = f.body.as_deref().unwrap_or_default();
-                        if let Some(g) = stub_gap(app, &stubbed, body) {
+                        if let Some(column) = &r.tiny {
+                            tiny_functions.insert(f.rust.clone(), column.clone());
+                            n.gap(&unit, tiny_gap(column));
+                        }
+                        if let Some(g) = stub_gap(app, &stubbed, &BTreeMap::new(), body) {
                             n.gap(&unit, g);
                         }
                         n.file(unit, "handlers/app_code.go");
@@ -515,7 +520,11 @@ impl Target for LaravelGo02 {
                 }
                 if let Body::Translated(t) = &h.body
                     && gaps.is_empty()
-                    && let Some(g) = stub_gap(app, &stubbed, &t.stmts)
+                    && let Some(g) = r
+                        .tiny
+                        .as_deref()
+                        .map(tiny_gap)
+                        .or_else(|| stub_gap(app, &stubbed, &tiny_functions, &t.stmts))
                 {
                     n.gap(&unit, g.clone());
                     reaching.insert((m.module.clone(), h.function.clone()), g);
@@ -796,7 +805,11 @@ impl Target for LaravelGo02 {
             let unit = format!("middleware:{}", m.php_class);
             match handlers::middleware(&cx, m, body) {
                 Ok(r) => {
-                    let gap = stub_gap(app, &stubbed, body);
+                    let gap = r
+                        .tiny
+                        .as_deref()
+                        .map(tiny_gap)
+                        .or_else(|| stub_gap(app, &stubbed, &tiny_functions, body));
                     if let Some(g) = &gap {
                         n.gap(&unit, g.clone());
                     }
@@ -1107,11 +1120,23 @@ fn not_yet(construct: &str, evidence: &str) -> Gap {
     }
 }
 
+fn tiny_gap(column: &str) -> Gap {
+    not_yet(
+        "SQLite tinyint(1) value outside INTEGER or NULL storage",
+        column,
+    )
+}
+
 /// The gap of a rendered body that can reach a member of the services the target writes as a stub
 /// (`stubbed`), through the app's functions and the services' own calls, at any depth. Its code
 /// is as it would be without: it answers 501 when it gets there.
-fn stub_gap(app: &App, stubbed: &BTreeMap<String, String>, body: &[S]) -> Option<Gap> {
-    if stubbed.is_empty() {
+fn stub_gap(
+    app: &App,
+    stubbed: &BTreeMap<String, String>,
+    tiny_functions: &BTreeMap<String, String>,
+    body: &[S],
+) -> Option<Gap> {
+    if stubbed.is_empty() && tiny_functions.is_empty() {
         return None;
     }
     let mut functions: BTreeSet<String> = BTreeSet::new();
@@ -1131,6 +1156,9 @@ fn stub_gap(app: &App, stubbed: &BTreeMap<String, String>, body: &[S]) -> Option
             }
             Visit::View(_) | Visit::ViewComputed { .. } => {}
         });
+    }
+    if let Some(column) = functions.iter().find_map(|f| tiny_functions.get(f)) {
+        return Some(tiny_gap(column));
     }
     let mut next: Vec<String> = members.iter().cloned().collect();
     while let Some(member) = next.pop() {

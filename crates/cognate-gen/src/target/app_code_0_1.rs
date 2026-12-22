@@ -11,6 +11,8 @@ use crate::names::{self, string_literal as lit};
 
 /// Runtime operations that can fail (PHP throws): the call ends with `?`.
 const FALLIBLE: &[&str] = &[
+    "tiny_read",
+    "opt_tiny_read",
     "config_json",
     "bind_int",
     "bind_opt_int",
@@ -335,11 +337,13 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
         AppS::DraftSave(d) => super::upsert::draft_save(s, d, &ind),
         AppS::Refresh { var, model, class } => {
             let v = names::ident(var);
-            let first = format!("{model}::query().filter({model}::id.eq({v}.id)).first().await?");
+            // The native reload keeps the model's connection and loaded relations.
+            // PHP's refresh uses firstOrFail, so only this model's missing row loses its key.
             let _ = writeln!(
                 s,
-                "{ind}{v}.clone_from(&{});",
-                found_or_missing(&first, class, false)
+                "{ind}{v}.refresh().await.map_err(|e| {{\n{ind}    if e.downcast_ref::<laravel::model::ModelNotFound>().is_some_and(|m| m.model == {}) {{\n{ind}        {}\n{ind}    }} else {{\n{ind}        e\n{ind}    }}\n{ind}}})?;",
+                lit(model),
+                missing(class, false)
             );
         }
         AppS::LetCreated {
@@ -1043,7 +1047,11 @@ pub fn app_expr(e: &AppE) -> String {
             expr(list),
             json(body)
         ),
-        AppE::Fresh { model, of } => format!("{model}::find(({}).id).await?", expr(of)),
+        // fresh() reads from this model's writer without pinning later reads.
+        AppE::Fresh { of, .. } => match of.as_ref() {
+            E::Var(v, _) => format!("{}.fresh().await?", names::ident(v)),
+            _ => format!("({}).fresh().await?", expr(of)),
+        },
         AppE::PreferredLanguage(list) => {
             format!("crate::php::preferred_language(&request, {})", expr(list))
         }
@@ -1750,6 +1758,16 @@ mod tests {
         );
     }
 
+    #[test]
+    fn fresh_uses_the_models_writer_and_keeps_a_missing_row_optional() {
+        let fresh = AppE::Fresh {
+            model: "Packet".to_owned(),
+            of: Box::new(E::Var("packet".to_owned(), Ty::Model("Packet".to_owned()))),
+        };
+        assert_eq!(app_expr(&fresh), "packet.fresh().await?");
+        let first = packets(QEnd::First, Vec::new(), None);
+        assert_eq!(query(&first), "Packet::query().first().await?");
+    }
     /// `firstOrFail()`, also when a filter's value is null (no row matches it), and `refresh()`:
     /// `ModelNotFoundException` without ids.
     #[test]
@@ -1783,8 +1801,14 @@ mod tests {
         );
         assert_eq!(
             s.trim(),
-            format!(
-                "packet.clone_from(&match Packet::query().filter(Packet::id.eq(packet.id)).first().await? {{ Some(cognate_found) => cognate_found, None => {MISSING}Vec::new())) }});"
+            concat!(
+                "packet.refresh().await.map_err(|e| {\n",
+                "    if e.downcast_ref::<laravel::model::ModelNotFound>().is_some_and(|m| m.model == \"Packet\") {\n",
+                "        crate::errors::Exception::model_not_found(\"App\\\\Models\\\\Packet\", Vec::new())\n",
+                "    } else {\n",
+                "        e\n",
+                "    }\n",
+                "})?;"
             )
         );
     }

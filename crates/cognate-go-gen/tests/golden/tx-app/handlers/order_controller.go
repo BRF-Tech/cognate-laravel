@@ -256,13 +256,13 @@ func OrderControllerReload(r *web.Request, params []string) *web.Response {
 	}
 	order := cognate_go1
 	_ = order
-	cognate_go2, err := php.Find[models.Order](r, (order).ID)
+	cognate_go2, err := php.Find[models.Order](db.Writer(r), (order).ID)
 	if err != nil {
 		return web.Fail(err)
 	}
 	copy_ := cognate_go2
 	_ = copy_
-	cognate_go3, err := php.FirstOrFail(r, model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
+	cognate_go3, err := php.FirstOrFail(db.Writer(r), model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -302,7 +302,7 @@ func OrderControllerRevise(r *web.Request, params []string) *web.Response {
 		_ = cognate_go5
 		order.UpdatedAt = php.FromDB(cognate_go4)
 	}
-	cognate_go6, err := php.FirstOrFail(r, model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
+	cognate_go6, err := php.FirstOrFail(db.Writer(r), model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
 	if err != nil {
 		return web.Fail(err)
 	}

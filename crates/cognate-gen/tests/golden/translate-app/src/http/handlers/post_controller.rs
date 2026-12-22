@@ -32,7 +32,7 @@ pub async fn first(Params(id_text): Params<String>) -> laravel::Result<Response>
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(Post::query().filter(Post::published.eq(true)).order_by(Post::id.desc()).limit(10).get().await?))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(Post::query().filter(Post::published.eq(crate::php::sqlite_tiny(true))).order_by(Post::id.desc()).limit(10).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\PostController@stats` (app/Http/Controllers/PostController.php:22).

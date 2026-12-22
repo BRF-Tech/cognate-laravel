@@ -165,6 +165,7 @@ pub fn analyze(
         models,
         &[],
         None,
+        false,
         classes,
     )
 }
@@ -181,6 +182,7 @@ pub(crate) fn analyze_with_tables(
     models: &[ir::Model],
     query_only: &[ir::Model],
     driver: Option<ir::Driver>,
+    sqlite_date_json: bool,
     classes: &ClassesFn<'_>,
 ) -> Output {
     let mut b = Builder {
@@ -261,6 +263,7 @@ pub(crate) fn analyze_with_tables(
     app.kept_models = kept.clone();
     app.query_only = query_only;
     app.driver = driver;
+    app.sqlite_date_json = sqlite_date_json;
     *app.resolve_answers.borrow_mut() = answers
         .iter()
         .filter(|d| d.unit.starts_with("resolve:") || d.unit.starts_with("cache:"))
@@ -744,6 +747,25 @@ pub(crate) fn analyze_with_tables(
             continue;
         };
         b.summary.registered += 1;
+        // A SQLite cell guard can reject a particular row. The rest of the handler
+        // runs normally, including when another route shares the same translation.
+        let body_ok = if !body_ok
+            && let RouteTarget::Handler { module, function } = &target
+            && let Some(m) = b.handlers.get(module)
+            && let Some(h) = m.handlers.iter().find(|h| &h.function == function)
+            && let Body::Translated(t) = &h.body
+            && t.cut.is_none()
+            && t.runtime_gaps.iter().any(|g| {
+                matches!(
+                    g.construct.as_str(),
+                    body::SQLITE_TINY_GAP | body::SQLITE_DATE_GAP
+                )
+            }) {
+            unit_gaps.extend(t.runtime_gaps.iter().cloned());
+            true
+        } else {
+            body_ok
+        };
         let status = if body_ok && stubbed.is_empty() && unit_gaps.is_empty() {
             b.summary.complete += 1;
             Status::Generated

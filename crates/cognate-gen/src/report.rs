@@ -11,7 +11,7 @@ pub const SCHEMA: &str = "cognate.generate/1";
 pub enum Status {
     /// Generated in full; still unaccepted until it passes the differential test.
     Generated,
-    /// Generated, with parts left out or stubbed (the reasons say which).
+    /// Generated with a missing part, a stub or a known behavior gap. The reasons say which.
     Partial,
     /// Not generated: stays in PHP. Only for units with no Laravel Rust target at all.
     #[serde(rename = "kept-in-PHP")]

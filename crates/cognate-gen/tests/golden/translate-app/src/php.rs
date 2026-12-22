@@ -1114,7 +1114,7 @@ pub fn time_changed_opt_in(
 /// text's day, the `Date` the generated model writes; another driver would keep text that
 /// differs, so the write answers 501 there instead of diverging. So does text in another form
 /// than [`date_from_text`] reads.
-pub fn date_cast_from_text(v: String) -> laravel::Result<laravel::time::civil::Date> {
+pub fn date_cast_from_text(v: String) -> laravel::Result<DateColumn> {
     let driver = laravel::db::default_connection()?.driver();
     if !matches!(driver, laravel::db::Driver::Postgres) {
         return Err(not_translated(
@@ -1131,10 +1131,12 @@ pub fn date_cast_from_text(v: String) -> laravel::Result<laravel::time::civil::D
         return Err(not_translated(OTHER_DATE_TEXT));
     };
     // PHP rolls an overflowing day into the next month: not translated (as `date_from_text`).
-    laravel::time::civil::Date::new(y, mo, d).map_err(|_| not_translated(OTHER_DATE_TEXT))
+    laravel::time::civil::Date::new(y, mo, d)
+        .map(Into::into)
+        .map_err(|_| not_translated(OTHER_DATE_TEXT))
 }
 
-pub fn opt_date_cast_from_text(v: Option<String>) -> laravel::Result<Option<laravel::time::civil::Date>> {
+pub fn opt_date_cast_from_text(v: Option<String>) -> laravel::Result<Option<DateColumn>> {
     v.map(date_cast_from_text).transpose()
 }
 
@@ -1487,10 +1489,25 @@ pub async fn json_request<F: std::future::Future>(future: F) -> laravel::Result<
         .await
 }
 
+/// Inspect model casts before serde_json::json! can unwrap a serialization error.
+fn checked_finite<T: ?Sized + serde::Serialize>(value: &T) -> laravel::Result<bool> {
+    match value.serialize(FiniteProbe) {
+        Err(ProbeError::SqliteDate) => Err(not_translated(SQLITE_DATE_GAP)),
+        Err(ProbeError::SqliteTiny) => Err(not_translated(SQLITE_TINY_GAP)),
+        // A later field may have unsupported storage. Never hand a value that
+        // fails serialization to json!, even after marking a non-finite float.
+        Err(ProbeError::NotFinite) if serde_json::to_value(value).is_err() => {
+            Err(not_translated(FLOAT_JSON_GAP))
+        }
+        Err(ProbeError::NotFinite) => Ok(false),
+        _ => Ok(true),
+    }
+}
+
 /// Inspect a leaf before building a JSON value. Keep the original type and ownership.
 /// Commands, jobs and spawned tasks without an HTTP scope must stop at the conversion.
 pub fn json_leaf<T: serde::Serialize>(value: T) -> laravel::Result<T> {
-    if !json_is_finite(&value) {
+    if !checked_finite(&value)? {
         JSON_GAP
             .try_with(|gap| gap.set(true))
             .map_err(|_| not_translated(FLOAT_JSON_GAP))?;
@@ -1504,7 +1521,7 @@ pub const FLOAT_VIEW_GAP: &str = "a view renders NAN/INF: PHP prints NAN/INF, an
 
 pub fn view_float<T: serde::Serialize>(value: T) -> laravel::Result<T> {
     check_json_gap()?;
-    if !json_is_finite(&value) {
+    if !checked_finite(&value)? {
         return Err(not_translated(FLOAT_VIEW_GAP));
     }
     Ok(value)
@@ -3751,6 +3768,83 @@ mod mb_case_tests {
 }
 
 pub use self::sqlite_float_param as db_float_param;
+
+/// SQLite applies integer affinity but can still store a real, text or a blob.
+/// A missing inner value records unsupported storage, distinct from a SQL
+/// NULL in the outer Option. Loading the model never exposes that value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SqliteTiny<T>(Option<T>);
+
+pub fn sqlite_tiny<T>(value: T) -> SqliteTiny<T> {
+    SqliteTiny(Some(value))
+}
+
+pub fn opt_sqlite_tiny<T>(value: Option<T>) -> Option<SqliteTiny<T>> {
+    value.map(sqlite_tiny)
+}
+
+pub fn tiny_read<T>(value: SqliteTiny<T>) -> laravel::Result<T> {
+    value.0.ok_or_else(|| not_translated(SQLITE_TINY_GAP))
+}
+
+pub fn opt_tiny_read<T>(value: Option<SqliteTiny<T>>) -> laravel::Result<Option<T>> {
+    value.map(tiny_read).transpose()
+}
+
+impl<T: serde::Serialize> serde::Serialize for SqliteTiny<T> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match &self.0 {
+            Some(v) => v.serialize(serializer),
+            None => Err(serde::ser::Error::custom(SQLITE_TINY_GAP)),
+        }
+    }
+}
+
+macro_rules! tiny_cell {
+    ($ty:ty, $decode:expr) => {
+        impl laravel::db::Decode for SqliteTiny<$ty> {
+            const NULLABLE: bool = true;
+
+            fn decode(row: &laravel::db::Row, index: usize) -> laravel::Result<Self> {
+                Ok(Self(i64::decode(row, index).ok().map($decode)))
+            }
+        }
+
+        impl laravel::db::Nullable for SqliteTiny<$ty> {
+            fn null() -> laravel::db::Value<'static> {
+                laravel::db::Value::BigInteger(None)
+            }
+        }
+
+        impl From<SqliteTiny<$ty>> for laravel::db::Value<'_> {
+            fn from(value: SqliteTiny<$ty>) -> Self {
+                match value.0 {
+                    Some(n) => n.into(),
+                    // Value::json keeps a serialization error until binding.
+                    // Never rewrite unsupported storage as NULL or zero.
+                    None => laravel::db::Value::json(value),
+                }
+            }
+        }
+
+        impl From<&SqliteTiny<$ty>> for laravel::db::Value<'_> {
+            fn from(value: &SqliteTiny<$ty>) -> Self {
+                (*value).into()
+            }
+        }
+
+        impl From<&&SqliteTiny<$ty>> for laravel::db::Value<'_> {
+            fn from(value: &&SqliteTiny<$ty>) -> Self {
+                (**value).into()
+            }
+        }
+    };
+}
+
+tiny_cell!(i64, std::convert::identity);
+tiny_cell!(bool, |n| n != 0);
+
+pub type DateColumn = laravel::time::civil::Date;
 // ---------------------------------------------------------------------------------------------
 // Numeric strings
 // ---------------------------------------------------------------------------------------------
@@ -4070,11 +4164,16 @@ pub fn json_is_finite<T: ?Sized + serde::Serialize>(v: &T) -> bool {
 #[derive(Clone, Copy)]
 struct FiniteProbe;
 
-/// Why [`FiniteProbe`] stopped: a NAN or an INF, or the value's own `Serialize` failing (left to
-/// the writer, which fails the same way).
+/// Eloquent's date cast is applied on access. Keep the diagnostic independent of the cell.
+pub const SQLITE_DATE_GAP: &str = "SQLite date cast outside Y-m-d or Y-m-d 00:00:00";
+pub const SQLITE_TINY_GAP: &str = "SQLite tinyint(1) value outside INTEGER or NULL storage";
+
+/// Why the probe stopped, with unrelated serialization errors left to the writer.
 #[derive(Debug)]
 enum ProbeError {
     NotFinite,
+    SqliteDate,
+    SqliteTiny,
     Other,
 }
 
@@ -4082,6 +4181,8 @@ impl std::fmt::Display for ProbeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ProbeError::NotFinite => f.write_str("Inf and NaN cannot be JSON encoded"),
+            ProbeError::SqliteDate => f.write_str(SQLITE_DATE_GAP),
+            ProbeError::SqliteTiny => f.write_str(SQLITE_TINY_GAP),
             ProbeError::Other => f.write_str("the value can't be serialized"),
         }
     }
@@ -4090,8 +4191,12 @@ impl std::fmt::Display for ProbeError {
 impl std::error::Error for ProbeError {}
 
 impl serde::ser::Error for ProbeError {
-    fn custom<T: std::fmt::Display>(_msg: T) -> Self {
-        ProbeError::Other
+    fn custom<T: std::fmt::Display>(msg: T) -> Self {
+        match msg.to_string().as_str() {
+            SQLITE_DATE_GAP => ProbeError::SqliteDate,
+            SQLITE_TINY_GAP => ProbeError::SqliteTiny,
+            _ => ProbeError::Other,
+        }
     }
 }
 

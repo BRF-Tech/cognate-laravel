@@ -97,6 +97,7 @@ enum Mode {
 pub(super) struct Rendered {
     pub code: String,
     pub imports: BTreeSet<String>,
+    pub tiny: Option<String>,
     pub failed: Vec<Unsupported>,
 }
 
@@ -159,6 +160,7 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
                 .collect();
             Rendered {
                 code: stub(&mut doc, &reasons, &mut imports),
+                tiny: None,
                 imports,
                 failed: Vec::new(),
             }
@@ -191,6 +193,7 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
                     let body = format!("{guard}{body}");
                     Rendered {
                         code: format!("{}{sig}{body}}}\n", golang::comment(&doc, "")),
+                        tiny: b.tiny,
                         imports,
                         failed: Vec::new(),
                     }
@@ -208,6 +211,7 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
                     }];
                     Rendered {
                         code: stub(&mut doc, &reasons, &mut imports),
+                        tiny: None,
                         imports,
                         failed: e.all(),
                     }
@@ -345,6 +349,7 @@ pub(super) fn app_function(
     Ok(Rendered {
         code,
         imports,
+        tiny: g.tiny,
         failed: Vec::new(),
     })
 }
@@ -446,6 +451,7 @@ pub(super) fn middleware(
     Ok(Rendered {
         code,
         imports: g.imports,
+        tiny: g.tiny,
         failed: Vec::new(),
     })
 }
@@ -614,6 +620,8 @@ struct Gen<'a, 'c> {
     /// The body reads the request's input by key (`php.InputText`, `php.InputOpt`): it answers
     /// 501 first for an input not read here (`input_guard`).
     reads_input: bool,
+    /// A read that may encounter unsupported SQLite storage at runtime.
+    tiny: Option<String>,
 }
 
 impl<'a, 'c> Gen<'a, 'c> {
@@ -637,6 +645,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             passed: Vec::new(),
             snapshots: BTreeMap::new(),
             reads_input: false,
+            tiny: None,
         }
     }
 
@@ -775,6 +784,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         sub.line(&format!("return {}, nil", bare(code)));
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        if self.tiny.is_none() {
+            self.tiny = sub.tiny.take();
+        }
         self.reads_input |= sub.reads_input;
         self.uses("app/php");
         self.uses("go.laravel.com/web");
@@ -847,6 +859,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        if self.tiny.is_none() {
+            self.tiny = sub.tiny.take();
+        }
         self.reads_input |= sub.reads_input;
         self.uses("context");
         self.uses("go.laravel.com/db");
@@ -980,6 +995,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        if self.tiny.is_none() {
+            self.tiny = sub.tiny.take();
+        }
         self.reads_input |= sub.reads_input;
         self.uses("go.laravel.com/web");
         let t = self.temp();
@@ -1036,6 +1054,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        if self.tiny.is_none() {
+            self.tiny = sub.tiny.take();
+        }
         self.reads_input |= sub.reads_input;
         // The error goes by the IR's name for it (`TryS::error`): `throw $e` of a caught
         // exception (AppE::Rethrow) returns it as it came.
@@ -1255,6 +1276,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             let mut dirty = Vec::new();
             for ((f, _, nullable, held, ty), cmp) in written.iter().zip(&u.compare) {
+                self.check_tiny(m, f, &mv);
                 let go_field = format!("{mv}.{}", model_field(self.model(&model)?, f));
                 let plain = matches!(ty, Ty::Str | Ty::Int | Ty::Float | Ty::Bool);
                 let opt = matches!(ty, Ty::Opt(inner) if matches!(**inner, Ty::Str | Ty::Int | Ty::Float | Ty::Bool));
@@ -1427,8 +1449,8 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// The observers run after it (Cognate's separate statements).
     /// `$m->refresh()` (Cognate's `AppS::Refresh`): the model read again by its key, as PHP's
     /// `firstOrFail()` of it, so a row that is gone is ModelNotFoundException for `class`
-    /// without a key. The model variable takes the row as it is now, as the Rust target does
-    /// (`clone_from`): without the relations it had loaded.
+    /// without a key. The writer context applies only to this lookup. Replacing
+    /// the model still drops any relations that the previous row had loaded.
     fn refresh(&mut self, var: &str, model: &str, class: &str) -> R<()> {
         let m = self.model(model)?;
         let Some(key) = m.fields.iter().find(|f| f.name == "id" || f.key) else {
@@ -1446,11 +1468,12 @@ impl<'a, 'c> Gen<'a, 'c> {
         let column = quote(&model_column(m, &key.name));
         let field = model_field(m, &key.name);
         let target = self.go_name(var);
+        self.uses("go.laravel.com/db");
         self.uses("go.laravel.com/model");
         self.uses("app/models");
         self.uses("app/php");
         let t = self.fallible(format!(
-            "php.FirstOrFail(r, model.Query[models.{model}]().Where({column}, \"=\", {target}.{field}), {})",
+            "php.FirstOrFail(db.Writer(r), model.Query[models.{model}]().Where({column}, \"=\", {target}.{field}), {})",
             quote(class)
         ));
         self.line(&format!("{target} = {t}"));
@@ -1469,10 +1492,11 @@ impl<'a, 'c> Gen<'a, 'c> {
         if ty != Ty::Model(model.to_owned()) {
             return unsupported("fresh() of a value that may be null", format!("{ty:?}"));
         }
+        self.uses("go.laravel.com/db");
         self.uses("app/models");
         self.uses("app/php");
         let t = self.fallible(format!(
-            "php.Find[models.{model}](r, ({}).{field})",
+            "php.Find[models.{model}](db.Writer(r), ({}).{field})",
             bare(code)
         ));
         Ok((t, Ty::OptModel(model.to_owned())))
@@ -1496,6 +1520,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         if !m.fields.iter().any(|f| f.name == field) {
             return unsupported("a model field the IR doesn't list", field.to_owned());
         }
+        self.check_tiny(m, field, &target);
         let t = self.temp();
         self.line(&format!("{t} := {target}.{}", model_field(m, field)));
         self.line(&format!("_ = {t}"));
@@ -1719,6 +1744,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 columns.push(format!("{}: {bound}", quote(&model_column(m, f))));
                 values.push((model_field(m, f), held, time));
             } else {
+                self.check_tiny(m, f, &target);
                 arith.push((model_column(m, f), model_field(m, f), *op, held));
             }
         }
@@ -1858,6 +1884,37 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         if let Some(aliases) = self.aliases.last_mut() {
             aliases.insert(key, go);
+        }
+    }
+
+    fn tiny_slot(&mut self, m: &Model, field: &str) -> Option<String> {
+        let f = m.fields.iter().find(|f| f.name == field)?;
+        let slot = super::models_0_2::tiny_slot(self.cx.app, m, f)?;
+        self.tiny
+            .get_or_insert_with(|| format!("{}.{}", m.table, model_column(m, field)));
+        Some(slot)
+    }
+
+    fn tiny_json(&mut self, ty: &Ty) {
+        if self.tiny.is_none()
+            && let Ty::Model(name) | Ty::Models(name) | Ty::OptModel(name) = ty
+            && let Ok(m) = self.model(name)
+        {
+            for f in m.fields.iter().filter(|f| !f.hidden) {
+                if self.tiny_slot(m, &f.name).is_some() {
+                    break;
+                }
+            }
+        }
+    }
+
+    fn check_tiny(&mut self, m: &Model, field: &str, base: &str) {
+        if let Some(slot) = self.tiny_slot(m, field) {
+            self.line(&format!("if err := {base}.{slot}.Check(); err != nil {{"));
+            self.depth += 1;
+            self.fail_line("err");
+            self.depth -= 1;
+            self.line("}");
         }
     }
 
@@ -2778,6 +2835,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                         return unsupported("a field of this kind of value", format!("{other:?}"));
                     }
                 };
+                self.check_tiny(model, f, &base);
                 let field = model_field(model, f);
                 let code = format!("{base}.{field}");
                 match model.fields.iter().find(|x| &x.name == f) {
@@ -2897,7 +2955,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let mut names = Vec::new();
                 for rel in relations {
                     match m.relations.iter().find(|x| &x.field == rel) {
-                        Some(x) if super::models_0_2::loadable(x) => names.push(quote(rel)),
+                        Some(x) if super::models_0_2::loadable(x) => {
+                            self.tiny_json(&Ty::Model(x.target.clone()));
+                            names.push(quote(rel));
+                        }
                         _ => {
                             return unsupported(
                                 "loading a relation of this kind",
@@ -2975,6 +3036,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                         return unsupported("a field of this kind of value", format!("{other:?}"));
                     }
                 };
+                self.check_tiny(model, field, &base);
                 let op = if *is_null { "==" } else { "!=" };
                 (
                     format!("({base}.{} {op} nil)", model_field(model, field)),
@@ -3366,6 +3428,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     let go_field = model_field(model, field);
                     self.uses("app/php");
                     let t = self.fallible(format!("php.Must({}, {})", bare(code), quote(field)));
+                    self.check_tiny(model, field, &t);
                     let ty = if *nullable || f.nullable {
                         Ty::Opt(Box::new(base))
                     } else {
@@ -4182,6 +4245,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         let (column, value) = match kind {
             RelationKind::BelongsTo => {
+                self.check_tiny(source, fk, &held);
                 let value = format!("{held}.{}", model_field(source, fk));
                 let value = if fk_nullable {
                     self.line(&format!("if {value} != nil {{"));
@@ -4193,10 +4257,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                 };
                 (model_column(target_model, other), value)
             }
-            RelationKind::HasOne => (
-                model_column(target_model, fk),
-                format!("{held}.{}", model_field(source, other)),
-            ),
+            RelationKind::HasOne => {
+                self.check_tiny(source, other, &held);
+                (
+                    model_column(target_model, fk),
+                    format!("{held}.{}", model_field(source, other)),
+                )
+            }
             other_kind => {
                 return unsupported("a relation read of this kind", format!("{other_kind:?}"));
             }
@@ -4217,6 +4284,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// are, a nullable value as null or its value, a time as Carbon's JSON, a model as its
     /// toArray().
     fn json_of(&mut self, code: String, ty: &Ty) -> R<String> {
+        self.tiny_json(ty);
         let code = bare(code);
         Ok(match ty {
             Ty::Str | Ty::Int | Ty::Float | Ty::Bool | Ty::Json | Ty::Null => code,
@@ -4587,6 +4655,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.line(&format!("var {t} *{go}"));
         self.line(&format!("if {held} != nil {{"));
         self.depth += 1;
+        self.check_tiny(m, field, &held);
         if f.nullable {
             self.line(&format!("{t} = {held}.{go_field}"));
         } else {
@@ -4910,6 +4979,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// encoder takes models, collections, dates and pointers as they are).
     fn json_value(&mut self, e: &E) -> R<String> {
         let (code, ty) = self.expr(e)?;
+        self.tiny_json(&ty);
         if let Ty::Input(name) = &ty {
             return self.input_array(name);
         }
@@ -5440,6 +5510,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 };
                 steps.push((x.field.clone(), golang::pascal(&x.field)));
                 cur = self.model(&x.target)?;
+                self.tiny_json(&Ty::Model(x.target.clone()));
             }
             let names: Vec<&str> = steps.iter().map(|(f, _)| f.as_str()).collect();
             with.push(quote(&names.join(".")));
@@ -5527,12 +5598,14 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             QEnd::Exists => (self.fallible(format!("{b}.Exists(r)")), Ty::Bool),
             QEnd::Pluck(col) => {
+                let _ = self.tiny_slot(m, col);
                 let col = quote(&model_column(m, col));
                 self.uses("app/php");
                 (self.fallible(format!("php.Pluck(r, {b}, {col})")), Ty::Json)
             }
             // A `hashed` column holds the hash's text, which is what PHP plucks.
             QEnd::PluckCast(col, op) => {
+                let _ = self.tiny_slot(m, col);
                 let col = quote(&model_column(m, col));
                 self.uses("app/php");
                 let f = if *op == "decrypt" {
@@ -5551,11 +5624,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                     if !m.fields.iter().any(|x| &x.name == f) {
                         return unsupported("get() of a column the model doesn't have", f.clone());
                     }
-                    parts.push(format!(
-                        "{{Key: {}, Value: row.{}}}",
-                        quote(f),
-                        model_field(m, f)
-                    ));
+                    let field = model_field(m, f);
+                    let value = match self.tiny_slot(m, f) {
+                        Some(slot) => format!("row.{slot}.JSON(row.{field})"),
+                        None => format!("row.{field}"),
+                    };
+                    parts.push(format!("{{Key: {}, Value: {value}}}", quote(f)));
                 }
                 self.line(&format!("{t} := make([]any, 0, len({rows}))"));
                 self.line(&format!("for _, row := range {rows} {{"));
@@ -5781,11 +5855,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                     if !m.fields.iter().any(|x| &x.name == f) {
                         return unsupported("get() of a column the model doesn't have", f.clone());
                     }
-                    parts.push(format!(
-                        "{{Key: {}, Value: row.{}}}",
-                        quote(f),
-                        model_field(m, f)
-                    ));
+                    let field = model_field(m, f);
+                    let value = match self.tiny_slot(m, f) {
+                        Some(slot) => format!("row.{slot}.JSON(row.{field})"),
+                        None => format!("row.{field}"),
+                    };
+                    parts.push(format!("{{Key: {}, Value: {value}}}", quote(f)));
                 }
                 self.line(&format!("{t} := make([]any, 0, len({rows}))"));
                 self.line(&format!("for _, row := range {rows} {{"));
@@ -5934,6 +6009,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             other => {
                 let (code, ty) = self.expr(other)?;
+                self.tiny_json(&ty);
                 match ty {
                     Ty::Response => code,
                     Ty::Str => format!("php.HTMLResponse({}, 200)", bare(code)),

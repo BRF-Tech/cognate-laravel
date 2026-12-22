@@ -23,8 +23,8 @@
   "summary": {
     "units": 65,
     "by_status": {
-      "generated": 56,
-      "partial": 9
+      "generated": 51,
+      "partial": 14
     },
     "by_kind": {
       "command": {
@@ -38,7 +38,8 @@
         "partial": 1
       },
       "handler": {
-        "generated": 20
+        "generated": 18,
+        "partial": 2
       },
       "job": {
         "generated": 1,
@@ -56,11 +57,11 @@
         "partial": 1
       },
       "policy": {
-        "generated": 1,
-        "partial": 1
+        "partial": 2
       },
       "route": {
-        "generated": 23
+        "generated": 21,
+        "partial": 2
       },
       "service": {
         "generated": 2
@@ -70,7 +71,7 @@
   "routes": {
     "total": 23,
     "registered": 23,
-    "complete": 23,
+    "complete": 21,
     "body_only": 0,
     "stub_categories": {},
     "route_gaps": []
@@ -314,7 +315,15 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD posts",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "SQLite tinyint(1) value outside INTEGER or NULL storage",
+          "location": "app/Http/Controllers/PostController.php:14",
+          "evidence": "`posts.published` (INTEGER or NULL storage required)"
+        }
+      ],
       "file": "src/routes/web.rs",
       "details": {
         "body": "translated",
@@ -336,7 +345,15 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD posts/{post}",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "SQLite tinyint(1) value outside INTEGER or NULL storage",
+          "location": "app/Http/Controllers/PostController.php:19",
+          "evidence": "`posts.published` (INTEGER or NULL storage required)"
+        }
+      ],
       "file": "src/routes/web.rs",
       "details": {
         "body": "translated",
@@ -464,7 +481,18 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\PostController@index",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "SQLite tinyint(1) value outside INTEGER or NULL storage",
+          "location": "app/Http/Controllers/PostController.php:14",
+          "evidence": "`posts.published` (INTEGER or NULL storage required)"
+        }
+      ],
       "file": "src/http/handlers/post_controller.rs",
       "source": "app/Http/Controllers/PostController.php:12",
       "details": {
@@ -477,7 +505,18 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\PostController@show",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "SQLite tinyint(1) value outside INTEGER or NULL storage",
+          "location": "app/Http/Controllers/PostController.php:19",
+          "evidence": "`posts.published` (INTEGER or NULL storage required)"
+        }
+      ],
       "file": "src/http/handlers/post_controller.rs",
       "source": "app/Http/Controllers/PostController.php:17",
       "details": {
@@ -860,7 +899,18 @@
     {
       "kind": "policy",
       "id": "policy:App\\Policies\\PostPolicy",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "checked abilities propagate a 501 on unsupported storage; untranslated abilities deny"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "SQLite tinyint(1) value outside INTEGER or NULL storage",
+          "location": "app/Policies/PostPolicy.php:12",
+          "evidence": "`Post::published`"
+        }
+      ],
       "file": "src/policies/post_policy.rs",
       "source": "app/Policies/PostPolicy.php:8",
       "details": {
@@ -1046,6 +1096,12 @@
   ],
   "needs_decision": [],
   "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "SQLite tinyint(1) value outside INTEGER or NULL storage",
+      "count": 5,
+      "first": "app/Http/Controllers/PostController.php:14"
+    },
     {
       "class": "not_yet",
       "construct": "attribute the generator doesn't read",

@@ -61,6 +61,9 @@ use crate::php::{self, BinOp, Expr, Stmt, UnOp};
 use crate::php_ir;
 use crate::report::{Gap, GapClass};
 
+pub(crate) const SQLITE_TINY_GAP: &str = "SQLite tinyint(1) value outside INTEGER or NULL storage";
+pub(crate) const SQLITE_DATE_GAP: &str = "SQLite date cast outside the supported JSON forms";
+
 /// A handler body.
 #[derive(Debug, Clone)]
 pub enum Body {
@@ -1179,6 +1182,12 @@ struct T<'c, 'a> {
     /// The time columns without a date cast (or whose cast status is unknown) a model value
     /// made JSON shows (`T::note_left_out_json`): the statement answers 501 naming them.
     json_uncast_time: std::cell::RefCell<Vec<String>>,
+    /// A SQLite date cast needs a runtime check only when JSON exposes its value.
+    json_sqlite_dates: std::cell::RefCell<Vec<String>>,
+    /// SQLite can store non-integer cells in a tinyint column.
+    sqlite_tiny_reads: std::cell::RefCell<Vec<String>>,
+    /// Policy bodies don't have an app context. Share only the typed column names.
+    policy_tiny: std::collections::BTreeSet<(String, String)>,
     input: Option<(String, String, String)>,
     /// Field name -> type of the validated input.
     input_fields: BTreeMap<String, Ty>,
@@ -1987,7 +1996,61 @@ pub fn translate_unit(
     (out.body, out.counts)
 }
 
-/// A job's or command's `handle()`, translated.
+/// A policy that reads a checked SQLite field returns a fallible decision.
+/// Propagate a conversion error before a boolean expression can hide it.
+pub(crate) fn translate_policy(
+    ctx: &Ctx<'_>,
+    f: &php::FunctionLike,
+    vars: Vec<(String, Ty)>,
+    app: Option<&AppCtx<'_>>,
+) -> WorkerBody {
+    let mut t = T::new(ctx, vars.into_iter().collect());
+    if let Some(app) = app {
+        for model in app.models.values() {
+            for field in model.fields.iter().filter(|f| f.sqlite_tiny) {
+                t.policy_tiny
+                    .insert((model.name.clone(), field.name.clone()));
+            }
+        }
+    }
+    let mut translated = finish_worker(t, f);
+    if !translated.runtime_gaps.is_empty()
+        && let Ok(body) = &mut translated.body
+    {
+        fallible_decisions(body);
+    }
+    translated
+}
+
+/// laravel::auth::Decision accepts a Result<bool>. Return Ok for every
+/// ordinary decision, including early returns before the first checked read.
+fn fallible_decisions(stmts: &mut [S]) {
+    for stmt in stmts {
+        match stmt {
+            S::ReturnValue(value) => *stmt = S::App(Box::new(AppS::Return(value.clone()))),
+            S::If {
+                branches,
+                otherwise,
+            } => {
+                for (_, body) in branches {
+                    fallible_decisions(body);
+                }
+                if let Some(body) = otherwise {
+                    fallible_decisions(body);
+                }
+            }
+            S::ForEach { body, .. }
+            | S::LetSome {
+                otherwise: body, ..
+            } => {
+                fallible_decisions(body);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// A job, command or policy method translated outside a request.
 pub struct WorkerBody {
     pub body: Result<Vec<S>, Vec<Gap>>,
     pub counts: Counts,
@@ -2009,6 +2072,10 @@ pub fn translate_worker(
 ) -> WorkerBody {
     let mut t = T::new(ctx, vars.into_iter().collect());
     t.injected_vars = injected;
+    finish_worker(t, f)
+}
+
+fn finish_worker(mut t: T<'_, '_>, f: &php::FunctionLike) -> WorkerBody {
     let (body, counts) = translate_unit_with(&mut t, f);
     let runtime_gaps = if body.is_ok() {
         t.runtime_gaps.clone()
@@ -2804,6 +2871,9 @@ impl<'c, 'a> T<'c, 'a> {
             json_left_out: std::cell::RefCell::new(Vec::new()),
             json_extras: std::cell::RefCell::new(Vec::new()),
             json_uncast_time: std::cell::RefCell::new(Vec::new()),
+            json_sqlite_dates: std::cell::RefCell::new(Vec::new()),
+            sqlite_tiny_reads: std::cell::RefCell::new(Vec::new()),
+            policy_tiny: std::collections::BTreeSet::new(),
             input: None,
             input_fields: BTreeMap::new(),
             counts: Counts::default(),
@@ -3536,7 +3606,24 @@ impl T<'_, '_> {
         let left_out = std::mem::take(&mut *self.json_left_out.borrow_mut());
         let extras = std::mem::take(&mut *self.json_extras.borrow_mut());
         let times = std::mem::take(&mut *self.json_uncast_time.borrow_mut());
+        let dates = std::mem::take(&mut *self.json_sqlite_dates.borrow_mut());
+        let tiny = std::mem::take(&mut *self.sqlite_tiny_reads.borrow_mut());
         let out = out?;
+        for column in dates {
+            self.sqlite_date_json_gap(s.line(), column);
+        }
+        for column in tiny {
+            let gap = Gap {
+                class: GapClass::NotYet,
+                construct: SQLITE_TINY_GAP.to_owned(),
+                location: Some(format!("{}:{}", self.ctx.file, s.line())),
+                evidence: column,
+                bridge: None,
+            };
+            if !self.runtime_gaps.contains(&gap) {
+                self.runtime_gaps.push(gap);
+            }
+        }
         // Check after the statement rules so an island fallback cannot
         // turn the same comparison into one of plain JSON values.
         if let Some(reason) = self.comparisons.take_gap() {
@@ -5835,6 +5922,24 @@ impl T<'_, '_> {
                                     );
                                     return None;
                                 };
+                                let read = |o: E, ty| {
+                                    let field = E::Field(Box::new(o), f.clone(), ty);
+                                    if self.policy_tiny.contains(&(m.clone(), f.clone())) {
+                                        self.sqlite_tiny_reads
+                                            .borrow_mut()
+                                            .push(format!("`{m}::{name}`"));
+                                        E::App(Box::new(app::AppE::Php {
+                                            op: if *nullable {
+                                                "opt_tiny_read"
+                                            } else {
+                                                "tiny_read"
+                                            },
+                                            args: vec![field],
+                                        }))
+                                    } else {
+                                        field
+                                    }
+                                };
                                 // Checked against null by the enclosing `if`: its value.
                                 if *nullable
                                     && let Expr::Var(v) = &**object
@@ -5844,13 +5949,13 @@ impl T<'_, '_> {
                                     return Some((
                                         E::App(Box::new(app::AppE::Php {
                                             op: "checked",
-                                            args: vec![E::Field(Box::new(o), f.clone(), opt)],
+                                            args: vec![read(o, opt)],
                                         })),
                                         t,
                                     ));
                                 }
                                 let t = if *nullable { Ty::Opt(Box::new(t)) } else { t };
-                                Some((E::Field(Box::new(o), f.clone(), t.clone()), t))
+                                Some((read(o, t.clone()), t))
                             }
                             None => {
                                 self.gap(line, GapClass::NotYet, "read of a model relation or accessor", format!("`{m}->{name}`: relations must be eager-loaded in Laravel Rust (lazy loading panics); handler code doesn't plan the loads yet (views do)"));

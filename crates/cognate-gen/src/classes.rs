@@ -219,6 +219,7 @@ pub fn analyze(
                         &ctx,
                         &mut out.coverage,
                         attrs,
+                        app,
                     );
                     out.policies.push(policy);
                     out.units.push(unit);
@@ -872,6 +873,7 @@ pub fn parse_signature(sig: &str) -> (String, Vec<ir::CommandArg>) {
     (name, args)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn policy(
     class: &php::Class,
     file: &str,
@@ -880,6 +882,7 @@ fn policy(
     ctx: &MakeCtx<'_, '_>,
     coverage: &mut Coverage,
     attrs: Vec<Gap>,
+    app: Option<&body::AppCtx<'_>>,
 ) -> (ir::Policy, Unit) {
     let name = names::type_name(names::basename(&class.fqn));
     let mut methods = Vec::new();
@@ -924,18 +927,20 @@ fn policy(
             }
         }
         let c = ctx(Mode::Policy, BTreeMap::new());
-        let (res, counts) = body::translate_unit(&c, m, vars);
+        let translated = body::translate_policy(&c, m, vars, app);
+        let counts = translated.counts;
         coverage.methods_total += 1;
         coverage.expressions_total += counts.expressions;
         let mut statements = None;
         let mut asynchronous = false;
-        match res {
+        match translated.body {
             Ok(s) if gaps.is_empty() => {
                 // An ability that isn't translated in full denies: nothing of its body runs.
                 coverage.expressions_translated += counts.translated;
                 coverage.methods_translated += 1;
                 // laravel-rust-http-macros src/policy.rs accepts async abilities.
                 asynchronous = needs_await(&s);
+                gaps.extend(translated.runtime_gaps);
                 statements = Some(s);
             }
             Ok(_) => {}
@@ -966,7 +971,14 @@ fn policy(
         coverage.expressions_total - before.expressions_total,
         coverage.expressions_translated - before.expressions_translated,
     );
-    if !all_gaps.is_empty() {
+    if methods
+        .iter()
+        .any(|m| m.body.is_some() && !m.gaps.is_empty())
+    {
+        unit = unit.reason(
+            "checked abilities propagate a 501 on unsupported storage; untranslated abilities deny",
+        );
+    } else if !all_gaps.is_empty() {
         unit = unit.reason("abilities whose body isn't translated deny");
     }
     unit.gaps = all_gaps;

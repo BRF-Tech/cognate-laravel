@@ -13,7 +13,7 @@ pub struct Post {
     pub id: i64,
     pub title: String,
     #[default]
-    pub published: bool,
+    pub published: crate::php::SqliteTiny<bool>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

@@ -3,7 +3,6 @@
 
 use laravel::model::{model};
 use crate::clock::DbTime;
-use laravel::time::civil::Date;
 
 #[allow(unused_imports)]
 use super::*;
@@ -15,7 +14,7 @@ pub struct Timelet {
     pub label: String,
     pub ustamp: Option<DbTime>,
     pub rstamp: Option<DbTime>,
-    pub udate: Option<Date>,
+    pub udate: Option<crate::php::SqliteDate<false>>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

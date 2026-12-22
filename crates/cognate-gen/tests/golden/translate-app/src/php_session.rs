@@ -1195,4 +1195,9 @@ const ROUTE_NAMES: &[(&str, Option<&str>, &str)] = &[
 /// The `web` routes that may show what PHP flashed for the request: when the touch says PHP's
 /// flash was there, they answer `500` instead of a page without it. Unknown is a reader: each
 /// says why the generator can't prove it doesn't read the flash.
-const FLASH_READERS: &[(&[&str], &str, Option<&str>)] = &[];
+const FLASH_READERS: &[(&[&str], &str, Option<&str>)] = &[
+    // its handler `App\Http\Controllers\PostController@index` fails closed at run time on some paths
+    (&["GET", "HEAD"], "/posts", None),
+    // its handler `App\Http\Controllers\PostController@show` fails closed at run time on some paths
+    (&["GET", "HEAD"], "/posts/{post}", None),
+];

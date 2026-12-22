@@ -15,8 +15,8 @@ pub struct PostPolicy;
 #[policy]
 impl PostPolicy {
     /// PHP: `view` (line 10); translated by rules.
-    pub fn view(user: &User, post: &Post) -> bool {
-        post.published
+    pub fn view(user: &User, post: &Post) -> laravel::Result<bool> {
+        return Ok(crate::php::tiny_read(post.published)?);
     }
 
     /// PHP: `update` (line 15); translated by rules.

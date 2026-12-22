@@ -163,7 +163,7 @@ pub fn generate_with(
     facts: facts::Facts,
     db: schema::DbSchema,
 ) -> Result<Generated> {
-    let analysis = analyze_with_models(options, facts, db, models::analyze_rust)?;
+    let analysis = analyze_with_models(options, facts, db, ModelRules::Rust)?;
     let not_here = analysis.app.rust_order.not_here.clone();
     let mut generated = render(analysis, &target::default_target());
     route_order_notes(&mut generated, &not_here);
@@ -250,14 +250,20 @@ pub fn render(analysis: Analysis, target: &dyn Target) -> Generated {
 
 /// Runs the decisions on loaded inputs: the IR and the report, independent of any target.
 pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> Result<Analysis> {
-    analyze_with_models(options, facts, db, models::analyze)
+    analyze_with_models(options, facts, db, ModelRules::Shared)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ModelRules {
+    Shared,
+    Rust,
 }
 
 fn analyze_with_models(
     options: &Options,
     facts: facts::Facts,
     db: schema::DbSchema,
-    read_models: fn(&facts::Facts, &schema::DbSchema, ir::Driver) -> models::Output,
+    rules: ModelRules,
 ) -> Result<Analysis> {
     let driver = if db.driver == "pgsql" {
         ir::Driver::Postgres
@@ -267,7 +273,10 @@ fn analyze_with_models(
     let mut units: Vec<Unit> = Vec::new();
     let mut warnings = facts.warnings.clone();
 
-    let mut m = read_models(&facts, &db, driver);
+    let mut m = match rules {
+        ModelRules::Shared => models::analyze(&facts, &db, driver),
+        ModelRules::Rust => models::analyze_rust(&facts, &db, driver),
+    };
     units.extend(m.units);
     let mut fields: BTreeMap<String, Vec<(String, ir::FieldType, bool)>> = BTreeMap::new();
     for model in &m.models {
@@ -325,6 +334,7 @@ fn analyze_with_models(
         &m.models,
         &m.query_only,
         Some(driver),
+        rules == ModelRules::Rust && driver == ir::Driver::Sqlite,
         &|app, fields, relations| classes::analyze(&facts, structs, fields, relations, Some(app)),
     );
     // Add the required table descriptors only after the model and relation
@@ -747,6 +757,9 @@ fn analyze_with_models(
         warnings,
         diff_coverage: None,
     };
+    if driver == ir::Driver::Postgres {
+        report_postgres_rollbacks(&app, &mut report);
+    }
     report.finish();
     if let Some(path) = &options.diff {
         let results = diff_coverage::load(path)?;
@@ -758,6 +771,34 @@ fn analyze_with_models(
         review: review_file,
         schema: db,
     })
+}
+
+/// The handler runs in full. A PostgreSQL rollback after a caught statement error
+/// changes the response without introducing a stub or changing the translated code.
+fn report_postgres_rollbacks(app: &ir::App, report: &mut Report) {
+    const WHY: &str = concat!(
+        "PostgreSQL can roll back a transaction after a caught insert error. ",
+        "The generated handler returns 500 on that rollback even when PHP returns success."
+    );
+    let mut affected = std::collections::BTreeSet::new();
+    for handler in app.handlers.iter().flat_map(|module| &module.handlers) {
+        if let body::Body::Translated(t) = &handler.body
+            && t.cut.is_none()
+            && body::tx::catches_failed_insert(&t.stmts)
+        {
+            affected.insert(format!("handler:{}", handler.php));
+            affected.extend(handler.routes.iter().map(|r| format!("route:{r}")));
+        }
+    }
+    for unit in &mut report.units {
+        if unit.status == Status::Generated && affected.contains(&unit.id) {
+            unit.status = Status::Partial;
+            unit.reasons.push(WHY.to_owned());
+            if unit.kind == Kind::Route {
+                report.warnings.push(format!("{} - {WHY}", unit.id));
+            }
+        }
+    }
 }
 
 /// The `web` group's CSRF configuration (`csrf.rs`), with the routes that leave the middleware

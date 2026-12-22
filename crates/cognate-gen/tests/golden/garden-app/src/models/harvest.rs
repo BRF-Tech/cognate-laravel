@@ -3,7 +3,6 @@
 
 use laravel::model::{model};
 use crate::clock::DbTime;
-use laravel::time::civil::Date;
 
 #[allow(unused_imports)]
 use super::*;
@@ -12,7 +11,7 @@ use super::*;
 #[model(table = "harvests", morph = "App\\Models\\Harvest")]
 pub struct Harvest {
     pub id: i64,
-    pub picked_on: Date,
+    pub picked_on: crate::php::SqliteDate,
     pub grams: i64,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,

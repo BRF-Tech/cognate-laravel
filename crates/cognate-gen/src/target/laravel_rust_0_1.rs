@@ -961,6 +961,29 @@ fn php_rs(app: &App) -> String {
             "../../templates/laravel-rust-0.1/sqlite_numeric.rs"
         ));
     }
+    if app
+        .models
+        .iter()
+        .any(|m| m.fields.iter().any(|f| f.sqlite_tiny))
+    {
+        s.push('\n');
+        s.push_str(include_str!(
+            "../../templates/laravel-rust-0.1/sqlite_tiny.rs"
+        ));
+    }
+    if app.driver == Driver::Sqlite
+        && app
+            .models
+            .iter()
+            .any(|m| m.fields.iter().any(|f| f.ty == FieldType::Date))
+    {
+        s.push_str("\nuse crate::clock;\npub type DateColumn = SqliteDate;\n\n");
+        s.push_str(include_str!(
+            "../../templates/laravel-rust-0.1/sqlite_date.rs"
+        ));
+    } else {
+        s.push_str("\npub type DateColumn = laravel::time::civil::Date;\n");
+    }
     s.push_str(php_rt_section("Numeric strings"));
     s.push_str(php_rt_section("Float formatting"));
     s.push_str(include_str!(
@@ -1476,6 +1499,7 @@ fn model(app: &App, m: &Model) -> String {
             FieldType::Timestamp => {
                 uses.insert("use crate::clock::DbTime;");
             }
+            FieldType::Date if app.driver == Driver::Sqlite => {}
             FieldType::Date => {
                 uses.insert("use laravel::time::civil::Date;");
             }
@@ -1587,10 +1611,16 @@ fn model(app: &App, m: &Model) -> String {
         if f.hidden {
             s.push_str("    #[serde(skip)]\n");
         }
-        let ty = if app.driver == Driver::Sqlite && f.ty == FieldType::Decimal {
-            "crate::php::SqliteNumeric".to_owned()
-        } else {
-            field_type(&f.ty)
+        let ty = match (&f.ty, app.driver) {
+            (_, Driver::Sqlite) if f.sqlite_tiny => {
+                format!("crate::php::SqliteTiny<{}>", field_type(&f.ty))
+            }
+            (FieldType::Decimal, Driver::Sqlite) => "crate::php::SqliteNumeric".to_owned(),
+            (FieldType::Date, Driver::Sqlite) if f.uncast_time.is_some() => {
+                "crate::php::SqliteDate<false>".to_owned()
+            }
+            (FieldType::Date, Driver::Sqlite) => "crate::php::SqliteDate".to_owned(),
+            _ => field_type(&f.ty),
         };
         let ty = if f.nullable {
             format!("Option<{ty}>")
@@ -4050,9 +4080,14 @@ fn policy_module(p: &Policy) -> String {
                     m.php, m.line
                 );
                 let asyncness = if m.asynchronous { "async " } else { "" };
+                let result = if m.gaps.is_empty() {
+                    "bool"
+                } else {
+                    "laravel::Result<bool>"
+                };
                 let _ = writeln!(
                     s,
-                    "    pub {asyncness}fn {}({}) -> bool {{",
+                    "    pub {asyncness}fn {}({}) -> {result} {{",
                     m.name,
                     args.join(", ")
                 );

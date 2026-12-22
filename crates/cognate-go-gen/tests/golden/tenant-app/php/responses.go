@@ -27,6 +27,9 @@ func JSONResponse(data any, status int) *web.Response {
 func jsonResponse(data any, status, flags int) *web.Response {
 	var check jsonCheck
 	check.walk(data, 0)
+	if check.msg == sqliteTinyGap {
+		return web.Fail(NotTranslatedHere(sqliteTinyGap))
+	}
 	if check.infNaN {
 		return web.Fail(NotTranslatedHere(floatJSONGap))
 	}

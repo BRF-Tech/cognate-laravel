@@ -616,6 +616,8 @@ pub struct Field {
     /// 501 on every PHP range, next to `version_read`'s gap where there is one; a null test
     /// doesn't depend on it.
     pub real4: bool,
+    /// Rust defers a SQLite tinyint(1) storage-class check until the value is read.
+    pub sqlite_tiny: bool,
 }
 
 /// A time or `date` column without a date cast, or whose cast status is unknown
