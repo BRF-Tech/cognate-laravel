@@ -636,6 +636,8 @@ fn analyze_with_models(
 
     // (c) gaps: every dynamic construct in a unit's PHP, wherever its translation stopped.
     dynamic::annotate(&facts, &mut units);
+    // The units whose PHP rounds a float, when the app's PHP versions round some differently.
+    dynamic::note_rounding(&facts, &mut units);
 
     // Files the PHP parser can't read in full: nothing read from them counts as complete.
     if let Some(at) = facts.unexpected_unparsed() {
@@ -706,6 +708,7 @@ fn analyze_with_models(
         queue: r.queue.clone(),
         request_context,
         laravel_major: csrf::laravel_major(&facts),
+        rounding: facts.php_range.rounding().ok(),
         records,
         http_client: r.http_client,
         php_cache: r.php_cache.clone(),

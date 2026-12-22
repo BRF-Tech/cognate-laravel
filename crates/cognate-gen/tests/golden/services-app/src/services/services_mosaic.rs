@@ -263,11 +263,11 @@ impl Tray {
             }
             if (!php_rt::identical(&base, &php_rt::Value::Null) && (count >= 2_i64)) && (php_rt::get_opt(&self.worth, &base).is_some()) {
                 let x = php_rt::expect_float(php_rt::mul(&php_rt::get(&php_rt::get(&self.worth, &base)?, &php_rt::Value::from(php_rt::int_sub(count, 2_i64)?))?, &php_rt::Value::from(self.scale))?)?;
-                php_rt::set_path(&mut matches, &[None], php_rt::array_lit(vec![(Some(php_rt::Value::Str(php_rt::Str::from("row"))), index.clone()), (Some(php_rt::Value::Str(php_rt::Str::from("tile"))), base.clone()), (Some(php_rt::Value::Str(php_rt::Str::from("count"))), php_rt::Value::from(count)), (Some(php_rt::Value::Str(php_rt::Str::from("x"))), php_rt::Value::from(php_rt::round(x, 3_i64)))])?)?;
+                php_rt::set_path(&mut matches, &[None], php_rt::array_lit(vec![(Some(php_rt::Value::Str(php_rt::Str::from("row"))), index.clone()), (Some(php_rt::Value::Str(php_rt::Str::from("tile"))), base.clone()), (Some(php_rt::Value::Str(php_rt::Str::from("count"))), php_rt::Value::from(count)), (Some(php_rt::Value::Str(php_rt::Str::from("x"))), php_rt::Value::from(php_rt::round(x, 3_i64)?))])?)?;
                 sum = sum + x;
             }
         }
-        return Ok(Reading::new(columns.clone(), matches.clone(), php_rt::round(sum, 4_i64), php_rt::float_to_int(php_rt::round((sum * (factor as f64)), 0_i64)), Grade::for_ratio(sum)?)?);
+        return Ok(Reading::new(columns.clone(), matches.clone(), php_rt::round(sum, 4_i64)?, php_rt::float_to_int(php_rt::round((sum * (factor as f64)), 0_i64)?), Grade::for_ratio(sum)?)?);
     }
 
     /// PHP: `->roll()` (app/Services/Mosaic/Tray.php:96).

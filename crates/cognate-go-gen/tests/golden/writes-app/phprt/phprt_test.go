@@ -395,3 +395,73 @@ func BenchmarkAnErrorReturnedInstead(b *testing.B) {
 		_, _ = errorReturning()
 	}
 }
+
+// From 23 places on PHP reads the rounded number back from text: the nearest double, and a zero
+// without its sign (PHP 8.3.37 to 8.6.1 answer each row alike).
+func TestRoundReadsManyPlacesBackFromText(t *testing.T) {
+	for _, c := range []struct {
+		value  uint64
+		places int64
+		want   uint64
+	}{
+		{0x7f9c7b1f3cac7433, -307, 0x7fac7b1f3cac7433},
+		{0xff9c7b1f3cac7433, -307, 0xffac7b1f3cac7433},
+		{0xd4a249ad2594c37c, -100, 0x0000000000000000},
+		{0x54a249ad2594c37d, -100, 0x54b249ad2594c37d},
+		{0xc4a52d02c7e14af5, -23, 0x0000000000000000},
+		{0x44a52d02c7e14af6, -23, 0x0000000000000000},
+		{0xc470f0cf064dd591, -22, 0x8000000000000000},
+		{0x3b182db34012b251, 23, 0x3b282db34012b251},
+		{0xbb182db34012b251, 23, 0xbb282db34012b251},
+		{0xbae357c299a88ea6, 24, 0x0000000000000000},
+		{0x3ae357c299a88ea8, 24, 0x3af357c299a88ea7},
+		{0x2b1bff2ee48e0530, 100, 0x2b2bff2ee48e0530},
+		{0xab1bff2ee48e0530, 100, 0xab2bff2ee48e0530},
+		{0x0021fa182c40c60c, 307, 0x0000000000000000},
+		{0x8021fa182c40c60c, 307, 0x0000000000000000},
+		{0x8000000000000000, -22, 0x8000000000000000},
+	} {
+		got, settled := roundFor(roundsBoth, math.Float64frombits(c.value), c.places)
+		if !settled || math.Float64bits(got) != c.want {
+			t.Errorf("round(%016x, %d) = %016x, %v; PHP answers %016x", c.value, c.places, math.Float64bits(got), settled, c.want)
+		}
+	}
+}
+
+// Where PHP 8.3 and 8.4 round alike the app gets the answer whatever its PHP range; where they
+// don't, an app that admits both stops with the 501 no catch takes, and names its range. A zero's
+// sign is an answer too.
+func TestRoundFollowsTheAppsPHPRange(t *testing.T) {
+	for _, c := range []struct {
+		value    float64
+		places   int64
+		old, now float64
+	}{
+		{0.285, 2, 0.29, 0.29},
+		{1.955, 2, 1.96, 1.96},
+		{-0.4, 0, math.Copysign(0, -1), math.Copysign(0, -1)},
+		{1857.0249999999999, 2, 1857.03, 1857.02},
+		{57.49999999999999, 0, 58, 57},
+		{-math.SmallestNonzeroFloat64, -10, 0, math.Copysign(0, -1)},
+	} {
+		same := math.Float64bits(c.old) == math.Float64bits(c.now)
+		if got, settled := roundFor(roundsPHP83, c.value, c.places); !settled || math.Float64bits(got) != math.Float64bits(c.old) {
+			t.Errorf("round(%v, %d) on 8.3 = %v, %v; want %v", c.value, c.places, got, settled, c.old)
+		}
+		if got, settled := roundFor(roundsPHP84, c.value, c.places); !settled || math.Float64bits(got) != math.Float64bits(c.now) {
+			t.Errorf("round(%v, %d) on 8.4 = %v, %v; want %v", c.value, c.places, got, settled, c.now)
+		}
+		if _, settled := roundFor(roundsBoth, c.value, c.places); settled != same {
+			t.Errorf("round(%v, %d) on both: settled %v, want %v", c.value, c.places, settled, same)
+		}
+	}
+	if appRounding != roundsBoth {
+		return
+	}
+	// Outside a request, as a job or a command enters the services.
+	_, err := Catch(func() float64 { return Round(57.49999999999999, 0) })
+	var e *php.Exception
+	if !errors.As(err, &e) || e.InstanceOf("Throwable") || !e.InstanceOf(php.NotTranslatedClass) || e.Message != roundingGap {
+		t.Errorf("round() of a value the versions round differently: %v, want the guard", err)
+	}
+}

@@ -44,7 +44,7 @@ pub async fn payment_controller_scaled(mut card: crate::services::support::RateC
             for (__tier, __steps) in php_rt::entries(&card.table)? {
                 tier = __tier;
                 steps = __steps;
-                php_rt::set_path(&mut out, &[Some(tier.clone())], php_rt::array_map(&steps, |__arg: php_rt::Value| { let m = php_rt::coerce_float(__arg)?; Ok(php_rt::Value::from(php_rt::round((m * card.scale), 2_i64))) })?)?;
+                php_rt::set_path(&mut out, &[Some(tier.clone())], php_rt::array_map(&steps, |__arg: php_rt::Value| { let m = php_rt::coerce_float(__arg)?; Ok(php_rt::Value::from(php_rt::round((m * card.scale), 2_i64)?)) })?)?;
             }
             Ok(())
         })()

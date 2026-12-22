@@ -8,6 +8,7 @@ pub mod config;
 pub mod http;
 pub mod jobs;
 pub mod models;
+pub mod php_round;
 pub mod php_rt;
 pub mod queueing;
 pub mod app_code;

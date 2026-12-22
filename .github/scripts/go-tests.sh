@@ -31,6 +31,7 @@ case "$name" in
       apptests:TestDefaultConnectionSticky
       apptests:TestValuesInAndNotInAListAnswerAsPHP
       apptests:TestABodyThatStallsIsWaitedFor
+      apptests:TestRoundAnswersAsPHP
     )
     if [[ -n ${COGNATE_TEST_PG_URL:-} ]]; then required+=(apptests:TestValuesOnPostgreSQL); fi
     ;;

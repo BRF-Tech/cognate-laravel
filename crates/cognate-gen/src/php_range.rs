@@ -158,6 +158,36 @@ pub const FINAL_SIGMA: Site = Site {
     generated_does: "the generated code lowercases it to ς",
 };
 
+const WITH_PRE_ROUNDING: &str = "after a first rounding to 15 digits";
+const WITHOUT_PRE_ROUNDING: &str = "in one step";
+
+/// `round()` and `number_format()` of a float: PHP 8.4 dropped the first rounding to 15 digits
+/// ("pre-rounding"), and with it answers some values differently (`round(57.49999999999999)` is 58
+/// on 8.3, 57 from 8.4). 8.4, 8.5 and 8.6 answered tests' round-answers.txt alike. The generated runtime has both rules ([`Range::rounding`]).
+pub const ROUNDING: Site = Site {
+    does: "PHP rounds a float",
+    minors: &[
+        ((8, 3), WITH_PRE_ROUNDING, Source::Measured("PHP 8.3.37")),
+        ((8, 4), WITHOUT_PRE_ROUNDING, Source::Measured("PHP 8.4.28")),
+        ((8, 5), WITHOUT_PRE_ROUNDING, Source::Measured("PHP 8.5.14")),
+        ((8, 6), WITHOUT_PRE_ROUNDING, Source::Measured("PHP 8.6.1")),
+    ],
+    generated: WITHOUT_PRE_ROUNDING,
+    generated_does: "the generated code has both rules",
+};
+
+/// How the app's PHP versions round ([`ROUNDING`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Rounding {
+    /// Every version the range admits rounds as 8.3.
+    Php83,
+    /// Every version the range admits rounds as 8.4.
+    Php84,
+    /// It admits both: the generated code answers where the two agree and stops the request with
+    /// this reason where they don't.
+    Both(String),
+}
+
 /// The PHP versions an app declares it runs on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Range {
@@ -238,6 +268,33 @@ fn minor_of(version: &str) -> Option<Minor> {
 }
 
 impl Range {
+    /// Which rule of [`ROUNDING`] the app's PHP versions follow, or why that isn't known, as a
+    /// gap's evidence.
+    pub fn rounding(&self) -> Result<Rounding, String> {
+        let unknown = || Err(self.gap(&ROUNDING).unwrap_or_default());
+        let Range::Declared { text, minors } = self else {
+            return unknown();
+        };
+        let mut rules: Vec<&str> = Vec::new();
+        for m in minors {
+            match ROUNDING.minors.iter().find(|(v, _, _)| v == m) {
+                Some((_, rule, _)) => rules.push(rule),
+                None => return unknown(),
+            }
+        }
+        match (
+            rules.contains(&WITH_PRE_ROUNDING),
+            rules.contains(&WITHOUT_PRE_ROUNDING),
+        ) {
+            (true, false) => Ok(Rounding::Php83),
+            (false, true) => Ok(Rounding::Php84),
+            (true, true) => Ok(Rounding::Both(format!(
+                "PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `{text}` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it"
+            ))),
+            (false, false) => unknown(),
+        }
+    }
+
     /// `None` when every released minor the range admits has a row in `site`, all of them the
     /// generated code's behaviour; otherwise why not, as a gap's evidence.
     pub fn gap(&self, site: &Site) -> Option<String> {
@@ -317,6 +374,11 @@ impl Range {
         })
     }
 }
+
+/// The reason in the runtime templates of an app whose range isn't known (`php_round.rs`,
+/// `phprt/round.go`): [`Rounding::Both`]'s takes its place.
+pub const ROUNDING_GAP: &str =
+    "a value PHP 8.3 and PHP 8.4 round differently isn't translated: the app admits both";
 
 /// Every behaviour `site` knows, on the minors it knows it on.
 fn known(site: &Site) -> String {
@@ -625,6 +687,25 @@ mod tests {
             .iter()
             .map(|m| format!("{}.{}", m.0, m.1))
             .collect()
+    }
+
+    #[test]
+    fn a_range_settles_how_a_float_is_rounded_or_says_why_not() {
+        let declared = |text: &str| Range::Declared {
+            text: text.to_owned(),
+            minors: admitted(text).unwrap(),
+        };
+        assert_eq!(declared("~8.3.0").rounding(), Ok(Rounding::Php83));
+        assert_eq!(declared("^8.4").rounding(), Ok(Rounding::Php84));
+        assert!(
+            matches!(declared("^8.3").rounding(), Ok(Rounding::Both(why)) if why.contains("`^8.3`"))
+        );
+        for text in ["^8.2", "~8.2.0", ">=9"] {
+            let why = declared(text).rounding().unwrap_err();
+            assert!(why.contains(text), "{text}: {why}");
+        }
+        let missing = Range::Missing("there is no composer.json".to_owned());
+        assert!(!missing.rounding().unwrap_err().is_empty());
     }
 
     #[test]

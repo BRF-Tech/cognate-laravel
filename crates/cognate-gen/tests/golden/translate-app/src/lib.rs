@@ -11,6 +11,7 @@ pub mod http;
 pub mod jobs;
 pub mod lang;
 pub mod models;
+pub mod php_round;
 pub mod php_rt;
 pub mod policies;
 pub mod clock;

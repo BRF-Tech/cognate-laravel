@@ -154,7 +154,10 @@
         "expressions_translated": 87,
         "methods": 1,
         "methods_translated": 1,
-        "php": "App\\Console\\Commands\\SowRows"
+        "php": "App\\Console\\Commands\\SowRows",
+        "run_time_guards": [
+          "round() at app/Console/Commands/SowRows.php:94: PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it"
+        ]
       }
     },
     {
@@ -204,6 +207,9 @@
         "expressions_translated": 10,
         "methods": 1,
         "methods_translated": 1,
+        "run_time_guards": [
+          "round() at app/Console/Commands/SowRows.php:94: PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it"
+        ],
         "rust": "sow_rows_sow"
       }
     },

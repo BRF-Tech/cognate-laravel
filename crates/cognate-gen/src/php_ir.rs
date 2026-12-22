@@ -731,7 +731,10 @@ impl RtFn {
                 | Self::Implode
                 | Self::Explode
                 | Self::Sprintf
+                | Self::NumberFormat
+                | Self::NumberFormatLong
                 | Self::NumberFormatValue
+                | Self::Round
                 | Self::Hash
                 | Self::HashHmac
                 | Self::JsonEncode

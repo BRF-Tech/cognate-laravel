@@ -27,6 +27,27 @@ use super::handlers::{self, Ctx};
 use super::routes::{self, Cover, Plan, group_routes};
 use super::{inputs, models, services, views};
 
+/// `phprt/round.go`: PHP's rounding, with the rule of the app's PHP versions.
+fn phprt_round(app: &App) -> String {
+    use cognate_gen::php_range::{ROUNDING_GAP, Rounding};
+    let text = include_str!("../../templates/laravel-go/phprt/round.go");
+    let (rule, gap) = match &app.rounding {
+        Some(Rounding::Php83) => ("roundsPHP83", None),
+        Some(Rounding::Php84) => ("roundsPHP84", None),
+        Some(Rounding::Both(why)) => ("roundsBoth", Some(why)),
+        None => ("roundsBoth", None),
+    };
+    let text = text.replacen(
+        "const appRounding = roundsBoth\n",
+        &format!("const appRounding = {rule}\n"),
+        1,
+    );
+    match gap {
+        Some(why) => text.replacen(&golang::quote(ROUNDING_GAP), &golang::quote(why), 1),
+        None => text,
+    }
+}
+
 /// The runtime of PHP's value semantics the services print over (`app/phprt`).
 const PHPRT: &[(&str, &str)] = &[
     (
@@ -260,6 +281,7 @@ impl Target for LaravelGo {
             for (path, text) in PHPRT {
                 add(path, (*text).to_owned());
             }
+            add("phprt/round.go", phprt_round(app));
             add(
                 "phprt/config_app.go",
                 services::config_app(HEADER, &app.php_config),
