@@ -27,6 +27,27 @@ pub(super) fn loadable(r: &Relation) -> bool {
         && r.order.is_empty()
 }
 
+/// A getter for the root relation names retained by PHPLoaded, including
+/// relations loaded as nil or an empty slice. Fields and methods share a
+/// namespace in Go, so the handler and the model must choose the same name.
+pub(super) fn loaded_relations_method(m: &Model) -> Option<String> {
+    if !m.relations.iter().any(loadable) {
+        return None;
+    }
+    let mut taken = m
+        .fields
+        .iter()
+        .map(|f| model_field(m, &f.name))
+        .chain(
+            m.relations
+                .iter()
+                .filter(|r| loadable(r))
+                .map(|r| golang::pascal(&r.field)),
+        )
+        .collect();
+    Some(golang::unique("PHPLoadedRelations".to_owned(), &mut taken))
+}
+
 /// The Go type of a column, pointer when nullable.
 fn field_type(t: &FieldType, nullable: bool) -> (String, bool) {
     let (base, time) = match t {
@@ -241,6 +262,13 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
         "// PHPLoaded records relations as loaded, in the order PHP loads them.\nfunc (m *{}) PHPLoaded(relations ...string) {{\n\tfor _, name := range relations {{\n\t\tif !slices.Contains(m.cognate_goLoaded, name) {{\n\t\t\tm.cognate_goLoaded = append(m.cognate_goLoaded, name)\n\t\t}}\n\t}}\n}}\n",
         m.name
     );
+    if let Some(method) = loaded_relations_method(m) {
+        let _ = writeln!(
+            s,
+            "// {method} returns the top-level relation names to load again on refresh.\nfunc (m *{}) {method}() []string {{\n\treturn slices.Clone(m.cognate_goLoaded)\n}}\n",
+            m.name
+        );
+    }
     let _ = writeln!(
         s,
         "// PHPArray is Eloquent's toArray(): the attributes without `$hidden`, then the loaded\n// relations.\nfunc (m {}) PHPArray() php.Object {{\n\tout := php.Object{{}}",

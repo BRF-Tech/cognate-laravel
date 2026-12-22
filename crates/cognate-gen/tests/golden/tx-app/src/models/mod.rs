@@ -8,3 +8,13 @@ mod order;
 
 pub use invoice::Invoice;
 pub use order::Order;
+
+/// Refresh the row on its writer, then reload its relations with ordinary reads.
+pub(crate) async fn cognate_refresh_order(model: &mut Order) -> laravel::Result<()> {
+    let mut row = match model.fresh().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) };
+    if model.invoices.is_loaded() {
+        row.load(Order::invoices).await?;
+    }
+    *model = row;
+    Ok(())
+}

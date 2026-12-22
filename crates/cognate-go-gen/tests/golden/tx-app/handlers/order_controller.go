@@ -266,6 +266,13 @@ func OrderControllerReload(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if cognate_go4 := order.PHPLoadedRelations(); len(cognate_go4) != 0 {
+		cognate_go5, err := php.Load(r, cognate_go3, cognate_go4...)
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go3 = cognate_go5
+	}
 	order = cognate_go3
 	return php.JSONResponse(php.Object{{Key: "status", Value: order.Status}, {Key: "copy", Value: copy_}}, 200)
 }
@@ -305,6 +312,13 @@ func OrderControllerRevise(r *web.Request, params []string) *web.Response {
 	cognate_go6, err := php.FirstOrFail(db.Writer(r), model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
 	if err != nil {
 		return web.Fail(err)
+	}
+	if cognate_go7 := order.PHPLoadedRelations(); len(cognate_go7) != 0 {
+		cognate_go8, err := php.Load(r, cognate_go6, cognate_go7...)
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go6 = cognate_go8
 	}
 	order = cognate_go6
 	return php.JSONResponse(php.Object{{Key: "status", Value: order.Status}, {Key: "revision", Value: order.Revision}}, 200)

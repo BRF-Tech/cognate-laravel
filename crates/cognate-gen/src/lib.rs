@@ -776,26 +776,35 @@ fn analyze_with_models(
 /// The handler runs in full. A PostgreSQL rollback after a caught statement error
 /// changes the response without introducing a stub or changing the translated code.
 fn report_postgres_rollbacks(app: &ir::App, report: &mut Report) {
-    const WHY: &str = concat!(
-        "PostgreSQL can roll back a transaction after a caught insert error. ",
-        "The generated handler returns 500 on that rollback even when PHP returns success."
-    );
-    let mut affected = std::collections::BTreeSet::new();
+    use body::tx::InsertCatch;
+    let mut affected = std::collections::BTreeMap::new();
     for handler in app.handlers.iter().flat_map(|module| &module.handlers) {
         if let body::Body::Translated(t) = &handler.body
             && t.cut.is_none()
-            && body::tx::catches_failed_insert(&t.stmts)
+            && let Some(catch) = body::tx::insert_catch(&t.stmts)
         {
-            affected.insert(format!("handler:{}", handler.php));
-            affected.extend(handler.routes.iter().map(|r| format!("route:{r}")));
+            let why = match catch {
+                InsertCatch::AbortedCommit => concat!(
+                    "PostgreSQL can roll back a transaction after a caught insert error. ",
+                    "The generated handler returns 500 on that rollback even when PHP returns success."
+                ),
+                InsertCatch::QueryException => concat!(
+                    "The generated handler cannot match a PostgreSQL insert error to PHP's ",
+                    "QueryException inside this transaction. It rolls back and returns 501."
+                ),
+            };
+            affected.insert(format!("handler:{}", handler.php), why);
+            affected.extend(handler.routes.iter().map(|r| (format!("route:{r}"), why)));
         }
     }
     for unit in &mut report.units {
-        if unit.status == Status::Generated && affected.contains(&unit.id) {
+        if unit.status == Status::Generated
+            && let Some(&why) = affected.get(&unit.id)
+        {
             unit.status = Status::Partial;
-            unit.reasons.push(WHY.to_owned());
+            unit.reasons.push(why.to_owned());
             if unit.kind == Kind::Route {
-                report.warnings.push(format!("{} - {WHY}", unit.id));
+                report.warnings.push(format!("{} - {why}", unit.id));
             }
         }
     }

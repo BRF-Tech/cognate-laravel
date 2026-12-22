@@ -57,6 +57,11 @@ func (m *User) PHPLoaded(relations ...string) {
 	}
 }
 
+// PHPLoadedRelations returns the top-level relation names to load again on refresh.
+func (m *User) PHPLoadedRelations() []string {
+	return slices.Clone(m.cognate_goLoaded)
+}
+
 // PHPArray is Eloquent's toArray(): the attributes without `$hidden`, then the loaded
 // relations.
 func (m User) PHPArray() php.Object {

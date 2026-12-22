@@ -154,7 +154,6 @@ impl Target for LaravelRust01 {
             "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
             migration(app),
         );
-        add("src/models/mod.rs", models_mod(app));
         for m in &app.models {
             add(&format!("src/models/{}.rs", m.module), model(app, m));
         }
@@ -347,6 +346,12 @@ impl Target for LaravelRust01 {
         for m in &app.inputs {
             add(&format!("src/http/inputs/{}.rs", m.module), input_module(m));
         }
+        let mut models = models_mod(app);
+        app_code::refresh_helpers(&mut models, app, &out);
+        out.push(OutFile {
+            path: "src/models/mod.rs".to_owned(),
+            contents: models,
+        });
         out.sort_by(|a, b| a.path.cmp(&b.path));
         out
     }

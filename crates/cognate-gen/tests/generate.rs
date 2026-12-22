@@ -4247,6 +4247,8 @@ class OrderController {
     let cases = [
         ("duplicate", insert, caught, true),
         ("tooLong", long.as_str(), caught, true),
+        ("queryDuplicate", insert, caught, true),
+        ("queryTooLong", long.as_str(), caught, true),
         ("nested", nested.as_str(), caught, false),
         ("writeAfter", insert, after.as_str(), false),
         ("readAfter", insert, read_after, false),
@@ -4257,10 +4259,15 @@ class OrderController {
         } else {
             ("string", "'created'")
         };
+        let exception = if name.starts_with("query") {
+            r"\Illuminate\Database\QueryException"
+        } else {
+            r"\Throwable"
+        };
         php.push_str(&format!(
             r"public function {name}(): JsonResponse {{
     $out = DB::transaction(function (): {ty} {{
-        try {{ {write} }} catch (\Throwable $e) {{ {exit} }}
+        try {{ {write} }} catch ({exception} $e) {{ {exit} }}
         return {success};
     }});
     return response()->json(['result' => $out]);
@@ -4317,8 +4324,19 @@ class OrderController {
                     Status::Generated
                 };
                 assert_eq!(unit.status, status, "{driver} {unit:?}");
-                assert_eq!(unit.reasons.iter().any(|r| r.contains("500")), partial);
-                assert!(!unit.reasons.iter().any(|r| r.contains("501")));
+                let query = name.starts_with("query");
+                for (marker, expected) in [
+                    ("500", !query),
+                    ("501", query),
+                    ("PostgreSQL", true),
+                    ("QueryException", query),
+                ] {
+                    assert_eq!(
+                        unit.reasons.iter().any(|r| r.contains(marker)),
+                        partial && expected,
+                        "{driver} {unit:?}"
+                    );
+                }
                 if unit.kind == Kind::Route {
                     assert_eq!(unit.details["body"], "translated");
                     assert_eq!(
@@ -4331,11 +4349,37 @@ class OrderController {
         }
         assert_eq!(
             report.routes.complete,
-            if driver == "pgsql" { 4 } else { 6 }
+            if driver == "pgsql" { 4 } else { 8 }
         );
     }
 }
 
+/// The row comes from the writer. A relation already loaded, even a null
+/// one, must be queried using the new row's keys and ordinary read routing.
+#[test]
+fn refresh_reloads_only_loaded_relations_after_the_writer_lookup() {
+    let generated = cognate_gen::generate(&options("tx-app")).expect("generate");
+    let handlers = file_of(&generated, "src/http/handlers/order_controller.rs").unwrap();
+    assert!(handlers.contains("order.fresh().await?"));
+    assert!(handlers.contains("crate::models::cognate_refresh_order(&mut order).await?;"));
+    assert!(!handlers.contains("order.refresh().await"));
+    let models = file_of(&generated, "src/models/mod.rs").unwrap();
+    let signature = "async fn cognate_refresh_order(model: &mut Order)";
+    assert_eq!(models.matches(signature).count(), 1);
+    assert!(!models.contains("fn cognate_refresh_invoice("));
+    let (_, helper) = models.split_once(signature).unwrap();
+    let (helper, _) = helper.split_once("\n}").unwrap();
+    let (lookup, relations) = helper
+        .split_once("if model.invoices.is_loaded() {")
+        .unwrap();
+    assert!(lookup.contains("let mut row = match model.fresh().await?"));
+    assert!(lookup.contains(
+        r#"None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new()))"#
+    ));
+    assert!(relations.contains("row.load(Order::invoices).await?;\n    }\n    *model = row;"));
+    assert!(!helper.contains("use_write_connection"));
+    assert!(!helper.contains("model.load("));
+}
 /// A handler that reads a request header (`$request->header()`) or the bearer token
 /// (`$request->bearerToken()`) takes the request. Without it the generated crate didn't build:
 /// the body reads `request`, which the handler's signature didn't have.

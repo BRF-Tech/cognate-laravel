@@ -1449,8 +1449,8 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// The observers run after it (Cognate's separate statements).
     /// `$m->refresh()` (Cognate's `AppS::Refresh`): the model read again by its key, as PHP's
     /// `firstOrFail()` of it, so a row that is gone is ModelNotFoundException for `class`
-    /// without a key. The writer context applies only to this lookup. Replacing
-    /// the model still drops any relations that the previous row had loaded.
+    /// without a key. Only the row lookup uses the writer. Eloquent then
+    /// reloads the previous model's top-level relations on the normal connection.
     fn refresh(&mut self, var: &str, model: &str, class: &str) -> R<()> {
         let m = self.model(model)?;
         let Some(key) = m.fields.iter().find(|f| f.name == "id" || f.key) else {
@@ -1476,6 +1476,17 @@ impl<'a, 'c> Gen<'a, 'c> {
             "php.FirstOrFail(db.Writer(r), model.Query[models.{model}]().Where({column}, \"=\", {target}.{field}), {})",
             quote(class)
         ));
+        if let Some(method) = super::models_0_2::loaded_relations_method(m) {
+            let names = self.temp();
+            self.line(&format!(
+                "if {names} := {target}.{method}(); len({names}) != 0 {{"
+            ));
+            self.depth += 1;
+            let loaded = self.fallible(format!("php.Load(r, {t}, {names}...)"));
+            self.line(&format!("{t} = {loaded}"));
+            self.depth -= 1;
+            self.line("}");
+        }
         self.line(&format!("{target} = {t}"));
         Ok(())
     }

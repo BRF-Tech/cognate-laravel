@@ -1291,9 +1291,93 @@ fn a_reload_uses_the_transactions_request_and_leaves_the_next_read_alone() {
         inside.contains("php.FirstOrFail(db.Writer(r), "),
         "{inside}"
     );
+    assert!(inside.contains("inside.PHPLoadedRelations()"), "{inside}");
+    assert!(inside.contains("php.Load(r, "), "{inside}");
+    assert!(!inside.contains("php.Load(db.Writer("), "{inside}");
     assert!(after.contains("php.First(r, "), "{after}");
     assert!(!after.contains("db.Writer("), "{after}");
 }
+
+#[test]
+fn refresh_reloads_only_the_relations_marked_on_the_old_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("tx-app");
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/OrderController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = r#"$copy = $order->fresh();
+        $order->refresh();
+
+        return response()->json(['status' => $order->status, 'copy' => $copy]);"#;
+    assert_eq!(source.matches(old).count(), 1);
+    let body = r#"$loaded = $order->load('invoices');
+        $loaded->refresh();
+
+        return response()->json(['model' => $loaded]);"#;
+    std::fs::write(file, source.replace(old, body)).unwrap();
+    opts.app_dir = app;
+    let files = outputs_of(&opts, false);
+    let order = &files["models/order.go"];
+    // The name list survives a nil relation or an empty collection. Nested
+    // loads record only their first step on the root model.
+    assert!(order.contains("func (m *Order) PHPLoadedRelations() []string"));
+    assert!(order.contains("return slices.Clone(m.cognate_goLoaded)"));
+
+    let reload = handler_fn(&files, "OrderController", "reload").unwrap();
+    assert_eq!(reload.matches("db.Writer(r)").count(), 1, "{reload}");
+    let (prefix, tail) = reload
+        .split_once(", err := php.FirstOrFail(db.Writer(r), ")
+        .expect("reload the parent from the writer");
+    assert!(prefix.contains(r#"php.Load(r, order, "invoices")"#));
+    let row = prefix.lines().last().unwrap().trim();
+    let (checked, rest) = tail
+        .split_once(" := loaded.PHPLoadedRelations(); ")
+        .expect("remember the old model's relations");
+    assert!(checked.contains("return web.Fail(err)"), "{reload}");
+    let names = checked.split_whitespace().last().unwrap();
+    let call = format!("php.Load(r, {row}, {names}...)");
+    assert!(rest.starts_with(&format!("len({names}) != 0 {{")));
+    let (_, loaded) = rest.split_once(call.as_str()).expect("use the new row");
+    assert!(loaded.contains(&format!("loaded = {row}\n")), "{reload}");
+    assert_eq!(reload.matches("php.Load(").count(), 2, "{reload}");
+}
+
+#[test]
+fn loaded_relation_getter_avoids_column_and_relation_names() {
+    let opts = options("tx-app");
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let mut analysis = cognate_gen::analyze(&opts, facts, db).unwrap();
+    let order = analysis
+        .app
+        .models
+        .iter_mut()
+        .find(|m| m.name == "Order")
+        .unwrap();
+    let mut column = order
+        .fields
+        .iter()
+        .find(|f| f.name == "total")
+        .unwrap()
+        .clone();
+    column.name = "p_h_p_loaded_relations".to_owned();
+    order.fields.push(column);
+    let mut relation = order.relations[0].clone();
+    relation.field = "p_h_p_loaded_relations2".to_owned();
+    relation.php_name = relation.field.clone();
+    order.relations.push(relation);
+
+    let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
+    let files: BTreeMap<_, _> = generated
+        .files
+        .into_iter()
+        .map(|f| (f.path, f.contents))
+        .collect();
+    assert!(files["models/order.go"].contains("func (m *Order) PHPLoadedRelations3() []string"));
+    let reload = handler_fn(&files, "OrderController", "reload").unwrap();
+    assert!(reload.contains("order.PHPLoadedRelations3()"));
+}
+
 /// firstOrFail()/findOrFail() behind a null guard (tx-app's OrderController@parent): where no row
 /// can match, the generated code throws the ModelNotFoundException the query's own no-row path
 /// throws. php.ModelNotFound gives the shared table's messages (php_test.go's modelNotFoundCases,

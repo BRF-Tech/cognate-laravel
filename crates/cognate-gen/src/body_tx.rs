@@ -18,47 +18,62 @@ use crate::names;
 use crate::php::{self, Expr, Stmt};
 use crate::report::{Gap, GapClass};
 
+pub(crate) enum InsertCatch {
+    AbortedCommit,
+    QueryException,
+}
+
 /// A direct insert and a catch that immediately returns from the transaction. Stay at
 /// the same level. A nested transaction rolls back to its savepoint before the catch,
 /// and a second query in the catch can itself fail before commit.
-pub(crate) fn catches_failed_insert(stmts: &[S]) -> bool {
-    fn swallows(stmt: &S) -> bool {
-        let S::App(app) = stmt else {
-            return false;
-        };
-        let AppS::Try(t) = &**app else {
-            return false;
-        };
+pub(crate) fn insert_catch(stmts: &[S]) -> Option<InsertCatch> {
+    fn caught(stmt: &S) -> Option<InsertCatch> {
+        let S::App(app) = stmt else { return None };
+        let AppS::Try(t) = &**app else { return None };
         let [S::App(write)] = t.body.as_slice() else {
-            return false;
+            return None;
         };
         let AppS::Effect(E::App(expr)) = &**write else {
-            return false;
+            return None;
         };
         let [catch] = t.catches.as_slice() else {
-            return false;
+            return None;
+        };
+        let [class] = catch.classes.as_slice() else {
+            return None;
         };
         let [S::App(exit)] = catch.body.as_slice() else {
-            return false;
+            return None;
         };
-        matches!(&**expr, AppE::Create { .. })
-            && !catch.foreign_fails_closed
-            && catch
-                .classes
-                .iter()
-                .any(|c| matches!(c.as_str(), "Throwable" | "Exception"))
-            && matches!(
+        if !matches!(&**expr, AppE::Create { .. })
+            || !matches!(
                 &**exit,
                 AppS::Return(E::Str(_) | E::Int(_) | E::Bool(_) | E::Float(_) | E::Null)
                     | AppS::ReturnVoid
             )
+        {
+            return None;
+        }
+        if catch.foreign_fails_closed
+            && class.eq_ignore_ascii_case(r"Illuminate\Database\QueryException")
+        {
+            Some(InsertCatch::QueryException)
+        } else if !catch.foreign_fails_closed && class.eq_ignore_ascii_case("Throwable") {
+            Some(InsertCatch::AbortedCommit)
+        } else {
+            None
+        }
     }
 
-    stmts.iter().any(|stmt| {
-        matches!(stmt, S::App(app) if matches!(
-            &**app,
-            AppS::Transaction { body, tenant: None, .. } if body.iter().any(swallows)
-        ))
+    stmts.iter().find_map(|stmt| {
+        let S::App(app) = stmt else { return None };
+        let AppS::Transaction {
+            body, tenant: None, ..
+        } = &**app
+        else {
+            return None;
+        };
+        body.iter().find_map(caught)
     })
 }
 

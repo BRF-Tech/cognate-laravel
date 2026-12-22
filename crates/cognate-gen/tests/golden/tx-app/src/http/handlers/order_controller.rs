@@ -144,13 +144,7 @@ pub async fn reload(Params(order_key): Params<i64>) -> laravel::Result<Response>
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
     let copy = order.fresh().await?;
-    order.refresh().await.map_err(|e| {
-        if e.downcast_ref::<laravel::model::ModelNotFound>().is_some_and(|m| m.model == "Order") {
-            crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())
-        } else {
-            e
-        }
-    })?;
+    crate::models::cognate_refresh_order(&mut order).await?;
     Ok(Json(serde_json::json!({ "status": (crate::php::json_finite(&(order.status.clone()))?), "copy": (crate::php::json_finite(&(copy.clone()))?) })).checked()?.into_response())
 }
 
@@ -173,13 +167,7 @@ pub async fn revise(Params(order_key): Params<i64>) -> laravel::Result<Response>
         laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { status: order.status.clone(), revision: order.revision.clone(), updated_at: cognate_now.clone() }).await?;
         order.updated_at = cognate_now;
     }
-    order.refresh().await.map_err(|e| {
-        if e.downcast_ref::<laravel::model::ModelNotFound>().is_some_and(|m| m.model == "Order") {
-            crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())
-        } else {
-            e
-        }
-    })?;
+    crate::models::cognate_refresh_order(&mut order).await?;
     Ok(Json(serde_json::json!({ "status": (crate::php::json_finite(&(order.status.clone()))?), "revision": (crate::php::json_finite(&(order.revision))?) })).checked()?.into_response())
 }
 
