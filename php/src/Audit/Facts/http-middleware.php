@@ -18,6 +18,9 @@ declare(strict_types=1);
  * APP_RUNNING_IN_CONSOLE is false and APP_ENV is production here: a package may register its
  * middleware only for a web request, or leave it out of a local app. No request is handled, so
  * what a middleware or a provider adds for some requests only isn't here.
+ *
+ * An app that doesn't boot is one line on stderr and exit code 1, before Laravel's own handler,
+ * which needs a booted app to render an error and would hide the first one behind another.
  */
 
 use Cognate\Audit\Facts\RouteMiddleware;
@@ -35,9 +38,15 @@ if (! class_exists(RouteMiddleware::class, false)) {
     require __DIR__.'/RouteMiddleware.php';
 }
 
-$app = require $root.'/bootstrap/app.php';
-$kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
-$app->instance('request', Illuminate\Http\Request::create('http://localhost/'));
-$kernel->bootstrap();
+try {
+    $app = require $root.'/bootstrap/app.php';
+    $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+    $app->instance('request', Illuminate\Http\Request::create('http://localhost/'));
+    $kernel->bootstrap();
+    $json = json_encode(RouteMiddleware::http($kernel, $app->make('router')), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+} catch (Throwable $e) {
+    fwrite(STDERR, 'the app did not boot as for a web request: '.$e::class.': '.$e->getMessage().' ('.$e->getFile().':'.$e->getLine().")\n");
+    exit(1);
+}
 
-echo json_encode(RouteMiddleware::http($kernel, $app->make('router')), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+echo $json;

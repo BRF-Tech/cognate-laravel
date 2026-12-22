@@ -606,7 +606,12 @@ final class FactsCommand
         if (is_array($routes)) {
             $this->routes = $routes;
 
-            return ['status' => 'ok', 'routes' => count($routes), 'router' => $this->routerFacts(), 'providers' => $this->providerFacts(), 'events' => $this->eventFacts(), 'mass_assignment' => $this->massAssignmentFacts(), 'http_middleware' => $this->httpMiddlewareFacts()];
+            $info = ['status' => 'ok', 'routes' => count($routes), 'router' => $this->routerFacts(), 'providers' => $this->providerFacts(), 'events' => $this->eventFacts(), 'mass_assignment' => $this->massAssignmentFacts(), 'http_middleware' => $this->httpMiddlewareFacts()];
+            if ($info['http_middleware'] === 'failed') {
+                $info['status'] = 'partial';
+            }
+
+            return $info;
         }
         if (str_contains($result['stdout'], "doesn't have any routes")) {
             return ['status' => 'ok', 'routes' => 0];
@@ -752,21 +757,37 @@ final class FactsCommand
 
     /**
      * The global middleware, the middleware groups and the aliases of the app booted as for a web
-     * request (http-middleware.php). A failure is a warning: the generator then answers 501 on
-     * every route it would generate, since any of them may run a middleware it doesn't know of.
+     * request (http-middleware.php). A failure is an error and leaves the field out: the generator
+     * then answers 501 on every route it would generate, since any of them may run a middleware it
+     * doesn't know of.
      */
     private function httpMiddlewareFacts(): string
     {
         $result = $this->shell->run($this->copy->script(__DIR__.'/http-middleware.php'), $this->appDir, $this->childEnv(), 600);
-        $facts = self::decodeJson($result['stdout'], '{');
-        if (! $facts instanceof stdClass || ! is_array($facts->global ?? null) || ! ($facts->groups ?? null) instanceof stdClass || ! ($facts->aliases ?? null) instanceof stdClass) {
-            $this->error('route:list', "reading the app's HTTP middleware failed (exit ".$result['exit'].'): '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6), 'warning');
+        $facts = self::httpMiddleware($result['exit'], $result['stdout']);
+        if ($facts === null) {
+            $this->error('route:list', "reading the app's HTTP middleware failed (exit ".$result['exit'].'), so the facts leave it out and the generators answer 501 on every route: '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6));
 
             return 'failed';
         }
-        $this->httpMiddleware = ['global' => $facts->global, 'groups' => $facts->groups, 'aliases' => $facts->aliases];
+        $this->httpMiddleware = $facts;
 
         return 'read';
+    }
+
+    /**
+     * What http-middleware.php printed, or null when it didn't finish or printed something else.
+     *
+     * @return array{global: list<string>, groups: stdClass, aliases: stdClass}|null
+     */
+    public static function httpMiddleware(int $exit, string $stdout): ?array
+    {
+        $facts = $exit === 0 ? self::decodeJson($stdout, '{') : null;
+        if (! $facts instanceof stdClass || ! is_array($facts->global ?? null) || ! ($facts->groups ?? null) instanceof stdClass || ! ($facts->aliases ?? null) instanceof stdClass) {
+            return null;
+        }
+
+        return ['global' => $facts->global, 'groups' => $facts->groups, 'aliases' => $facts->aliases];
     }
 
     /**
