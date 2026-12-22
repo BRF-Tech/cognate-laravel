@@ -346,7 +346,7 @@ pub struct ServedDisk {
 }
 
 /// A `Route::redirect('/from', '/to', $status)` route: its handler answers as PHP's
-/// `RedirectController::__invoke` does (see `templates/laravel-rust-0.1/redirect.rs`).
+/// `RedirectController::__invoke` does (see `templates/laravel-rust/redirect.rs`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RedirectRoute {
     /// The handler function in `handlers::route_redirects`.

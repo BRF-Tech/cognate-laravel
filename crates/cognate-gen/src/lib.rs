@@ -4,7 +4,7 @@
 //! Inputs: `php-facts.json` (`cognate.php-facts/1`), optionally `audit.json`
 //! (`cognate.audit/1`), the live database schema, and the app's PHP sources (only read; `.env*`
 //! is never opened). Output: a Laravel Rust crate and `cognate/report.json`
-//! (`cognate.generate/1`), which says for every unit what was generated, what was stubbed and
+//! (`cognate.generate/2`), which says for every unit what was generated, what was stubbed and
 //! why, and which decisions are left to a human.
 //!
 //! Layers: [`facts`] and [`php`] read; [`models`], [`config`], [`routes`], [`inputs`] and
@@ -239,7 +239,7 @@ pub fn render(analysis: Analysis, target: &dyn Target) -> Generated {
     report.known_differences = target.known_differences(&app);
     report.target = report::Target {
         id: target.id(),
-        laravel_rust: target.laravel_rust(),
+        laravel_rust: target.version(),
     };
     Generated {
         files,
@@ -1094,8 +1094,9 @@ pub fn summary(report: &Report) -> String {
     use std::fmt::Write as _;
     let _ = writeln!(
         s,
-        "target {} (laravel-rust {})",
-        report.target.id, report.target.laravel_rust
+        "target {} ({})",
+        report.target.id,
+        report.target.version()
     );
     for (kind, statuses) in &report.summary.by_kind {
         let parts: Vec<String> = statuses.iter().map(|(k, v)| format!("{v} {k}")).collect();

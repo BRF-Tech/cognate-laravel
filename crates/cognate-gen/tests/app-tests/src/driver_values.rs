@@ -358,7 +358,7 @@ mod sqlite_tinyints {
     use super::{model, run, sqlite};
     use app::php::{self, SQLITE_TINY_GAP, not_translated};
 
-    include!("../../../templates/laravel-rust-0.1/sqlite_tiny.rs");
+    include!("../../../templates/laravel-rust/sqlite_tiny.rs");
 
     #[model(table = "tinyint_cells")]
     pub struct TinyintCell {
@@ -465,7 +465,7 @@ mod sqlite_tinyints {
 mod sqlite_cells {
     use super::{db, model, run, sqlite};
 
-    include!("../../../templates/laravel-rust-0.1/sqlite_numeric.rs");
+    include!("../../../templates/laravel-rust/sqlite_numeric.rs");
 
     #[model(table = "numeric_cells")]
     pub struct NumericCell {
@@ -531,7 +531,7 @@ mod sqlite_dates {
     use laravel::time::tz::TimeZone;
     use serde_json::json;
 
-    include!("../../../templates/laravel-rust-0.1/sqlite_date.rs");
+    include!("../../../templates/laravel-rust/sqlite_date.rs");
 
     #[model(table = "observations")]
     pub struct Observation {

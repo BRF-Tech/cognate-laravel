@@ -1,7 +1,7 @@
 //! Application services: the app's own classes that are neither handlers, models, jobs,
 //! commands nor policies (value objects, engines, helpers, interfaces, enums under `app/**` and
 //! `Modules/**`), translated by rules into plain Rust modules over PHP's value semantics
-//! (`src/php_rt.rs`, copied from `templates/laravel-rust-0.1/php_rt.rs`).
+//! (`src/php_rt.rs`, copied from `templates/laravel-rust/php_rt.rs`).
 //!
 //! - A class becomes a struct with an `impl`; an interface a trait; promoted constructor
 //!   parameters fields; class constants associated constants (arrays: functions); static

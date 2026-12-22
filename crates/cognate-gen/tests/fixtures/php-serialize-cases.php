@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * PHP's own serialize() of plain values, for tests/php_serialize.rs (the generated app's cache
- * codec, templates/laravel-rust-0.1/php_serialize.rs). Writes php-serialize-cases.json:
+ * codec, templates/laravel-rust/php_serialize.rs). Writes php-serialize-cases.json:
  *
  *   php crates/cognate-gen/tests/fixtures/php-serialize-cases.php > crates/cognate-gen/tests/fixtures/php-serialize-cases.json
  *

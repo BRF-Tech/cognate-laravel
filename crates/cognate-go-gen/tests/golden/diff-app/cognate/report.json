@@ -1,12 +1,12 @@
 {
-  "schema": "cognate.generate/1",
+  "schema": "cognate.generate/2",
   "generator": {
     "name": "cognate-gen",
     "version": "0.0.1"
   },
   "target": {
-    "id": "laravel-go-0.4",
-    "laravel_rust": "go.laravel.com v0.4.0"
+    "id": "laravel-go",
+    "version": "go.laravel.com v0.4.0"
   },
   "inputs": {
     "app": "diff-app",
@@ -65,7 +65,7 @@
       "guard prefix": 3,
       "not translated yet: call of `NoteController::create()`, not translated": 2,
       "not translated yet: config() in an app without translated services": 1,
-      "not translated yet: laravel-go-0.4: Laravel's HTTP client": 1
+      "not translated yet: laravel-go: Laravel's HTTP client": 1
     },
     "route_gaps": []
   },
@@ -588,7 +588,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: Laravel's HTTP client",
+          "construct": "laravel-go: Laravel's HTTP client",
           "location": "app/Http/Controllers/NoteController.php:36",
           "evidence": "Http"
         }
@@ -758,7 +758,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: Laravel's HTTP client",
+          "construct": "laravel-go: Laravel's HTTP client",
           "location": "app/Http/Controllers/NoteController.php:36",
           "evidence": "Http"
         }
@@ -1003,7 +1003,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a validated input",
+          "construct": "laravel-go: a validated input",
           "evidence": "the uploaded file `file`"
         }
       ],
@@ -1176,7 +1176,7 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: Laravel's HTTP client",
+      "construct": "laravel-go: Laravel's HTTP client",
       "count": 2,
       "first": "app/Http/Controllers/NoteController.php:36"
     },
@@ -1242,7 +1242,7 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a validated input",
+      "construct": "laravel-go: a validated input",
       "count": 1,
       "first": null
     },

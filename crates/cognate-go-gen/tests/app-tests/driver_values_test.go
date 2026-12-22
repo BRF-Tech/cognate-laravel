@@ -27,7 +27,7 @@ import (
 const driverValuesFile = "../../../cognate-gen/tests/fixtures/driver-values"
 
 // driverValues has the types field_type() gives the columns on both drivers (cognate-go-gen's
-// models_0_2.rs).
+// models.rs).
 type driverValues struct {
 	ID        int64      `db:"id"`
 	DFloat    *float64   `db:"d_float"`

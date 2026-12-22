@@ -1,12 +1,12 @@
 {
-  "schema": "cognate.generate/1",
+  "schema": "cognate.generate/2",
   "generator": {
     "name": "cognate-gen",
     "version": "0.0.1"
   },
   "target": {
-    "id": "laravel-go-0.4",
-    "laravel_rust": "go.laravel.com v0.4.0"
+    "id": "laravel-go",
+    "version": "go.laravel.com v0.4.0"
   },
   "inputs": {
     "app": "app",

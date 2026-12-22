@@ -15,7 +15,7 @@ use cognate_gen::schema::{Column, Table};
 
 use crate::golang::{self, quote};
 
-use super::handlers_0_2::model_field;
+use super::handlers::model_field;
 
 /// Whether the Go target loads a relation (`php.Load`): belongs-to, has-one and has-many
 /// with the keys PHP joins on, unordered. Morphs and many-to-many aren't rendered yet.

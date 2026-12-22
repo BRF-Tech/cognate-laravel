@@ -1,4 +1,4 @@
-//! The generated app's cache codec (`templates/laravel-rust-0.1/php_serialize.rs`, copied into
+//! The generated app's cache codec (`templates/laravel-rust/php_serialize.rs`, copied into
 //! `src/php_cache.rs`) against PHP's own `serialize()`: `tests/fixtures/php-serialize-cases.json`
 //! holds what PHP wrote for each value (`php-serialize-cases.php`). Each value serializes to
 //! exactly PHP's bytes and reads back from them unchanged. When `php` is installed, the cases are
@@ -9,7 +9,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
-#[path = "../templates/laravel-rust-0.1/php_rt.rs"]
+#[path = "../templates/laravel-rust/php_rt.rs"]
 mod php_rt;
 
 /// The codec as the generated app has it, with the float printer it uses there.
@@ -17,7 +17,7 @@ mod php_rt;
 mod codec {
     use super::php_rt::float_export;
 
-    include!("../templates/laravel-rust-0.1/php_serialize.rs");
+    include!("../templates/laravel-rust/php_serialize.rs");
 }
 
 use codec::{PhpKey, PhpValue};

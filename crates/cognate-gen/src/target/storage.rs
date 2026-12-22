@@ -1,5 +1,5 @@
 //! Laravel's served local disks for laravel-rust 0.1.4: `src/http/handlers/storage.rs`, one
-//! `ServeFile` and one `ReceiveFile` handler per disk over `templates/laravel-rust-0.1/storage.rs`.
+//! `ServeFile` and one `ReceiveFile` handler per disk over `templates/laravel-rust/storage.rs`.
 //! laravel-rust 0.1.4 serves a disk only from a mount, with its own signature scheme
 //! (`laravel-rust-http-0.1.4/src/storage/web.rs`: an `operation` query parameter, an absolute
 //! payload) and headers (`nosniff`, its own CSP, byte ranges), so PHP's signed URLs would fail
@@ -7,11 +7,11 @@
 
 use std::fmt::Write as _;
 
-use super::laravel_rust_0_1::HEADER;
+use super::laravel_rust::HEADER;
 use crate::ir::App;
 use crate::names::string_literal as lit;
 
-const RUNTIME: &str = include_str!("../../templates/laravel-rust-0.1/storage.rs");
+const RUNTIME: &str = include_str!("../../templates/laravel-rust/storage.rs");
 
 /// The hashing crates in every app's `Cargo.toml`, pinned to the versions laravel-rust's own tree
 /// locks (no second copy of any): src/route_check.rs signs the route check's answer (HMAC-SHA256,

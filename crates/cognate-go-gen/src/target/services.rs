@@ -1,5 +1,5 @@
 //! The Go printer of Cognate's services tree (`cognate_gen::php_ir`) over `app/phprt`, PHP's
-//! value semantics (`templates/laravel-go-0.2/phprt/`): the application services' modules
+//! value semantics (`templates/laravel-go/phprt/`): the application services' modules
 //! (`services/<namespace>.go`, one Go package `services`).
 //!
 //! Go has no expression blocks and no `?`, which Cognate's Rust printer composes inside

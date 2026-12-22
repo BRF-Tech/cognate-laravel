@@ -106,7 +106,7 @@ fn outputs_with(fixture: &str, all_gaps: bool) -> BTreeMap<String, String> {
 fn outputs_of(options: &Options, all_gaps: bool) -> BTreeMap<String, String> {
     let (facts, db) = cognate_gen::load(options).expect("load");
     let analysis = cognate_gen::analyze(options, facts, db).expect("analyze");
-    let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()))
+    let target = cognate_go_gen::LaravelGo::new(Some("../../../../../go".to_owned()))
         .with_all_gaps(all_gaps);
     let generated = cognate_go_gen::render(analysis, &target);
     let mut out: BTreeMap<String, String> = generated
@@ -269,14 +269,34 @@ fn what_isnt_translated_answers_through_one_helper() {
 }
 
 #[test]
+fn both_legacy_go_imports_refer_to_the_current_target() {
+    use cognate_gen::target::Target;
+    use cognate_go_gen::target::laravel_go::LaravelGo;
+    use cognate_go_gen::target::laravel_go_0_2::LaravelGo02;
+
+    let from_module: LaravelGo = LaravelGo02::new(None);
+    let from_root: cognate_go_gen::LaravelGo02 = cognate_go_gen::LaravelGo::new(None);
+    assert_eq!(from_module.version(), from_root.laravel_rust());
+    assert_eq!(from_module.id(), "laravel-go");
+}
+
+#[test]
 fn the_report_names_the_laravel_go_target() {
     let options = options("diff-app");
     let (facts, db) = cognate_gen::load(&options).expect("load");
     let analysis = cognate_gen::analyze(&options, facts, db).expect("analyze");
-    let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
-    assert_eq!(generated.report.target.id, "laravel-go-0.4");
-    let release = generated.report.target.laravel_rust;
-    assert_eq!(release, "go.laravel.com v0.4.0");
+    let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None));
+    assert_eq!(generated.report.target.id, "laravel-go");
+    let release = generated.report.target.version();
+    assert_eq!(release, cognate_go_gen::target::laravel_go::LARAVEL_GO);
+    let json = serde_json::to_value(&generated.report).unwrap();
+    assert_eq!(json["schema"], "cognate.generate/2");
+    assert_eq!(
+        json["target"],
+        serde_json::json!({"id": "laravel-go", "version": release})
+    );
+    let summary = cognate_gen::summary(&generated.report);
+    assert!(summary.starts_with(&format!("target laravel-go ({release})\n")));
     for manifest in ["go/go.mod", "crates/cognate-go-gen/tests/app-tests/go.mod"] {
         let deps = std::fs::read_to_string(cognate_dir().join(manifest)).unwrap();
         assert!(
@@ -297,7 +317,7 @@ fn the_report_names_the_laravel_go_target() {
 /// php/tests/fixtures/connector-vectors.json.
 #[test]
 fn the_replay_shims_header_lists_are_the_shared_vectors() {
-    let template = include_str!("../templates/laravel-go-0.2/php/replay.go");
+    let template = include_str!("../templates/laravel-go/php/replay.go");
     let list = |name: &str| -> Vec<String> {
         let start = template
             .find(&format!("{name} = []string{{"))
@@ -327,7 +347,7 @@ fn the_replay_shims_header_lists_are_the_shared_vectors() {
 
 #[test]
 fn the_route_checks_copy_of_the_shared_vectors_is_current() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let copy = template
         .split_once("const cognateSharedVectors = `")
         .and_then(|(_, rest)| rest.split_once('`'))
@@ -980,7 +1000,7 @@ fn the_security_casts_never_write_plain_or_read_raw() {
 /// secureHashedCases) are the shared ones PHP wrote (php/tests/fixtures/secure-casts.json).
 #[test]
 fn the_go_runtimes_secure_casts_tables_are_the_shared_ones() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let (key, encrypted, hashed) = secure_casts_rows(
         cognate_dir().join("php/tests/fixtures/secure-casts.json"),
         true,
@@ -1009,7 +1029,7 @@ fn the_go_runtimes_secure_casts_tables_are_the_shared_ones() {
 /// PHP wrote (php/tests/fixtures/cache-control.json).
 #[test]
 fn the_go_runtimes_cache_control_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let from = "\texpires   string\n}{\n";
     let start = template.find(from).expect("cacheControlCases") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("\n}").unwrap()]
@@ -1071,12 +1091,12 @@ fn the_route_methods_copy_check_refuses_an_unknown_body_encoding() {
 }
 
 /// The Go boot test's copy of php/tests/fixtures/route-methods.json
-/// (templates/laravel-go-0.2/route_methods_test.go's routeMethodsCases) is the table PHP wrote (a
+/// (templates/laravel-go/route_methods_test.go's routeMethodsCases) is the table PHP wrote (a
 /// character past printable ASCII escaped; a body that isn't UTF-8 text in base64, with its
 /// encoding), and only an app with the table's routes (the routes-app fixture) gets that test.
 #[test]
 fn the_go_boot_tests_route_methods_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-go-0.2/route_methods_test.go");
+    let template = include_str!("../templates/laravel-go/route_methods_test.go");
     let from = "\tbody         string\n}{\n";
     let start = template.find(from).expect("routeMethodsCases") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("\n}").unwrap()]
@@ -1127,7 +1147,7 @@ fn the_go_boot_tests_route_methods_table_is_the_shared_one() {
 /// PHP wrote (php/tests/fixtures/router-errors.json).
 #[test]
 fn the_go_runtimes_router_errors_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let from = "\tbody, htmlTitle                string\n}{\n";
     let start = template.find(from).expect("routerErrorsCases") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("\n}").unwrap()]
@@ -1170,7 +1190,7 @@ fn the_go_runtimes_router_errors_table_is_the_shared_one() {
 /// wrote (php/tests/fixtures/error-json.json).
 #[test]
 fn the_go_runtimes_error_json_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let from = "\tbody                      string\n}{\n";
     let start = template.find(from).expect("errorJSONCases") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("\n}").unwrap()]
@@ -1206,7 +1226,7 @@ fn the_go_runtimes_error_json_table_is_the_shared_one() {
 /// shared one PHP wrote (php/tests/fixtures/model-not-found.json).
 #[test]
 fn the_go_runtimes_model_not_found_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let from = "var modelNotFoundCases = []struct{ call, class, kind, key, message string }{\n";
     let start = template.find(from).expect("modelNotFoundCases");
     let rest = &template[start + from.len()..];
@@ -1435,7 +1455,7 @@ fn a_null_guard_throws_the_tables_model_not_found() {
     assert!(body.contains(&format!("{given} := order.ID")), "{body}");
 }
 
-/// `--all-gaps` (`LaravelGo02::with_all_gaps`) changes the report only:
+/// `--all-gaps` (`LaravelGo::with_all_gaps`) changes the report only:
 /// - every generated file is byte for byte the same as without it;
 /// - each unit's gaps start with the ones it had without it, in the same order;
 /// - a body that fails closed at a statement goes on past it, so the gaps of its later statements
@@ -1497,7 +1517,7 @@ fn all_gaps_lists_every_statements_gap_and_changes_no_code() {
 /// copy behind.
 #[test]
 fn the_go_runtimes_cast_vectors_are_the_kits() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let rows = |from: &str| -> Vec<Vec<String>> {
         let start = template.find(from).expect(from);
         let rest = &template[start + from.len()..];
@@ -1619,7 +1639,7 @@ fn all_gaps_lists_calls_of_functions_dropped_in_the_same_round() {
     let gaps = |all_gaps: bool| -> Vec<(String, String)> {
         let (facts, db) = cognate_gen::load(&opts).expect("load");
         let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
-        let target = cognate_go_gen::LaravelGo02::new(None).with_all_gaps(all_gaps);
+        let target = cognate_go_gen::LaravelGo::new(None).with_all_gaps(all_gaps);
         let generated = cognate_go_gen::render(analysis, &target);
         let unit = generated
             .report
@@ -1647,7 +1667,7 @@ fn all_gaps_lists_calls_of_functions_dropped_in_the_same_round() {
 /// (php/tests/fixtures/csrf-rules.json).
 #[test]
 fn the_go_runtimes_csrf_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let from =
         "var csrfRules = []struct{ config, method, site, token, laravel12, laravel13 string }{\n";
     let start = template.find(from).expect("csrfRules");
@@ -1707,7 +1727,7 @@ fn the_go_csrf_check_follows_the_recorded_laravel_major() {
         opts.php_facts = path;
         let (facts, db) = cognate_gen::load(&opts).expect("load");
         let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
-        let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+        let target = cognate_go_gen::LaravelGo::new(Some("../../../../../go".to_owned()));
         let generated = cognate_go_gen::render(analysis, &target);
         generated
             .files
@@ -1768,7 +1788,7 @@ fn the_error_pages_are_the_recorded_laravel_majors() {
         opts.php_facts = path;
         let (facts, db) = cognate_gen::load(&opts).expect("load");
         let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
-        let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+        let target = cognate_go_gen::LaravelGo::new(Some("../../../../../go".to_owned()));
         cognate_go_gen::render(analysis, &target)
             .files
             .iter()
@@ -1849,7 +1869,7 @@ fn json_columns_and_nullsafe_chains_render() {
             .filter(|g| {
                 g["construct"]
                     .as_str()
-                    .is_some_and(|c| c.starts_with("laravel-go-0.4:"))
+                    .is_some_and(|c| c.starts_with("laravel-go:"))
             })
             .collect();
         assert!(own.is_empty(), "{id}: {own:?}");
@@ -1883,7 +1903,7 @@ fn a_json_column_of_another_cast_answers_501() {
     let store = "handler:App\\Http\\Controllers\\LockerController@store";
     let guarded = unit_gaps(units, store).iter().any(|g| {
         g["construct"].as_str().is_some_and(|c| {
-            c.starts_with("laravel-go-0.4:") && c.contains("cast isn't `array` or `json`")
+            c.starts_with("laravel-go:") && c.contains("cast isn't `array` or `json`")
         })
     });
     assert!(guarded, "{store}: {:?}", unit_gaps(units, store));
@@ -2238,7 +2258,7 @@ fn date_changes_rows(path: PathBuf) -> Vec<String> {
 /// one PHP wrote (php/tests/fixtures/date-changes.json).
 #[test]
 fn the_go_runtimes_date_changes_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let at = template
         .find("var dateChangesCases = ")
         .expect("dateChangesCases");
@@ -2314,7 +2334,7 @@ fn time_writes_go_rows(path: PathBuf) -> (Vec<String>, Vec<String>) {
 /// shared one PHP wrote (php/tests/fixtures/time-writes.json).
 #[test]
 fn the_go_runtimes_time_writes_tables_are_the_shared_one() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let block = |name: &str| -> Vec<&str> {
         let at = template
             .find(&format!("var {name} = "))
@@ -3362,7 +3382,7 @@ fn outputs_with_facts(fixture: &str, facts: &serde_json::Value) -> BTreeMap<Stri
     opts.php_facts = path;
     let (facts, db) = cognate_gen::load(&opts).expect("load");
     let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
-    let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+    let target = cognate_go_gen::LaravelGo::new(Some("../../../../../go".to_owned()));
     let generated = cognate_go_gen::render(analysis, &target);
     let mut out: BTreeMap<String, String> = generated
         .files
@@ -5402,7 +5422,7 @@ fn authentication_uses_the_generated_key_and_keeps_hidden_fields_private() {
     let user = app.models[i].clone();
     let mut render = |model: Model| {
         app.models[i] = model;
-        cognate_go_gen::LaravelGo02::new(None)
+        cognate_go_gen::LaravelGo::new(None)
             .render(&app)
             .into_iter()
             .find(|file| file.path == "models/user.go")
@@ -5489,7 +5509,7 @@ fn outputs_without_remember_token() -> BTreeMap<String, String> {
     opts.schema = SchemaSource::File(path);
     let (facts, db) = cognate_gen::load(&opts).expect("load");
     let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
-    let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+    let target = cognate_go_gen::LaravelGo::new(Some("../../../../../go".to_owned()));
     let generated = cognate_go_gen::render(analysis, &target);
     let mut out: BTreeMap<String, String> = generated
         .files
@@ -5569,7 +5589,7 @@ fn an_invalid_user_key_closes_only_the_routes_that_need_the_guard() {
     guest
         .middleware
         .push(cognate_gen::ir::MiddlewareRef::RedirectIfAuthenticated);
-    let target = cognate_go_gen::LaravelGo02::new(None);
+    let target = cognate_go_gen::LaravelGo::new(None);
     let files: BTreeMap<_, _> = target
         .render(&app)
         .into_iter()
@@ -6037,7 +6057,7 @@ fn every_service_unit_counts_the_go_methods_it_runs() {
                     .push((member.clone(), *n));
             }
         }
-        let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
+        let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None));
         for u in &generated.report.units {
             if u.kind != cognate_gen::report::Kind::Service {
                 continue;
@@ -6113,7 +6133,7 @@ fn no_generated_go_route_reaches_a_policy_ability() {
         let analysis = cognate_gen::analyze(&options, facts_a, db).expect("analyze");
         bad.extend(policy_reach::check_ir(fixture, &facts, &analysis.app));
         let names = policy_reach::policy_names(&analysis.app);
-        let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
+        let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None));
         let files: BTreeMap<String, String> = generated
             .files
             .iter()
@@ -6320,7 +6340,7 @@ fn tenant_with_php_range(range: &str) -> BTreeMap<String, String> {
     opts.app_dir = app;
     let (facts, db) = cognate_gen::load(&opts).expect("load");
     let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
-    let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+    let target = cognate_go_gen::LaravelGo::new(Some("../../../../../go".to_owned()));
     let generated = cognate_go_gen::render(analysis, &target);
     let here = dir.path().to_string_lossy().into_owned();
     let mut out: BTreeMap<String, String> = generated
@@ -6520,13 +6540,13 @@ fn mb_case_digests(path: PathBuf) -> (String, String, String, Vec<String>) {
     )
 }
 
-/// The Go runtime's `TestMbStrToLowerLikePHP` (templates/laravel-go-0.2/php/php_test.go) rebuilds
+/// The Go runtime's `TestMbStrToLowerLikePHP` (templates/laravel-go/php/php_test.go) rebuilds
 /// php/tests/fixtures/mb-case.json's texts (php/tests/fixtures/mb-case-texts.php, which PHP
 /// lowered) and checks `MbStrToLower`'s answer to each against PHP's by its FNV-1a 64: its seed,
 /// count and digests are the ones computed from mb-case.json itself.
 #[test]
 fn the_go_runtimes_mb_case_digests_are_phps() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let (seed, count, texts, lower) =
         mb_case_digests(cognate_dir().join("php/tests/fixtures/mb-case.json"));
     let value = |start: &str| -> String {
@@ -6582,7 +6602,7 @@ fn names_both_versions(warning: &str, php: &str) -> bool {
     })
 }
 
-/// The Go runtime's `mb_strtolower()` (templates/laravel-go-0.2/php/strings.go) against Unicode's
+/// The Go runtime's `mb_strtolower()` (templates/laravel-go/php/strings.go) against Unicode's
 /// own data, vendored with its version and sources as cognate-gen's
 /// tests/fixtures/unicode-special-casing.txt. Its `lowerFull` table holds every code point whose
 /// unconditional full lowercase mapping (SpecialCasing.txt) isn't its simple one (UnicodeData.txt),
@@ -6594,7 +6614,7 @@ fn names_both_versions(warning: &str, php: &str) -> bool {
 #[test]
 fn the_go_runtimes_full_lowercase_is_unicodes() {
     let data = include_str!("../../cognate-gen/tests/fixtures/unicode-special-casing.txt");
-    let source = include_str!("../templates/laravel-go-0.2/php/strings.go");
+    let source = include_str!("../templates/laravel-go/php/strings.go");
     let code = |s: &str| u32::from_str_radix(s.trim(), 16).unwrap();
     let mut simple: BTreeMap<u32, u32> = BTreeMap::new();
     let mut unconditional: Vec<(u32, Vec<u32>)> = Vec::new();
@@ -6700,7 +6720,7 @@ fn the_go_runtimes_full_lowercase_is_unicodes() {
 /// `values`).
 #[test]
 fn the_go_runtimes_float_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let template = include_str!("../templates/laravel-go/php/php_test.go");
     let from = "\texact, json, text string\n}{\n";
     let start = template.find(from).expect("floatAnswers") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("\n}").unwrap()]
@@ -7032,7 +7052,7 @@ fn a_builder_use_on_a_postgres_real_column_stays_501_until_it_has_the_real_colum
     opts.app_dir = app;
     let (facts, db) = cognate_gen::load(&opts).expect("load");
     let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
-    let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+    let target = cognate_go_gen::LaravelGo::new(Some("../../../../../go".to_owned()));
     let generated = cognate_go_gen::render(analysis, &target);
     let report = serde_json::to_value(&generated.report).unwrap();
     let out: BTreeMap<String, String> = generated
