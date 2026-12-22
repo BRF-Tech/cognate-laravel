@@ -480,11 +480,7 @@ pub async fn call(
 /// `cognate/bridge-adapters.json` (`cognate.bridge-adapters/1`): the package calls the handlers
 /// make, for `cargo cognate bridge adapters`.
 pub fn adapter_manifest(app: &App) -> Option<String> {
-    if app.bridge.adapters.is_empty() {
-        return None;
-    }
-    let manifest = crate::body::adapters::manifest(&app.bridge.adapters);
-    Some(serde_json::to_string_pretty(&manifest).unwrap_or_default() + "\n")
+    crate::body::adapters::manifest_text(&app.bridge.adapters)
 }
 
 /// `tenant_context` (docs/bridge.md): what `tenancy()->initialize($tenant)` becomes.

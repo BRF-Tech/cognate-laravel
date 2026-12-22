@@ -1037,6 +1037,34 @@ pub fn write(generated: &Generated, app_dir: &Path, out: &Path) -> Result<Vec<Pa
                 out.display()
             )));
         }
+        // A later installation can still load a manifest or PHP config left
+        // by a previous run. Refuse before writing even the first new file.
+        let mut stale = Vec::new();
+        for rel in [
+            "cognate/bridge-adapters.json",
+            "cognate/php/cognate-bridge.php",
+        ] {
+            if generated.files.iter().any(|file| file.path == rel) {
+                continue;
+            }
+            match out.join(rel).symlink_metadata() {
+                Ok(_) => stale.push(rel),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => {
+                    return Err(Error::new(format!(
+                        "can't inspect {}: {e}",
+                        out.join(rel).display()
+                    )));
+                }
+            }
+        }
+        if !stale.is_empty() {
+            return Err(Error::new(format!(
+                "{} contains bridge files this run would leave behind: {}. Choose an empty --out or review and remove those files first.",
+                out.display(),
+                stale.join(", ")
+            )));
+        }
     }
     let mut written = Vec::new();
     let mut put = |rel: &str, contents: &str| -> Result<()> {

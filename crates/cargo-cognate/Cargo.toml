@@ -23,5 +23,6 @@ cognate-gen = { path = "../cognate-gen", version = "0.0.1" }
 # `bridge generate`: the generator, and the client (without Laravel) to read a running app's schema.
 cognate-bridge-gen = { path = "../cognate-bridge-gen", version = "0.0.1" }
 cognate = { path = "../cognate", version = "0.0.1", default-features = false }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt", "net", "time"] }

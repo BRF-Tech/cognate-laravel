@@ -448,6 +448,7 @@ dependencies = [
  "cognate-bridge-gen",
  "cognate-diff",
  "cognate-gen",
+ "serde",
  "serde_json",
  "tokio",
 ]

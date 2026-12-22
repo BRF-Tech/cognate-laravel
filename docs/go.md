@@ -242,7 +242,7 @@ Below, `templates/..` is `crates/cognate-go-gen/templates/laravel-go/..` and `go
 | `database/migrations/migrations.go` | the base schema as the live DDL |
 | `resources/{views,errors}/*.tmpl`, `resources/resources.go` | converted Blade views, embedded |
 | `php/*.go` | the PHP-behaviour runtime for handlers (templates, not per app); `php/error_callbacks.go` is generated ([below](#the-apps-withexceptions-callbacks-error_ir)) |
-| `cognate/php/cognate-bridge.php` | the PHP side's bridge config, `cognate_gen::bridge_php::php_config` (the file the Rust target writes) |
+| `cognate/php/cognate-bridge.php` | the PHP configuration for the generated Go application, including services only for emitted adapter calls |
 | `cognate/cognate-diff.toml` | `clock = "recorded"` |
 
 ## IR → Laravel Go
@@ -546,7 +546,9 @@ bare router, and `bridge.WithReplay` carrying a checked replay to PHP on a forwa
 (`php.Replay.Forward`). go.mod requires `github.com/brf-tech/cognate-laravel/go` with a `replace` from
 `--cognate-go-path`. `.env.example` carries COGNATE_BRIDGE_URL and COGNATE_BRIDGE_FORWARD (Livewire's
 endpoint prefix as `{livewire}`). An act-as on a guard only PHP logs users in to is passed on
-(`php.BridgedActAs`). `cognate/php/cognate-bridge.php` is `bridge_php::php_config`'s.
+(`php.BridgedActAs`). Install the PHP configuration from this application's output directory.
+See [PHP adapter setup for Go](bridge.md#installing-php-adapters-for-a-generated-go-application) for
+commands and handlers that remain partial.
 
 Tenants (`tenant_context`): `tenancy()->initialize($tenant)` (in a translated middleware, a
 handler or an app function) is `bridgeapp.InTenant(r, key)`: `Client.ResolveContext(r, "tenant",

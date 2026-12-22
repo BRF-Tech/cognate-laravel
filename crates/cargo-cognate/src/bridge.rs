@@ -26,6 +26,8 @@ With --lang php it writes PHP stubs of a package host's schema (a Go app's bridg
 the one cargo cognate generate writes to cognate/bridge-adapters.json) and writes one PHP class with
 #[Expose] methods per PHP-hosted adapter into <DIR> (for example app/Cognate/Adapters), plus
 services.php for cognate-bridge.services. Then generate the schema and the Rust clients as usual.
+For a missing cognate/bridge-adapters.json, the PHP host writes nothing if the adjacent Go report
+explicitly confirms zero adapter calls. In that case --check requires services.php to be absent.
 With --host go it writes the Go package host's adapters for the Go-hosted ones instead: adapters.go
 (the calls and the registry bridge.NewHost serves, in the Go package --package, default adapters)
 and schema.json (the host's schema, in the PHP app's format and digest).
@@ -282,10 +284,155 @@ fn parse_adapters(args: &[String]) -> Result<Option<AdapterOptions>, String> {
     }))
 }
 
+// A broken link still occupies the path. Only an absent entry qualifies.
+fn missing(path: &Path) -> bool {
+    path.symlink_metadata()
+        .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+}
+
+// Decode the evidence as typed fields. Repeated keys, missing counts and null
+// lists must not turn a broken report into a successful installation.
+fn confirms_no_adapters(data: &[u8]) -> bool {
+    use serde::Deserialize;
+
+    #[derive(Deserialize)]
+    struct Evidence {
+        schema: String,
+        target: Target,
+        summary: Summary,
+        bridge: Bridge,
+        units: Vec<Unit>,
+    }
+    #[derive(Deserialize)]
+    struct Target {
+        id: String,
+        version: String,
+    }
+    #[derive(Deserialize)]
+    struct Summary {
+        units: usize,
+    }
+    #[derive(Deserialize)]
+    struct Bridge {
+        wired: Counts,
+    }
+    #[derive(Default, Deserialize, PartialEq)]
+    #[serde(deny_unknown_fields)]
+    struct Counts {
+        adapter_call: usize,
+        #[serde(default)]
+        http_forward: usize,
+        #[serde(default)]
+        tenant_context: usize,
+        #[serde(default)]
+        session_write: usize,
+    }
+    #[derive(Deserialize)]
+    struct Unit {
+        kind: String,
+        id: String,
+        status: String,
+        #[serde(default)]
+        bridged: Vec<Call>,
+    }
+    #[derive(Deserialize)]
+    struct Call {
+        strategy: String,
+    }
+
+    // Serde also accepts positional arrays for structs. Check the object
+    // boundaries separately so a zero in an array cannot stand in for an
+    // explicit adapter_call key. Decode the original bytes below to detect
+    // duplicate keys, which a JSON value alone would silently collapse.
+    fn has_objects(data: &[u8]) -> bool {
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(data) else {
+            return false;
+        };
+        value["target"].is_object()
+            && value["summary"].is_object()
+            && value["bridge"]["wired"].is_object()
+            && value["units"].as_array().is_some_and(|units| {
+                units.iter().all(|unit| {
+                    unit.is_object()
+                        && unit["bridged"]
+                            .as_array()
+                            .is_none_or(|calls| calls.iter().all(serde_json::Value::is_object))
+                })
+            })
+    }
+    if !has_objects(data) {
+        return false;
+    }
+    let Ok(report) = serde_json::from_slice::<Evidence>(data) else {
+        return false;
+    };
+    if report.schema != "cognate.generate/2"
+        || report.target.id != "laravel-go"
+        || report.target.version.trim().is_empty()
+        || report.units.is_empty()
+        || report.summary.units != report.units.len()
+    {
+        return false;
+    }
+
+    // Only count actual calls. A gap can also name an adapter.
+    let mut wired = Counts::default();
+    for unit in report.units {
+        if unit.kind.trim().is_empty()
+            || unit.id.trim().is_empty()
+            || !matches!(
+                unit.status.as_str(),
+                "generated" | "partial" | "kept-in-PHP" | "needs_decision"
+            )
+        {
+            return false;
+        }
+        for call in unit.bridged {
+            match call.strategy.as_str() {
+                "http_forward" => wired.http_forward += 1,
+                "tenant_context" => wired.tenant_context += 1,
+                "session_write" => wired.session_write += 1,
+                _ => return false,
+            }
+        }
+    }
+    report.bridge.wired == wired
+}
+
+fn go_reports_no_adapters(manifest: &Path) -> bool {
+    // Path::ends_with normalizes a trailing separator or dot.
+    if !manifest.ends_with("cognate/bridge-adapters.json")
+        || !manifest.as_os_str().as_encoded_bytes().ends_with(b".json")
+        || !missing(manifest)
+    {
+        return false;
+    }
+    let path = manifest.with_file_name("report.json");
+    path.symlink_metadata().is_ok_and(|meta| meta.is_file())
+        && std::fs::read(path).is_ok_and(|data| confirms_no_adapters(&data))
+}
+
 fn adapters(options: &AdapterOptions) -> Result<ExitCode, String> {
     let source = options.manifest.display().to_string();
-    let text =
-        std::fs::read_to_string(&options.manifest).map_err(|error| format!("{source}: {error}"))?;
+    if options.manifest.metadata().is_ok_and(|m| !m.is_file()) {
+        return Err(format!("{source} is not a regular file"));
+    }
+    let text = match std::fs::read_to_string(&options.manifest) {
+        Ok(text) => text,
+        Err(error)
+            if error.kind() == std::io::ErrorKind::NotFound
+                && options.host == "php"
+                && go_reports_no_adapters(&options.manifest) =>
+        {
+            let services = options.out.join("services.php");
+            if options.check && !missing(&services) {
+                return Err(format!("expected {} to be absent", services.display()));
+            }
+            println!("The generated Go app makes no PHP adapter calls, so no files were written.");
+            return Ok(ExitCode::SUCCESS);
+        }
+        Err(error) => return Err(format!("{source}: {error}")),
+    };
     let manifest: serde_json::Value =
         serde_json::from_str(&text).map_err(|error| format!("{source} isn't JSON: {error}"))?;
     let files: Vec<(String, String)> = if options.host == "go" {

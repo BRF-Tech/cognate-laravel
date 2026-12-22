@@ -229,6 +229,29 @@ and the bridge implements each:
 | [`http_forward`](#http_forward-routes-a-package-owns) | A package owns the route: Filament, Livewire, Horizon's dashboard, Scramble, Boost, ... | The whole HTTP request and response, streamed | `ForwardedRequests`, before routing; the app's own middleware (session, auth, CSRF) runs | `cognate::forward_routes` / `cognate::forward_to_php` |
 | [`tenant_context`](#tenant_context-php-decides-the-tenant) | PHP decides the tenant (stancl/tenancy by domain, API key, launch token) | A context ID, then calls and forwards in it | A `ContextInitializer` (stancl adapter included) around every call that names the context | `resolve_context`, `in_context`, `context_connection` |
 
+### Installing PHP adapters for a generated Go application
+
+Use the configuration and report from the same output directory. A PHP package call can appear
+in the source of a command or handler that the Go target leaves partial. In that case the
+generated application never calls that adapter. When none of the calls can run, the Go target
+omits the manifest and the PHP configuration does not require `Cognate/Adapters/services.php`.
+Keep any other bridge settings, such as tenant resolution. Do not copy a Rust application's
+manifest into the Go output.
+
+If the Go report explicitly records zero calls in `bridge.wired.adapter_call`, you can still
+run the PHP adapter command with `--manifest cognate/bridge-adapters.json`. When the file is
+absent, the command verifies the adjacent `report.json`, explains why there is nothing to install
+and leaves existing files alone. In this case `--check` fails if the output directory contains
+`services.php`. Review that file before removing it, especially if other applications share
+the PHP host. A missing manifest at another path or a missing count still fails. An existing
+manifest is always processed, including when you select `--host go` for a Go package host.
+
+When switching a PHP host to Go alone, review any earlier `require` for `services.php` in
+`config/cognate-bridge.php` before removing adapter files. Keep registrations still used by
+other applications on a shared host. After changing the configuration, rebuild any cached
+configuration and restart long-running workers. The adapter command checks files on disk.
+It cannot check which services a running PHP process has loaded.
+
 ### What the generator writes (the contract for `cargo cognate generate`)
 
 - **`adapter_call`**: one entry per package call in `cognate/bridge-adapters.json`
