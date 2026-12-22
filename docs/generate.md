@@ -4119,8 +4119,9 @@ underscores or hyphens. For a Unix socket, use a URL such as
 An unset or empty URL skips the local PostgreSQL check.
 The suites ignore inherited reader and writer settings.
 
-The test needs permission to create, write and drop its own `driver_values` table. If the name
-is already taken, the test stops before writing. An interrupted run can leave a table behind.
+The test needs permission to create, write and drop its own `driver_values` table. The Go suite
+does the same with `lost_connections`, whose server connections it closes: the role must be
+allowed to end its own sessions. If a name is already taken, the test stops before writing. An interrupted run can leave a table behind.
 Review it before retrying or use a fresh test database. Reserve the database for one suite until
 it finishes. The tests use the table name throughout the run, so another session must never
 rename, drop or replace the table during the test.
