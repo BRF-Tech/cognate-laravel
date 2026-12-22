@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -118,6 +119,9 @@ func readDriverAnswers(t *testing.T, driver, url string, open db.Driver) driverA
 	}
 	conn, err := db.Open(db.Config{URL: url}, open)
 	if err != nil {
+		if driver == "pgsql" {
+			t.Fatal("Cannot open the PostgreSQL driver test database. Check COGNATE_TEST_PG_URL.")
+		}
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close() }()
@@ -125,6 +129,9 @@ func readDriverAnswers(t *testing.T, driver, url string, open db.Driver) driverA
 	run := func(query string) {
 		t.Helper()
 		if _, err := db.Unprepared(ctx, query); err != nil {
+			if driver == "pgsql" {
+				t.Fatalf("PostgreSQL driver test statement failed (%T)", err)
+			}
 			t.Fatalf("%s: %v", query, err)
 		}
 	}
@@ -137,8 +144,15 @@ func readDriverAnswers(t *testing.T, driver, url string, open db.Driver) driverA
 	if driver == "pgsql" {
 		id = "bigserial PRIMARY KEY"
 	}
-	run("DROP TABLE IF EXISTS driver_values")
-	run("CREATE TABLE driver_values (id " + id + columns.String() + ")")
+	// Write to the table and drop it only if this test created it.
+	create := "CREATE TABLE driver_values (id " + id + columns.String() + ")"
+	if _, err := db.Unprepared(ctx, create); err != nil {
+		if driver == "pgsql" {
+			t.Fatal("Cannot create driver_values. Existing tables are left untouched. Set " +
+				"COGNATE_TEST_PG_URL to a writable test database without driver_values.")
+		}
+		t.Fatalf("%s: %v", create, err)
+	}
 	defer run("DROP TABLE driver_values")
 
 	out := driverAnswers{}
@@ -170,6 +184,9 @@ func readDriverAnswers(t *testing.T, driver, url string, open db.Driver) driverA
 			// A write reads the row back, so it may fail with the row stored.
 			stored, err := db.Select[string](ctx, "SELECT "+shown+" FROM driver_values")
 			if err != nil {
+				if driver == "pgsql" {
+					t.Fatalf("PostgreSQL driver test read failed (%T)", err)
+				}
 				t.Fatal(err)
 			}
 			var answer string
@@ -237,5 +254,47 @@ func TestValuesOnPostgreSQL(t *testing.T) {
 	if url == "" {
 		t.Skip("COGNATE_TEST_PG_URL isn't set")
 	}
+	if !explicitDatabase(url) {
+		t.Fatal("COGNATE_TEST_PG_URL must be a PostgreSQL URL with an explicit host and database")
+	}
+	// pgx reads these during connection setup. Keep this test serial.
+	for _, name := range []string{
+		"PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGSERVICE", "PGSERVICEFILE", "PGOPTIONS", "PGTARGETSESSIONATTRS",
+	} {
+		t.Setenv(name, "")
+	}
 	checkDriverValues(t, "pgsql", url, postgres.Driver)
+}
+
+// Match the input before the driver fills in any missing fields. Never print the URL.
+func explicitDatabase(raw string) bool {
+	allowed := regexp.MustCompile(`^postgres(ql)?://` +
+		`(([^@/?#[:space:]]+@)?` +
+		`([A-Za-z0-9_-]+([.][A-Za-z0-9_-]+)*|\[[0-9a-fA-F:]+\])(:[0-9]{1,5})?` +
+		`/[A-Za-z0-9_-]+(\?sslmode=(disable|allow|prefer|require|verify-ca|verify-full))?` +
+		`|/[A-Za-z0-9_-]+\?host=(/[A-Za-z0-9_.-]+)+` +
+		`(&user=[A-Za-z0-9_-]+)?(&port=[0-9]{1,5})?` +
+		`(&sslmode=(disable|allow|prefer|require|verify-ca|verify-full))?)$`)
+	return allowed.MatchString(raw)
+}
+
+func TestPostgresRequiresAnExplicitTarget(t *testing.T) {
+	text, err := os.ReadFile("../../../cognate-gen/tests/fixtures/driver-targets.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases map[string][]string
+	if err := json.Unmarshal(text, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for group, expected := range map[string]bool{"accept": true, "reject": false} {
+		if len(cases[group]) == 0 {
+			t.Fatalf("missing %s cases", group)
+		}
+		for i, raw := range cases[group] {
+			if explicitDatabase(raw) != expected {
+				t.Errorf("%s case %d", group, i)
+			}
+		}
+	}
 }

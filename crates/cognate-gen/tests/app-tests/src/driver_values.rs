@@ -164,12 +164,8 @@ async fn postgres_numeric_specials() -> laravel::Result<()> {
             panic!("expected a numeric decode failure for {value}");
         };
         let caught = app::errors::Exception::caught(&error, &[]);
-        assert_eq!(
-            caught.classes,
-            app::errors::NOT_TRANSLATED,
-            "{value}: {error}"
-        );
-        assert_eq!(caught.status, Some(501), "{value}: {error}");
+        assert_eq!(caught.classes, app::errors::NOT_TRANSLATED, "{value}");
+        assert_eq!(caught.status, Some(501), "{value}");
         assert_eq!(caught.message, "PHP reads numeric NaN/Infinity as text");
     }
     Ok(())
@@ -188,12 +184,21 @@ async fn answers(driver: &str, cases: &Json) -> laravel::Result<BTreeMap<&'stati
     } else {
         "bigserial PRIMARY KEY"
     };
-    run("DROP TABLE IF EXISTS driver_values".to_owned()).await?;
-    run(format!(
+    // Write to the table and drop it only if this test created it.
+    let created = run(format!(
         "CREATE TABLE driver_values (id {id}, {})",
         columns.join(", ")
     ))
-    .await?;
+    .await;
+    if sqlite {
+        created?;
+    } else {
+        assert!(
+            created.is_ok(),
+            "Cannot create driver_values. Existing tables are left untouched. Set \
+             COGNATE_TEST_PG_URL to a writable test database without driver_values."
+        );
+    }
 
     if driver == "pgsql" {
         postgres_numeric_specials().await?;
@@ -337,14 +342,70 @@ fn split_reads_follow_php_only_on_the_default_connection() {
         assert!(database.connections["reporting"].sticky);
     }
 }
+
+// The configured test URL is the only database these checks may write to.
+// Override both the process environment and the application's environment file.
+fn driver_app(url: &str) -> laravel::Application {
+    crate::routes_app(&[
+        ("DB_CONNECTION", "postgres"),
+        ("DATABASE_URL", url),
+        ("DB_WRITE_URL", ""),
+        ("DB_READ_HOSTS", ""),
+        ("DB_STICKY", "false"),
+        ("LARAVEL_CLOUD", "false"),
+    ])
+}
+
 fn sqlite() -> laravel::Application {
-    crate::routes_app(&[("DATABASE_URL", "sqlite::memory:")])
+    driver_app("sqlite::memory:")
+}
+
+fn postgres_url() -> Option<String> {
+    match std::env::var("COGNATE_TEST_PG_URL") {
+        Ok(url) if url.is_empty() => None,
+        Ok(url) => {
+            assert!(
+                explicit_database(&url),
+                "COGNATE_TEST_PG_URL must be a PostgreSQL URL with an explicit host and database"
+            );
+            Some(url)
+        }
+        Err(std::env::VarError::NotPresent) => None,
+        Err(std::env::VarError::NotUnicode(_)) => panic!("COGNATE_TEST_PG_URL must be UTF-8"),
+    }
+}
+
+// Match the input before the driver fills in any missing fields. Never print the URL.
+fn explicit_database(raw: &str) -> bool {
+    let allowed = regex::Regex::new(concat!(
+        r"^postgres(ql)?://",
+        r"(([^@/?#[:space:]]+@)?",
+        r"([A-Za-z0-9_-]+([.][A-Za-z0-9_-]+)*|\[[0-9a-fA-F:]+\])(:[0-9]{1,5})?",
+        r"/[A-Za-z0-9_-]+(\?sslmode=(disable|allow|prefer|require|verify-ca|verify-full))?",
+        r"|/[A-Za-z0-9_-]+\?host=(/[A-Za-z0-9_.-]+)+",
+        r"(&user=[A-Za-z0-9_-]+)?(&port=[0-9]{1,5})?",
+        r"(&sslmode=(disable|allow|prefer|require|verify-ca|verify-full))?)$",
+    ))
+    .unwrap();
+    allowed.is_match(raw)
+}
+
+#[test]
+fn postgres_requires_an_explicit_target() {
+    let cases: Json =
+        serde_json::from_str(include_str!("../../fixtures/driver-targets.json")).unwrap();
+    for (group, expected) in [("accept", true), ("reject", false)] {
+        for (i, case) in cases[group].as_array().unwrap().iter().enumerate() {
+            let accepted = explicit_database(case.as_str().unwrap());
+            assert_eq!(accepted, expected, "{group} case {i}");
+        }
+    }
 }
 
 fn postgres() -> laravel::Application {
-    match std::env::var("COGNATE_TEST_PG_URL") {
-        Ok(url) => crate::routes_app(&[("DATABASE_URL", &url)]),
-        Err(_) => sqlite(),
+    match postgres_url() {
+        Some(url) => driver_app(&url),
+        None => sqlite(),
     }
 }
 
@@ -517,11 +578,15 @@ mod sqlite_cells {
 
 #[laravel::test(app = postgres)]
 async fn values_on_postgres() -> laravel::Result<()> {
-    if std::env::var_os("COGNATE_TEST_PG_URL").is_none() {
+    if postgres_url().is_none() {
         eprintln!("not checked: COGNATE_TEST_PG_URL isn't set");
         return Ok(());
     }
-    check("pgsql").await
+    assert!(
+        check("pgsql").await.is_ok(),
+        "PostgreSQL driver test failed while checking the fixture"
+    );
+    Ok(())
 }
 
 mod sqlite_dates {
