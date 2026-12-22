@@ -43,7 +43,7 @@ migrated: production, staging, or a test database built by the app's own migrati
 
 ```text
 <out>/
-  Cargo.toml                laravel-rust = "=0.4.0", the driver feature from the schema
+  Cargo.toml                laravel-rust = "=0.5.0", the driver feature from the schema
   build.rs, .env.example, .gitignore
   database/migrations/0001_01_01_000000_cognate_base_schema.rs
   src/
@@ -117,7 +117,7 @@ The generator has three layers, so that a new Laravel Rust release changes only 
    has (a belongs-to relation, an env-backed setting, a JSON response with status 201), never
    how a Laravel Rust release spells it.
 3. **Target** (`target/laravel_rust.rs`, `target/app_code.rs` and
-   `templates/laravel-rust/`). The Rust generator pins `laravel-rust` to `=0.4.0`.
+   `templates/laravel-rust/`). The Rust generator pins `laravel-rust` to `=0.5.0`.
    The target ID stays `laravel-rust` when the framework release changes.
 
 The layers are separate in the library too: `cognate_gen::load` reads the inputs,
@@ -152,6 +152,22 @@ the trees (`target/services.rs`, `target/errors.rs`). Another target prints the 
 trees over its own runtime. `cognate/php/cognate-bridge.php`, which the PHP side of the bridge
 reads, uses each target's bridge configuration. An adapter call found during analysis can
 appear in the Rust application even when the Go target cannot translate its caller.
+
+### Upgrading to Laravel Rust 0.5.0
+
+Regenerate the app and its `Cargo.lock` together. Generated code needs no edits. In code you
+added yourself, follow Laravel Rust's own
+[upgrade guide](https://github.com/laravel/rust-framework/blob/0.x/docs/upgrade.md).
+
+- **Lost connections.** A query outside a transaction runs once more on a new connection, as in
+  PHP. A write can then apply twice. See
+  [Lost database connections](#lost-database-connections).
+- **Rate limits.** Guests in one IPv6 `/64` network share a count. The report names each
+  throttled route, and how its limit differs from PHP's, under `known_differences`. See [Routes](#routes).
+- **Language files.** Laravel Rust now reads `lang/*.json` under `APP_BASE_PATH` when it starts
+  and uses those lines for its own messages. The generated app has its translations compiled in
+  and ships no `lang` directory. Don't point `APP_BASE_PATH` at the PHP app: PHP's JSON lines
+  could change validation messages, and a value that isn't text stops the app at startup.
 
 ### Upgrading to Laravel Rust 0.4.0
 
@@ -489,7 +505,7 @@ Rust identifies routes by handler) and middleware chain:
 **Matching like PHP.** Laravel compiles each route to a regex with Symfony's RouteCompiler: a
 parameter gets its `where()` constraint, or a default that stops at `/` and at the separator
 after it (`{component}.css` gives `[^/.]+\.css`), and the first route in router order that
-matches answers. Laravel Rust 0.4.0 searches a separate route tree for each HTTP method
+matches answers. Laravel Rust 0.5.0 searches a separate route tree for each HTTP method
 (`laravel-rust-http/src/routing/dispatch.rs`). A parameter must end its segment and the
 generated dispatcher checks PHP's `where()` constraints.
 
@@ -621,6 +637,17 @@ of Laravel's own middleware are read only for CSRF, so `trustProxies(at:)`,
 in the generated app; and a request no route matches (`404`, `405`) doesn't run the app's global
 middleware.
 
+**Rate limits** don't follow PHP's `ThrottleRequests` exactly. PHP counts requests in a window of one
+minute and refuses every request over the limit until the window ends. Laravel Rust gives requests
+back evenly: with `throttle:60`, a client at its limit can send one more request each second, and
+`Retry-After` says so. PHP also keeps one count per user, and per route domain and exact address for
+a guest. Laravel Rust counts the guests of an
+IPv6 `/64` network together, and keeps a separate count for each limit (`throttle:60` and
+`throttle:10`). A client can therefore get a `429` earlier or later than from PHP. Neither app sees
+the other's counts. `cognate/report.json` names the throttled routes under `known_differences`, and
+the differential test compares their headers as they are. The Go target answers `501` on a throttled
+route.
+
 Sessions aren't shared between the two apps (see [compat.md](compat.md#sessions) and
 [bridge.md](bridge.md)), so `Authenticate` in the Rust app sees a user logged in to PHP as a
 guest until the session question is wired through the bridge's `PhpUser`. Routes a package owns
@@ -656,7 +683,7 @@ registered with `route.any` on the source URI with the route's middleware, in it
   `Cache-Control: no-cache, private` (none for a `301`, whose constructor removes it), and the
   `Redirecting to` page with the URL escaped like `htmlspecialchars(.., ENT_QUOTES)`.
 
-Laravel 13.45's `any` takes `QUERY` too (13.15's doesn't). Laravel Rust 0.4.0's router
+Laravel 13.45's `any` takes `QUERY` too (13.15's doesn't). Laravel Rust 0.5.0's router
 cannot register it (`laravel-rust-http/src/routing/router.rs`, `Router::on`). The route is registered
 without it and keeps a `no_equivalent` gap, so it counts as `partial`, not `complete`. The same
 holds for any route that takes `QUERY`.
@@ -1040,7 +1067,7 @@ app's own cache and disk calls; translated bodies don't make such calls yet.
 
 ## PHP's session and CSRF check on the web routes
 
-**Native web sessions.** Laravel Rust 0.4.0 issues a fresh ID for an unknown or expired
+**Native web sessions.** Laravel Rust 0.5.0 issues a fresh ID for an unknown or expired
 session in a server-side store. Laravel PHP can keep that well-formed ID. Both replace
 malformed IDs. Keep the [stores and cookie names separate](compat.md#sessions).
 
@@ -2780,6 +2807,24 @@ the new row's keys. These queries follow the ordinary read rules above. A query
 outside the reload does not inherit the writer selection. A request for extra
 relations through `fresh([...])` is still a reported gap.
 
+### Lost database connections
+
+When the server closes a pooled connection, as a database restart does, both generated applications
+run the query once more on a new connection. PHP's `Connection` does the same, for reads and for
+writes. If the database committed a write and the connection dropped before the answer arrived,
+the second run applies the write again, in PHP as in the generated applications. Protect a write
+that must not repeat, such as creating an order, with a unique index.
+
+- **Inside a transaction** nothing is repeated. The query fails, the transaction rolls back and the
+  request ends with a `500`, as in PHP.
+- **Starting a transaction** on a lost connection succeeds in PHP and in the Rust application,
+  which connect again and repeat the `BEGIN`. Laravel Go 0.5.0 doesn't repeat it. It checks a
+  connection that was idle for more than a second, so a request whose first query starts a
+  `DB::transaction()` can get a `500` when it takes a connection used within the last second and
+  closed since. The next request gets a new connection.
+- **Reading rows one at a time** (`cursor()`) isn't repeated once the query runs in the Rust
+  application. PHP repeats the query, but not after its first row.
+
 ### PostgreSQL errors caught inside a transaction
 
 A statement that violates a unique constraint or exceeds a column's length can
@@ -3885,8 +3930,8 @@ the framework release in `target.laravel_rust`. In `cognate.generate/2`, read
 
 | Earlier `target.id` values in schema 1 | `target.id` in schema 2 | Example `target.version` in schema 2 |
 | --- | --- | --- |
-| `laravel-rust-0.1`, `laravel-rust-0.4` | `laravel-rust` | `0.4.0` |
-| `laravel-go-0.2`, `laravel-go-0.4` | `laravel-go` | `go.laravel.com v0.4.0` |
+| `laravel-rust-0.1`, `laravel-rust-0.4` | `laravel-rust` | `0.5.0` |
+| `laravel-go-0.2`, `laravel-go-0.4` | `laravel-go` | `go.laravel.com v0.5.0` |
 
 When importing a schema 1 report, map the ID and preserve its original release string.
 For example, a Go report with `go.laravel.com v0.2.0` keeps that value after conversion.
@@ -3894,7 +3939,7 @@ For example, a Go report with `go.laravel.com v0.2.0` keeps that value after con
 ```text
 schema            "cognate.generate/2"
 generator         { name, version }
-target            { id: "laravel-rust", version: "0.4.0" }
+target            { id: "laravel-rust", version: "0.5.0" }
 inputs            { app, php_facts { schema, generated_at }, audit?, database { driver, schemas, tables, views } }
 summary           { units, by_status { status: n }, by_kind { kind: { status: n } } }
 routes            { total, registered, complete, body_only, stub_categories { category: n },
@@ -3915,7 +3960,8 @@ bridge            { by_strategy { strategy: n }, by_package { strategy: { constr
 deferred[]        { kind, count, note }                  what isn't generated at all yet
 warnings[]
 known_differences[] { what, path, diff, why }   differences from PHP by design: `diff` is
-                    `ignored` (an [[ignore]] in cognate/cognate-diff.toml) or `normalised: <rules>`
+                    `ignored` (an [[ignore]] in cognate/cognate-diff.toml), `normalised: <rules>` or
+                    `compared` (the test doesn't hide it)
 diff_coverage?    { recorded, replayed, only[]?, complete { routes, verified_by_tests,
                     verified_by_smoke_only, verified_error_path_only, fail, not_judged,
                     no_recorded_request }, not_complete { ... }, requests { replayed, smoke,
@@ -4086,7 +4132,7 @@ differential test covers behaviour, on the same requests.
   `ConvertEmptyStringsToNull`); `post_max_size` isn't applied to uploads. Files a web server
   serves before PHP (the `public/storage` link of `storage:link`) aren't routes: serve `public/`
   in front of the Rust app the way it was served in front of PHP.
-- **Request body timeouts.** Laravel Rust 0.4.0 returns `408 Request Timeout` when the
+- **Request body timeouts.** Laravel Rust 0.5.0 returns `408 Request Timeout` when the
   server's body reader exceeds `SERVER_BODY_TIMEOUT` (seconds, default `60`, disabled
   with `0`). A short pause followed by a complete body can still succeed. A broken stream
   can produce `400`. A transport failure alone does not establish a timeout.
@@ -4345,4 +4391,4 @@ fixtures, with committed php-facts and schemas, and its output must match
   tests.
 
 `COGNATE_BLESS=1` rewrites the golden files. The `generate` workflow runs `cargo check` on the
-golden crates against laravel-rust 0.4.0, with warnings denied.
+golden crates against laravel-rust 0.5.0, with warnings denied.

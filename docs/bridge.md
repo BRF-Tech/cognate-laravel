@@ -1390,7 +1390,7 @@ bytes. The golden test checks it on the example's schema.
 - Dates cross as strings: the generated type is `String`, holding RFC 3339.
 - A `None` for an optional parameter leaves it out, so it can't pass an explicit `null` to a
   parameter that is both nullable and has a default.
-- Laravel 12 and 13, PHP 8.3+, Laravel Rust 0.4.0, stancl/tenancy 3 for `StanclTenancy`.
+- Laravel 12 and 13, PHP 8.3+, Laravel Rust 0.5.0, stancl/tenancy 3 for `StanclTenancy`.
 
 ## How it is tested
 

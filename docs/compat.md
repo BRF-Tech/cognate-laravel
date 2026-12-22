@@ -9,7 +9,7 @@ Every test pins today's behaviour, compatible or not. When a release of either f
 
 ## Results
 
-The kit exercises Laravel Rust 0.4.0 against Laravel PHP 12 on PHP 8.3 and Laravel PHP 13 on PHP 8.4. The committed fixtures also preserve results from earlier releases.
+The kit exercises Laravel Rust 0.5.0 against Laravel PHP 12 on PHP 8.3 and Laravel PHP 13 on PHP 8.4. The committed fixtures also preserve results from earlier releases.
 
 | Area | PHP → Rust | Rust → PHP | Notes |
 |---|---|---|---|
@@ -21,7 +21,7 @@ The kit exercises Laravel Rust 0.4.0 against Laravel PHP 12 on PHP 8.3 and Larav
 | Passwords longer than 72 bytes | **yes** | n/a | Existing hashes verify in Rust (bcrypt uses the first 72 bytes on both sides), but Laravel Rust's `hash::make` refuses such passwords with a 422, where Laravel PHP hashes them. |
 | Argon2i / Argon2id hashes | no | n/a | Known incompatibility: Laravel Rust hashes and checks bcrypt only; `hash::check` returns `false`. |
 | Session cookie → session ID | **yes** | **yes** | The decrypted ID has the same 40-character format. Reusing it depends on whether the session is still live. |
-| Reuse of unknown or expired IDs | differs | differs | With the file driver, Laravel Rust 0.4.0 issues a new ID. Laravel PHP keeps a well-formed ID. Both replace malformed IDs. |
+| Reuse of unknown or expired IDs | differs | differs | With the file driver, Laravel Rust 0.5.0 issues a new ID. Laravel PHP keeps a well-formed ID. Both replace malformed IDs. |
 | Session data, PHP `serialization = 'php'` (the default) | no | no | Known incompatibility, and destructive: Rust starts an empty session under the same ID and **saves it over the PHP session** at the end of the request. See [Sessions](#sessions). |
 | Session data, PHP `serialization = 'json'` | **yes** | **yes** | Data, the CSRF token (`_token`) and the flash bookkeeping (`_flash.new` / `_flash.old`) have the same layout. |
 | Logged-in user | no | no | Known incompatibility: different session keys, so each side sees a guest. |
@@ -53,7 +53,7 @@ The kit stores sessions with the `file` driver on both sides, then sends the ses
 
 What carries over: the session cookie (it decrypts to the session ID on both sides) and the ID format (40 ASCII letters and digits). With Laravel PHP set to `'serialization' => 'json'` in `config/session.php`, the data itself also carries over, including the CSRF token (`_token`), `_flash.new` / `_flash.old` and `_previous.url`.
 
-The file driver treats a missing or expired file differently on the two sides. Laravel Rust 0.4.0 retains the ID and attributes of a live session. It creates an empty session under a fresh ID if the incoming ID is unknown, expired or malformed. Laravel PHP 12 and 13 keep a well-formed ID even without a live session and start with empty data. They replace a malformed ID. The [session ID tests](../crates/cognate-compat/tests/session_ids.rs) compare the PHP recording with a live Rust file store and check that stale attributes never carry over.
+The file driver treats a missing or expired file differently on the two sides. Laravel Rust 0.5.0 retains the ID and attributes of a live session. It creates an empty session under a fresh ID if the incoming ID is unknown, expired or malformed. Laravel PHP 12 and 13 keep a well-formed ID even without a live session and start with empty data. They replace a malformed ID. The [session ID tests](../crates/cognate-compat/tests/session_ids.rs) compare the PHP recording with a live Rust file store and check that stale attributes never carry over.
 
 This protection does not make a shared store safe. A live file can still contain data that the other framework cannot decode.
 
@@ -106,4 +106,4 @@ php compat/php/cognate-compat.php verify     # Laravel PHP consumes the Rust fix
 
 The keys in `compat/keys.json` are test-only keys generated for these fixtures. They are public; never use them in an application, and never point the kit at real keys or real session files.
 
-CI runs the whole cycle for Laravel PHP 12 (PHP 8.3) and 13 (PHP 8.4), each against the locked `laravel-rust` version and the latest compatible 0.4.x release, on pushes to `main`, pull requests and a daily schedule.
+CI runs the whole cycle for Laravel PHP 12 (PHP 8.3) and 13 (PHP 8.4), each against the locked `laravel-rust` version and the latest compatible 0.5.x release, on pushes to `main`, pull requests and a daily schedule.

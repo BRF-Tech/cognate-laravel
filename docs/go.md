@@ -31,25 +31,30 @@ the design and the trial's measured results (2026-12-05), with a
 | | |
 |---|---|
 | Module | `go.laravel.com` |
-| Version | **v0.4.0** (`require go.laravel.com v0.4.0` in every generated `go.mod`) |
-| Source | `github.com/laravel/go-framework` at tag `v0.4.0` |
+| Version | **v0.5.0** (`require go.laravel.com v0.5.0` in every generated `go.mod`) |
+| Source | `github.com/laravel/go-framework` at tag `v0.5.0` |
 | Checksums | `crates/cognate-go-gen/templates/laravel-go/go.sum` contains checksums for the module and its `go.mod`. |
 | Go | The framework requires Go 1.27 (`go.mod`). The build image uses Go 1.27.4 (`docker/cognate-go-dev/Dockerfile`). |
 | Target ID | `laravel-go` |
 
-`cargo cognate-go version` prints the CLI version followed by `laravel-go (go.laravel.com v0.4.0)`.
+`cargo cognate-go version` prints the CLI version followed by `laravel-go (go.laravel.com v0.5.0)`.
 The generator uses `LARAVEL_GO` in `crates/cognate-go-gen/src/target/laravel_go.rs` for the
 framework release in the generated module and the report.
 
 **Reading a generation report.** In `cognate/report.json`, `schema` is `cognate.generate/2`.
 Use `target.id` to identify the target and `target.version` to check the exact dependency.
-The Go target serializes as `{"id": "laravel-go", "version": "go.laravel.com v0.4.0"}`.
+The Go target serializes as `{"id": "laravel-go", "version": "go.laravel.com v0.5.0"}`.
 For `cognate.generate/1`, recognize both `laravel-go-0.2` and `laravel-go-0.4` and read
 the original release from `target.laravel_rust`. See the [report migration table](generate.md#the-report-cognategenerate2).
 
 The original trial used Laravel Go v0.2.0. Its source line references and measurements
 describe that release unless a newer one is specified. The [compatibility kit](#compatibility-kit-go-side)
-includes separate checks against v0.4.0.
+includes separate checks against v0.5.0.
+
+**Upgrading to v0.5.0.** Regenerate the app and its `go.sum` together. Generated code needs no
+edits. A query outside a transaction now runs once more when its connection was lost, so a write can
+apply twice, as in PHP. Starting a transaction isn't repeated. See
+[Lost database connections](generate.md#lost-database-connections).
 
 ## How the Go target uses Cognate
 
@@ -226,7 +231,7 @@ Below, `templates/..` is `crates/cognate-go-gen/templates/laravel-go/..` and `go
 
 | Path | What |
 |---|---|
-| `go.mod` | `module app`, `go 1.27`, `require go.laravel.com v0.4.0`. With the bridge and `--cognate-go-path`, the module also declares `require github.com/brf-tech/cognate-laravel/go v0.0.0` and a `replace` directive. |
+| `go.mod` | `module app`, `go 1.27`, `require go.laravel.com v0.5.0`. With the bridge and `--cognate-go-path`, the module also declares `require github.com/brf-tech/cognate-laravel/go v0.0.0` and a `replace` directive. |
 | `go.sum` | the pinned module set (a template, checked once against sum.golang.org; builds run with `GOFLAGS=-mod=readonly`) |
 | `main.go` | `laravel.Run(bootstrap.Options())` (`command.go:31-64`) |
 | `bootstrap/app.go` | `Options()`: routes, the IR's driver, `migrations.All`, `models.Morphs`, `Configure`, the middleware stacks, `Errors.Render = php.Render`; the replay shim's act-as loader |
@@ -325,7 +330,7 @@ keep that ID. The compatibility tests check this difference and verify that stal
 does not survive. The generator reports unsupported reads of the session ID and the affected
 handler returns 501. PHP still owns sessions handled through the bridge.
 
-The v0.4.0 session guard requires `auth.Authenticatable` (`auth/users.go`). An eligible
+The v0.5.0 session guard requires `auth.Authenticatable` (`auth/users.go`). An eligible
 user model implements `AuthIdentifier`, `AuthPassword` and `AuthRememberToken`. The
 identifier preserves text keys, including leading zeros, and formats integer keys in base ten.
 The session guard needs an unambiguous, non-null integer or text key (including UUIDs).
@@ -401,7 +406,7 @@ application does when the difference affects a response or a database write.
 | `ExpectsJSON` is true on every API route (`web/request.go:427-429`) | `expectsJson()` only from the request's headers | `php.ExpectsJSON` (Symfony's AcceptHeader order) |
 | html/template views, `&#34;` `&#39;` (`internal/viewset/viewset.go:1-3`) | Blade `e()`: `&quot;` `&#039;` | text/template + `php.E` (htmlspecialchars, ENT_QUOTES) |
 | no merged input (`web/bind.go:33`, `web/validate.go:19-22`); TrimStrings with `strings.TrimSpace` (`middleware/input.go:10-65`) | `$request->input()`: body then query; TrimStrings (Unicode whitespace, U+FEFF, U+200B, U+200E) and ConvertEmptyStringsToNull | `php.Input` (`templates/php/input.go`); Laravel Go's TrimStrings and ConvertEmptyStrings removed from the global stack |
-| In v0.4.0, `middleware.ValidateCSRFToken` reports a token mismatch as HTTP 403 | Laravel uses 419. Laravel 13 can also accept a same-origin request based on `Sec-Fetch-Site`. Laravel 12 requires a token on protected writes. | The native check in `templates/php/errors.go` selects `_token` from PHP's merged input. A body field shadows the query value even when empty. A value PHP treats as false, including `"0"`, falls back to `X-CSRF-TOKEN`, then to the encrypted `X-XSRF-TOKEN`. A nonempty array or a mismatched token yields 419. Origin rejections and unrelated 403 responses keep their status. |
+| In v0.5.0, `middleware.ValidateCSRFToken` reports a token mismatch as HTTP 403 | Laravel uses 419. Laravel 13 can also accept a same-origin request based on `Sec-Fetch-Site`. Laravel 12 requires a token on protected writes. | The native check in `templates/php/errors.go` selects `_token` from PHP's merged input. A body field shadows the query value even when empty. A value PHP treats as false, including `"0"`, falls back to `X-CSRF-TOKEN`, then to the encrypted `X-XSRF-TOKEN`. A nonempty array or a mismatched token yields 419. Origin rejections and unrelated 403 responses keep their status. |
 | The router parses the request body and applies byte, field, file and nesting limits (`web/body.go`) | PHP accepts some inputs the Go parser rejects, including duplicate JSON keys. | `parseCheck` in `templates/php/input.go` preserves 413 for recognized byte limits on bodies, form text, nested form keys, JSON keys and JSON containers. A confirmed server timeout while reading the body returns 408. Set `SERVER_BODY_TIMEOUT=0` to disable the timeout. Other parser failures, including field and file count limits, return 501. |
 | Parsing a multipart body consumes it. | PHP exposes text fields in `$_POST`. PHP 8.3 and 8.4 handle some non-POST bodies differently. | The generated code buffers multipart POST data before parsing. Reading a file part returns 501. So do version-dependent inputs such as a multipart `PUT`, a `PATCH` body without `Content-Type`, or a mixed-case JSON type when the Laravel major is unknown. |
 | typed binding rejects text before any rule (`web/validate.go:62-72`) | rules in order, PHP's English messages, "(and N more errors)" | `php.Validator` (`templates/php/validate.go`) |
@@ -727,7 +732,7 @@ its harness `compat/php/cognate-compat.php`, its PHP fixtures `compat/fixtures/p
   - `StartSession` with the `file` driver, over a copy of each PHP session file.
 - **Laravel Go produces, Laravel PHP consumes.** `go run ./compat/cmd/generate ../compat/fixtures/go`
   writes the fixtures in the layout of Cognate's `compat/fixtures/rust`, with
-  `producer = {side: go, framework: laravel-go, version: 0.4.0, runtime: go1.27.4}`. It runs
+  `producer = {side: go, framework: laravel-go, version: 0.5.0, runtime: go1.27.4}`. It runs
   through the same app: `EncryptCookies` on the response cookies, `StartSession` with the `file`
   driver (plain, and with `SESSION_ENCRYPT`), and a real `auth.Login`, which regenerates the ID
   and stores the user's ID and password fingerprint. The tests compare the linked module
@@ -839,7 +844,7 @@ on the bare router (`laravel.Routes.Bare`, `laravel.go:367-370`). Why each choic
 - `web.Proxy` drops every upstream `Set-Cookie` (`web/passthrough.go:22-46`), so the answer is
   written with `web.Stream` (`web/stream.go:36-50`) with PHP's headers as they came, every
   `Set-Cookie` included; without a PHP `Content-Type` the header is kept absent (no sniffing).
-- With Laravel Go v0.4.0 the bridge uses `r.AfterResponse` to close the upstream body even when the
+- With Laravel Go v0.5.0 the bridge uses `r.AfterResponse` to close the upstream body even when the
   stream callback never runs, as on `HEAD`. Both paths share one close operation.
 - The client's address behind trusted proxies, the scheme and the host exist only on
   `*web.Request` (`r.IP()`, `r.IsSecure()`, `web/request.go:285-293`), not on the `*http.Request` a
