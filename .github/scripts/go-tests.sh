@@ -2,8 +2,17 @@
 # Go exits successfully even when a package has no tests. Check the completed
 # top-level tests by package, including tests in the app's root package.
 set -euo pipefail
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+  source "$(dirname "${BASH_SOURCE[0]}")/test-postgres.sh"
+fi
 cd "$1"
 name=${PWD##*/}
+if [[ ${GITHUB_ACTIONS:-} == true && ( $name == app-tests || ${COGNATE_DRIVER_SUITE:-} == true ) ]]; then
+  if [[ $name != app-tests || ! go.mod -ef "$ci_root/crates/cognate-go-gen/tests/app-tests/go.mod" ]]; then
+    echo "::error::Expected the Go app-tests module"
+    exit 1
+  fi
+fi
 log="$RUNNER_TEMP/$name.jsonl"
 race=(-race)
 required=(
@@ -33,33 +42,31 @@ case "$name" in
       apptests:TestABodyThatStallsIsWaitedFor
       apptests:TestRoundAnswersAsPHP
     )
+    if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+      start_test_postgres driver
+      : "${COGNATE_TEST_PG_URL:?PostgreSQL is mandatory for the app tests}"
+    fi
     if [[ -n ${COGNATE_TEST_PG_URL:-} ]]; then required+=(apptests:TestValuesOnPostgreSQL); fi
     ;;
 esac
 
-if ! CGO_ENABLED=1 go test -json -count=1 "${race[@]}" ./... > "$log"; then
+tests=(go test -json -count=1 "${race[@]}" ./...)
+if [[ $name == app-tests && ${GITHUB_ACTIONS:-} == true ]]; then
+  if ! CGO_ENABLED=1 "${tests[@]}" > "$log" 2>"$RUNNER_TEMP/app-tests.stderr"; then
+    echo "::error::Go app tests failed"
+    jq -r 'select(.Action == "fail") | [.Package, .Test] | join(":")' "$log"
+    exit 1
+  fi
+elif ! CGO_ENABLED=1 "${tests[@]}" > "$log"; then
   jq -rj 'select(.Output) | .Output' "$log"
   exit 1
 fi
 
-# CI supplies a private PostgreSQL server only for the tenant app.
-# A local run may supply an existing test server instead.
+# Run the tenant overlay on a separate server after the ordinary package tests.
 if [[ $name == tenant-app ]]; then
   if [[ ${GITHUB_ACTIONS:-} == true ]]; then
-    bin=$(pg_config --bindir)
-    "$bin/postgres" --version
-    pgdir=$(mktemp -d "$RUNNER_TEMP/tenant-pg.XXXXXXXX")
-    [[ $pgdir =~ ^/[a-zA-Z0-9._/-]+$ ]]
-    timeout 30s "$bin/initdb" -D "$pgdir/data" --no-locale --encoding=UTF8 --auth-local=trust >/dev/null
-    stop_postgres() {
-      if [[ -f $pgdir/data/postmaster.pid ]]; then
-        "$bin/pg_ctl" -D "$pgdir/data" -w -t 25 -m fast stop || exit 1
-      fi
-    }
-    trap stop_postgres EXIT
-    "$bin/pg_ctl" -D "$pgdir/data" -l "$pgdir/postgres.log" -w -t 25 \
-      -o "-c listen_addresses='' -k $pgdir -c unix_socket_permissions=0700" start
-    export COGNATE_TEST_PG_URL="postgresql:///postgres?host=$pgdir&sslmode=disable"
+    start_test_postgres tenant
+    : "${COGNATE_TEST_PG_URL:?PostgreSQL is mandatory for the tenant test}"
   fi
   unformatted=$(gofmt -l ../../tenant-tests)
   if [[ -n $unformatted ]]; then
@@ -70,7 +77,11 @@ if [[ $name == tenant-app ]]; then
     required+=(app/php:TestTenantReplayReconnect)
     if ! CGO_ENABLED=1 go test -race -count=1 -timeout=90s -json \
       -overlay=../../tenant-tests/overlay.json -run '^TestTenantReplayReconnect$' ./php >> "$log"; then
-      jq -rj 'select(.Test == "TestTenantReplayReconnect" and .Output) | .Output' "$log"
+      if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+        echo "::error::TestTenantReplayReconnect failed"
+      else
+        jq -rj 'select(.Test == "TestTenantReplayReconnect" and .Output) | .Output' "$log"
+      fi
       exit 1
     fi
   else
@@ -110,3 +121,6 @@ for test in "${required[@]}"; do
   fi
   printf '%s: passed %s\n' "$name" "$test"
 done
+if [[ $name == app-tests && ${GITHUB_ACTIONS:-} == true ]]; then
+  require_driver_insert
+fi

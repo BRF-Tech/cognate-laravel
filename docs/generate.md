@@ -4069,8 +4069,17 @@ and [validation responses](../crates/cognate-gen/tests/fixtures/in-rule.json) fr
 Laravel 12 and 13. They also check what happens when the request body stalls.
 
 The driver tests read and write the [same set of values](../crates/cognate-gen/tests/fixtures/driver-values.json)
-through models on both targets. SQLite runs by default. To include PostgreSQL, set
-`COGNATE_TEST_PG_URL` to a test database where the suite can create and write a table.
+through models on both targets. SQLite runs by default. CI also runs each suite with its own PostgreSQL server.
+For a local PostgreSQL run, set `COGNATE_TEST_PG_URL` to a dedicated test database such as
+`postgresql://localhost/cognate_test`. Use one host and a database name made of letters, digits,
+underscores or hyphens. For a Unix socket, use a URL such as
+`postgresql:///cognate_test?host=/tmp&user=postgres&port=5432`. Put an optional `sslmode` last.
+An unset or empty URL skips the local PostgreSQL check.
+The suites ignore inherited reader and writer settings.
+
+The test needs permission to create, write and drop its own `driver_values` table. If the name
+is already taken, the test stops before writing. An interrupted run can leave a table behind.
+Review it before retrying or use a fresh test database. Use separate databases for concurrent suites.
 The expected results live in `driver-values.rust.json` and `driver-values.go.json`.
 Use `COGNATE_BLESS=1` only when deliberately updating those results.
 

@@ -17,6 +17,7 @@ on:
       - 'Cargo.lock'
       - '.github/workflows/generate.yml'
       - '.github/scripts/rust-tests.sh'
+      - '.github/scripts/test-postgres.sh'
   pull_request:
     paths:
       - 'crates/cognate-gen/**'
@@ -27,6 +28,7 @@ on:
       - 'Cargo.lock'
       - '.github/workflows/generate.yml'
       - '.github/scripts/rust-tests.sh'
+      - '.github/scripts/test-postgres.sh'
 
 permissions:
   contents: read
@@ -133,9 +135,10 @@ jobs:
           bash .github/scripts/rust-tests.sh 'console_php:: php_hash:: http_client::' \
             cargo test --locked --lib --manifest-path crates/cognate-gen/tests/golden/worker-app/Cargo.toml
       # A golden app as a whole, over HTTP, where the framework decides part of the answer, and the
-      # values its database driver reads and writes (SQLite here).
+      # values its database drivers read and write on SQLite and PostgreSQL.
       - name: the app tests
         env:
+          COGNATE_DRIVER_SUITE: 'true'
           RUSTFLAGS: -D warnings
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
         run: |

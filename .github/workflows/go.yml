@@ -13,6 +13,7 @@ on:
       - 'go/**'
       - '.github/workflows/go.yml'
       - '.github/scripts/go-tests.sh'
+      - '.github/scripts/test-postgres.sh'
   pull_request:
     paths:
       - 'crates/cognate-go-gen/**'
@@ -20,6 +21,7 @@ on:
       - 'go/**'
       - '.github/workflows/go.yml'
       - '.github/scripts/go-tests.sh'
+      - '.github/scripts/test-postgres.sh'
 
 permissions:
   contents: read
@@ -74,10 +76,11 @@ jobs:
             exit 1
           fi
       # A golden app as a whole, over HTTP, where the framework decides part of the answer, and the
-      # values its database driver reads and writes (SQLite here).
+      # values its database drivers read and write on SQLite and PostgreSQL.
       - name: gofmt, go vet and the app tests
         working-directory: crates/cognate-go-gen/tests/app-tests
         env:
+          COGNATE_DRIVER_SUITE: 'true'
           GOFLAGS: -mod=readonly
         run: |
           set -euo pipefail
