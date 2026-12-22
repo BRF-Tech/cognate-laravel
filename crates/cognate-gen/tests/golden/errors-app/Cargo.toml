@@ -19,8 +19,8 @@ name = "errors-fixture-rust"
 path = "src/main.rs"
 
 [dependencies]
-laravel-rust = { version = "=0.4.0", default-features = false, features = ["database-sqlite", "minijinja"] }
-laravel_http = { package = "laravel-rust-http", version = "=0.4.0", default-features = false }
+laravel-rust = { version = "=0.5.0", default-features = false, features = ["database-sqlite", "minijinja"] }
+laravel_http = { package = "laravel-rust-http", version = "=0.5.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 subtle = "=2.6.1"
