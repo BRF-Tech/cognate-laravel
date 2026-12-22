@@ -18,11 +18,10 @@
 //! gaps; it never gives the target a route the target didn't register.
 //!
 //! A throttled route (`throttle:..`, `ThrottleRequests`) stays PHP's whatever the report says: the
-//! generated app counts its requests in a limiter of its own, not in PHP's cache, so a route group
-//! split across the two would allow twice the limit. A placement can't move one either. The
-//! throttle is read from php-facts' `middleware_expanded` (groups and aliases resolved); with
-//! php-facts from before that field, a route that names a group or an alias may hide one, so it
-//! is PHP's too ("throttle unknown").
+//! generated app answers 501 on it, because its limiter wouldn't count as PHP's does. A placement
+//! can't move one either. The throttle is read from php-facts' `middleware_expanded` (groups and
+//! aliases resolved); with php-facts from before that field, a route that names a group or an
+//! alias may hide one, so it is PHP's too ("throttle unknown").
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -975,7 +974,7 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
             (
                 PHP.to_owned(),
                 Some(format!(
-                    "throttled by `{limiter}`: the {} app's limiter doesn't count in PHP's cache, so the limit would count twice",
+                    "throttled by `{limiter}`: the {} app's limiter doesn't count as PHP's does",
                     inputs.target
                 )),
             )
@@ -1122,12 +1121,7 @@ fn throttle(r: &PhpRoute) -> Throttle {
 fn throttle_of(middleware: &[String]) -> Option<String> {
     middleware
         .iter()
-        .find(|m| {
-            let name = m.split(':').next().unwrap_or("");
-            name == "throttle"
-                || name == "Illuminate\\Routing\\Middleware\\ThrottleRequests"
-                || name == "Illuminate\\Routing\\Middleware\\ThrottleRequestsWithRedis"
-        })
+        .find(|m| crate::routes::is_throttle(m))
         .cloned()
 }
 
@@ -1258,7 +1252,7 @@ fn apply_placement(
         } else if owner == target {
             if let Some(limiter) = throttled.get(id) {
                 return Err(Error::new(format!(
-                    "the placement gives `{id}` to {target}, but the route is {limiter}: {target}'s limiter doesn't count in PHP's cache, so routes of that limiter in two apps would allow twice the limit; throttled routes stay PHP's"
+                    "the placement gives `{id}` to {target}, but the route is {limiter}: {target}'s limiter doesn't count as PHP's does; throttled routes stay PHP's"
                 )));
             }
             if let Some(why) = order_pinned.get(id) {

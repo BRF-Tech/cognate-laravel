@@ -26,6 +26,8 @@ mod report_counts;
 mod route_middleware;
 #[path = "../../cognate-gen/tests/common/stub_reach.rs"]
 mod stub_reach;
+#[path = "../../cognate-gen/tests/common/throttled_routes.rs"]
+mod throttled_routes;
 #[path = "../../cognate-gen/tests/common/unparsed_files.rs"]
 mod unparsed_files;
 
@@ -7448,10 +7450,11 @@ fn a_broken_file_outside_the_running_app_changes_nothing() {
     assert!(difference.is_none(), "{difference:?}");
 }
 
-/// A middleware the route doesn't name (its group's, a global one, an alias's class here) is
-/// applied as PHP does or the route answers 501 and the report names it, never left out.
-#[test]
-fn a_middleware_the_route_does_not_name_is_applied_or_refused() {
+/// Generates tx-app from the facts as they are and as each case changes them, and checks the two.
+fn check_middleware(
+    cases: &[route_middleware::Case],
+    also: fn(&route_middleware::Case, &cognate_gen::Generated),
+) {
     let generate = |opts: &Options| {
         let (facts, db) = cognate_gen::load(opts).expect("load");
         let analysis = cognate_gen::analyze(opts, facts, db).expect("analyze");
@@ -7463,13 +7466,43 @@ fn a_middleware_the_route_does_not_name_is_applied_or_refused() {
         refuses: |r| r.contains("php.FailClosed"),
         applies: |role| format!("handlers.MiddlewareEnsureRole(\"{role}\")"),
     };
-    for case in route_middleware::CASES {
+    for case in cases {
         let mut opts = options("tx-app");
         let dir = tempfile::tempdir().unwrap();
         let (app, plain, changed) = case.write(&opts.app_dir, &opts.php_facts, dir.path());
         (opts.app_dir, opts.php_facts) = (app, plain);
         let plain = generate(&opts);
         opts.php_facts = changed;
-        case.check(&generate(&opts), &plain, &target);
+        let got = generate(&opts);
+        case.check(&got, &plain, &target);
+        also(case, &got);
     }
+}
+
+/// A middleware the route doesn't name (its group's, a global one, an alias's class here) is
+/// applied as PHP does or the route answers 501 and the report names it, never left out.
+#[test]
+fn a_middleware_the_route_does_not_name_is_applied_or_refused() {
+    check_middleware(route_middleware::CASES, |_, _| {});
+}
+
+/// A route that runs PHP's rate limiter, on its own or through a group or the global middleware,
+/// answers 501 and the report says why. The other routes stay as they are.
+#[test]
+fn a_throttled_route_answers_501() {
+    check_middleware(throttled_routes::CASES, throttled_routes::one_reason);
+}
+
+/// A handler that counts attempts with the `RateLimiter` facade isn't translated.
+#[test]
+fn a_handler_that_counts_attempts_is_not_translated() {
+    let generate = |opts: &Options| {
+        let (facts, db) = cognate_gen::load(opts).expect("load");
+        let analysis = cognate_gen::analyze(opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    let mut opts = options("tx-app");
+    let dir = tempfile::tempdir().unwrap();
+    opts.app_dir = throttled_routes::write_attempts(&opts.app_dir, dir.path());
+    throttled_routes::check_attempts(&generate(&opts));
 }

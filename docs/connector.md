@@ -146,9 +146,9 @@ A placement file (`{"format": "cognate.placement/1", "routes": {"<route id>": "p
 can give such a route to the target explicitly or move a route back to PHP; it can never give a
 target a route the target didn't register.
 
-**Throttled routes stay PHP's.** A generated app counts a `throttle` route's requests in a limiter
-of its own, not in PHP's cache, so a route group split across PHP and the target would allow
-twice the limit. A route whose resolved middleware (php-facts' `middleware_expanded`) names
+**Throttled routes stay PHP's.** A generated app answers `501` on a throttled route, because its
+framework's limiter doesn't count requests as PHP's does ([generate.md](generate.md#routes)).
+A route whose resolved middleware (php-facts' `middleware_expanded`) names
 `throttle:..`, `ThrottleRequests` or `ThrottleRequestsWithRedis` is PHP's, and a placement can't
 move it. With php-facts from before `middleware_expanded`, a route that names a middleware group or
 an alias may hide a throttle (`throttleApi()` puts one in the `api` group), so it is PHP's too

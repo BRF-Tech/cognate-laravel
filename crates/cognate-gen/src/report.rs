@@ -245,10 +245,9 @@ pub struct Derived {
 pub struct KnownDifference {
     /// What differs, as a reader would see it in a response.
     pub what: String,
-    /// The differential test's facts it covers (`cookie/<name>`, `cookie/*`), or the header it
-    /// shows in (`header/x-ratelimit-remaining`).
+    /// The differential test's facts it covers (`cookie/<name>`, `cookie/*`).
     pub path: String,
-    /// `ignored` (the `[[ignore]]`), `normalised: <rule>, ...` or `compared` (nothing hides it).
+    /// `ignored` (the `[[ignore]]`) or `normalised: <rule>, ...`.
     pub diff: String,
     pub why: String,
 }
@@ -258,7 +257,6 @@ impl KnownDifference {
     pub fn treatment(&self) -> String {
         match self.diff.strip_prefix("normalised: ") {
             Some(rules) => format!("compared after the named rules {rules}"),
-            None if self.diff == "compared" => "compared as it is".to_owned(),
             None => "left out of the differential test".to_owned(),
         }
     }

@@ -1606,9 +1606,7 @@ fn middleware_expr(
     match m {
         MiddlewareRef::Authenticate => "php.Authenticate".to_owned(),
         MiddlewareRef::RedirectIfAuthenticated => "php.RedirectIfAuthenticated".to_owned(),
-        MiddlewareRef::RequireVerifiedEmail
-        | MiddlewareRef::ValidateSignature
-        | MiddlewareRef::ThrottlePerMinute(_) => {
+        MiddlewareRef::RequireVerifiedEmail | MiddlewareRef::ValidateSignature => {
             n.gap(
                 unit,
                 not_yet(

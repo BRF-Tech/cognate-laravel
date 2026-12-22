@@ -162,8 +162,7 @@ added yourself, follow Laravel Rust's own
 - **Lost connections.** A query outside a transaction runs once more on a new connection, as in
   PHP. A write can then apply twice. See
   [Lost database connections](#lost-database-connections).
-- **Rate limits.** Guests in one IPv6 `/64` network share a count. The report names each
-  throttled route, and how its limit differs from PHP's, under `known_differences`. See [Routes](#routes).
+- **Rate limits.** A throttled route now answers `501`. See [Routes](#routes).
 - **Language files.** Laravel Rust now reads `lang/*.json` under `APP_BASE_PATH` when it starts
   and uses those lines for its own messages. The generated app has its translations compiled in
   and ships no `lang` directory. Don't point `APP_BASE_PATH` at the PHP app: PHP's JSON lines
@@ -593,12 +592,11 @@ Laravel Rust's own `.health()` and a gap.
 
 **Middleware** with a Laravel Rust counterpart is mapped: `auth` (default guard) →
 `Authenticate`, `guest` → `RedirectIfAuthenticated`, `verified` → `RequireVerifiedEmail`,
-`signed` → `ValidateSignature`, `throttle:N` and `throttle:N,1` → `Throttle::per_minute(N)`. The
-`web` group's members (cookies, session, CSRF) and `SubstituteBindings` are covered by the
-group. The app's own middleware is translated ([below](#the-apps-middleware)); every other one,
-and an app middleware whose `handle()` isn't translated in full, becomes a stand-in in
-`src/http/middleware/` that answers `501 Not Implemented`: a check that isn't written must fail
-closed, never pass.
+`signed` → `ValidateSignature`. The `web` group's members (cookies, session, CSRF) and
+`SubstituteBindings` are covered by the group. The app's own middleware is translated
+([below](#the-apps-middleware)); every other one, and an app middleware whose `handle()` isn't
+translated in full, becomes a stand-in in `src/http/middleware/` that answers
+`501 Not Implemented`: a check that isn't written must fail closed, never pass.
 
 That holds for a middleware the route doesn't name, too. `route:list` prints a group's name and no
 global middleware, so php-facts records what the booted app holds (`laravel.http_middleware`,
@@ -637,16 +635,15 @@ of Laravel's own middleware are read only for CSRF, so `trustProxies(at:)`,
 in the generated app; and a request no route matches (`404`, `405`) doesn't run the app's global
 middleware.
 
-**Rate limits** don't follow PHP's `ThrottleRequests` exactly. PHP counts requests in a window of one
-minute and refuses every request over the limit until the window ends. Laravel Rust gives requests
-back evenly: with `throttle:60`, a client at its limit can send one more request each second, and
-`Retry-After` says so. PHP also keeps one count per user, and per route domain and exact address for
-a guest. Laravel Rust counts the guests of an
-IPv6 `/64` network together, and keeps a separate count for each limit (`throttle:60` and
-`throttle:10`). A client can therefore get a `429` earlier or later than from PHP. Neither app sees
-the other's counts. `cognate/report.json` names the throttled routes under `known_differences`, and
-the differential test compares their headers as they are. The Go target answers `501` on a throttled
-route.
+**Rate limits.** A route that runs Laravel's rate limiter answers `501`, on the Rust and the Go
+target: `throttle:60,1`, a named limiter such as `throttle:uploads`, `ThrottleRequests` or
+`ThrottleRequestsWithRedis`, on the route, in one of its middleware groups or in the global
+middleware. PHP counts requests in a fixed window and refuses every request over the limit until the
+window ends. Both target frameworks use a token bucket, which gives requests back one at a time, so
+a client would get its `429` at other times and with another `Retry-After`. Since Laravel 11, the
+`api` group has no limiter unless the app adds one. An app that calls `throttleApi()`, or whose own
+HTTP kernel lists a limiter in the group, gets a `501` on every route of the group, and the report
+names the limiter on each of them. Behind the connector, PHP answers these routes.
 
 Sessions aren't shared between the two apps (see [compat.md](compat.md#sessions) and
 [bridge.md](bridge.md)), so `Authenticate` in the Rust app sees a user logged in to PHP as a
