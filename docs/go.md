@@ -31,24 +31,25 @@ the design and the trial's measured results (2026-12-05), with a
 | | |
 |---|---|
 | Module | `go.laravel.com` |
-| Version | **v0.2.0**, exactly (`require go.laravel.com v0.2.0` in every generated `go.mod`) |
-| Source | tag `v0.2.0` of `github.com/laravel/go-framework`, commit `1e08ef38b3d1d36472d5587814714397d28b703c`, published 2026-12-04T00:09:48Z |
-| go.sum | `go.laravel.com v0.2.0 h1:DcLzu+8Buf0hYQM5mag28mCnYM5jxXlqkcAuuG5yyOE=` (`/go.mod h1:PQAHNs39pSga2RCkQ/PS/6VRZZao52Ahgo089Vv6UeE=`) |
-| Go | 1.27 (`go.mod:3`); the module uses generic methods (`func (e *Encrypter) Decrypt[T any]`, `crypt/crypt.go:251`) and `encoding/json/v2`, so no older toolchain builds it. The Go target's build image pins Go 1.27.4 (`docker/cognate-go-dev/Dockerfile`). |
-| Earlier releases | v0.1.0, v0.1.1 (seen 2026-12-03), v0.1.2 (2026-12-03T17:09Z) |
+| Version | **v0.4.0** (`require go.laravel.com v0.4.0` in every generated `go.mod`) |
+| Source | `github.com/laravel/go-framework` at tag `v0.4.0` |
+| Checksums | `crates/cognate-go-gen/templates/laravel-go/go.sum` contains checksums for the module and its `go.mod`. |
+| Go | The framework requires Go 1.27 (`go.mod`). The build image uses Go 1.27.4 (`docker/cognate-go-dev/Dockerfile`). |
+| Target ID | `laravel-go` |
 
-Citations on this page are `path:line` inside the module at that version (the module cache's
-`go.laravel.com@v0.2.0/`), the way Cognate cites `laravel-rust-*-0.1.5`.
+`cargo cognate-go version` prints the CLI version followed by `laravel-go (go.laravel.com v0.4.0)`.
+The generator uses `LARAVEL_GO` in `crates/cognate-go-gen/src/target/laravel_go.rs` for the
+framework release in the generated module and the report.
 
-**A beta pace.** Laravel Go went public on 2026-12-02 and moved from v0.1.1 to v0.2.0 within
-two days. v0.2.0 already breaks APIs a generator writes: `auth.Ability` takes a
-`context.Context`, `cache.Named(ctx, name)` became `cache.Use(name)`, `db.Writer` returns a
-context, `redis.From` changed meaning (`docs/upgrade.md:9-213`), and sticky database connections
-became the default (`docs/upgrade.md:229`). The internal version constant still says `0.1.0`
-(`internal/version/version.go:6`), so the framework's own `User-Agent` (`Laravel-Go/0.1.0`,
-`laravel.go:539`) can't tell releases apart. This is why everything release-specific lives in one
-version-pinned layer (`target/laravel_go_0_2.rs`, `templates/laravel-go-0.2/`): a new release adds
-a target next to it, and the facts, the IR and the report stay.
+**Reading a generation report.** In `cognate/report.json`, `schema` is `cognate.generate/2`.
+Use `target.id` to identify the target and `target.version` to check the exact dependency.
+The Go target serializes as `{"id": "laravel-go", "version": "go.laravel.com v0.4.0"}`.
+For `cognate.generate/1`, recognize both `laravel-go-0.2` and `laravel-go-0.4` and read
+the original release from `target.laravel_rust`. See the [report migration table](generate.md#the-report-cognategenerate2).
+
+The original trial used Laravel Go v0.2.0. Its source line references and measurements
+describe that release unless a newer one is specified. The [compatibility kit](#compatibility-kit-go-side)
+includes separate checks against v0.4.0.
 
 ## How the Go target uses Cognate
 
@@ -107,7 +108,7 @@ submodules whose types the IR holds are private (`body.rs:12-51`: `carbon`, `com
   `pub fn render(&Analysis, &dyn Target) -> Generated`; `generate_with` becomes
   `render(&analyze(..)?, &default_target())`, byte for byte what it writes today. Make the seven
   private body submodules `pub`. `Target` is already a public trait (`target/mod.rs:22-28`);
-  the Go target implements it in `crates/cognate-go-gen` as `LaravelGo02`. Cognate's tests prove neutrality:
+  the Go target implements it in `crates/cognate-go-gen` as `LaravelGo`. Cognate's tests prove neutrality:
   every golden unchanged, `cargo cognate generate` on both pilots byte-identical before and after.
   The report each target writes counts that target's code: finishing it recounts the complete
   routes, the coverage and the diff coverage's split from the units, after the target has
@@ -183,8 +184,8 @@ The Go target mirrors Cognate's layout so the merge into one connector repositor
 
 ```
 crates/cognate-go-gen/
-  src/target/laravel_go_0_2.rs   the Laravel Go target over Cognate's IR       -> cognate-gen/src/target/
-  templates/laravel-go-0.2/      files the target writes as they are          -> cognate-gen/templates/
+  src/target/laravel_go.rs       the Laravel Go target over Cognate's IR       -> cognate-gen/src/target/
+  templates/laravel-go/          files the target writes as they are          -> cognate-gen/templates/
   tests/golden/, tests/fixtures/ synthetic fixtures and their generated apps  -> cognate-gen/tests/
 crates/cargo-cognate-go/               `cargo cognate-go generate` (cargo cognate's options) -> a `--target` option of cargo-cognate
 go/                              one Go module: bridge/ (the client), compat/ (the kit's Go side)
@@ -209,17 +210,23 @@ directive and no `import "C"`; SQLite is `modernc.org/sqlite` (`db/sqlite/sqlite
 `cargo cognate-go generate` (`crates/cargo-cognate-go`) takes `cargo cognate generate`'s inputs and options
 (`--php-facts --audit --database/--schema/--pg-schema --out --name --decisions --diff`) plus
 `--cognate-go-path`. It runs Cognate's `load` and `analyze` (E1), renders the analysis with
-`cognate_go_gen::LaravelGo02` (a `cognate_gen::target::Target`, id `laravel-go-0.2`), adds the target's
+`cognate_go_gen::LaravelGo` (a `cognate_gen::target::Target`, id `laravel-go`), adds the target's
 own gaps and review entries to the report (`cognate_go_gen::notes`), and writes with `cognate_gen::write`
 (`cognate/report.json`, `cognate/schema.json`, `cognate/review.json`), so the report has Cognate's
 format and Cognate's tools read it.
 
-Below, `templates/..` is `crates/cognate-go-gen/templates/laravel-go-0.2/..` and `golden/<app>/..` is
+Rust callers can import `cognate_go_gen::LaravelGo` or `cognate_go_gen::target::laravel_go::LaravelGo`.
+Both `cognate_go_gen::LaravelGo02` and `cognate_go_gen::target::laravel_go_0_2::LaravelGo02`
+temporarily alias the current target. Import `cognate_gen::target::Target` to call
+`target.version()`. For a Rust report value, call `report.target.version()`.
+Custom targets still implement `laravel_rust()` during the transition.
+
+Below, `templates/..` is `crates/cognate-go-gen/templates/laravel-go/..` and `golden/<app>/..` is
 `crates/cognate-go-gen/tests/golden/<app>/..`.
 
 | Path | What |
 |---|---|
-| `go.mod` | `module app`, `go 1.27`, `require go.laravel.com v0.2.0`; with the bridge and `--cognate-go-path`, `require github.com/brf-tech/cognate-laravel/go v0.0.0` and a `replace` |
+| `go.mod` | `module app`, `go 1.27`, `require go.laravel.com v0.4.0`. With the bridge and `--cognate-go-path`, the module also declares `require github.com/brf-tech/cognate-laravel/go v0.0.0` and a `replace` directive. |
 | `go.sum` | the pinned module set (a template, checked once against sum.golang.org; builds run with `GOFLAGS=-mod=readonly`) |
 | `main.go` | `laravel.Run(bootstrap.Options())` (`command.go:31-64`) |
 | `bootstrap/app.go` | `Options()`: routes, the IR's driver, `migrations.All`, `models.Morphs`, `Configure`, the middleware stacks, `Errors.Render = php.Render`; the replay shim's act-as loader |
@@ -404,7 +411,7 @@ with its source, what PHP does, and what the generated code does instead.
 (`cognate_gen::php_ir`) over `app/phprt`, PHP's value semantics under the names of Cognate's
 `php_rt` (`RtFn::name`). A handler calls a service's method, and runs an island (php_ir inside a
 handler), inside `phprt.CatchIn(r, ..)`. Paths: `templates/..` is
-`crates/cognate-go-gen/templates/laravel-go-0.2/..`, `golden/<app>/..` is
+`crates/cognate-go-gen/templates/laravel-go/..`, `golden/<app>/..` is
 `crates/cognate-go-gen/tests/golden/<app>/..`.
 
 | php_ir | Go |
@@ -890,7 +897,7 @@ a Unix-socket PHP server (FrankenPHP isn't in the image; Unix sockets are covere
   recordings (kept unmodified). Cognate's own Rust target at `0bffa9c` gives v0.12's report counts
   on these inputs exactly (routes 103 complete, methods 321/362, expressions 7742/9529 for
   pilot 1), so both targets render the same IR. Each target's report then counts the code that
-  target wrote ([The report](generate.md#the-report-cognategenerate1)), so the counts below
+  target wrote ([The report](generate.md#the-report-cognategenerate2)), so the counts below
   differ by target. (A first Go round ran on an older facts file by mistake; it was discarded,
   and the scripts now print the command line they generate with.)
 - **Generation:** `cargo cognate-go generate` renders the whole IR. A unit the Go target can't express
@@ -940,7 +947,7 @@ From each generated `cognate/report.json`, measured again at this commit on the 
 Rust columns are Cognate's Rust target at this commit, not v0.12, and the replays below are still
 the 2026-12-05 runs. Each target's report counts the code that target wrote: a route, method or
 expression the Go app answers 501 for doesn't count as complete or translated in the Go report,
-so the Go and Rust columns differ ([The report](generate.md#the-report-cognategenerate1)). The
+so the Go and Rust columns differ ([The report](generate.md#the-report-cognategenerate2)). The
 units and the target gaps are what each target renders.
 
 | | Pilot 1 Go | Pilot 1 Rust | Pilot 2 Go | Pilot 2 Rust |
@@ -1106,8 +1113,7 @@ recording by recording, in the order of the [open items](#open-items) (the four 
 behind 50 of pilot 1's FAILs, the remaining Go-only constructs, the try/catch golden test, a
 context for the services, the equivalence driver).
 
-The trial's recommendation, kept as written for the record: Laravel Go works as a second target
-of the same converter, and it is not yet the better first target.
+The trial recommended Laravel Go as a second target for the same converter.
 
 1. **Keep Laravel Rust as the primary target.** On the same IR and the same recordings, the Rust
    target passes 48 and 51 success-path tests on pilot 1 where the Go target passes 14, and
@@ -1115,10 +1121,10 @@ of the same converter, and it is not yet the better first target.
    where Laravel Go's v0.1 to v0.2 did, within two days.
 2. **Merge the Go target into Cognate as a second target**, now that the IR is target-neutral (R1-R2c) and
    the Go target consumes it through E1 alone: `crates/cognate-go-gen` becomes
-   `cognate-gen/src/target/laravel_go_0_2.rs` with its templates, `cargo cognate-go generate` a
-   `--target laravel-go-0.2` of `cargo cognate generate`, and `go/` (the bridge client and the
-   kit's Go side) sits next to Cognate's PHP package (the layout above is already mapped). Pin
-   one Laravel Go release per target file and move it only on purpose.
+   a target module with its own templates. The trial proposed a shared
+   command. Today, run `cargo cognate-go generate` for Go and `cargo cognate generate` for
+   Rust. The `go/` directory (the bridge client and the kit's Go side) sits next to
+   Cognate's PHP package. Pin one Laravel Go release per target file and move it only on purpose.
 3. **If Go parity is wanted, the next round is known:** the four constructs behind 50 of pilot
    1's 60 FAILs, a context for the services, the try/catch golden test, and a Go equivalence
    driver for the services fixture. None of them needs anything Go or Laravel Go lacks.

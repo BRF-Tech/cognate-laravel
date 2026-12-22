@@ -15,7 +15,7 @@ pub fn console_php(app: &crate::ir::App) -> String {
     format!(
         "{}\n{}\n/// The progress bar's line breaks as the PHP app's `vendor/symfony/console` draws them:\n/// before every redraw past step 0 (`true`, Symfony Console 8.1) or before every redraw but\n/// the first (`false`: 7.4 and 8.2, and an app without `vendor/`).\nconst PROGRESS_NEWLINE_BY_STEP: bool = {};\n",
         super::HEADER,
-        include_str!("../../templates/laravel-rust-0.1/console_php.rs"),
+        include_str!("../../templates/laravel-rust/console_php.rs"),
         app.progress_newline_by_step
     )
 }
@@ -25,7 +25,7 @@ pub fn php_hash() -> String {
     format!(
         "{}\n{}",
         super::HEADER,
-        include_str!("../../templates/laravel-rust-0.1/php_hash.rs")
+        include_str!("../../templates/laravel-rust/php_hash.rs")
     )
 }
 
@@ -34,7 +34,7 @@ pub fn http_client(app: &crate::ir::App) -> String {
     format!(
         "{}\n{}\n/// Guzzle's default `User-Agent`, from the PHP app's Guzzle (`Client::defaultUserAgent()`).\nconst GUZZLE_USER_AGENT: &str = \"GuzzleHttp/{}\";\n",
         super::HEADER,
-        include_str!("../../templates/laravel-rust-0.1/http_client.rs"),
+        include_str!("../../templates/laravel-rust/http_client.rs"),
         app.guzzle_major
     )
 }

@@ -12,6 +12,7 @@ USAGE:
 
 COMMANDS:
     generate    Write a Laravel Go app from a Laravel PHP app, by rules
+    version     Print the CLI and framework versions
 
 Run `cargo cognate-go <COMMAND> --help` for a command's options.
 Docs: https://github.com/brf-tech/cognate-laravel/blob/main/docs/go.md
@@ -25,6 +26,14 @@ fn main() -> ExitCode {
     }
     match args.first().map(String::as_str) {
         Some("generate") => generate::main(&args[1..]),
+        Some("version" | "-V" | "--version") => {
+            use cognate_gen::target::Target;
+
+            let target = cognate_go_gen::LaravelGo::default();
+            println!("cargo-cognate-go {}", env!("CARGO_PKG_VERSION"));
+            println!("{} ({})", target.id(), target.version());
+            ExitCode::SUCCESS
+        }
         Some("-h" | "--help") | None => {
             print!("{USAGE}");
             ExitCode::SUCCESS

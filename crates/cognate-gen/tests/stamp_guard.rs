@@ -88,7 +88,7 @@ fn cargo_check(dir: &Path, name: &str) -> (bool, String) {
 #[test]
 #[ignore = "builds a scratch crate against laravel-rust; run with --ignored"]
 fn a_stamp_builds_only_as_a_raw_identifier() {
-    let active = default_target().laravel_rust();
+    let active = default_target().version();
     let requested = std::env::var("COGNATE_STAMP_GUARD_LARAVEL_RUST");
     let version = match requested.as_deref() {
         Ok("target") | Err(std::env::VarError::NotPresent) => active,
@@ -100,7 +100,7 @@ fn a_stamp_builds_only_as_a_raw_identifier() {
         "{version}"
     );
     println!("Checking model stamps against laravel-rust {version}");
-    let template = include_str!("../templates/laravel-rust-0.1/clock.rs");
+    let template = include_str!("../templates/laravel-rust/clock.rs");
     let start = template.find(BEGIN).expect("the column time's begin line") + BEGIN.len();
     let len = template[start..]
         .find(END)

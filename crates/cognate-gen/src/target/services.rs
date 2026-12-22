@@ -1,5 +1,5 @@
 //! The Rust printer of the services tree ([`crate::php_ir`]) over `php_rt`, PHP's value
-//! semantics (`templates/laravel-rust-0.1/php_rt.rs`): the application services' modules
+//! semantics (`templates/laravel-rust/php_rt.rs`): the application services' modules
 //! (`src/services/<namespace>.rs`) and the islands inside handlers, commands and jobs.
 //!
 //! Each node prints as the services rules wrote it before they built a tree (generators R2), so

@@ -733,7 +733,7 @@ pub fn php_float(f: f64) -> String {
 
 /// The generated crate's translator, compiled here too: the generator's tests check it, and
 /// [`php_float`] is the same code.
-#[path = "../templates/laravel-rust-0.1/lang_translator.rs"]
+#[path = "../templates/laravel-rust/lang_translator.rs"]
 #[allow(dead_code)]
 pub mod translator;
 

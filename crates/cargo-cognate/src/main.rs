@@ -26,7 +26,7 @@ COMMANDS:
     diff       Replay recorded requests against PHP and candidate targets and compare
     generate   Write a Laravel Rust app from a Laravel PHP app's facts, by rules (pre-alpha)
     convert    Convert a Laravel PHP app to Laravel Rust, unit by unit (Phase 3-4)
-    version    Print the version
+    version    Print the CLI and framework versions
     help       Print this message
 
 Run `cargo cognate audit --help` for the audit's options.
@@ -64,7 +64,11 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Some("version") | Some("-V") | Some("--version") => {
+            use cognate_gen::target::{Target, default_target};
+
+            let target = default_target();
             println!("cargo-cognate {}", env!("CARGO_PKG_VERSION"));
+            println!("{} ({})", target.id(), target.version());
             ExitCode::SUCCESS
         }
         Some("audit") => audit(&args[1..]),

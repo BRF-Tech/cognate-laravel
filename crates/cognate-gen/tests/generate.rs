@@ -447,6 +447,32 @@ fn output_matches_the_golden_files() {
 }
 
 #[test]
+fn rust_target_aliases_preserve_the_constructor_and_report_version() {
+    use cognate_gen::target::laravel_rust::LaravelRust;
+    use cognate_gen::target::laravel_rust_0_1::LaravelRust01;
+    use cognate_gen::target::{Target, default_target};
+
+    let from_old: LaravelRust = LaravelRust01;
+    let from_new: LaravelRust01 = LaravelRust;
+    let version = default_target().version();
+    assert_eq!(from_old.version(), version);
+    assert_eq!(from_new.laravel_rust(), version);
+
+    let generated = cognate_gen::generate(&options("diff-app")).unwrap();
+    let report = &generated.report;
+    assert_eq!(report.target.laravel_rust, version);
+    assert_eq!(report.target.version(), version);
+    let json = serde_json::to_value(report).unwrap();
+    assert_eq!(json["schema"], "cognate.generate/2");
+    assert_eq!(
+        json["target"],
+        serde_json::json!({"id": "laravel-rust", "version": version})
+    );
+    let summary = cognate_gen::summary(report);
+    assert!(summary.starts_with(&format!("target laravel-rust ({version})\n")));
+}
+
+#[test]
 fn output_is_deterministic() {
     for fixture in FIXTURES {
         assert_eq!(outputs(fixture), outputs(fixture), "{fixture}");
@@ -495,6 +521,8 @@ fn another_target_renders_the_same_analysis() {
             &cognate_gen::target::default_target(),
         );
         assert_eq!(ours.report.target.id, "route-list", "{fixture}");
+        // This external target only implements the original release hook.
+        assert_eq!(ours.report.target.version(), "none", "{fixture}");
         let mut report = serde_json::to_value(&ours.report).unwrap();
         let mut expected = serde_json::to_value(&theirs.report).unwrap();
         report["target"] = serde_json::Value::Null;
@@ -3068,7 +3096,7 @@ fn template_rows(template: &str, from: &str, to: &str) -> Vec<Vec<String>> {
 /// The Rust runtime's CSRF table (src/php_session.rs's test) is the shared one PHP wrote.
 #[test]
 fn the_rust_runtimes_csrf_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-rust-0.1/php_session.rs");
+    let template = include_str!("../templates/laravel-rust/php_session.rs");
     let rows = template_rows(
         template,
         "const CSRF_RULES: &[(&str, &str, &str, &str, &str, &str)] = &[\n",
@@ -3198,7 +3226,7 @@ fn shared_model_not_found() -> Vec<Vec<String>> {
 /// wrote.
 #[test]
 fn the_rust_runtimes_model_not_found_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-rust-0.1/errors.rs");
+    let template = include_str!("../templates/laravel-rust/errors.rs");
     let rows = template_rows(
         template,
         "const MODEL_NOT_FOUND_CASES: &[(&str, &str, &str, &str, &str)] = &[\n",
@@ -3256,7 +3284,7 @@ fn shared_error_json() -> Vec<(String, String, u64, String, String, String)> {
 /// wrote.
 #[test]
 fn the_rust_runtimes_error_json_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-rust-0.1/errors.rs");
+    let template = include_str!("../templates/laravel-rust/errors.rs");
     let from = "const ERROR_JSON_CASES: &[(&str, &str, u16, &str, &str, &str)] = &[\n";
     let start = template.find(from).expect("ERROR_JSON_CASES") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
@@ -3292,7 +3320,7 @@ fn shared_cache_control() -> Vec<serde_json::Value> {
 /// PHP wrote.
 #[test]
 fn the_rust_runtimes_cache_control_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-rust-0.1/php.rs");
+    let template = include_str!("../templates/laravel-rust/php.rs");
     let from = "    pub(crate) const CACHE_CONTROL_CASES: &[(&str, &[(&str, &str)], &str, bool, &str, bool, u16, &str, &str, &str)] = &[\n";
     let start = template.find(from).expect("CACHE_CONTROL_CASES") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
@@ -3930,7 +3958,7 @@ fn the_security_casts_never_write_plain_or_read_raw() {
 /// PHP wrote (php/tests/fixtures/secure-casts.json).
 #[test]
 fn the_rust_runtimes_secure_casts_tables_are_the_shared_ones() {
-    let template = include_str!("../templates/laravel-rust-0.1/php.rs");
+    let template = include_str!("../templates/laravel-rust/php.rs");
     let (key, encrypted, hashed) = secure_casts_rows(
         root().join("../../php/tests/fixtures/secure-casts.json"),
         false,
@@ -3989,7 +4017,7 @@ fn every_app_sends_phps_cache_headers() {
 /// shared one PHP wrote (php/tests/fixtures/router-errors.json).
 #[test]
 fn the_rust_runtimes_router_errors_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-rust-0.1/route_check.rs");
+    let template = include_str!("../templates/laravel-rust/route_check.rs");
     let from = "const ROUTER_ERRORS_CASES: &[(&str, &str, &str, &str, u16, &str, &str, &str, &str, &str, &str, &str)] = &[\n";
     let start = template.find(from).expect("ROUTER_ERRORS_CASES") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
@@ -4083,12 +4111,12 @@ fn the_route_methods_copy_check_refuses_an_unknown_body_encoding() {
 }
 
 /// The Rust boot test's copy of php/tests/fixtures/route-methods.json
-/// (templates/laravel-rust-0.1/boot_route_methods.rs's `ROUTE_METHODS_CASES`) is the table PHP
+/// (templates/laravel-rust/boot_route_methods.rs's `ROUTE_METHODS_CASES`) is the table PHP
 /// wrote (a character past printable ASCII escaped; a body that isn't UTF-8 text in base64, with
 /// its encoding), and only an app with the table's routes (the routes-app fixture) gets that test.
 #[test]
 fn the_rust_boot_tests_route_methods_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-rust-0.1/boot_route_methods.rs");
+    let template = include_str!("../templates/laravel-rust/boot_route_methods.rs");
     let from = "const ROUTE_METHODS_CASES: &[RouteMethodsCase] = &[\n";
     let start = template.find(from).expect("ROUTE_METHODS_CASES") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("];").unwrap()]
@@ -4889,7 +4917,7 @@ fn date_changes_rows(path: PathBuf, go: bool) -> Vec<String> {
 /// one PHP wrote (php/tests/fixtures/date-changes.json).
 #[test]
 fn the_rust_runtimes_date_changes_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-rust-0.1/php.rs");
+    let template = include_str!("../templates/laravel-rust/php.rs");
     let from = "    pub(crate) const DATE_CHANGES_CASES: &[(&str, &str, &str, &str, &str, &str, bool)] = &[\n";
     let start = template.find(from).expect("DATE_CHANGES_CASES") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
@@ -4993,7 +5021,7 @@ fn time_writes_rows(path: PathBuf) -> Vec<String> {
 /// wrote (php/tests/fixtures/time-writes.json).
 #[test]
 fn the_rust_runtimes_time_writes_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-rust-0.1/clock.rs");
+    let template = include_str!("../templates/laravel-rust/clock.rs");
     let from = "    const TIME_WRITES: &[(&str, &str, &str, &str, &str, &str, &str)] = &[\n";
     let start = template.find(from).expect("TIME_WRITES") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
@@ -5040,7 +5068,7 @@ fn uncast_text_rows(path: PathBuf) -> Vec<String> {
 /// `UNCAST_TEXT_WRITES`) is the shared one PHP wrote (php/tests/fixtures/time-writes.json).
 #[test]
 fn the_rust_runtimes_uncast_text_table_is_the_shared_one() {
-    let template = include_str!("../templates/laravel-rust-0.1/clock.rs");
+    let template = include_str!("../templates/laravel-rust/clock.rs");
     let from = "    const UNCAST_TEXT_WRITES: &[(&str, &str, &str, &str, bool, &str)] = &[\n";
     let start = template.find(from).expect("UNCAST_TEXT_WRITES") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
@@ -5605,8 +5633,8 @@ fn time_columns_without_a_date_cast_answer_501_where_php_shows_the_text() {
 /// dependency the body check reads a body's limit with.
 #[test]
 fn the_php_input_module_is_the_template() {
-    let template = include_str!("../templates/laravel-rust-0.1/php_input.rs");
-    let tests = include_str!("../templates/laravel-rust-0.1/php_input_tests.rs");
+    let template = include_str!("../templates/laravel-rust/php_input.rs");
+    let tests = include_str!("../templates/laravel-rust/php_input_tests.rs");
     let mut carried = 0;
     for fixture in FIXTURES {
         let out = outputs(fixture);
@@ -5631,9 +5659,9 @@ fn the_php_input_module_is_the_template() {
         let rest = if out["src/app.rs"].contains("web.append(crate::http::php_input::NativeCsrf(") {
             assert_eq!(manifest.matches("laravel_http = ").count(), 1, "{fixture}");
             assert_eq!(manifest.matches("subtle = ").count(), 1, "{fixture}");
-            rest.strip_suffix(include_str!("../templates/laravel-rust-0.1/native_csrf.rs"))
+            rest.strip_suffix(include_str!("../templates/laravel-rust/native_csrf.rs"))
                 .and_then(|s| {
-                    s.strip_suffix(include_str!("../templates/laravel-rust-0.1/csrf_input.rs"))
+                    s.strip_suffix(include_str!("../templates/laravel-rust/csrf_input.rs"))
                 })
                 .unwrap_or_else(|| panic!("{fixture}: the native CSRF templates"))
         } else {
@@ -9719,13 +9747,13 @@ fn mb_case_digests(path: PathBuf) -> (String, String, String, Vec<String>) {
     )
 }
 
-/// The Rust runtime's `mb_strtolower()` test (templates/laravel-rust-0.1/php.rs, `mb_case_tests`)
+/// The Rust runtime's `mb_strtolower()` test (templates/laravel-rust/php.rs, `mb_case_tests`)
 /// rebuilds php/tests/fixtures/mb-case.json's texts (php/tests/fixtures/mb-case-texts.php, which
 /// PHP lowered) and checks the Rust target's answer to each against PHP's by its FNV-1a 64: its
 /// seed, count and digests are the ones computed from mb-case.json itself.
 #[test]
 fn the_rust_runtimes_mb_case_digests_are_phps() {
-    let template = include_str!("../templates/laravel-rust-0.1/php.rs");
+    let template = include_str!("../templates/laravel-rust/php.rs");
     let (seed, count, texts, lower) =
         mb_case_digests(root().join("../../php/tests/fixtures/mb-case.json"));
     let block = &template[template

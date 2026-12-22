@@ -7,14 +7,14 @@ use std::fmt::Write as _;
 
 use crate::ir::{App, FieldType};
 
-use super::laravel_rust_0_1::HEADER;
+use super::laravel_rust::HEADER;
 
 /// The guards a recording may name that the Rust app's session guard stands for.
 const GUARDS: &[&str] = &["web"];
 
 pub fn module(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
-    s.push_str(include_str!("../../templates/laravel-rust-0.1/replay.rs"));
+    s.push_str(include_str!("../../templates/laravel-rust/replay.rs"));
     let user = app.models.iter().find(|m| m.authenticatable);
     let key = user.and_then(|m| {
         m.fields

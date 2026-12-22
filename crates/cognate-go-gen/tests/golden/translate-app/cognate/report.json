@@ -1,12 +1,12 @@
 {
-  "schema": "cognate.generate/1",
+  "schema": "cognate.generate/2",
   "generator": {
     "name": "cognate-gen",
     "version": "0.0.1"
   },
   "target": {
-    "id": "laravel-go-0.4",
-    "laravel_rust": "go.laravel.com v0.4.0"
+    "id": "laravel-go",
+    "version": "go.laravel.com v0.4.0"
   },
   "inputs": {
     "app": "app",
@@ -72,8 +72,8 @@
     "complete": 19,
     "body_only": 0,
     "stub_categories": {
-      "not translated yet: laravel-go-0.4: an app-level statement (body_app)": 1,
-      "not translated yet: laravel-go-0.4: route_param() with these argument types": 1
+      "not translated yet: laravel-go: an app-level statement (body_app)": 1,
+      "not translated yet: laravel-go: route_param() with these argument types": 1
     },
     "route_gaps": []
   },
@@ -151,7 +151,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: config sections",
+          "construct": "laravel-go: config sections",
           "evidence": "config sections aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -167,7 +167,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: config sections",
+          "construct": "laravel-go: config sections",
           "evidence": "config sections aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -251,7 +251,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: route_param() with these argument types",
+          "construct": "laravel-go: route_param() with these argument types",
           "location": "routes/web.php:28",
           "evidence": "[Str]"
         }
@@ -341,7 +341,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: SQLite tinyint(1) value outside INTEGER or NULL storage",
+          "construct": "laravel-go: SQLite tinyint(1) value outside INTEGER or NULL storage",
           "evidence": "posts.published"
         }
       ],
@@ -370,7 +370,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: SQLite tinyint(1) value outside INTEGER or NULL storage",
+          "construct": "laravel-go: SQLite tinyint(1) value outside INTEGER or NULL storage",
           "evidence": "posts.published"
         }
       ],
@@ -456,7 +456,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: an app-level statement (body_app)",
+          "construct": "laravel-go: an app-level statement (body_app)",
           "location": "app/Http/Controllers/UserController.php:25",
           "evidence": "AppS::Fill"
         }
@@ -512,7 +512,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: SQLite tinyint(1) value outside INTEGER or NULL storage",
+          "construct": "laravel-go: SQLite tinyint(1) value outside INTEGER or NULL storage",
           "evidence": "posts.published"
         }
       ],
@@ -532,7 +532,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: SQLite tinyint(1) value outside INTEGER or NULL storage",
+          "construct": "laravel-go: SQLite tinyint(1) value outside INTEGER or NULL storage",
           "evidence": "posts.published"
         }
       ],
@@ -565,7 +565,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: an app-level statement (body_app)",
+          "construct": "laravel-go: an app-level statement (body_app)",
           "location": "app/Http/Controllers/UserController.php:25",
           "evidence": "AppS::Fill"
         }
@@ -677,7 +677,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: route_param() with these argument types",
+          "construct": "laravel-go: route_param() with these argument types",
           "location": "routes/web.php:28",
           "evidence": "[Str]"
         }
@@ -802,7 +802,7 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: queued jobs",
+          "construct": "laravel-go: queued jobs",
           "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -821,7 +821,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: queued jobs",
+          "construct": "laravel-go: queued jobs",
           "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -855,7 +855,7 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: console commands",
+          "construct": "laravel-go: console commands",
           "evidence": "console commands aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -884,7 +884,7 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: console commands",
+          "construct": "laravel-go: console commands",
           "evidence": "console commands aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -904,7 +904,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: console commands",
+          "construct": "laravel-go: console commands",
           "evidence": "console commands aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -924,7 +924,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: console commands",
+          "construct": "laravel-go: console commands",
           "evidence": "console commands aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -953,7 +953,7 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: policies",
+          "construct": "laravel-go: policies",
           "evidence": "policies aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -972,7 +972,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: policies",
+          "construct": "laravel-go: policies",
           "evidence": "policies aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -1156,13 +1156,13 @@
   "gaps": [
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: SQLite tinyint(1) value outside INTEGER or NULL storage",
+      "construct": "laravel-go: SQLite tinyint(1) value outside INTEGER or NULL storage",
       "count": 4,
       "first": null
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: console commands",
+      "construct": "laravel-go: console commands",
       "count": 4,
       "first": null
     },
@@ -1174,31 +1174,31 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: an app-level statement (body_app)",
+      "construct": "laravel-go: an app-level statement (body_app)",
       "count": 2,
       "first": "app/Http/Controllers/UserController.php:25"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: config sections",
+      "construct": "laravel-go: config sections",
       "count": 2,
       "first": null
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: policies",
+      "construct": "laravel-go: policies",
       "count": 2,
       "first": null
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: queued jobs",
+      "construct": "laravel-go: queued jobs",
       "count": 2,
       "first": null
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: route_param() with these argument types",
+      "construct": "laravel-go: route_param() with these argument types",
       "count": 2,
       "first": "routes/web.php:28"
     },

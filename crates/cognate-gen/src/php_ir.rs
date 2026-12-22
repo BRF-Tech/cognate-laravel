@@ -7,7 +7,7 @@
 //! ([`ExprKind::Upcast`]), PHP's `strict_types` check of an untyped value
 //! ([`ExprKind::FromValue`]), PHP's truthiness ([`ExprKind::Truthy`]), the runtime's functions by
 //! a stable name ([`RtFn`]). A target prints it over its own runtime of PHP's value semantics:
-//! the Rust target over `php_rt` (`target/services_0_1.rs`).
+//! the Rust target over `php_rt` (`target/services.rs`).
 //!
 //! References name PHP: a variable is its PHP name, a class its fully qualified name, a method
 //! or a property its PHP name. Classes, methods and properties also carry the identifier the

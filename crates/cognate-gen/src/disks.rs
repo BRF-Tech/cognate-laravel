@@ -6,7 +6,7 @@
 //! path of the disk's `url` or `/storage`. `route:list` shows them as closures in that provider.
 //! laravel-rust 0.1.4 serves a disk only from a mount, with its own signature scheme and headers,
 //! so the target writes handlers that follow `ServeFile` and `ReceiveFile` instead
-//! (`templates/laravel-rust-0.1/storage.rs`). The disk's root and visibility come from
+//! (`templates/laravel-rust/storage.rs`). The disk's root and visibility come from
 //! `config/filesystems.php`, or from Laravel's own copy when the app doesn't configure the disk
 //! (Laravel merges `filesystems.disks` by disk name).
 

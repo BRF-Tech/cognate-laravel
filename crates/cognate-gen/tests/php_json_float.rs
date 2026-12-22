@@ -1,16 +1,16 @@
-//! The writer of a JSON answer's floats (`templates/laravel-rust-0.1/php_json_float.rs`, the end
+//! The writer of a JSON answer's floats (`templates/laravel-rust/php_json_float.rs`, the end
 //! of the generated `src/php.rs`): PHP's number text against the table PHP wrote
 //! (php/tests/fixtures/float-answers.json `values`, each row's `json` answer), a NAN or INF found
 //! where PHP's json_encode throws, and every other byte as serde_json's own writer
 //! (laravel-rust's `Json`) writes it.
 
-#[path = "../templates/laravel-rust-0.1/php_rt.rs"]
+#[path = "../templates/laravel-rust/php_rt.rs"]
 mod php_rt;
 
 #[allow(dead_code)]
 mod json_float {
     use super::php_rt::float_repr;
-    include!("../templates/laravel-rust-0.1/php_json_float.rs");
+    include!("../templates/laravel-rust/php_json_float.rs");
 }
 
 use std::collections::BTreeMap;

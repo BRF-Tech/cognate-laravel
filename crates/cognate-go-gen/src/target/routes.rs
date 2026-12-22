@@ -506,10 +506,10 @@ pub(crate) fn plan(app: &App) -> Plan {
     let mut entries: Vec<Entry> = Vec::new();
     for group in 0..3u8 {
         for (i, r) in group_routes(app, group).iter().enumerate() {
-            let uri = super::laravel_go_0_2::go_uri(&r.uri);
+            let uri = super::laravel_go::go_uri(&r.uri);
             let full = if group == 1 { join(&prefix, &uri) } else { uri };
             keys.push((group, i));
-            let checked = super::laravel_go_0_2::checked_route(app, r);
+            let checked = super::laravel_go::checked_route(app, r);
             entries.push(Entry {
                 domain: r.domain.clone(),
                 order: r.order,

@@ -1,12 +1,12 @@
-//! Targets: the code a [`crate::ir::App`] becomes, pinned to one Laravel Rust release. Only this
-//! layer knows Laravel Rust's API; when 1.0 ships, a `laravel_rust_1` target joins this one and
-//! the facts, the IR and the report stay as they are.
+//! Targets render a [`crate::ir::App`]. The Rust target pins one Laravel Rust release.
 
-mod bridge_0_1;
-pub mod laravel_rust_0_1;
-mod redirect_0_1;
-mod replay_0_1;
-mod storage_0_1;
+mod bridge;
+pub mod laravel_rust;
+/// Temporary source compatibility for the previous module path. Use [`laravel_rust`].
+pub use self::laravel_rust as laravel_rust_0_1;
+mod redirect;
+mod replay;
+mod storage;
 
 use crate::ir::App;
 
@@ -21,7 +21,12 @@ pub struct OutFile {
 pub trait Target {
     /// Target identifier recorded in the report.
     fn id(&self) -> &'static str;
-    /// The exact release the templates were checked against.
+    /// The framework release reported by this target.
+    fn version(&self) -> &'static str {
+        self.laravel_rust()
+    }
+    /// Legacy implementation hook. Existing targets keep implementing this method
+    /// during the transition. Callers should use [`Target::version`].
     fn laravel_rust(&self) -> &'static str;
     fn render(&self, app: &App) -> Vec<OutFile>;
     /// The differences of its responses from PHP's that are there by design (php-session-csrf: the target's
@@ -33,6 +38,6 @@ pub trait Target {
 }
 
 /// The target this version of Cognate generates for.
-pub fn default_target() -> laravel_rust_0_1::LaravelRust01 {
-    laravel_rust_0_1::LaravelRust01
+pub fn default_target() -> laravel_rust::LaravelRust {
+    laravel_rust::LaravelRust
 }

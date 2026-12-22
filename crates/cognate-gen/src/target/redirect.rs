@@ -1,16 +1,16 @@
 //! `Route::redirect()` / `Route::permanentRedirect()` routes for laravel-rust 0.1.5:
 //! `src/http/handlers/route_redirects.rs`, one handler per route over
-//! `templates/laravel-rust-0.1/redirect.rs` (PHP's `RedirectController` and Symfony's
+//! `templates/laravel-rust/redirect.rs` (PHP's `RedirectController` and Symfony's
 //! `RedirectResponse`, rule by rule). laravel-rust's own `route.redirect` answers with another
 //! `Location` and no body, so it isn't used.
 
 use std::fmt::Write as _;
 
-use super::laravel_rust_0_1::HEADER;
+use super::laravel_rust::HEADER;
 use crate::ir::App;
 use crate::names::string_literal as lit;
 
-const RUNTIME: &str = include_str!("../../templates/laravel-rust-0.1/redirect.rs");
+const RUNTIME: &str = include_str!("../../templates/laravel-rust/redirect.rs");
 
 /// The response a handler builds from the template's rules (laravel-rust types).
 const GLUE: &str = r#"

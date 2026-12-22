@@ -1,12 +1,12 @@
 {
-  "schema": "cognate.generate/1",
+  "schema": "cognate.generate/2",
   "generator": {
     "name": "cognate-gen",
     "version": "0.0.1"
   },
   "target": {
-    "id": "laravel-go-0.4",
-    "laravel_rust": "go.laravel.com v0.4.0"
+    "id": "laravel-go",
+    "version": "go.laravel.com v0.4.0"
   },
   "inputs": {
     "app": "app",
@@ -72,13 +72,13 @@
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 3,
-      "not translated yet: laravel-go-0.4: a call of an app function the target doesn't render": 2,
-      "not translated yet: laravel-go-0.4: a collection method of this kind (keyed models, a callback with statements, keyBy)": 2,
-      "not translated yet: laravel-go-0.4: a validated input the target didn't render": 1,
-      "not translated yet: laravel-go-0.4: a view whose name is computed, among views the target didn't convert": 1,
-      "not translated yet: laravel-go-0.4: a write to a JSON column whose cast isn't `array` or `json`": 1,
-      "not translated yet: laravel-go-0.4: an app-level expression (body_app)": 1,
-      "not translated yet: laravel-go-0.4: an app-level statement (body_app)": 1
+      "not translated yet: laravel-go: a call of an app function the target doesn't render": 2,
+      "not translated yet: laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)": 2,
+      "not translated yet: laravel-go: a validated input the target didn't render": 1,
+      "not translated yet: laravel-go: a view whose name is computed, among views the target didn't convert": 1,
+      "not translated yet: laravel-go: a write to a JSON column whose cast isn't `array` or `json`": 1,
+      "not translated yet: laravel-go: an app-level expression (body_app)": 1,
+      "not translated yet: laravel-go: an app-level statement (body_app)": 1
     },
     "route_gaps": []
   },
@@ -194,7 +194,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: config sections",
+          "construct": "laravel-go: config sections",
           "evidence": "config sections aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -261,7 +261,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
           "location": "app/Http/Controllers/ShelfController.php:59",
           "evidence": "KeyBy"
         }
@@ -281,7 +281,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a call of an app function the target doesn't render",
+          "construct": "laravel-go: a call of an app function the target doesn't render",
           "location": "app/Http/Controllers/CardController.php:18",
           "evidence": "card_controller_face"
         }
@@ -301,7 +301,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a call of an app function the target doesn't render",
+          "construct": "laravel-go: a call of an app function the target doesn't render",
           "location": "app/Http/Controllers/CardController.php:13",
           "evidence": "card_controller_face"
         }
@@ -336,7 +336,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
           "location": "app/Http/Controllers/GenreController.php:18",
           "evidence": "MapBlock"
         }
@@ -356,7 +356,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a view whose name is computed, among views the target didn't convert",
+          "construct": "laravel-go: a view whose name is computed, among views the target didn't convert",
           "location": "app/Http/Controllers/GenreController.php:77",
           "evidence": "ViewComputed"
         }
@@ -376,7 +376,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: an app-level expression (body_app)",
+          "construct": "laravel-go: an app-level expression (body_app)",
           "location": "app/Http/Controllers/ShelfController.php:13",
           "evidence": "AppE::Coll"
         }
@@ -408,7 +408,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a write to a JSON column whose cast isn't `array` or `json`",
+          "construct": "laravel-go: a write to a JSON column whose cast isn't `array` or `json`",
           "location": "app/Http/Controllers/LockerController.php:25",
           "evidence": "App\\Models\\Locker::contents: collection"
         }
@@ -431,7 +431,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a validated input the target didn't render",
+          "construct": "laravel-go: a validated input the target didn't render",
           "location": "app/Http/Controllers/ShelfController.php:32",
           "evidence": "ShelfStoreInput"
         }
@@ -463,7 +463,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: an app-level statement (body_app)",
+          "construct": "laravel-go: an app-level statement (body_app)",
           "location": "app/Http/Controllers/GenreController.php:63",
           "evidence": "AppS::DraftNew"
         }
@@ -483,7 +483,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a call of an app function the target doesn't render",
+          "construct": "laravel-go: a call of an app function the target doesn't render",
           "location": "app/Http/Controllers/CardController.php:18",
           "evidence": "card_controller_face"
         }
@@ -504,7 +504,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a call of an app function the target doesn't render",
+          "construct": "laravel-go: a call of an app function the target doesn't render",
           "location": "app/Http/Controllers/CardController.php:13",
           "evidence": "card_controller_face"
         }
@@ -564,7 +564,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
           "location": "app/Http/Controllers/GenreController.php:18",
           "evidence": "MapBlock"
         }
@@ -585,7 +585,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a view whose name is computed, among views the target didn't convert",
+          "construct": "laravel-go: a view whose name is computed, among views the target didn't convert",
           "location": "app/Http/Controllers/GenreController.php:77",
           "evidence": "ViewComputed"
         }
@@ -606,7 +606,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: an app-level statement (body_app)",
+          "construct": "laravel-go: an app-level statement (body_app)",
           "location": "app/Http/Controllers/GenreController.php:63",
           "evidence": "AppS::DraftNew"
         }
@@ -679,7 +679,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a write to a JSON column whose cast isn't `array` or `json`",
+          "construct": "laravel-go: a write to a JSON column whose cast isn't `array` or `json`",
           "location": "app/Http/Controllers/LockerController.php:25",
           "evidence": "App\\Models\\Locker::contents: collection"
         }
@@ -713,7 +713,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: an app-level expression (body_app)",
+          "construct": "laravel-go: an app-level expression (body_app)",
           "location": "app/Http/Controllers/ShelfController.php:13",
           "evidence": "AppE::Coll"
         }
@@ -769,7 +769,7 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a validated input the target didn't render",
+          "construct": "laravel-go: a validated input the target didn't render",
           "location": "app/Http/Controllers/ShelfController.php:32",
           "evidence": "ShelfStoreInput"
         }
@@ -790,7 +790,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
           "location": "app/Http/Controllers/ShelfController.php:59",
           "evidence": "KeyBy"
         }
@@ -820,7 +820,7 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a validated input",
+          "construct": "laravel-go: a validated input",
           "evidence": "rule Date on `opens_at`"
         }
       ],
@@ -916,7 +916,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a view that calls model methods",
+          "construct": "laravel-go: a view that calls model methods",
           "location": "app/Http/Controllers/CardController.php:31",
           "evidence": "ViewComputed"
         }
@@ -1165,43 +1165,43 @@
   "gaps": [
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a call of an app function the target doesn't render",
+      "construct": "laravel-go: a call of an app function the target doesn't render",
       "count": 4,
       "first": "app/Http/Controllers/CardController.php:18"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+      "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
       "count": 4,
       "first": "app/Http/Controllers/ShelfController.php:59"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a validated input the target didn't render",
+      "construct": "laravel-go: a validated input the target didn't render",
       "count": 2,
       "first": "app/Http/Controllers/ShelfController.php:32"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a view whose name is computed, among views the target didn't convert",
+      "construct": "laravel-go: a view whose name is computed, among views the target didn't convert",
       "count": 2,
       "first": "app/Http/Controllers/GenreController.php:77"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a write to a JSON column whose cast isn't `array` or `json`",
+      "construct": "laravel-go: a write to a JSON column whose cast isn't `array` or `json`",
       "count": 2,
       "first": "app/Http/Controllers/LockerController.php:25"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: an app-level expression (body_app)",
+      "construct": "laravel-go: an app-level expression (body_app)",
       "count": 2,
       "first": "app/Http/Controllers/ShelfController.php:13"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: an app-level statement (body_app)",
+      "construct": "laravel-go: an app-level statement (body_app)",
       "count": 2,
       "first": "app/Http/Controllers/GenreController.php:63"
     },
@@ -1231,19 +1231,19 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a validated input",
+      "construct": "laravel-go: a validated input",
       "count": 1,
       "first": null
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a view that calls model methods",
+      "construct": "laravel-go: a view that calls model methods",
       "count": 1,
       "first": "app/Http/Controllers/CardController.php:31"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: config sections",
+      "construct": "laravel-go: config sections",
       "count": 1,
       "first": null
     },

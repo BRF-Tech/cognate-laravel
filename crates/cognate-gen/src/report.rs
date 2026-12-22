@@ -1,10 +1,10 @@
-//! The generator's report, `cognate.generate/1`: one entry per unit, with its status and why.
+//! The generator's report, `cognate.generate/2`: one entry per unit, with its status and why.
 
 use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-pub const SCHEMA: &str = "cognate.generate/1";
+pub const SCHEMA: &str = "cognate.generate/2";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -384,7 +384,17 @@ pub struct Generator {
 #[derive(Debug, Clone, Serialize)]
 pub struct Target {
     pub id: &'static str,
+    /// The legacy field name remains available to Rust callers during the transition.
+    /// Reports serialize this as `target.version`. Prefer [`Target::version`] in Rust.
+    #[serde(rename = "version")]
     pub laravel_rust: &'static str,
+}
+
+impl Target {
+    /// The exact framework release used by this target.
+    pub fn version(&self) -> &'static str {
+        self.laravel_rust
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]

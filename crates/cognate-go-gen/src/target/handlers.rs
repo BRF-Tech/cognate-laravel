@@ -463,7 +463,7 @@ pub(super) fn gap_of(u: &Unsupported, location: Option<String>) -> Gap {
         construct: if u.services {
             crate::notes::SERVICES_GAP.to_owned()
         } else {
-            format!("{}: {}", super::laravel_go_0_2::TARGET_ID, u.construct)
+            format!("{}: {}", super::laravel_go::TARGET_ID, u.construct)
         },
         location,
         evidence: if u.services {
@@ -487,7 +487,7 @@ pub(super) fn go_type(t: &Ty) -> R<String> {
         Ty::OptModel(m) => format!("*models.{m}"),
         Ty::Models(m) => format!("[]models.{m}"),
         // A nullable object of the services is the object's own pointer or interface, nil for
-        // null, as the services hold it (`services_0_2::go_ty_in`).
+        // null, as the services hold it (`services::go_ty_in`).
         Ty::Opt(inner) if is_handle(inner) => go_type(inner)?,
         Ty::Opt(inner) => format!("*{}", go_type(inner)?),
         Ty::Time => "time.Time".to_owned(),
@@ -496,7 +496,7 @@ pub(super) fn go_type(t: &Ty) -> R<String> {
         Ty::PhpUser => "bridgeapp.GuardUser".to_owned(),
         Ty::Exc(_) => "*php.Exception".to_owned(),
         Ty::Obj(_, cognate_gen::body::ObjTy::Service(c)) => {
-            super::services_0_2::go_ty_in(&cognate_gen::php_ir::Ty::Obj(c.clone()), "services.")
+            super::services::go_ty_in(&cognate_gen::php_ir::Ty::Obj(c.clone()), "services.")
                 .map_err(|why| Unsupported {
                     construct: "an object of this kind".to_owned(),
                     evidence: why,
@@ -1130,7 +1130,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// (Eloquent's `originalIsEquivalent`, here the typed `===` Cognate's `Cmp::Eq` stands for,
     /// an `array` cast's decoded values, `Cmp::Json`, and the whole seconds of a date attribute,
     /// `Cmp::Time`) is updated with every value and `updated_at` (`touch`) through a keyed query,
-    /// and the model takes them (Cognate's `upsert_0_1.rs`). A JSON column is written as its
+    /// and the model takes them (Cognate's `upsert.rs`). A JSON column is written as its
     /// cast encodes it (`json_column`), and a created model holds that text. The model and
     /// whether this call created it. Observers, a named connection other than the app's default
     /// or the central one, a JSON column to find by, an array value of another column and a
@@ -1442,7 +1442,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// A write to a model variable (Cognate's `AppS::Write`): `increment()` / `decrement()` (`+=`
     /// and `-=`; `+=?` and `-=?` on a nullable column). `$model->update([...])` comes as
     /// `AppS::Fill`, with its change check, or as a gap. The columns go through a keyed query, then the model variable takes the
-    /// same values, as the Rust target's `keyed_update` does (Cognate's laravel_rust_0_1.rs). A
+    /// same values, as the Rust target's `keyed_update` does (Cognate's laravel_rust.rs). A
     /// value is the one `column()` writes (php.DBTime for a time), and the model holds a time as
     /// Eloquent reads it back (php.FromDB). An increment adds in the database (`"column" + n`,
     /// so NULL stays NULL, as Laravel's query does) and on the model (PHP's `null + n` is `n`).
@@ -1476,7 +1476,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             "php.FirstOrFail(db.Writer(r), model.Query[models.{model}]().Where({column}, \"=\", {target}.{field}), {})",
             quote(class)
         ));
-        if let Some(method) = super::models_0_2::loaded_relations_method(m) {
+        if let Some(method) = super::models::loaded_relations_method(m) {
             let names = self.temp();
             self.line(&format!(
                 "if {names} := {target}.{method}(); len({names}) != 0 {{"
@@ -1900,7 +1900,7 @@ impl<'a, 'c> Gen<'a, 'c> {
 
     fn tiny_slot(&mut self, m: &Model, field: &str) -> Option<String> {
         let f = m.fields.iter().find(|f| f.name == field)?;
-        let slot = super::models_0_2::tiny_slot(self.cx.app, m, f)?;
+        let slot = super::models::tiny_slot(self.cx.app, m, f)?;
         self.tiny
             .get_or_insert_with(|| format!("{}.{}", m.table, model_column(m, field)));
         Some(slot)
@@ -1931,7 +1931,7 @@ impl<'a, 'c> Gen<'a, 'c> {
 
     fn model(&self, name: &str) -> R<&'c Model> {
         match self.cx.app.models.iter().find(|m| m.name == name) {
-            // toArray() shows every attribute but the hidden ones (models_0_2.rs PHPArray):
+            // toArray() shows every attribute but the hidden ones (models.rs PHPArray):
             // a JSON column of another cast than `array` or `json` would show php.JSONColumn
             // of the stored text where PHP shows its own cast's value.
             Some(m) => match m
@@ -2966,7 +2966,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let mut names = Vec::new();
                 for rel in relations {
                     match m.relations.iter().find(|x| &x.field == rel) {
-                        Some(x) if super::models_0_2::loadable(x) => {
+                        Some(x) if super::models::loadable(x) => {
                             self.tiny_json(&Ty::Model(x.target.clone()));
                             names.push(quote(rel));
                         }
@@ -3350,7 +3350,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 // An object the container gives: a provider-filled singleton or a new object (its
                 // constructor may throw).
                 AppE::Booted { class, booted } => {
-                    let go = super::services_0_2::go_ty_in(
+                    let go = super::services::go_ty_in(
                         &cognate_gen::php_ir::Ty::Obj(class.clone()),
                         "services.",
                     )
@@ -4157,7 +4157,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     }
 
     /// A relation an eager load (`with()`) filled, read (`AppE::Loaded`, Cognate v0.11): the
-    /// relation field Laravel Go's `With` filled (models_0_2.rs). PHP hands out the object the
+    /// relation field Laravel Go's `With` filled (models.rs). PHP hands out the object the
     /// parent holds, and so does the Go pointer (a belongs-to or has-one, nil when there is
     /// none) or slice (a has-many). On a model that may be null (`?->`): nil when it is.
     fn loaded(&mut self, of: &E, of_optional: bool, field: &str, many: bool) -> R<(String, Ty)> {
@@ -4177,7 +4177,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 format!("{}::{field}", source.class),
             );
         };
-        if !super::models_0_2::loadable(rel) || many != (rel.kind == RelationKind::HasMany) {
+        if !super::models::loadable(rel) || many != (rel.kind == RelationKind::HasMany) {
             return unsupported(
                 "reading a loaded relation of this kind",
                 format!("{}::{field}", source.class),
@@ -4757,7 +4757,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     });
                 }
                 ServiceArg::Default(d) => {
-                    let lit = super::services_0_2::default_lit(d);
+                    let lit = super::services::default_lit(d);
                     if lit.starts_with("phprt.") {
                         self.uses("app/phprt");
                     }
@@ -4812,7 +4812,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             .filter(|b| b.name.starts_with("cognate_i"))
             .chain(binds.iter().filter(|b| !b.name.starts_with("cognate_i")));
         for b in ordered {
-            let name = super::services_0_2::var(&b.name);
+            let name = super::services::var(&b.name);
             let line = match b.conv {
                 IslandConv::Null => format!("var {name} phprt.Value"),
                 IslandConv::Copy | IslandConv::Str | IslandConv::OptStr => {
@@ -4852,7 +4852,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         use cognate_gen::body::IslandBack;
         use cognate_gen::php_ir::Ty as PTy;
         let lines = self.island_binds(binds)?;
-        let mut p = super::services_0_2::P::island(self.depth + 1);
+        let mut p = super::services::P::island(self.depth + 1);
         let code = p.expr(value).map_err(|why| Unsupported {
             construct: "an island the Laravel Go target can't print".to_owned(),
             evidence: why,
@@ -4924,7 +4924,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     ) -> R<()> {
         use cognate_gen::body::IslandBack;
         let lines = self.island_binds(binds)?;
-        let mut p = super::services_0_2::P::island(self.depth + 1);
+        let mut p = super::services::P::island(self.depth + 1);
         let body = p.island_block(block).map_err(|why| Unsupported {
             construct: "an island the Laravel Go target can't print".to_owned(),
             evidence: why,
@@ -4944,10 +4944,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             self.line("}");
             return Ok(());
         }
-        let names: Vec<String> = muts
-            .iter()
-            .map(|(n, _)| super::services_0_2::var(n))
-            .collect();
+        let names: Vec<String> = muts.iter().map(|(n, _)| super::services::var(n)).collect();
         let t = self.fallible(format!(
             "phprt.CatchIn(r, func(rt *phprt.Rt) []phprt.Value {{\n{lines}{body}{inner}return []phprt.Value{{{}}}\n{outer}}})",
             names.join(", ")
@@ -5512,7 +5509,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     .relations
                     .iter()
                     .find(|x| x.php_name == seg || x.field == seg)
-                    .filter(|x| super::models_0_2::loadable(x))
+                    .filter(|x| super::models::loadable(x))
                 else {
                     return unsupported(
                         "with() of a relation of this kind",

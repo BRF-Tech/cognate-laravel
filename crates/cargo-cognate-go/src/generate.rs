@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use cognate_gen::{Options, SchemaSource};
-use cognate_go_gen::LaravelGo02;
+use cognate_go_gen::LaravelGo;
 
 const USAGE: &str = "\
 Write a Laravel Go app from a Laravel PHP app, by rules (pre-alpha)
@@ -166,16 +166,13 @@ pub fn main(args: &[String]) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let target = LaravelGo02::new(cognate_go_path).with_all_gaps(all_gaps);
+    let target = LaravelGo::new(cognate_go_path).with_all_gaps(all_gaps);
     let generated = cognate_go_gen::render(analysis, &target);
     if let Err(e) = cognate_gen::write(&generated, &app_dir, &out) {
         eprintln!("error: {e}");
         return ExitCode::from(1);
     }
-    eprint!(
-        "{}",
-        cognate_gen::summary(&generated.report).replacen("(laravel-rust ", "(", 1)
-    );
+    eprint!("{}", cognate_gen::summary(&generated.report));
     eprintln!(
         "Wrote {} files to {} (report: {}/{})",
         generated.files.len() + 2,

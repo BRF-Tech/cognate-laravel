@@ -480,8 +480,8 @@ def connector():
 # signing parts it implements (app_key, directive.route_mismatch, route_header), written here
 # into the templates between these markers. cognate-gen's and cognate-go-gen's tests check it too.
 TEMPLATE_COPIES = [
-    ("crates/cognate-gen/templates/laravel-rust-0.1/route_check.rs", 'const SHARED_VECTORS: &str = r#"', '"#;'),
-    ("crates/cognate-go-gen/templates/laravel-go-0.2/php/php_test.go", "const cognateSharedVectors = `", "`"),
+    ("crates/cognate-gen/templates/laravel-rust/route_check.rs", 'const SHARED_VECTORS: &str = r#"', '"#;'),
+    ("crates/cognate-go-gen/templates/laravel-go/php/php_test.go", "const cognateSharedVectors = `", "`"),
 ]
 
 

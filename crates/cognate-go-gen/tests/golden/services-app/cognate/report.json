@@ -1,12 +1,12 @@
 {
-  "schema": "cognate.generate/1",
+  "schema": "cognate.generate/2",
   "generator": {
     "name": "cognate-gen",
     "version": "0.0.1"
   },
   "target": {
-    "id": "laravel-go-0.4",
-    "laravel_rust": "go.laravel.com v0.4.0"
+    "id": "laravel-go",
+    "version": "go.laravel.com v0.4.0"
   },
   "inputs": {
     "app": "app",
@@ -97,7 +97,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a services method (`headline`)",
+          "construct": "laravel-go: a services method (`headline`)",
           "evidence": "the runtime function `sprintf`: the method fails closed (Cognate\\NotTranslated)"
         }
       ],
@@ -130,7 +130,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a services method (`summary`)",
+          "construct": "laravel-go: a services method (`summary`)",
           "evidence": "the runtime function `number_format_value`: the method fails closed (Cognate\\NotTranslated)"
         }
       ],
@@ -150,7 +150,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a services method (`next`)",
+          "construct": "laravel-go: a services method (`next`)",
           "evidence": "the runtime function `sprintf`: the method fails closed (Cognate\\NotTranslated)"
         }
       ],
@@ -265,7 +265,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.4: a services method (`amounts`)",
+          "construct": "laravel-go: a services method (`amounts`)",
           "evidence": "the runtime function `number_format_long`: the method fails closed (Cognate\\NotTranslated)"
         }
       ],
@@ -377,25 +377,25 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a services method (`amounts`)",
+      "construct": "laravel-go: a services method (`amounts`)",
       "count": 1,
       "first": null
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a services method (`headline`)",
+      "construct": "laravel-go: a services method (`headline`)",
       "count": 1,
       "first": null
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a services method (`next`)",
+      "construct": "laravel-go: a services method (`next`)",
       "count": 1,
       "first": null
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.4: a services method (`summary`)",
+      "construct": "laravel-go: a services method (`summary`)",
       "count": 1,
       "first": null
     },

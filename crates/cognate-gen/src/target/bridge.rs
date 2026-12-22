@@ -8,7 +8,7 @@ use crate::ir::{App, CognateDep};
 use crate::names::string_literal as lit;
 use crate::report::KnownDifference;
 
-use super::laravel_rust_0_1::HEADER;
+use super::laravel_rust::HEADER;
 
 /// The cookie of laravel-rust's own session in the generated app (`SESSION_COOKIE` in
 /// `.env.example`): a session of the target's framework, apart from PHP's by design.
@@ -25,11 +25,9 @@ pub fn php_session_used(app: &App) -> bool {
 pub fn php_session_module(app: &App) -> String {
     let mut s = format!(
         "{HEADER}\n{}",
-        include_str!("../../templates/laravel-rust-0.1/php_session.rs")
+        include_str!("../../templates/laravel-rust/php_session.rs")
     );
-    s.push_str(include_str!(
-        "../../templates/laravel-rust-0.1/csrf_input.rs"
-    ));
+    s.push_str(include_str!("../../templates/laravel-rust/csrf_input.rs"));
     let c = &app.csrf;
     s.push_str("\n/// The `web` group's CSRF middleware, as the PHP app configures it (read from its code):\n");
     let _ = writeln!(s, "/// {}.", c.rules);
@@ -191,7 +189,7 @@ pub fn dependency(app: &App) -> String {
 
 /// `.env.example`, with the bridge's variables when it is used.
 pub fn env_example(app: &App) -> String {
-    let mut s = include_str!("../../templates/laravel-rust-0.1/env.example").to_owned();
+    let mut s = include_str!("../../templates/laravel-rust/env.example").to_owned();
     if app.bridge.is_used() {
         let prefixes: Vec<String> = app
             .bridge

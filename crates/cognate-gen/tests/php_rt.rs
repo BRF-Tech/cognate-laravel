@@ -1,9 +1,9 @@
-//! The PHP-semantics runtime that generated services run on (`templates/laravel-rust-0.1/php_rt.rs`):
+//! The PHP-semantics runtime that generated services run on (`templates/laravel-rust/php_rt.rs`):
 //! its rules against values PHP 8.4 printed, and, when `php` is installed, against PHP itself on a
 //! few thousand generated floats and integers (string conversion, `json_encode`, `round`,
 //! `sprintf`, `number_format`, `intdiv`/`%`/shifts, `mt_rand`).
 
-#[path = "../templates/laravel-rust-0.1/php_rt.rs"]
+#[path = "../templates/laravel-rust/php_rt.rs"]
 mod php_rt;
 
 use std::io::Write;

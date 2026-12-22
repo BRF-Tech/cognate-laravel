@@ -1,4 +1,4 @@
-//! The redirect routes' runtime (`templates/laravel-rust-0.1/redirect.rs`): PHP's
+//! The redirect routes' runtime (`templates/laravel-rust/redirect.rs`): PHP's
 //! `RedirectController` and Symfony's `RedirectResponse`, against what Laravel 13.45 answered.
 //!
 //! `tests/fixtures/redirect-cases.json` holds each case (`Route::redirect($source, $destination,
@@ -8,7 +8,7 @@
 //! run of the same cases printed (status, `Location`, `Content-Type`, `Cache-Control`, body) and
 //! compares every field.
 
-#[path = "../templates/laravel-rust-0.1/redirect.rs"]
+#[path = "../templates/laravel-rust/redirect.rs"]
 mod redirect;
 
 use redirect::{redirect_location, redirect_page, redirect_status_ok};

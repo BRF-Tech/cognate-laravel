@@ -43,7 +43,7 @@ migrated: production, staging, or a test database built by the app's own migrati
 
 ```text
 <out>/
-  Cargo.toml                laravel-rust = "=0.1.5", the driver feature from the schema
+  Cargo.toml                laravel-rust = "=0.4.0", the driver feature from the schema
   build.rs, .env.example, .gitignore
   database/migrations/0001_01_01_000000_cognate_base_schema.rs
   src/
@@ -83,7 +83,7 @@ migrated: production, staging, or a test database built by the app's own migrati
   resources/errors/         Laravel's error views (errors::404, ...) and the app's overrides,
                             converted: the `errors` view namespace
   cognate/
-    report.json             cognate.generate/1 (below)
+    report.json             cognate.generate/2 (below)
     review.json             what the generator can't prove from the code, with the evidence, a
                             proposed decision and a fix for the code owner (when there is any)
     schema.json             cognate.db-schema/1: the schema the run read
@@ -107,10 +107,9 @@ The generator has three layers, so that a new Laravel Rust release changes only 
    callbacks' tree in `error_ir.rs`). It says what the app
    has (a belongs-to relation, an env-backed setting, a JSON response with status 201), never
    how a Laravel Rust release spells it.
-3. **Target** (`target/laravel_rust_0_1.rs`, `target/app_code_0_1.rs`,
-   `templates/laravel-rust-0.1/`): the code for laravel-rust 0.1.x, pinned to `=0.1.5`. Every API
-   it writes was checked against the laravel-rust sources and their `docs/`. When Laravel Rust 1.0
-   ships, a `laravel_rust_1` target is added; the facts, the IR and the report stay.
+3. **Target** (`target/laravel_rust.rs`, `target/app_code.rs` and
+   `templates/laravel-rust/`). The Rust generator pins `laravel-rust` to `=0.4.0`.
+   The target ID stays `laravel-rust` when the framework release changes.
 
 The layers are separate in the library too: `cognate_gen::load` reads the inputs,
 `cognate_gen::analyze` runs the decisions into an `Analysis` (the `ir::App`, the report and the
@@ -136,18 +135,30 @@ exception that translated code throws by its classes, message and properties
 statements (no answer, a JSON answer, `if`, an assignment, a destructuring `match (true)`) and
 expressions over the values a callback handles (integers, text, booleans, arrays, null), with
 the conversions spelled out (an array element, PHP's truthiness of text). The Rust target prints
-the trees (`target/services_0_1.rs`, `target/errors_0_1.rs`); another target prints the same
+the trees (`target/services.rs`, `target/errors.rs`). Another target prints the same
 trees over its own runtime. `cognate/php/cognate-bridge.php`, which the PHP side of the bridge
 reads, comes from the analysis alone (`bridge_php::php_config`).
 
-**laravel-rust 0.1.5** (v0.6 moved the pin from 0.1.4). Read against 0.1.4 file by file: it is a
-performance and fix release (a lazily formatted request origin, a cold half of the context
-state, row locks kept on derived queries, `Lease` made public); no API the target writes changed.
-What the generators work around is still there: the context's clock is crate-private
-(`laravel-rust-core-0.1.5/src/context/mod.rs:508`, `laravel-rust-0.1.5/src/foundation/mod.rs:290`;
-`Application::travel_to` moves it for the whole application, from tests, `src/testing.rs:138`),
-`Request::input()` is crate-private (`laravel-rust-http-0.1.5/src/http/request.rs:797`) and so is
-`HttpError` (`laravel-rust-core-0.1.5/src/error.rs:618`).
+### Upgrading to Laravel Rust 0.4.0
+
+Regenerate the app and its report together. In `cognate.generate/2`, use `target.id` to
+identify the target and `target.version` to check the framework release. The
+[report](#the-report-cognategenerate2) records the `cognate-gen` release in `generator.version`.
+
+Rust callers can use `cognate_gen::target::laravel_rust::LaravelRust` or
+`cognate_gen::target::default_target()`. The old
+`cognate_gen::target::laravel_rust_0_1::LaravelRust01` path temporarily aliases the same
+type and constructor. The [Go target](go.md#how-the-go-target-uses-cognate) also keeps its old imports.
+
+Import `cognate_gen::target::Target` and call `target.version()` on either target.
+Custom targets still implement `laravel_rust()`, which the default `version()` calls.
+For a Rust report value, prefer `report.target.version()`. The legacy Rust field
+`report.target.laravel_rust` remains available during the transition.
+
+Before switching traffic, check [request validation](#validated-inputs),
+[session IDs](compat.md#sessions), [bridge registration](#the-bridge-http_forward) and
+[model JSON](#floating-point-values) against the PHP app. References to earlier framework
+versions below identify the source used to establish a particular behavior.
 
 ## Statuses and gap classes
 
@@ -165,7 +176,7 @@ Every gap carries a class. The first three are the only acceptable reasons to ca
 
 | Class | Meaning | Evidence |
 |---|---|---|
-| `no_equivalent` | (a) laravel-rust 0.1.4 has no counterpart. | The source file or doc that was checked. |
+| `no_equivalent` | (a) The target framework has no counterpart. | The source file or doc that was checked. |
 | `third_party` | (b) A third-party package with no Rust counterpart (Filament, Livewire, Horizon, stancl/tenancy, ...). It isn't ported: the package keeps running in PHP and the Rust app reaches it through the bridge. | The package, and a `bridge` strategy (below). |
 | `dynamic` | (c) A dynamic PHP feature: variable functions and properties, `eval`, `compact`/`extract`, ... | The construct, its source text and `file:line`. |
 | `not_yet` | The generator doesn't cover it yet. This is the generator's own gap, to be closed. | What is missing. |
@@ -563,7 +574,7 @@ don't have this problem: they go to PHP whole, with the browser's cookies.
 `DELETE`, `OPTIONS`) on `Illuminate\Routing\RedirectController` with the destination and status as
 route defaults; `permanentRedirect` is the same with `301`. laravel-rust's `route.redirect` answers
 with another `Location` and no body, so the generator writes the handler itself
-(`src/http/handlers/route_redirects.rs`, over `templates/laravel-rust-0.1/redirect.rs`),
+(`src/http/handlers/route_redirects.rs`, over `templates/laravel-rust/redirect.rs`),
 registered with `route.any` on the source URI with the route's middleware, in its group (`web`,
 `api`, or none). It follows `RedirectController::__invoke` (Laravel 13) and Symfony's
 `RedirectResponse`:
@@ -634,7 +645,7 @@ serves a local disk from a mount, but with its own scheme (an `operation` query 
 absolute signature payload) and its own headers (`nosniff`, another CSP, byte ranges; see
 `laravel-rust-http-0.1.4/src/storage/web.rs`), so a URL PHP signed fails there and the answers
 differ. The generator writes the handlers itself instead (`src/http/handlers/storage.rs`, over
-`templates/laravel-rust-0.1/storage.rs`), registered on the PHP URIs as `{uri}/{*path}`:
+`templates/laravel-rust/storage.rs`), registered on the PHP URIs as `{uri}/{*path}`:
 
 - the disk's root and `visibility` come from `config/filesystems.php`, or from Laravel's own copy
   when the app doesn't configure the disk (Laravel merges `filesystems.disks` by name); `{uri}`
@@ -2381,7 +2392,7 @@ the same file). Its 13 requests: the four pages pass on the success path (seven 
 pages' `@vite` tags included: [Laravel's `Vite`](#views-blade-into-minijinja)) and on their
 error path (six). All three commands are generated (v0.11: one). 321/362 bodies and 7742/9529
 expressions are translated (v0.11: 308/354 and 7602/9381, which counted some expressions twice:
-11 units reported more than they have, see [the report](#the-report-cognategenerate1)); no
+11 units reported more than they have, see [the report](#the-report-cognategenerate2)); no
 decision is needed. The services print the same bytes as PHP on 327 of 327 cases. Diff coverage
 of the complete routes:
 
@@ -3264,7 +3275,7 @@ read), the v0.11 rule stays: a closure over the code and its constants is recomp
 waits for a `recompute` decision (`cache:<file>:<line>`); its review entry now says why the store
 isn't shared.
 
-**What the generated app does** (`src/php_cache.rs`, from `templates/laravel-rust-0.1/php_cache.rs`
+**What the generated app does** (`src/php_cache.rs`, from `templates/laravel-rust/php_cache.rs`
 and `php_serialize.rs`, generated only when a translated body uses it):
 
 | Store (run time) | Generated app |
@@ -3391,7 +3402,7 @@ Attachments are gaps.
 The app's own classes that no other generator owns (under `app/**` and `Modules/**`, outside
 `Http`, `Models`, `Jobs`, `Console`, `Policies`, `Providers`, `Filament`, `Livewire` and the like)
 are translated into plain Rust modules, `src/services/<namespace>.rs`, over PHP's value semantics
-(`src/php_rt.rs`, copied from `crates/cognate-gen/templates/laravel-rust-0.1/php_rt.rs`). The
+(`src/php_rt.rs`, copied from `crates/cognate-gen/templates/laravel-rust/php_rt.rs`). The
 translation uses no Laravel Rust API, so it doesn't depend on the release.
 
 The translation is a tree (`php_ir`, see [Layers](#layers-facts-ir-target)) the target prints:
@@ -3607,12 +3618,24 @@ cargo run --bin cognate_services < cases.json > rust.jsonl
 cmp php.jsonl rust.jsonl
 ```
 
-## The report: `cognate.generate/1`
+## The report: `cognate.generate/2`
+
+Check `schema` before reading the target. In `cognate.generate/1`, both targets stored
+the framework release in `target.laravel_rust`. In `cognate.generate/2`, read
+`target.version` and match the stable `target.id` separately.
+
+| Earlier `target.id` values in schema 1 | `target.id` in schema 2 | Example `target.version` in schema 2 |
+| --- | --- | --- |
+| `laravel-rust-0.1`, `laravel-rust-0.4` | `laravel-rust` | `0.4.0` |
+| `laravel-go-0.2`, `laravel-go-0.4` | `laravel-go` | `go.laravel.com v0.4.0` |
+
+When importing a schema 1 report, map the ID and preserve its original release string.
+For example, a Go report with `go.laravel.com v0.2.0` keeps that value after conversion.
 
 ```text
-schema            "cognate.generate/1"
+schema            "cognate.generate/2"
 generator         { name, version }
-target            { id: "laravel-rust-0.1", laravel_rust: "0.1.4" }
+target            { id: "laravel-rust", version: "0.4.0" }
 inputs            { app, php_facts { schema, generated_at }, audit?, database { driver, schemas, tables, views } }
 summary           { units, by_status { status: n }, by_kind { kind: { status: n } } }
 routes            { total, registered, complete, body_only, stub_categories { category: n },
