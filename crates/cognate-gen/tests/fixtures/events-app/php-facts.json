@@ -496,7 +496,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -567,7 +569,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -638,7 +642,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -697,7 +703,9 @@
               "cast": "attribute"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -744,7 +752,9 @@
               "cast": "accessor"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -803,7 +813,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -838,7 +850,9 @@
               "cast": null
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -848,7 +862,9 @@
           "database": "sqlite",
           "table": "finials",
           "attributes": [],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -883,7 +899,16 @@
               "cast": null
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": [
+            {
+              "event": "retrieved",
+              "observer": [
+                "Closure"
+              ]
+            }
+          ]
         }
       },
       {
@@ -930,7 +955,9 @@
               "cast": "accessor"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       }
     ],

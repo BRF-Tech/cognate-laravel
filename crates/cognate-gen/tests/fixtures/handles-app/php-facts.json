@@ -1744,7 +1744,11 @@
     "models": [],
     "providers": [
       "App\\Providers\\TrayServiceProvider"
-    ]
+    ],
+    "events": {
+      "events": {},
+      "wildcards": []
+    }
   },
   "lazy_loading": {
     "recorded": false,

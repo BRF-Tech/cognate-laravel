@@ -23,8 +23,8 @@
   "summary": {
     "units": 35,
     "by_status": {
-      "generated": 27,
-      "partial": 8
+      "generated": 29,
+      "partial": 6
     },
     "by_kind": {
       "config": {
@@ -41,8 +41,8 @@
         "partial": 1
       },
       "handler": {
-        "generated": 9,
-        "partial": 2
+        "generated": 10,
+        "partial": 1
       },
       "job": {
         "generated": 2
@@ -54,8 +54,8 @@
         "generated": 2
       },
       "route": {
-        "generated": 9,
-        "partial": 2
+        "generated": 10,
+        "partial": 1
       },
       "service": {
         "partial": 1
@@ -65,18 +65,16 @@
   "routes": {
     "total": 11,
     "registered": 11,
-    "complete": 9,
+    "complete": 10,
     "body_only": 0,
-    "stub_categories": {
-      "guard prefix": 1
-    },
+    "stub_categories": {},
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 21,
-    "methods_translated": 17,
+    "methods_translated": 18,
     "expressions_total": 364,
-    "expressions_translated": 310
+    "expressions_translated": 313
   },
   "units": [
     {
@@ -246,14 +244,11 @@
     {
       "kind": "route",
       "id": "route:POST api/orders/{order}/ship",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/OrderController.php:65",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/orders/{order}/ship",
         "php": "App\\Http\\Controllers\\OrderController@ship"
       }
@@ -365,27 +360,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\OrderController@ship",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/OrderController.php:67 (its first write), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "event `OrderShipped` dispatched",
-          "location": "app/Http/Controllers/OrderController.php:67",
-          "evidence": "php-facts without the app's event listeners (`laravel.events`, events.php): which listeners PHP runs is the app's run-time registration"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/order_controller.rs",
       "source": "app/Http/Controllers/OrderController.php:65",
       "details": {
-        "cut": "app/Http/Controllers/OrderController.php:67",
-        "cut_reason": "write",
         "expressions": 5,
-        "expressions_translated": 2,
+        "expressions_translated": 5,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -627,12 +609,6 @@
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
-    },
-    {
-      "class": "not_yet",
-      "construct": "event `OrderShipped` dispatched",
-      "count": 1,
-      "first": "app/Http/Controllers/OrderController.php:67"
     }
   ],
   "bridge": {

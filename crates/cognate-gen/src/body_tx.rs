@@ -1616,7 +1616,7 @@ pub enum WriteKind {
 
 impl WriteKind {
     /// (the events before the query, the events after it).
-    fn events(self) -> (&'static [&'static str], &'static [&'static str]) {
+    pub(crate) fn events(self) -> (&'static [&'static str], &'static [&'static str]) {
         match self {
             WriteKind::Create => (&["saving", "creating"], &["created", "saved"]),
             WriteKind::Update | WriteKind::Save | WriteKind::Fill => {
@@ -1632,8 +1632,8 @@ impl WriteKind {
 /// `HasEvents::bootHasEvents` observes them when the model boots, which comes before any
 /// provider's `observe()` call reaches it), then `Model::observe(X::class)` and
 /// `Model::observe([X::class, ..])` in a service provider's `boot()`. `Err(why)` when PHP may run
-/// model events the generator doesn't read: `$dispatchesEvents`, `booted()`, an attribute it
-/// can't read, or an `observe()` it can't follow (`$model::observe()` in a loop).
+/// model events the generator doesn't read: `$dispatchesEvents`, `booted()` or an attribute it
+/// can't read. Whether these are all the listeners PHP runs is `model_events::unproven`'s to say.
 pub fn observers(facts: &crate::facts::Facts, class: &str) -> Result<Vec<String>, String> {
     let base = names::basename(class);
     let mut out = Vec::new();
@@ -1665,11 +1665,6 @@ pub fn observers(facts: &crate::facts::Facts, class: &str) -> Result<Vec<String>
     let mut files = facts.php_files_in("app/Providers");
     files.sort();
     for file in files {
-        let text = std::fs::read_to_string(facts.app_dir.join(&file)).unwrap_or_default();
-        if !text.contains("observe(") {
-            continue;
-        }
-        let before = out.len();
         if let Some(parsed) = facts.parse(&file) {
             for c in &parsed.classes {
                 let Some(boot) = c.method("boot") else {
@@ -1685,37 +1680,9 @@ pub fn observers(facts: &crate::facts::Facts, class: &str) -> Result<Vec<String>
                 }
             }
         }
-        let named =
-            text.contains(&format!("{base}::class")) || text.contains(&format!("{base}::observe("));
-        if named && out.len() == before {
-            return Err(format!(
-                "`{base}` is observed from {file} in a form the generator doesn't follow (a loop over model classes, a computed observer)"
-            ));
-        }
     }
     Ok(out)
 }
-
-/// The model events Laravel 13 lets a model register a closure for
-/// (`HasEvents::getObservableEvents`, plus `trashed`/`forceDeleting`/`forceDeleted`/`restoring`/
-/// `restored` from `SoftDeletes`).
-const MODEL_EVENTS: &[&str] = &[
-    "retrieved",
-    "creating",
-    "created",
-    "updating",
-    "updated",
-    "saving",
-    "saved",
-    "deleting",
-    "deleted",
-    "trashed",
-    "forceDeleting",
-    "forceDeleted",
-    "restoring",
-    "restored",
-    "replicating",
-];
 
 /// Code Laravel runs when a model boots or is constructed, found in the model's app ancestors
 /// and app traits, which the generator doesn't translate.
@@ -1792,7 +1759,9 @@ pub fn boot_hooks(facts: &crate::facts::Facts, class: &str) -> Vec<BootHook> {
                             Expr::StaticCall {
                                 class: on, method, ..
                             },
-                        ) if on == name && MODEL_EVENTS.contains(&method.as_str()) => {
+                        ) if on == name
+                            && crate::model_events::MODEL_EVENTS.contains(&method.as_str()) =>
+                        {
                             Some(method.clone())
                         }
                         _ => None,
@@ -2030,13 +1999,18 @@ impl T<'_, '_> {
         {
             return Err(hook.why);
         }
+        let (before, after) = kind.events();
+        if let Some(why) =
+            crate::model_events::unproven(app.facts, class, &[before, after].concat(), &regs)
+        {
+            return Err(why);
+        }
         let has = |o: &str, event: &str| {
             app.facts
                 .class(o)
                 .and_then(|(_, p)| p.class(o).map(|c| c.method(event).is_some()))
                 .unwrap_or(false)
         };
-        let (before, after) = kind.events();
         let mut first = Vec::new();
         for event in before {
             for o in &regs {

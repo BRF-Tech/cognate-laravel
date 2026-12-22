@@ -175,14 +175,12 @@ pub async fn revise(Params(order_key): Params<i64>) -> laravel::Result<Response>
 ///
 /// Routes: `POST api/orders/{order}/ship`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/OrderController.php:67` (its first write); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - event `OrderShipped` dispatched at app/Http/Controllers/OrderController.php:67
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn ship(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     let order = match Order::find(order_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/OrderController.php:67, isn't translated (see cognate/report.json)"));
+    let cognate_event_67_0 = order.id;
+    Ok(laravel::http::NoContent.into_response())
 }

@@ -9796,7 +9796,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -9879,7 +9881,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10046,7 +10050,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10056,7 +10062,9 @@
                     "database": "sqlite",
                     "table": "chronsets",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10163,7 +10171,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10234,7 +10244,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10244,7 +10256,9 @@
                     "database": "sqlite",
                     "table": "stampsets",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10254,7 +10268,9 @@
                     "database": "sqlite",
                     "table": "formatsets",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10264,7 +10280,9 @@
                     "database": "sqlite",
                     "table": "traitsets",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10274,7 +10292,9 @@
                     "database": "sqlite",
                     "table": "mergesets",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10284,7 +10304,9 @@
                     "database": "sqlite",
                     "table": "logicsets",
                     "attributes": [],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10391,7 +10413,22 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": [
+                        {
+                            "event": "created",
+                            "observer": [
+                                "App\\Observers\\HeirletObserver@created"
+                            ]
+                        },
+                        {
+                            "event": "updated",
+                            "observer": [
+                                "App\\Observers\\HeirletObserver@updated"
+                            ]
+                        }
+                    ]
                 }
             },
             {
@@ -10462,7 +10499,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10582,7 +10621,9 @@
                             "type": "HasMany",
                             "related": "App\\Models\\Traitscopelet"
                         }
-                    ]
+                    ],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10665,7 +10706,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10748,7 +10791,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10831,7 +10876,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10914,7 +10961,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -10997,7 +11046,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -11080,7 +11131,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -11163,7 +11216,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -11246,7 +11301,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -11341,7 +11398,16 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": [
+                        {
+                            "event": "creating",
+                            "observer": [
+                                "Closure"
+                            ]
+                        }
+                    ]
                 }
             },
             {
@@ -11424,7 +11490,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -11507,7 +11575,9 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             },
             {
@@ -11590,10 +11660,19 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             }
-        ]
+        ],
+        "providers": [
+            "App\\Providers\\AppServiceProvider"
+        ],
+        "events": {
+            "events": {},
+            "wildcards": []
+        }
     },
     "lazy_loading": {
         "recorded": false,

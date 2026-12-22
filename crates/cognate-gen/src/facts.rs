@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 use serde_json::Value;
 
+use crate::model_events::ModelEvents;
 use crate::php;
 use crate::{Error, Result};
 
@@ -157,7 +158,11 @@ pub enum EventListener {
 }
 
 fn event_facts(v: &Value) -> Option<EventFacts> {
-    let events = v.get("events")?.as_object()?;
+    // PHP writes an empty map as `[]` when nothing makes it an object.
+    let events = match v.get("events")? {
+        Value::Array(none) if none.is_empty() => &serde_json::Map::new(),
+        events => events.as_object()?,
+    };
     let mut listeners = BTreeMap::new();
     for (event, list) in events {
         let list = list.as_array()?;
@@ -196,6 +201,24 @@ fn event_facts(v: &Value) -> Option<EventFacts> {
     })
 }
 
+/// The listeners and `$dispatchesEvents` model:show reports for a model, `None` when the entry
+/// doesn't have them in the form `ModelInspector` writes.
+fn model_events(raw: &Value) -> Option<ModelEvents> {
+    let mut out = ModelEvents::default();
+    for o in raw["observers"].as_array()? {
+        let held = o["observer"].as_array()?.iter().map(string);
+        out.listeners
+            .entry(string(&o["event"])?)
+            .or_default()
+            .extend(held.collect::<Option<Vec<_>>>()?);
+    }
+    for e in raw["events"].as_array()? {
+        out.dispatches
+            .insert(string(&e["event"])?, string(&e["class"])?);
+    }
+    Some(out)
+}
+
 pub struct Facts {
     pub app_dir: PathBuf,
     pub php_facts_schema: String,
@@ -215,6 +238,13 @@ pub struct Facts {
     /// dispatcher calls them (`laravel.events`, php-facts' events.php). `None` with older
     /// php-facts.
     pub events: Option<EventFacts>,
+    /// What the booted PHP app's dispatcher holds for each model's own events, by model class
+    /// (model:show's `observers` and `events`). A model whose entry doesn't record them isn't
+    /// here ([`crate::model_events`]).
+    pub model_events: BTreeMap<String, ModelEvents>,
+    /// The registrations of model event listeners the app's source may make after the app has
+    /// booted, read once on first use.
+    model_event_sites: std::cell::OnceCell<Vec<crate::model_events::Site>>,
     pub audit: Option<Value>,
     /// PSR-4 prefixes (`App\`) and their directories, longest first.
     psr4: Vec<(String, PathBuf)>,
@@ -444,6 +474,16 @@ impl Facts {
                     .collect()
             }),
             events: event_facts(&facts["laravel"]["events"]),
+            model_events: facts["laravel"]["models"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|m| {
+                    let class = string(&m["class"]).or_else(|| string(&m["raw"]["class"]))?;
+                    Some((class, model_events(&m["raw"])?))
+                })
+                .collect(),
+            model_event_sites: std::cell::OnceCell::new(),
             routes,
             models,
             audit,
@@ -457,6 +497,13 @@ impl Facts {
     /// The app's language files and locale settings (`lang.rs`), read on first use.
     pub fn lang(&self) -> &crate::lang::Loaded {
         self.lang.get_or_init(|| crate::lang::load(self))
+    }
+
+    /// The registrations of model event listeners php-facts' booted app may not have shown
+    /// (`model_events::sites`), read on first use.
+    pub fn model_event_sites(&self) -> &[crate::model_events::Site] {
+        self.model_event_sites
+            .get_or_init(|| crate::model_events::sites(self))
     }
 
     /// The file a class lives in, by the app's PSR-4 map (relative to the app).

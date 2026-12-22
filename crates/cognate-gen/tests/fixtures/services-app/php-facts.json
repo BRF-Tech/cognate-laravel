@@ -12,7 +12,12 @@
     },
     "laravel": {
         "routes": [],
-        "models": []
+        "models": [],
+        "providers": [],
+        "events": {
+            "events": {},
+            "wildcards": []
+        }
     },
     "lazy_loading": {
         "recorded": false,

@@ -602,7 +602,12 @@
         "order": 42
       }
     ],
-    "models": []
+    "models": [],
+    "providers": [],
+    "events": {
+      "events": {},
+      "wildcards": []
+    }
   },
   "lazy_loading": {
     "recorded": false,

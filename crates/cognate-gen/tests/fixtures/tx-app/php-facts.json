@@ -366,6 +366,21 @@
               "type": "BelongsTo",
               "related": "App\\Models\\Order"
             }
+          ],
+          "events": [],
+          "observers": [
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\InvoiceObserver@created"
+              ]
+            },
+            {
+              "event": "deleted",
+              "observer": [
+                "App\\Observers\\InvoiceObserver@deleted"
+              ]
+            }
           ]
         }
       },
@@ -479,10 +494,19 @@
               "type": "HasMany",
               "related": "App\\Models\\Invoice"
             }
-          ]
+          ],
+          "events": [],
+          "observers": []
         }
       }
-    ]
+    ],
+    "providers": [
+      "App\\Providers\\AppServiceProvider"
+    ],
+    "events": {
+      "events": {},
+      "wildcards": []
+    }
   },
   "lazy_loading": {
     "recorded": false,

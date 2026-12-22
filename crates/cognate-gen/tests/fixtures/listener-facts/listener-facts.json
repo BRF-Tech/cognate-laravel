@@ -1,0 +1,376 @@
+[
+  {
+    "laravel": "12.77.0",
+    "php": "8.3.37",
+    "facts": {
+      "schema": "cognate.php-facts/1",
+      "laravel": {
+        "routes": [],
+        "models": [
+          {
+            "class": "App\\Models\\ByAttribute",
+            "raw": {
+              "class": "App\\Models\\ByAttribute",
+              "table": "by_attributes",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "created",
+                  "observer": [
+                    "App\\Observers\\NoteObserver@created"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\ByClosure",
+            "raw": {
+              "class": "App\\Models\\ByClosure",
+              "table": "by_closures",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "creating",
+                  "observer": [
+                    "Closure"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\ByName",
+            "raw": {
+              "class": "App\\Models\\ByName",
+              "table": "by_names",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "saving",
+                  "observer": [
+                    "Closure"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\ByTrait",
+            "raw": {
+              "class": "App\\Models\\ByTrait",
+              "table": "by_traits",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "creating",
+                  "observer": [
+                    "Closure"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\Elsewhere",
+            "raw": {
+              "class": "App\\Models\\Elsewhere",
+              "table": "elsewheres",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "creating",
+                  "observer": [
+                    "Closure"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\Late",
+            "raw": {
+              "class": "App\\Models\\Late",
+              "table": "lates",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": []
+            }
+          },
+          {
+            "class": "App\\Models\\Observed",
+            "raw": {
+              "class": "App\\Models\\Observed",
+              "table": "observeds",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "created",
+                  "observer": [
+                    "App\\Observers\\NoteObserver@created"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\OnRead",
+            "raw": {
+              "class": "App\\Models\\OnRead",
+              "table": "on_reads",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "retrieved",
+                  "observer": [
+                    "Closure"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\Plain",
+            "raw": {
+              "class": "App\\Models\\Plain",
+              "table": "plains",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": []
+            }
+          }
+        ],
+        "providers": [
+          "App\\Providers\\AppServiceProvider"
+        ],
+        "events": {
+          "events": {},
+          "wildcards": []
+        }
+      }
+    },
+    "wildcards": {
+      "eloquent.*": {
+        "events": {
+          "events": {},
+          "wildcards": [
+            "eloquent.*"
+          ]
+        },
+        "observers_changed": false
+      },
+      "eloquent.saving: *": {
+        "events": {
+          "events": {},
+          "wildcards": [
+            "eloquent.saving: *"
+          ]
+        },
+        "observers_changed": false
+      }
+    }
+  },
+  {
+    "laravel": "13.48.0",
+    "php": "8.4.28",
+    "facts": {
+      "schema": "cognate.php-facts/1",
+      "laravel": {
+        "routes": [],
+        "models": [
+          {
+            "class": "App\\Models\\ByAttribute",
+            "raw": {
+              "class": "App\\Models\\ByAttribute",
+              "table": "by_attributes",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "created",
+                  "observer": [
+                    "App\\Observers\\NoteObserver@created"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\ByClosure",
+            "raw": {
+              "class": "App\\Models\\ByClosure",
+              "table": "by_closures",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "creating",
+                  "observer": [
+                    "Closure"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\ByName",
+            "raw": {
+              "class": "App\\Models\\ByName",
+              "table": "by_names",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "saving",
+                  "observer": [
+                    "Closure"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\ByTrait",
+            "raw": {
+              "class": "App\\Models\\ByTrait",
+              "table": "by_traits",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "creating",
+                  "observer": [
+                    "Closure"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\Elsewhere",
+            "raw": {
+              "class": "App\\Models\\Elsewhere",
+              "table": "elsewheres",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "creating",
+                  "observer": [
+                    "Closure"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\Late",
+            "raw": {
+              "class": "App\\Models\\Late",
+              "table": "lates",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": []
+            }
+          },
+          {
+            "class": "App\\Models\\Observed",
+            "raw": {
+              "class": "App\\Models\\Observed",
+              "table": "observeds",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "created",
+                  "observer": [
+                    "App\\Observers\\NoteObserver@created"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\OnRead",
+            "raw": {
+              "class": "App\\Models\\OnRead",
+              "table": "on_reads",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": [
+                {
+                  "event": "retrieved",
+                  "observer": [
+                    "Closure"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "App\\Models\\Plain",
+            "raw": {
+              "class": "App\\Models\\Plain",
+              "table": "plains",
+              "attributes": [],
+              "relations": [],
+              "events": [],
+              "observers": []
+            }
+          }
+        ],
+        "providers": [
+          "App\\Providers\\AppServiceProvider"
+        ],
+        "events": {
+          "events": {},
+          "wildcards": []
+        }
+      }
+    },
+    "wildcards": {
+      "eloquent.*": {
+        "events": {
+          "events": {},
+          "wildcards": [
+            "eloquent.*"
+          ]
+        },
+        "observers_changed": false
+      },
+      "eloquent.saving: *": {
+        "events": {
+          "events": {},
+          "wildcards": [
+            "eloquent.saving: *"
+          ]
+        },
+        "observers_changed": false
+      }
+    }
+  }
+]

@@ -58,7 +58,7 @@ pub async fn finial_gloss(Params(id_text): Params<String>) -> laravel::Result<Re
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/GlazeController.php:80` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - JSON of a model whose own code changes what it shows at app/Http/Controllers/GlazeController.php:80
+/// - Lintel::query()->findOrFail() at app/Http/Controllers/GlazeController.php:80
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn lintel(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::lintel(): Argument #1 ($id) must be of type int, string given".to_owned())?;

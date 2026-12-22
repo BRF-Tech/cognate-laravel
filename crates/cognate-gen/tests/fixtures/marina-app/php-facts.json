@@ -154,7 +154,22 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": [
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\LogbookObserver@created"
+              ]
+            },
+            {
+              "event": "updated",
+              "observer": [
+                "App\\Observers\\LogbookObserver@updated"
+              ]
+            }
+          ]
         }
       },
       {
@@ -237,7 +252,22 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": [
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\LogbookObserver@created"
+              ]
+            },
+            {
+              "event": "updated",
+              "observer": [
+                "App\\Observers\\LogbookObserver@updated"
+              ]
+            }
+          ]
         }
       },
       {
@@ -332,7 +362,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -451,7 +483,22 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": [
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\LogbookObserver@created"
+              ]
+            },
+            {
+              "event": "updated",
+              "observer": [
+                "App\\Observers\\LogbookObserver@updated"
+              ]
+            }
+          ]
         }
       },
       {
@@ -527,6 +574,21 @@
               "name": "moorings",
               "type": "HasMany",
               "related": "App\\Models\\Mooring"
+            }
+          ],
+          "events": [],
+          "observers": [
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\LogbookObserver@created"
+              ]
+            },
+            {
+              "event": "updated",
+              "observer": [
+                "App\\Observers\\LogbookObserver@updated"
+              ]
             }
           ]
         }
@@ -611,7 +673,28 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": [
+            {
+              "event": "creating",
+              "observer": [
+                "App\\Observers\\WardenObserver@creating"
+              ]
+            },
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\LogbookObserver@created"
+              ]
+            },
+            {
+              "event": "updated",
+              "observer": [
+                "App\\Observers\\LogbookObserver@updated"
+              ]
+            }
+          ]
         }
       }
     ],

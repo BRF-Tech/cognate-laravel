@@ -1,0 +1,206 @@
+[
+  {
+    "laravel": "12.77.0",
+    "php": "8.3.37",
+    "events": {
+      "find": [
+        "retrieved"
+      ],
+      "first": [
+        "retrieved"
+      ],
+      "get": [
+        "retrieved"
+      ],
+      "paginate": [
+        "retrieved"
+      ],
+      "value": [
+        "retrieved"
+      ],
+      "pluck": [],
+      "pluck of a cast column": [
+        "retrieved"
+      ],
+      "count": [],
+      "exists": [],
+      "sum": [],
+      "belongs-to": [
+        "retrieved"
+      ],
+      "eager load": [
+        "retrieved"
+      ],
+      "refresh": [
+        "retrieved"
+      ],
+      "fresh": [
+        "retrieved"
+      ],
+      "create": [
+        "saving",
+        "creating",
+        "created",
+        "saved"
+      ],
+      "update": [
+        "saving",
+        "updating",
+        "updated",
+        "saved"
+      ],
+      "update without a change": [
+        "saving",
+        "saved"
+      ],
+      "increment": [
+        "updating",
+        "updated"
+      ],
+      "delete": [
+        "deleting",
+        "deleted"
+      ],
+      "saveQuietly": [],
+      "query update": [],
+      "query delete": [],
+      "query insert": [],
+      "query upsert": [],
+      "firstOrCreate of a found row": [
+        "retrieved"
+      ],
+      "firstOrCreate of a new row": [
+        "saving",
+        "creating",
+        "created",
+        "saved"
+      ],
+      "updateOrCreate of a found row": [
+        "retrieved",
+        "saving",
+        "updating",
+        "updated",
+        "saved"
+      ]
+    },
+    "registered": {
+      "Model::creating(closure)": true,
+      "Model::observe(class)": true,
+      "listen(eloquent.creating: Buoy)": true,
+      "listen(eloquent.creating: *)": true,
+      "listen(eloquent.*)": true,
+      "listen(*)": true
+    },
+    "answers": {
+      "retrieved changes the name find() returns": {
+        "id": 1,
+        "name": "A",
+        "depth": 3
+      },
+      "creating returns false: created": false,
+      "creating returns false: rows": 1
+    }
+  },
+  {
+    "laravel": "13.48.0",
+    "php": "8.4.28",
+    "events": {
+      "find": [
+        "retrieved"
+      ],
+      "first": [
+        "retrieved"
+      ],
+      "get": [
+        "retrieved"
+      ],
+      "paginate": [
+        "retrieved"
+      ],
+      "value": [
+        "retrieved"
+      ],
+      "pluck": [],
+      "pluck of a cast column": [
+        "retrieved"
+      ],
+      "count": [],
+      "exists": [],
+      "sum": [],
+      "belongs-to": [
+        "retrieved"
+      ],
+      "eager load": [
+        "retrieved"
+      ],
+      "refresh": [
+        "retrieved"
+      ],
+      "fresh": [
+        "retrieved"
+      ],
+      "create": [
+        "saving",
+        "creating",
+        "created",
+        "saved"
+      ],
+      "update": [
+        "saving",
+        "updating",
+        "updated",
+        "saved"
+      ],
+      "update without a change": [
+        "saving",
+        "saved"
+      ],
+      "increment": [
+        "updating",
+        "updated"
+      ],
+      "delete": [
+        "deleting",
+        "deleted"
+      ],
+      "saveQuietly": [],
+      "query update": [],
+      "query delete": [],
+      "query insert": [],
+      "query upsert": [],
+      "firstOrCreate of a found row": [
+        "retrieved"
+      ],
+      "firstOrCreate of a new row": [
+        "saving",
+        "creating",
+        "created",
+        "saved"
+      ],
+      "updateOrCreate of a found row": [
+        "retrieved",
+        "saving",
+        "updating",
+        "updated",
+        "saved"
+      ]
+    },
+    "registered": {
+      "Model::creating(closure)": true,
+      "Model::observe(class)": true,
+      "listen(eloquent.creating: Buoy)": true,
+      "listen(eloquent.creating: *)": true,
+      "listen(eloquent.*)": true,
+      "listen(*)": true
+    },
+    "answers": {
+      "retrieved changes the name find() returns": {
+        "id": 1,
+        "name": "A",
+        "depth": 3
+      },
+      "creating returns false: created": false,
+      "creating returns false: rows": 1
+    }
+  }
+]

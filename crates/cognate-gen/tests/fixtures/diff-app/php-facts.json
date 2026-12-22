@@ -1631,7 +1631,12 @@
                     "resource": null
                 }
             }
-        ]
+        ],
+        "providers": [],
+        "events": {
+            "events": {},
+            "wildcards": []
+        }
     },
     "lazy_loading": {
         "recorded": false,

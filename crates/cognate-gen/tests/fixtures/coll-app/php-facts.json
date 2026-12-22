@@ -317,7 +317,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -418,6 +420,15 @@
               "type": "BelongsTo",
               "related": "App\\Models\\Shelf"
             }
+          ],
+          "events": [],
+          "observers": [
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\BookObserver@created"
+              ]
+            }
           ]
         }
       },
@@ -489,7 +500,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -590,6 +603,15 @@
               "type": "HasMany",
               "related": "App\\Models\\Book"
             }
+          ],
+          "events": [],
+          "observers": [
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\BookObserver@created"
+              ]
+            }
           ]
         }
       },
@@ -673,7 +695,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -792,7 +816,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -887,7 +913,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       }
     ],

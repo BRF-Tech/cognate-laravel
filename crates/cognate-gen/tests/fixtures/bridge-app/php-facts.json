@@ -251,10 +251,19 @@
                             "cast": "datetime"
                         }
                     ],
-                    "relations": []
+                    "relations": [],
+                    "events": [],
+                    "observers": []
                 }
             }
-        ]
+        ],
+        "providers": [
+            "App\\Providers\\AppServiceProvider"
+        ],
+        "events": {
+            "events": {},
+            "wildcards": []
+        }
     },
     "lazy_loading": {
         "recorded": false,

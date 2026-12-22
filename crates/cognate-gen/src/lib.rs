@@ -36,6 +36,7 @@ pub mod health;
 pub mod inputs;
 pub mod ir;
 pub mod lang;
+pub mod model_events;
 pub mod models;
 pub mod names;
 pub mod php;

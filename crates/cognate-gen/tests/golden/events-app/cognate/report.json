@@ -23,7 +23,8 @@
   "summary": {
     "units": 61,
     "by_status": {
-      "generated": 21,
+      "generated": 20,
+      "kept-in-PHP": 1,
       "needs_decision": 1,
       "partial": 39
     },
@@ -51,7 +52,8 @@
         "generated": 1
       },
       "model": {
-        "generated": 6,
+        "generated": 5,
+        "kept-in-PHP": 1,
         "partial": 4
       },
       "route": {
@@ -143,13 +145,11 @@
     {
       "kind": "model",
       "id": "model:App\\Models\\Lintel",
-      "status": "generated",
-      "file": "src/models/lintel.rs",
-      "source": "app/Models/Lintel.php",
-      "details": {
-        "fields": 2,
-        "relations": 0
-      }
+      "status": "kept-in-PHP",
+      "reasons": [
+        "PHP runs a closure on `Lintel`'s `retrieved` event, which isn't translated"
+      ],
+      "source": "app/Models/Lintel.php"
     },
     {
       "kind": "model",
@@ -637,9 +637,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "JSON of a model whose own code changes what it shows",
+          "construct": "Lintel::query()->findOrFail()",
           "location": "app/Http/Controllers/GlazeController.php:80",
-          "evidence": "`Lintel`: a call of `makeHidden()` may change what it shows (app/Models/Lintel.php:16)"
+          "evidence": "`App\\Models\\Lintel`: PHP keeps the model: PHP runs a closure on `Lintel`'s `retrieved` event, which isn't translated"
         }
       ],
       "file": "src/http/handlers/glaze_controller.rs",
@@ -1298,7 +1298,7 @@
     },
     {
       "class": "not_yet",
-      "construct": "JSON of a model whose own code changes what it shows",
+      "construct": "Lintel::query()->findOrFail()",
       "count": 1,
       "first": "app/Http/Controllers/GlazeController.php:80"
     },

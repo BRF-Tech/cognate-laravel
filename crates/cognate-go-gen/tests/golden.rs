@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "../../cognate-gen/tests/common/model_events.rs"]
+mod model_events;
 #[path = "../../cognate-gen/tests/common/objects.rs"]
 mod objects;
 #[path = "../../cognate-gen/tests/common/policy_reach.rs"]
@@ -2452,7 +2454,7 @@ const GLAZE_PATHS: &[GlazePath] = &[
     ("corbel", "501", &["`Corbel::toArray()`"]),
     ("finial", "501", &["`Finial::gleam`", "`finials.gloss`"]),
     ("finialGloss", "501", &["gloss"]),
-    ("lintel", "501", &["`Lintel`", "makeHidden"]),
+    ("lintel", "501", &["`Lintel`", "`retrieved`"]),
     ("plinth", "exact", &[]),
     ("plinthHidden", "501", &["makeHidden"]),
     ("plinthVisible", "501", &["makeVisible"]),
@@ -7094,4 +7096,20 @@ fn a_builder_use_on_a_postgres_real_column_stays_501_until_it_has_the_real_colum
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A model's reads and writes are translated only when every listener PHP runs on its events is
+/// known and translated (`common/model_events.rs`).
+#[test]
+fn a_model_is_translated_only_with_every_listener_of_its_events() {
+    let mut wrong = Vec::new();
+    for row in model_events::rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("coll-app");
+        let fixture = opts.php_facts.parent().unwrap().to_owned();
+        (opts.app_dir, opts.php_facts) = model_events::write(&row, &fixture, dir.path());
+        let report = outputs_of(&opts, false)["cognate/report.json"].clone();
+        wrong.extend(model_events::wrong(&row, &report));
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

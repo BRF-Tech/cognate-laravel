@@ -341,6 +341,8 @@ fn facts() -> Value {
                         "type": kind,
                         "related": format!("App\\Models\\{related}"),
                     })).collect::<Vec<_>>(),
+                    "events": [],
+                    "observers": [],
                 },
             })
         })

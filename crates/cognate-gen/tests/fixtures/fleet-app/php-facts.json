@@ -119,7 +119,16 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": [
+            {
+              "event": "updated",
+              "observer": [
+                "App\\Observers\\DepotObserver@updated"
+              ]
+            }
+          ]
         }
       },
       {
@@ -190,7 +199,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -291,7 +302,9 @@
               "type": "BelongsTo",
               "related": "App\\Models\\Depot"
             }
-          ]
+          ],
+          "events": [],
+          "observers": []
         }
       },
       {
@@ -362,7 +375,9 @@
               "cast": "datetime"
             }
           ],
-          "relations": []
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       }
     ],
