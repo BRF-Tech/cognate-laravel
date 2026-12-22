@@ -969,9 +969,7 @@ fn php_rs(app: &App) -> String {
         .any(|m| m.fields.iter().any(|f| f.sqlite_tiny))
     {
         s.push('\n');
-        s.push_str(include_str!(
-            "../../templates/laravel-rust/sqlite_tiny.rs"
-        ));
+        s.push_str(include_str!("../../templates/laravel-rust/sqlite_tiny.rs"));
     }
     if app.driver == Driver::Sqlite
         && app
@@ -980,9 +978,7 @@ fn php_rs(app: &App) -> String {
             .any(|m| m.fields.iter().any(|f| f.ty == FieldType::Date))
     {
         s.push_str("\nuse crate::clock;\npub type DateColumn = SqliteDate;\n\n");
-        s.push_str(include_str!(
-            "../../templates/laravel-rust/sqlite_date.rs"
-        ));
+        s.push_str(include_str!("../../templates/laravel-rust/sqlite_date.rs"));
     } else {
         s.push_str("\npub type DateColumn = laravel::time::civil::Date;\n");
     }
