@@ -465,7 +465,7 @@ fn class_row(class: &str) -> Option<&'static ClassRow> {
 
 /// A class a model whose cast set its source proves may extend directly (`cast_set`): a `base`
 /// row.
-fn cast_base(class: &str) -> bool {
+pub(crate) fn cast_base(class: &str) -> bool {
     class_row(class).is_some_and(|r| r.3 == "base")
 }
 
@@ -473,6 +473,11 @@ fn cast_base(class: &str) -> bool {
 /// cast is known. They add no cast, but `SoftDeletes`, whose one cast `cast_set` adds.
 fn cast_trait(class: &str) -> bool {
     class_row(class).is_some_and(|r| r.3 == "trait" && r.4 != "unknown")
+}
+
+/// A package's trait a model may use, checked in the version its row gives.
+pub(crate) fn known_trait(class: &str) -> bool {
+    class_row(class).is_some_and(|r| r.3 == "trait")
 }
 
 /// Eloquent's soft-delete trait, the row that casts `DELETED_AT` (`deleted_at`) to `datetime`.
@@ -810,6 +815,7 @@ fn analyze_with(
             .find(|(_, class)| *class == m.class)
             .map(|(alias, _)| alias.clone())
             .unwrap_or_else(|| m.class.clone());
+        let writes = crate::model_writes::of(facts, m);
         pending.push(Pending {
             php: m.clone(),
             name: name.clone(),
@@ -828,6 +834,7 @@ fn analyze_with(
                 notes: Vec::new(),
                 authenticatable: false,
                 left_out: Vec::new(),
+                writes,
             },
             gaps: Vec::new(),
         });
@@ -2523,38 +2530,28 @@ pub(crate) fn cast_set(file: &php::File, class: &str) -> Result<BTreeMap<String,
         why.push("mergeCasts".to_owned());
     }
     why.extend(model_attributes(c).why);
-    let mut declared: Vec<(String, String)> = Vec::new();
+    let mut own: Vec<(String, String)> = Vec::new();
     if let Some(p) = c
         .properties
         .iter()
         .find(|p| p.name == "casts" && !p.is_static)
     {
         match p.default.as_ref().and_then(literal_casts) {
-            Some(items) => declared.extend(items),
+            Some(items) => own.extend(items),
             None => why.push("computed `$casts`".to_owned()),
         }
     }
     if let Some(m) = c.method("casts") {
         match m.body.as_slice() {
             [php::Stmt::Return(_, Some(e))] if literal_casts(e).is_some() => {
-                declared.extend(literal_casts(e).unwrap_or_default());
+                own.extend(literal_casts(e).unwrap_or_default());
             }
             _ => why.push("computed casts()".to_owned()),
         }
     }
     // A property's (`$name`) or a constant's literal value, when declared.
     let mut literal = |name: &str, ok: fn(&Expr) -> bool| -> Option<Expr> {
-        let (label, found) = c
-            .properties
-            .iter()
-            .find(|p| p.name == name && !p.is_static)
-            .map(|p| (format!("${name}"), p.default.clone().unwrap_or(Expr::Null)))
-            .or_else(|| {
-                c.constants
-                    .iter()
-                    .find(|(n, _)| n == name)
-                    .map(|(_, e)| (name.to_owned(), e.clone()))
-            })?;
+        let (label, found) = declared(c, name)?;
         if ok(&found) {
             Some(found)
         } else {
@@ -2593,13 +2590,28 @@ pub(crate) fn cast_set(file: &php::File, class: &str) -> Result<BTreeMap<String,
             set.insert(column, "datetime".to_owned());
         }
     }
-    set.extend(declared);
+    set.extend(own);
     if traits.iter().copied().any(soft_deletes)
         && let Some(column) = deleted
     {
         set.entry(column).or_insert_with(|| "datetime".to_owned());
     }
     Ok(set)
+}
+
+/// The property `$name` or the constant `name` a class declares: how it is written, and its value
+/// (null for a property without one).
+pub(crate) fn declared(c: &php::Class, name: &str) -> Option<(String, Expr)> {
+    c.properties
+        .iter()
+        .find(|p| p.name == name && !p.is_static)
+        .map(|p| (format!("${name}"), p.default.clone().unwrap_or(Expr::Null)))
+        .or_else(|| {
+            c.constants
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, e)| (name.to_owned(), e.clone()))
+        })
 }
 
 /// `$this->casts` or an item of it, as an assignment's target.

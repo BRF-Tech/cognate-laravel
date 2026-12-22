@@ -37,6 +37,7 @@ pub mod inputs;
 pub mod ir;
 pub mod lang;
 pub mod model_events;
+pub mod model_writes;
 pub mod models;
 pub mod names;
 pub mod php;

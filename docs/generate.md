@@ -2506,6 +2506,23 @@ A guard-prefix route never counts in `routes.complete`: the differential test ju
 paths, and its success path answers 501. A prefix is kept only when the body's first statement
 is translated, no handler parameter is a gap, and the prefix doesn't already end every path.
 
+### What Eloquent adds to a write, and leaves out
+
+A model's write is translated only when what Eloquent does around the given values is known. The
+rules are read from the model's classes in PHP's order (the class, its traits, its parent), up to
+Eloquent's `Model`, `Foundation\Auth\User` or `Pivot`; a parent or a trait of a package that isn't
+in the checked list makes them unknown, and the write answers 501 with the reason
+(`model_writes.rs`).
+
+- **Timestamps.** A write stamps the columns PHP stamps: none with `$timestamps = false`, not the
+  one whose constant (`CREATED_AT`, `UPDATED_AT`) is null. 501: a constant that names another
+  column, a value that isn't a literal, a class that overrides `usesTimestamps()` or another of
+  `HasTimestamps`' methods or writes `$timestamps`, and a stamped column the table hasn't got
+  (PHP's query fails).
+
+The [write examples](../crates/cognate-gen/tests/fixtures/writes-app/cases.json) give the
+translated and refused forms, with PHP's answers on Laravel 12 and 13.
+
 ### More handler rules (v0.10)
 
 - **App exceptions whose constructor passes more than a message.** The constructors of an app

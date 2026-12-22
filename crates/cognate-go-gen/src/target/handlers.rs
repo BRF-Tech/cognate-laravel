@@ -1340,9 +1340,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                 sets.push(format!("{}: {now}", quote(&col)));
                 touched = Some(now);
             }
-            self.uses("go.laravel.com/model");
+            let m = self.model(&model)?;
+            let rows = self.rows_to_update(m, &sets);
             self.line(&format!(
-                "if _, err := model.Query[models.{model}]().Where({}, \"=\", {mv}.{key_field}).Update(r, db.Values{{{}}}); err != nil {{",
+                "if _, err := {rows}.Where({}, \"=\", {mv}.{key_field}).Update(r, db.Values{{{}}}); err != nil {{",
                 quote(&key_column),
                 sets.join(", ")
             ));
@@ -1421,12 +1422,11 @@ impl<'a, 'c> Gen<'a, 'c> {
             sets.push(format!("{}: {bound}", quote(&model_column(m, f))));
             values.push((model_field(m, f), held, field.nullable, want == Ty::Time));
         }
-        self.uses("go.laravel.com/model");
         self.uses("go.laravel.com/db");
-        self.uses("app/models");
+        let rows = self.rows_to_update(m, &sets);
         let t = self.temp();
         self.line(&format!(
-            "{t}, err := model.Query[models.{model}]().Where(\"id\", \"=\", {target}.ID).Update(r, db.Values{{{}}})",
+            "{t}, err := {rows}.Where(\"id\", \"=\", {target}.ID).Update(r, db.Values{{{}}})",
             sets.join(", ")
         ));
         self.line("if err != nil {");
@@ -1675,9 +1675,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         if changed.is_empty() {
             return unsupported("save() with no attribute to compare", model.to_owned());
         }
-        self.uses("go.laravel.com/model");
         self.uses("go.laravel.com/db");
-        self.uses("app/models");
         self.uses("app/php");
         self.line(&format!("if {} {{", changed.join(" || ")));
         self.depth += 1;
@@ -1697,9 +1695,10 @@ impl<'a, 'c> Gen<'a, 'c> {
             ));
             touched = Some((model_field(m, &updated.name), held));
         }
+        let rows = self.rows_to_update(m, &values);
         let t = self.temp();
         self.line(&format!(
-            "{t}, err := model.Query[models.{model}]().Where({key_col}, \"=\", {target}.{key_field}).Update(r, db.Values{{{}}})",
+            "{t}, err := {rows}.Where({key_col}, \"=\", {target}.{key_field}).Update(r, db.Values{{{}}})",
             values.join(", ")
         ));
         self.line("if err != nil {");
@@ -1722,6 +1721,24 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.depth -= 1;
         self.line("}");
         Ok(())
+    }
+
+    /// The query a row's update runs on. Laravel Go's model query sets `updated_at` itself when
+    /// the values (`"column": value`) don't: a model PHP doesn't stamp is updated through its
+    /// table.
+    fn rows_to_update(&mut self, m: &Model, sets: &[String]) -> String {
+        let stamp = format!("{}: ", quote("updated_at"));
+        let stamped = m.fields.iter().any(|f| {
+            model_column(m, &f.name) == "updated_at"
+                && matches!(f.ty, FieldType::Timestamp | FieldType::DateTime)
+        });
+        if stamped && !sets.iter().any(|s| s.starts_with(&stamp)) {
+            self.uses("go.laravel.com/db");
+            return format!("db.Table({})", quote(&m.table));
+        }
+        self.uses("go.laravel.com/model");
+        self.uses("app/models");
+        format!("model.Query[models.{}]()", m.name)
     }
 
     fn write(&mut self, var: &str, model: &str, sets: &[(String, &'static str, E)]) -> R<()> {
@@ -1772,9 +1789,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 arith.push((model_column(m, f), model_field(m, f), *op, held));
             }
         }
-        self.uses("go.laravel.com/model");
         self.uses("go.laravel.com/db");
-        self.uses("app/models");
         self.uses("app/php");
         for (col, _, op, held) in &arith {
             let sign = if op.starts_with('-') { "-" } else { "" };
@@ -1785,9 +1800,10 @@ impl<'a, 'c> Gen<'a, 'c> {
             ));
         }
         if !columns.is_empty() {
+            let rows = self.rows_to_update(m, &columns);
             let t = self.temp();
             self.line(&format!(
-                "{t}, err := model.Query[models.{model}]().Where({}, \"=\", {target}.ID).Update(r, db.Values{{{}}})",
+                "{t}, err := {rows}.Where({}, \"=\", {target}.ID).Update(r, db.Values{{{}}})",
                 quote(&key),
                 columns.join(", ")
             ));
@@ -4613,27 +4629,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 json.push((model_field(m, f), held));
             }
         }
-        let stamped = |name: &str| {
-            m.fields.iter().any(|f| {
-                f.name == name && matches!(f.ty, FieldType::Timestamp | FieldType::DateTime)
-            }) && !fields.iter().any(|(f, _)| f == name)
-        };
-        let mut stamps = Vec::new();
-        for name in ["created_at", "updated_at"] {
-            if stamped(name) {
-                stamps.push(quote(&model_column(m, name)));
-            }
-        }
         self.uses("app/php");
         self.uses("app/models");
         self.uses("go.laravel.com/db");
-        let stamps = if stamps.is_empty() {
-            "nil".to_owned()
-        } else {
-            format!("[]string{{{}}}", stamps.join(", "))
-        };
+        // The IR gives every timestamp PHP stamps among the fields.
         let t = self.fallible(format!(
-            "php.Create[models.{model}](r, {}, db.Values{{{}}}, {stamps})",
+            "php.Create[models.{model}](r, {}, db.Values{{{}}}, nil)",
             quote(&m.table),
             values.join(", ")
         ));

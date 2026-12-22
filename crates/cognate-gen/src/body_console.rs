@@ -7,6 +7,7 @@
 //! `HasAttributes`, `Collection`, `Cache\Repository`), never a guess: what the rules can't prove
 //! stays a gap with file and line.
 
+use super::writes::Write;
 use super::{AppE, E, QEnd, S, T, Ty, field_ty};
 use crate::decisions::{Binds, FileHash, file_sha256};
 use crate::ir::{self, FieldType};
@@ -65,7 +66,7 @@ impl T<'_, '_> {
         m: &ir::Model,
         values: &Expr,
     ) -> Option<Vec<(String, E)>> {
-        if self.stamp_left_out_gap(line, m, false) {
+        if self.write_rules_gap(line, m, Write::Query) {
             return None;
         }
         let Expr::Array(items) = values else {
@@ -150,9 +151,7 @@ impl T<'_, '_> {
             }
             sets.push((field, v));
         }
-        if m.fields.iter().any(|f| f.name == "updated_at")
-            && !sets.iter().any(|(f, _)| f == "updated_at")
-        {
+        if m.stamps("updated_at") && !sets.iter().any(|(f, _)| f == "updated_at") {
             sets.push(("updated_at".to_owned(), self.now_for(m, "updated_at")));
         }
         Some(sets)
