@@ -542,7 +542,7 @@ impl T<'_, '_> {
             passes.push(subst);
         }
         let mut out = Vec::new();
-        // Each pass translates the same PHP: the coverage counts it once (lesson #41).
+        // Each pass translates the same PHP, so count the original expressions only once.
         let before = self.counts.translated;
         let n = passes.len();
         for subst in passes {

@@ -1304,8 +1304,8 @@ fn an_updated_observer_reads_what_each_update_changed() {
 
 #[test]
 fn no_unit_counts_more_expressions_than_it_has() {
-    // Lesson #176: a statement two rules translate, a callback, an unrolled loop's copies were
-    // credited twice; the report's per-unit numbers must stay at or below their totals.
+    // Overlapping translation rules, callbacks and unrolled loops used to count some
+    // expressions twice. Each unit's translated count must stay within its total.
     for fixture in FIXTURES {
         let generated = cognate_gen::generate(&options(fixture)).unwrap();
         for u in &generated.report.units {

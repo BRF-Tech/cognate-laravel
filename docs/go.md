@@ -291,18 +291,31 @@ differential test sees (status, `content-type`, `location`, `content-disposition
 | route order | `http.ServeMux`: the most specific pattern wins, ambiguous ones fail at boot (`routing/router.go:20-22`, `table.go:226-240`) | PHP: the first registered wins; a dispatcher keeps PHP's order where they would differ | Rust: matchit takes a literal before a parameter; a dispatcher on the paths two routes both match keeps PHP's order, and a pair it can't express answers 501 for both |
 | 404 / 405 | `web.Abort(404)` (`table.go:362`); 405 with `Allow` and "Method Not Allowed" (`table.go:377-390`) | PHP's 405 says "The X method is not supported for route Y. Supported methods: ..."; the generated fallback answers PHP's text | same need |
 | `RedirectRoute` | `Redirect`/`PermanentRedirect` (`router.go:165-193`) | answered by the generated handler as PHP's `RedirectController` (relative `Location`, Symfony's HTML body) | same |
-| redirects in bodies | `web.Redirect`: `Location` verbatim, no body, no content type (`web/response.go:100-107`) | PHP: absolute `url()->to()` and Symfony's redirect page (Cognate lesson #165): generated helper | same need |
+| redirects in bodies | `web.Redirect`: `Location` verbatim, no body, no content type (`web/response.go:100-107`) | A generated helper reproduces the absolute URL from PHP's `url()->to()` and Symfony's HTML redirect page. | same need |
 | route model binding | none implicit; `model.FromRoute[T]` (`model/route.go:31-43`) | PHP's 404 message, as above | same |
 | `MiddlewareStub` | `web.Middleware{Handle(r, next)}` (`web/web.go:48-58`); the response stays mutable after `next` (`web/response.go:25-27`); stacks `Global`/`Web`/`API` with `Replace`/`Remove` (`laravel.go:966-994`) | Laravel Go's defaults (`laravel.go:1000-1015`) differ from PHP's: `TrustHosts` answers 400 for any host but `APP_URL`'s outside local/testing (`middleware/hosts.go:26-40`), `TrimStrings` uses `strings.TrimSpace` (`middleware/input.go:10-65`); the generated stacks are PHP's (Laravel Go's removed, PHP's translated) | Rust: same approach |
 | request accessors | `r.PathValue`, `r.Query[T]`, `r.Bind[T]`, `r.JSON[T]`, headers, cookies (`web/request.go:202-603`); attributes through `context.WithValue` (`docs/context.md:107-145`) | **no merged `$request->input()`** (`web/bind.go:33`, `web/validate.go:19-22`): a generated helper merges query and body as PHP does; body limit 2 MiB (`web/kernel.go:293-298`) where PHP's `post_max_size` is 8M | Rust: `Request::input()` crate-private, same helper |
 | `Input` + `Rule` | `Rules()` + `rule.Field` (`web/validate.go:19-56`), `Authorize` hook (`validate.go:36-41`); 422 `{"message": "... (and N more errors)", "errors": {...}}` (`web/error.go:185-203`); PHP's English messages (`validation/messages.go:121+`) | an int field rejects text without any rule (`validate.go:62-72`), PHP doesn't: generated inputs keep strings and run PHP's rules | to measure |
 | `Authorization` | `auth.Authenticate` (`auth/middleware.go:15-76`), policies `auth.Ability[U]` with `ctx` since v0.2.0 (`auth/policy.go:28-148`) | — | similar |
-| body `S`/`E` | `func(r *web.Request) *web.Response` (`web/web.go:39`); `web.JSON` (json/v2, `web/response.go:77-85`), `web.Error{Status, Message}` (`web/error.go:39-50`) | json/v2 doesn't write `\/` or `\uXXXX` and prints `1.0` as `1`: JSON responses go through a generated PHP `json_encode` (Laravel's `JsonResponse` flags); `abort(s, msg)` becomes a generated error type that answers PHP's envelope (`Responder`, `web/error.go:247-252`) | Rust: same helpers |
+| body `S`/`E` | `func(r *web.Request) *web.Response` (`web/web.go:39`); `web.JSON` (json/v2, `web/response.go:77-85`), `web.Error{Status, Message}` (`web/error.go:39-50`) | json/v2 doesn't write `\/` or `\uXXXX` and prints `1.0` as `1`: JSON responses go through a generated PHP `json_encode` (Laravel's `JsonResponse` flags); `abort(s, msg)` becomes a generated error type that answers PHP's envelope (`Responder`, `web/error.go:247-252`) | See [JSON response bytes](#json-response-bytes) |
 | errors, `withExceptions` | `Options.Errors = web.Errors{Ignore, Report, Render, Respond, DontFlash}` (`web/error.go:254-278`); JSON when the route is JSON, the first `Accept` is JSON, or AJAX (`web/request.go:424-429`) | production 5xx "Server Error" as PHP; the generated `Render` answers PHP's envelopes and error pages | same |
 | `ErrorPages`, Blade views | `html/template` only (`internal/viewset/viewset.go:1-3`); `errors.404`/`4xx`/`5xx` views get `web.ErrorPage` (`web/view.go:251-286`) | `html/template` escapes `"` as `&#34;` and `'` as `&#39;`, Blade as `&quot;` and `&#039;`; no raw output without `template.HTML`: converted Blade views render with `text/template` and generated PHP escaping functions, served with `web.HTML` | Rust: MiniJinja + PHP filters |
 | `Lang` | none (no translator, no locale: a search for `translat\|locali[sz]\|trans_choice\|i18n` finds only unrelated hits; validation messages are a fixed English map, `validation/messages.go:123`) | (a): the generated translator (Laravel's `Translator` rules), as in Rust | same |
 | `Health` | `Routes.Health` (`laravel.go:354-382`) | PHP's `/up` page is generated | same |
 | replay shim | global middleware, prepended | `X-Cognate-Replay-Now`: Laravel Go's clock is one per application and only tests can stop it (`internal/scope/clock.go:9-38`, `laraveltest/clock.go:18-63`): the generated clock is a per-request `context.Context` value. `X-Cognate-Replay-Http-Fakes`: a per-request `http.RoundTripper` through `httpclient.Transport` (`httpclient/application.go:222`). On an authenticated replay with `X-Cognate-Replay-Reconnect: 1`, the shim drains idle connections in the default writer pool through `DB.Pool()` and in each cached PostgreSQL tenant schema pool. See [pooled candidates](diff.md#pooled-candidates) | Rust: task-local values; the same limit on the framework's own clock |
+
+#### JSON response bytes
+
+If you sign or hash a response body, check its bytes before switching targets.
+Two JSON documents can decode to the same values and still produce different signatures.
+
+We compared the `parent` and `reload` responses in `tx-app` with plain ASCII, a slash,
+non-ASCII text and a mix of the two. Laravel PHP 12 and 13 returned identical bodies in
+all eight cases. The generated Go app matched those bytes in all eight. The generated
+Rust app returned the same JSON values in the same key order, with identical bytes in
+the two plain ASCII cases. In the other six it wrote literal slashes and UTF-8 characters
+where PHP used escapes such as `\/` and `\u0130`. These measurements cover the response
+body before transport or compression.
 
 ### Sessions, auth and the bridge
 
@@ -396,7 +409,7 @@ application does when the difference affects a response or a database write.
 | one application clock, only tests can stop it (`internal/scope/clock.go:9-38`) | Carbon::setTestNow per replayed request | `php.WithNow` / `php.Now(ctx)`; the services read their own request's, an explicit `phprt.Rt` (`templates/phprt/config.go`); Laravel Go's own clock (sessions, signed URLs) stays real |
 | `DATABASE_URL` only; `DB_CONNECTION` names an entry of `Connections` (`config/database.go:97-113`, `laravel.go:942-955`) | `DB_CONNECTION`, `DB_HOST`, `DB_DATABASE`, ... | `bootstrap.configure` builds the URL from PHP's names when DATABASE_URL is empty, clears `Default` |
 | `DB_TIME_PRECISION` defaults to microseconds (`config/database.go:111`) | `Y-m-d H:i:s` | `TimePrecision = time.Second` |
-| SQLite driver turns WAL on (`db/sqlite/sqlite.go:67`) | (the diff harness copies a snapshot over the file between requests; Cognate lesson #35) | `Init: PRAGMA journal_mode = DELETE`, one connection |
+| SQLite driver turns WAL on (`db/sqlite/sqlite.go:67`) | The differential test restores the database file from a snapshot between requests. | `Init: PRAGMA journal_mode = DELETE`, one connection |
 | X-Forwarded-* of an untrusted peer deleted before middleware (`web/proxy.go:59-81`) | the replay guard refuses a request with a forwarding header | a replay copy trusts loopback proxies, the shim refuses |
 | `auth.Check` panics on a route without a guard (`auth/auth.go:146-153`) | `auth` on an API route answers 401 | `php.Authenticate` uses `auth.ID` |
 | `Find` of a text key parses it to the key's type, unparseable is NotFound (`model/query.go:578-588`) | binding queries the text; "No query results for model [App\Models\Note] abc"; `find()` of route text on an integer key is PostgreSQL's `22P02` error | `php.Bind` with PHP's message; `php.TextIntKey` (`templates/php/models.go:148`) |
@@ -755,24 +768,32 @@ COGNATE_COMPAT_AUTOLOAD=<vendor>/autoload.php php compat/php/verify-go.php  # Go
 ```
 
 - The PHP side is this repository's; another checkout named by `COGNATE_FIXTURES_DIR` needs the includable harness (PR #23).
-- `<vendor>` is Cognate's `compat/php/composer.json` installed with the PHP that runs the check (Cognate lesson #2).
+- Install the dependencies in `compat/php/composer.json` with the same PHP executable that runs
+  `verify-go.php`. Use the resulting `vendor` directory for `<vendor>`.
 - The PHP → Go tests skip only when no checkout is found (neither this repository nor `COGNATE_FIXTURES_DIR`); the kit's runner fails on any skip.
 - The committed `compat/fixtures/go` fixtures came from Laravel Go v0.2.0 on go1.27.4.
   The v0.4.0 compatibility checks use freshly generated fixtures.
 
 ### Measured runs
 
-| Chain | Exit | Counts |
-|---|---|---|
-| kit-tidy1 | 0 | `go mod tidy` + `go mod verify`: 115 go.sum lines, all modules verified; go.laravel.com h1 matches the pin |
-| kit-vendor-l13a | 0 | illuminate 13.45.0, PHP 8.4.28 (offline install failed, network fallback; lesson #209) |
-| kit-e2a | 0 | Cognate harness main vs E2: verify 51/51 and 51/51, identical TAP; generate structure identical (54 lines); include: main exits 2, E2 returns with 10 helpers |
-| kit-test1 | 0 | gofmt -l none, go vet ok, go test: 61 passed, 0 failed, 0 skipped (7 top-level tests) |
-| kit-generate1 | 0 | compat/fixtures/go: 25 strings, 2 values, 4 cookies, 4 hashes, 2 sessions |
-| kit-php-l13a | 0 | Laravel PHP 13.45.0: 53 checks, 0 failed (42 compatible, 11 known incompatibilities) |
-| kit-vendor-l12a | 0 | illuminate 12.75.0, PHP 8.4.28 |
-| kit-php-l12a | 0 | Laravel PHP 12.75.0: 53 checks, 0 failed (42 compatible, 11 known incompatibilities), TAP lines identical to L13 |
-| kit-test2 | 0 | final branch head 3faa850: gofmt -l none, go vet ok, 61 passed, 0 failed, 0 skipped |
+All nine steps in the original compatibility run exited with status 0. After `go mod tidy`,
+`go.sum` had 115 lines. `go mod verify` verified every module, and the `h1` checksum for
+`go.laravel.com` matched the pin.
+
+The original and revised PHP harnesses each passed all 51 checks with identical TAP output.
+Both produced the same 54-line structure for `generate`. Including the original harness in
+another script ended the process with status 2. The revised harness returned control to the
+caller with 10 helpers available.
+
+The first Go test run covered 7 top-level tests. Both the initial and final runs recorded
+61 passes, 0 failures and 0 skips. On both runs, `gofmt -l` listed no files and `go vet` passed.
+The generator wrote 25 strings, 2 values, 4 cookies, 4 hashes and 2 sessions to
+`compat/fixtures/go`.
+
+The PHP checks used Illuminate 12.75.0 and 13.45.0 on PHP 8.4.28. The offline installation of
+13.45.0 failed, so the kit retried online and succeeded. Both Laravel versions produced
+identical TAP output for 53 checks each, with 0 failures. Of those checks, 42 confirmed
+compatibility and 11 confirmed known incompatibilities.
 
 ## The bridge's Go client
 
@@ -849,9 +870,9 @@ net/http details the client handles:
 
 | | Result |
 |---|---|
-| `go test ./bridge`: a stand-in PHP side over TCP and a Unix socket (signatures, PHP errors, unsigned and forged answers, timeouts, concurrency and the queue, retries, the response limit, the pool, cookie forwarding, session writes, contexts, forward streaming with a 20 MiB answer past a 1 MiB call limit, chunked bodies, every `Set-Cookie`, refusals) and a real `laravel.New` app with Laravel's default stacks | 43 passed, 0 failed, 0 skipped (br-test3); `gofmt -l` none, `go vet ./...` ok |
+| `go test ./bridge`: a stand-in PHP side over TCP and a Unix socket (signatures, PHP errors, unsigned and forged answers, timeouts, concurrency and the queue, retries, the response limit, the pool, cookie forwarding, session writes, contexts, forward streaming with a 20 MiB answer past a 1 MiB call limit, chunked bodies, every `Set-Cookie`, refusals) and a real `laravel.New` app with Laravel's default stacks | 43 passed, 0 failed, 0 skipped. `gofmt -l` listed no files and `go vet ./...` passed. |
 | shared vectors, read from `php/tests/fixtures/bridge-vectors.json` (this repository's, or `COGNATE_FIXTURES_DIR`'s) | key derivation, request, response, forward envelope and signature, forward answer, download, callback, callback answer: all equal (3 tests of the 43) |
-| e2e: Cognate's `examples/medialibrary/php` at 0f087e1 under `php artisan serve` on 127.0.0.1 (PHP 8.4.28, Laravel 13.45.0, 4 workers), the Go client in a `laravel.New` app | 16 passed, 0 failed, 0 skipped (10 tests, 6 subtests; br-e2e-2) |
+| e2e: Cognate's `examples/medialibrary/php` at 0f087e1 under `php artisan serve` on 127.0.0.1 (PHP 8.4.28, Laravel 13.45.0, 4 workers), the Go client in a `laravel.New` app | 16 passed, 0 failed, 0 skipped (10 tests, 6 subtests) |
 | call p50 / p99 (`diagnostics.ping`) | 16.11 / 25.30 ms |
 | forward p50 / p99 (`GET /panel/whoami` through the Go app) | 15.19 / 27.10 ms |
 | direct p50 / p99 (the same GET straight to PHP) | 14.53 / 37.62 ms |
@@ -912,9 +933,9 @@ a Unix-socket PHP server (FrankenPHP isn't in the image; Unix sockets are covere
    the fix), which applies `_method` and `X-HTTP-Method-Override` to a `POST`. A forwarded `POST`
    form with `_method=PATCH`, signed with its own method (`POST`, as the Rust client signs the
    request it forwards, `crates/cognate/src/forward.rs:235`), was refused with an unsigned 401
-   (measured: e2e "the same form forwarded as a POST", br-e2e-2). It now verifies with
-   `getRealMethod()` and Laravel still routes the request as `PATCH` (Cognate's ForwardTest; the Go
-   e2e case now gets PHP's signed answer from the `PATCH` route, br-f6-e2e2).
+   in the end-to-end test "the same form forwarded as a POST". The middleware now verifies with
+   `getRealMethod()`, and Laravel still routes the request as `PATCH`. Cognate's `ForwardTest`
+   covers the override. The Go test now receives PHP's signed answer from the `PATCH` route.
 
 ## The translation slice and the differential test
 

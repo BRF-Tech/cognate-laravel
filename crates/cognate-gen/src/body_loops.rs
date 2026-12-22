@@ -316,8 +316,8 @@ impl T<'_, '_> {
             cond = Some(cv);
         }
         self.vars.insert(var.clone(), Ty::Model(model.clone()));
-        // The callback's statements are counted with the whole statement (`credit_stmt` visits
-        // closures): not again here (v0.12, lesson #161).
+        // `credit_stmt` visits closures when it counts the enclosing statement.
+        // Counting the callback body here would count its statements twice.
         let counted = self.counts.translated;
         let b = self.block(&body);
         self.counts.translated = counted;
