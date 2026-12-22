@@ -25,7 +25,11 @@ fn main() -> ExitCode {
         args.remove(0);
     }
     match args.first().map(String::as_str) {
-        Some("generate") => generate::main(&args[1..]),
+        Some("generate") => cognate_gen::own_stack::run(|| generate::main(&args[1..]))
+            .unwrap_or_else(|e| {
+                eprintln!("error: {e}");
+                ExitCode::from(1)
+            }),
         Some("version" | "-V" | "--version") => {
             use cognate_gen::target::Target;
 

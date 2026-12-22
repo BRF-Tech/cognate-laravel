@@ -560,6 +560,9 @@ pub struct Model {
     /// The columns the model leaves out, which its JSON can't show: (column, why), in the
     /// table's order, then those php-facts reports and the schema hasn't got.
     pub left_out: Vec<(String, String)>,
+    /// What PHP does on its writes beyond the values given (`model_writes.rs`).
+    /// Boxed: the translation clones models into the frames of its recursion.
+    pub writes: Box<crate::model_writes::Writes>,
 }
 
 impl Model {
@@ -573,12 +576,34 @@ impl Model {
         } else {
             &["updated_at"]
         };
-        columns.iter().find_map(|c| {
-            self.left_out
-                .iter()
-                .find(|(x, _)| x == c)
-                .map(|(x, why)| (x.as_str(), why.as_str()))
-        })
+        columns
+            .iter()
+            .filter(|c| self.writes.stamps(c))
+            .find_map(|c| {
+                self.left_out
+                    .iter()
+                    .find(|(x, _)| x == c)
+                    .map(|(x, why)| (x.as_str(), why.as_str()))
+            })
+    }
+
+    /// A timestamp column a write of the model stamps in PHP that its table hasn't got: PHP's
+    /// query fails there.
+    pub fn stamp_missing(&self, insert: bool) -> Option<&'static str> {
+        [insert.then_some("created_at"), Some("updated_at")]
+            .into_iter()
+            .flatten()
+            .find(|c| {
+                self.writes.stamps(c)
+                    && !self.fields.iter().any(|f| f.name == *c)
+                    && !self.left_out.iter().any(|(x, _)| x == c)
+            })
+    }
+
+    /// Whether PHP stamps the timestamp `column` (`created_at`, `updated_at`) on a write of the
+    /// model, and the model has it.
+    pub fn stamps(&self, column: &str) -> bool {
+        self.writes.stamps(column) && self.fields.iter().any(|f| f.name == column)
     }
 }
 

@@ -11,6 +11,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::writes::Write;
 use super::{Counts, Ctx, E, Mode, S, T, Ty, field_ty};
 use crate::ir::{self, FieldType, RelationKind};
 use crate::names;
@@ -5621,7 +5622,12 @@ impl T<'_, '_> {
         let m = m.clone();
         let var_owned = var.to_owned();
         let var = &var_owned;
-        if self.stamp_left_out_gap(line, &m, false) {
+        let write = if method == "update" {
+            Write::Save
+        } else {
+            Write::Query
+        };
+        if self.write_rules_gap(line, &m, write) {
             return Some(None);
         }
         // `update([...])` is Eloquent's `fill()->save()` (`saving`; when a value changed,
@@ -5642,6 +5648,10 @@ impl T<'_, '_> {
                     self.app_gap(line, "update() with a computed array", String::new());
                     return Some(None);
                 };
+                let Some(filled) = self.fill_items(line, &m, "update()", items) else {
+                    return Some(None);
+                };
+                let items = &filled;
                 for item in items {
                     let Some(Expr::Str(k)) = &item.key else {
                         self.app_gap(line, "update() with a computed key", String::new());
@@ -5664,6 +5674,11 @@ impl T<'_, '_> {
                         format!("`${var}`: PHP's `fill()->save()` writes those too"),
                     );
                     return Some(None);
+                }
+                // Nothing to fill: `save()` writes nothing, and still fires `saved`.
+                if sets.is_empty() {
+                    let saved: Vec<_> = calls.into_iter().filter(|(_, e)| e != "updated").collect();
+                    return Some(self.observer_effects(line, var, &saved));
                 }
                 // The change check, when every value is compared as PHP compares it.
                 let mut fill = Vec::new();
@@ -5692,7 +5707,7 @@ impl T<'_, '_> {
                     calls.into_iter().partition(|(_, e)| e == "updated");
                 match why {
                     None => {
-                        let touch = (m.fields.iter().any(|f| f.name == "updated_at")
+                        let touch = (m.stamps("updated_at")
                             && !fill.iter().any(|(f, _, _)| f == "updated_at"))
                         .then(|| self.now_for(&m, "updated_at"));
                         // `getChanges()` in an `updated` observer (v0.12): what the update
@@ -5827,9 +5842,7 @@ impl T<'_, '_> {
                 ));
             }
         }
-        if m.fields.iter().any(|f| f.name == "updated_at")
-            && !sets.iter().any(|(f, _, _)| f == "updated_at")
-        {
+        if m.stamps("updated_at") && !sets.iter().any(|(f, _, _)| f == "updated_at") {
             sets.push(("updated_at".to_owned(), "=", self.now_for(&m, "updated_at")));
         }
         let mut out = vec![S::App(Box::new(AppS::Write {
@@ -6345,7 +6358,8 @@ impl T<'_, '_> {
             out.push((column_of_name(m, f), f.clone(), kind));
         }
         for ts in ["updated_at", "created_at"] {
-            if let Some(f) = m.fields.iter().find(|f| f.name == ts)
+            if m.stamps(ts)
+                && let Some(f) = m.fields.iter().find(|f| f.name == ts)
                 && !out.iter().any(|(_, x, _)| x == ts)
             {
                 // A stamp without a date cast holds what Eloquent set, not its text.
@@ -8450,13 +8464,14 @@ impl T<'_, '_> {
             }
             ("create", 1) if last => {
                 self.observed_create(line, &m.class, false)?;
-                if self.stamp_left_out_gap(line, m, true) {
+                if self.write_rules_gap(line, m, Write::Insert) {
                     return None;
                 }
                 let Some(Expr::Array(items)) = pos(0) else {
                     self.app_gap(line, "create() with a computed array", String::new());
                     return None;
                 };
+                let items = &self.fill_items(line, m, "create()", items)?;
                 let mut fields = Vec::new();
                 // A relation's create sets the foreign key.
                 for (f, op, v) in &q.filters {
@@ -8506,9 +8521,10 @@ impl T<'_, '_> {
                 // A stamp without a date cast holds what Eloquent set, not its text.
                 if wants_raw
                     && let Some(ts) = ["updated_at", "created_at"].into_iter().find(|ts| {
-                        m.fields
-                            .iter()
-                            .any(|f| f.name == *ts && f.uncast_time.is_some())
+                        m.stamps(ts)
+                            && m.fields
+                                .iter()
+                                .any(|f| f.name == *ts && f.uncast_time.is_some())
                             && raw
                                 .as_ref()
                                 .is_ok_and(|r| !r.iter().any(|(_, x, _)| x == ts))
@@ -8518,9 +8534,7 @@ impl T<'_, '_> {
                 }
                 if wants_raw && let Ok(r) = &mut raw {
                     for ts in ["updated_at", "created_at"] {
-                        if m.fields.iter().any(|f| f.name == ts)
-                            && !r.iter().any(|(_, x, _)| x == ts)
-                        {
+                        if m.stamps(ts) && !r.iter().any(|(_, x, _)| x == ts) {
                             r.push((ts.to_owned(), ts.to_owned(), "opt_time"));
                         }
                     }
@@ -8535,10 +8549,13 @@ impl T<'_, '_> {
                     self.created_raw = Some(raw);
                 }
                 for ts in ["created_at", "updated_at"] {
-                    if m.fields.iter().any(|f| f.name == ts) && !fields.iter().any(|(f, _)| f == ts)
-                    {
+                    if m.stamps(ts) && !fields.iter().any(|(f, _)| f == ts) {
                         fields.push((ts.to_owned(), self.now_for(m, ts)));
                     }
+                }
+                if fields.is_empty() {
+                    self.app_gap(line, "create() that sets no column", String::new());
+                    return None;
                 }
                 *create = Some(E::App(Box::new(AppE::Create {
                     model: m.name.clone(),

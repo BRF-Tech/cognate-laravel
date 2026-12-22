@@ -117,6 +117,10 @@ review list, none of which depends on a target), and `cognate_gen::render` write
 any `target::Target`, the report naming that target. `generate` is `render(analyze(..))` with this
 version's target, so another target, in this crate or in another one, renders the same analysis.
 
+Both commands' `generate`, and `cognate_gen::generate`, work on a thread of their own with a
+256 MiB stack, so how deep the app's PHP nests doesn't depend on the caller's stack. `load`,
+`analyze` and `render`, called one by one, run on the caller's.
+
 The IR names what the app's code is, never how a target spells it. The application services and
 the handlers' islands are a typed tree of PHP-level operations (`php_ir`): expressions with the
 type the translator decided, statements, function bodies, and the classes as items (structs with
@@ -2505,6 +2509,48 @@ and reason in its `details` (`cut`, `cut_reason`) and its reasons, and every gap
 A guard-prefix route never counts in `routes.complete`: the differential test judges its error
 paths, and its success path answers 501. A prefix is kept only when the body's first statement
 is translated, no handler parameter is a gap, and the prefix doesn't already end every path.
+
+### What Eloquent adds to a write, and leaves out
+
+A model's write is translated only when what Eloquent does around the given values is known. The
+rules are read from the model's classes in PHP's order (the class, its traits, its parent), up to
+Eloquent's `Model`, `Foundation\Auth\User` or `Pivot`; a parent or a trait of a package that isn't
+in the checked list makes them unknown, and the write answers 501 with the reason
+(`model_writes.rs`).
+
+- **Timestamps.** A write stamps the columns PHP stamps: none with `$timestamps = false`, not the
+  one whose constant (`CREATED_AT`, `UPDATED_AT`) is null. 501: a constant that names another
+  column, a value that isn't a literal, a class that overrides `usesTimestamps()` or another of
+  `HasTimestamps`' methods or writes `$timestamps`, and a stamped column the table hasn't got
+  (PHP's query fails).
+- **`$touches`.** A model with a non-empty `$touches` writes its parents' `updated_at` after a
+  save: its `create()`, `update([..])`, `save()`, `firstOrCreate()`, `updateOrCreate()` and
+  `forceFill([..])->saveQuietly()` answer 501 naming the relations. `increment()`, `decrement()` and
+  a query's `update()` touch no parent in PHP and are translated.
+- **Mass assignment.** `create()`, `update([..])`, `new Model([..])` and the values of
+  `firstOrNew()`, `firstOrCreate()` and `updateOrCreate()` keep the keys the model fills
+  (`$fillable`, `$guarded`; on Laravel 13 `#[Fillable]`, `#[Guarded]` and `#[Unguarded]` too, which
+  Laravel 12 doesn't read) and leave the others out, as PHP does. The arrays have literal keys, so
+  the choice is made when the code is generated; an array the code builds is still a gap. A key is
+  left out only when PHP can't do anything else with it: php-facts says the booted app neither lifts
+  the guards nor makes a dropped key throw (`laravel.mass_assignment`), no code of the app calls
+  `unguard()`, `reguard()`, `unguarded()`, `shouldBeStrict()` or
+  `preventSilentlyDiscardingAttributes()`, and the value left out computes nothing (a literal, a
+  variable, `now()`). Otherwise the write answers 501, as does one on a model that guards every key
+  (PHP throws a `MassAssignmentException`), with a key the table hasn't got on a model with
+  `$guarded`, on a model that overrides or calls what decides its fillable keys, or where
+  model:show's `fillable` flag says otherwise. `firstOrNew()` looks for a key that isn't fillable and
+  leaves it out of the new model; the same in `firstOrCreate()` or `updateOrCreate()` is a gap.
+  `forceFill()`, an assignment, a query's `update()` and the foreign key a relation's write sets
+  aren't filtered. With php-facts from before `laravel.mass_assignment`, a write whose keys are all
+  fillable is translated and any other is a gap.
+
+These rules only take writes away. A write that fires a model event is translated only when the
+listeners of that event are known and translated too ([model events](#transactions-jobs-and-model-events)); a query's
+`update()` and `saveQuietly()` fire none.
+
+The [write examples](../crates/cognate-gen/tests/fixtures/writes-app/cases.json) give the
+translated and refused forms, with PHP's answers on Laravel 12 and 13.
 
 ### More handler rules (v0.10)
 

@@ -1,0 +1,759 @@
+{
+    "laravel": "13.48.0",
+    "php": "8.4.28",
+    "answers": {
+        "stamps/stampedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":1}"
+        },
+        "stamps/stampedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":1}"
+        },
+        "stamps/stampedSave": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":1}"
+        },
+        "stamps/stampedNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":1}"
+        },
+        "stamps/stampedFirstOrNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":1}"
+        },
+        "stamps/stampedFirstOrCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":1}"
+        },
+        "stamps/stampedInserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":1}"
+        },
+        "stamps/stampedUpserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":1}"
+        },
+        "stamps/stampedIncrement": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":1}"
+        },
+        "stamps/stampedForced": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":1}"
+        },
+        "stamps/stampedMass": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":1}"
+        },
+        "stamps/plainCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/plainUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/plainSave": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/plainNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/plainFirstOrNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/plainFirstOrCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/plainInserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/plainUpserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/plainIncrement": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/plainForced": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/plainMass": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/undatedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":0}"
+        },
+        "stamps/undatedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/undatedSave": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/undatedNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":0}"
+        },
+        "stamps/undatedFirstOrNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":0}"
+        },
+        "stamps/undatedFirstOrCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":0}"
+        },
+        "stamps/undatedInserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":0}"
+        },
+        "stamps/undatedUpserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/undatedIncrement": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/undatedForced": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/undatedMass": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/uncreatedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":1}"
+        },
+        "stamps/uncreatedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":1}"
+        },
+        "stamps/uncreatedNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":1}"
+        },
+        "stamps/uncreatedInserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":1}"
+        },
+        "stamps/traitedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/traitedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/traitedSave": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/childCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/childUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/childSave": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/renamedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":0}"
+        },
+        "stamps/renamedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/renamedIncrement": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/renamedMass": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/askedCreate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "stamps/askedUpdate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "stamps/askedIncrement": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "stamps/askedMass": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":0}"
+        },
+        "stamps/switchedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":1}"
+        },
+        "stamps/switchedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":0,\"updated\":1}"
+        },
+        "touches/pageCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":1}"
+        },
+        "touches/pageUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":1}"
+        },
+        "touches/pageSave": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":1}"
+        },
+        "touches/pageSame": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":0}"
+        },
+        "touches/pageUpserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":1}"
+        },
+        "touches/pageForced": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":1}"
+        },
+        "touches/pageIncrement": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":0}"
+        },
+        "touches/pageMass": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":0}"
+        },
+        "touches/sheetCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":1}"
+        },
+        "touches/sheetUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":1}"
+        },
+        "touches/leafUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":0}"
+        },
+        "touches/leafCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"touched\":0}"
+        },
+        "fills/narrowCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/narrowUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/fencedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/fencedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/shutCreate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/shutUpdate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/markedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/markedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/walledCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/walledUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/openedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/openedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/widenedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":0}"
+        },
+        "fills/widenedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":0}"
+        },
+        "fills/narrowKept": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/narrowNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":0}"
+        },
+        "fills/narrowFirstOrNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/narrowFirstOrCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/narrowInserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/narrowUpserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/narrowSought": {
+            "status": 200,
+            "body": "{\"rows\":2,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/narrowSoughtUpdate": {
+            "status": 200,
+            "body": "{\"rows\":2,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/narrowSoughtNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/narrowLocal": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":0}"
+        },
+        "fills/narrowComputed": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":0,\"side\":1}"
+        },
+        "fills/narrowForced": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowForceCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowMass": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowSet": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowArray": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":0}"
+        },
+        "fills/narrowUpdateArray": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/fencedGhost": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":0}"
+        },
+        "fills/openKeyed": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":1}"
+        }
+    },
+    "strict": {
+        "fills/narrowCreate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowUpdate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/fencedCreate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/fencedUpdate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/shutCreate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/shutUpdate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/markedCreate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/markedUpdate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/walledCreate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/walledUpdate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/openedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/openedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/widenedCreate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/widenedUpdate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowKept": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/narrowNew": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowFirstOrNew": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowFirstOrCreate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowInserted": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowUpserted": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowSought": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowSoughtUpdate": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowSoughtNew": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowLocal": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowComputed": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowForced": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowForceCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowMass": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowSet": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowArray": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/narrowUpdateArray": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/fencedGhost": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/openKeyed": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":1}"
+        }
+    },
+    "unguarded": {
+        "fills/narrowCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/narrowUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/fencedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/fencedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/shutCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/shutUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/markedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/markedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/walledCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/walledUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/openedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/openedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/widenedCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/widenedUpdate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/narrowKept": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":0}"
+        },
+        "fills/narrowNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowFirstOrNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/narrowFirstOrCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/narrowInserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/narrowUpserted": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/narrowSought": {
+            "status": 200,
+            "body": "{\"rows\":2,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/narrowSoughtUpdate": {
+            "status": 200,
+            "body": "{\"rows\":2,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/narrowSoughtNew": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/narrowLocal": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":0}"
+        },
+        "fills/narrowComputed": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":0,\"side\":1}"
+        },
+        "fills/narrowForced": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowForceCreate": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowMass": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowSet": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowArray": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":0,\"ranked\":1}"
+        },
+        "fills/narrowUpdateArray": {
+            "status": 200,
+            "body": "{\"rows\":1,\"noted\":1,\"ranked\":1}"
+        },
+        "fills/fencedGhost": {
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        "fills/openKeyed": {
+            "status": 200,
+            "body": "{\"rows\":1,\"created\":1,\"updated\":1}"
+        }
+    },
+    "keys": {
+        "Narrow": {
+            "id": "dropped",
+            "label": "kept",
+            "note": "kept",
+            "rank": "dropped",
+            "Rank": "dropped",
+            "RANK": "dropped",
+            "Label": "dropped",
+            "created_at": "dropped",
+            "ghost": "dropped",
+            "_ghost": "dropped",
+            "note->a": "dropped"
+        },
+        "Fenced": {
+            "id": "kept",
+            "label": "kept",
+            "note": "kept",
+            "rank": "dropped",
+            "Rank": "dropped",
+            "RANK": "dropped",
+            "Label": "dropped",
+            "created_at": "kept",
+            "ghost": "dropped",
+            "_ghost": "dropped",
+            "note->a": "dropped"
+        },
+        "Shut": {
+            "id": "throws",
+            "label": "throws",
+            "note": "throws",
+            "rank": "throws",
+            "Rank": "throws",
+            "RANK": "throws",
+            "Label": "throws",
+            "created_at": "throws",
+            "ghost": "throws",
+            "_ghost": "throws",
+            "note->a": "throws"
+        },
+        "Marked": {
+            "id": "dropped",
+            "label": "kept",
+            "note": "kept",
+            "rank": "dropped",
+            "Rank": "dropped",
+            "RANK": "dropped",
+            "Label": "dropped",
+            "created_at": "dropped",
+            "ghost": "dropped",
+            "_ghost": "dropped",
+            "note->a": "dropped"
+        },
+        "Walled": {
+            "id": "kept",
+            "label": "kept",
+            "note": "kept",
+            "rank": "dropped",
+            "Rank": "dropped",
+            "RANK": "dropped",
+            "Label": "dropped",
+            "created_at": "kept",
+            "ghost": "dropped",
+            "_ghost": "dropped",
+            "note->a": "dropped"
+        },
+        "Opened": {
+            "id": "kept",
+            "label": "kept",
+            "note": "kept",
+            "rank": "kept",
+            "Rank": "kept",
+            "RANK": "kept",
+            "Label": "kept",
+            "created_at": "kept",
+            "ghost": "kept",
+            "_ghost": "dropped",
+            "note->a": "kept"
+        },
+        "Stamped": {
+            "id": "kept",
+            "label": "kept",
+            "note": "kept",
+            "rank": "kept",
+            "Rank": "kept",
+            "RANK": "kept",
+            "Label": "kept",
+            "created_at": "kept",
+            "ghost": "kept",
+            "_ghost": "dropped",
+            "note->a": "kept"
+        }
+    }
+}

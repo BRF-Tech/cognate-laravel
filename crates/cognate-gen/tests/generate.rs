@@ -158,6 +158,8 @@ use cognate_gen::{Options, SchemaSource};
 
 #[path = "common/model_events.rs"]
 mod model_events;
+#[path = "common/model_writes.rs"]
+mod model_writes;
 #[path = "common/objects.rs"]
 mod objects;
 #[path = "common/policy_reach.rs"]
@@ -196,6 +198,7 @@ const FIXTURES: &[&str] = &[
     "routes-app",
     "handles-app",
     "keyed-app",
+    "writes-app",
 ];
 
 fn root() -> PathBuf {
@@ -253,6 +256,7 @@ fn options(fixture: &str) -> Options {
             root().join("../../php/tests/fixtures/keyed-app"),
             "keyed-fixture-rust",
         ),
+        "writes-app" => (fixtures.join("app"), "writes-fixture-rust"),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
     Options {
@@ -5123,6 +5127,13 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 /// `updated_at` (an `update_values` of a computed value right after an `update!` that set it).
 #[test]
 fn every_write_of_a_stamped_model_sets_its_stamps() {
+    // The models of writes-app that have a timestamp column PHP doesn't stamp.
+    const UNSTAMPED: &[(&str, &[&str])] = &[
+        ("Plain", &["created_at", "updated_at"]),
+        ("Child", &["created_at", "updated_at"]),
+        ("Undated", &["updated_at"]),
+        ("Uncreated", &["created_at"]),
+    ];
     let golden = root().join("tests/golden");
     let mut bad: Vec<String> = Vec::new();
     let (mut writes, mut stamped_models) = (0, 0);
@@ -5163,6 +5174,11 @@ fn every_write_of_a_stamped_model_sets_its_stamps() {
                         }
                         stamps.push(stamp);
                     }
+                }
+                if app.ends_with("writes-app")
+                    && let Some((_, php)) = UNSTAMPED.iter().find(|(m, _)| *m == name)
+                {
+                    stamps.retain(|s| !php.contains(s));
                 }
                 if !stamps.is_empty() {
                     stamped_models += 1;
@@ -9465,6 +9481,77 @@ fn a_route_is_not_complete_when_an_interface_reaches_an_untranslated_method() {
 #[test]
 fn the_calls_followed_by_name_still_count_against_a_route() {
     let bad = stub_reach_rows(stub_reach::GUARDS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// What is wrong with writes-app's routes of one group of cases (`common/model_writes.rs`), on
+/// both Laravel versions.
+fn model_writes(group: &str) -> Vec<String> {
+    let fixtures = root().join("tests/fixtures");
+    let mut bad = Vec::new();
+    for (major, version) in [(12, "12.77.0"), (13, "13.48.0")] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut options = options("writes-app");
+        options.php_facts = model_writes::facts(&fixtures, dir.path(), |f| {
+            model_writes::laravel(f, version);
+        });
+        let generated = cognate_gen::generate(&options).expect("generate");
+        let report = serde_json::to_value(&generated.report).unwrap();
+        bad.extend(model_writes::check(
+            &fixtures, group, "rust", major, &report,
+        ));
+    }
+    bad
+}
+
+/// A write stamps the timestamps the model has in PHP and no other: `$timestamps = false` and a
+/// null `CREATED_AT` or `UPDATED_AT` stamp none, on the class or its parent.
+#[test]
+fn a_write_stamps_what_the_model_stamps() {
+    let bad = model_writes("stamps");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A write of a model with `$touches` isn't translated: PHP stamps its parents after it.
+#[test]
+fn a_write_that_touches_parents_is_a_gap() {
+    let bad = model_writes("touches");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// `create()`, `update()` and the like keep the keys the model fills and drop the others, as PHP
+/// does; an array the code builds has no keys to filter yet, so its write isn't translated.
+#[test]
+fn a_write_fills_what_the_model_fills() {
+    let bad = model_writes("fills");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A key is only dropped when nothing in the app can make PHP throw on it or fill it.
+#[test]
+fn a_key_is_dropped_only_where_php_drops_it() {
+    let fixtures = root().join("tests/fixtures");
+    let bad = model_writes::check_drops(&fixtures, "rust", |facts, app| {
+        let mut options = options("writes-app");
+        options.php_facts = facts.to_owned();
+        options.app_dir = app.to_owned();
+        let generated = cognate_gen::generate(&options).expect("generate");
+        serde_json::to_value(&generated.report).unwrap()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A listener PHP runs on a write's events keeps the write in PHP, whatever is known of its
+/// stamps and keys.
+#[test]
+fn a_write_whose_event_has_a_listener_is_a_gap() {
+    let fixtures = root().join("tests/fixtures");
+    let bad = model_writes::check_listeners(&fixtures, "rust", |facts| {
+        let mut options = options("writes-app");
+        options.php_facts = facts.to_owned();
+        let generated = cognate_gen::generate(&options).expect("generate");
+        serde_json::to_value(&generated.report).unwrap()
+    });
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 

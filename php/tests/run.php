@@ -405,6 +405,7 @@ if (is_array($facts)) {
     $check(($facts['laravel']['providers'] ?? null) === ['App\Providers\AppServiceProvider'], "golden: the app's own service providers, in registration order (packages' left out)");
     $digest = ['class' => 'App\Listeners\QueuePostDigest', 'method' => 'handle', 'queued' => false];
     $check(($facts['laravel']['events']['events']['App\Events\PostPublished'] ?? null) === [$digest, $digest] && ($facts['laravel']['events']['wildcards'] ?? null) === [], "golden: an app event's listeners as the dispatcher holds them (found by discovery and registered with Event::listen(): twice)");
+    $check(($facts['laravel']['mass_assignment'] ?? null) === ['unguarded' => false, 'prevents_silent_discards' => false], "golden: the booted app's mass assignment switches");
 
     // Route model binding, read from the router: a `{x:col}` field (route:list prints it in a
     // required parameter only), a route key from the model or a trait, scoped bindings, and the

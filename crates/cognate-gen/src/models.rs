@@ -465,7 +465,7 @@ fn class_row(class: &str) -> Option<&'static ClassRow> {
 
 /// A class a model whose cast set its source proves may extend directly (`cast_set`): a `base`
 /// row.
-fn cast_base(class: &str) -> bool {
+pub(crate) fn cast_base(class: &str) -> bool {
     class_row(class).is_some_and(|r| r.3 == "base")
 }
 
@@ -475,13 +475,18 @@ fn cast_trait(class: &str) -> bool {
     class_row(class).is_some_and(|r| r.3 == "trait" && r.4 != "unknown")
 }
 
+/// A package's trait a model may use, checked in the version its row gives.
+pub(crate) fn known_trait(class: &str) -> bool {
+    class_row(class).is_some_and(|r| r.3 == "trait")
+}
+
 /// Eloquent's soft-delete trait, the row that casts `DELETED_AT` (`deleted_at`) to `datetime`.
 fn soft_deletes(class: &str) -> bool {
     class_row(class).is_some_and(|r| r.4 == "adds deleted_at: datetime")
 }
 
 /// Eloquent's pivot base, whose key doesn't increment unless the class says so.
-const PIVOT: &str = "Illuminate\\Database\\Eloquent\\Relations\\Pivot";
+pub(crate) const PIVOT: &str = "Illuminate\\Database\\Eloquent\\Relations\\Pivot";
 
 /// Methods whose override changes a model's casts or the key and timestamp columns they cover.
 const CAST_METHODS: &[&str] = &[
@@ -500,7 +505,7 @@ const CAST_METHODS: &[&str] = &[
 ];
 
 /// The namespace of Eloquent's model attributes (Laravel 13).
-const ELOQUENT_ATTRIBUTES: &str = "Illuminate\\Database\\Eloquent\\Attributes\\";
+pub(crate) const ELOQUENT_ATTRIBUTES: &str = "Illuminate\\Database\\Eloquent\\Attributes\\";
 
 /// Eloquent's model attributes that set the key, its type, the timestamps or the date format
 /// (`Model::initializeModelAttributes()`, `HasTimestamps::initializeHasTimestamps()`,
@@ -602,7 +607,7 @@ pub(crate) fn model_attributes(c: &php::Class) -> ModelAttributes {
 /// The names `#[Hidden(..)]`, `#[Visible(..)]` or `#[Appends(..)]` gives (`...$columns`: a first
 /// argument that is an array is the list, else every argument is a name), when each is a literal
 /// string: positional, with no spread and no key.
-fn attribute_names(args: &[php::Arg]) -> Option<Vec<String>> {
+pub(crate) fn attribute_names(args: &[php::Arg]) -> Option<Vec<String>> {
     if args.iter().any(|a| a.spread || a.name.is_some()) {
         return None;
     }
@@ -779,6 +784,7 @@ fn analyze_with(
     }
 
     let mut pending: Vec<Pending> = Vec::new();
+    let mass_assignment = crate::model_writes::app_wide(facts);
     for m in classes {
         let base = names::type_name(names::basename(&m.class));
         let name = if basenames[&base] > 1 {
@@ -810,6 +816,8 @@ fn analyze_with(
             .find(|(_, class)| *class == m.class)
             .map(|(alias, _)| alias.clone())
             .unwrap_or_else(|| m.class.clone());
+        let columns = table.columns.iter().map(|c| c.name.clone()).collect();
+        let writes = crate::model_writes::of(facts, m, columns, &mass_assignment);
         pending.push(Pending {
             php: m.clone(),
             name: name.clone(),
@@ -828,6 +836,7 @@ fn analyze_with(
                 notes: Vec::new(),
                 authenticatable: false,
                 left_out: Vec::new(),
+                writes: Box::new(writes),
             },
             gaps: Vec::new(),
         });
@@ -2523,38 +2532,28 @@ pub(crate) fn cast_set(file: &php::File, class: &str) -> Result<BTreeMap<String,
         why.push("mergeCasts".to_owned());
     }
     why.extend(model_attributes(c).why);
-    let mut declared: Vec<(String, String)> = Vec::new();
+    let mut own: Vec<(String, String)> = Vec::new();
     if let Some(p) = c
         .properties
         .iter()
         .find(|p| p.name == "casts" && !p.is_static)
     {
         match p.default.as_ref().and_then(literal_casts) {
-            Some(items) => declared.extend(items),
+            Some(items) => own.extend(items),
             None => why.push("computed `$casts`".to_owned()),
         }
     }
     if let Some(m) = c.method("casts") {
         match m.body.as_slice() {
             [php::Stmt::Return(_, Some(e))] if literal_casts(e).is_some() => {
-                declared.extend(literal_casts(e).unwrap_or_default());
+                own.extend(literal_casts(e).unwrap_or_default());
             }
             _ => why.push("computed casts()".to_owned()),
         }
     }
     // A property's (`$name`) or a constant's literal value, when declared.
     let mut literal = |name: &str, ok: fn(&Expr) -> bool| -> Option<Expr> {
-        let (label, found) = c
-            .properties
-            .iter()
-            .find(|p| p.name == name && !p.is_static)
-            .map(|p| (format!("${name}"), p.default.clone().unwrap_or(Expr::Null)))
-            .or_else(|| {
-                c.constants
-                    .iter()
-                    .find(|(n, _)| n == name)
-                    .map(|(_, e)| (name.to_owned(), e.clone()))
-            })?;
+        let (label, found) = declared(c, name)?;
         if ok(&found) {
             Some(found)
         } else {
@@ -2593,13 +2592,28 @@ pub(crate) fn cast_set(file: &php::File, class: &str) -> Result<BTreeMap<String,
             set.insert(column, "datetime".to_owned());
         }
     }
-    set.extend(declared);
+    set.extend(own);
     if traits.iter().copied().any(soft_deletes)
         && let Some(column) = deleted
     {
         set.entry(column).or_insert_with(|| "datetime".to_owned());
     }
     Ok(set)
+}
+
+/// The property `$name` or the constant `name` a class declares: how it is written, and its value
+/// (null for a property without one).
+pub(crate) fn declared(c: &php::Class, name: &str) -> Option<(String, Expr)> {
+    c.properties
+        .iter()
+        .find(|p| p.name == name && !p.is_static)
+        .map(|p| (format!("${name}"), p.default.clone().unwrap_or(Expr::Null)))
+        .or_else(|| {
+            c.constants
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, e)| (name.to_owned(), e.clone()))
+        })
 }
 
 /// `$this->casts` or an item of it, as an assignment's target.

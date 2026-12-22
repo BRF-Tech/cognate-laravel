@@ -33,7 +33,8 @@ PHP can produce come from `vendor/bin/cognate-facts`, a command in the Composer 
   route parameter out, [generate.md](generate.md)); the app's own service providers the
   booted app loaded, in the order it registered them (`php/src/Audit/Facts/providers.php`), and
   the listeners the booted app's event dispatcher holds for each of the app's own event classes,
-  in the order it calls them (`php/src/Audit/Facts/events.php`);
+  in the order it calls them (`php/src/Audit/Facts/events.php`), and whether the booted app lifts
+  mass assignment's guards or makes a dropped key throw (`php/src/Audit/Facts/mass-assignment.php`);
 - **models** from `php artisan model:show --json`, one call per model;
 - **lazy loading** (optional) recorded while the app's test suite runs.
 
@@ -69,7 +70,7 @@ the PHP binary that runs it for every child process; `--php` picks another.
 | `setup` | copy the app, write a throwaway `.env`, `composer install --no-scripts`, `composer require --dev` brf-tech/cognate-laravel and Larastan into the copy, `php artisan package:discover` | nothing else can run if the copy or the install fails; if only Larastan can't be added (status `partial`) the artisan stages still run |
 | `phpstan` | PHPStan with Larastan and the Cognate collectors over the app's own autoloaded code | `types` stays empty |
 | `migrate` | `php artisan migrate --force` on the copy's empty SQLite database, so `model:show` sees columns; then the tenant migrations, one file at a time, on a second one (see [Tenant migrations](#tenant-migrations)) | warning; `model:show` sees the tables that did get created. A failed tenant migration is a warning naming the file, and the files after it still run |
-| `route:list` | `php artisan route:list --json`, then `route-wheres.php`, `providers.php` and `events.php` in the booted app | `laravel.routes` stays empty; a failure of one of the scripts is a warning (`laravel.providers` or `laravel.events` is left out) |
+| `route:list` | `php artisan route:list --json`, then `route-wheres.php`, `providers.php`, `events.php` and `mass-assignment.php` in the booted app | `laravel.routes` stays empty; a failure of one of the scripts is a warning (`laravel.providers`, `laravel.events` or `laravel.mass_assignment` is left out) |
 | `model:show` | `php artisan model:show <class> --json` for every non-abstract model, in parallel (`--jobs`); a second time against the tenant database when tenant migrations ran | a database error is retried once on the copy's SQLite connection (see below); otherwise the model is left out of `laravel.models` and the failure names it in `errors[].subject` |
 | `lazy_loading` | only with `--run-tests` or `--lazy-loading-log` | `lazy_loading.recorded` stays `false` |
 
@@ -313,6 +314,10 @@ laravel
                 class implements ShouldQueue), {closure: "file:line"} or {unknown}. Event
                 discovery and Event::listen() both end up here, so a listener registered both
                 ways is listed twice, as PHP runs it twice. Absent when events.php didn't run
+  mass_assignment {unguarded, prevents_silent_discards}: Eloquent's switches for every model once
+                the app has booted (`Model::unguard()`,
+                `Model::preventSilentlyDiscardingAttributes()`); absent when mass-assignment.php
+                didn't run
 lazy_loading    {recorded, violations[{model, relation, count}]}
 errors[]        {stage: phpstan|route:list|model:show|lazy_loading, message}
 ```

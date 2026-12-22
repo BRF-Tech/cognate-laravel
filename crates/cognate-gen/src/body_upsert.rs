@@ -25,6 +25,7 @@
 
 use super::app::{AppE, AppQuery, AppS, ColTy};
 use super::tx::WriteKind;
+use super::writes::Write;
 use super::{E, S, T, Ty};
 use crate::ir::{self, FieldType};
 use crate::names;
@@ -507,7 +508,7 @@ impl T<'_, '_> {
         } else {
             "firstOrCreate"
         };
-        if self.stamp_left_out_gap(line, m, true) {
+        if self.write_rules_gap(line, m, Write::Insert) {
             return None;
         }
         for a in args.iter().take(2) {
@@ -551,6 +552,7 @@ impl T<'_, '_> {
                 return None;
             }
         };
+        let value_items = &self.fill_items(line, m, &format!("{name}()"), value_items)?;
         if q.filters.iter().any(|(_, op, _)| *op != "eq_raw")
             || !q.groups.is_empty()
             || !q.guards.is_empty()
@@ -584,6 +586,17 @@ impl T<'_, '_> {
                 gap(self, "with a computed key", String::new());
                 return None;
             };
+            if !self.fill_key(line, m, &format!("{name}()"), k, None)? {
+                gap(
+                    self,
+                    "whose find has a key that isn't fillable",
+                    format!(
+                        "`{}::{k}`: PHP looks for it and leaves it out of the new row",
+                        m.name
+                    ),
+                );
+                return None;
+            }
             let (f, v) = self.column_value(line, m, k, &item.value)?;
             // PHP's `where($col, null)` is `whereNull`; laravel-rust's `eq` takes the value.
             if matches!(&v, E::App(a) if matches!(&**a, AppE::Column { col: ColTy { from_opt: true, .. }, .. }))
@@ -641,9 +654,7 @@ impl T<'_, '_> {
         }
         let mut stamps = Vec::new();
         for ts in ["created_at", "updated_at"] {
-            if m.fields.iter().any(|f| f.name == ts)
-                && !find.iter().chain(&values).any(|(f, _)| f == ts)
-            {
+            if m.stamps(ts) && !find.iter().chain(&values).any(|(f, _)| f == ts) {
                 stamps.push((ts.to_owned(), self.now_for(m, ts)));
             }
         }
@@ -684,9 +695,7 @@ impl T<'_, '_> {
                 }
                 compare.push(cmp);
             }
-            if m.fields.iter().any(|f| f.name == "updated_at")
-                && !values.iter().any(|(f, _)| f == "updated_at")
-            {
+            if m.stamps("updated_at") && !values.iter().any(|(f, _)| f == "updated_at") {
                 touch = Some(self.now_for(m, "updated_at"));
             }
         }
@@ -1021,6 +1030,27 @@ impl T<'_, '_> {
                 return Some(None);
             }
         };
+        // The new model is filled: the keys mass assignment drops stay in the find alone, and a
+        // value of theirs isn't computed.
+        let call = if fresh.is_some() {
+            "new model's fill()"
+        } else {
+            "firstOrNew()"
+        };
+        let items: Vec<&php::ArrayItem> = find_items.iter().chain(value_items).collect();
+        let mut filled = Vec::new();
+        for ((k, temp, in_find), item) in temps.into_iter().zip(items) {
+            let value = (!in_find).then_some(&item.value);
+            match self.fill_key(line, &m, call, &k, value) {
+                Some(true) => filled.push((k, temp, in_find)),
+                Some(false) if in_find => {}
+                Some(false) => {
+                    out.retain(|s| !matches!(s, S::Let { name, .. } if *name == temp));
+                }
+                None => return Some(None),
+            }
+        }
+        let temps = filled;
         // `getAttributes()` of the new model (v0.11), when a `created` observer reads it.
         let mut raw: Result<Vec<(String, String, &'static str)>, String> = Ok(Vec::new());
         if self.observers_read_attributes(&m.class) {
@@ -1278,7 +1308,7 @@ impl T<'_, '_> {
     pub(super) fn draft_save(&mut self, line: u32, var: &str) -> Option<Vec<S>> {
         let d = self.drafts.get(var)?.clone();
         let m = self.ctx.app?.models.get(&d.model)?.clone();
-        if self.stamp_left_out_gap(line, &m, true) {
+        if self.write_rules_gap(line, &m, Write::Insert) {
             return None;
         }
         if self.scopes.last().copied().unwrap_or(0) != d.scope {
@@ -1302,9 +1332,10 @@ impl T<'_, '_> {
         // the new key, as `performInsert` adds them. PHP holds a stamp without a date cast as the
         // text it wrote.
         let uncast_stamp = ["updated_at", "created_at"].into_iter().find(|ts| {
-            m.fields
-                .iter()
-                .any(|f| f.name == *ts && f.uncast_time.is_some())
+            m.stamps(ts)
+                && m.fields
+                    .iter()
+                    .any(|f| f.name == *ts && f.uncast_time.is_some())
         });
         let created_raw = match &d.raw {
             Ok(_) if self.observers_read_attributes(&m.class) && uncast_stamp.is_some() => {
@@ -1323,9 +1354,7 @@ impl T<'_, '_> {
                     }
                 }
                 for ts in ["updated_at", "created_at"] {
-                    if m.fields.iter().any(|f| f.name == ts)
-                        && !attrs.iter().any(|(_, x, _)| x == ts)
-                    {
+                    if m.stamps(ts) && !attrs.iter().any(|(_, x, _)| x == ts) {
                         attrs.push((ts.to_owned(), ts.to_owned(), "opt_time"));
                     }
                 }
@@ -1353,9 +1382,8 @@ impl T<'_, '_> {
             let cmp = self.compare_of(&m, &field).ok()?;
             compare.push((f.clone(), cmp));
         }
-        let touch = (m.fields.iter().any(|f| f.name == "updated_at")
-            && !d.assigned.iter().any(|f| f == "updated_at"))
-        .then(|| self.now_for(&m, "updated_at"));
+        let touch = (m.stamps("updated_at") && !d.assigned.iter().any(|f| f == "updated_at"))
+            .then(|| self.now_for(&m, "updated_at"));
         // `getChanges()` in an `updated` observer (v0.12): what the found row's update changed,
         // in its column order.
         let changes = if !compare.is_empty() && self.updated_reads_changes(&fill_calls) {
@@ -1384,9 +1412,7 @@ impl T<'_, '_> {
             self.split_calls(line, var, &calls, created_raw.is_some(), changes.is_some())?;
         let mut stamps = Vec::new();
         for ts in ["created_at", "updated_at"] {
-            if m.fields.iter().any(|f| f.name == ts)
-                && !d.given.iter().chain(&d.assigned).any(|f| f == ts)
-            {
+            if m.stamps(ts) && !d.given.iter().chain(&d.assigned).any(|f| f == ts) {
                 stamps.push((ts.to_owned(), self.now_for(&m, ts)));
             }
         }

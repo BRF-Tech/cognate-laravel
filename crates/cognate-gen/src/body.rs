@@ -44,6 +44,10 @@ pub mod views;
 pub mod walk;
 #[path = "body_worker.rs"]
 pub mod worker;
+#[path = "body_writes.rs"]
+pub mod writes;
+
+use writes::Write;
 
 pub use app::{AppCtx, AppE, AppFn, AppQuery, AppS, ColTy, FIND_KEY, FnParam, QEnd};
 
@@ -3429,7 +3433,7 @@ impl<'c, 'a> T<'c, 'a> {
             return None;
         };
         if let Some(m) = self.ctx.app.and_then(|a| a.model(&model))
-            && self.stamp_left_out_gap(line, m, false)
+            && self.write_rules_gap(line, m, Write::Save)
         {
             return Some(None);
         }
@@ -3484,9 +3488,16 @@ impl<'c, 'a> T<'c, 'a> {
         }
         // `save()` touches `updated_at` with PHP's clock: the generated clock writes it, so
         // laravel-rust's own (which a replay can't move) doesn't.
-        if columns.iter().any(|(n, ft, _)| {
-            n == "updated_at" && matches!(ft, FieldType::Timestamp | FieldType::DateTime)
-        }) && !fields.iter().any(|(f, _)| f == "updated_at")
+        let stamped = self
+            .ctx
+            .app
+            .and_then(|a| a.model(&model))
+            .is_none_or(|m| m.stamps("updated_at"));
+        if stamped
+            && columns.iter().any(|(n, ft, _)| {
+                n == "updated_at" && matches!(ft, FieldType::Timestamp | FieldType::DateTime)
+            })
+            && !fields.iter().any(|(f, _)| f == "updated_at")
         {
             fields.push(("updated_at".to_owned(), E::Now));
         }
@@ -3528,24 +3539,6 @@ fn category(gaps: &[Gap]) -> String {
 }
 
 impl T<'_, '_> {
-    /// A write of model `m` that PHP stamps a timestamp column of which the model leaves out
-    /// (`ir::Model::stamp_left_out`; `insert`: the write may insert): the gap, `true`.
-    fn stamp_left_out_gap(&mut self, line: u32, m: &ir::Model, insert: bool) -> bool {
-        let Some((column, why)) = m.stamp_left_out(insert) else {
-            return false;
-        };
-        self.gap(
-            line,
-            GapClass::NotYet,
-            "write of a model whose timestamp column it leaves out",
-            format!(
-                "`{}.{column}` is left out ({why}); PHP stamps it on this write",
-                m.table
-            ),
-        );
-        true
-    }
-
     fn gap(&mut self, line: u32, class: GapClass, construct: &str, evidence: String) {
         self.gaps.push(Gap {
             class,

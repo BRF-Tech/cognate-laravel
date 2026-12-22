@@ -1,0 +1,3944 @@
+{
+  "schema": "cognate.generate/2",
+  "generator": {
+    "name": "cognate-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-go",
+    "version": "go.laravel.com v0.4.0"
+  },
+  "inputs": {
+    "app": "app",
+    "php_facts": {
+      "schema": "cognate.php-facts/1",
+      "generated_at": "2026-12-22T00:00:00Z"
+    },
+    "database": {
+      "driver": "sqlite",
+      "tables": 20,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 220,
+    "by_status": {
+      "generated": 100,
+      "partial": 120
+    },
+    "by_kind": {
+      "error_pages": {
+        "partial": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "handler": {
+        "generated": 39,
+        "partial": 59
+      },
+      "migration": {
+        "generated": 1
+      },
+      "model": {
+        "generated": 20
+      },
+      "route": {
+        "generated": 39,
+        "partial": 59
+      },
+      "service": {
+        "partial": 1
+      }
+    }
+  },
+  "routes": {
+    "total": 98,
+    "registered": 98,
+    "complete": 39,
+    "body_only": 0,
+    "stub_categories": {
+      "guard prefix": 18,
+      "not translated yet: Eloquent `Narrow::forceCreate()`": 1,
+      "not translated yet: create() with a key that isn't fillable, whose value has to be computed": 1,
+      "not translated yet: create() with a key whose mass assignment isn't known": 3,
+      "not translated yet: firstOrCreate() whose find has a key that isn't fillable": 1,
+      "not translated yet: laravel-go: a forceFill() value of another type": 1,
+      "not translated yet: laravel-go: a query that ends this way": 5,
+      "not translated yet: laravel-go: an app-level statement (body_app)": 21,
+      "not translated yet: updateOrCreate() whose find has a key that isn't fillable": 1,
+      "not translated yet: write of a model that touches its parents ($touches)": 1,
+      "not translated yet: write of a model whose timestamps aren't known": 5,
+      "not translated yet: write to a model with observers or model events": 1
+    },
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 100,
+    "methods_translated": 40,
+    "expressions_total": 3078,
+    "expressions_translated": 1678
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Asked",
+      "status": "generated",
+      "file": "models/asked.go",
+      "source": "app/Models/Asked.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Book",
+      "status": "generated",
+      "file": "models/book.go",
+      "source": "app/Models/Book.php",
+      "details": {
+        "fields": 5,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Child",
+      "status": "generated",
+      "file": "models/child.go",
+      "source": "app/Models/Child.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Fenced",
+      "status": "generated",
+      "file": "models/fenced.go",
+      "source": "app/Models/Fenced.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Leaf",
+      "status": "generated",
+      "file": "models/leaf.go",
+      "source": "app/Models/Leaf.php",
+      "details": {
+        "fields": 6,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Marked",
+      "status": "generated",
+      "file": "models/marked.go",
+      "source": "app/Models/Marked.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Narrow",
+      "status": "generated",
+      "file": "models/narrow.go",
+      "source": "app/Models/Narrow.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Opened",
+      "status": "generated",
+      "file": "models/opened.go",
+      "source": "app/Models/Opened.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Page",
+      "status": "generated",
+      "file": "models/page.go",
+      "source": "app/Models/Page.php",
+      "details": {
+        "fields": 6,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Plain",
+      "status": "generated",
+      "file": "models/plain.go",
+      "source": "app/Models/Plain.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Renamed",
+      "status": "generated",
+      "file": "models/renamed.go",
+      "source": "app/Models/Renamed.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Sheet",
+      "status": "generated",
+      "file": "models/sheet.go",
+      "source": "app/Models/Sheet.php",
+      "details": {
+        "fields": 6,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Shut",
+      "status": "generated",
+      "file": "models/shut.go",
+      "source": "app/Models/Shut.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Stamped",
+      "status": "generated",
+      "file": "models/stamped.go",
+      "source": "app/Models/Stamped.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Switched",
+      "status": "generated",
+      "file": "models/switched.go",
+      "source": "app/Models/Switched.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Traited",
+      "status": "generated",
+      "file": "models/traited.go",
+      "source": "app/Models/Traited.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Uncreated",
+      "status": "generated",
+      "file": "models/uncreated.go",
+      "source": "app/Models/Uncreated.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Undated",
+      "status": "generated",
+      "file": "models/undated.go",
+      "source": "app/Models/Undated.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Walled",
+      "status": "generated",
+      "file": "models/walled.go",
+      "source": "app/Models/Walled.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Widened",
+      "status": "generated",
+      "file": "models/widened.go",
+      "source": "app/Models/Widened.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "generated",
+      "file": "database/migrations/migrations.go",
+      "details": {
+        "tables": 20,
+        "views": 0
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/fencedCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:44",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/fencedCreate",
+        "php": "App\\Http\\Controllers\\FillsController@fencedCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/fencedGhost",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:409",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/fencedGhost",
+        "php": "App\\Http\\Controllers\\FillsController@fencedGhost"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/fencedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:56",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:56",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/fencedUpdate",
+        "php": "App\\Http\\Controllers\\FillsController@fencedUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/markedCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:94",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/markedCreate",
+        "php": "App\\Http\\Controllers\\FillsController@markedCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/markedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:106",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:106",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/markedUpdate",
+        "php": "App\\Http\\Controllers\\FillsController@markedUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowArray",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:382",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowArray",
+        "php": "App\\Http\\Controllers\\FillsController@narrowArray"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowComputed",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:318",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowComputed",
+        "php": "App\\Http\\Controllers\\FillsController@narrowComputed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:19",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/narrowCreate",
+        "php": "App\\Http\\Controllers\\FillsController@narrowCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowFirstOrCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:232",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/narrowFirstOrCreate",
+        "php": "App\\Http\\Controllers\\FillsController@narrowFirstOrCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowFirstOrNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:219",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:219",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowFirstOrNew",
+        "php": "App\\Http\\Controllers\\FillsController@narrowFirstOrNew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowForceCreate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:344",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowForceCreate",
+        "php": "App\\Http\\Controllers\\FillsController@narrowForceCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowForced",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a forceFill() value of another type",
+          "location": "app/Http/Controllers/FillsController.php:331",
+          "evidence": "rank: Opt(Int)"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:331",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowForced",
+        "php": "App\\Http\\Controllers\\FillsController@narrowForced"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowInserted",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:244",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/narrowInserted",
+        "php": "App\\Http\\Controllers\\FillsController@narrowInserted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowKept",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:194",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/narrowKept",
+        "php": "App\\Http\\Controllers\\FillsController@narrowKept"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowLocal",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:305",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/narrowLocal",
+        "php": "App\\Http\\Controllers\\FillsController@narrowLocal"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowMass",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a query that ends this way",
+          "location": "app/Http/Controllers/FillsController.php:356",
+          "evidence": "QEnd::Update"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:356",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowMass",
+        "php": "App\\Http\\Controllers\\FillsController@narrowMass"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:206",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:206",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowNew",
+        "php": "App\\Http\\Controllers\\FillsController@narrowNew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowSet",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:368",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/narrowSet",
+        "php": "App\\Http\\Controllers\\FillsController@narrowSet"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowSought",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:268",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowSought",
+        "php": "App\\Http\\Controllers\\FillsController@narrowSought"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowSoughtNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:292",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:292",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowSoughtNew",
+        "php": "App\\Http\\Controllers\\FillsController@narrowSoughtNew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowSoughtUpdate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:280",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowSoughtUpdate",
+        "php": "App\\Http\\Controllers\\FillsController@narrowSoughtUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:31",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:31",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowUpdate",
+        "php": "App\\Http\\Controllers\\FillsController@narrowUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowUpdateArray",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:395",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/narrowUpdateArray",
+        "php": "App\\Http\\Controllers\\FillsController@narrowUpdateArray"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/narrowUpserted",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:256",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/narrowUpserted",
+        "php": "App\\Http\\Controllers\\FillsController@narrowUpserted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/openKeyed",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:421",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/openKeyed",
+        "php": "App\\Http\\Controllers\\FillsController@openKeyed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/openedCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:144",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/openedCreate",
+        "php": "App\\Http\\Controllers\\FillsController@openedCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/openedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:156",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:156",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/openedUpdate",
+        "php": "App\\Http\\Controllers\\FillsController@openedUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/shutCreate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:69",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/shutCreate",
+        "php": "App\\Http\\Controllers\\FillsController@shutCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/shutUpdate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:81",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/shutUpdate",
+        "php": "App\\Http\\Controllers\\FillsController@shutUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/walledCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:119",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/fills/{code}/walledCreate",
+        "php": "App\\Http\\Controllers\\FillsController@walledCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/walledUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:131",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:131",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/walledUpdate",
+        "php": "App\\Http\\Controllers\\FillsController@walledUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/widenedCreate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:169",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/widenedCreate",
+        "php": "App\\Http\\Controllers\\FillsController@widenedCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/fills/{code}/widenedUpdate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FillsController.php:181",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/fills/{code}/widenedUpdate",
+        "php": "App\\Http\\Controllers\\FillsController@widenedUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/askedCreate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:614",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/askedCreate",
+        "php": "App\\Http\\Controllers\\StampsController@askedCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/askedIncrement",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:639",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/askedIncrement",
+        "php": "App\\Http\\Controllers\\StampsController@askedIncrement"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/askedMass",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:652",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/askedMass",
+        "php": "App\\Http\\Controllers\\StampsController@askedMass"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/askedUpdate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:626",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/askedUpdate",
+        "php": "App\\Http\\Controllers\\StampsController@askedUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/childCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:525",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/childCreate",
+        "php": "App\\Http\\Controllers\\StampsController@childCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/childSave",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:550",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/childSave",
+        "php": "App\\Http\\Controllers\\StampsController@childSave"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/childUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:537",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:537",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/childUpdate",
+        "php": "App\\Http\\Controllers\\StampsController@childUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/plainCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:158",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/plainCreate",
+        "php": "App\\Http\\Controllers\\StampsController@plainCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/plainFirstOrCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:223",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/plainFirstOrCreate",
+        "php": "App\\Http\\Controllers\\StampsController@plainFirstOrCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/plainFirstOrNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:210",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:210",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/plainFirstOrNew",
+        "php": "App\\Http\\Controllers\\StampsController@plainFirstOrNew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/plainForced",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:272",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/plainForced",
+        "php": "App\\Http\\Controllers\\StampsController@plainForced"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/plainIncrement",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:259",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/plainIncrement",
+        "php": "App\\Http\\Controllers\\StampsController@plainIncrement"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/plainInserted",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:235",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/plainInserted",
+        "php": "App\\Http\\Controllers\\StampsController@plainInserted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/plainMass",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a query that ends this way",
+          "location": "app/Http/Controllers/StampsController.php:285",
+          "evidence": "QEnd::Update"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:285",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/plainMass",
+        "php": "App\\Http\\Controllers\\StampsController@plainMass"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/plainNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:197",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:197",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/plainNew",
+        "php": "App\\Http\\Controllers\\StampsController@plainNew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/plainSave",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:183",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/plainSave",
+        "php": "App\\Http\\Controllers\\StampsController@plainSave"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/plainUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:170",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:170",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/plainUpdate",
+        "php": "App\\Http\\Controllers\\StampsController@plainUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/plainUpserted",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:247",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/plainUpserted",
+        "php": "App\\Http\\Controllers\\StampsController@plainUpserted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/renamedCreate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:564",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/renamedCreate",
+        "php": "App\\Http\\Controllers\\StampsController@renamedCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/renamedIncrement",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:589",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/renamedIncrement",
+        "php": "App\\Http\\Controllers\\StampsController@renamedIncrement"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/renamedMass",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:602",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/renamedMass",
+        "php": "App\\Http\\Controllers\\StampsController@renamedMass"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/renamedUpdate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:576",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/renamedUpdate",
+        "php": "App\\Http\\Controllers\\StampsController@renamedUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/stampedCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:19",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/stampedCreate",
+        "php": "App\\Http\\Controllers\\StampsController@stampedCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/stampedFirstOrCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:84",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/stampedFirstOrCreate",
+        "php": "App\\Http\\Controllers\\StampsController@stampedFirstOrCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/stampedFirstOrNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:71",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:71",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/stampedFirstOrNew",
+        "php": "App\\Http\\Controllers\\StampsController@stampedFirstOrNew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/stampedForced",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:133",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/stampedForced",
+        "php": "App\\Http\\Controllers\\StampsController@stampedForced"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/stampedIncrement",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:120",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/stampedIncrement",
+        "php": "App\\Http\\Controllers\\StampsController@stampedIncrement"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/stampedInserted",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:96",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/stampedInserted",
+        "php": "App\\Http\\Controllers\\StampsController@stampedInserted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/stampedMass",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a query that ends this way",
+          "location": "app/Http/Controllers/StampsController.php:146",
+          "evidence": "QEnd::Update"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:146",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/stampedMass",
+        "php": "App\\Http\\Controllers\\StampsController@stampedMass"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/stampedNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:58",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:58",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/stampedNew",
+        "php": "App\\Http\\Controllers\\StampsController@stampedNew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/stampedSave",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:44",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/stampedSave",
+        "php": "App\\Http\\Controllers\\StampsController@stampedSave"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/stampedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:31",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:31",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/stampedUpdate",
+        "php": "App\\Http\\Controllers\\StampsController@stampedUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/stampedUpserted",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:108",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/stampedUpserted",
+        "php": "App\\Http\\Controllers\\StampsController@stampedUpserted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/switchedCreate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:664",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/switchedCreate",
+        "php": "App\\Http\\Controllers\\StampsController@switchedCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/switchedUpdate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:676",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/switchedUpdate",
+        "php": "App\\Http\\Controllers\\StampsController@switchedUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/traitedCreate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:486",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/traitedCreate",
+        "php": "App\\Http\\Controllers\\StampsController@traitedCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/traitedSave",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:511",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/traitedSave",
+        "php": "App\\Http\\Controllers\\StampsController@traitedSave"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/traitedUpdate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:498",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/traitedUpdate",
+        "php": "App\\Http\\Controllers\\StampsController@traitedUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/uncreatedCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:436",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/uncreatedCreate",
+        "php": "App\\Http\\Controllers\\StampsController@uncreatedCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/uncreatedInserted",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:474",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/uncreatedInserted",
+        "php": "App\\Http\\Controllers\\StampsController@uncreatedInserted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/uncreatedNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:461",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:461",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/uncreatedNew",
+        "php": "App\\Http\\Controllers\\StampsController@uncreatedNew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/uncreatedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:448",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:448",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/uncreatedUpdate",
+        "php": "App\\Http\\Controllers\\StampsController@uncreatedUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/undatedCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:297",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/undatedCreate",
+        "php": "App\\Http\\Controllers\\StampsController@undatedCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/undatedFirstOrCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:362",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/undatedFirstOrCreate",
+        "php": "App\\Http\\Controllers\\StampsController@undatedFirstOrCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/undatedFirstOrNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:349",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:349",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/undatedFirstOrNew",
+        "php": "App\\Http\\Controllers\\StampsController@undatedFirstOrNew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/undatedForced",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:411",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/undatedForced",
+        "php": "App\\Http\\Controllers\\StampsController@undatedForced"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/undatedIncrement",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:398",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/undatedIncrement",
+        "php": "App\\Http\\Controllers\\StampsController@undatedIncrement"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/undatedInserted",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:374",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/undatedInserted",
+        "php": "App\\Http\\Controllers\\StampsController@undatedInserted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/undatedMass",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a query that ends this way",
+          "location": "app/Http/Controllers/StampsController.php:424",
+          "evidence": "QEnd::Update"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:424",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/undatedMass",
+        "php": "App\\Http\\Controllers\\StampsController@undatedMass"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/undatedNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:336",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:336",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/undatedNew",
+        "php": "App\\Http\\Controllers\\StampsController@undatedNew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/undatedSave",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:322",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/undatedSave",
+        "php": "App\\Http\\Controllers\\StampsController@undatedSave"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/undatedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:309",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:309",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/stamps/{code}/undatedUpdate",
+        "php": "App\\Http\\Controllers\\StampsController@undatedUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/stamps/{code}/undatedUpserted",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/StampsController.php:386",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/stamps/{code}/undatedUpserted",
+        "php": "App\\Http\\Controllers\\StampsController@undatedUpserted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/leafCreate",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:145",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/touches/{code}/leafCreate",
+        "php": "App\\Http\\Controllers\\TouchesController@leafCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/leafUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/TouchesController.php:133",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:133",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/touches/{code}/leafUpdate",
+        "php": "App\\Http\\Controllers\\TouchesController@leafUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/pageCreate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:14",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/touches/{code}/pageCreate",
+        "php": "App\\Http\\Controllers\\TouchesController@pageCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/pageForced",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:74",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/touches/{code}/pageForced",
+        "php": "App\\Http\\Controllers\\TouchesController@pageForced"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/pageIncrement",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:86",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/touches/{code}/pageIncrement",
+        "php": "App\\Http\\Controllers\\TouchesController@pageIncrement"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/pageMass",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a query that ends this way",
+          "location": "app/Http/Controllers/TouchesController.php:98",
+          "evidence": "QEnd::Update"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:98",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/touches/{code}/pageMass",
+        "php": "App\\Http\\Controllers\\TouchesController@pageMass"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/pageSame",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:51",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/touches/{code}/pageSame",
+        "php": "App\\Http\\Controllers\\TouchesController@pageSame"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/pageSave",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:38",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/touches/{code}/pageSave",
+        "php": "App\\Http\\Controllers\\TouchesController@pageSave"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/pageUpdate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:26",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/touches/{code}/pageUpdate",
+        "php": "App\\Http\\Controllers\\TouchesController@pageUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/pageUpserted",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:63",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/touches/{code}/pageUpserted",
+        "php": "App\\Http\\Controllers\\TouchesController@pageUpserted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/sheetCreate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:109",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/touches/{code}/sheetCreate",
+        "php": "App\\Http\\Controllers\\TouchesController@sheetCreate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/touches/{code}/sheetUpdate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TouchesController.php:121",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/touches/{code}/sheetUpdate",
+        "php": "App\\Http\\Controllers\\TouchesController@sheetUpdate"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@fencedCreate",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:44",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 32,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@fencedGhost",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: create() with a key whose mass assignment isn't known"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "create() with a key whose mass assignment isn't known",
+          "location": "app/Http/Controllers/FillsController.php:411",
+          "evidence": "`Fenced::ghost`: `ghost` isn't a column of its table"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:409",
+      "details": {
+        "expressions": 30,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@fencedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:56",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:56",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@markedCreate",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:94",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 32,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@markedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:106",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:106",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowArray",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/FillsController.php:385 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "create() with a computed array",
+          "location": "app/Http/Controllers/FillsController.php:385",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:382",
+      "details": {
+        "cut": "app/Http/Controllers/FillsController.php:385",
+        "cut_reason": "write",
+        "expressions": 33,
+        "expressions_translated": 31,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowComputed",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: create() with a key that isn't fillable, whose value has to be computed"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "create() with a key that isn't fillable, whose value has to be computed",
+          "location": "app/Http/Controllers/FillsController.php:320",
+          "evidence": "`Narrow::rank`: PHP computes the value and leaves the key out"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:318",
+      "details": {
+        "expressions": 36,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowCreate",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:19",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 32,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowFirstOrCreate",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:232",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 33,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowFirstOrNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:219",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:219",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowForceCreate",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: Eloquent `Narrow::forceCreate()`"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Eloquent `Narrow::forceCreate()`",
+          "location": "app/Http/Controllers/FillsController.php:346",
+          "evidence": "this query builder method isn't translated yet"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Narrow::forceCreate()",
+          "location": "app/Http/Controllers/FillsController.php:346",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:344",
+      "details": {
+        "expressions": 30,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowForced",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a forceFill() value of another type",
+          "location": "app/Http/Controllers/FillsController.php:331",
+          "evidence": "rank: Opt(Int)"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:331",
+      "details": {
+        "expressions": 36,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowInserted",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:244",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 33,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowKept",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:194",
+      "details": {
+        "expressions": 30,
+        "expressions_translated": 30,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowLocal",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:305",
+      "details": {
+        "expressions": 34,
+        "expressions_translated": 34,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowMass",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a query that ends this way",
+          "location": "app/Http/Controllers/FillsController.php:356",
+          "evidence": "QEnd::Update"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:356",
+      "details": {
+        "expressions": 31,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:206",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:206",
+      "details": {
+        "expressions": 34,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowSet",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:368",
+      "details": {
+        "expressions": 36,
+        "expressions_translated": 36,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowSought",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: firstOrCreate() whose find has a key that isn't fillable"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "firstOrCreate() whose find has a key that isn't fillable",
+          "location": "app/Http/Controllers/FillsController.php:270",
+          "evidence": "`Narrow::rank`: PHP looks for it and leaves it out of the new row"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Narrow::firstOrCreate()",
+          "location": "app/Http/Controllers/FillsController.php:270",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:268",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowSoughtNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:292",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:292",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowSoughtUpdate",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() whose find has a key that isn't fillable"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() whose find has a key that isn't fillable",
+          "location": "app/Http/Controllers/FillsController.php:282",
+          "evidence": "`Narrow::rank`: PHP looks for it and leaves it out of the new row"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Narrow::updateOrCreate()",
+          "location": "app/Http/Controllers/FillsController.php:282",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:280",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:31",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:31",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowUpdateArray",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/FillsController.php:399 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() with a computed array",
+          "location": "app/Http/Controllers/FillsController.php:399",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:395",
+      "details": {
+        "cut": "app/Http/Controllers/FillsController.php:399",
+        "cut_reason": "write",
+        "expressions": 40,
+        "expressions_translated": 37,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@narrowUpserted",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:256",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 33,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@openKeyed",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:421",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@openedCreate",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:144",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 32,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@openedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:156",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:156",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@shutCreate",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: create() with a key whose mass assignment isn't known"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "create() with a key whose mass assignment isn't known",
+          "location": "app/Http/Controllers/FillsController.php:71",
+          "evidence": "`Shut::label`: the model guards every key, so PHP throws a MassAssignmentException"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:69",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@shutUpdate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/FillsController.php:84 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() with a key whose mass assignment isn't known",
+          "location": "app/Http/Controllers/FillsController.php:84",
+          "evidence": "`Shut::note`: the model guards every key, so PHP throws a MassAssignmentException"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:81",
+      "details": {
+        "cut": "app/Http/Controllers/FillsController.php:84",
+        "cut_reason": "write",
+        "expressions": 37,
+        "expressions_translated": 30,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@walledCreate",
+      "status": "generated",
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:119",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 32,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@walledUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/FillsController.php:131",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:131",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@widenedCreate",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: create() with a key whose mass assignment isn't known"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "create() with a key whose mass assignment isn't known",
+          "location": "app/Http/Controllers/FillsController.php:171",
+          "evidence": "`Widened::label`: `App\\Models\\Widened::widen()` calls `mergeFillable()`"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:169",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FillsController@widenedUpdate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/FillsController.php:184 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() with a key whose mass assignment isn't known",
+          "location": "app/Http/Controllers/FillsController.php:184",
+          "evidence": "`Widened::note`: `App\\Models\\Widened::widen()` calls `mergeFillable()`"
+        }
+      ],
+      "file": "handlers/fills_controller.go",
+      "source": "app/Http/Controllers/FillsController.php:181",
+      "details": {
+        "cut": "app/Http/Controllers/FillsController.php:184",
+        "cut_reason": "write",
+        "expressions": 37,
+        "expressions_translated": 30,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@askedCreate",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a model whose timestamps aren't known"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:616",
+          "evidence": "`App\\Models\\Asked`: `App\\Models\\Asked::usesTimestamps()` overrides Eloquent's"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:614",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@askedIncrement",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/StampsController.php:642 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:642",
+          "evidence": "`App\\Models\\Asked`: `App\\Models\\Asked::usesTimestamps()` overrides Eloquent's"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:639",
+      "details": {
+        "cut": "app/Http/Controllers/StampsController.php:642",
+        "cut_reason": "write",
+        "expressions": 31,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@askedMass",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a model whose timestamps aren't known"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:654",
+          "evidence": "`App\\Models\\Asked`: `App\\Models\\Asked::usesTimestamps()` overrides Eloquent's"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Asked::where()->update()",
+          "location": "app/Http/Controllers/StampsController.php:654",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:652",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@askedUpdate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/StampsController.php:629 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:629",
+          "evidence": "`App\\Models\\Asked`: `App\\Models\\Asked::usesTimestamps()` overrides Eloquent's"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:626",
+      "details": {
+        "cut": "app/Http/Controllers/StampsController.php:629",
+        "cut_reason": "write",
+        "expressions": 33,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@childCreate",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:525",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@childSave",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:550",
+      "details": {
+        "expressions": 34,
+        "expressions_translated": 34,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@childUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:537",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:537",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@plainCreate",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:158",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@plainFirstOrCreate",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:223",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@plainFirstOrNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:210",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:210",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@plainForced",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:272",
+      "details": {
+        "expressions": 34,
+        "expressions_translated": 34,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@plainIncrement",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:259",
+      "details": {
+        "expressions": 31,
+        "expressions_translated": 31,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@plainInserted",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:235",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@plainMass",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a query that ends this way",
+          "location": "app/Http/Controllers/StampsController.php:285",
+          "evidence": "QEnd::Update"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:285",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@plainNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:197",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:197",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@plainSave",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:183",
+      "details": {
+        "expressions": 34,
+        "expressions_translated": 34,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@plainUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:170",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:170",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@plainUpserted",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:247",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@renamedCreate",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a model whose timestamps aren't known"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:566",
+          "evidence": "`App\\Models\\Renamed`: `UPDATED_AT` names the column `changed_at`"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:564",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@renamedIncrement",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/StampsController.php:592 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:592",
+          "evidence": "`App\\Models\\Renamed`: `UPDATED_AT` names the column `changed_at`"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:589",
+      "details": {
+        "cut": "app/Http/Controllers/StampsController.php:592",
+        "cut_reason": "write",
+        "expressions": 31,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@renamedMass",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a model whose timestamps aren't known"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:604",
+          "evidence": "`App\\Models\\Renamed`: `UPDATED_AT` names the column `changed_at`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Renamed::where()->update()",
+          "location": "app/Http/Controllers/StampsController.php:604",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:602",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@renamedUpdate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/StampsController.php:579 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:579",
+          "evidence": "`App\\Models\\Renamed`: `UPDATED_AT` names the column `changed_at`"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:576",
+      "details": {
+        "cut": "app/Http/Controllers/StampsController.php:579",
+        "cut_reason": "write",
+        "expressions": 33,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@stampedCreate",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:19",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@stampedFirstOrCreate",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:84",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@stampedFirstOrNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:71",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:71",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@stampedForced",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:133",
+      "details": {
+        "expressions": 34,
+        "expressions_translated": 34,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@stampedIncrement",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:120",
+      "details": {
+        "expressions": 31,
+        "expressions_translated": 31,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@stampedInserted",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:96",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@stampedMass",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a query that ends this way",
+          "location": "app/Http/Controllers/StampsController.php:146",
+          "evidence": "QEnd::Update"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:146",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@stampedNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:58",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:58",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@stampedSave",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:44",
+      "details": {
+        "expressions": 34,
+        "expressions_translated": 34,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@stampedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:31",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:31",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@stampedUpserted",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:108",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@switchedCreate",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a model whose timestamps aren't known"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:666",
+          "evidence": "`App\\Models\\Switched`: `App\\Models\\Switched::quiet()` writes `$timestamps`"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:664",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@switchedUpdate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/StampsController.php:679 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:679",
+          "evidence": "`App\\Models\\Switched`: `App\\Models\\Switched::quiet()` writes `$timestamps`"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:676",
+      "details": {
+        "cut": "app/Http/Controllers/StampsController.php:679",
+        "cut_reason": "write",
+        "expressions": 33,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@traitedCreate",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write to a model with observers or model events"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write to a model with observers or model events",
+          "location": "app/Http/Controllers/StampsController.php:488",
+          "evidence": "`Timeless::initializeTimeless()` (app/Models/Concerns/Timeless.php) runs on every new `Traited` and may set attributes; not translated yet"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:486",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@traitedSave",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/StampsController.php:515 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:515",
+          "evidence": "`App\\Models\\Traited`: `App\\Models\\Concerns\\Timeless::initializeTimeless()` writes `$timestamps`"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:511",
+      "details": {
+        "cut": "app/Http/Controllers/StampsController.php:515",
+        "cut_reason": "write",
+        "expressions": 34,
+        "expressions_translated": 32,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@traitedUpdate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/StampsController.php:501 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model whose timestamps aren't known",
+          "location": "app/Http/Controllers/StampsController.php:501",
+          "evidence": "`App\\Models\\Traited`: `App\\Models\\Concerns\\Timeless::initializeTimeless()` writes `$timestamps`"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:498",
+      "details": {
+        "cut": "app/Http/Controllers/StampsController.php:501",
+        "cut_reason": "write",
+        "expressions": 33,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@uncreatedCreate",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:436",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@uncreatedInserted",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:474",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@uncreatedNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:461",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:461",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@uncreatedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:448",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:448",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@undatedCreate",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:297",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@undatedFirstOrCreate",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:362",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@undatedFirstOrNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:349",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:349",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@undatedForced",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:411",
+      "details": {
+        "expressions": 34,
+        "expressions_translated": 34,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@undatedIncrement",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:398",
+      "details": {
+        "expressions": 31,
+        "expressions_translated": 31,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@undatedInserted",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:374",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@undatedMass",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a query that ends this way",
+          "location": "app/Http/Controllers/StampsController.php:424",
+          "evidence": "QEnd::Update"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:424",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@undatedNew",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:336",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:336",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@undatedSave",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:322",
+      "details": {
+        "expressions": 34,
+        "expressions_translated": 34,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@undatedUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/StampsController.php:309",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:309",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsController@undatedUpserted",
+      "status": "generated",
+      "file": "handlers/stamps_controller.go",
+      "source": "app/Http/Controllers/StampsController.php:386",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@leafCreate",
+      "status": "generated",
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:145",
+      "details": {
+        "expressions": 27,
+        "expressions_translated": 27,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@leafUpdate",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/TouchesController.php:133",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:133",
+      "details": {
+        "expressions": 26,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@pageCreate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/TouchesController.php:17 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model that touches its parents ($touches)",
+          "location": "app/Http/Controllers/TouchesController.php:17",
+          "evidence": "`App\\Models\\Page`: `$touches` names `book`, whose `updated_at` PHP writes after the save"
+        }
+      ],
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:14",
+      "details": {
+        "cut": "app/Http/Controllers/TouchesController.php:17",
+        "cut_reason": "write",
+        "expressions": 30,
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@pageForced",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/TouchesController.php:77 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model that touches its parents ($touches)",
+          "location": "app/Http/Controllers/TouchesController.php:77",
+          "evidence": "`App\\Models\\Page`: `$touches` names `book`, whose `updated_at` PHP writes after the save"
+        }
+      ],
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:74",
+      "details": {
+        "cut": "app/Http/Controllers/TouchesController.php:77",
+        "cut_reason": "write",
+        "expressions": 27,
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@pageIncrement",
+      "status": "generated",
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:86",
+      "details": {
+        "expressions": 24,
+        "expressions_translated": 24,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@pageMass",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: a query that ends this way",
+          "location": "app/Http/Controllers/TouchesController.php:98",
+          "evidence": "QEnd::Update"
+        }
+      ],
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:98",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@pageSame",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/TouchesController.php:54 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model that touches its parents ($touches)",
+          "location": "app/Http/Controllers/TouchesController.php:54",
+          "evidence": "`App\\Models\\Page`: `$touches` names `book`, whose `updated_at` PHP writes after the save"
+        }
+      ],
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:51",
+      "details": {
+        "cut": "app/Http/Controllers/TouchesController.php:54",
+        "cut_reason": "write",
+        "expressions": 26,
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@pageSave",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/TouchesController.php:42 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model that touches its parents ($touches)",
+          "location": "app/Http/Controllers/TouchesController.php:42",
+          "evidence": "`App\\Models\\Page`: `$touches` names `book`, whose `updated_at` PHP writes after the save"
+        }
+      ],
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:38",
+      "details": {
+        "cut": "app/Http/Controllers/TouchesController.php:42",
+        "cut_reason": "write",
+        "expressions": 27,
+        "expressions_translated": 25,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@pageUpdate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/TouchesController.php:29 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model that touches its parents ($touches)",
+          "location": "app/Http/Controllers/TouchesController.php:29",
+          "evidence": "`App\\Models\\Page`: `$touches` names `book`, whose `updated_at` PHP writes after the save"
+        }
+      ],
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:26",
+      "details": {
+        "cut": "app/Http/Controllers/TouchesController.php:29",
+        "cut_reason": "write",
+        "expressions": 26,
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@pageUpserted",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a model that touches its parents ($touches)"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model that touches its parents ($touches)",
+          "location": "app/Http/Controllers/TouchesController.php:65",
+          "evidence": "`App\\Models\\Page`: `$touches` names `book`, whose `updated_at` PHP writes after the save"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Page::updateOrCreate()",
+          "location": "app/Http/Controllers/TouchesController.php:65",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:63",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@sheetCreate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/TouchesController.php:112 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write to a model with observers or model events",
+          "location": "app/Http/Controllers/TouchesController.php:112",
+          "evidence": "`TouchesBook::initializeTouchesBook()` (app/Models/Concerns/TouchesBook.php) runs on every new `Sheet` and may set attributes; not translated yet"
+        }
+      ],
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:109",
+      "details": {
+        "cut": "app/Http/Controllers/TouchesController.php:112",
+        "cut_reason": "write",
+        "expressions": 30,
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TouchesController@sheetUpdate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/TouchesController.php:124 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a model that touches its parents ($touches)",
+          "location": "app/Http/Controllers/TouchesController.php:124",
+          "evidence": "`App\\Models\\Sheet`: `App\\Models\\Concerns\\TouchesBook::initializeTouchesBook()` writes `$touches`"
+        }
+      ],
+      "file": "handlers/touches_controller.go",
+      "source": "app/Http/Controllers/TouchesController.php:121",
+      "details": {
+        "cut": "app/Http/Controllers/TouchesController.php:124",
+        "cut_reason": "write",
+        "expressions": 26,
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\Ranks",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Cognate\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Eloquent query in a service",
+          "location": "app/Support/Ranks.php:12",
+          "evidence": "App\\Models\\Stamped::create()"
+        }
+      ],
+      "file": "services/support.go",
+      "source": "app/Support/Ranks.php:8",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 0,
+        "methods": 2,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "php/errors.go",
+      "source": "bootstrap/app.php:12",
+      "details": {
+        "render_callbacks": 0
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy, for the Laravel 13.48.0 php-facts records (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "php/errors.go",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [],
+  "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "laravel-go: an app-level statement (body_app)",
+      "count": 42,
+      "first": "app/Http/Controllers/FillsController.php:56"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a model whose timestamps aren't known",
+      "count": 12,
+      "first": "app/Http/Controllers/StampsController.php:616"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go: a query that ends this way",
+      "count": 10,
+      "first": "app/Http/Controllers/FillsController.php:356"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a model that touches its parents ($touches)",
+      "count": 7,
+      "first": "app/Http/Controllers/TouchesController.php:17"
+    },
+    {
+      "class": "not_yet",
+      "construct": "create() with a key whose mass assignment isn't known",
+      "count": 3,
+      "first": "app/Http/Controllers/FillsController.php:411"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go: a forceFill() value of another type",
+      "count": 2,
+      "first": "app/Http/Controllers/FillsController.php:331"
+    },
+    {
+      "class": "not_yet",
+      "construct": "update() with a key whose mass assignment isn't known",
+      "count": 2,
+      "first": "app/Http/Controllers/FillsController.php:84"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write to a model with observers or model events",
+      "count": 2,
+      "first": "app/Http/Controllers/StampsController.php:488"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Asked::where()->update()",
+      "count": 1,
+      "first": "app/Http/Controllers/StampsController.php:654"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Eloquent `Narrow::forceCreate()`",
+      "count": 1,
+      "first": "app/Http/Controllers/FillsController.php:346"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Eloquent query in a service",
+      "count": 1,
+      "first": "app/Support/Ranks.php:12"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Narrow::firstOrCreate()",
+      "count": 1,
+      "first": "app/Http/Controllers/FillsController.php:270"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Narrow::forceCreate()",
+      "count": 1,
+      "first": "app/Http/Controllers/FillsController.php:346"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Narrow::updateOrCreate()",
+      "count": 1,
+      "first": "app/Http/Controllers/FillsController.php:282"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Page::updateOrCreate()",
+      "count": 1,
+      "first": "app/Http/Controllers/TouchesController.php:65"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Renamed::where()->update()",
+      "count": 1,
+      "first": "app/Http/Controllers/StampsController.php:604"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "create() with a computed array",
+      "count": 1,
+      "first": "app/Http/Controllers/FillsController.php:385"
+    },
+    {
+      "class": "not_yet",
+      "construct": "create() with a key that isn't fillable, whose value has to be computed",
+      "count": 1,
+      "first": "app/Http/Controllers/FillsController.php:320"
+    },
+    {
+      "class": "not_yet",
+      "construct": "firstOrCreate() whose find has a key that isn't fillable",
+      "count": 1,
+      "first": "app/Http/Controllers/FillsController.php:270"
+    },
+    {
+      "class": "not_yet",
+      "construct": "update() with a computed array",
+      "count": 1,
+      "first": "app/Http/Controllers/FillsController.php:399"
+    },
+    {
+      "class": "not_yet",
+      "construct": "updateOrCreate() whose find has a key that isn't fillable",
+      "count": 1,
+      "first": "app/Http/Controllers/FillsController.php:282"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {},
+    "by_package": {},
+    "wired": {},
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

@@ -1,0 +1,2905 @@
+{
+  "schema": "cognate.php-facts/1",
+  "generated_at": "2026-12-22T00:00:00Z",
+  "generator": {
+    "package": "brf-tech/cognate-laravel",
+    "version": "0.0.1",
+    "laravel": "13.48.0"
+  },
+  "app_root": "crates/cognate-gen/tests/fixtures/writes-app/app",
+  "types": {
+    "models": []
+  },
+  "laravel": {
+    "routes": [
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/stampedCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@stampedCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:19",
+        "order": 0
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/stampedUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@stampedUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:31",
+        "order": 1
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/stampedSave",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@stampedSave",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:44",
+        "order": 2
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/stampedNew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@stampedNew",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:58",
+        "order": 3
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/stampedFirstOrNew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@stampedFirstOrNew",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:71",
+        "order": 4
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/stampedFirstOrCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@stampedFirstOrCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:84",
+        "order": 5
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/stampedInserted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@stampedInserted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:96",
+        "order": 6
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/stampedUpserted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@stampedUpserted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:108",
+        "order": 7
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/stampedIncrement",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@stampedIncrement",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:120",
+        "order": 8
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/stampedForced",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@stampedForced",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:133",
+        "order": 9
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/stampedMass",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@stampedMass",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:146",
+        "order": 10
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/plainCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@plainCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:158",
+        "order": 11
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/plainUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@plainUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:170",
+        "order": 12
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/plainSave",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@plainSave",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:183",
+        "order": 13
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/plainNew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@plainNew",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:197",
+        "order": 14
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/plainFirstOrNew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@plainFirstOrNew",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:210",
+        "order": 15
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/plainFirstOrCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@plainFirstOrCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:223",
+        "order": 16
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/plainInserted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@plainInserted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:235",
+        "order": 17
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/plainUpserted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@plainUpserted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:247",
+        "order": 18
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/plainIncrement",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@plainIncrement",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:259",
+        "order": 19
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/plainForced",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@plainForced",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:272",
+        "order": 20
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/plainMass",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@plainMass",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:285",
+        "order": 21
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/undatedCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@undatedCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:297",
+        "order": 22
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/undatedUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@undatedUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:309",
+        "order": 23
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/undatedSave",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@undatedSave",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:322",
+        "order": 24
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/undatedNew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@undatedNew",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:336",
+        "order": 25
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/undatedFirstOrNew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@undatedFirstOrNew",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:349",
+        "order": 26
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/undatedFirstOrCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@undatedFirstOrCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:362",
+        "order": 27
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/undatedInserted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@undatedInserted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:374",
+        "order": 28
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/undatedUpserted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@undatedUpserted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:386",
+        "order": 29
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/undatedIncrement",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@undatedIncrement",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:398",
+        "order": 30
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/undatedForced",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@undatedForced",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:411",
+        "order": 31
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/undatedMass",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@undatedMass",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:424",
+        "order": 32
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/uncreatedCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@uncreatedCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:436",
+        "order": 33
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/uncreatedUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@uncreatedUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:448",
+        "order": 34
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/uncreatedNew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@uncreatedNew",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:461",
+        "order": 35
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/uncreatedInserted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@uncreatedInserted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:474",
+        "order": 36
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/traitedCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@traitedCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:486",
+        "order": 37
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/traitedUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@traitedUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:498",
+        "order": 38
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/traitedSave",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@traitedSave",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:511",
+        "order": 39
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/childCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@childCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:525",
+        "order": 40
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/childUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@childUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:537",
+        "order": 41
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/childSave",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@childSave",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:550",
+        "order": 42
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/renamedCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@renamedCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:564",
+        "order": 43
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/renamedUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@renamedUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:576",
+        "order": 44
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/renamedIncrement",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@renamedIncrement",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:589",
+        "order": 45
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/renamedMass",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@renamedMass",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:602",
+        "order": 46
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/askedCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@askedCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:614",
+        "order": 47
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/askedUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@askedUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:626",
+        "order": 48
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/askedIncrement",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@askedIncrement",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:639",
+        "order": 49
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/askedMass",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@askedMass",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:652",
+        "order": 50
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/switchedCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@switchedCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:664",
+        "order": 51
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/stamps/{code}/switchedUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StampsController@switchedUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/StampsController.php:676",
+        "order": 52
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/pageCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@pageCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:14",
+        "order": 53
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/pageUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@pageUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:26",
+        "order": 54
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/pageSave",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@pageSave",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:38",
+        "order": 55
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/pageSame",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@pageSame",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:51",
+        "order": 56
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/pageUpserted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@pageUpserted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:63",
+        "order": 57
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/pageForced",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@pageForced",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:74",
+        "order": 58
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/pageIncrement",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@pageIncrement",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:86",
+        "order": 59
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/pageMass",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@pageMass",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:98",
+        "order": 60
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/sheetCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@sheetCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:109",
+        "order": 61
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/sheetUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@sheetUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:121",
+        "order": 62
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/leafUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@leafUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:133",
+        "order": 63
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/touches/{code}/leafCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TouchesController@leafCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/TouchesController.php:145",
+        "order": 64
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:19",
+        "order": 65
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:31",
+        "order": 66
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/fencedCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@fencedCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:44",
+        "order": 67
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/fencedUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@fencedUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:56",
+        "order": 68
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/shutCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@shutCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:69",
+        "order": 69
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/shutUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@shutUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:81",
+        "order": 70
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/markedCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@markedCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:94",
+        "order": 71
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/markedUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@markedUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:106",
+        "order": 72
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/walledCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@walledCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:119",
+        "order": 73
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/walledUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@walledUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:131",
+        "order": 74
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/openedCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@openedCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:144",
+        "order": 75
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/openedUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@openedUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:156",
+        "order": 76
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/widenedCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@widenedCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:169",
+        "order": 77
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/widenedUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@widenedUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:181",
+        "order": 78
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowKept",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowKept",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:194",
+        "order": 79
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowNew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowNew",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:206",
+        "order": 80
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowFirstOrNew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowFirstOrNew",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:219",
+        "order": 81
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowFirstOrCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowFirstOrCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:232",
+        "order": 82
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowInserted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowInserted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:244",
+        "order": 83
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowUpserted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowUpserted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:256",
+        "order": 84
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowSought",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowSought",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:268",
+        "order": 85
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowSoughtUpdate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowSoughtUpdate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:280",
+        "order": 86
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowSoughtNew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowSoughtNew",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:292",
+        "order": 87
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowLocal",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowLocal",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:305",
+        "order": 88
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowComputed",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowComputed",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:318",
+        "order": 89
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowForced",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowForced",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:331",
+        "order": 90
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowForceCreate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowForceCreate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:344",
+        "order": 91
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowMass",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowMass",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:356",
+        "order": 92
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowSet",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowSet",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:368",
+        "order": 93
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowArray",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowArray",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:382",
+        "order": 94
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/narrowUpdateArray",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@narrowUpdateArray",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:395",
+        "order": 95
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/fencedGhost",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@fencedGhost",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:409",
+        "order": 96
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/fills/{code}/openKeyed",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FillsController@openKeyed",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/FillsController.php:421",
+        "order": 97
+      }
+    ],
+    "models": [
+      {
+        "class": "App\\Models\\Asked",
+        "raw": {
+          "class": "App\\Models\\Asked",
+          "database": "sqlite",
+          "table": "askeds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Book",
+        "raw": {
+          "class": "App\\Models\\Book",
+          "database": "sqlite",
+          "table": "books",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [
+            {
+              "name": "leaves",
+              "type": "HasMany",
+              "related": "App\\Models\\Leaf"
+            }
+          ],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Child",
+        "raw": {
+          "class": "App\\Models\\Child",
+          "database": "sqlite",
+          "table": "children",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Fenced",
+        "raw": {
+          "class": "App\\Models\\Fenced",
+          "database": "sqlite",
+          "table": "fenceds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "note",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "rank",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Leaf",
+        "raw": {
+          "class": "App\\Models\\Leaf",
+          "database": "sqlite",
+          "table": "leaves",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "book_id",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [
+            {
+              "name": "book",
+              "type": "BelongsTo",
+              "related": "App\\Models\\Book"
+            }
+          ],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Marked",
+        "raw": {
+          "class": "App\\Models\\Marked",
+          "database": "sqlite",
+          "table": "markeds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "note",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "rank",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Narrow",
+        "raw": {
+          "class": "App\\Models\\Narrow",
+          "database": "sqlite",
+          "table": "narrows",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "note",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "rank",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Opened",
+        "raw": {
+          "class": "App\\Models\\Opened",
+          "database": "sqlite",
+          "table": "openeds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "note",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "rank",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Page",
+        "raw": {
+          "class": "App\\Models\\Page",
+          "database": "sqlite",
+          "table": "pages",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "book_id",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [
+            {
+              "name": "book",
+              "type": "BelongsTo",
+              "related": "App\\Models\\Book"
+            }
+          ],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Plain",
+        "raw": {
+          "class": "App\\Models\\Plain",
+          "database": "sqlite",
+          "table": "plains",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Renamed",
+        "raw": {
+          "class": "App\\Models\\Renamed",
+          "database": "sqlite",
+          "table": "renameds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "changed_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Sheet",
+        "raw": {
+          "class": "App\\Models\\Sheet",
+          "database": "sqlite",
+          "table": "sheets",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "book_id",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [
+            {
+              "name": "book",
+              "type": "BelongsTo",
+              "related": "App\\Models\\Book"
+            }
+          ],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Shut",
+        "raw": {
+          "class": "App\\Models\\Shut",
+          "database": "sqlite",
+          "table": "shuts",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "note",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "rank",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Stamped",
+        "raw": {
+          "class": "App\\Models\\Stamped",
+          "database": "sqlite",
+          "table": "stampeds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Switched",
+        "raw": {
+          "class": "App\\Models\\Switched",
+          "database": "sqlite",
+          "table": "switcheds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Traited",
+        "raw": {
+          "class": "App\\Models\\Traited",
+          "database": "sqlite",
+          "table": "traiteds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Uncreated",
+        "raw": {
+          "class": "App\\Models\\Uncreated",
+          "database": "sqlite",
+          "table": "uncreateds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Undated",
+        "raw": {
+          "class": "App\\Models\\Undated",
+          "database": "sqlite",
+          "table": "undateds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "hits",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "'0'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Walled",
+        "raw": {
+          "class": "App\\Models\\Walled",
+          "database": "sqlite",
+          "table": "walleds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "note",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "rank",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      },
+      {
+        "class": "App\\Models\\Widened",
+        "raw": {
+          "class": "App\\Models\\Widened",
+          "database": "sqlite",
+          "table": "wideneds",
+          "policy": null,
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "note",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "rank",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [],
+          "collection": "Illuminate\\Database\\Eloquent\\Collection",
+          "builder": "Illuminate\\Database\\Eloquent\\Builder",
+          "resource": null
+        }
+      }
+    ],
+    "providers": [],
+    "events": {
+      "events": {},
+      "wildcards": []
+    },
+    "mass_assignment": {
+      "unguarded": false,
+      "prevents_silent_discards": false
+    }
+  },
+  "lazy_loading": {
+    "recorded": false,
+    "violations": []
+  },
+  "errors": []
+}

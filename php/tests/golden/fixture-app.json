@@ -3015,6 +3015,10 @@
                 ]
             },
             "wildcards": []
+        },
+        "mass_assignment": {
+            "unguarded": false,
+            "prevents_silent_discards": false
         }
     },
     "lazy_loading": {
@@ -3136,7 +3140,8 @@
             "routes": 16,
             "router": 16,
             "providers": 1,
-            "events": 1
+            "events": 1,
+            "mass_assignment": "read"
         },
         "model:show": {
             "status": "ok",

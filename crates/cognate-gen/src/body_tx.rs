@@ -12,6 +12,7 @@
 //!   (`src/queueing.rs`): held until the transaction commits when the job or its connection says
 //!   so, run in place on the `sync` driver, pushed at once otherwise.
 
+use super::writes::Write;
 use super::{AppE, AppS, E, Mode, S, T, Ty};
 use crate::ir::{ConfigBool, ConfigText, QueueConfig};
 use crate::names;
@@ -1445,7 +1446,7 @@ impl T<'_, '_> {
 
     fn save(&mut self, line: u32, var: &str, model: &str) -> Option<Vec<S>> {
         let m = self.ctx.app?.models.get(model)?.clone();
-        if self.stamp_left_out_gap(line, &m, false) {
+        if self.write_rules_gap(line, &m, Write::Save) {
             return None;
         }
         // Eloquent's `save()`: `saving`; when an attribute changed, `updating`, the update,
@@ -1468,9 +1469,7 @@ impl T<'_, '_> {
             return None;
         }
         let touch = m
-            .fields
-            .iter()
-            .any(|f| f.name == "updated_at")
+            .stamps("updated_at")
             .then(|| self.now_for(&m, "updated_at"));
         let mut compared = Vec::new();
         for f in fields {
