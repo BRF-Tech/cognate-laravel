@@ -61,10 +61,9 @@ pub async fn permit_desk_admit(mut holder: String, mut code: String, mut note: O
         return Err(crate::errors::Exception::app(&["App\\Exceptions\\DeskException", "RuntimeException", "Exception", "Throwable"], "The permit belongs to someone else.".to_owned(), vec![("reasonCode", serde_json::Value::from("other_holder".to_owned())), ("httpStatus", serde_json::Value::from(409_i64))]));
     }
     {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
+        let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = crate::php::to_i32(1_i64)?;
-        laravel::model::update!(Permit::query().filter(Permit::id.eq(permit.id)) { updated_at: cognate_v0.clone(), uses += cognate_a0 }).await?;
-        permit.updated_at = cognate_v0.into();
+        laravel::model::update!(Permit::query().filter(Permit::id.eq(permit.id)) { updated_at: cognate_r0, uses += cognate_a0 }).await?;
         permit.uses += cognate_a0;
     }
     let stamp = crate::php::random_hex(16_i64)?;

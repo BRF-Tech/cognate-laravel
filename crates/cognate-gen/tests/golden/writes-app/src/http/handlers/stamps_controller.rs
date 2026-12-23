@@ -394,10 +394,9 @@ pub async fn stamped_forced(Params(code): Params<String>) -> laravel::Result<Res
 pub async fn stamped_increment(Params(code): Params<String>) -> laravel::Result<Response> {
     let mut row = match Stamped::query().filter(Stamped::label.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Stamped", Vec::new())) };
     {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
+        let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = 1_i64;
-        laravel::model::update!(Stamped::query().filter(Stamped::id.eq(row.id)) { updated_at: cognate_v0.clone(), hits += cognate_a0 }).await?;
-        row.updated_at = cognate_v0.into();
+        laravel::model::update!(Stamped::query().filter(Stamped::id.eq(row.id)) { updated_at: cognate_r0, hits += cognate_a0 }).await?;
         row.hits += cognate_a0;
     }
     Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(i64::try_from(Stamped::query().filter(Stamped::label.eq(code.clone())).count().await?).unwrap_or(i64::MAX)))?), "created": (crate::php::json_finite(&(i64::try_from(Stamped::query().filter(Stamped::label.eq(code.clone())).filter(Stamped::created_at.is_not_null()).count().await?).unwrap_or(i64::MAX)))?), "updated": (crate::php::json_finite(&(i64::try_from(Stamped::query().filter(Stamped::label.eq(code.clone())).filter(Stamped::updated_at.is_not_null()).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())

@@ -2783,7 +2783,10 @@ translated and refused forms, with PHP's answers on Laravel 12 and 13.
 - **`increment()`/`decrement()` of a nullable column.** laravel-rust 0.1.5's `update!` arithmetic
   takes non-null columns only (`Increment<T>`/`Decrement<T>`, laravel-rust-database
   `model/write.rs:295-310`), so the string-keyed update writes `col = col + n` as Laravel's query
-  does (NULL stays NULL), and the model gets PHP's `null + n`.
+  does (NULL stays NULL), and the model gets PHP's `null + n`. The row's `updated_at` is set and
+  the model's isn't, as in PHP (Laravel 13 `Builder::addUpdatedAtColumn`): the model's JSON shows
+  the time it had. Other columns written with it (the third argument) answer 501, and so do
+  `incrementEach()`, `decrementEach()` and the `..Quietly()` forms.
 - **`getChanges()` in an `updated` observer** after `increment()`/`decrement()` (Laravel 13
   `Model::incrementOrDecrement`): the column it moved, as its new value, when the amount is a
   non-zero literal. After `update()` (its dirty attributes) it is still a gap.

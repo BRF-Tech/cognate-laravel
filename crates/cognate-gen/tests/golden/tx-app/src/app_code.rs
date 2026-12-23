@@ -18,10 +18,9 @@ pub async fn invoice_observer_created(mut invoice: Invoice) -> laravel::Result<(
         return Ok(());
     };
     {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
+        let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = 1_i64;
-        laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { updated_at: cognate_v0.clone(), revision += cognate_a0 }).await?;
-        order.updated_at = cognate_v0.into();
+        laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { updated_at: cognate_r0, revision += cognate_a0 }).await?;
         order.revision += cognate_a0;
     }
     return Ok(());

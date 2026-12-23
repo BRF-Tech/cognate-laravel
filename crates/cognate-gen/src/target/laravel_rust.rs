@@ -5048,7 +5048,7 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
                 })
                 .collect();
             match model {
-                Some(m) => keyed_update(s, &var, m, &values, &[], &ind),
+                Some(m) => keyed_update(s, &var, m, &values, &[], &[], &ind),
                 None => {
                     let sets: Vec<String> =
                         values.iter().map(|(f, v)| format!("{f}: {v}")).collect();
@@ -5071,17 +5071,23 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
 /// the same values on the model variable: laravel-rust's query update keeps an `updated_at` the
 /// values set (`laravel-rust-database` `src/model/update.rs`), where a model-level `update!`
 /// replaces one that didn't change with its own clock. `arith`: `field += n` / `-=` columns.
+///
+/// `row_only`: columns the row gets and the model doesn't.
 fn keyed_update(
     s: &mut String,
     var: &str,
     model: &str,
     values: &[(String, String)],
+    row_only: &[(String, String)],
     arith: &[(String, &str, String)],
     ind: &str,
 ) {
     let _ = writeln!(s, "{ind}{{");
     for (i, (_, v)) in values.iter().enumerate() {
         let _ = writeln!(s, "{ind}    let cognate_v{i} = {v};");
+    }
+    for (i, (_, v)) in row_only.iter().enumerate() {
+        let _ = writeln!(s, "{ind}    let cognate_r{i} = {v};");
     }
     for (i, (_, _, v)) in arith.iter().enumerate() {
         let _ = writeln!(s, "{ind}    let cognate_a{i} = {v};");
@@ -5091,6 +5097,12 @@ fn keyed_update(
         .enumerate()
         .map(|(i, (f, _))| format!("{f}: cognate_v{i}.clone()"))
         .collect();
+    sets.extend(
+        row_only
+            .iter()
+            .enumerate()
+            .map(|(i, (f, _))| format!("{f}: cognate_r{i}")),
+    );
     sets.extend(
         arith
             .iter()

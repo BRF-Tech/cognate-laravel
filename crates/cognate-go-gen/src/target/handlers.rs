@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd};
+use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd, ROW_ONLY};
 use cognate_gen::body::upsert::{Cmp, Upsert};
 use cognate_gen::body::walk;
 use cognate_gen::body::{Absent, Body, E, HParam, QueryEnd, S, Ty};
@@ -1807,12 +1807,12 @@ impl<'a, 'c> Gen<'a, 'c> {
             let Some(field) = m.fields.iter().find(|x| &x.name == f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
             };
-            if !matches!(*op, "=" | "+=" | "-=" | "+=?" | "-=?") {
+            if !matches!(*op, "=" | ROW_ONLY | "+=" | "-=" | "+=?" | "-=?") {
                 return unsupported("a model write of this operator", format!("{f} {op}"));
             }
             let (code, ty) = self.expr(v)?;
             let held = self.hold(bare(code));
-            if *op == "=" {
+            if matches!(*op, "=" | ROW_ONLY) {
                 let time = matches!(
                     field.ty,
                     FieldType::Timestamp | FieldType::DateTime | FieldType::Date

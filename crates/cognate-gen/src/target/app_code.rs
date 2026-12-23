@@ -213,12 +213,17 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
                 .filter(|(_, op, _)| *op == "=")
                 .map(|(f, _, v)| (f.clone(), top(v)))
                 .collect();
+            let row_only: Vec<(String, String)> = sets
+                .iter()
+                .filter(|(_, op, _)| *op == crate::body::app::ROW_ONLY)
+                .map(|(f, _, v)| (f.clone(), top(v)))
+                .collect();
             let arith: Vec<(String, &str, String)> = sets
                 .iter()
-                .filter(|(_, op, _)| *op != "=")
+                .filter(|(_, op, _)| *op != "=" && *op != crate::body::app::ROW_ONLY)
                 .map(|(f, op, v)| (f.clone(), *op, top(v)))
                 .collect();
-            super::keyed_update(s, &var, model, &values, &arith, &ind);
+            super::keyed_update(s, &var, model, &values, &row_only, &arith, &ind);
         }
         AppS::Transaction {
             bind,

@@ -1002,7 +1002,8 @@ pub enum AppS {
     /// A variable assigned in every branch of the `if` that follows.
     /// `mutable`: written again after the branches (an island writes it back).
     Declare { name: String, ty: Ty, mutable: bool },
-    /// Writes to a model variable (`increment()`, `decrement()`), the variable refreshed.
+    /// Writes to a model variable (`increment()`, `decrement()`), the variable refreshed but for
+    /// a [`ROW_ONLY`] column.
     /// `update([...])` is `Fill`, with its change check.
     Write {
         var: String,
@@ -4534,6 +4535,9 @@ pub(super) fn eager_paths(v: &E) -> Option<std::collections::BTreeSet<String>> {
     Some(out)
 }
 
+/// `AppS::Write`'s operator for a column the row gets and the model variable doesn't.
+pub const ROW_ONLY: &str = "row=";
+
 /// Whether a method's body calls `->getAttributes()`.
 fn reads_attributes(body: &[Stmt]) -> bool {
     let mut hit = false;
@@ -6039,6 +6043,18 @@ impl T<'_, '_> {
                     self.app_gap(line, "increment() of a computed column", String::new());
                     return Some(None);
                 };
+                // The third argument's columns: PHP writes them to the row and sets them on the
+                // model, through its casts and `updating` observers.
+                if let Some(extra) = Expr::positional(args, 2)
+                    && !matches!(extra, Expr::Array(items) if items.is_empty())
+                {
+                    self.app_gap(
+                        line,
+                        "increment() that writes other columns too",
+                        format!("`{method}(..)`'s third argument"),
+                    );
+                    return Some(None);
+                }
                 let by = match Expr::positional(args, 1) {
                     None => E::Int(1),
                     Some(x) => {
@@ -6091,7 +6107,13 @@ impl T<'_, '_> {
             }
         }
         if m.stamps("updated_at") && !sets.iter().any(|(f, _, _)| f == "updated_at") {
-            sets.push(("updated_at".to_owned(), "=", self.now_for(&m, "updated_at")));
+            // Eloquent's query sets the column in the row only: the model keeps the value it had
+            // (Laravel 13 `Builder::increment`, `addUpdatedAtColumn`).
+            sets.push((
+                "updated_at".to_owned(),
+                ROW_ONLY,
+                self.now_for(&m, "updated_at"),
+            ));
         }
         let mut out = vec![S::App(Box::new(AppS::Write {
             var: var.to_owned(),
