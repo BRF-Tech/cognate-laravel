@@ -395,6 +395,124 @@ impl WebFirst<'_> {
     }
 }
 
+/// A route that binds a model, which PHP looks up before the middleware sorted after
+/// `SubstituteBindings`: a middleware that looks it up runs before those, or the route is a 501.
+pub struct BindsFirst<'a> {
+    pub generate: &'a dyn Fn(&Path, &Path) -> Generated,
+    /// The generated file of the `api` routes and what registers [`BOUND`].
+    pub routes: &'static str,
+    pub line: &'static str,
+    /// The lookup and `EnsureRole:manager` on the route.
+    pub bind: &'static str,
+    pub role: &'static str,
+    /// The generated file with the lookup, and what it has: the key, then the `404`.
+    pub file: &'static str,
+    pub lookup: [&'static str; 2],
+}
+
+const BOUND: &str = "api/orders/{order}/parent";
+/// An app middleware that reads the bound parameter, and one that writes, written into the copy.
+const BETWEEN: [(&str, &str); 2] = [
+    (
+        "ReadsOrder",
+        "if ($request->route('order') === '7') {\n            abort(403);\n        }",
+    ),
+    (
+        "WritesOrder",
+        "\\App\\Models\\Order::query()->update(['reference' => 'x']);",
+    ),
+];
+
+impl BindsFirst<'_> {
+    pub fn check(&self, app: &Path, facts: &Path) {
+        let run = |before: &[&str], after: &[&str], constraint: bool| {
+            let dir = tempfile::tempdir().unwrap();
+            let nothing = Case {
+                what: "",
+                change: |_, _| (),
+                all: true,
+                then: Then::Applied(&[]),
+            };
+            let (app, _, facts) = nothing.write(app, facts, dir.path());
+            for (name, body) in BETWEEN {
+                let php = READS_INPUT_PHP.replace("ReadsInput", name);
+                let (head, rest) = php.split_once("if (").unwrap();
+                let (_, tail) = rest.split_once("}\n").unwrap();
+                let path = app.join(format!("app/Http/Middleware/{name}.php"));
+                std::fs::write(path, format!("{head}{body}\n{tail}")).unwrap();
+            }
+            let mut v: Value =
+                serde_json::from_str(&std::fs::read_to_string(&facts).unwrap()).unwrap();
+            let all = v["laravel"]["routes"].as_array_mut().unwrap();
+            // It takes the same paths, without the middleware: a 501 for that.
+            all.retain(|r| r["uri"] != "api/orders/{number}/{total}");
+            let route = all.iter_mut().find(|r| r["uri"] == BOUND).unwrap();
+            for m in before.iter().chain(after) {
+                push(&mut route["middleware"], m);
+            }
+            let resolved = route["middleware_expanded"].as_array_mut().unwrap();
+            for (i, m) in before.iter().enumerate() {
+                resolved.insert(i, (*m).into());
+            }
+            resolved.extend(after.iter().map(|m| (*m).into()));
+            if constraint {
+                route["wheres"] = json!({"order": "[0-9]+"});
+            }
+            std::fs::write(&facts, v.to_string()).unwrap();
+            (self.generate)(&app, &facts)
+        };
+        let id = format!("route:GET|HEAD {BOUND}");
+        let line = |g: &Generated| {
+            let file = g.files.iter().find(|f| f.path == self.routes).unwrap();
+            let text = &file.contents;
+            let from = text.find(self.line).unwrap();
+            text[from..].split("// ").next().unwrap().to_owned()
+        };
+        let role = format!("{ROLE}:manager");
+        let plain = run(&[], &[], false);
+        assert_eq!(route_units(&plain)[id.as_str()].status, Status::Generated);
+        assert!(!line(&plain).contains(self.bind));
+        let first = line(&run(&[&role], &[], false));
+        assert!(
+            first.contains(self.role) && !first.contains(self.bind),
+            "{first}"
+        );
+
+        let got = run(&[], &[&role], false);
+        assert_eq!(route_units(&got)[id.as_str()].status, Status::Generated);
+        let now = line(&got);
+        let (bind, then) = (now.find(self.bind), now.find(self.role));
+        assert!(bind.is_some() && bind < then, "{now}");
+        let file = got.files.iter().find(|f| f.path == self.file).unwrap();
+        let [key, missing] = self.lookup.map(|part| file.contents.find(part));
+        assert!(key.is_some() && key < missing, "{}", file.contents);
+
+        for (after, constraint, why) in [
+            (
+                "App\\Http\\Middleware\\ReadsOrder",
+                false,
+                "reads the bound route parameter",
+            ),
+            ("App\\Http\\Middleware\\WritesOrder", false, "may write"),
+            (role.as_str(), true, "constraint"),
+        ] {
+            let got = run(&[], &[after], constraint);
+            let units = route_units(&got);
+            let unit = units[id.as_str()];
+            assert_eq!(unit.status, Status::Partial, "{after}");
+            let named = |r: &String| r.contains("SubstituteBindings of");
+            assert!(
+                unit.reasons.iter().any(named),
+                "{after}: {:?}",
+                unit.reasons
+            );
+            let stub = format!("middleware:SubstituteBindings of GET|HEAD {BOUND}");
+            let stub = got.report.units.iter().find(|u| u.id == stub).unwrap();
+            assert!(stub.gaps[0].evidence.contains(why), "{:?}", stub.gaps);
+        }
+    }
+}
+
 fn text(v: &Value) -> &str {
     v.as_str().unwrap()
 }

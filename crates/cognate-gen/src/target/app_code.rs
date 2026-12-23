@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 
-use super::{HEADER, expr, json, own_stmts, rust_ty, stmt, top};
+use super::{HEADER, expr, json, not_translated, own_stmts, rust_ty, stmt, top};
 use crate::body::{AppE, AppFn, AppQuery, AppS, ColTy, E, FIND_KEY, QEnd, Ty};
 use crate::ir::{App, FieldType, RelationKind};
 use crate::names::{self, string_literal as lit};
@@ -758,6 +758,21 @@ pub fn app_expr(e: &AppE) -> String {
             )
         }
         AppE::RouteParam(name) => format!("request.route({}).map(str::to_owned)", lit(name)),
+        AppE::RouteKey { name, class, int } => {
+            let key = if *int {
+                format!(
+                    "match text.parse::<i64>() {{ Ok(key) => key, Err(_) => return Err(crate::errors::Exception::model_not_found({}, crate::php::model_ids(&text.to_owned()))) }}",
+                    lit(class)
+                )
+            } else {
+                "text.to_owned()".to_owned()
+            };
+            format!(
+                "match request.route({}) {{ Some(text) => {key}, None => return Err({}) }}",
+                lit(name),
+                not_translated("the request without the route parameter isn't translated here")
+            )
+        }
         AppE::ClientIp => "Some(request.ip().to_string())".to_owned(),
         AppE::Url(path) => format!("laravel::url::to(&{})", expr(path)),
         AppE::InputValue(key) => format!(

@@ -7532,6 +7532,29 @@ fn a_middleware_before_the_web_group_starts_it() {
     .check(&opts.app_dir, &opts.php_facts);
 }
 
+/// A route's missing model is a 404 before the middleware PHP runs after `SubstituteBindings`.
+#[test]
+fn a_missing_model_answers_before_the_middleware_after_the_bindings() {
+    let opts = options("tx-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    route_middleware::BindsFirst {
+        generate: &generate,
+        routes: "routes/api.go",
+        line: "route.Get(\"/orders/{order}/parent\"",
+        bind: "handlers.MiddlewareBindOrder",
+        role: "handlers.MiddlewareEnsureRole(\"manager\")",
+        file: "handlers/middleware.go",
+        lookup: ["r.PathValue(\"order\")", "php.Bind[models.Order](r, "],
+    }
+    .check(&opts.app_dir, &opts.php_facts);
+}
+
 /// A route that runs PHP's rate limiter, on its own or through a group or the global middleware,
 /// answers 501 and the report says why. The other routes stay as they are.
 #[test]

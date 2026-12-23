@@ -636,7 +636,14 @@ provider or a package put it there, and `src/http_middleware.rs` gives each rout
   it. One that only some routes start with, or that runs between the group's own middleware,
   answers `501`, and so does a global one that reads the request's input before `TrimStrings`
   trims it (`$middleware->prepend()`).
-  `withoutMiddleware()` works by class as in Laravel: `->withoutMiddleware(Authenticate::class)`
+- **A missing model's `404`** comes from `SubstituteBindings`, before the middleware PHP sorts after
+  it (`verified`, `signed`, `guest`, most of the app's own). The handler looks the model up, so a
+  route with such a middleware gets one more in that place (`src/http/middleware/bind_*.rs`),
+  which does the same lookup and answers the `404`: one more query on these routes, and on no
+  other. A route answers `501` instead when a middleware in between may write, starts a tenant or
+  reads the bound parameter (`$request->route('note')`), or when a parameter has a constraint
+  (`where()`).
+- **`withoutMiddleware()`** works by class as in Laravel: `->withoutMiddleware(Authenticate::class)`
   takes `auth` out.
 
 With php-facts from before `laravel.http_middleware` every route answers `501`: run php-facts
@@ -667,12 +674,9 @@ its middleware by `config()`, `env()` or the environment (`->middleware(config('
 has a warning for each such line, with the middleware collected for the route where the line names
 its URI.
 
-Known limits: a bound model is looked up in the handler, so where PHP answers `404` for a missing one
-before a middleware that comes after `SubstituteBindings` (`verified`, `signed`, `guest`, the app's
-own), the generated app runs that middleware first; a condition inside a package or in a
-controller's own `middleware()` isn't reported, a
-middleware added only for some requests isn't in the facts, and a request no route matches (`404`, `405`) doesn't run the app's global
-middleware.
+Known limits: a condition inside a package or in a controller's own `middleware()` isn't reported, a
+middleware added only for some requests isn't in the facts, and a request no route matches (`404`,
+`405`) doesn't run the app's global middleware.
 
 **The settings of Laravel's middleware.**
 

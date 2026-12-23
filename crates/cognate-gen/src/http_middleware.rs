@@ -385,6 +385,25 @@ impl HttpMiddleware {
         (before, inside)
     }
 
+    /// The middleware of `r` that PHP runs after `SubstituteBindings`, so not for a request whose
+    /// model is missing.
+    pub fn after_bindings<'r>(&self, r: &'r PhpRoute) -> Vec<&'r String> {
+        let order: Vec<String> = r
+            .middleware_expanded
+            .iter()
+            .flatten()
+            .map(|m| class(m))
+            .collect();
+        let at = |class: &str| order.iter().position(|m| m == class);
+        let Some(bound) = at(SUBSTITUTE_BINDINGS) else {
+            return Vec::new();
+        };
+        r.middleware
+            .iter()
+            .filter(|m| at(&self.class_of(m)).is_some_and(|i| i > bound))
+            .collect()
+    }
+
     /// Whether PHP runs the global middleware `m` before one that trims the request's input.
     pub fn before_trim(&self, m: &str) -> bool {
         let at = |m: &str| self.global.iter().position(|g| g == m);
