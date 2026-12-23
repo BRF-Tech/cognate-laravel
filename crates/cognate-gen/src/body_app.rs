@@ -1158,7 +1158,11 @@ impl QEnd {
     pub fn gives_models(&self) -> bool {
         matches!(
             self,
-            QEnd::Get | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
+            QEnd::Get
+                | QEnd::Page(..)
+                | QEnd::First
+                | QEnd::FirstOrFail
+                | QEnd::Find(..)
         )
     }
 }

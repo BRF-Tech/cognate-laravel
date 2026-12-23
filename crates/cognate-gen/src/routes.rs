@@ -3299,7 +3299,6 @@ impl Builder {
         names::unique(names::ident(wanted), set)
     }
 
-    #[allow(clippy::too_many_arguments)]
     /// The app's session guard on every route of `r`'s action.
     fn guard_of(&self, facts: &Facts, r: &PhpRoute) -> body::login::Guard {
         let mut guard = body::login::Guard {
@@ -3523,6 +3522,7 @@ impl Builder {
                     let key = self.user_model.as_ref().map_or("id", |(_, key)| key);
                     body::login::open(&mut f, &mut guard, key);
                     inputs::name_validated(&mut f.body);
+                    form_request::read_fields(&mut f, uri_params);
                     app.guard.replace(guard);
                     // Inputs for every validate() in the body.
                     let calls = inputs::validate_calls(&f.body);

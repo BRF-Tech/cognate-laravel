@@ -168,7 +168,7 @@ fn opened(facts: &Facts, f: &FunctionLike, at: usize, class: String) -> Result<O
             name
         }
     };
-    let reads = use_validated(&mut body, &var, &rules)?;
+    use_validated(&mut body, &var, &rules)?;
     let validate = Expr::MethodCall {
         object: Box::new(Expr::Var("request".to_owned())),
         method: "validate".to_owned(),
@@ -177,14 +177,10 @@ fn opened(facts: &Facts, f: &FunctionLike, at: usize, class: String) -> Result<O
     };
     head.push(Stmt::Expr(
         line,
-        if reads {
-            Expr::Assign {
-                op: php::AssignOp::Assign,
-                target: Box::new(Expr::Var(var)),
-                value: Box::new(validate),
-            }
-        } else {
-            validate
+        Expr::Assign {
+            op: php::AssignOp::Assign,
+            target: Box::new(Expr::Var(var)),
+            value: Box::new(validate),
         },
     ));
     head.extend(body);
@@ -518,6 +514,11 @@ fn is_validated(e: &Expr) -> bool {
 
 /// The variable of a top-level `$data = $request->validated();` that is `$data`'s only write.
 fn own_variable(body: &[Stmt]) -> Option<(usize, String)> {
+    only_variable(body, &is_validated)
+}
+
+/// The variable of the first top-level `$x = {value};` that is `$x`'s only write.
+fn only_variable(body: &[Stmt], is: &dyn Fn(&Expr) -> bool) -> Option<(usize, String)> {
     let (i, name) = body.iter().enumerate().find_map(|(i, s)| match s {
         Stmt::Expr(
             _,
@@ -526,7 +527,7 @@ fn own_variable(body: &[Stmt]) -> Option<(usize, String)> {
                 target,
                 value,
             },
-        ) if is_validated(value) => match &**target {
+        ) if is(value) => match &**target {
             Expr::Var(v) => Some((i, v.clone())),
             _ => None,
         },
@@ -549,6 +550,154 @@ fn own_variable(body: &[Stmt]) -> Option<(usize, String)> {
         names_in(s, &mut before);
     }
     (writes == 1 && !before.contains(&name)).then_some((i, name))
+}
+
+/// `$request->x` and `$request['x']` after `$data = $request->validate(..)`, for a field a rule
+/// names: `Request::__get()` answers `$request->all()`'s value, else the route's parameter `x`.
+/// The validator passed that value on in `$data`, unless a rule may have left it out, so they
+/// read `$data['x'] ?? null`. Any other read stays as it is, a named gap.
+pub(crate) fn read_fields(f: &mut FunctionLike, uri_params: &[String]) {
+    let of_request = |e: &Expr| *e == Expr::Var("request".to_owned());
+    let is_validate = |e: &Expr| {
+        matches!(e, Expr::MethodCall { object, method, .. }
+            if method == "validate" && of_request(object))
+    };
+    let Some((at, var)) = only_variable(&f.body, &is_validate) else {
+        return;
+    };
+    let Stmt::Expr(_, Expr::Assign { value, .. }) = &f.body[at] else {
+        return;
+    };
+    let Expr::MethodCall { args, .. } = &**value else {
+        return;
+    };
+    let Some(Expr::Array(items)) = Expr::positional(args, 0) else {
+        return;
+    };
+    let rules = rule_texts(&Expr::Array(items.clone()));
+    let mut fields = BTreeSet::new();
+    for i in items {
+        let Some(key) = i.key.as_ref().and_then(Expr::as_str) else {
+            return;
+        };
+        let nested = |k: &Expr| {
+            k.as_str()
+                .and_then(|k| k.strip_prefix(key))
+                .is_some_and(|rest| rest.starts_with('.'))
+        };
+        if !key.contains(['.', '*'])
+            && !OF_REQUEST.contains(&key)
+            && !uri_params.iter().any(|p| p == key)
+            && !items.iter().any(|i| i.key.as_ref().is_some_and(nested))
+            && keeps_value(&i.value)
+        {
+            fields.insert(key.to_owned());
+        }
+    }
+    let rest = &mut f.body[at + 1..];
+    // The request's input changes, or something this doesn't follow takes the request.
+    let mut changes = false;
+    for s in rest.iter() {
+        php::visit_stmt(s, &mut |e| {
+            changes |= match e {
+                Expr::MethodCall { object, method, .. } => {
+                    of_request(object)
+                        && matches!(
+                            method.as_str(),
+                            "merge" | "mergeIfMissing" | "replace" | "offsetSet" | "offsetUnset"
+                                | "setJson" | "initialize" | "validate"
+                        )
+                }
+                Expr::Assign { target, .. } => {
+                    let mut at = &**target;
+                    while let Expr::Index(of, _) | Expr::Prop { object: of, .. } = at {
+                        at = of;
+                    }
+                    of_request(at)
+                }
+                Expr::Isset(_) | Expr::Empty(_) => {
+                    let mut asked = false;
+                    php::visit_expr(e, &mut |e| asked |= field_name(e).is_some());
+                    asked
+                }
+                Expr::Closure(c) => c.params.iter().any(|p| p.name == "request" || p.name == var),
+                _ => false,
+            };
+        });
+    }
+    if changes {
+        return;
+    }
+    for s in rest {
+        php::rewrite_stmt(s, &mut |e| {
+            if let Expr::Closure(c) = e
+                && !c.arrow
+                && c.uses.iter().any(|u| u == "request")
+                && !c.uses.contains(&var)
+            {
+                c.uses.push(var.clone());
+            }
+            let Some(name) = field_name(e).filter(|n| fields.contains(*n)) else {
+                return;
+            };
+            if let Ok(read) = field(&Expr::Str(name.to_owned()), None, &var, &rules) {
+                *e = read;
+            }
+        });
+    }
+}
+
+/// The public properties of the request, which `$request->x` reads before the input.
+const OF_REQUEST: &[&str] = &[
+    "attributes", "request", "query", "server", "files", "cookies", "headers",
+];
+
+/// The `x` of `$request->x` and `$request['x']`.
+fn field_name(e: &Expr) -> Option<&str> {
+    match e {
+        Expr::Prop {
+            object,
+            name,
+            nullsafe: false,
+        } if **object == Expr::Var("request".to_owned()) => Some(name),
+        Expr::Index(object, Some(key)) if **object == Expr::Var("request".to_owned()) => {
+            key.as_str()
+        }
+        _ => None,
+    }
+}
+
+/// Whether a field's rules leave its value in the validated data as it was sent: no `exclude`,
+/// no file (which the input's text isn't), no rule an app's code picks at run time.
+fn keeps_value(rules: &Expr) -> bool {
+    let kept = |text: &str| {
+        !text.split('|').any(|r| {
+            r.starts_with("exclude")
+                || matches!(
+                    r.split(':').next().unwrap_or(r),
+                    "file" | "image" | "mimes" | "mimetypes" | "extensions" | "dimensions"
+                )
+        })
+    };
+    match rules {
+        Expr::Str(s) => kept(s),
+        Expr::Array(list) => list.iter().all(|r| match &r.value {
+            Expr::Str(s) => kept(s),
+            other => {
+                let mut fixed = true;
+                php::visit_expr(other, &mut |e| {
+                    if let Expr::StaticCall { method, .. } = e {
+                        fixed &= matches!(
+                            method.as_str(),
+                            "unique" | "exists" | "in" | "notIn" | "enum" | "min" | "default" | "defaults"
+                        );
+                    }
+                });
+                fixed && matches!(other, Expr::StaticCall { .. } | Expr::MethodCall { .. })
+            }
+        }),
+        _ => false,
+    }
 }
 
 /// A rule key and its rules' texts; `None` for one that isn't a literal.
@@ -576,17 +725,13 @@ fn rule_texts(rules: &Expr) -> RuleTexts {
         .collect()
 }
 
-/// The handler's reads of the validated input as reads of `$var`: whether there is one.
-fn use_validated(body: &mut [Stmt], var: &str, rules: &RuleTexts) -> Result<bool, String> {
+/// The handler's reads of the validated input as reads of `$var`.
+fn use_validated(body: &mut [Stmt], var: &str, rules: &RuleTexts) -> Result<(), String> {
     let mut bad = None;
-    let mut reads = 0usize;
     for s in body.iter_mut() {
         php::rewrite_stmt(s, &mut |e| {
             match read_of(e, var, rules) {
-                Ok(Some(new)) => {
-                    *e = new;
-                    reads += 1;
-                }
+                Ok(Some(new)) => *e = new,
                 Ok(None) => {}
                 Err(why) => {
                     bad.get_or_insert(why);
@@ -608,12 +753,8 @@ fn use_validated(body: &mut [Stmt], var: &str, rules: &RuleTexts) -> Result<bool
                 c.uses.push(var.to_owned());
             }
         });
-        // The handler's own variable is read as itself.
-        let mut names = BTreeSet::new();
-        names_in(s, &mut names);
-        reads += usize::from(names.contains(var));
     }
-    bad.map_or(Ok(reads > 0), Err)
+    bad.map_or(Ok(()), Err)
 }
 
 /// What a use of the form request's own methods reads, as an expression on `$var`.

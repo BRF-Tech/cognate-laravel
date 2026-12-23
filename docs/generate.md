@@ -599,8 +599,8 @@ to a request that expects JSON. The generated page does the same. When the app l
 `DiagnosingHealth`, or the page can't be rendered by rules, that route goes to PHP.
 
 **`Route::view('/about', 'about')`** renders the converted view, and Sanctum's
-**`/sanctum/csrf-cookie`** answers PHP's empty `204` with the `web` group's `XSRF-TOKEN` cookie. A
-`Route::view()` with data, another status or headers, or whose view isn't converted in full, goes
+**`/sanctum/csrf-cookie`** answers PHP's empty `204` with the `web` group's `XSRF-TOKEN` cookie. The
+cookies the target's own session sends carry Symfony's `expires` beside `Max-Age`. A `Route::view()` with data, another status or headers, or whose view isn't converted in full, goes
 to PHP as before.
 
 **Whether the app needs PHP.** `needs_php` in `cognate/report.json`, printed after the coverage,
@@ -2183,6 +2183,8 @@ them as Laravel's validator does:
 - `date` and the comparisons with a date read `Y-m-d`, `Y-m-d H:i`, `Y-m-d H:i:s` and ISO 8601
   text; other text that `strtotime()` may read answers `501`.
 - `exists` and `unique` ask the default connection, for a column of a model the app has.
+- `current_password` compares with the hash of the user the handler's guard gives, where the app keeps the
+  session itself; with a guard's name (`current_password:api`) or in a bridged app it answers 501.
 - An app with validation lines in its own language files gets its accepted requests answered; a
   refused one answers `501`, because the message would be the app's.
 

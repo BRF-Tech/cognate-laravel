@@ -119,6 +119,28 @@ pub fn redirect_response(url: String, status: u16) -> laravel::Result<laravel::h
     Ok(laravel::http::Response::from_http(response))
 }
 
+/// Laravel Rust's own redirect, whose body is empty, with the page and the `Content-Type` PHP's
+/// has. What else the response carries stays (its headers, and what the session keeps from it).
+pub fn redirect_with_page(response: laravel::http::Response) -> laravel::http::Response {
+    use laravel::axum::http::header;
+    let status = response.status().as_u16();
+    let page = response
+        .headers()
+        .get(header::LOCATION)
+        .and_then(|url| url.to_str().ok())
+        .and_then(|url| redirect_response(url.to_owned(), status).ok());
+    let Some(page) = page else {
+        return response;
+    };
+    let (page, body) = page.into_http().into_parts();
+    let (mut parts, _) = response.into_http().into_parts();
+    parts.headers.remove(header::CONTENT_LENGTH);
+    if let Some(kind) = page.headers.get(header::CONTENT_TYPE) {
+        parts.headers.insert(header::CONTENT_TYPE, kind.clone());
+    }
+    laravel::http::Response::from_http(laravel::axum::http::Response::from_parts(parts, body))
+}
+
 /// PHP's `(bool)` of text: `""` and `"0"` are false.
 pub fn text_truthy(v: String) -> bool {
     !v.is_empty() && v != "0"
@@ -2337,6 +2359,71 @@ pub fn php_empty_headers(status: u16, headers: &mut laravel::http::HeaderMap) {
     if matches!(status, 204 | 304) {
         headers.remove(laravel::http::header::CONTENT_TYPE);
         headers.remove(laravel::http::header::CONTENT_LENGTH);
+    }
+}
+
+/// Symfony's `Cookie::__toString` writes `expires` beside `Max-Age`; Laravel Rust's cookies (the
+/// session's, `XSRF-TOKEN`) have `Max-Age` alone. A cookie that has one without the other gets
+/// `expires`: `now` (Unix seconds) plus it, or a year and a second ago for one being deleted.
+pub fn php_cookie_expiry(now: i64, headers: &mut laravel::http::HeaderMap) {
+    use laravel::http::{HeaderValue, header::SET_COOKIE};
+    let dated: Vec<HeaderValue> = headers
+        .get_all(SET_COOKIE)
+        .iter()
+        .map(|cookie| {
+            cookie
+                .to_str()
+                .ok()
+                .and_then(|text| cookie_with_expiry(now, text))
+                .and_then(|text| HeaderValue::from_str(&text).ok())
+                .unwrap_or_else(|| cookie.clone())
+        })
+        .collect();
+    headers.remove(SET_COOKIE);
+    for cookie in dated {
+        headers.append(SET_COOKIE, cookie);
+    }
+}
+
+fn cookie_with_expiry(now: i64, cookie: &str) -> Option<String> {
+    let attribute = |wanted: &str| {
+        cookie.split(';').skip(1).find_map(|part| {
+            let (name, value) = part.split_once('=').unwrap_or((part, ""));
+            name.trim().eq_ignore_ascii_case(wanted).then_some(value.trim())
+        })
+    };
+    if attribute("expires").is_some() {
+        return None;
+    }
+    let seconds: i64 = attribute("max-age")?.parse().ok()?;
+    let at = if seconds > 0 {
+        now.checked_add(seconds)?
+    } else {
+        now.checked_sub(31_536_001)?
+    };
+    let at = laravel::time::Timestamp::from_second(at).ok()?;
+    let (pair, rest) = cookie.split_once(';')?;
+    Some(format!(
+        "{pair}; expires={};{rest}",
+        at.strftime("%a, %d %b %Y %H:%M:%S GMT")
+    ))
+}
+
+#[cfg(test)]
+mod cookie_expiry_tests {
+    #[test]
+    fn a_cookie_with_max_age_gets_symfonys_expires() {
+        let given = |cookie: &str| super::cookie_with_expiry(1_711_792_800, cookie);
+        assert_eq!(
+            given("a=b; Path=/; Max-Age=7200").as_deref(),
+            Some("a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Path=/; Max-Age=7200")
+        );
+        assert_eq!(
+            given("a=; Max-Age=0; Path=/").as_deref(),
+            Some("a=; expires=Fri, 31 Mar 2023 09:59:59 GMT; Max-Age=0; Path=/")
+        );
+        assert_eq!(given("a=max-age=5; Path=/"), None);
+        assert_eq!(given("a=b; Expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=1"), None);
     }
 }
 

@@ -92,6 +92,24 @@ fn cases() -> Vec<Case> {
             "return response()->json(['kind' => $form->validated('kind')]);",
             Some("which no rule names"),
         ),
+        (
+            "fields as properties",
+            with(""),
+            "return response()->json(['a' => $form->name, 'b' => $form['length']]);",
+            None,
+        ),
+        (
+            "a property no rule names",
+            with(""),
+            "return response()->json(['kind' => $form->kind]);",
+            Some("$request"),
+        ),
+        (
+            "a property after the input changed",
+            with(""),
+            "$form->merge(['name' => 'x']);\nreturn response()->json(['a' => $form->name]);",
+            Some("$request"),
+        ),
     ]
 }
 

@@ -132,9 +132,15 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         let units = route_units(&got);
         for id in [UP, COOKIE, ABOUT] {
             let unit = units[id];
+            // PHP answers the one that is kept.
+            let status = if case.kept == Some(id) {
+                Status::Forwarded
+            } else {
+                Status::Generated
+            };
             assert_eq!(
                 unit.status,
-                Status::Generated,
+                status,
                 "{what}: {id}: {:?}",
                 unit.gaps
             );
@@ -144,11 +150,13 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
                 "{what}: {id}"
             );
         }
-        let parts: Vec<&str> = got
-            .report
-            .needs_php
-            .iter()
-            .map(|n| n.part.as_str())
+        // By its name in the report, so the test also compiles where the field is missing.
+        let report = serde_json::to_value(&got.report).unwrap();
+        let parts: Vec<&str> = report["needs_php"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|n| n["part"].as_str())
             .collect();
         assert_eq!(parts, Vec::from_iter(case.kept), "{what}");
         assert_eq!(

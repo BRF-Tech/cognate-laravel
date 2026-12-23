@@ -1143,7 +1143,8 @@ pub enum PhpRule {
     Text(String),
     /// `Rule::enum()`: the values of the enum's cases, `whole` when they are ints.
     Enum { values: Vec<String>, whole: bool },
-    /// `unique:posts,slug` but for the row whose `column` holds [`PhpRules::ignored`]`[at]`.
+    /// `unique:posts,slug` but for the row whose `column` holds [`PhpRules::ignored`]`[at]`; or
+    /// `current_password`, whose hash is that value.
     Ignoring {
         rule: String,
         column: String,

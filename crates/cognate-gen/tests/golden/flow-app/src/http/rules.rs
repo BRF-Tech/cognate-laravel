@@ -2243,9 +2243,9 @@ mod tests {
         };
         request.extensions_mut().insert(probe.clone());
         let result = if request.path() == "/optional" {
-            validate::<OptionalName>(&mut request).await.and_then(|v| opt_text("display-name", v.value("display-name")?))
+            validate::<OptionalName>(&mut request, &[]).await.and_then(|v| opt_text("display-name", v.value("display-name")?))
         } else {
-            validate::<RequiredName>(&mut request).await.and_then(|v| opt_text("name", v.index("name")?))
+            validate::<RequiredName>(&mut request, &[]).await.and_then(|v| opt_text("name", v.index("name")?))
         };
         assert_eq!(probe.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
         Ok(Response::new(result?.unwrap_or_default()))
