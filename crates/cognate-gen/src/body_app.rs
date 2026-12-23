@@ -253,38 +253,6 @@ impl<'a> AppCtx<'a> {
         self.fns.borrow().values().cloned().collect()
     }
 
-    /// What the `unique` rules of the input `name` leave out, as text: a model stands for its key.
-    pub(super) fn ignored(&mut self, line: u32, name: &str) -> Option<Vec<E>> {
-        let list = self.app()?.ignored.borrow().get(name).cloned();
-        let mut out = Vec::new();
-        for e in list.unwrap_or_default() {
-            let e = match e {
-                Expr::Var(ref v) => match self.vars.get(v) {
-                    Some(Ty::Model(m))
-                        if self
-                            .model(m)
-                            .is_some_and(|m| m.fields.iter().any(|f| f.key && f.name == "id")) =>
-                    {
-                        Expr::Prop {
-                            object: Box::new(Expr::Var(v.clone())),
-                            name: "id".to_owned(),
-                            nullsafe: false,
-                        }
-                    }
-                    Some(Ty::Int | Ty::Str) => e,
-                    _ => {
-                        self.app_gap(line, "the row a `unique` rule leaves out", format!("${v}"));
-                        return None;
-                    }
-                },
-                _ => e,
-            };
-            let text = Expr::Binary(BinOp::Concat, Box::new(Expr::Str(String::new())), Box::new(e));
-            out.push(self.expr(line, &text)?.0);
-        }
-        Some(out)
-    }
-
     pub(super) fn model(&self, name: &str) -> Option<&ir::Model> {
         self.models.get(name)
     }
@@ -1161,6 +1129,38 @@ pub enum AppS {
 }
 
 impl T<'_, '_> {
+    /// What the `unique` rules of the input `name` leave out, as text: a model stands for its key.
+    pub(super) fn ignored(&mut self, line: u32, name: &str) -> Option<Vec<E>> {
+        let list = self.app()?.ignored.borrow().get(name).cloned();
+        let mut out = Vec::new();
+        for e in list.unwrap_or_default() {
+            let e = match e {
+                Expr::Var(ref v) => match self.vars.get(v) {
+                    Some(Ty::Model(m))
+                        if self.app().and_then(|a| a.model(m)).is_some_and(|m| {
+                            m.fields.iter().any(|f| f.key && f.name == "id")
+                        }) =>
+                    {
+                        Expr::Prop {
+                            object: Box::new(Expr::Var(v.clone())),
+                            name: "id".to_owned(),
+                            nullsafe: false,
+                        }
+                    }
+                    Some(Ty::Int | Ty::Str) => e,
+                    _ => {
+                        self.app_gap(line, "the row a `unique` rule leaves out", format!("${v}"));
+                        return None;
+                    }
+                },
+                _ => e,
+            };
+            let text = Expr::Binary(BinOp::Concat, Box::new(Expr::Str(String::new())), Box::new(e));
+            out.push(self.expr(line, &text)?.0);
+        }
+        Some(out)
+    }
+
     fn app(&self) -> Option<&AppCtx<'_>> {
         self.ctx.app
     }
