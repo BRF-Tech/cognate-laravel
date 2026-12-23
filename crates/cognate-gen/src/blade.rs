@@ -62,6 +62,9 @@ pub struct Converted {
     /// The variables whose items it reads as an enum's cases (`$status->label()` in a loop over
     /// `$statuses`), with what it reads: the handler passes `X::cases()`.
     pub cases: BTreeSet<(String, String)>,
+    /// What it reads through relations, from a variable of the handler (`post`, `comments.user`):
+    /// a loop's variable is an item of what the loop runs over.
+    pub paths: BTreeSet<(String, String)>,
     /// The variables it reads as a paginator (`$posts->links()`): the handler passes one.
     pub pages: BTreeSet<String>,
     /// Those whose `total()` or `lastPage()` it reads, which `simplePaginate()` has none of.
@@ -593,8 +596,9 @@ struct Conv<'s> {
     props: Option<Vec<(String, bool)>>,
     /// Variables a loop's key or an `@error` sets here.
     scoped: Vec<String>,
-    /// What each loop runs over, when that is a variable of the view's data.
-    loops: Vec<Option<String>>,
+    /// What each loop runs over, when that is a variable of the view's data, or what a relation
+    /// of one gives: the variable and the relations.
+    loops: Vec<Option<(String, String)>>,
     /// The variables that are paginators.
     pages: BTreeSet<String>,
 }
@@ -1413,17 +1417,7 @@ impl Conv<'_> {
             return "{% for _ in [] %}".to_owned();
         };
         let parsed = self.parse_expr(subject.trim());
-        let over = match &parsed {
-            Some(Expr::Var(v))
-                if !self.loop_vars.contains(v)
-                    && !self.scoped.contains(v)
-                    && !self.php_vars.contains(v)
-                    && !self.mode.component =>
-            {
-                Some(v.clone())
-            }
-            _ => None,
-        };
+        let over = parsed.as_ref().and_then(|e| self.path_of(e));
         let subject = match &parsed {
             Some(Expr::Var(v)) if self.is_page(v) => Some(self.page_read(v, "items")),
             Some(e) => self.jinja(e),
@@ -1603,6 +1597,9 @@ impl Conv<'_> {
                             None
                         }
                     };
+                }
+                if let Some(path) = self.path_of(e) {
+                    self.result.paths.insert(path);
                 }
                 // `$post->status->value` of a column cast to an enum.
                 if let Some(read) = self.enum_read(object, name, false) {
@@ -1821,7 +1818,8 @@ impl Conv<'_> {
                     }
                     if let Expr::Var(v) = &**object
                         && let Some(at) = self.loop_vars.iter().rposition(|l| l == v)
-                        && let Some(Some(over)) = self.loops.get(at)
+                        && let Some(Some((over, path))) = self.loops.get(at)
+                        && path.is_empty()
                     {
                         self.result.cases.insert((over.clone(), what.clone()));
                         return Some(format!("{v}[{}]", jinja_str(&what)));
@@ -1960,6 +1958,26 @@ impl Conv<'_> {
         }
         self.result.uses_user = true;
         true
+    }
+
+    /// The handler's variable that `e` starts at, and the properties read from it, a loop's
+    /// variable being an item of what the loop runs over.
+    fn path_of(&self, e: &Expr) -> Option<(String, String)> {
+        match e {
+            Expr::Var(v) => {
+                if let Some(at) = self.loop_vars.iter().rposition(|l| l == v) {
+                    return self.loops.get(at)?.clone();
+                }
+                let own = self.mode.component || self.scoped.contains(v) || self.php_vars.contains(v);
+                (!own).then(|| (v.clone(), String::new()))
+            }
+            Expr::Prop { object, name, .. } => {
+                let (var, path) = self.path_of(object)?;
+                let dot = if path.is_empty() { "" } else { "." };
+                Some((var, format!("{path}{dot}{name}")))
+            }
+            _ => None,
+        }
     }
 
     /// Whether `$name` is a paginator here.
