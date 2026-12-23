@@ -1120,7 +1120,10 @@ impl Target for LaravelGo {
             .is_some_and(|p| p.refused.iter().any(|n| n == "404"));
         add(
             "main_test.go",
-            boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
+            read_models_test_go(
+                boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
+                app,
+            ),
         );
         if let Some(test) = route_methods_test_go(app, &not_rendered) {
             add("route_methods_test.go", test);
@@ -2288,6 +2291,30 @@ fn boot_test_go(refuses_404: bool, parse_check: Option<(String, String)>) -> Str
         quote(&method),
         quote(&path),
     );
+    test
+}
+
+/// `main_test.go` with TestTheModelsAreRead: Laravel Go reads a model's fields and their tags the
+/// first time it is queried and panics on one it doesn't know. The compiler and the app's start
+/// both pass, so without this the first request that reads the model is a 500.
+fn read_models_test_go(test: String, app: &App) -> String {
+    if app.models.is_empty() {
+        return test;
+    }
+    let mut test = test
+        .replace(
+            "\tlaravel \"go.laravel.com\"\n",
+            "\tlaravel \"go.laravel.com\"\n\t\"go.laravel.com/model\"\n",
+        )
+        .replace(
+            "\t\"app/bootstrap\"\n",
+            "\t\"app/bootstrap\"\n\t\"app/models\"\n",
+        );
+    test.push_str("\n// TestTheModelsAreRead has Laravel Go read each model's fields and tags, as its first query\n// does: it panics on a tag it doesn't know.\nfunc TestTheModelsAreRead(t *testing.T) {\n");
+    for m in &app.models {
+        let _ = writeln!(test, "\tmodel.Query[models.{}]()", m.name);
+    }
+    test.push_str("}\n");
     test
 }
 
