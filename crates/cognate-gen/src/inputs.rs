@@ -150,10 +150,8 @@ pub fn input(
             Some(first) => *first = raw,
             None => php_rules.fields.push(raw),
         }
-        if key.contains('.') || key.contains('*') {
-            untranslated.push(format!(
-                "`{key}`: nested and list rules (dot keys) aren't generated yet"
-            ));
+        // The generated validator reads a nested key itself; the input struct has no field for it.
+        if key.contains(['.', '*']) {
             continue;
         }
         let rules: Vec<String> = match &item.value {
@@ -281,9 +279,9 @@ const ANSWERED: &[&str] = &[
 fn unanswered(rules: &ir::PhpRules) -> Vec<String> {
     let mut out: Vec<String> = rules.unread.iter().cloned().collect();
     for f in &rules.fields {
-        if f.key.contains(['.', '*']) {
+        if f.key.starts_with('*') {
             out.push(format!(
-                "`{}`: a key with a dot or `*` answers 501 when the request has something under it",
+                "`{}`: a key that starts with `*` answers 501",
                 f.key
             ));
             continue;
