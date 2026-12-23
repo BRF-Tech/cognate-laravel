@@ -107,7 +107,9 @@ where
         }
     }
     match check(rules, &data, &files, ignored).await? {
-        Ok(data) => Ok(Valid { data, files: files.into_iter().map(|(key, _)| key).collect() }),
+        Ok(data) => {
+            Ok(Valid { data, files: files.into_iter().map(|(key, _)| key).collect() })
+        }
         Err(invalid) => {
             // PHP's old input has the query's keys; without a body to merge them into,
             // laravel-rust's hasn't.

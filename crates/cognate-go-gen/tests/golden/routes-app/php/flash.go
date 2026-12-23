@@ -4,8 +4,11 @@
 package php
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"hash/fnv"
 	"net/http"
 	"slices"
 	"strings"
@@ -110,8 +113,16 @@ func RedirectIntended(r *web.Request, fallback string, status int) *web.Response
 // invalidRedirect is Handler::invalid(): back to the form, with its input and the messages.
 func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 	to := previousURL(r)
-	if !OwnSession || !r.HasSession() {
+	if !r.HasSession() {
 		return RedirectResponse(to, 302)
+	}
+	if !OwnSession {
+		switch InvalidForm(ownPage(r), firstRefused(r), CognateNonce(r) != "" && Replayable(r) && validatesFirst(r)) {
+		case InvalidReroute:
+			return RerouteToPHP(r)
+		case InvalidNotHere:
+			return web.Fail(NotTranslatedHere("a refused form whose messages and input belong in PHP's session"))
+		}
 	}
 	in, _ := input(r)
 	bag := "default"
@@ -137,6 +148,117 @@ func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 	flashErrors(r, bag, fields)
 
 	return RedirectResponse(to, 302)
+}
+
+// An InvalidOutcome is where a refused form's messages and input go when the web routes keep PHP's
+// session, which this app can't write. PHP sends the browser back to the form's page; one this app
+// didn't serve the browser may be PHP's, which would show the form without a word.
+type InvalidOutcome int
+
+const (
+	// InvalidOwn: this app's own session, whose page shows them.
+	InvalidOwn InvalidOutcome = iota
+	// InvalidReroute: PHP answers the request, and redirects with its own session.
+	InvalidReroute
+	// InvalidNotHere: 501.
+	InvalidNotHere
+)
+
+// InvalidForm is the outcome for a form whose page this app served the browser (own), refused
+// by the request's first validation or a later one, in a request PHP can still answer (held) or not.
+func InvalidForm(own, first, held bool) InvalidOutcome {
+	switch {
+	case own:
+		return InvalidOwn
+	case first && held:
+		return InvalidReroute
+	}
+
+	return InvalidNotHere
+}
+
+// RerouteToPHP tells the connector to send the request to PHP; bridgeapp sets it.
+var RerouteToPHP func(*web.Request) *web.Response
+
+// ValidatesFirst is the web routes, by PHP route, that validate the request before anything else
+// (routes.ValidatesFirst): when that refuses it, nothing has been written yet.
+var ValidatesFirst []string
+
+func validatesFirst(r *web.Request) bool {
+	id := cognateOwn(r)
+
+	return id != "" && slices.Contains(ValidatesFirst, id)
+}
+
+type firstValidationKey struct{}
+
+// WithFirstValidation is the request that remembers how its first validation went.
+func WithFirstValidation(r *web.Request) *web.Request {
+	return r.WithContext(context.WithValue(r.Context(), firstValidationKey{}, new(int)))
+}
+
+const (
+	validationPassed = iota + 1
+	validationRefused
+)
+
+// validated keeps how the request's first validation went. A refusal after one that passed isn't a
+// first one: the app may have written something in between.
+func validated(r *web.Request, outcome int) {
+	if first, ok := r.Context().Value(firstValidationKey{}).(*int); ok && *first == 0 {
+		*first = outcome
+	}
+}
+
+func firstRefused(r *web.Request) bool {
+	first, ok := r.Context().Value(firstValidationKey{}).(*int)
+
+	return ok && *first == validationRefused
+}
+
+// The app's own session keeps the last pages this app served the browser, each by a hash of the
+// address the browser sends as the form's Referer. That a route is this app's says less: the
+// connector's placement may give it to PHP.
+const (
+	servedKey  = "_cognate_pages"
+	servedKept = 20
+)
+
+// RememberPage keeps a page this app served, for the form on it.
+func RememberPage(r *web.Request, res *web.Response) {
+	if r.Method != http.MethodGet || r.Route().URI == "" || r.IsAJAX() || r.IsPrefetch() || !r.HasSession() || res.Status != 0 && (res.Status < 200 || res.Status > 299) {
+		return
+	}
+	pages, _ := r.Session().Value[string](servedKey)
+	r.Session().Put(servedKey, servedWith(pages, r.FullURL()))
+}
+
+// servedWith is the kept pages with this one last.
+func servedWith(pages, address string) string {
+	page := servedHash(address)
+	kept := slices.DeleteFunc(strings.Fields(pages), func(p string) bool { return p == page })
+	kept = append(kept, page)
+
+	return strings.Join(kept[max(0, len(kept)-servedKept):], " ")
+}
+
+func served(pages, address string) bool {
+	return address != "" && slices.Contains(strings.Fields(pages), servedHash(address))
+}
+
+func servedHash(address string) string {
+	hash := fnv.New64a()
+	_, _ = hash.Write([]byte(strings.TrimRight(address, "/")))
+
+	return fmt.Sprintf("%016x", hash.Sum64())
+}
+
+// ownPage reports whether this app served the form's page (the Referer) to the browser. One spelled
+// another way counts as another page, and so does one that is no longer kept.
+func ownPage(r *web.Request) bool {
+	pages, _ := r.Session().Value[string](servedKey)
+
+	return served(pages, r.Header.Get("Referer"))
 }
 
 // previousURL is url()->previous(): the Referer, else the last page the session saw, else the root.

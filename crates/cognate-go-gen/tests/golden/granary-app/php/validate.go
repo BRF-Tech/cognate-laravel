@@ -5,6 +5,7 @@ package php
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strconv"
@@ -69,7 +70,14 @@ func (s RuleSet) Validate(r *web.Request, ignored ...string) (Validated, error) 
 		return Validated{}, NotTranslatedHere(why)
 	}
 
-	return s.Check(r.Context(), in, ignored...)
+	out, err := s.Check(r.Context(), in, ignored...)
+	if err == nil {
+		validated(r, validationPassed)
+	} else if e, ok := errors.AsType[*Exception](err); ok && e.InstanceOf(ValidationExceptionClasses[0]) {
+		validated(r, validationRefused)
+	}
+
+	return out, err
 }
 
 // Check runs the rules over an input.
