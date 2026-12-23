@@ -325,7 +325,8 @@ One `#[model]` struct per PHP model:
   (`encrypted`, `encrypted:*`, `hashed`, Eloquent's `AsEncrypted*` classes), which is then
   translated or answers 501 as a confirmed one. The source proves the
   cast set when the model extends Eloquent's `Model`, `Foundation\Auth\User` or `Pivot`
-  directly, uses only `SoftDeletes`, `HasFactory` and `Notifiable` (full names), declares
+  directly, uses only `SoftDeletes`, `HasFactory`, `Notifiable` and Sanctum's `HasApiTokens`
+  (4.0.0 to 4.5.0; full names), declares
   `casts()` and `$casts` as literal arrays, never calls `mergeCasts()` or writes
   `$this->casts`, overrides none of the methods that build the set (`getCasts()`,
   `getKeyType()`, `usesTimestamps()`, ...) and gives `$primaryKey`, `$keyType`, `$incrementing`,
@@ -590,6 +591,20 @@ over HTTP). The time is measured from the handler's start, so the number differs
 does between two PHP requests; the differential test's noise baseline filters it. An app with a
 `DiagnosingHealth` listener, or an app name that isn't `env('APP_NAME', 'Laravel')`, keeps
 Laravel Rust's own `.health()` and a gap.
+
+Since Laravel 13.45 the route is the `HealthCheck` controller, which also answers `{"status": "up"}`
+to a request that expects JSON. The generated page does the same. When the app listens to
+`DiagnosingHealth`, or the page can't be rendered by rules, that route goes to PHP.
+
+**`Route::view('/about', 'about')`** renders the converted view, and Sanctum's
+**`/sanctum/csrf-cookie`** answers PHP's empty `204` with the `web` group's `XSRF-TOKEN` cookie. A
+`Route::view()` with data, another status or headers, or whose view isn't converted in full, goes
+to PHP as before.
+
+**Whether the app needs PHP.** `needs_php` in `cognate/report.json`, printed after the coverage,
+lists every route, handler, guard and tenant the generated app answers through the PHP app. With
+an empty list it runs on its own, with its own session. With any entry, the `web` routes use PHP's
+session and need the PHP app running. Changing or removing the listed parts makes it independent.
 
 **Middleware** with a Laravel Rust counterpart is mapped: `auth` (default guard) →
 `Authenticate`, `guest` → `RedirectIfAuthenticated`, `verified` → `RequireVerifiedEmail`,
@@ -1065,6 +1080,51 @@ arguments of other types, a call on something other than a model variable (a fac
 function such as `activity()`), uploads and downloads (the bridge carries them, [bridge.md](bridge.md#files-uploads-and-downloads)),
 and calls in jobs, commands and the app's own functions.
 
+## The logged-in user, `Auth::attempt()`, `login()` and `logout()`
+
+A handler reads the user of the app's own session guard with `$request->user()`,
+`auth()->user()`, `Auth::user()`, `id()`, `check()` or `guest()`. PHP's guard gives every caller the
+same object, so the generated handler reads the user once, right before the first statement that
+needs it. Behind `auth` it is a user; elsewhere it may be nobody.
+
+| PHP | Laravel Rust | Laravel Go |
+| --- | --- | --- |
+| `$request->user()` | `request.user::<User>()` | `auth.User[models.User](r)` |
+| `Auth::attempt(['email' => .., 'password' => ..], $remember)` | `Auth::validate`, then `login` (`src/http/login.rs`) | `auth.Validate`, then `auth.Login` (`php/login.go`) |
+| `Auth::login($user, $remember)` | `Auth::login` | `auth.Login` |
+| `Auth::logout()`, then `$request->session()->invalidate()` | `Auth::logout` | `auth.Logout` |
+| `$request->session()->regenerate()`, `invalidate()`, `regenerateToken()` beside a login or a logout | the framework's session | the framework's session |
+
+A login gives the session a new ID. A logout ends the session and gives it a new CSRF token. A wrong
+password and an unknown email give the same answer, after the same work.
+
+These answer `501`, and the report says why:
+
+- an app that still needs the PHP app and has `web` routes: it shares PHP's session, and a login of its own would
+  be a second one. The report's `needs_php` lists what to change;
+- a route without a session, or behind another guard (`auth:sanctum`);
+- credentials other than an email and a password. A condition such as `'active' => 1` is never dropped;
+- `logout()` without `invalidate()` after it, and a read of the user where the handler also logs in or out;
+- an app that listens to Laravel's login events, or that changes the hash driver, `bcrypt.verify` or
+  `rehash_on_login` in `config/hashing.php`;
+- at run time, a user whose stored hash isn't bcrypt's `$2y$`. PHP throws there.
+
+## What the logged-in user may do
+
+`Gate::authorize('update', $post)`, `allows()`, `check()`, `denies()`, a controller's
+`$this->authorize()`, and `can()`, `cannot()` and `cant()` on the user the handler read ask the
+app's own policy (`src/body_gate.rs`). The policy is the one Laravel finds by the model's name
+(`App\Models\Post` has `App\Policies\PostPolicy`), and its method is translated as any other method
+of the app. `authorize()` answers a refusal with PHP's 403, `This action is unauthorized.`, and a
+guest is refused, as in PHP. With a class instead of a model the method gets the user alone.
+
+The handler answers 501 (`what the logged-in user may do`) where the answer isn't certain, never a
+quiet no: no policy by that name or no such method, a policy with `before()`, a method that takes a
+guest (`?User`) or answers with a `Response`, an ability with a `-` or one not asked about a model,
+and an app or a package that calls `Gate::before()`, `after()`, `policy()` or
+`guessPolicyNamesUsing()`, lists `$policies` or uses `#[UsePolicy]`. The `can:` middleware isn't
+translated.
+
 ## A second session guard: `Auth::guard('name')`
 
 laravel-rust has one session guard per application (laravel-rust-http 0.1.5
@@ -1078,8 +1138,8 @@ default guard: `crate::bridge::php_user_on(&request, "staff")`, over the bridge'
 `PhpBridge::user_on_guard` (`POST /_cognate-bridge/auth/user` with the guard). `cognate/php/cognate-bridge.php`
 lists the guard in `auth.guards`, which the PHP side requires. `->id()` is the PHP key as JSON.
 `->user()` and `->logout()` aren't translated: the bridge reads the PHP session and never writes
-it, and the user's model isn't mapped from the bridge's answer yet. The Rust app's own guard
-(`auth()->user()`) isn't translated yet either.
+it, and the user's model isn't mapped from the bridge's answer yet. The app's
+own guard (`auth()->user()`) is translated above.
 
 In the differential test (v0.11), an `X-Cognate-Replay-Act-As` for such a guard goes on to PHP: the
 generated replay shim, after its checks, puts a `cognate::ReplayActAs` on the request, and

@@ -28,7 +28,21 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_filter("php_values", php_values);
     environment.add_filter("php_iso8601", php_iso8601);
     environment.add_filter("php_str_replace", php_str_replace);
+    environment.add_filter("php_echo", |value: Value| -> Result<Value, Error> {
+        if value.is_safe() { Ok(value) } else { php(value).map(Value::from) }
+    });
     environment.add_function("php_compare", php_compare);
+    environment.add_function("php_slot", php_slot);
+    environment.add_function("php_errors", php_errors);
+    environment.add_function("php_user", php_user);
+    environment.add_function("php_route", php_route);
+    environment.add_function("php_e", |value: Value| php(value).map(|text| escape(&text)));
+    environment.add_function("php_nl2br", |value: Value| php(value).map(|text| nl2br(&text)));
+    environment.add_function("php_limit", php_limit);
+    environment.add_function("php_enum", php_enum);
+    environment.add_function("php_date", php_date);
+    environment.add_function("php_diff_for_humans", php_diff_for_humans);
+    environment.add_function("cognate_given", cognate_given);
     environment.add_function("cognate_call", cognate_call);
     // Laravel's `@vite`, in place of laravel-rust's `vite()` (registered after it, so this one
     // answers; generators v0.12).
@@ -36,6 +50,101 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_function("php_vite_navigate", |entries: Value| {
         vite_tags(&entries, &[("data-navigate-track", "reload")])
     });
+}
+
+/// What the view leaves to its handler (`request('search')`), which passes it.
+fn cognate_given(state: &State, key: &str) -> Result<Value, Error> {
+    state.lookup(&format!("cognate::{key}")).ok_or_else(|| {
+        Error::new(ErrorKind::InvalidOperation, "the view wasn't given what it asks its handler for")
+    })
+}
+
+/// `e($text)`: `htmlspecialchars($text, ENT_QUOTES)`.
+fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#039;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// PHP's `nl2br`: `<br />` before each line end (`\r\n` and `\n\r` are one).
+fn nl2br(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if matches!(c, '\r' | '\n') {
+            out.push_str("<br />");
+            out.push(c);
+            if let Some(next) = chars.next_if(|n| matches!(n, '\r' | '\n') && *n != c) {
+                out.push(next);
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `Str::limit($text, $limit, $end)`. PHP counts some characters as two wide (`mb_strwidth`), by a
+/// table that differs between its versions: text with one in reach of it stops the request.
+fn php_limit(text: Value, limit: usize, end: &str) -> Result<String, Error> {
+    let text = php(text)?;
+    if text.chars().any(|c| c >= '\u{1100}' && !('\u{1160}'..'\u{231A}').contains(&c)) {
+        crate::php::stop_request("Str::limit() of text with wide characters isn't translated");
+        return Err(raise("Str::limit() of text with wide characters".to_owned()));
+    }
+    if text.chars().count() <= limit {
+        return Ok(text);
+    }
+    let cut: String = text.chars().take(limit).collect();
+    Ok(cut.trim_end_matches([' ', '\n', '\r', '\t', '\x0b', '\0']).to_owned() + end)
+}
+
+/// The time a view calls `method` on. The view's data has a model's time as Eloquent serializes it
+/// (`2024-01-01T00:00:00.000000Z`); any other text stops the request.
+fn time_of(value: &Value, method: &str, nullsafe: bool) -> Result<Option<laravel::time::Timestamp>, Error> {
+    if matches!(value.kind(), ValueKind::Undefined | ValueKind::None) {
+        return if nullsafe {
+            Ok(None)
+        } else {
+            Err(raise(format!("Call to a member function {method}() on null")))
+        };
+    }
+    let time = value
+        .as_str()
+        .filter(|t| t.len() == 27 && t.ends_with('Z') && t.as_bytes()[10] == b'T')
+        .and_then(crate::clock::parse);
+    if time.is_none() {
+        crate::php::stop_request("a date method in a view on a value that isn't a time isn't translated");
+        return Err(raise(format!("{method}() on a value that isn't a time")));
+    }
+    Ok(time)
+}
+
+/// `$date->format($format)`.
+fn php_date(value: Value, format: &str, nullsafe: bool) -> Result<Value, Error> {
+    let time = time_of(&value, "format", nullsafe)?;
+    Ok(time.map_or(Value::from(()), |at| Value::from(crate::clock::php_format(at, format))))
+}
+
+/// `$date->diffForHumans()`: Carbon's English text; another locale stops the request.
+fn php_diff_for_humans(value: Value, locale: &str, nullsafe: bool) -> Result<Value, Error> {
+    let Some(at) = time_of(&value, "diffForHumans", nullsafe)? else {
+        return Ok(Value::from(()));
+    };
+    if locale != "en" {
+        crate::php::stop_request("diffForHumans() in a locale other than `en` isn't translated");
+        return Err(raise("diffForHumans() in another locale".to_owned()));
+    }
+    Ok(Value::from(crate::clock::diff_for_humans(at, crate::clock::now())))
 }
 
 /// `str_replace($search, $replace, $subject)` with text: an empty search changes nothing.
@@ -75,9 +184,32 @@ fn php(value: Value) -> Result<String, Error> {
             }
         }
         ValueKind::String => value.as_str().unwrap_or_default().to_owned(),
+        // An enum's case prints its value (`e()`).
+        ValueKind::Map if !value.get_item(&Value::from("cognate::enum"))?.is_undefined() => {
+            php(value.get_item(&Value::from("value"))?)?
+        }
         ValueKind::Seq | ValueKind::Map | ValueKind::Iterable => "Array".to_owned(),
         _ => value.to_string(),
     })
+}
+
+/// `$model->column->label()` (`what`) of a column cast to an enum: `cases` has the answer for each
+/// case's value. A null column is PHP's error where a method is called on it (`strict`).
+fn php_enum(value: Value, cases: Value, what: &str, strict: bool) -> Result<Value, Error> {
+    if matches!(value.kind(), ValueKind::Undefined | ValueKind::None) {
+        return if strict {
+            Err(raise(format!("Call to a member function {what} on null")))
+        } else {
+            Ok(Value::from(()))
+        };
+    }
+    for case in cases.try_iter()? {
+        if case.get_item(&Value::from(0))? == value {
+            return case.get_item(&Value::from(1));
+        }
+    }
+    crate::php::stop_request("an enum's method in a view on another value isn't translated");
+    Err(raise(format!("{what} on a value that isn't a case")))
 }
 
 /// PHP's truthiness: null, false, 0, 0.0, "", "0" and empty arrays are false.
@@ -94,7 +226,155 @@ fn php_truthy(value: Value) -> Result<bool, Error> {
     })
 }
 
-/// `$a < $b` (`op`: `<`, `<=`, `>` or `>=`) as PHP 8 compares, where MiniJinja's own operators
+/// A component's slot: what the tag has between its ends, as Blade keeps it (`trim(ob_get_clean())`).
+fn php_slot(content: &Value) -> Value {
+    let text = content.as_str().unwrap_or_default();
+    Value::from_safe_string(text.trim_matches([' ', '\t', '\n', '\r', '\0', '\x0b']).to_owned())
+}
+
+/// `$errors->method($field)` of the default bag, which laravel-rust passes to every view as `errors`.
+fn php_errors(state: &State, method: &str, field: Option<Value>) -> Result<Value, Error> {
+    let mut bag: Vec<(String, Vec<Value>)> = Vec::new();
+    if let Some(errors) = state.lookup("errors").filter(|e| e.kind() == ValueKind::Map) {
+        for key in errors.try_iter()? {
+            let messages = errors.get_item(&key)?.try_iter()?.collect();
+            bag.push((key.to_string(), messages));
+        }
+    }
+    if let Some(field) = &field {
+        let field = php(field.clone())?;
+        if field.contains('*') {
+            return Err(raise("an error's field with a `*` isn't translated".to_owned()));
+        }
+        bag.retain(|(key, _)| *key == field);
+    }
+    let mut messages = bag.into_iter().flat_map(|(_, messages)| messages);
+    Ok(match method {
+        "any" | "isNotEmpty" => Value::from(messages.next().is_some()),
+        "isEmpty" => Value::from(messages.next().is_none()),
+        "count" => Value::from(messages.count()),
+        "first" => messages.next().unwrap_or_else(|| Value::from("")),
+        // `has()`: the first message isn't empty.
+        "has" => Value::from(messages.next().is_some_and(|m| m.as_str() != Some(""))),
+        _ => Value::from(messages.collect::<Vec<_>>()),
+    })
+}
+
+/// The logged-in user, or null. The handler passes it.
+fn php_user(state: &State) -> Result<Value, Error> {
+    state.lookup("cognate::user").ok_or_else(|| {
+        Error::new(ErrorKind::InvalidOperation, "the view wasn't given the logged-in user")
+    })
+}
+
+/// `route($name, $values)`: the absolute URL of the route `uri`, as `RouteUrlGenerator` writes it.
+/// `values` is a list, or a map by parameter; `keys` has the column a model stands for.
+fn php_route(uri: &str, keys: &Value, values: &Value) -> Result<String, Error> {
+    let text = |name: &str, value: Value| -> Result<Option<String>, Error> {
+        let value = if value.kind() == ValueKind::Map {
+            let key = keys.get_item(&Value::from(name))?;
+            let key = value.get_item(&key)?;
+            if key.is_undefined() {
+                crate::php::stop_request("route() with a value that has no route key isn't translated");
+                return Err(raise(format!("the route parameter `{name}` has no route key")));
+            }
+            key
+        } else {
+            value
+        };
+        Ok(match value.kind() {
+            ValueKind::Undefined | ValueKind::None => None,
+            ValueKind::Seq | ValueKind::Iterable => {
+                crate::php::stop_request("route() with a list as a value isn't translated");
+                return Err(raise(format!("the route parameter `{name}` is a list")));
+            }
+            _ => Some(php(value)?),
+        })
+    };
+    let mut named: Vec<(String, Value)> = Vec::new();
+    let mut listed: Vec<Value> = Vec::new();
+    if values.kind() == ValueKind::Map {
+        for key in values.try_iter()? {
+            named.push((key.to_string(), values.get_item(&key)?));
+        }
+    } else {
+        listed.extend(values.try_iter()?);
+        listed.reverse();
+    }
+    let mut path = String::new();
+    for segment in uri.trim_matches('/').split('/') {
+        let name = segment.strip_prefix('{').and_then(|s| s.strip_suffix('}'));
+        let Some(name) = name else {
+            if segment.contains('{') {
+                crate::php::stop_request("route() with a parameter inside a segment isn't translated");
+                return Err(raise(format!("the route `{uri}`")));
+            }
+            path.push('/');
+            path.push_str(&crate::php::route_param(segment));
+            continue;
+        };
+        let (name, optional) = name.strip_suffix('?').map_or((name, false), |n| (n, true));
+        let value = match named.iter().position(|(n, _)| n == name) {
+            Some(at) => Some(named.remove(at).1),
+            None => listed.pop(),
+        };
+        let value = value.map(|v| text(name, v)).transpose()?.flatten();
+        match value.filter(|v| !v.is_empty()) {
+            Some(value) => {
+                path.push('/');
+                path.push_str(&crate::php::route_param(&value));
+            }
+            None if optional => {}
+            None => {
+                return Err(raise(format!(
+                    "Missing required parameter for [URI: {}] [Missing parameter: {name}].",
+                    uri.trim_matches('/')
+                )));
+            }
+        }
+    }
+    if !listed.is_empty() {
+        crate::php::stop_request("route() with more values than parameters isn't translated");
+        return Err(raise(format!("the route `{uri}`")));
+    }
+    // The values left are the query string (`http_build_query`, RFC 3986); a null is left out.
+    let mut query = Vec::new();
+    for (name, value) in named {
+        let value = match value.kind() {
+            ValueKind::Map | ValueKind::Seq | ValueKind::Iterable => {
+                crate::php::stop_request("route() with a list in its query isn't translated");
+                return Err(raise(format!("the route `{uri}`")));
+            }
+            ValueKind::Bool => Value::from(u8::from(value.is_true())),
+            _ => value,
+        };
+        if !value.is_none() {
+            query.push(format!("{}={}", rawurlencode(&name), rawurlencode(&php(value)?)));
+        }
+    }
+    let mut url = laravel::url::to(if path.is_empty() { "/" } else { &path });
+    if !query.is_empty() {
+        url.push('?');
+        url.push_str(&query.join("&"));
+    }
+    Ok(url)
+}
+
+/// PHP's `rawurlencode`.
+fn rawurlencode(text: &str) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+            out.push(char::from(b));
+        } else {
+            let _ = write!(out, "%{b:02X}");
+        }
+    }
+    out
+}
+
+/// `$a < $b` (`op`: `==`, `!=`, `<`, `<=`, `>` or `>=`) as PHP 8 compares, where MiniJinja's own operators
 /// order values by their kind first. An array or an object stops the request with a 501: PHP
 /// compares those by their items.
 fn php_compare(op: &str, a: Value, b: Value) -> Result<bool, Error> {

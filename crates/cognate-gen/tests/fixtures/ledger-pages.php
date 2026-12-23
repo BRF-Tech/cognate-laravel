@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Writes ledger-pages.json: the pages Laravel answers for the routes-app fixture's `LedgerController`,
+ * whose views use anonymous components, slots, `route()` with parameters, `@error` and `old()`. The
+ * requests are one visitor's: each sends the cookies of the answers before it. Run it from a Laravel
+ * app's directory (one with vendor/), with APP_DEBUG=false and APP_KEY set:
+ *
+ *   php crates/cognate-gen/tests/fixtures/ledger-pages.php > crates/cognate-gen/tests/fixtures/ledger-pages.json
+ *
+ * Laravel 12 and 13 write the same cases. The tests of the generated routes-app read them on both
+ * targets (crates/cognate-gen/tests/app-tests, crates/cognate-go-gen/tests/app-tests).
+ */
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+
+$root = getcwd();
+require $root.'/vendor/autoload.php';
+$fixture = __DIR__.'/routes-app/app/';
+require $fixture.'app/Models/Barge.php';
+require $fixture.'app/Http/Controllers/LedgerController.php';
+
+$app = require $root.'/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+config([
+    'app.name' => 'Ledgers & co',
+    'app.url' => 'http://localhost',
+    'session.driver' => 'array',
+    'view.paths' => [$fixture.'resources/views'],
+    'database.default' => 'order',
+    'database.connections.order' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''],
+]);
+$app->forgetInstance('view');
+$app->forgetInstance('view.finder');
+Illuminate\Support\Facades\View::clearResolvedInstances();
+Schema::create('barges', function ($t) {
+    $t->id();
+    $t->string('name');
+    $t->timestamps();
+});
+DB::table('barges')->insert([['id' => 7, 'name' => "seal'ed", 'created_at' => '2024-03-02 21:05:09']]);
+
+// The fixture's own route lines, from the comment on.
+$routes = file_get_contents($fixture.'routes/plain.php');
+$from = strpos($routes, "Route::middleware('web')->group(");
+eval('use App\Http\Controllers\LedgerController; use Illuminate\Support\Facades\Route; '.substr($routes, $from));
+Route::getRoutes()->refreshNameLookups();
+$kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+
+$cases = [];
+$cookies = [];
+foreach ([
+    ['GET', '/ledger/7', ''],
+    ['GET', '/ledger-barges/7', ''],
+    ['GET', '/ledger-form?tab=a%3Cb+c', ''],
+    ['POST', '/ledger', 'name=&kind=sideways'],
+    ['GET', '/ledger-form', ''],
+    ['GET', '/ledger-form', ''],
+    ['POST', '/ledger', 'name=%3Ctoo+long%3E&kind=out'],
+    ['GET', '/ledger-form', ''],
+    ['POST', '/ledger', 'name=tin&kind=out'],
+    ['GET', '/ledger-form', ''],
+] as [$method, $path, $form]) {
+    parse_str($form, $fields);
+    $request = Illuminate\Http\Request::create('http://localhost'.$path, $method, $fields, $cookies, server: [
+        'HTTP_ACCEPT' => 'text/html',
+        'HTTP_REFERER' => 'http://localhost/ledger-form',
+        'HTTP_SEC_FETCH_SITE' => 'same-origin',
+    ] + ($method === 'POST' ? ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'] : []));
+    $response = $kernel->handle($request);
+    foreach ($response->headers->getCookies() as $cookie) {
+        $cookies[$cookie->getName()] = $cookie->getValue();
+    }
+    $case = ['method' => $method, 'path' => $path, 'form' => $form, 'status' => $response->getStatusCode()];
+    // A redirect's own page isn't compared, only where it goes.
+    $cases[] = $case + ($response->isRedirection()
+        ? ['location' => $response->headers->get('Location')]
+        : ['body' => $response->getContent()]);
+    $kernel->terminate($request, $response);
+}
+
+echo json_encode($cases, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n";

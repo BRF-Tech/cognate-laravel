@@ -1,0 +1,91 @@
+package apptests
+
+// Views with anonymous components, slots, `route()` with parameters, `@error` and `old()`:
+// crates/cognate-gen/tests/fixtures/ledger-pages.json is the pages Laravel answers for the fixture's
+// LedgerController (ledger-pages.php writes it).
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/db/sqlite"
+)
+
+func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "pages.sqlite")
+	conn, err := db.Open(db.Config{URL: "sqlite:" + file, MaxConnections: 1}, sqlite.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := conn.Context(t.Context())
+	for _, sql := range []string{
+		"CREATE TABLE barges (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR NOT NULL, created_at DATETIME, updated_at DATETIME)",
+		"INSERT INTO barges (id, name, created_at) VALUES (7, 'seal''ed', '2024-03-02 21:05:09')",
+	} {
+		if _, err := db.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DATABASE_URL", "")
+	t.Setenv("DB_CONNECTION", "sqlite")
+	t.Setenv("DB_DATABASE", file)
+	t.Setenv("APP_NAME", "Ledgers & co")
+	t.Setenv("APP_URL", "http://localhost")
+
+	text, err := os.ReadFile("../../../cognate-gen/tests/fixtures/ledger-pages.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Method   string  `json:"method"`
+		Path     string  `json:"path"`
+		Form     string  `json:"form"`
+		Status   int     `json:"status"`
+		Location *string `json:"location"`
+		Body     string  `json:"body"`
+	}
+	if err := json.Unmarshal(text, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases) != 10 {
+		t.Fatalf("%d cases, want 10", len(cases))
+	}
+	app := routesApp(t)
+	cookies := map[string]string{}
+	for _, c := range cases {
+		req := httptest.NewRequest(c.Method, "http://localhost"+c.Path, strings.NewReader(c.Form))
+		req.Header.Set("Accept", "text/html")
+		req.Header.Set("Referer", "http://localhost/ledger-form")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		if c.Method == "POST" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		var sent []string
+		for name, value := range cookies {
+			sent = append(sent, name+"="+value)
+		}
+		if len(sent) > 0 {
+			req.Header.Set("Cookie", strings.Join(sent, "; "))
+		}
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		for _, cookie := range res.Result().Cookies() {
+			cookies[cookie.Name] = cookie.Value
+		}
+		ours, php := res.Body.String(), c.Body
+		if c.Location != nil {
+			ours, php = res.Header().Get("Location"), *c.Location
+		}
+		if res.Code != c.Status || ours != php {
+			t.Errorf("%s %s: %d\n%s\nPHP: %d\n%s", c.Method, c.Path, res.Code, ours, c.Status, php)
+		}
+	}
+}

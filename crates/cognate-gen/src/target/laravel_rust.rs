@@ -17,6 +17,8 @@ mod app_code;
 mod console;
 #[path = "errors.rs"]
 mod error_callbacks;
+#[path = "login.rs"]
+mod login;
 #[path = "services.rs"]
 pub mod services;
 #[path = "upsert.rs"]
@@ -234,10 +236,16 @@ impl Target for LaravelRust {
             ),
         );
         let php_input = carries_php_input(app);
+        let login = login::module(app);
         add(
             "src/http/mod.rs",
             format!(
-                "{HEADER}\npub mod handlers;\npub mod inputs;\npub mod middleware;\n{}",
+                "{HEADER}\npub mod handlers;\npub mod inputs;\n{}pub mod middleware;\n{}",
+                if login.is_some() {
+                    "pub mod login;\n"
+                } else {
+                    ""
+                },
                 match (php_input, app.inputs.is_empty()) {
                     (true, false) => "pub mod php_input;\npub mod rules;\n",
                     (true, true) => "pub mod php_input;\n",
@@ -250,6 +258,9 @@ impl Target for LaravelRust {
             if !app.inputs.is_empty() {
                 add("src/http/rules.rs", rules_rs(app));
             }
+        }
+        if let Some(login) = login {
+            add("src/http/login.rs", login);
         }
         add("src/http/handlers/mod.rs", handlers_mod(app));
         if !app.dispatchers.is_empty() {
@@ -4130,6 +4141,8 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
                     HParam::Locale { .. } => {
                         args.push(format!("{}.clone()", crate::body::LOCALE_VAR))
                     }
+                    // A handler that logs in or out takes the request too.
+                    HParam::Guard { .. } => {}
                     HParam::Valid { .. } | HParam::Request { .. } => {
                         let _ = writeln!(
                             s,
@@ -4158,8 +4171,18 @@ fn health_module(h: &Health) -> String {
     );
     let _ = writeln!(
         s,
-        "pub async fn {}() -> laravel::Result<Response> {{\n    let started = std::time::Instant::now();\n    let mut page = String::new();",
-        h.function
+        "pub async fn {}({}) -> laravel::Result<Response> {{\n    let started = std::time::Instant::now();{}\n    let mut page = String::new();",
+        h.function,
+        if h.json {
+            "request: laravel::http::Request"
+        } else {
+            ""
+        },
+        if h.json {
+            "\n    if crate::errors::expects_json(&request) {\n        return Ok(crate::php::Json(serde_json::json!({\"status\": \"up\"})).into_response());\n    }"
+        } else {
+            ""
+        }
     );
     for p in &h.parts {
         match p {
@@ -4438,17 +4461,38 @@ fn command_module(c: &Command) -> String {
     s
 }
 
+/// Whether an ability's arguments can be written: Laravel Rust's `#[policy]` takes the user first,
+/// of the same type in every ability. An argument of a class that isn't a generated model (one PHP
+/// keeps, a scalar) has no Rust type, and the arguments left would be another signature.
+fn has_signature(m: &PolicyMethod) -> bool {
+    !m.params.is_empty()
+        && !m
+            .gaps
+            .iter()
+            .any(|g| g.construct == crate::classes::NOT_A_MODEL)
+}
+
 fn policy_module(p: &Policy) -> String {
     let mut s = format!(
         "{HEADER}\n//! The policy `{}` ({}).\n\n#![allow(unused_imports, unused_variables)]\n\nuse laravel::auth::policy;\n\nuse crate::models::*;\n\n",
         p.php_class, p.source
     );
-    let _ = writeln!(
-        s,
-        "/// PHP: `{}`.\npub struct {};\n\n#[policy]\nimpl {} {{",
-        p.php_class, p.name, p.name
-    );
-    for (i, m) in p.methods.iter().enumerate() {
+    let _ = writeln!(s, "/// PHP: `{}`.", p.php_class);
+    let (written, left): (Vec<_>, Vec<_>) = p.methods.iter().partition(|m| has_signature(m));
+    for m in left {
+        let _ = writeln!(
+            s,
+            "///\n/// PHP: `{}` (line {}); no ability is written for it, since its arguments aren't all generated models:",
+            m.php, m.line
+        );
+        gap_lines(&mut s, &m.gaps, "");
+    }
+    let _ = writeln!(s, "pub struct {};", p.name);
+    if written.is_empty() {
+        return s;
+    }
+    let _ = writeln!(s, "\n#[policy]\nimpl {} {{", p.name);
+    for (i, m) in written.into_iter().enumerate() {
         if i > 0 {
             s.push('\n');
         }
@@ -4749,6 +4793,10 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
                     names::ident(var)
                 );
             }
+            HParam::Guard { model } => args.push(format!(
+                "{}: laravel::auth::Auth<{model}>",
+                crate::body::login::GUARD_VAR
+            )),
             HParam::Request { mutable } => args.push(format!(
                 "{}request: laravel::http::Request",
                 if *mutable { "mut " } else { "" }
@@ -6502,5 +6550,75 @@ mod cognate_tests {
             expr(&first),
             "match Note::query().first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found(\"App\\\\Models\\\\Note\", Vec::new())) }"
         );
+    }
+}
+
+#[cfg(test)]
+mod policy_tests {
+    use super::*;
+
+    fn ability(name: &str, params: &[(&str, &str)], untyped: bool) -> PolicyMethod {
+        let gaps = untyped.then(|| crate::report::Gap {
+            class: crate::report::GapClass::NotYet,
+            construct: crate::classes::NOT_A_MODEL.to_owned(),
+            location: Some("app/Policies/NotePolicy.php:9".to_owned()),
+            evidence: "`App\\Models\\User $user`".to_owned(),
+            bridge: None,
+        });
+        PolicyMethod {
+            name: name.to_owned(),
+            php: name.to_owned(),
+            line: 9,
+            params: params
+                .iter()
+                .map(|(n, t)| ((*n).to_owned(), (*t).to_owned()))
+                .collect(),
+            body: None,
+            asynchronous: false,
+            gaps: gaps.into_iter().collect(),
+        }
+    }
+
+    fn written(methods: Vec<PolicyMethod>) -> String {
+        policy_module(&Policy {
+            name: "NotePolicy".to_owned(),
+            module: "note_policy".to_owned(),
+            php_class: "App\\Policies\\NotePolicy".to_owned(),
+            source: "app/Policies/NotePolicy.php:7".to_owned(),
+            methods,
+        })
+    }
+
+    // `#[policy]` refuses an ability that doesn't take the user first, and one of another user
+    // type than the policy's other abilities: with the user's model kept in PHP, `delete` would
+    // take the note as its user.
+    #[test]
+    fn an_ability_whose_arguments_have_no_types_is_only_named() {
+        let user = ("user", "&User");
+        let note = ("note", "&Note");
+        let text = written(vec![
+            ability("view", &[user, note], false),
+            ability("update", &[], true),
+            ability("delete", &[note], true),
+        ]);
+        assert!(text.contains("#[policy]\nimpl NotePolicy {"), "{text}");
+        assert!(
+            text.contains("pub fn view(user: &User, note: &Note) -> bool {"),
+            "{text}"
+        );
+        for name in ["update", "delete"] {
+            assert!(!text.contains(&format!("fn {name}(")), "{text}");
+            assert!(
+                text.contains(&format!("/// PHP: `{name}` (line 9)")),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_policy_with_no_ability_left_is_a_plain_type() {
+        let text = written(vec![ability("update", &[], true)]);
+        assert!(text.contains("\npub struct NotePolicy;\n"), "{text}");
+        assert!(!text.contains("#[policy]"), "{text}");
     }
 }

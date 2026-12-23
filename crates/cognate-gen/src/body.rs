@@ -18,12 +18,16 @@ pub mod coll;
 pub mod computed;
 #[path = "body_events.rs"]
 pub mod events;
+#[path = "body_gate.rs"]
+mod gate;
 #[path = "body_hooks.rs"]
 pub mod hooks;
 #[path = "body_http.rs"]
 pub mod http;
 #[path = "body_island.rs"]
 pub mod island;
+#[path = "body_login.rs"]
+pub mod login;
 #[path = "body_loops.rs"]
 pub mod loops;
 #[path = "body_methods.rs"]
@@ -180,6 +184,8 @@ const WRITE_METHODS: &[&str] = &[
     "flash",
     "regenerate",
     "invalidate",
+    "regeneratetoken",
+    "attempt",
     "login",
     "logout",
     "post",
@@ -289,6 +295,8 @@ pub enum HParam {
         input: String,
         module: String,
     },
+    /// The framework's login guard (`body_login.rs`), for a body that logs in or out.
+    Guard { model: String },
     /// The request itself (last argument): the body reads its attributes, its input, or
     /// validates it where PHP does. `mutable` unless the handler takes it only to validate its
     /// input after coercing its `int` parameters.
@@ -545,6 +553,50 @@ impl E {
     pub(crate) fn input_raw(&self, or_null: bool) -> Option<E> {
         matches!(self, E::InputField(..)).then(|| self.clone().input_as(InputRead::Raw, or_null))
     }
+}
+
+/// `view()`'s data, with `compact('a', 'b')` as the array it makes of those variables.
+fn view_data(args: &[php::Arg]) -> Option<Expr> {
+    let data = Expr::positional(args, 1)?;
+    let Expr::Call(name, names) = data else {
+        return Some(data.clone());
+    };
+    if name != "compact" {
+        return Some(data.clone());
+    }
+    let mut items = Vec::new();
+    for name in names {
+        let list = match &name.value {
+            Expr::Array(list) if list.iter().all(|i| i.key.is_none() && !i.spread) => {
+                list.iter().map(|i| &i.value).collect()
+            }
+            one => vec![one],
+        };
+        for name in list {
+            let Expr::Str(var) = name else {
+                return Some(data.clone());
+            };
+            items.push(php::ArrayItem {
+                key: Some(Expr::Str(var.clone())),
+                value: Expr::Var(var.clone()),
+                spread: false,
+            });
+        }
+    }
+    Some(Expr::Array(items))
+}
+
+/// Whether an enum's case, as a view has it, holds the answer of `what`.
+fn case_has(case: &Expr, what: &str) -> bool {
+    let Expr::Array(entries) = case else {
+        return false;
+    };
+    let has = |key: &str| {
+        entries
+            .iter()
+            .any(|e| matches!(&e.key, Some(Expr::Str(k)) if k == key))
+    };
+    has(crate::enums::CASE) && has(what)
 }
 
 /// The models a view's data gives it, and those their relations reach.
@@ -2016,6 +2068,7 @@ pub fn translate(
         if !stmts.iter().any(|s| matches!(s, S::Return(_))) && !ends_in_return(&stmts) {
             stmts.push(S::Return(E::NoContent));
         }
+        login::guard_param(&mut params, &stmts, ctx.app);
         // A called function stops at its guard prefix: so does this handler, where it does.
         let inherited = t.inherited_cut.clone();
         if t.uses_locale {
@@ -3842,6 +3895,12 @@ impl T<'_, '_> {
 
     fn stmt_inner(&mut self, s: &Stmt) -> Option<Vec<S>> {
         let line = s.line();
+        // The app's own login, and its session beside it (`body_login.rs`).
+        if let Stmt::Expr(_, e) = s
+            && let Some(out) = self.login_stmt(line, e)
+        {
+            return out;
+        }
         // A write to the PHP app's session: through the bridge, with the keys the code proves
         // (`session_write`, `body_session.rs`).
         if let Stmt::Expr(_, e) = s
@@ -4747,9 +4806,10 @@ impl T<'_, '_> {
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
         let mut times = std::collections::BTreeSet::new();
+        let given = view_data(args).map(|data| self.view_cases(data));
         let mut ok = entry.gaps.is_empty();
         self.gaps.extend(entry.gaps.iter().cloned());
-        match Expr::positional(args, 1) {
+        match given.as_ref() {
             None => {}
             Some(Expr::Array(items))
                 if items
@@ -4826,6 +4886,17 @@ impl T<'_, '_> {
                 return None;
             }
         }
+        if entry.uses_user {
+            match self.view_user(line, &entry.reads) {
+                Some((v, ty)) => {
+                    data.push((crate::blade::VIEW_USER.to_owned(), v));
+                    data_tys.push(ty);
+                }
+                None => ok = false,
+            }
+        }
+        ok &= self.view_reads_cases(line, &entry.cases, given.as_ref());
+        ok &= self.view_asks(line, &entry.asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &entry.props) {
             ok = false;
         }
@@ -4841,7 +4912,7 @@ impl T<'_, '_> {
         let calls = if entry.calls.is_empty() {
             Vec::new()
         } else {
-            match self.view_calls(line, &entry.calls, Expr::positional(args, 1)) {
+            match self.view_calls(line, &entry.calls, given.as_ref()) {
                 Some(c) => c,
                 None => {
                     ok = false;
@@ -4855,6 +4926,141 @@ impl T<'_, '_> {
             calls,
             vite: entry.uses_vite,
         })
+    }
+
+    /// `view()`'s data with an enum's `cases()` as what a view reads of them.
+    fn view_cases(&self, mut data: Expr) -> Expr {
+        if let Expr::Array(items) = &mut data
+            && let Some(views) = self.ctx.views
+        {
+            for item in items {
+                if let Expr::StaticCall {
+                    class,
+                    method,
+                    args,
+                } = &item.value
+                    && method == "cases"
+                    && args.is_empty()
+                    && let Some(cases) = views.enum_cases(class)
+                {
+                    item.value = cases.list();
+                }
+            }
+        }
+        data
+    }
+
+    /// The view reads a method of a loop variable: the loop runs over an enum's cases, each of
+    /// which has its answer. Anything else is a gap (`false`).
+    fn view_reads_cases(
+        &mut self,
+        line: u32,
+        cases: &std::collections::BTreeSet<(String, String)>,
+        given: Option<&Expr>,
+    ) -> bool {
+        let mut ok = true;
+        for (var, what) in cases {
+            let known = match given {
+                Some(Expr::Array(items)) => items.iter().any(|i| {
+                    matches!(&i.key, Some(Expr::Str(k)) if k == var)
+                        && matches!(&i.value, Expr::Array(cases) if !cases.is_empty()
+                            && cases.iter().all(|c| case_has(&c.value, what)))
+                }),
+                _ => false,
+            };
+            if !known {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "method call on a loop variable in a view",
+                    format!("`->{what}` on an item of `${var}`"),
+                );
+                ok = false;
+            }
+        }
+        ok
+    }
+
+    /// What a view leaves to its handler (`request('search')`), as its data; `false` with gaps when
+    /// the handler can't compute it either.
+    fn view_asks(
+        &mut self,
+        line: u32,
+        asks: &std::collections::BTreeMap<String, crate::blade::AskedExpr>,
+        given: Option<&Expr>,
+        data: &mut Vec<(String, E)>,
+    ) -> bool {
+        let mut ok = true;
+        for (key, asked) in asks {
+            let value = asked.about().map(|var| match given {
+                Some(Expr::Array(items)) => items
+                    .iter()
+                    .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == var))
+                    .map(|i| &i.value)
+                    .filter(|v| matches!(v, Expr::Var(_))),
+                _ => None,
+            });
+            let e = match value {
+                None => asked.0.clone(),
+                Some(Some(value)) => asked.with(value),
+                Some(None) => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "@can about a value that isn't one of the handler's variables",
+                        format!("`{key}`"),
+                    );
+                    ok = false;
+                    continue;
+                }
+            };
+            match self.expr(line, &e) {
+                Some((v, ty)) => data.push((format!("cognate::{key}"), self.json(v, &ty))),
+                None => ok = false,
+            }
+        }
+        ok
+    }
+
+    /// The logged-in user a view reads (`@auth`, `auth()->user()->name`), as its data.
+    fn view_user(
+        &mut self,
+        line: u32,
+        reads: &std::collections::BTreeSet<(String, String)>,
+    ) -> Option<(E, Ty)> {
+        let call = |object: Expr| Expr::MethodCall {
+            object: Box::new(object),
+            method: "user".to_owned(),
+            args: Vec::new(),
+            nullsafe: false,
+        };
+        let user = call(Expr::Call("auth".to_owned(), Vec::new()));
+        let (v, ty) = self.expr(line, &user)?;
+        let model = match &ty {
+            Ty::Model(m) | Ty::OptModel(m) => Some(m),
+            Ty::Opt(t) => match &**t {
+                Ty::Model(m) => Some(m),
+                _ => None,
+            },
+            _ => None,
+        };
+        let fields = model
+            .and_then(|m| self.ctx.fields.get(m).cloned())
+            .unwrap_or_default();
+        for (var, prop) in reads {
+            if var == crate::blade::VIEW_USER
+                && !fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+            {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "view reads something of the logged-in user that isn't a column",
+                    format!("`auth()->user()->{prop}`"),
+                );
+                return None;
+            }
+        }
+        Some((self.json(v, &ty), ty))
     }
 
     /// The view reads a property (`->name`, `['name']`, anywhere in it) named like a column that
@@ -5071,6 +5277,9 @@ impl T<'_, '_> {
         let mut props = std::collections::BTreeSet::new();
         let mut compares = std::collections::BTreeSet::new();
         let mut uses_locale = false;
+        let mut uses_user = false;
+        let mut asks = std::collections::BTreeMap::new();
+        let mut cases = std::collections::BTreeSet::new();
         for c in &candidates {
             match views.load(c) {
                 Ok(entry) if entry.gaps.is_empty() => {
@@ -5078,6 +5287,9 @@ impl T<'_, '_> {
                     props.extend(entry.props.iter().cloned());
                     compares.extend(entry.compares.iter().cloned());
                     uses_locale |= entry.uses_locale;
+                    uses_user |= entry.uses_user;
+                    asks.extend(entry.asks);
+                    cases.extend(entry.cases);
                     converted.push(c.clone());
                     entries.push((c.clone(), entry.calls, entry.uses_vite));
                 }
@@ -5110,11 +5322,12 @@ impl T<'_, '_> {
             );
             return None;
         }
+        let given = view_data(args).map(|data| self.view_cases(data));
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
         let mut times = std::collections::BTreeSet::new();
         let mut ok = true;
-        match Expr::positional(args, 1) {
+        match given.as_ref() {
             None => {}
             Some(Expr::Array(items))
                 if items
@@ -5189,6 +5402,17 @@ impl T<'_, '_> {
                 return None;
             }
         }
+        if uses_user {
+            match self.view_user(line, &reads) {
+                Some((v, ty)) => {
+                    data.push((crate::blade::VIEW_USER.to_owned(), v));
+                    data_tys.push(ty);
+                }
+                None => ok = false,
+            }
+        }
+        ok &= self.view_reads_cases(line, &cases, given.as_ref());
+        ok &= self.view_asks(line, &asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &props) {
             ok = false;
         }
@@ -5211,7 +5435,7 @@ impl T<'_, '_> {
                 continue;
             }
             let mark = self.gaps.len();
-            match self.view_calls(line, &view_calls, Expr::positional(args, 1)) {
+            match self.view_calls(line, &view_calls, given.as_ref()) {
                 Some(c) => calls.push((view, c)),
                 None => {
                     self.gaps_to_runtime(mark);
@@ -5685,6 +5909,9 @@ impl T<'_, '_> {
     }
 
     fn expr_native(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        if let Some(out) = self.login_expr(line, e) {
+            return out;
+        }
         // The paths helpers, the `File` facade, a command's arguments (`body_worker.rs`) and
         // Laravel's `Http` client (`body_http.rs`).
         if let Some(out) = self.worker_expr(line, e) {

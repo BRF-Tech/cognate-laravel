@@ -26,6 +26,7 @@ pub mod derive;
 pub mod diff_coverage;
 pub mod disks;
 pub mod dynamic;
+pub mod enums;
 pub mod error_ir;
 pub mod error_pages;
 pub mod exceptions;
@@ -353,20 +354,31 @@ fn analyze_with_models(
     // Jobs, commands and policies are translated with the handlers' app-level rules (the app's
     // own methods, the translated services), after the handlers.
     let structs = &m.structs;
-    let mut r = routes::analyze_with_tables(
-        &facts,
-        &m.structs,
-        &m.kept,
-        fields,
-        relations,
-        (!svc.modules.is_empty()).then_some(&svc.catalog),
-        &decided,
-        &m.models,
-        &m.query_only,
-        Some(driver),
-        rules == ModelRules::Rust && driver == ir::Driver::Sqlite,
-        &|app, fields, relations| classes::analyze(&facts, structs, fields, relations, Some(app)),
-    );
+    let analyze = |php_session: bool| {
+        routes::analyze_with_tables(
+            &facts,
+            &m.structs,
+            &m.kept,
+            fields.clone(),
+            relations.clone(),
+            (!svc.modules.is_empty()).then_some(&svc.catalog),
+            &decided,
+            &m.models,
+            &m.query_only,
+            Some(driver),
+            rules == ModelRules::Rust && driver == ir::Driver::Sqlite,
+            php_session,
+            &|app, fields, relations| {
+                classes::analyze(&facts, structs, fields, relations, Some(app))
+            },
+        )
+    };
+    let mut r = analyze(false);
+    // Whether the app needs the PHP app, and shares its session, is known only now: then no
+    // handler uses the framework's own login (`body_login.rs`).
+    if r.own_login && r.shares_php_session(body::tx::queue_tenancy(&facts).is_some()) {
+        r = analyze(true);
+    }
     // Add the required table descriptors only after the model and relation
     // analysis. In particular, a polymorphic relation must never see them.
     m.models.extend(
@@ -799,6 +811,7 @@ fn analyze_with_models(
         routes: r.summary,
         coverage,
         lang: lang_summary,
+        needs_php: report::NeedsPhp::of(&app.bridge, &units),
         units,
         needs_decision: r.decisions,
         decided: r.decided,
@@ -1201,6 +1214,14 @@ pub fn summary(report: &Report) -> String {
             "  {} more bodies run in PHP: methods of classes only forwarded package code uses",
             c.methods_forwarded
         );
+    }
+    if report.needs_php.is_empty() {
+        s.push_str("needs the PHP app: no, the generated app runs on its own\n");
+    } else {
+        s.push_str("needs the PHP app: yes, and web routes use its session. The app runs on its own once these are changed or removed:\n");
+        for n in &report.needs_php {
+            let _ = writeln!(s, "  {}: {}", n.part, n.why);
+        }
     }
     if let Some(d) = &report.diff_coverage {
         let _ = writeln!(s, "{}", diff_coverage::summary_line(d));

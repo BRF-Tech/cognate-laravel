@@ -223,6 +223,15 @@ pub async fn check(
     }
     let v = Checker { rules, data, files, fields };
     let mut invalid = InvalidInput::new();
+    // PHP's bag holds a field's message once.
+    let mut said: Vec<(String, String)> = Vec::new();
+    let mut add = |key: &str, message: String| {
+        let message = (key.to_owned(), message);
+        if !said.contains(&message) {
+            invalid.add(key, message.1.clone());
+            said.push(message);
+        }
+    };
     for Field { key, star, rules: list } in &v.fields {
         let key = key.as_str();
         if key.contains('.') && v.file(key.split('.').next().unwrap_or_default()) {
@@ -252,7 +261,7 @@ pub async fn check(
             };
             failed = true;
             implicit_failed |= implicit(rule.name);
-            invalid.add(key, v.message(key, rule, numeric)?);
+            add(key, v.message(key, rule, numeric)?);
             if v.has(key, &["bail"]) || implicit_failed {
                 break;
             }
@@ -262,9 +271,13 @@ pub async fn check(
             && let Some((_, Some(messages))) = files.iter().find(|(k, _)| *k == key)
         {
             for message in messages {
-                invalid.add(key, message.clone());
+                add(key, message.clone());
             }
         }
+    }
+    // PHP writes a bag whose first key is 0 as a list.
+    if said.first().is_some_and(|(key, _)| key == "0") {
+        return Err(not_translated("a validation message of the field `0`"));
     }
     if !invalid.errors().is_empty() {
         return Ok(Err(invalid));
@@ -917,8 +930,8 @@ impl Checker<'_> {
                 || match other {
                     Value::Bool(b) => *text == b.to_string(),
                     Value::Null => text.eq_ignore_ascii_case("null"),
-                    Value::Array(_) | Value::Object(_) => false,
                     _ if booleans && (text == "true" || text == "false") => truthy(other) == (text == "true"),
+                    Value::Array(_) | Value::Object(_) => false,
                     _ => loose_text(&scalar(other)?.unwrap_or_default(), text)
                         .ok_or_else(|| not_translated("a comparison of these numbers in a validation rule"))?,
                 };
@@ -1089,10 +1102,12 @@ impl Checker<'_> {
 
     /// `getDisplayableAttribute`.
     fn attribute(&self, key: &str) -> laravel::Result<String> {
-        if let Some((_, name)) = self.rules.attributes.iter().find(|(k, _)| *k == key) {
+        // An empty name is no name.
+        let named = || self.rules.attributes.iter().filter(|(_, name)| !matches!(*name, "" | "0"));
+        if let Some((_, name)) = named().find(|(k, _)| *k == key) {
             return Ok((*name).to_owned());
         }
-        if let Some((_, name)) = self.rules.attributes.iter().find(|(k, _)| k.contains('*') && wild(k, key)) {
+        if let Some((_, name)) = named().find(|(k, _)| k.contains('*') && wild(k, key)) {
             return Ok((*name).to_owned());
         }
         self.own_lines()?;
@@ -1507,7 +1522,8 @@ fn email(s: &str) -> Option<bool> {
     if !local.bytes().all(|b| b.is_ascii_alphanumeric() || b".!#$%&'*+-/=?^_`{|}~".contains(&b))
         || !domain.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
         || local.len() > 64
-        || domain.split('.').any(|l| l.len() > 63)
+        || domain.split('.').any(|l| l.len() >= 63)
+        || domain.to_ascii_lowercase().contains("ipv6")
     {
         return None;
     }

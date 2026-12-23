@@ -19,6 +19,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use crate::enums::ViewEnum;
 use crate::php::{self, BinOp, Expr, Stmt, UnOp};
 use crate::report::GapClass;
 
@@ -53,6 +54,130 @@ pub struct Converted {
     /// `old()`, which can't see PHP's flash, so a page that shows it fails closed when PHP's flash
     /// was there (`flash.rs`). (line, what)
     pub flash: Vec<(u32, String)>,
+    /// It reads who is logged in (`@auth`, `auth()->user()`): the handler passes the user.
+    pub uses_user: bool,
+    /// What it reads that only the handler can compute (`request('search')`): the handler passes
+    /// each under `cognate::<key>`.
+    pub asks: BTreeMap<String, AskedExpr>,
+    /// The variables whose items it reads as an enum's cases (`$status->label()` in a loop over
+    /// `$statuses`), with what it reads: the handler passes `X::cases()`.
+    pub cases: BTreeSet<(String, String)>,
+    /// The variables it reads that it doesn't set itself.
+    pub free: BTreeSet<String>,
+    /// An anonymous component's parameters: (name, whether a tag may leave it out).
+    pub params: Vec<(String, bool)>,
+}
+
+/// An expression a view leaves to its handler.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AskedExpr(pub Expr);
+
+impl AskedExpr {
+    /// The view's variable it is about.
+    pub fn about(&self) -> Option<&str> {
+        match &self.0 {
+            Expr::StaticCall { args, .. } => args.iter().find_map(|a| match &a.value {
+                Expr::Var(v) => Some(v.as_str()),
+                _ => None,
+            }),
+            _ => None,
+        }
+    }
+
+    /// The expression with that variable as the handler has it.
+    pub fn with(&self, value: &Expr) -> Expr {
+        let mut e = self.0.clone();
+        if let Expr::StaticCall { args, .. } = &mut e {
+            for a in args {
+                if matches!(a.value, Expr::Var(_)) {
+                    a.value = value.clone();
+                }
+            }
+        }
+        e
+    }
+}
+
+/// What a view reads of the app it is in.
+pub trait ViewApp {
+    /// The converted anonymous component of a tag's name (`forms.input`), or why it has none.
+    fn component(&self, tag: &str) -> Result<Component, String>;
+
+    /// The enum the app's models cast a column of this name to; `Some(None)` where models differ.
+    fn enum_column(&self, _name: &str) -> Option<Option<ViewEnum>> {
+        None
+    }
+}
+
+impl<F: Fn(&str) -> Result<Component, String>> ViewApp for F {
+    fn component(&self, tag: &str) -> Result<Component, String> {
+        self(tag)
+    }
+}
+
+pub type Components<'c> = &'c dyn ViewApp;
+
+/// An anonymous component as a tag calls it.
+#[derive(Debug, Clone)]
+pub struct Component {
+    /// Its view (`components.forms.input`).
+    pub view: String,
+    pub params: Vec<(String, bool)>,
+}
+
+/// A named route as a view links to it.
+#[derive(Debug, Clone, Default)]
+pub struct RouteUrl {
+    pub uri: String,
+    /// The column a model stands for, for each parameter the route binds to one.
+    pub keys: BTreeMap<String, String>,
+}
+
+/// The name [`Converted::views`] has for an anonymous component's view.
+pub fn component_view(view: &str) -> String {
+    format!("<{view}>")
+}
+
+/// The macro an anonymous component's view becomes.
+fn component_macro(view: &str) -> String {
+    let name = view.strip_prefix("components.").unwrap_or(view);
+    let name: String = name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    format!("x_{name}")
+}
+
+/// `Str::camel`: `post-id` -> `postId`.
+fn camel(name: &str) -> String {
+    let mut out = String::new();
+    for (i, part) in name.split(['-', '_', ' ']).filter(|p| !p.is_empty()).enumerate() {
+        let mut chars = part.chars();
+        let Some(first) = chars.next() else { continue };
+        if i == 0 {
+            out.extend(first.to_lowercase());
+        } else {
+            out.extend(first.to_uppercase());
+        }
+        out.push_str(chars.as_str());
+    }
+    out
+}
+
+/// A component tag that is open.
+struct Tag {
+    /// What was written before it.
+    before: String,
+    name: String,
+    component: Option<Component>,
+    /// The macro's arguments.
+    args: Vec<(String, String)>,
+    /// The blocks open around it.
+    blocks: usize,
+    /// Its named slots: (name, content).
+    slots: Vec<(String, String)>,
+    /// The named slot being written, with the default slot's text before it.
+    slot: Option<(String, String)>,
 }
 
 /// A model method a view calls on one of the handler's values (`{{ $note->summary('x') }}`):
@@ -238,6 +363,9 @@ const DIRECTIVES: &[&str] = &[
     "bool",
 ];
 
+/// The view data key of the logged-in user, which no template variable can name.
+pub const VIEW_USER: &str = "cognate::user";
+
 pub fn is_directive(name: &str) -> bool {
     DIRECTIVES.contains(&name)
 }
@@ -249,7 +377,7 @@ pub fn convert(source: &str) -> Converted {
 
 /// Converts a Blade template of an app whose named routes are `routes` (name -> URI), for
 /// `route('name')`.
-pub fn convert_in_app(source: &str, routes: &BTreeMap<String, String>) -> Converted {
+pub fn convert_in_app(source: &str, routes: &BTreeMap<String, RouteUrl>) -> Converted {
     convert_with(source, Mode::default(), routes)
 }
 
@@ -257,10 +385,35 @@ pub fn convert_in_app(source: &str, routes: &BTreeMap<String, String>) -> Conver
 /// call the template makes is added to `calls`, the app's registry, and read by its number.
 pub fn convert_with_calls(
     source: &str,
-    routes: &BTreeMap<String, String>,
+    routes: &BTreeMap<String, RouteUrl>,
     calls: &mut Vec<ViewCall>,
+    components: Components<'_>,
 ) -> Converted {
-    convert_full(source, Mode::default(), routes, Some(calls))
+    convert_full(source, Mode::default(), routes, Some(calls), Some(components))
+}
+
+/// Converts the view of an anonymous component (`components.alert`) into a MiniJinja macro, the
+/// form laravel-rust documents for components: its `@props` (without them, the variables it
+/// reads) are the macro's parameters, and `$slot` is what the tag has between its ends.
+pub fn convert_component(
+    source: &str,
+    view: &str,
+    routes: &BTreeMap<String, RouteUrl>,
+    components: Components<'_>,
+) -> Converted {
+    let mode = Mode {
+        component: true,
+        ..Mode::default()
+    };
+    let mut c = convert_full(source, mode, routes, None, Some(components));
+    let names: Vec<&str> = c.params.iter().map(|(n, _)| n.as_str()).collect();
+    c.template = format!(
+        "{{% macro {}({}) %}}{{% set slot = php_slot(caller()) %}}{}{{% endmacro %}}",
+        component_macro(view),
+        names.join(", "),
+        c.template
+    );
+    c
 }
 
 /// Converts one of Laravel's error views (`errors::404`, the app's
@@ -277,6 +430,7 @@ pub fn convert_error_view(source: &str, lang: bool) -> Converted {
         Mode {
             error_view: true,
             no_lang: !lang,
+            component: false,
         },
         &BTreeMap::new(),
     )
@@ -289,17 +443,20 @@ struct Mode {
     error_view: bool,
     /// The app has no language files: `__($key)` is `$key`.
     no_lang: bool,
+    /// The view of an anonymous component.
+    component: bool,
 }
 
-fn convert_with(source: &str, mode: Mode, routes: &BTreeMap<String, String>) -> Converted {
-    convert_full(source, mode, routes, None)
+fn convert_with(source: &str, mode: Mode, routes: &BTreeMap<String, RouteUrl>) -> Converted {
+    convert_full(source, mode, routes, None, None)
 }
 
 fn convert_full(
     source: &str,
     mode: Mode,
-    routes: &BTreeMap<String, String>,
+    routes: &BTreeMap<String, RouteUrl>,
     calls: Option<&mut Vec<ViewCall>>,
+    components: Option<Components<'_>>,
 ) -> Converted {
     let source = source.replace("\r\n", "\n");
     let mut c = Conv {
@@ -316,9 +473,39 @@ fn convert_full(
         php_vars: BTreeSet::new(),
         extends: false,
         php_line: None,
+        components,
+        tags: Vec::new(),
+        props: None,
+        scoped: Vec::new(),
+        loops: Vec::new(),
     };
     c.run();
+    let props = c.props.take();
     let mut result = c.result;
+    if mode.component {
+        for name in ["slot", "errors", "attributes", "component"] {
+            result.free.remove(name);
+        }
+        result.params = match props {
+            // PHP takes a variable that isn't a prop out of the view's scope.
+            Some(props) => {
+                let names: BTreeSet<&String> = props.iter().map(|(n, _)| n).collect();
+                for name in &result.free {
+                    if !names.contains(name) {
+                        result.gaps.push(BladeGap {
+                            line: 1,
+                            class: GapClass::NotYet,
+                            construct: "component that reads a variable that isn't one of its props"
+                                .to_owned(),
+                            evidence: format!("`${name}`"),
+                        });
+                    }
+                }
+                props
+            }
+            None => result.free.iter().map(|n| (n.clone(), false)).collect(),
+        };
+    }
     result.template = c.out;
     result
 }
@@ -333,8 +520,8 @@ struct Conv<'s> {
     /// `@foreach` variables in scope (for `$loop`).
     loop_vars: Vec<String>,
     mode: Mode,
-    /// The app's named routes: name -> URI.
-    routes: &'s BTreeMap<String, String>,
+    /// The app's named routes.
+    routes: &'s BTreeMap<String, RouteUrl>,
     /// The app's registry of model method calls in views; `None`: a method call is a gap.
     calls: Option<&'s mut Vec<ViewCall>>,
     /// This view's calls: the call's text -> its number in the registry.
@@ -345,6 +532,15 @@ struct Conv<'s> {
     extends: bool,
     /// The line of the first `@php` assignment.
     php_line: Option<u32>,
+    components: Option<Components<'s>>,
+    /// The component tags open here.
+    tags: Vec<Tag>,
+    /// What `@props` declares: (name, whether it has a default).
+    props: Option<Vec<(String, bool)>>,
+    /// Variables a loop's key or an `@error` sets here.
+    scoped: Vec<String>,
+    /// What each loop runs over, when that is a variable of the view's data.
+    loops: Vec<Option<String>>,
 }
 
 impl Conv<'_> {
@@ -407,6 +603,10 @@ impl Conv<'_> {
                 let echo = self.parse_expr(&inner).and_then(|e| match js_from_arg(&e) {
                     // `e()` prints an `Htmlable` as its `toHtml()`, unescaped.
                     Some(arg) => Some(format!("{{{{ ({})|php_js|safe }}}}", self.jinja(arg)?)),
+                    // A slot is an `Htmlable` too.
+                    None if self.mode.component && matches!(e, Expr::Var(_)) => {
+                        Some(format!("{{{{ ({})|php_echo }}}}", self.jinja(&e)?))
+                    }
                     None => Some(format!("{{{{ ({})|php }}}}", self.jinja(&e)?)),
                 });
                 self.out.push_str(echo.as_deref().unwrap_or("{{ \"\" }}"));
@@ -415,18 +615,11 @@ impl Conv<'_> {
                 self.pos += 2;
             } else if rest.starts_with('@') && self.directive_here() {
                 self.directive();
-            } else if rest.starts_with("<x-") || rest.starts_with("<x:") {
-                let tag: String = rest[1..]
-                    .chars()
-                    .take_while(|c| !c.is_whitespace() && *c != '>' && *c != '/')
-                    .collect();
-                self.gap(
-                    GapClass::NotYet,
-                    "Blade component tag",
-                    format!("`<{tag}>`: Blade components aren't converted yet"),
-                );
-                self.out.push('<');
-                self.pos += 1;
+            } else if ["<x-", "<x:", "</x-", "</x:"]
+                .iter()
+                .any(|t| rest.starts_with(t))
+            {
+                self.component_tag();
             } else if rest.starts_with("{%") || rest.starts_with("{#") {
                 // Jinja syntax in the page's text: print it as text.
                 let two = &rest[..2];
@@ -457,6 +650,238 @@ impl Conv<'_> {
             });
         }
         self.result.sets.extend(self.php_vars.iter().cloned());
+    }
+
+    /// `<x-name ..>`, `<x-name ../>`, `</x-name>` and the same for a named slot (`<x-slot:name>`),
+    /// as Laravel 13's `ComponentTagCompiler` reads them.
+    fn component_tag(&mut self) {
+        let rest = self.rest().to_owned();
+        let closing = rest.starts_with("</");
+        let from = if closing { 4 } else { 3 };
+        let name: String = rest[from..]
+            .chars()
+            .take_while(|c| c.is_alphanumeric() || matches!(c, '-' | ':' | '.' | '_'))
+            .collect();
+        let after = from + name.len();
+        let gap = |t: &mut Self, why: String| {
+            t.gap(GapClass::NotYet, "Blade component tag", format!("`<x-{name}>`: {why}"));
+            t.out.push_str(&rest[..after]);
+            t.pos += after;
+        };
+        if closing {
+            let Some(end) = rest[after..].find('>') else {
+                return gap(self, "its end tag isn't closed".to_owned());
+            };
+            self.pos += after + end + 1;
+            if name == "slot" || name.starts_with("slot:") {
+                self.end_slot();
+            } else {
+                self.end_component(&name);
+            }
+        } else {
+            let (attributes, end, alone) = match tag_attributes(&rest[after..]) {
+                Ok(read) => read,
+                Err(why) => return gap(self, why),
+            };
+            self.pos += after + end;
+            if name == "slot" || name.starts_with("slot:") {
+                self.start_slot(&name, &attributes, alone);
+                return;
+            }
+            self.start_component(&name, &attributes);
+            if !alone {
+                return;
+            }
+            self.end_component(&name);
+        }
+        // The compiled tag ends in `?>`, which eats the newline after it.
+        if self.rest().starts_with('\n') {
+            self.pos += 1;
+        }
+    }
+
+    fn start_component(&mut self, name: &str, attributes: &[(String, Attribute)]) {
+        let component = match self.components {
+            Some(app) => app.component(name),
+            None => Err("a component in a view of the framework".to_owned()),
+        };
+        let component = match component {
+            Ok(c) => Some(c),
+            Err(why) => {
+                self.gap(
+                    GapClass::NotYet,
+                    "Blade component tag",
+                    format!("`<x-{name}>`: {why}"),
+                );
+                None
+            }
+        };
+        let mut args: Vec<(String, String)> = Vec::new();
+        for (key, value) in attributes {
+            let param = camel(key);
+            let known = component
+                .as_ref()
+                .is_some_and(|c| c.params.iter().any(|(p, _)| *p == param));
+            let value = match value {
+                Attribute::Text(t) => Some(jinja_str(t)),
+                Attribute::Flag => Some("true".to_owned()),
+                Attribute::Php(e) => self.expr_source(e),
+            };
+            // Another attribute only reaches `$attributes`, which the component doesn't read.
+            if let Some(value) = value
+                && known
+                && !args.iter().any(|(n, _)| *n == param)
+            {
+                args.push((param, value));
+            }
+        }
+        self.stack.push("component");
+        self.tags.push(Tag {
+            before: std::mem::take(&mut self.out),
+            name: name.to_owned(),
+            component,
+            args,
+            blocks: self.stack.len(),
+            slots: Vec::new(),
+            slot: None,
+        });
+    }
+
+    fn end_component(&mut self, name: &str) {
+        if self
+            .tags
+            .last()
+            .is_none_or(|t| t.name != name || t.slot.is_some() || t.blocks != self.stack.len())
+        {
+            self.gap(
+                GapClass::NotYet,
+                "Blade component tag",
+                format!("`</x-{name}>` doesn't close the block open here"),
+            );
+            return;
+        }
+        let Some(mut tag) = self.tags.pop() else {
+            return;
+        };
+        self.stack.pop();
+        let slot = std::mem::replace(&mut self.out, tag.before);
+        let Some(component) = tag.component else {
+            return;
+        };
+        let mut sets = String::new();
+        for (slot, text) in &tag.slots {
+            let _ = write!(sets, "{{% set x_slot_{slot} %}}{text}{{% endset %}}");
+            tag.args.retain(|(n, _)| n != slot);
+            if component.params.iter().any(|(p, _)| p == slot) {
+                tag.args
+                    .push((slot.clone(), format!("php_slot(x_slot_{slot})")));
+            }
+        }
+        for (param, optional) in &component.params {
+            if !optional && !tag.args.iter().any(|(n, _)| n == param) {
+                self.gap(
+                    GapClass::NotYet,
+                    "component without a variable its view reads",
+                    format!("`<x-{name}>`: `${param}`"),
+                );
+            }
+        }
+        let function = component_macro(&component.view);
+        let args: Vec<String> = tag.args.iter().map(|(n, v)| format!("{n}={v}")).collect();
+        self.result.views.push(component_view(&component.view));
+        let _ = write!(
+            self.out,
+            "{sets}{{% from {} import {function} %}}{{% call {function}({}) %}}{slot}{{% endcall %}}",
+            jinja_str(&view_file(&component.view)),
+            args.join(", ")
+        );
+    }
+
+    fn start_slot(&mut self, tag: &str, attributes: &[(String, Attribute)], alone: bool) {
+        let name = match (tag.strip_prefix("slot:"), attributes) {
+            (Some(name), []) => Some(camel(name)),
+            (None, [(key, Attribute::Text(name))]) if key == "name" => Some(camel(name)),
+            _ => None,
+        };
+        let open = self
+            .tags
+            .last()
+            .is_some_and(|t| t.slot.is_none() && t.blocks == self.stack.len());
+        let Some(name) = name.filter(|n| open && !alone && is_variable(n)) else {
+            self.gap(
+                GapClass::NotYet,
+                "Blade slot",
+                format!("`<x-{tag}>`: with attributes, a computed name or outside a component"),
+            );
+            return;
+        };
+        // Blade compiles the tag to ` @slot(..)`: the space is the default slot's.
+        self.out.push(' ');
+        self.stack.push("slot");
+        if let Some(t) = self.tags.last_mut() {
+            t.blocks += 1;
+            t.slot = Some((name, std::mem::take(&mut self.out)));
+        }
+    }
+
+    fn end_slot(&mut self) {
+        let blocks = self.stack.len();
+        if let Some(t) = self.tags.last_mut()
+            && t.blocks == blocks
+            && let Some((name, before)) = t.slot.take()
+        {
+            t.blocks -= 1;
+            let text = std::mem::replace(&mut self.out, before);
+            t.slots.retain(|(n, _)| *n != name);
+            t.slots.push((name, text));
+            self.stack.pop();
+        } else {
+            self.gap(
+                GapClass::NotYet,
+                "Blade slot",
+                "`</x-slot>` doesn't close the block open here",
+            );
+        }
+    }
+
+    /// `@props(['type' => 'info', 'message'])`: the component's parameters. A null takes the
+    /// default too (`$type = $type ?? 'info'`).
+    fn read_props(&mut self, a: &str) -> String {
+        let Some(Expr::Array(items)) = self.parse_expr(a) else {
+            self.gap(GapClass::NotYet, "@props with a computed list", a.to_owned());
+            return String::new();
+        };
+        let mut out = String::new();
+        let mut props = Vec::new();
+        for item in &items {
+            let (name, default) = match (&item.key, &item.value) {
+                (Some(Expr::Str(name)), value) => (name, Some(value)),
+                (None, Expr::Str(name)) if !item.spread => (name, None),
+                _ => {
+                    self.gap(GapClass::NotYet, "@props with a computed list", a.to_owned());
+                    return String::new();
+                }
+            };
+            if !is_variable(name) {
+                self.gap(
+                    GapClass::NotYet,
+                    "variable whose name is reserved in the generated template",
+                    format!("`${name}`"),
+                );
+                return String::new();
+            }
+            if let Some(default) = default
+                && let Some(default) = self.jinja(default)
+            {
+                let _ = write!(
+                    out,
+                    "{{% set {name} = ({name} if ({name} is defined and {name} is not none) else {default}) %}}"
+                );
+            }
+            props.push((name.clone(), default.is_some()));
+        }
+        self.props = Some(props);
+        out
     }
 
     /// `@name` here is a directive: Blade's `\B@(\w+)`, a known name.
@@ -573,9 +998,69 @@ impl Conv<'_> {
             "endforeach" | "endforelse" => {
                 self.stack.pop();
                 self.loop_vars.pop();
+                self.loops.pop();
                 "{% endfor %}".to_owned()
             }
             "csrf" => "{{ csrf_field() }}".to_owned(),
+            "props" if self.mode.component && self.props.is_none() && self.stack.is_empty() => {
+                self.read_props(&a)
+            }
+            "selected" | "checked" | "disabled" | "readonly" | "required" if args.is_some() => {
+                match self.cond_source(&a) {
+                    Some(c) => format!("{{% if {c} %}}{name}{{% endif %}}"),
+                    None => String::new(),
+                }
+            }
+            "auth" | "guest" if a.is_empty() => {
+                self.stack.push(if name == "auth" { "auth" } else { "guest" });
+                if !self.needs_user() {
+                    return "{% if false %}".to_owned();
+                }
+                let is = if name == "auth" { "is not" } else { "is" };
+                format!("{{% if php_user() {is} none %}}")
+            }
+            "endauth" | "endguest" if self.stack.last() == Some(&&name[3..]) => {
+                self.stack.pop();
+                "{% endif %}".to_owned()
+            }
+            // `@can('update', $post)`: `Gate::allows()`, which the handler asks.
+            "can" | "cannot" => {
+                self.stack.push(if name == "can" { "can" } else { "cannot" });
+                let not = if name == "can" { "" } else { "not " };
+                match self.can_call(&a) {
+                    Some(given) => format!("{{% if {not}{given} %}}"),
+                    None => "{% if false %}".to_owned(),
+                }
+            }
+            "endcan" | "endcannot" if self.stack.last() == Some(&&name[3..]) => {
+                self.stack.pop();
+                "{% endif %}".to_owned()
+            }
+            "error" => match self.parse_expr(&a) {
+                Some(Expr::Str(field)) => {
+                    self.stack.push("error");
+                    self.scoped.push("message".to_owned());
+                    let field = jinja_str(&field);
+                    format!(
+                        "{{% if php_errors(\"has\", {field}) %}}{{% with message = php_errors(\"first\", {field}) %}}"
+                    )
+                }
+                _ => {
+                    self.stack.push("error");
+                    self.scoped.push("message".to_owned());
+                    self.gap(
+                        GapClass::NotYet,
+                        "@error with a computed field or a named bag",
+                        a.clone(),
+                    );
+                    "{% if false %}{% with message = none %}".to_owned()
+                }
+            },
+            "enderror" if self.stack.last() == Some(&"error") => {
+                self.stack.pop();
+                self.scoped.pop();
+                "{% endwith %}{% endif %}".to_owned()
+            }
             // `@php($x = ..)`: `<?php ($x = ..); ?>`; `@php` alone (no `@endphp` after it) is
             // printed as it is (Laravel 13 `CompilesRawPhp::compilePhp`).
             "php" => match args {
@@ -861,7 +1346,20 @@ impl Conv<'_> {
             self.gap(GapClass::NotYet, "@foreach", format!("`{a}`"));
             return "{% for _ in [] %}".to_owned();
         };
-        let subject = self.expr_source(subject.trim());
+        let parsed = self.parse_expr(subject.trim());
+        let over = match &parsed {
+            Some(Expr::Var(v))
+                if !self.loop_vars.contains(v)
+                    && !self.scoped.contains(v)
+                    && !self.php_vars.contains(v)
+                    && !self.mode.component =>
+            {
+                Some(v.clone())
+            }
+            _ => None,
+        };
+        let subject = parsed.and_then(|e| self.jinja(&e));
+        self.loops.push(over);
         let vars = vars.trim();
         let (key, value) = match vars.split_once("=>") {
             Some((k, v)) => (Some(k.trim()), v.trim()),
@@ -873,6 +1371,7 @@ impl Conv<'_> {
         self.result.sets.insert(value.clone());
         if let Some(k) = key {
             self.result.sets.insert(var(k));
+            self.scoped.push(var(k));
         }
         let Some(subject) = subject else {
             return "{% for _ in [] %}".to_owned();
@@ -998,6 +1497,11 @@ impl Conv<'_> {
                     );
                     return None;
                 } else {
+                    if ![&self.loop_vars, &self.scoped].iter().any(|s| s.contains(v))
+                        && !self.php_vars.contains(v)
+                    {
+                        self.result.free.insert(v.clone());
+                    }
                     v.clone()
                 }
             }
@@ -1022,11 +1526,18 @@ impl Conv<'_> {
                         }
                     };
                 }
+                // `$post->status->value` of a column cast to an enum.
+                if let Some(read) = self.enum_read(object, name, false) {
+                    return read;
+                }
                 if let Expr::Var(v) = &**object {
                     self.result.reads.insert((v.clone(), name.clone()));
                 }
                 self.result.props.insert(name.clone());
                 let o = self.jinja(object)?;
+                if o == "php_user()" {
+                    self.result.reads.insert((VIEW_USER.to_owned(), name.clone()));
+                }
                 format!("{o}.{name}")
             }
             Expr::Index(arr, Some(key)) => {
@@ -1069,8 +1580,14 @@ impl Conv<'_> {
                 let r2 = self.jinja(r)?;
                 format!("(({l2})|php {o} ({r2})|php)")
             }
-            Expr::Binary(op @ (BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge), l, r) => {
+            Expr::Binary(
+                op @ (BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Eq | BinOp::NotEq),
+                l,
+                r,
+            ) => {
                 let o = match op {
+                    BinOp::Eq => "==",
+                    BinOp::NotEq => "!=",
                     BinOp::Lt => "<",
                     BinOp::Le => "<=",
                     BinOp::Gt => ">",
@@ -1154,7 +1671,7 @@ impl Conv<'_> {
                 object,
                 method,
                 args,
-                ..
+                nullsafe,
             } => {
                 let described = crate::body::describe(e);
                 if self.mode.error_view
@@ -1167,16 +1684,88 @@ impl Conv<'_> {
                         _ => {}
                     }
                 }
+                if matches!(&**object, Expr::Var(v) if v == "errors")
+                    && !self.loop_vars.iter().any(|v| v == "errors")
+                {
+                    let known = matches!(
+                        (method.as_str(), args.len()),
+                        ("any" | "isEmpty" | "isNotEmpty" | "all" | "count" | "first", 0)
+                            | ("has" | "first" | "get", 1)
+                    );
+                    let field = match args.first() {
+                        None => String::new(),
+                        Some(a) if known && a.name.is_none() && !a.spread => {
+                            format!(", {}", self.jinja(&a.value)?)
+                        }
+                        Some(_) => String::new(),
+                    };
+                    if known {
+                        return Some(format!("php_errors(\"{method}\"{field})"));
+                    }
+                }
+                if matches!(&**object, Expr::Call(f, a) if f == "auth" && a.is_empty())
+                    && args.is_empty()
+                    && let Some(user) = self.user_call(method)
+                {
+                    return Some(user);
+                }
+                if matches!(&**object, Expr::Call(f, a) if f == "session" && a.is_empty())
+                    && let ("get" | "has", [key]) = (method.as_str(), args.as_slice())
+                    && let Expr::Str(key) = &key.value
+                {
+                    let value = self.session(key);
+                    return Some(if method == "has" {
+                        format!("({value} is not none)")
+                    } else {
+                        value
+                    });
+                }
                 if matches!(&**object, Expr::Call(f, a) if f == "app" && a.is_empty())
                     && matches!(method.as_str(), "getLocale" | "currentLocale" | "isLocale")
                 {
                     return self.locale_call(method, args);
                 }
+                if matches!(&**object, Expr::Call(f, a) if f == "request" && a.is_empty())
+                    && matches!(method.as_str(), "input" | "query")
+                    && let Some(asked) = self.request_call(method, args)
+                {
+                    return Some(asked);
+                }
+                if args.is_empty() {
+                    let what = format!("{method}()");
+                    if let Some(read) = self.enum_read(object, &what, !nullsafe) {
+                        return read;
+                    }
+                    if let Expr::Var(v) = &**object
+                        && let Some(at) = self.loop_vars.iter().rposition(|l| l == v)
+                        && let Some(Some(over)) = self.loops.get(at)
+                    {
+                        self.result.cases.insert((over.clone(), what.clone()));
+                        return Some(format!("{v}[{}]", jinja_str(&what)));
+                    }
+                }
                 match (method.as_str(), args.len()) {
+                    ("diffForHumans", 0) => {
+                        self.result.uses_locale = true;
+                        let date = self.jinja(object)?;
+                        format!("php_diff_for_humans({date}, php_locale(), {nullsafe})")
+                    }
                     ("toIso8601String", 0) => format!("({})|php_iso8601", self.jinja(object)?),
                     ("format", 1) => match crate::php::Expr::positional(args, 0) {
                         Some(Expr::Str(f)) => {
-                            format!("({})|php_date({})", self.jinja(object)?, jinja_str(f))
+                            if let Some(c) = f.chars().find(|c| {
+                                c.is_ascii_alphabetic()
+                                    && !crate::body_app::PHP_DATE_LETTERS.contains(*c)
+                            }) {
+                                self.gap(
+                                    GapClass::NotYet,
+                                    "date format letter not translated yet",
+                                    format!("`{c}` in `{f}`"),
+                                );
+                                return None;
+                            }
+                            let date = self.jinja(object)?;
+                            format!("php_date({date}, {}, {nullsafe})", jinja_str(f))
                         }
                         _ => {
                             self.gap(
@@ -1203,6 +1792,51 @@ impl Conv<'_> {
             {
                 return self.locale_call(method, args);
             }
+            Expr::StaticCall {
+                class,
+                method,
+                args,
+            } if class.trim_start_matches('\\').trim_start_matches("Illuminate\\Support\\Facades\\")
+                == "Auth"
+                && args.is_empty()
+                && matches!(method.as_str(), "user" | "id" | "check" | "guest") =>
+            {
+                return self.user_call(method);
+            }
+            Expr::StaticCall {
+                class,
+                method,
+                args,
+            } if class.trim_start_matches('\\').trim_start_matches("Illuminate\\Support\\Facades\\")
+                == "Route"
+                && method == "has"
+                && matches!(args.as_slice(), [a] if matches!(a.value, Expr::Str(_))) =>
+            {
+                matches!(&args[0].value, Expr::Str(n) if self.routes.contains_key(n)).to_string()
+            }
+            // `Str::limit($text, $limit, $end)`.
+            Expr::StaticCall {
+                class,
+                method,
+                args,
+            } if matches!(class.trim_start_matches('\\'), "Str" | "Illuminate\\Support\\Str")
+                && method == "limit"
+                && matches!(args.len(), 1..=3)
+                && args.iter().all(|a| a.name.is_none() && !a.spread)
+                && args.get(1).is_none_or(|a| matches!(a.value, Expr::Int(n) if n >= 0))
+                && args.get(2).is_none_or(|a| matches!(a.value, Expr::Str(_))) =>
+            {
+                let text = self.jinja(&args[0].value)?;
+                let limit = match args.get(1).map(|a| &a.value) {
+                    Some(Expr::Int(n)) => *n,
+                    _ => 100,
+                };
+                let end = match args.get(2).map(|a| &a.value) {
+                    Some(Expr::Str(end)) => end.as_str(),
+                    _ => "...",
+                };
+                format!("php_limit({text}, {limit}, {})", jinja_str(end))
+            }
             Expr::StaticCall { class, method, .. } => {
                 self.gap(
                     GapClass::NotYet,
@@ -1217,6 +1851,167 @@ impl Conv<'_> {
                 return None;
             }
         })
+    }
+
+    /// `auth()->user()` and the calls that ask whether there is one, from the user the handler
+    /// passes.
+    fn user_call(&mut self, method: &str) -> Option<String> {
+        let out = match method {
+            "user" => "php_user()",
+            "check" => "(php_user() is not none)",
+            "guest" => "(php_user() is none)",
+            _ => return None,
+        };
+        self.needs_user().then(|| out.to_owned())
+    }
+
+    /// The handler passes the user; an error page has none to read it from.
+    fn needs_user(&mut self) -> bool {
+        if self.mode.error_view {
+            self.gap(
+                GapClass::NotYet,
+                "the logged-in user in an error view",
+                String::new(),
+            );
+            return false;
+        }
+        self.result.uses_user = true;
+        true
+    }
+
+    /// What a view reads (`value`, `label()`) of `$model->column` when the column is cast to an
+    /// enum, from its cases; `None` for any other value.
+    fn enum_read(&mut self, object: &Expr, what: &str, strict: bool) -> Option<Option<String>> {
+        let Expr::Prop { name: column, .. } = object else {
+            return None;
+        };
+        if what != "value" && what != "name" && !what.ends_with("()") {
+            return None;
+        }
+        let cast = self.components?.enum_column(column)?;
+        let Some(cases) = cast.filter(|e| e.reads(what)) else {
+            self.gap(
+                GapClass::NotYet,
+                "what a view reads of an enum isn't a literal of each case",
+                format!("`->{column}->{what}`"),
+            );
+            return Some(None);
+        };
+        Some(self.enum_table(object, what, strict, &cases))
+    }
+
+    fn enum_table(
+        &mut self,
+        object: &Expr,
+        what: &str,
+        strict: bool,
+        cases: &ViewEnum,
+    ) -> Option<String> {
+        let value = self.jinja(object)?;
+        let mut table = Vec::new();
+        for (backing, reads) in &cases.cases {
+            table.push(format!(
+                "[{}, {}]",
+                self.jinja(backing)?,
+                self.jinja(reads.get(what)?)?
+            ));
+        }
+        Some(format!(
+            "php_enum({value}, [{}], {}, {strict})",
+            table.join(", "),
+            jinja_str(what)
+        ))
+    }
+
+    /// `@can($ability, $model)`: the ability by name, and one of the handler's variables or a class.
+    fn can_call(&mut self, a: &str) -> Option<String> {
+        let parsed = self.parse_expr(&format!("cognate_can({a})"))?;
+        let why = match &parsed {
+            Expr::Call(_, args)
+                if matches!(args.len(), 1..=2)
+                    && args.iter().all(|a| a.name.is_none() && !a.spread) =>
+            {
+                match (&args[0].value, args.get(1).map(|a| &a.value)) {
+                    _ if self.mode.error_view => "in an error view",
+                    (Expr::Str(ability), None) => {
+                        return Some(self.ask_gate(format!("can.{ability}"), args));
+                    }
+                    (Expr::Str(ability), Some(Expr::ClassName(class))) => {
+                        return Some(self.ask_gate(format!("can.{ability}.{class}"), args));
+                    }
+                    (Expr::Str(_), Some(Expr::Var(v)))
+                        if self.mode.component
+                            || self.loop_vars.contains(v)
+                            || self.scoped.contains(v)
+                            || self.php_vars.contains(v) =>
+                    {
+                        "about a variable the view itself sets"
+                    }
+                    (Expr::Str(ability), Some(Expr::Var(v))) => {
+                        return Some(self.ask_gate(format!("can.{ability}.${v}"), args));
+                    }
+                    _ => "with these arguments",
+                }
+            }
+            _ => "with these arguments",
+        };
+        self.gap(
+            GapClass::NotYet,
+            &format!("@can {why}"),
+            format!("`@can({a})`"),
+        );
+        None
+    }
+
+    fn ask_gate(&mut self, key: String, args: &[php::Arg]) -> String {
+        let call = Expr::StaticCall {
+            class: "Illuminate\\Support\\Facades\\Gate".to_owned(),
+            method: "allows".to_owned(),
+            args: args.to_vec(),
+        };
+        self.ask(key, call)
+    }
+
+    /// What the handler computes for the view: `cognate_given(key)`.
+    fn ask(&mut self, key: String, e: Expr) -> String {
+        let given = format!("cognate_given({})", jinja_str(&key));
+        self.result.asks.insert(key, AskedExpr(e));
+        given
+    }
+
+    /// `request('search', $default)`, `request()->input('search')`: what the handler reads.
+    fn request_call(&mut self, method: &str, args: &[php::Arg]) -> Option<String> {
+        let literal = |a: &php::Arg| a.name.is_none() && !a.spread && is_literal(&a.value);
+        if self.mode.error_view || !args.iter().all(literal) {
+            return None;
+        }
+        let key = match args {
+            [php::Arg {
+                value: Expr::Str(name),
+                ..
+            }] => format!("{method}.{name}"),
+            [
+                php::Arg {
+                    value: Expr::Str(name),
+                    ..
+                },
+                default,
+            ] => format!("{method}.{name}.{:?}", default.value),
+            _ => return None,
+        };
+        let call = Expr::MethodCall {
+            object: Box::new(Expr::Call("request".to_owned(), Vec::new())),
+            method: method.to_owned(),
+            args: args.to_vec(),
+            nullsafe: false,
+        };
+        Some(self.ask(key, call))
+    }
+
+    fn session(&mut self, key: &str) -> String {
+        let line = self.line();
+        self.result.flash.push((line, format!("session('{key}')")));
+        format!("session({})", jinja_str(key))
     }
 
     fn call(&mut self, name: &str, args: &[php::Arg]) -> Option<String> {
@@ -1264,8 +2059,7 @@ impl Conv<'_> {
                     }
                 };
             }
-            // `route('name')` of a route without parameters: its absolute URL, as `url()` gives
-            // it for the route's path.
+            // `route('name', $parameters)`: an absolute URL, as `RouteUrlGenerator` writes it.
             "route" => {
                 let Some(Expr::Str(n)) = php::Expr::positional(args, 0) else {
                     self.gap(
@@ -1275,7 +2069,7 @@ impl Conv<'_> {
                     );
                     return None;
                 };
-                let Some(uri) = self.routes.get(n.as_str()) else {
+                let Some(route) = self.routes.get(n.as_str()) else {
                     self.gap(
                         GapClass::NotYet,
                         "route() of a name the app doesn't have",
@@ -1283,16 +2077,58 @@ impl Conv<'_> {
                     );
                     return None;
                 };
-                if args.len() > 1 || uri.contains('{') {
+                let path = format!("/{}", route.uri.trim_start_matches('/'));
+                if args.len() == 1 && !path.contains('{') {
+                    return Some(format!("url({})", jinja_str(&path)));
+                }
+                if args.len() != 2 {
                     self.gap(
                         GapClass::NotYet,
-                        "route() with parameters in a view",
-                        format!("`{n}`: `{uri}`"),
+                        "route() with these arguments in a view",
+                        format!("`{n}`: `{}`", route.uri),
                     );
                     return None;
                 }
-                let path = format!("/{}", uri.trim_start_matches('/'));
-                return Some(format!("url({})", jinja_str(&path)));
+                let keys: Vec<String> = route
+                    .keys
+                    .iter()
+                    .map(|(p, k)| format!("{}: {}", jinja_str(p), jinja_str(k)))
+                    .collect();
+                let values = self.jinja(&args[1].value)?;
+                let values = if matches!(args[1].value, Expr::Array(_)) {
+                    values
+                } else {
+                    format!("[{values}]")
+                };
+                return Some(format!(
+                    "php_route({}, {{{}}}, {values})",
+                    jinja_str(&path),
+                    keys.join(", ")
+                ));
+            }
+            "session" => {
+                if let [a] = args
+                    && let Expr::Str(key) = &a.value
+                {
+                    return Some(self.session(key));
+                }
+                self.gap(
+                    GapClass::NotYet,
+                    "session() with these arguments in a view",
+                    String::new(),
+                );
+                return None;
+            }
+            "request" => {
+                if let Some(asked) = self.request_call("input", args) {
+                    return Some(asked);
+                }
+                self.gap(
+                    GapClass::NotYet,
+                    "request() with these arguments in a view",
+                    String::new(),
+                );
+                return None;
             }
             "csrf_token" if args.is_empty() => return Some("csrf_token()".to_owned()),
             "csrf_field" if args.is_empty() => return Some("csrf_field()".to_owned()),
@@ -1324,7 +2160,8 @@ impl Conv<'_> {
             ("url" | "asset", [p]) => format!("url({p})"),
             ("count", [x]) => format!("({x})|length"),
             ("json_encode", [x]) => format!("({x})|php_json_plain"),
-            ("e", [x]) => format!("({x})|php"),
+            ("e", [x]) => format!("php_e({x})"),
+            ("nl2br", [x]) => format!("php_nl2br({x})"),
             ("old", [k]) => {
                 let line = self.line();
                 self.result.flash.push((line, format!("old({k})")));
@@ -1494,6 +2331,80 @@ pub fn jinja_str(s: &str) -> String {
 /// `layouts.app` -> `layouts/app.html`, the file Laravel Rust's finder reads.
 pub fn view_file(name: &str) -> String {
     format!("{}.html", name.replace('.', "/"))
+}
+
+/// A component tag's attribute.
+enum Attribute {
+    Text(String),
+    /// Without a value: `true`.
+    Flag,
+    /// `:name="expression"`.
+    Php(String),
+}
+
+/// A name a template's variable can have.
+fn is_variable(name: &str) -> bool {
+    !JINJA_RESERVED.contains(&name)
+        && name
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// The attributes of a component tag from the end of its name, the index after its `>`, and
+/// whether it closes itself.
+fn tag_attributes(s: &str) -> Result<(Vec<(String, Attribute)>, usize, bool), String> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    loop {
+        i += s[i..].len() - s[i..].trim_start().len();
+        let rest = &s[i..];
+        if rest.starts_with("/>") {
+            return Ok((out, i + 2, true));
+        }
+        if rest.starts_with('>') {
+            return Ok((out, i + 1, false));
+        }
+        let name: String = rest
+            .chars()
+            .take_while(|c| c.is_alphanumeric() || matches!(c, '-' | ':' | '.' | '_' | '@' | '$'))
+            .collect();
+        if name.is_empty() || name.starts_with('@') || name.starts_with("::") {
+            let shown: String = rest.chars().take(20).collect();
+            return Err(format!("an attribute like `{shown}`"));
+        }
+        i += name.len();
+        // `:$name` is `:name="$name"`.
+        if let Some(var) = name.strip_prefix(":$") {
+            out.push((var.to_owned(), Attribute::Php(format!("${var}"))));
+            continue;
+        }
+        let bound = name.strip_prefix(':');
+        let Some(value) = s[i..].strip_prefix('=') else {
+            if bound.is_some() || name.contains('$') {
+                return Err(format!("the attribute `{name}` without a value"));
+            }
+            out.push((name, Attribute::Flag));
+            continue;
+        };
+        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''));
+        let Some(quote) = quote else {
+            return Err(format!("the attribute `{name}` without quotes"));
+        };
+        let Some(end) = value[1..].find(quote) else {
+            return Err(format!("the attribute `{name}` isn't closed"));
+        };
+        let text = &value[1..1 + end];
+        i += 1 + 1 + end + 1;
+        match bound {
+            Some(bound) => out.push((bound.to_owned(), Attribute::Php(text.to_owned()))),
+            None if text.contains("{{") || text.contains("{!!") || text.contains('@') => {
+                return Err(format!("the attribute `{name}` with Blade in its text"));
+            }
+            None => out.push((name, Attribute::Text(text.to_owned()))),
+        }
+    }
 }
 
 /// The end of a `{{ ... }}` echo, skipping `}}` inside quotes.
@@ -1753,12 +2664,49 @@ mod tests {
     }
 
     #[test]
+    fn a_component_is_a_macro_and_its_tag_a_call() {
+        let find = |tag: &str| match tag {
+            "card" => Ok(Component {
+                view: "components.card".to_owned(),
+                params: vec![("title".to_owned(), true)],
+            }),
+            _ => Err("its view isn't in the app".to_owned()),
+        };
+        let c = convert_component(
+            "@props(['title' => 'None'])\n<b>{{ $title }}</b>{{ $slot }}\n",
+            "components.card",
+            &BTreeMap::new(),
+            &find,
+        );
+        assert!(c.gaps.is_empty(), "{:?}", c.gaps);
+        assert!(c.template.starts_with("{% macro x_card("), "{}", c.template);
+        assert!(c.template.ends_with("{% endmacro %}"), "{}", c.template);
+        let mut calls = Vec::new();
+        let c = convert_with_calls(
+            "<x-card title=\"A\">\n  <i>{{ $a }}</i>\n</x-card>\nend",
+            &BTreeMap::new(),
+            &mut calls,
+            &find,
+        );
+        assert!(c.gaps.is_empty(), "{:?}", c.gaps);
+        assert!(c.template.contains("x_card("), "{}", c.template);
+        assert!(c.views.contains(&component_view("components.card")));
+        // A component the app hasn't, and a tag that isn't closed.
+        for source in ["<x-other>a</x-other>", "<x-card>a"] {
+            let c = convert_with_calls(source, &BTreeMap::new(), &mut calls, &find);
+            assert!(!c.gaps.is_empty(), "{source}");
+        }
+    }
+
+    #[test]
     fn model_method_calls_read_the_handlers_values() {
+        let none = |_: &str| Err("no components".to_owned());
         let mut calls = Vec::new();
         let c = convert_with_calls(
             "<title>{{ $note->summary() }}</title>{{ $note->summary() }}<b>{{ $note->tag('x', 2) }}</b>",
             &BTreeMap::new(),
             &mut calls,
+            &none,
         );
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         assert_eq!(
@@ -1776,7 +2724,7 @@ mod tests {
             ("note", "tag", 2)
         );
         // Another view's calls get their own numbers.
-        let d = convert_with_calls("{{ $note->summary() }}", &BTreeMap::new(), &mut calls);
+        let d = convert_with_calls("{{ $note->summary() }}", &BTreeMap::new(), &mut calls, &none);
         assert_eq!(d.template, "{{ (cognate_call(2))|php }}");
         // Not on a loop variable, a variable `@php` sets, or with computed arguments; without the
         // app's registry (an error view) a method call stays a gap.
@@ -1787,7 +2735,7 @@ mod tests {
             "{{ $note->tag($x) }}",
             "{{ $note->summary()->upper() }}",
         ] {
-            let c = convert_with_calls(source, &BTreeMap::new(), &mut calls);
+            let c = convert_with_calls(source, &BTreeMap::new(), &mut calls, &none);
             assert!(!c.gaps.is_empty(), "{source}");
         }
         assert!(calls.is_empty());

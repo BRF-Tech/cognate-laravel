@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -27,7 +28,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// pairs is a JSON object's members in their order.
+// pairs is a JSON object's members in their order, or a list's values by their index.
 type pairs []struct {
 	key   string
 	value json.RawMessage
@@ -40,6 +41,17 @@ func (p *pairs) UnmarshalJSON(text []byte) error {
 		return err
 	}
 	if open == json.Delim('[') {
+		var values []json.RawMessage
+		if err := json.Unmarshal(text, &values); err != nil {
+			return err
+		}
+		for i, value := range values {
+			*p = append(*p, struct {
+				key   string
+				value json.RawMessage
+			}{strconv.Itoa(i), value})
+		}
+
 		return nil
 	}
 	for in.More() {
@@ -224,4 +236,147 @@ func TestValidateAnswersAsPHPOrNamesWhyNot(t *testing.T) {
 const ruleCells = 125428
 
 // refusedRules are the 501s of the tables: the reason, and how many cells have it.
-var refusedRules = map[string]int{}
+var refusedRules = map[string]int{
+	"a case mapping of a character PHP 8.3 to 8.6 don't all map alike isn't translated": 2,
+	"a date text that isn't Y-m-d, Y-m-d H:i[:s] or ISO 8601":                           1622,
+	"a nested validation key: *":                                                        48,
+	"a nested validation key: *.b":                                                      26,
+	"a position placeholder in a validation message":                                    4,
+	"a validation rule on a column the table doesn't have: exists:barges":               210,
+	"a validation rule on a column the table doesn't have: unique:barges":               214,
+	"a validation rule that isn't translated: accepted_if:y,1":                          144,
+	"a validation rule that isn't translated: active_url":                               218,
+	"a validation rule that isn't translated: after:08:00":                              8,
+	"a validation rule that isn't translated: after_or_equal:08:00":                     4,
+	"a validation rule that isn't translated: base64":                                   218,
+	"a validation rule that isn't translated: before:08:00":                             14,
+	"a validation rule that isn't translated: before_or_equal:08:00":                    10,
+	"a validation rule that isn't translated: bogus":                                    220,
+	"a validation rule that isn't translated: contains:a":                               218,
+	"a validation rule that isn't translated: current_password":                         218,
+	"a validation rule that isn't translated: date_equals:08:00":                        12,
+	"a validation rule that isn't translated: decimal:a":                                140,
+	"a validation rule that isn't translated: declined_if:y,1":                          144,
+	"a validation rule that isn't translated: digits:02":                                140,
+	"a validation rule that isn't translated: digits:a":                                 140,
+	"a validation rule that isn't translated: digits_between:3":                         140,
+	"a validation rule that isn't translated: dimensions:min_width=1":                   218,
+	"a validation rule that isn't translated: doesnt_end_with:c":                        218,
+	"a validation rule that isn't translated: email:filter":                             6,
+	"a validation rule that isn't translated: email:strict":                             232,
+	"a validation rule that isn't translated: encoding:UTF-8":                           218,
+	"a validation rule that isn't translated: enum:x":                                   220,
+	"a validation rule that isn't translated: exclude_if:y,1":                           144,
+	"a validation rule that isn't translated: extensions:pdf":                           218,
+	"a validation rule that isn't translated: in:":                                      90,
+	"a validation rule that isn't translated: max":                                      218,
+	"a validation rule that isn't translated: max:abc":                                  306,
+	"a validation rule that isn't translated: max_digits:2":                             140,
+	"a validation rule that isn't translated: min:":                                     306,
+	"a validation rule that isn't translated: min_digits:2":                             140,
+	"a validation rule that isn't translated: missing":                                  144,
+	"a validation rule that isn't translated: not_in:01":                                4,
+	"a validation rule that isn't translated: not_in:1,2":                               4,
+	"a validation rule that isn't translated: not_in:1.0,a":                             4,
+	"a validation rule that isn't translated: not_in:1e1":                               4,
+	"a validation rule that isn't translated: not_regex:/ a b /x":                       58,
+	"a validation rule that isn't translated: not_regex:/(?<=a)b/":                      58,
+	"a validation rule that isn't translated: not_regex:/(?=a)a/":                       58,
+	"a validation rule that isn't translated: not_regex:/(?i)a/":                        58,
+	"a validation rule that isn't translated: not_regex:/(a)\\1/":                       58,
+	"a validation rule that isn't translated: not_regex:/^(?=a)a|b/":                    58,
+	"a validation rule that isn't translated: not_regex:/^[A-Z][a-z]*$/m":               58,
+	"a validation rule that isn't translated: not_regex:/^[[:alpha:]]+$/":               58,
+	"a validation rule that isn't translated: not_regex:/^[a-z]{1,1001}$/":              58,
+	"a validation rule that isn't translated: not_regex:/^\\N+$/":                       58,
+	"a validation rule that isn't translated: not_regex:/^\\R$/":                        58,
+	"a validation rule that isn't translated: not_regex:/^\\h+$/":                       58,
+	"a validation rule that isn't translated: not_regex:/^a++b/":                        58,
+	"a validation rule that isn't translated: not_regex:/^a{,3}/":                       58,
+	"a validation rule that isn't translated: not_regex:/^é$/i":                         58,
+	"a validation rule that isn't translated: not_regex:/a":                             58,
+	"a validation rule that isn't translated: not_regex:/a$b/":                          58,
+	"a validation rule that isn't translated: not_regex:a":                              58,
+	"a validation rule that isn't translated: present_if:y,1":                           144,
+	"a validation rule that isn't translated: prohibited_if:y,1":                        92,
+	"a validation rule that isn't translated: regex:/ a b /x":                           112,
+	"a validation rule that isn't translated: regex:/(?<=a)b/":                          112,
+	"a validation rule that isn't translated: regex:/(?=a)a/":                           112,
+	"a validation rule that isn't translated: regex:/(?i)a/":                            112,
+	"a validation rule that isn't translated: regex:/(a)\\1/":                           112,
+	"a validation rule that isn't translated: regex:/^(?=a)a|b/":                        112,
+	"a validation rule that isn't translated: regex:/^[A-Z][a-z]*$/m":                   112,
+	"a validation rule that isn't translated: regex:/^[[:alpha:]]+$/":                   112,
+	"a validation rule that isn't translated: regex:/^[a-z]{1,1001}$/":                  112,
+	"a validation rule that isn't translated: regex:/^\\N+$/":                           112,
+	"a validation rule that isn't translated: regex:/^\\R$/":                            112,
+	"a validation rule that isn't translated: regex:/^\\h+$/":                           112,
+	"a validation rule that isn't translated: regex:/^a++b/":                            112,
+	"a validation rule that isn't translated: regex:/^a{,3}/":                           112,
+	"a validation rule that isn't translated: regex:/^é$/i":                             112,
+	"a validation rule that isn't translated: regex:/a":                                 112,
+	"a validation rule that isn't translated: regex:/a$b/":                              112,
+	"a validation rule that isn't translated: regex:a":                                  112,
+	"a validation rule that isn't translated: required_unless:y,1":                      144,
+	"a validation rule that isn't translated: required_with:items.*.qty":                24,
+	"a validation rule that isn't translated: required_with_all:y,z":                    144,
+	"a validation rule that isn't translated: required_without_all:y,z":                 144,
+	"a validation rule that isn't translated: required|email":                           18,
+	"a validation rule that isn't translated: starts_with:":                             218,
+	"a validation rule that isn't translated: timezone:all":                             218,
+	"a validation rule that isn't translated: uuid:4":                                   218,
+	"an input key with a dot or a `*` under the validation key tags.*":                  84,
+	"the rule after:2020-01-01 of a float value":                                        12,
+	"the rule after:today of a float value":                                             12,
+	"the rule after:tomorrow of a float value":                                          12,
+	"the rule after:y of a float value":                                                 12,
+	"the rule after_or_equal:2020-01-01 of a float value":                               12,
+	"the rule after_or_equal:today of a float value":                                    12,
+	"the rule after_or_equal:tomorrow of a float value":                                 12,
+	"the rule after_or_equal:y of a float value":                                        12,
+	"the rule alpha of a string value":                                                  4,
+	"the rule alpha_num of a string value":                                              4,
+	"the rule before:2020-01-01 of a float value":                                       12,
+	"the rule before:today of a float value":                                            12,
+	"the rule before:tomorrow of a float value":                                         12,
+	"the rule before:y of a float value":                                                12,
+	"the rule before_or_equal:2020-01-01 of a float value":                              12,
+	"the rule before_or_equal:today of a float value":                                   12,
+	"the rule before_or_equal:tomorrow of a float value":                                12,
+	"the rule before_or_equal:y of a float value":                                       12,
+	"the rule date_equals:2024-02-29 of a float value":                                  12,
+	"the rule date_format:D of a float value":                                           4,
+	"the rule date_format:D of a string value":                                          110,
+	"the rule date_format:D of an int value":                                            8,
+	"the rule date_format:U of a float value":                                           4,
+	"the rule date_format:U of a string value":                                          110,
+	"the rule date_format:U of an int value":                                            8,
+	"the rule date_format:Y-m-d\\TH:i:sP of a string value":                             2,
+	"the rule digits_between:1,2 of an array value":                                     100,
+	"the rule digits_between:2,3 of an array value":                                     1,
+	"the rule distinct of a bool value":                                                 2,
+	"the rule distinct of a null value":                                                 2,
+	"the rule distinct of a string value":                                               4,
+	"the rule distinct of an array value":                                               4,
+	"the rule email of a string value":                                                  92,
+	"the rule email:rfc of a string value":                                              44,
+	"the rule exists:barges of an array value":                                          6,
+	"the rule exists:barges,id of an array value":                                       6,
+	"the rule exists:barges,name of an array value":                                     2,
+	"the rule not_regex:/^[\\pL\\s\\-]+$/u of a string value":                           8,
+	"the rule not_regex:/^[\\p{L}\\p{N}\\s]+$/u of a string value":                      8,
+	"the rule regex:/^[\\pL\\s\\-]+$/u of a string value":                               26,
+	"the rule regex:/^[\\p{L}\\p{N}\\s]+$/u of a string value":                          26,
+	"the rule regex:/^\\D+$/u of a string value":                                        4,
+	"the rule regex:/^\\d+$/u of a string value":                                        4,
+	"the rule regex:/^\\pL+$/ of a string value":                                        4,
+	"the rule regex:/^\\p{Lu}/ of a string value":                                       4,
+	"the rule regex:/^\\p{Lu}/u of a string value":                                      4,
+	"the rule regex:/^\\p{L}+$/u of a string value":                                     4,
+	"the rule unique:barges of an array value":                                          14,
+	"the rule unique:barges,id of an array value":                                       100,
+	"the rule unique:barges,name of an array value":                                     56,
+	"the rule url of a string value":                                                    2,
+	"the rule url:foo of a string value":                                                2,
+	"the rule url:http,https of a string value":                                         2,
+}

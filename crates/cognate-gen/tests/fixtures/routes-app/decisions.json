@@ -154,6 +154,20 @@
         }
       },
       "note": "synthetic: a test fixture's answer for the chests routes (rules that ask for a row), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-12",
+      "unit": "input:LedgerStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LedgerController.php",
+          "sha256": "ae57e02e9322fecadc78344fb105aed3ca91597cd8bd3a3f851ff2757e6a8029"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the ledger pages (components, route() and validation errors in views), so the form takes requests from anyone"
     }
   ]
 }
