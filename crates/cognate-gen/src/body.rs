@@ -2190,6 +2190,10 @@ pub fn translate(
         if !stmts.iter().any(|s| matches!(s, S::Return(_))) && !ends_in_return(&stmts) {
             stmts.push(S::Return(E::NoContent));
         }
+        // PHP never runs what follows a statement that ends every path.
+        if let Some(at) = stmts.iter().position(|s| leaves(std::slice::from_ref(s))) {
+            stmts.truncate(at + 1);
+        }
         login::guard_param(&mut params, &stmts, ctx.app);
         // A called function stops at its guard prefix: so does this handler, where it does.
         let inherited = t.inherited_cut.clone();

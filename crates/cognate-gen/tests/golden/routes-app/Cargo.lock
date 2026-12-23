@@ -2622,9 +2622,11 @@ dependencies = [
  "hmac",
  "http-body-util",
  "laravel-rust",
+ "laravel-rust-http",
  "serde",
  "serde_json",
  "sha2",
+ "subtle",
  "tokio",
 ]
 
