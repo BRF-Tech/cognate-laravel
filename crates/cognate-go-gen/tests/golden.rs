@@ -40,6 +40,8 @@ mod queue_drivers;
 mod report_counts;
 #[path = "../../cognate-gen/tests/common/route_middleware.rs"]
 mod route_middleware;
+#[path = "../../cognate-gen/tests/common/soft_deletes.rs"]
+mod soft_deletes;
 #[path = "../../cognate-gen/tests/common/stub_reach.rs"]
 mod stub_reach;
 #[path = "../../cognate-gen/tests/common/throttled_routes.rs"]
@@ -4996,38 +4998,15 @@ fn a_model_with_an_attribute_the_generator_doesn_t_read_or_without_its_key_stays
 /// The models a global scope reaches, and the ones it doesn't, on Go: (fixture, class, want,
 /// words), as cognate-gen's `SCOPED_MODELS` (its run-app and campus-app rows have no Go golden).
 const SCOPED_MODELS: &[(&str, &str, &str, &[&str])] = &[
-    (
-        "errors-app",
-        "Trashlet",
-        "kept",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
+    ("errors-app", "Trashlet", "generated", &[]),
     (
         "errors-app",
         "Binlet",
         "kept",
         &["global scope", "Eloquent\\SoftDeletes"],
     ),
-    (
-        "errors-app",
-        "Heaplet",
-        "kept",
-        &[
-            "global scope",
-            "Eloquent\\SoftDeletes",
-            "App\\Models\\TrashBase",
-        ],
-    ),
-    (
-        "errors-app",
-        "Droplet",
-        "kept",
-        &[
-            "global scope",
-            "Eloquent\\SoftDeletes",
-            "App\\Models\\Concerns\\Discards",
-        ],
-    ),
+    ("errors-app", "Heaplet", "generated", &[]),
+    ("errors-app", "Droplet", "generated", &[]),
     (
         "errors-app",
         "Sievelet",
@@ -5079,12 +5058,7 @@ const SCOPED_MODELS: &[(&str, &str, &str, &[&str])] = &[
         "kept",
         &["global scope", "Vendor\\Stamps\\HasStamps"],
     ),
-    (
-        "tenant-app",
-        "Shelf",
-        "kept",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
+    ("tenant-app", "Shelf", "generated", &[]),
     (
         "tenant-app",
         "Crate",
@@ -5093,12 +5067,7 @@ const SCOPED_MODELS: &[(&str, &str, &str, &[&str])] = &[
     ),
     ("tenant-app", "Tenant", "generated", &[]),
     ("tenant-app", "Ledger", "kept-not-scope", &["ledgers.id"]),
-    (
-        "keyed-app",
-        "Post",
-        "kept",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
+    ("keyed-app", "Post", "generated", &[]),
     (
         "bridge-app",
         "Order",
@@ -5115,19 +5084,7 @@ const NO_LOCK: &str = "no composer.lock to verify the package version";
 /// errors-app's controllers over the scoped models, and the words their gaps name, on Go.
 const SCOPED_CONTROLLERS: &[(&str, &[&str])] = &[
     (
-        "TrashletController",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
         "BinletController",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "HeapletController",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "DropletController",
         &["global scope", "Eloquent\\SoftDeletes"],
     ),
     ("SieveletController", &["global scope", "addGlobalScope"]),
@@ -5151,93 +5108,8 @@ const SCOPED_METHODS: &[&str] = &[
     "relationWith",
 ];
 
-/// `TrashletController`'s other handlers, on Go.
-const TRASHLET_METHODS: &[&str] = &[
-    "appMethod",
-    "bindTrashed",
-    "delete",
-    "forceDelete",
-    "trashed",
-    "count",
-    "destroy",
-    "exists",
-    "fail",
-    "find",
-    "first",
-    "firstOrCreate",
-    "onlyTrashed",
-    "pluck",
-    "queryDelete",
-    "queryForceDelete",
-    "queryRestore",
-    "queryUpdate",
-    "restore",
-    "where",
-    "withTrashed",
-];
-
 /// The other fixtures' handlers of a scoped model, on Go: (fixture, controller, method, words).
 const SCOPED_PATHS: &[(&str, &str, &str, &[&str])] = &[
-    (
-        "keyed-app",
-        "KeyedController",
-        "post",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "draft",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "byId",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "authorPost",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "archived",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "raw",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "show",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "createdAt",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "deletedAt",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "storeLabel",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
     (
         "tenant-app",
         "CrateController",
@@ -5261,18 +5133,6 @@ const SCOPED_PATHS: &[(&str, &str, &str, &[&str])] = &[
         "OrderController",
         "label",
         &["global scope", "Acme\\Attachments\\HasAttachments"],
-    ),
-];
-
-/// errors-app's job and command over a scoped model, on Go: (unit, words).
-const SCOPED_UNITS: &[(&str, &[&str])] = &[
-    (
-        "job:App\\Jobs\\RenameTrashlet",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "command:trashlets:count",
-        &["global scope", "Eloquent\\SoftDeletes"],
     ),
 ];
 
@@ -5325,25 +5185,10 @@ fn model_rows(
     bad
 }
 
-/// The rows of `SCOPED_UNITS` that errors-app's `report` breaks, on Go.
-fn scoped_unit_rows(report: &serde_json::Value) -> Vec<String> {
-    let mut bad = Vec::new();
-    for &(id, words) in SCOPED_UNITS {
-        let Some(text) = unit_words(report, id) else {
-            bad.push(format!("{id}: no unit"));
-            continue;
-        };
-        let unit = report["units"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|u| u["id"] == id)
-            .unwrap();
-        if unit["status"] == "generated" || !words.iter().all(|w| text.contains(w)) {
-            bad.push(format!("{id}: {} {text}", unit["status"]));
-        }
-    }
-    bad
+/// A model PHP soft-deletes is queried with its scope's condition, on Go (`common/soft_deletes.rs`).
+#[test]
+fn a_query_of_a_soft_deleted_model_leaves_the_deleted_rows_out_on_go() {
+    soft_deletes::check(r#"WhereNull("deleted_at")"#, r#"WhereNotNull("deleted_at")"#, &[]);
 }
 
 /// A model with an app or package global scope stays in PHP, and every handler, job and command
@@ -5375,13 +5220,6 @@ fn a_model_with_a_global_scope_stays_in_php_naming_it_on_go() {
                         .map(|&m| (controller, m, "501", words)),
                 );
             }
-            let words = SCOPED_CONTROLLERS[0].1;
-            rows.extend(
-                TRASHLET_METHODS
-                    .iter()
-                    .map(|&m| ("TrashletController", m, "501", words)),
-            );
-            bad.extend(scoped_unit_rows(&report));
         }
         bad.extend(cast_path_rows(&report, &rows));
     }
