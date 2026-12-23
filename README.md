@@ -75,7 +75,7 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | `create([...])`, `update([...])` with the keys written out | Yes; some cases answer 501 | Yes; more cases answer 501 |
 | `create($data)`, `update($data)`, `fill($data)` with a whole array | Yes, for the array `$request->validate([...])` returned, changed or not; 501 for any other array | The same |
 | `$model->delete()`, `destroy($id)` | Yes; 501 when an observer listens to `deleting`, or its `deleted` can't be translated | The same |
-| `paginate()` | 501 | 501 |
+| `paginate()`, `simplePaginate()` in JSON answers | Yes; `cursorPaginate()`, `appends()` and a page in a view answer 501 | The same |
 | API resources | 501 | 501 |
 | `redirect()->with(...)` | 501 | 501 |
 | Service classes, Blade views, language files | Translated by rules; other constructs answer 501 | Fewer constructs than Rust |

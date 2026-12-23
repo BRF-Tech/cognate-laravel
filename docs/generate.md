@@ -2767,6 +2767,21 @@ That isn't generated: JSON that shows such a relation answers 501.
 A column whose name the generated code can't use for a field (`key`, `load`, `first`, `get`) has
 another field name (`key_column`); JSON, queries and writes use the column's own.
 
+### Pages: `paginate()` and `simplePaginate()`
+
+A query's page as JSON: returned as it is, in an array, or through `PostResource::collection()`,
+whose answer has `links` and `meta`. The page is the request's `page` where PHP takes it as one (a
+whole number of 1 or more), else 1; a page after the last one has no rows and the same totals. The
+URLs keep PHP's form, and `withQueryString()` adds the request's other query values.
+`onEachSide()` is followed. The size is the call's argument, or the model's 15.
+
+These answer 501: `cursorPaginate()`, `appends()`, `fragment()`, `withPath()`, `through()`, the
+other arguments of `paginate()`, a page of a many-to-many relation or of a limited or locked query,
+a model with a `$perPage` of its own, and a paginator in a view.
+
+**Measured.** 33 requests against Laravel 13.46.0 and 12.78.0
+(`crates/cognate-gen/tests/fixtures/api-pages.php`): status and JSON body on both targets.
+
 ### JSON of a model the request created
 
 `create()` gives PHP a model with the attributes it was given and what Eloquent adds: a relation's
