@@ -1131,15 +1131,18 @@ pub enum AppS {
 impl T<'_, '_> {
     /// What the `unique` rules of the input `name` leave out, as text: a model stands for its key.
     pub(super) fn ignored(&mut self, line: u32, name: &str) -> Option<Vec<E>> {
-        let list = self.app()?.ignored.borrow().get(name).cloned();
+        let list = self
+            .app()
+            .and_then(|a| a.ignored.borrow().get(name).cloned());
         let mut out = Vec::new();
         for e in list.unwrap_or_default() {
             let e = match e {
                 Expr::Var(ref v) => match self.vars.get(v) {
                     Some(Ty::Model(m))
                         if self
-                            .model(m)
-                            .is_some_and(|m| m.fields.iter().any(|f| f.key && f.name == "id")) =>
+                            .app()
+                            .and_then(|a| a.model(m))
+                            .is_some_and(|m| !m.fields.iter().any(|f| f.key)) =>
                     {
                         Expr::Prop {
                             object: Box::new(Expr::Var(v.clone())),
@@ -1155,7 +1158,11 @@ impl T<'_, '_> {
                 },
                 _ => e,
             };
-            let text = Expr::Binary(BinOp::Concat, Box::new(Expr::Str(String::new())), Box::new(e));
+            let text = Expr::Binary(
+                BinOp::Concat,
+                Box::new(Expr::Str(String::new())),
+                Box::new(e),
+            );
             out.push(self.expr(line, &text)?.0);
         }
         Some(out)

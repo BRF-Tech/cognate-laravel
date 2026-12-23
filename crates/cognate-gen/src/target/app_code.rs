@@ -738,7 +738,11 @@ pub fn app_expr(e: &AppE) -> String {
             } else {
                 // Read before the request is lent.
                 let list: Vec<String> = ignored.iter().map(top).collect();
-                format!("{{ let ignored = [{}]; {} }}", list.join(", "), call("&ignored"))
+                format!(
+                    "{{ let ignored = [{}]; {} }}",
+                    list.join(", "),
+                    call("&ignored")
+                )
             };
             match e {
                 AppE::ValidatedJson { .. } => format!("{valid}.all()?"),
@@ -934,6 +938,14 @@ pub fn app_expr(e: &AppE) -> String {
         // A copy of a list variable a loop runs over.
         AppE::Php { op: "cloned", args } if args.len() == 1 => {
             format!("{}.clone()", expr(&args[0]))
+        }
+        // `$data` of `$data = $request->validate([...])`, as an array.
+        AppE::Php {
+            op: "valid_all",
+            args,
+        } if args.len() == 1 => {
+            let data = expr(&args[0]);
+            format!("{}.all()?", data.strip_suffix(".clone()").unwrap_or(&data))
         }
         // A model field the enclosing `if` checked against null (`T::narrowed_fields`).
         AppE::Php {

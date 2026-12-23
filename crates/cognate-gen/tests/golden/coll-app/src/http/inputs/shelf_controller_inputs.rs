@@ -8,39 +8,39 @@
 use laravel::http::Request;
 use laravel::validation::ValidatesRequest;
 
+use crate::http::rules::{Input, Rule, Rules};
+
 /// From `$request->validate([...])` in `App\Http\Controllers\ShelfController@store` (app/Http/Controllers/ShelfController.php:34).
 ///
 /// cognate: needs_decision. Who may submit it can't be derived from the middleware of
 /// POST api/shelves (no authentication middleware on the route; the method may check access itself). `authorize` refuses every request until a human decides; `anyone` is never
 /// a default.
 ///
-/// cognate: rule not translated: PHP's `date` rule for `opens_at` uses `strtotime()` and accepts formats beyond YYYY-MM-DD. The generator cannot reproduce the full set of accepted dates.
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 pub struct ShelfStoreInput {
-    #[validate(required, max_length(64))]
-    pub name: String,
-    #[validate(date)]
-    pub opens_at: Option<String>,
-    #[validate(min_value(1), max_value(5))]
-    pub count: Option<i64>,
-    #[validate(lowercase)]
-    pub code: Option<String>,
-    #[validate(uppercase)]
-    pub mark: Option<String>,
+    pub name: Option<serde_json::Value>,
+    pub opens_at: Option<serde_json::Value>,
+    pub count: Option<serde_json::Value>,
+    pub code: Option<serde_json::Value>,
+    pub mark: Option<serde_json::Value>,
 }
 
-impl ShelfStoreInput {
-    /// What src/http/php_input.rs `before_validate` asks of the rules: whether a key is a
-    /// number or starts with `*`, and the keys with a `lowercase` or `uppercase` rule.
-    pub const PHP_ODD_KEYS: crate::http::php_input::RuleKeys = crate::http::php_input::RuleKeys {
-        odd: false,
-        lowercase: &["code"],
-        uppercase: &["mark"],
+impl Input for ShelfStoreInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string"), Rule::Text("max:64")]),
+            ("opens_at", &[Rule::Text("nullable"), Rule::Text("date")]),
+            ("count", &[Rule::Text("nullable"), Rule::Text("integer"), Rule::Text("min:1"), Rule::Text("max:5")]),
+            ("code", &[Rule::Text("nullable"), Rule::Text("string"), Rule::Text("lowercase")]),
+            ("mark", &[Rule::Text("nullable"), Rule::Text("string"), Rule::Text("uppercase")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
     };
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["name", "opens_at", "count", "code", "mark"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = false;
 }
 
 impl ValidatesRequest for ShelfStoreInput {

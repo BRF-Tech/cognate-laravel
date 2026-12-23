@@ -329,7 +329,7 @@ fn open(star: &str, data: &Map<String, Value>) -> laravel::Result<Vec<String>> {
             })
             .collect();
     }
-    let tail: String = parts[last + 1..].iter().flat_map(|p| [".", p]).collect();
+    let tail: String = parts[last + 1..].iter().flat_map(|p| [".", *p]).collect();
     // Under a last `*` PHP finds the items that hold keys after those that don't.
     let holds = |v: &Value| tail.is_empty() && !items(v).is_empty();
     let (after, first): (Vec<_>, Vec<_>) = found.into_iter().partition(|(_, v)| holds(v));
@@ -636,7 +636,7 @@ impl Checker<'_> {
                 Value::Array(_) | Value::Object(_) => {
                     self.has(key, &["array"]) && {
                         let mut all = true;
-                        for item in items(value) {
+                        for item in members(value) {
                             all = all && scalar(item)?.is_some_and(|s| args.contains(&s));
                         }
                         all
@@ -645,7 +645,7 @@ impl Checker<'_> {
                 _ => scalar(value)?.is_some_and(|s| args.contains(&s)),
             },
             "not_in" => {
-                let list = if matches!(value, Value::Array(_) | Value::Object(_)) { items(value) } else { vec![value] };
+                let list = if matches!(value, Value::Array(_) | Value::Object(_)) { members(value) } else { vec![value] };
                 let mut free = true;
                 for item in list {
                     if let Some(text) = scalar(item)? {
@@ -1305,7 +1305,7 @@ fn php_trim(s: &str) -> &str {
     s.trim_matches([' ', '\t', '\n', '\r', '\0', '\x0b'])
 }
 
-fn items(v: &Value) -> Vec<&Value> {
+fn members(v: &Value) -> Vec<&Value> {
     match v {
         Value::Array(a) => a.iter().collect(),
         Value::Object(o) => o.values().collect(),

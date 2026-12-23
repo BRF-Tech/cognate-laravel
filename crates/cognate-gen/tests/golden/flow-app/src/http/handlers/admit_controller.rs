@@ -19,8 +19,8 @@ use crate::http::inputs::admit_controller_inputs::*;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let _ = crate::app_code::desk_controller_require_scope(&mut request, "admit".to_owned()).await?;
-    let data = crate::http::php_input::validate::<crate::http::inputs::admit_controller_inputs::AdmitStoreInput>(&mut request, crate::http::inputs::admit_controller_inputs::AdmitStoreInput::PHP_ODD_KEYS, crate::http::inputs::admit_controller_inputs::AdmitStoreInput::PHP_KEYS, crate::http::inputs::admit_controller_inputs::AdmitStoreInput::PHP_QUERY_TEXT).await?;
-    let visit = crate::app_code::permit_desk_admit(data.holder.clone(), data.code.clone(), data.note.clone()).await?;
+    let data = crate::http::rules::validate::<crate::http::inputs::admit_controller_inputs::AdmitStoreInput>(&mut request, &[]).await?;
+    let visit = crate::app_code::permit_desk_admit(crate::http::rules::text("holder", data.index("holder")?)?, crate::http::rules::text("code", data.index("code")?)?, crate::http::rules::opt_text("note", data.value("note")?)?).await?;
     Ok(Json(crate::php::json_finite(&(crate::app_code::admit_controller_summary(visit.clone()).await?))?).checked()?.with_status(201))
 }
 

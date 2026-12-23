@@ -756,6 +756,9 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "BargeRigInput",
             "BargeSealInput",
             "BargeWeighInput",
+            "ChestMoveInput",
+            "ChestStoreInput",
+            "ChestUpdateInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
         ]
@@ -789,6 +792,9 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:BargeRigInput",
             "input:BargeSealInput",
             "input:BargeWeighInput",
+            "input:ChestMoveInput",
+            "input:ChestStoreInput",
+            "input:ChestUpdateInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
         ],
