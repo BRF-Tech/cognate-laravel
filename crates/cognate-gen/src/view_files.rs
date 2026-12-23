@@ -288,6 +288,7 @@ impl<'f> Views<'f> {
         Ok(Component {
             view,
             params: c.params,
+            slots: c.slots,
         })
     }
 

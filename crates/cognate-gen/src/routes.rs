@@ -3485,6 +3485,7 @@ impl Builder {
                     let mut guard = self.guard_of(facts, r);
                     let key = self.user_model.as_ref().map_or("id", |(_, key)| key);
                     body::login::open(&mut f, &mut guard, key);
+                    inputs::name_validated(&mut f.body);
                     app.guard.replace(guard);
                     // A known controller's file already names its line.
                     source = Some(match &known {

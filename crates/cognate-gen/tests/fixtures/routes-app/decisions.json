@@ -164,7 +164,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/LedgerController.php",
-          "sha256": "ae57e02e9322fecadc78344fb105aed3ca91597cd8bd3a3f851ff2757e6a8029"
+          "sha256": "751cdf4d8ea81106c5148d16753dcd0bc67af245f714859aad22ade6cff71e0c"
         }
       },
       "note": "synthetic: a test fixture's answer for the ledger pages (components, route() and validation errors in views), so the form takes requests from anyone"
