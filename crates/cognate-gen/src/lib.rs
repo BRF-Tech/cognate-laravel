@@ -32,7 +32,7 @@ pub mod exceptions;
 pub mod facts;
 pub mod flash;
 pub mod form_request;
-mod forwarded;
+pub mod forwarded;
 pub mod guards;
 pub mod health;
 pub mod http_middleware;
