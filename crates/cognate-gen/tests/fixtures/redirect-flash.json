@@ -1,0 +1,299 @@
+[
+    {
+        "path": "/flash/named/Ada%20%26%20co",
+        "referer": null,
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/flash/done",
+        "session": {
+            "success": "Saved Ada & co"
+        }
+    },
+    {
+        "path": "/flash/helper",
+        "referer": null,
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/flash/done",
+        "session": {
+            "status": "saved",
+            "count": 3,
+            "note": null
+        }
+    },
+    {
+        "path": "/flash/facade",
+        "referer": null,
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/flash/done",
+        "session": {
+            "list": {
+                "a": 1,
+                "b": [
+                    "x",
+                    "y/z"
+                ]
+            }
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": null,
+        "status": 302,
+        "location": "http://localhost",
+        "session": {
+            "success": "Kept"
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": "http://localhost/form?b=2&a=1",
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/form?b=2&a=1",
+        "session": {
+            "success": "Kept"
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": "http://elsewhere.test/",
+        "before": null,
+        "status": 302,
+        "location": "http://elsewhere.test/",
+        "session": {
+            "success": "Kept"
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": "form/here",
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/form/here",
+        "session": {
+            "success": "Kept"
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": "0",
+        "before": null,
+        "status": 302,
+        "location": "http://localhost",
+        "session": {
+            "success": "Kept"
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done",
+        "status": 302,
+        "location": "http://localhost/flash/done",
+        "session": {
+            "success": "Kept"
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?b=2&a=x+y&c",
+        "status": 302,
+        "location": "http://localhost/flash/done?a=x%20y&b=2&c=",
+        "session": {
+            "success": "Kept"
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": "http://localhost/form",
+        "before": "/flash/done",
+        "status": 302,
+        "location": "http://localhost/form",
+        "session": {
+            "success": "Kept"
+        }
+    },
+    {
+        "path": "/flash/plain-back",
+        "referer": null,
+        "before": "/flash/done?q=%C3%BC",
+        "status": 303,
+        "location": "http://localhost/flash/done?q=%C3%BC",
+        "session": {}
+    },
+    {
+        "path": "/flash/input?name=Ada&password=secret&empty=&tags[]=x&tags[]=y",
+        "referer": "http://localhost/form",
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/form",
+        "session": {
+            "_old_input": {
+                "name": "Ada",
+                "password": "secret",
+                "empty": null,
+                "tags": [
+                    "x",
+                    "y"
+                ]
+            }
+        }
+    },
+    {
+        "path": "/flash/input",
+        "referer": "http://localhost/form",
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/form",
+        "session": {
+            "_old_input": []
+        }
+    },
+    {
+        "path": "/flash/refuse?name=Ada&email=a%40b.test&password=secret",
+        "referer": "http://localhost/form",
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/form",
+        "session": {
+            "errors": {
+                "default": {
+                    "email": [
+                        "Not known."
+                    ],
+                    "name": [
+                        "Short.",
+                        "Odd."
+                    ]
+                }
+            },
+            "_old_input": {
+                "email": "a@b.test",
+                "name": "Ada"
+            }
+        }
+    },
+    {
+        "path": "/flash/refuse?email=a%40b.test",
+        "referer": null,
+        "before": null,
+        "status": 302,
+        "location": "http://localhost",
+        "session": {
+            "errors": {
+                "default": {
+                    "email": [
+                        "Not known."
+                    ],
+                    "name": [
+                        "Short.",
+                        "Odd."
+                    ]
+                }
+            },
+            "_old_input": {
+                "email": "a@b.test"
+            }
+        }
+    },
+    {
+        "path": "/flash/message",
+        "referer": null,
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?from=message",
+        "session": {
+            "errors": {
+                "default": [
+                    [
+                        "Try again."
+                    ]
+                ]
+            }
+        }
+    },
+    {
+        "path": "/flash/intended",
+        "referer": "http://localhost/form",
+        "before": "/flash/done",
+        "status": 302,
+        "location": "http://localhost/flash/done?from=intended",
+        "session": {
+            "status": "in"
+        }
+    },
+    {
+        "path": "/flash/store?name=Adele",
+        "referer": "http://localhost/form",
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/flash/done",
+        "session": {
+            "success": "Adele"
+        }
+    },
+    {
+        "path": "/flash/store?name=Al&email=no&password=secret&password_confirmation=x&current_password=y&page=2",
+        "referer": "http://localhost/form",
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/form",
+        "session": {
+            "_old_input": {
+                "name": "Al",
+                "email": "no",
+                "page": "2"
+            },
+            "errors": {
+                "default": {
+                    "name": [
+                        "The name field must be at least 3 characters."
+                    ],
+                    "email": [
+                        "The email field must be a valid email address."
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "path": "/flash/store",
+        "referer": null,
+        "before": "/flash/done",
+        "status": 302,
+        "location": "http://localhost/flash/done",
+        "session": {
+            "_old_input": [],
+            "errors": {
+                "default": {
+                    "name": [
+                        "The name field is required."
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "path": "/flash/store?_error_bag=login",
+        "referer": "http://localhost/form",
+        "before": null,
+        "status": 302,
+        "location": "http://localhost/form",
+        "session": {
+            "_old_input": {
+                "_error_bag": "login"
+            },
+            "errors": {
+                "login": {
+                    "name": [
+                        "The name field is required."
+                    ]
+                }
+            }
+        }
+    }
+]
