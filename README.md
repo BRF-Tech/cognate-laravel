@@ -77,7 +77,7 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | `$model->delete()`, `destroy($id)` | Yes; 501 when an observer listens to `deleting`, or its `deleted` can't be translated | The same |
 | `paginate()` | 501 | 501 |
 | API resources | 501 | 501 |
-| `redirect()->with(...)` | 501 | 501 |
+| `redirect()`, `back()`, `to_route()` with `with()`, `withErrors()`, `withInput()`, `onlyInput()` | Yes, in the generated app's own session; 501 where the app keeps PHP's session through the bridge | The same |
 | Service classes, Blade views, language files | Translated by rules; other constructs answer 501 | Fewer constructs than Rust |
 | Blade components (`<x-...>`), component layouts too | 501 | 501 |
 | Jobs and console commands | Translated by rules | Not yet |
