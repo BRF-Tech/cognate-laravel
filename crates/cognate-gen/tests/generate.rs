@@ -915,7 +915,7 @@ fn the_translator_fixture_is_translated_in_full() {
     );
     // Both handlers render posts, whose tinyint column can store non-integer cells.
     assert_eq!(
-        generated.report.routes.complete + 2,
+        generated.report.routes.complete + generated.report.routes.forwarded + 2,
         generated.report.routes.total
     );
     for method in ["index", "show"] {

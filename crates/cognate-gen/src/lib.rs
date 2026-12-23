@@ -211,9 +211,7 @@ fn route_order_notes(generated: &mut Generated, not_here: &[(String, String)]) {
         let Some(u) = report.units.iter_mut().find(|u| &u.id == unit_id) else {
             continue;
         };
-        if u.status == Status::Generated {
-            u.status = Status::Partial;
-        }
+        u.status = u.status.with_gap();
         // The route answers 501 as a whole.
         report::Report::whole_stub(u);
         *report
@@ -1200,6 +1198,13 @@ pub fn summary(report: &Report) -> String {
         "routes: {} in route:list, {} registered, {} complete (body translated and every middleware mapped), {} with a translated body behind a stubbed middleware",
         r.total, r.registered, r.complete, r.body_only
     );
+    if r.forwarded > 0 {
+        let _ = writeln!(
+            s,
+            "forwarded to PHP: {} (PHP answers these routes; none is counted as complete)",
+            r.forwarded
+        );
+    }
     let c = &report.coverage;
     let _ = writeln!(
         s,

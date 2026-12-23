@@ -265,9 +265,7 @@ pub fn apply(generated: &mut Generated, mut notes: Notes) {
                     u.gaps.push(g.clone());
                 }
             }
-            if u.status == Status::Generated {
-                u.status = Status::Partial;
-            }
+            u.status = u.status.with_gap();
         }
         if let Some(reasons) = notes.reasons.get(&u.id) {
             // A whole stub does not run even the prefix the analysis could translate.

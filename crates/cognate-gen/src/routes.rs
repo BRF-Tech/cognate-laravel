@@ -528,14 +528,14 @@ pub(crate) fn analyze_with_tables(
         let mut unit_gaps: Vec<Gap> = Vec::new();
 
         if let Some((package, evidence)) = owners.get(&label) {
-            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Generated)
+            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Forwarded)
                 .source(r.path.clone())
                 .detail("diff_key", r.diff_key())
                 .detail("php", &r.action);
             match prefix_of.get(&label) {
                 Some(prefix) => {
                     b.summary.registered += 1;
-                    b.summary.complete += 1;
+                    b.summary.forwarded += 1;
                     unit = unit
                         .file("src/bridge.rs")
                         .detail("body", "forwarded")
@@ -847,8 +847,8 @@ pub(crate) fn analyze_with_tables(
             let prefix = format!("{exact}$");
             let packages: BTreeSet<String> = gaps.iter().map(package_of_gap).collect();
             b.summary.registered += 1;
-            b.summary.complete += 1;
-            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Generated)
+            b.summary.forwarded += 1;
+            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Forwarded)
                 .file("src/bridge.rs")
                 .source(r.path.clone())
                 .detail("diff_key", r.diff_key())
@@ -1075,8 +1075,12 @@ pub(crate) fn analyze_with_tables(
     for (unit_id, gap) in gaps {
         if let Some(u) = b.units.iter_mut().find(|u| u.id == unit_id) {
             u.gaps.push(gap);
-            if u.status == Status::Generated {
-                u.status = Status::Partial;
+            if u.status == Status::Forwarded {
+                b.summary.forwarded = b.summary.forwarded.saturating_sub(1);
+            }
+            let was = u.status;
+            u.status = was.with_gap();
+            if was == Status::Generated {
                 b.summary.complete = b.summary.complete.saturating_sub(1);
             }
         }

@@ -48,6 +48,22 @@ pub fn check(app: &str, report: &Value, whole: &Whole) -> Vec<String> {
         ));
     }
 
+    // The forwarded routes are the units with that status, and only their body says so.
+    let forwarded = routes
+        .iter()
+        .filter(|u| u["status"] == "forwarded")
+        .count();
+    let bodies = routes
+        .iter()
+        .filter(|u| u["details"]["body"] == "forwarded")
+        .count();
+    let counted = n(&report["routes"], "forwarded");
+    if counted != forwarded as u64 || bodies != forwarded {
+        bad.push(format!(
+            "{app}: routes.forwarded is {counted}, with {forwarded} route units forwarded and {bodies} forwarded bodies"
+        ));
+    }
+
     // A unit that answers 501 as a whole: its body is a stub, and nothing of it counts as
     // translated.
     for id in whole.routes.iter().chain(&whole.units) {
