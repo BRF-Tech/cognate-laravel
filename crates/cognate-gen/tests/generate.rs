@@ -11341,8 +11341,8 @@ fn a_deferred_queue_the_environment_chooses_fails_closed() {
         (got, queueing)
     };
     let bill = |got: &cognate_gen::Generated| {
-        let unit = route_middleware::route_units(got)[queue_drivers::BILL].clone();
-        (unit.status, serde_json::to_string(&unit.gaps).unwrap())
+        let (status, gaps) = queue_drivers::bill(got);
+        (status, serde_json::to_string(&gaps).unwrap())
     };
 
     let (got, queueing) = run(&[], None);

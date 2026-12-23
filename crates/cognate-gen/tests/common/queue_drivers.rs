@@ -6,13 +6,13 @@
 use std::path::{Path, PathBuf};
 
 use cognate_gen::Generated;
-use cognate_gen::report::Status;
+use cognate_gen::report::{Gap, Status};
 
 use crate::route_middleware::{copy, route_units};
 use crate::throttled_routes::replace;
 
 /// The route whose handler sends the job, as the handler's last step before the answer.
-pub const BILL: &str = "route:POST api/orders/{order}/bill";
+const BILL: &str = "route:POST api/orders/{order}/bill";
 
 const CONTROLLER: &str = "app/Http/Controllers/OrderController.php";
 const JOB: &str = "app/Jobs/IssueInvoice.php";
@@ -209,18 +209,26 @@ pub fn edited(app: &Path, dir: &Path, edits: &[(&str, &str, &str)]) -> PathBuf {
     to
 }
 
+/// The status of the route `BILL`, and the gaps of its handler, which the report has them on.
+pub fn bill(got: &Generated) -> (Status, Vec<Gap>) {
+    let handler = "handler:App\\Http\\Controllers\\OrderController@bill";
+    let handler = got.report.units.iter().find(|u| u.id == handler).unwrap();
+    (route_units(got)[BILL].status, handler.gaps.clone())
+}
+
 /// `generate` takes the app's path.
 pub fn check(app: &Path, generate: &dyn Fn(PathBuf) -> Generated) {
+    let mut wrong = Vec::new();
     for (edits, construct) in CASES {
         let dir = tempfile::tempdir().unwrap();
-        let got = generate(edited(app, dir.path(), edits));
-        let unit = route_units(&got)[BILL];
-        let what = format!("{edits:?}: {:?}", unit.gaps);
-        assert_eq!(unit.status, Status::Partial, "{what}");
-        let gap = unit.gaps.iter().find(|g| g.construct == *construct);
-        let gap = gap.unwrap_or_else(|| panic!("{what}"));
-        for name in ["Rust", "rust", "Laravel Go", "laravel-go"] {
-            assert!(!gap.evidence.contains(name), "{what}");
+        let (status, gaps) = bill(&generate(edited(app, dir.path(), edits)));
+        let gap = gaps.iter().find(|g| g.construct == *construct);
+        let named = ["Rust", "rust", "Laravel Go", "laravel-go"];
+        if status != Status::Partial
+            || gap.is_none_or(|gap| named.iter().any(|name| gap.evidence.contains(name)))
+        {
+            wrong.push(format!("{edits:?}: {status:?} {gaps:?}"));
         }
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
