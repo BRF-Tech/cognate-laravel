@@ -3279,6 +3279,30 @@ impl<'a, 'c> Gen<'a, 'c> {
                     self.uses("app/php");
                     (format!("php.URL(r, {})", bare(t)), Ty::Str)
                 }
+                AppE::PageState {
+                    total,
+                    per_page,
+                    sides,
+                    query,
+                    previous,
+                    next,
+                } => {
+                    self.uses("app/php");
+                    self.reads_input = true;
+                    // PHP evaluates the size before the count's query runs.
+                    let (size, _) = self.expr(per_page)?;
+                    let (total, _) = self.expr(total)?;
+                    let previous = self.text(previous)?;
+                    let next = self.text(next)?;
+                    let t = self.fallible(format!(
+                        "php.PageState(r, {}, {}, {sides}, {query}, {}, {})",
+                        bare(total),
+                        bare(size),
+                        bare(previous),
+                        bare(next)
+                    ));
+                    (t, Ty::Json)
+                }
                 AppE::RouteParam(name) => (format!("r.PathValue({})", quote(name)), Ty::Str),
                 AppE::RouteKey { name, class, int } => {
                     self.uses("app/php");
@@ -3876,6 +3900,25 @@ impl<'a, 'c> Gen<'a, 'c> {
                     format!(
                         "phprt.ToJSON(phprt.Config(phprt.NewRt(r), {}, nil))",
                         code(0)
+                    ),
+                    Ty::Json,
+                )
+            }
+            ("page_array", [Ty::Json, _, Ty::Models(_)]) => {
+                self.uses("app/php");
+                (
+                    format!("php.PageArray({}, {}, len({}))", code(0), code(1), code(2)),
+                    Ty::Json,
+                )
+            }
+            ("page_resource", [Ty::Json, _, Ty::Models(_)]) => {
+                self.uses("app/php");
+                (
+                    format!(
+                        "php.PageResource({}, {}, len({}))",
+                        code(0),
+                        code(1),
+                        code(2)
                     ),
                     Ty::Json,
                 )
@@ -5591,8 +5634,15 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.uses("app/models");
         let marks = with.join(", ");
         Ok(match &q.end {
-            QEnd::Get => {
+            QEnd::Get | QEnd::Page(_) => {
                 self.uses("app/php");
+                let b = match &q.end {
+                    QEnd::Page(state) => {
+                        let (state, _) = self.expr(state)?;
+                        format!("{b}.Offset(php.PageOffset({state})).Limit(php.PageLimit({state}))")
+                    }
+                    _ => b,
+                };
                 let t = self.fallible(format!("php.Get(r, {b})"));
                 if !with.is_empty() {
                     self.uses("app/php");
@@ -5838,8 +5888,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.depth -= 1;
             }
             // A JSON list: PHP's empty array; no rows: an empty list, not a nil one.
-            QEnd::Pluck(_) | QEnd::PluckCast(..) | QEnd::GetFields(_) | QEnd::Get => {
-                let empty = if matches!(q.end, QEnd::Get) {
+            QEnd::Pluck(_)
+            | QEnd::PluckCast(..)
+            | QEnd::GetFields(_)
+            | QEnd::Get
+            | QEnd::Page(_) => {
+                let empty = if matches!(q.end, QEnd::Get | QEnd::Page(_)) {
                     format!("{go}{{}}")
                 } else {
                     "[]any{}".to_owned()

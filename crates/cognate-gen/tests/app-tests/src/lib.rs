@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod api_not_found;
+mod api_pages;
 mod api_resources;
 mod driver_values;
 mod http_settings;

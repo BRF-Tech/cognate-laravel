@@ -85,3 +85,11 @@ Route::middleware('api')->controller(\App\Http\Controllers\ShelfController::clas
     Route::get('api/shelves/{shelf}/accepted', 'accepted');
     Route::get('api/rooms/{room}', 'room');
 });
+
+// Handlers that answer with a page of models.
+Route::middleware('api')->controller(\App\Http\Controllers\BookPageController::class)->group(function (): void {
+    Route::get('api/pages/books', 'books');
+    Route::get('api/pages/own', 'own');
+    Route::get('api/pages/shelves/{shelf}', 'json');
+    Route::get('api/pages/kept', 'kept');
+});

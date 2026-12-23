@@ -779,6 +779,28 @@ pub fn app_expr(e: &AppE) -> String {
             "crate::http::middleware::input_value(&mut request, {}).await?",
             lit(key)
         ),
+        AppE::PageState {
+            total,
+            per_page,
+            sides,
+            query,
+            previous,
+            next,
+        } => format!(
+            "{{ let cognate_size = {}; let cognate_total = {}; crate::http::page::state(&mut request, cognate_total, cognate_size, {sides}, {query}, {}, {}).await? }}",
+            top(per_page),
+            top(total),
+            expr(previous),
+            expr(next)
+        ),
+        AppE::Php {
+            op: op @ ("page_array" | "page_resource"),
+            args,
+        } if args.len() == 3 => format!(
+            "crate::http::page::{op}({}, {})",
+            expr(&args[0]),
+            expr(&args[1])
+        ),
         AppE::RecordNew { ty, fields } => {
             let fs: Vec<String> = fields
                 .iter()
@@ -1482,13 +1504,22 @@ fn query(q: &AppQuery) -> String {
     if !q.with_rust.is_empty()
         && matches!(
             q.end,
-            QEnd::Get | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
+            QEnd::Get | QEnd::Page(_) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
         )
     {
         let _ = write!(s, ".with({})", eager_tree(&q.with_rust));
     }
     let run = match &q.end {
         QEnd::Get => format!("{s}.get().await?"),
+        QEnd::Page(state) => {
+            let state = match &**state {
+                E::Var(name, _) => format!("&{name}"),
+                other => format!("&{}", expr(other)),
+            };
+            format!(
+                "{s}.offset(crate::http::page::offset({state})).limit(crate::http::page::limit({state})).get().await?"
+            )
+        }
         QEnd::First => format!("{s}.first().await?"),
         QEnd::FirstOrFail => found_or_missing(&format!("{s}.first().await?"), &q.class, false),
         // PHP's int from the row count, as a call: it needs no parentheses wherever it stands (a
@@ -1540,7 +1571,7 @@ fn query(q: &AppQuery) -> String {
     let mut run = run;
     for (binding, value, _) in q.guards.iter().rev() {
         let empty = match &q.end {
-            QEnd::Get => "Vec::new()".to_owned(),
+            QEnd::Get | QEnd::Page(_) => "Vec::new()".to_owned(),
             QEnd::First | QEnd::Find(_, false) => "None".to_owned(),
             QEnd::Count => "0_i64".to_owned(),
             QEnd::Exists => "false".to_owned(),

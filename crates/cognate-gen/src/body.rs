@@ -28,6 +28,8 @@ pub mod island;
 pub mod loops;
 #[path = "body_methods.rs"]
 pub mod methods;
+#[path = "body_page.rs"]
+pub mod page;
 #[path = "body_resource.rs"]
 pub mod resource;
 #[path = "body_seed.rs"]
@@ -510,13 +512,16 @@ pub enum Ty {
     /// Models grouped by a column's value (`groupBy('col')`): `(PHP key, models)` pairs, the
     /// groups in the order their first model came (`body_console.rs`).
     Groups(String),
+    /// A page of models `paginate()` gave (`body_page.rs`): the models are in the variable, what
+    /// the paginator knows besides them in one of its own.
+    Page(String),
 }
 
 /// The models a view's data gives it, and those their relations reach.
 fn view_models<'a>(app: &'a AppCtx<'_>, tys: &[Ty]) -> Vec<&'a crate::ir::Model> {
     fn models_of(ty: &Ty, out: &mut Vec<String>) {
         match ty {
-            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) => {
+            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) | Ty::Page(m) => {
                 out.push(m.clone())
             }
             Ty::Opt(t) => models_of(t, out),
@@ -1334,6 +1339,8 @@ struct T<'c, 'a> {
     /// A route handler's PHP statements: what a returned resource's model holds is followed
     /// through them (`body_resource.rs`).
     php_body: Option<Vec<Stmt>>,
+    /// The expression being translated is an answer's JSON, where a paginator is its own array.
+    shows_pages: bool,
     /// A middleware's `$next` ran in `keep_tenant`: after it, the tenant is the one the request
     /// initialized (v0.11).
     kept_tenant: bool,
@@ -1547,6 +1554,8 @@ pub fn translate(
 ) -> (Body, Counts) {
     let hoisted = resource::hoist(ctx, f);
     let f = hoisted.as_ref().unwrap_or(f);
+    let paged = page::hoist(f);
+    let f = paged.as_ref().unwrap_or(f);
     let mut t = T::new(ctx, BTreeMap::new());
     t.php_body = Some(f.body.clone());
     t.created_reads = tx::created_reads(&f.body);
@@ -2979,6 +2988,7 @@ impl<'c, 'a> T<'c, 'a> {
             created_raw: None,
             loaded: BTreeMap::new(),
             php_body: None,
+            shows_pages: false,
             kept_tenant: false,
             changes_why: None,
             changes: changes::State::default(),
@@ -3853,6 +3863,9 @@ impl T<'_, '_> {
         {
             return out;
         }
+        if let Some(out) = self.page_stmt(line, s) {
+            return out;
+        }
         match s {
             Stmt::Return(_, Some(e)) => {
                 let v = self.response(line, e)?;
@@ -4548,6 +4561,22 @@ impl T<'_, '_> {
     fn response(&mut self, line: u32, e: &Expr) -> Option<E> {
         if let Some(out) = self.resource_response(line, e) {
             return out;
+        }
+        let shows = std::mem::replace(&mut self.shows_pages, !page::is_view(e));
+        let out = self.response_rules(line, e);
+        self.shows_pages = shows;
+        out
+    }
+
+    fn response_rules(&mut self, line: u32, e: &Expr) -> Option<E> {
+        if let Expr::Var(name) = e
+            && let Some(Ty::Page(_)) = self.vars.get(name)
+        {
+            let (v, ty) = self.expr(line, e)?;
+            return Some(E::JsonResponse {
+                value: Box::new(self.json(v, &ty)),
+                status: 200,
+            });
         }
         match e {
             Expr::Call(name, args) if name == "response" => match args.len() {
@@ -5583,6 +5612,9 @@ impl T<'_, '_> {
 
     /// A value as JSON for a response body.
     fn json(&self, v: E, ty: &Ty) -> E {
+        if let Some(page) = self.page_json(&v) {
+            return page;
+        }
         self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
         // An enum case is comparable by value, but its native representation

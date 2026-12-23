@@ -320,6 +320,24 @@ impl T<'_, '_> {
                 return self.resource_gap(line, "a resource whose wrapper is computed", why);
             }
         };
+        if let Some(Expr::Var(var)) = Expr::positional(args, 0)
+            && let Some((state, rows, _)) = self.page_parts(var)
+        {
+            if !additional.is_empty() {
+                return self.resource_gap(
+                    line,
+                    "a resource's additional() beside a paginator's own keys",
+                    String::new(),
+                );
+            }
+            return Some(E::JsonResponse {
+                value: Box::new(E::App(Box::new(AppE::Php {
+                    op: "page_resource",
+                    args: vec![state, data, rows],
+                }))),
+                status,
+            });
+        }
         let bare = !wrapped || keys.iter().any(|k| k == "data");
         if bare && !additional.is_empty() {
             return self.resource_gap(
@@ -422,6 +440,11 @@ impl T<'_, '_> {
                 let Ty::Models(m) = ty else {
                     unreachable!()
                 };
+                self.resource_list(line, class, list, &m, &held, 0)
+                    .map(|v| (v, Some(false), Vec::new()))
+            }
+            (Some(Ty::Page(m)), true) => {
+                let list = E::Var(crate::names::ident(&var), Ty::Models(m.clone()));
                 self.resource_list(line, class, list, &m, &held, 0)
                     .map(|v| (v, Some(false), Vec::new()))
             }
@@ -824,7 +847,7 @@ impl T<'_, '_> {
         let (Some(body), Some(ty)) = (&self.php_body, self.vars.get(var)) else {
             return Held::unsure("the value comes from another function");
         };
-        let (Ty::Model(model) | Ty::Models(model)) = ty else {
+        let (Ty::Model(model) | Ty::Models(model) | Ty::Page(model)) = ty else {
             return Held::unsure("not a model");
         };
         let mut held = self.held_in(body, var, 0);
@@ -1011,15 +1034,30 @@ impl T<'_, '_> {
                 // `$user->posts()->..`, `$this->..`: where the query starts.
                 _ => break,
             };
+            // A paginator's own methods.
+            if last && matches!(method, "withQueryString" | "appends" | "onEachSide") {
+                match next {
+                    Some(n) => at = n,
+                    None => break,
+                }
+                continue;
+            }
             if last
                 && !matches!(
                     method,
-                    "get" | "all" | "first" | "firstOrFail" | "find" | "findOrFail" | "sole"
+                    "get" | "paginate" | "all" | "first" | "firstOrFail" | "find" | "findOrFail" | "sole"
                 )
             {
                 return Held::unsure(format!("the model comes from `{method}()`"));
             }
-            last = false;
+            if last {
+                last = false;
+                match next {
+                    Some(n) => at = n,
+                    None => break,
+                }
+                continue;
+            }
             match (method, names(args)) {
                 ("with", Some(paths)) => paths.iter().for_each(|p| held.load(p)),
                 ("with", None) => return Held::unsure("with() with constraints"),

@@ -71,6 +71,8 @@ pub struct App {
     pub queue: Option<QueueConfig>,
     /// A translated function reads the request it runs in (`src/request_context.rs`).
     pub request_context: bool,
+    /// A translated body answers with a paginator (`src/http/page.rs`).
+    pub pages: bool,
     /// PHP runs Filament's `PublishNotifications` on every request
     /// (`http_middleware::FILAMENT_NOTIFICATIONS`): the `web` routes refuse the answers it may
     /// change.

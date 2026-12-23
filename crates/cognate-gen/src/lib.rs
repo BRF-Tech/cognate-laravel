@@ -527,6 +527,7 @@ fn analyze_with_models(
         end_tenant: r.ends_tenant,
     };
     let request_context = r.request_context;
+    let pages = r.pages;
     let reads = |class| {
         let http = facts.http_middleware.as_ref();
         http.is_some_and(|http| http.reads(class))
@@ -725,6 +726,7 @@ fn analyze_with_models(
             .collect(),
         queue: r.queue.clone(),
         request_context,
+        pages,
         filament_notifications,
         inertia_redirects,
         laravel_major: csrf::laravel_major(&facts),

@@ -1182,6 +1182,103 @@
             "trashed": false
           }
         ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/pages/books",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookPageController@books",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookPageController.php:12",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 60,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/pages/own",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookPageController@own",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookPageController.php:21",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 61,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/pages/shelves/{shelf}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookPageController@json",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookPageController.php:26",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 62,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "shelf",
+            "variable": "shelf",
+            "class": "App\\Models\\Shelf",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/pages/kept",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookPageController@kept",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookPageController.php:31",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 63,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [
