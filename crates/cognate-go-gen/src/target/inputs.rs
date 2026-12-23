@@ -263,7 +263,11 @@ pub(super) fn module(
         ok.insert(i.name.clone());
         parts.push(input(i));
         // It runs, and stops where PHP runs such a rule.
-        failed.extend(not_run(&i.rules).into_iter().map(|why| (i.name.clone(), why)));
+        failed.extend(
+            not_run(&i.rules)
+                .into_iter()
+                .map(|why| (i.name.clone(), why)),
+        );
     }
     let mut s = format!("{header}\n");
     let _ = writeln!(s, "// Inputs validated by `{}`.\n", m.php_class);

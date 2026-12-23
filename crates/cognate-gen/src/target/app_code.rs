@@ -738,7 +738,11 @@ pub fn app_expr(e: &AppE) -> String {
             } else {
                 // Read before the request is lent.
                 let list: Vec<String> = ignored.iter().map(top).collect();
-                format!("{{ let ignored = [{}]; {} }}", list.join(", "), call("&ignored"))
+                format!(
+                    "{{ let ignored = [{}]; {} }}",
+                    list.join(", "),
+                    call("&ignored")
+                )
             };
             match e {
                 AppE::ValidatedJson { .. } => format!("{valid}.all()?"),

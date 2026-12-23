@@ -397,7 +397,11 @@ fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::P
                         Expr::ClassConst(class, name) if name == "class" => {
                             // A model on a connection of its own is looked up there.
                             let model = facts.models.iter().find(|m| m.class == *class)?;
-                            if facts.models.iter().any(|m| m.connection != model.connection) {
+                            if facts
+                                .models
+                                .iter()
+                                .any(|m| m.connection != model.connection)
+                            {
                                 return None;
                             }
                             model.table.clone()

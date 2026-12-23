@@ -1137,9 +1137,10 @@ impl T<'_, '_> {
             let e = match e {
                 Expr::Var(ref v) => match self.vars.get(v) {
                     Some(Ty::Model(m))
-                        if self.app().and_then(|a| a.model(m)).is_some_and(|m| {
-                            m.fields.iter().any(|f| f.key && f.name == "id")
-                        }) =>
+                        if self
+                            .app()
+                            .and_then(|a| a.model(m))
+                            .is_some_and(|m| m.fields.iter().any(|f| f.key && f.name == "id")) =>
                     {
                         Expr::Prop {
                             object: Box::new(Expr::Var(v.clone())),
@@ -1155,7 +1156,11 @@ impl T<'_, '_> {
                 },
                 _ => e,
             };
-            let text = Expr::Binary(BinOp::Concat, Box::new(Expr::Str(String::new())), Box::new(e));
+            let text = Expr::Binary(
+                BinOp::Concat,
+                Box::new(Expr::Str(String::new())),
+                Box::new(e),
+            );
             out.push(self.expr(line, &text)?.0);
         }
         Some(out)

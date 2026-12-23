@@ -31,7 +31,7 @@ var (
 )
 
 // dateWords are the single words strtotime() reads, with the zones' names and abbreviations (PHP
-// 8.3 and 8.4, crates/cognate-gen/tests/fixtures/php-date-words.json).
+// 8.3 and 8.4).
 const dateWords = `
 a acdt acst addt adt aedt aest ago ahdt ahst akdt akst amt apr april apt ast aug august augusts
 awdt awst awt b bdst bdt bmt bst c cast cat cddt cdt cemt cest cet chst cmt cpt cst cwt d dec
