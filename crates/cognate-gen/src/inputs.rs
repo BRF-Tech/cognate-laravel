@@ -4,15 +4,18 @@
 
 use std::collections::BTreeSet;
 
+use crate::facts::Facts;
 use crate::ir::{self, Authorization, InputType, Presence, Rule};
 use crate::names;
-use crate::php::{self, Expr};
+use crate::php::{self, BinOp, Expr};
 
 /// One `validate()` call found in a body.
 #[derive(Debug, Clone)]
 pub struct ValidateCall {
     pub line: u32,
     pub rules: Expr,
+    pub messages: Option<Expr>,
+    pub attributes: Option<Expr>,
     /// The variable the result is assigned to (`$data = $request->validate(...)`).
     pub assigned_to: Option<String>,
 }
@@ -94,6 +97,8 @@ fn collect_validate_call(s: &php::Stmt, out: &mut Vec<ValidateCall>) {
                 out.push(ValidateCall {
                     line,
                     rules: rules.clone(),
+                    messages: Expr::positional(args, 1).cloned(),
+                    attributes: Expr::positional(args, 2).cloned(),
                     assigned_to,
                 });
             }
@@ -117,6 +122,7 @@ pub fn input(
     source: String,
     call: &ValidateCall,
     auth: Authorization,
+    facts: &Facts,
 ) -> Result<ir::Input, String> {
     let Expr::Array(items) = &call.rules else {
         return Err("the rules aren't an array literal".to_owned());
@@ -124,14 +130,28 @@ pub fn input(
     let mut fields = Vec::new();
     let mut untranslated = Vec::new();
     let mut taken = BTreeSet::new();
+    let mut php_rules = ir::PhpRules::default();
+    php_rules.messages = texts(call.messages.as_ref(), "messages", &mut php_rules.unread);
+    php_rules.attributes = texts(
+        call.attributes.as_ref(),
+        "attributes",
+        &mut php_rules.unread,
+    );
     for item in items {
         let Some(Expr::Str(key)) = &item.key else {
             return Err("a rule key that isn't a string literal".to_owned());
         };
-        if key.contains('.') || key.contains('*') {
-            untranslated.push(format!(
-                "`{key}`: nested and list rules (dot keys) aren't generated yet"
-            ));
+        let raw = ir::PhpField {
+            key: key.clone(),
+            rules: raw_rules(&item.value, facts, &mut php_rules.ignored),
+        };
+        // A key given twice: its first place and its last rules, as in a PHP array.
+        match php_rules.fields.iter_mut().find(|f| f.key == *key) {
+            Some(first) => *first = raw,
+            None => php_rules.fields.push(raw),
+        }
+        // The generated validator reads a nested key itself; the input struct has no field for it.
+        if key.contains(['.', '*']) {
             continue;
         }
         let rules: Vec<String> = match &item.value {
@@ -151,6 +171,8 @@ pub fn input(
                 }
                 out
             }
+            // `'required|unique:posts,slug,'.$post->id`.
+            Expr::Binary(BinOp::Concat, ..) => raw_texts(&php_rules, key),
             other => {
                 untranslated.push(format!("`{key}`: rules given as {}", describe(other)));
                 continue;
@@ -164,6 +186,7 @@ pub fn input(
             ..field
         });
     }
+    let untranslated = unanswered(&php_rules);
     Ok(ir::Input {
         name,
         php,
@@ -171,6 +194,322 @@ pub fn input(
         fields,
         auth,
         untranslated,
+        rules: php_rules,
+    })
+}
+
+/// The rules the generated validator runs (`templates/laravel-rust/rules.rs`, and the Go target's);
+/// any other answers 501 where PHP would run it.
+const ANSWERED: &[&str] = &[
+    "accepted",
+    "after",
+    "after_or_equal",
+    "alpha",
+    "alpha_dash",
+    "alpha_num",
+    "array",
+    "ascii",
+    "bail",
+    "before",
+    "before_or_equal",
+    "between",
+    "bool",
+    "boolean",
+    "confirmed",
+    "date",
+    "date_equals",
+    "date_format",
+    "decimal",
+    "declined",
+    "different",
+    "digits",
+    "digits_between",
+    "distinct",
+    "doesnt_end_with",
+    "doesnt_start_with",
+    "email",
+    "ends_with",
+    "exists",
+    "file",
+    "filled",
+    "gt",
+    "gte",
+    "hex_color",
+    "in",
+    "int",
+    "integer",
+    "ip",
+    "ipv4",
+    "ipv6",
+    "json",
+    "list",
+    "lowercase",
+    "lt",
+    "lte",
+    "mac_address",
+    "max",
+    "min",
+    "multiple_of",
+    "not_in",
+    "not_regex",
+    "nullable",
+    "numeric",
+    "present",
+    "prohibited",
+    "regex",
+    "required",
+    "required_if",
+    "required_unless",
+    "required_with",
+    "required_with_all",
+    "required_without",
+    "required_without_all",
+    "same",
+    "size",
+    "sometimes",
+    "starts_with",
+    "string",
+    "timezone",
+    "ulid",
+    "unique",
+    "uppercase",
+    "url",
+    "uuid",
+];
+
+/// What of a call's rules answers 501 when a request reaches it, for the report.
+fn unanswered(rules: &ir::PhpRules) -> Vec<String> {
+    let mut out: Vec<String> = rules.unread.iter().cloned().collect();
+    for f in &rules.fields {
+        if f.key.starts_with('*') {
+            out.push(format!(
+                "`{}`: a key that starts with `*` answers 501",
+                f.key
+            ));
+            continue;
+        }
+        for rule in &f.rules {
+            match rule {
+                ir::PhpRule::Enum { .. } | ir::PhpRule::Ignoring { .. } => {}
+                ir::PhpRule::Unread(what) => {
+                    out.push(format!("`{}`: a rule object ({what})", f.key));
+                }
+                ir::PhpRule::Text(text) => {
+                    let name = text.split(':').next().unwrap_or_default().trim();
+                    if name == "date" {
+                        out.push(format!(
+                            "`{}`: `date` reads Y-m-d, Y-m-d H:i[:s] and ISO 8601; most other text PHP's `strtotime()` may read answers 501",
+                            f.key
+                        ));
+                    } else if !name.is_empty() && !ANSWERED.contains(&name) {
+                        out.push(format!("`{}`: `{text}`", f.key));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The texts of `key`'s rules, a `unique` one without the row it leaves out.
+fn raw_texts(rules: &ir::PhpRules, key: &str) -> Vec<String> {
+    let rules = rules.fields.iter().find(|f| f.key == key);
+    rules
+        .into_iter()
+        .flat_map(|f| &f.rules)
+        .filter_map(|r| match r {
+            ir::PhpRule::Text(rule) | ir::PhpRule::Ignoring { rule, .. } => Some(rule.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A field's rules as PHP reads them: `a|b`, or the items of an array.
+fn raw_rules(value: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Vec<ir::PhpRule> {
+    let mut one = |e: &Expr| match e {
+        Expr::Str(s) => ir::PhpRule::Text(s.clone()),
+        other => object_rule(other, facts, ignored)
+            .unwrap_or_else(|| ir::PhpRule::Unread(describe(other))),
+    };
+    match value {
+        Expr::Str(s) => s
+            .split('|')
+            .filter(|s| !s.is_empty())
+            .map(|s| ir::PhpRule::Text(s.to_owned()))
+            .collect(),
+        Expr::Array(list) => list.iter().map(|r| one(&r.value)).collect(),
+        // `'required|unique:posts,slug,'.$post->id`: the last rule alone is computed.
+        Expr::Binary(BinOp::Concat, head, _) if matches!(&**head, Expr::Str(_)) => {
+            let Expr::Str(text) = &**head else {
+                unreachable!()
+            };
+            let mut rules: Vec<&str> = text.split('|').filter(|s| !s.is_empty()).collect();
+            let last = rules.pop().unwrap_or_default().to_owned();
+            let mut computed = value.clone();
+            if let Expr::Binary(_, head, _) = &mut computed {
+                **head = Expr::Str(last);
+            }
+            let mut out: Vec<ir::PhpRule> = rules
+                .into_iter()
+                .map(|s| ir::PhpRule::Text(s.to_owned()))
+                .collect();
+            out.push(one(&computed));
+            out
+        }
+        other => vec![one(other)],
+    }
+}
+
+/// A rule object, or a `unique` text with a computed row to leave out, as the validator runs it.
+fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::PhpRule> {
+    match e {
+        Expr::Binary(BinOp::Concat, head, id) => {
+            let Expr::Str(rule) = &**head else {
+                return None;
+            };
+            let rule = rule.strip_suffix(',')?;
+            let args = rule.strip_prefix("unique:")?;
+            if args.split(',').count() != 2 || args.contains('"') {
+                return None;
+            }
+            ignored.push((**id).clone());
+            Some(ir::PhpRule::Ignoring {
+                rule: rule.to_owned(),
+                column: "id".to_owned(),
+                at: ignored.len() - 1,
+            })
+        }
+        Expr::StaticCall {
+            class,
+            method,
+            args,
+            ..
+        } if class == RULE => {
+            let list = || {
+                let items: Vec<&Expr> = match args.as_slice() {
+                    [only] => match &only.value {
+                        Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
+                        other => vec![other],
+                    },
+                    all => all.iter().map(|a| &a.value).collect(),
+                };
+                items
+                    .into_iter()
+                    .map(|v| match v {
+                        Expr::Str(s) => Some(format!("\"{}\"", s.replace('"', "\"\""))),
+                        Expr::Int(i) => Some(format!("\"{i}\"")),
+                        _ => None,
+                    })
+                    .collect::<Option<Vec<_>>>()
+            };
+            match method.as_str() {
+                "in" => Some(ir::PhpRule::Text(format!("in:{}", list()?.join(",")))),
+                "notIn" => Some(ir::PhpRule::Text(format!("not_in:{}", list()?.join(",")))),
+                "enum" => enum_rule(Expr::positional(args, 0)?, facts),
+                "unique" | "exists" => {
+                    let table = match Expr::positional(args, 0)? {
+                        Expr::ClassName(class) => {
+                            // A model on a connection of its own is looked up there.
+                            let model = facts.models.iter().find(|m| m.class == *class)?;
+                            if facts
+                                .models
+                                .iter()
+                                .any(|m| m.connection != model.connection)
+                            {
+                                return None;
+                            }
+                            model.table.clone()
+                        }
+                        Expr::Str(table) => table.clone(),
+                        _ => return None,
+                    };
+                    let column = match Expr::positional(args, 1) {
+                        None => String::new(),
+                        Some(Expr::Str(column)) => format!(",{column}"),
+                        Some(_) => return None,
+                    };
+                    let text = format!("{method}:{table}{column}");
+                    (!text.contains(['"', '\\', '.'])).then_some(ir::PhpRule::Text(text))
+                }
+                _ => None,
+            }
+        }
+        // `Rule::unique('posts')->ignore($post)`.
+        Expr::MethodCall {
+            object,
+            method,
+            args,
+            ..
+        } if method == "ignore" => {
+            let ir::PhpRule::Text(rule) = object_rule(object, facts, ignored)? else {
+                return None;
+            };
+            let column = match Expr::positional(args, 1) {
+                None => "id".to_owned(),
+                Some(Expr::Str(column)) => column.clone(),
+                Some(_) => return None,
+            };
+            if !rule.starts_with("unique:") {
+                return None;
+            }
+            ignored.push(Expr::positional(args, 0)?.clone());
+            Some(ir::PhpRule::Ignoring {
+                rule,
+                column,
+                at: ignored.len() - 1,
+            })
+        }
+        Expr::New { class, args, .. } if class == ENUM => {
+            enum_rule(Expr::positional(args, 0)?, facts)
+        }
+        _ => None,
+    }
+}
+
+const RULE: &str = "Illuminate\\Validation\\Rule";
+const ENUM: &str = "Illuminate\\Validation\\Rules\\Enum";
+
+fn enum_rule(class: &Expr, facts: &Facts) -> Option<ir::PhpRule> {
+    let Expr::ClassName(class) = class else {
+        return None;
+    };
+    let (_, file) = facts.class(class)?;
+    let class = file.class(class)?;
+    let whole = match class.backing.as_deref()? {
+        "int" => true,
+        "string" => false,
+        _ => return None,
+    };
+    let values = class
+        .cases
+        .iter()
+        .map(|(_, value)| match value {
+            Some(Expr::Str(s)) if !whole => Some(s.clone()),
+            Some(Expr::Int(i)) if whole => Some(i.to_string()),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(ir::PhpRule::Enum { values, whole })
+}
+
+/// `validate()`'s messages or attribute names: a literal array of text, in PHP's order.
+fn texts(e: Option<&Expr>, what: &str, unread: &mut Option<String>) -> Vec<(String, String)> {
+    let Some(e) = e else {
+        return Vec::new();
+    };
+    let list = match e {
+        Expr::Array(items) => items
+            .iter()
+            .map(|i| match (&i.key, &i.value) {
+                (Some(Expr::Str(k)), Expr::Str(v)) => Some((k.clone(), v.clone())),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>(),
+        _ => None,
+    };
+    list.unwrap_or_else(|| {
+        *unread = Some(format!("validate()'s {what} aren't an array of text"));
+        Vec::new()
     })
 }
 

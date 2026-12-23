@@ -5,6 +5,7 @@
 
 pub mod anchor_controller;
 pub mod barge_controller;
+pub mod chest_controller;
 pub mod closures;
 pub mod defaults_controller;
 pub mod dispatch;

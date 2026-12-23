@@ -108,13 +108,11 @@ pub async fn index() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::php_input::validate::<ShelfStoreInput>(
-        &mut request, ShelfStoreInput::PHP_ODD_KEYS, ShelfStoreInput::PHP_KEYS, ShelfStoreInput::PHP_QUERY_TEXT,
-    ).await?;
-    let shelf = laravel::model::create!(Shelf { name: data.name.clone(), opens_at: crate::php::opt_date_from_text(data.opens_at.clone())?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let data = crate::http::rules::validate::<ShelfStoreInput>(&mut request, &[]).await?;
+    let shelf = laravel::model::create!(Shelf { name: crate::http::rules::text("name", data.index("name")?)?, opens_at: crate::php::opt_date_from_text(crate::http::rules::opt_text("opens_at", data.value("opens_at")?)?)?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("name".to_owned(), serde_json::json!(shelf.name.clone())); cognate_raw.insert("opens_at".to_owned(), serde_json::json!(shelf.opens_at.map(crate::php::wall_text))); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(shelf.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(shelf.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(shelf.id)); serde_json::Value::Object(cognate_raw) };
     let _ = crate::app_code::book_observer_created_shelf(shelf.clone(), cognate_attributes.clone()).await?;
-    let count = match data.count.clone() { Some(value) => value, None => 1_i64 };
+    let count = match crate::http::rules::opt_int("count", data.value("count")?)? { Some(value) => value, None => 1_i64 };
     let mut made = 0_i64;
     let mut volume = 1_i64;
     while volume <= count {

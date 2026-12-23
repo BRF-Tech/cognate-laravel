@@ -694,7 +694,7 @@
           "class": "not_yet",
           "construct": "validation rule",
           "location": "app/Http/Controllers/ShelfController.php:34",
-          "evidence": "PHP's `date` rule for `opens_at` uses `strtotime()` and accepts formats beyond YYYY-MM-DD. The generator cannot reproduce the full set of accepted dates."
+          "evidence": "`opens_at`: `date` reads Y-m-d, Y-m-d H:i[:s] and ISO 8601; most other text PHP's `strtotime()` may read answers 501"
         }
       ],
       "file": "src/http/inputs/shelf_controller_inputs.rs",

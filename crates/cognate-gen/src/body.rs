@@ -518,6 +518,42 @@ pub enum Ty {
     Groups(String),
 }
 
+/// How a body reads a validated value, which PHP leaves in the type the request gave it
+/// (`"7"` stays text under `integer`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputRead {
+    /// The value where its PHP type is the read's, else the named 501.
+    Exact,
+    /// A write to or a comparison with a column of the read's type, which converts text of a number.
+    Column,
+    /// PHP's value as it is (`Ty::Json`): an answer, an array's item.
+    Raw,
+}
+
+impl E {
+    /// A validated value (or one with a default) read as `read`, a missing key as null when
+    /// `or_null`; any other expression as it is.
+    pub(crate) fn input_as(self, read: InputRead, or_null: bool) -> E {
+        match self {
+            E::InputField(of, key, ty, InputRead::Exact, null) => {
+                E::InputField(of, key, ty, read, null || or_null)
+            }
+            E::UnwrapOr(v, d) => E::UnwrapOr(Box::new(v.input_as(read, or_null)), d),
+            other => other,
+        }
+    }
+
+    /// A value on its way to a column of its type.
+    pub(crate) fn for_column(self) -> E {
+        self.input_as(InputRead::Column, false)
+    }
+
+    /// PHP's value of a validated field (`Ty::Json`), if this reads one.
+    pub(crate) fn input_raw(&self, or_null: bool) -> Option<E> {
+        matches!(self, E::InputField(..)).then(|| self.clone().input_as(InputRead::Raw, or_null))
+    }
+}
+
 /// The models a view's data gives it, and those their relations reach.
 fn view_models<'a>(app: &'a AppCtx<'_>, tys: &[Ty]) -> Vec<&'a crate::ir::Model> {
     fn models_of(ty: &Ty, out: &mut Vec<String>) {
@@ -740,7 +776,8 @@ pub enum E {
     /// A model field read: (object, field, field type).
     Field(Box<E>, String, Ty),
     /// An input field read: (object, field, type).
-    InputField(Box<E>, String, Ty),
+    /// PHP's key, and whether a missing one is null (`??`) rather than PHP's error.
+    InputField(Box<E>, String, Ty, InputRead, bool),
     /// `Model::findOrFail(key)`: the model, or Eloquent's `ModelNotFoundException` for `class`
     /// with the key as given.
     FindOrFail {
@@ -1266,6 +1303,11 @@ struct T<'c, 'a> {
     returns_recent: Vec<created::Recent>,
     /// The variables whose array a model's write takes, and the arrays they hold (`body_mass.rs`).
     mass_vars: std::collections::BTreeSet<String>,
+    /// The variables whose model the body shows (`mass::shown`).
+    shown_models: std::collections::BTreeSet<String>,
+    /// Whether the statement shows the model it writes: PHP's model then holds the values the
+    /// request gave, text of a number among them, which the generated one can't.
+    shows_write: bool,
     mass: BTreeMap<String, mass::Mass>,
     mass_cells: Vec<mass::Cell>,
     mass_seq: u32,
@@ -1299,8 +1341,6 @@ struct T<'c, 'a> {
     uses: MiddlewareUses,
     /// The body needs the request itself (attributes, input, `validate()` where it stands).
     needs_request: bool,
-    /// The same, from an expression written as JSON (`input_json`).
-    json_request: std::cell::Cell<bool>,
     /// The class `self::` names inside a model's local scope.
     self_class: Option<String>,
     /// Variables PHP's code sets to a value known at translation time (a global middleware's
@@ -1578,6 +1618,7 @@ pub fn translate(
     let mut t = T::new(ctx, BTreeMap::new());
     t.created_reads = tx::created_reads(&f.body);
     t.mass_vars = mass::mass_vars(&f.body);
+    t.shown_models = mass::shown(&f.body, &t.number_columns());
     t.touched = loads::touched(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
@@ -1858,25 +1899,12 @@ pub fn translate(
     let coerces = !int_lets.is_empty();
     prelude.extend(int_lets);
     if let Some((_, _, input)) = input {
-        for field in &input.fields {
-            let base = match field.ty {
-                ir::InputType::Text => Ty::Str,
-                ir::InputType::Int => Ty::Int,
-                ir::InputType::Float => Ty::Float,
-                ir::InputType::Bool => Ty::Bool,
-                ir::InputType::List | ir::InputType::File => continue,
-            };
-            let ty = match field.presence {
-                ir::Presence::Required => base,
-                _ => Ty::Opt(Box::new(base)),
-            };
-            t.input_fields
-                .insert(field.key.clone().unwrap_or_else(|| field.name.clone()), ty);
-        }
+        t.input_fields.extend(input_types(input));
     }
 
     let prelude_len = prelude.len();
     let mut stmts = prelude;
+    let mut ignored = Vec::new();
     let mut ok = true;
     // For a body that isn't translated in full: where its first write and its first gap are
     // (line, statements translated before it, gaps before it).
@@ -1893,6 +1921,17 @@ pub fn translate(
             && let Expr::Var(var) = &**target
             && matches!(&**value, Expr::MethodCall { method, object, .. } if method == "validate" && inputs::is_request(object))
         {
+            // A `unique` rule that leaves a row out reads the body's variables first.
+            match t.ignored(s.line(), name) {
+                Some(list) => {
+                    t.needs_request |= !list.is_empty();
+                    ignored = list;
+                }
+                None => {
+                    first_gap = Some((s.line(), stmts.len(), 0));
+                    ok = false;
+                }
+            }
             params.push(HParam::Valid {
                 var: var.clone(),
                 input: name.to_owned(),
@@ -1944,7 +1983,6 @@ pub fn translate(
     let valid_at = params
         .iter()
         .position(|p| matches!(p, HParam::Valid { .. }));
-    t.needs_request |= t.json_request.get();
     if t.needs_request || (coerces && valid_at.is_some()) {
         if let Some(at) = valid_at {
             let HParam::Valid { var, input, module } = params.remove(at) else {
@@ -1956,9 +1994,10 @@ pub fn translate(
                 prelude_len,
                 S::Let {
                     name: var,
-                    value: E::App(Box::new(AppE::Validated(format!(
-                        "crate::http::inputs::{module}::{input}"
-                    )))),
+                    value: E::App(Box::new(AppE::Validated {
+                        path: format!("crate::http::inputs::{module}::{input}"),
+                        ignored,
+                    })),
                     mutable: false,
                 },
             );
@@ -2201,6 +2240,7 @@ fn translate_unit_with(
     let f = writes.as_ref().unwrap_or(f);
     t.created_reads = tx::created_reads(&f.body);
     t.mass_vars = mass::mass_vars(&f.body);
+    t.shown_models = mass::shown(&f.body, &t.number_columns());
     t.touched = loads::touched(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
@@ -2220,7 +2260,7 @@ fn translate_unit_with(
     }
     // Outside a request: a called function that needs the request, or that stops at a guard
     // prefix (a 501 where a request has no one to answer), isn't translated in full.
-    if ok && (t.needs_request || t.json_request.get()) {
+    if ok && t.needs_request {
         t.gap(
             f.line,
             GapClass::NotYet,
@@ -2984,6 +3024,8 @@ impl<'c, 'a> T<'c, 'a> {
             returns_held: Vec::new(),
             returns_recent: Vec::new(),
             mass_vars: std::collections::BTreeSet::new(),
+            shown_models: std::collections::BTreeSet::new(),
+            shows_write: true,
             mass: BTreeMap::new(),
             mass_cells: Vec::new(),
             mass_seq: 0,
@@ -3002,7 +3044,6 @@ impl<'c, 'a> T<'c, 'a> {
             next_var: None,
             response_var: None,
             needs_request: false,
-            json_request: std::cell::Cell::new(false),
             self_class: None,
             consts: BTreeMap::new(),
             foldable: std::collections::BTreeSet::new(),
@@ -3710,7 +3751,9 @@ impl T<'_, '_> {
     /// whole value, so the targets can run the statements after it in the tenant.
     fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
         let calls = self.tenant_calls;
+        let shows = std::mem::replace(&mut self.shows_write, mass::shows_write(s, &self.shown_models));
         let out = self.stmt_rules(s);
+        self.shows_write = shows;
         if let Some(out) = &out {
             self.held_stmt(s, out);
         }
@@ -5646,9 +5689,6 @@ impl T<'_, '_> {
     fn json(&self, v: E, ty: &Ty) -> E {
         self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
-        if let (Ty::Input(name), E::Var(..)) = (ty, &v) {
-            return self.input_json(name).unwrap_or(v);
-        }
         if let Some(held) = self.held_json(&v, ty) {
             return held;
         }
@@ -5667,6 +5707,25 @@ impl T<'_, '_> {
                 )
             };
             self.json_extras.borrow_mut().push(gap);
+        }
+        // `$data` itself: the validated array.
+        if matches!(ty, Ty::Input(_)) {
+            return E::App(Box::new(AppE::Php {
+                op: "valid_all",
+                args: vec![v],
+            }));
+        }
+        // A validated value goes out as the request sent it.
+        if let Some(raw) = v.input_raw(false) {
+            return raw;
+        }
+        if let E::UnwrapOr(l, d) = &v
+            && let Some(raw) = l.input_raw(false)
+        {
+            return E::App(Box::new(AppE::Php {
+                op: "json_or",
+                args: vec![raw, self.json((**d).clone(), ty)],
+            }));
         }
         match (ty, &v) {
             (_, E::JsonObject(_) | E::JsonArray(_)) => v,
@@ -6049,7 +6108,7 @@ impl T<'_, '_> {
         } else {
             E::Find {
                 model: model.clone(),
-                key: Box::new(key),
+                key: Box::new(key.for_column()),
             }
         };
         Some((
@@ -6337,7 +6396,10 @@ impl T<'_, '_> {
                 Ty::Json,
             )),
             (Ty::Input(_), Expr::Str(k)) => match self.input_fields.get(k).cloned() {
-                Some(ty) => Some((self.input_read(o, k, &ty), ty)),
+                Some(ty) => Some((
+                    E::InputField(Box::new(o), k.clone(), ty.clone(), InputRead::Exact, false),
+                    ty,
+                )),
                 None => {
                     self.gap(
                         line,
@@ -6438,6 +6500,15 @@ impl T<'_, '_> {
             return None;
         };
         let (v, ty) = self.expr(line, x)?;
+        if let Some(raw) = v.input_raw(false) {
+            return Some((
+                E::App(Box::new(AppE::Php {
+                    op: "json_int",
+                    args: vec![raw],
+                })),
+                Ty::Int,
+            ));
+        }
         if ty == Ty::Int {
             Some((v, Ty::Int))
         } else {
@@ -6468,7 +6539,7 @@ impl T<'_, '_> {
                         E::FindOrFail {
                             model: model.clone(),
                             class: class.clone(),
-                            key: Box::new(k),
+                            key: Box::new(k.for_column()),
                         },
                         Ty::Model(model),
                     ))
@@ -6478,7 +6549,7 @@ impl T<'_, '_> {
                     Some((
                         E::Find {
                             model: model.clone(),
-                            key: Box::new(k),
+                            key: Box::new(k.for_column()),
                         },
                         Ty::OptModel(model),
                     ))
@@ -6569,6 +6640,7 @@ impl T<'_, '_> {
             return None;
         };
         let (lv, lt) = self.expr(line, l)?;
+        let lv = lv.input_as(InputRead::Exact, true);
         let (rv, rt) = self.expr(line, r)?;
         match lt {
             Ty::Opt(inner) if *inner == rt => Some((E::UnwrapOr(Box::new(lv), Box::new(rv)), rt)),
@@ -6965,7 +7037,7 @@ impl T<'_, '_> {
                 ("where", 2) => {
                     let f = field(self, pos(0)?, true)?;
                     let (v, ty) = self.expr(line, pos(1)?)?;
-                    filters.push((f, "eq", float_binding(v, &ty)));
+                    filters.push((f, "eq", float_binding(v.for_column(), &ty)));
                 }
                 ("where", 3) => {
                     let f = field(self, pos(0)?, true)?;
@@ -6998,6 +7070,7 @@ impl T<'_, '_> {
                         }
                     };
                     let (v, ty) = self.expr(line, pos(2)?)?;
+                    let v = v.for_column();
                     filters.push((f, op, float_binding(v, &ty)));
                 }
                 ("orderBy", 1) => order.push((field(self, pos(0)?, true)?, false)),
@@ -7774,6 +7847,7 @@ function f(string $kind = 'all', int $page = 1, ?string $shelf = null, $any = 'x
                 derived_from: Vec::new(),
             },
             untranslated: Vec::new(),
+            rules: ir::PhpRules::default(),
         };
         let run = |hint: &str| {
             let file = php::parse(
@@ -7811,7 +7885,7 @@ function f(string $kind = 'all', int $page = 1, ?string $shelf = null, $any = 'x
         );
         assert!(
             matches!(&t.stmts[1], S::Let { name, value: E::App(a), .. }
-                if name == "data" && matches!(&**a, AppE::Validated(_))),
+                if name == "data" && matches!(&**a, AppE::Validated { .. })),
             "{:?}",
             t.stmts
         );

@@ -11,7 +11,7 @@ use std::fmt::Write as _;
 use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd, ROW_ONLY};
 use cognate_gen::body::upsert::{Cmp, Upsert};
 use cognate_gen::body::walk;
-use cognate_gen::body::{Absent, Body, E, HParam, QueryEnd, S, Ty};
+use cognate_gen::body::{Absent, Body, E, HParam, InputRead, QueryEnd, S, Ty};
 use cognate_gen::ir::{
     App, FieldType, Handler, HandlerModule, MiddlewareStub, Model, RelationKind,
 };
@@ -3034,9 +3034,34 @@ impl<'a, 'c> Gen<'a, 'c> {
                     _ => (code, ty.clone()),
                 }
             }
-            E::InputField(o, f, ty) => {
+            // The value PHP's array holds, or a 501 where the read's Go type isn't its own
+            // (validate.go's Input...).
+            E::InputField(o, key, ty, read, or_null) => {
                 let (base, _) = self.expr(o)?;
-                (format!("{base}.{}", pascal(f)), ty.clone())
+                self.uses("app/php");
+                let args = format!("({base}, {}, {or_null})", quote(key));
+                if *read == InputRead::Raw {
+                    return Ok((format!("php.InputRaw{args}"), Ty::Json));
+                }
+                let (scalar, pointer) = match ty {
+                    Ty::Opt(inner) => (&**inner, "Ptr"),
+                    other => (other, ""),
+                };
+                let go = match scalar {
+                    Ty::Str => "string",
+                    Ty::Int => "int64",
+                    Ty::Float => "float64",
+                    Ty::Bool => "bool",
+                    other => {
+                        return unsupported("a validated value of this kind", format!("{other:?}"));
+                    }
+                };
+                let reader = if *read == InputRead::Column {
+                    "InputColumn"
+                } else {
+                    "InputExact"
+                };
+                (format!("php.{reader}{pointer}[{go}]{args}"), ty.clone())
             }
             E::Find { model, key } => {
                 self.model(model)?;
@@ -3670,7 +3695,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                     };
                     self.if_else_with(cond, Some((var.clone(), inner, ptr)), some, none)?
                 }
-                AppE::Validated(path) => {
+                // `$request->validate([...])`: the values, or the array PHP returns.
+                AppE::Validated { path, ignored } | AppE::ValidatedJson { path, ignored, .. } => {
                     let name = path.rsplit("::").next().unwrap_or(path);
                     if !self.cx.inputs.contains(name) {
                         return unsupported(
@@ -3679,30 +3705,15 @@ impl<'a, 'c> Gen<'a, 'c> {
                         );
                     }
                     self.uses("app/inputs");
-                    let t = self.fallible(format!("inputs.Validate{name}(r)"));
-                    (t, Ty::Input(name.to_owned()))
-                }
-                // `$request->validate([...])` as the array PHP returns: the input struct
-                // validates (its 422 as for a validated input), then the keys of its rules the
-                // request has (php.ValidatedJSON).
-                AppE::ValidatedJson { path, keys } => {
-                    let name = path.rsplit("::").next().unwrap_or(path);
-                    if !self.cx.inputs.contains(name) {
-                        return unsupported(
-                            "a validated input the target didn't render",
-                            name.to_owned(),
-                        );
+                    let mut args = String::from("r");
+                    for e in ignored {
+                        args = format!("{args}, {}", self.text(e)?);
                     }
-                    self.uses("app/inputs");
-                    self.line(&format!(
-                        "if _, err := inputs.Validate{name}(r); err != nil {{"
-                    ));
-                    self.depth += 1;
-                    self.fail_line("err");
-                    self.depth -= 1;
-                    self.line("}");
-                    let t = self.validated_array(keys)?;
-                    (t, Ty::Json)
+                    let t = self.fallible(format!("inputs.Validate{name}({args})"));
+                    match &**a {
+                        AppE::ValidatedJson { .. } => (format!("{t}.Array()"), Ty::Json),
+                        _ => (t, Ty::Input(name.to_owned())),
+                    }
                 }
                 AppE::Upsert(u) => {
                     let (m, _) = self.upsert(u)?;
@@ -3718,7 +3729,6 @@ impl<'a, 'c> Gen<'a, 'c> {
                     let t = self.typ(ty)?;
                     (format!("({t})(nil)"), ty.clone())
                 }
-                AppE::SentKeys(keys) => (self.validated_array(keys)?, Ty::Json),
                 AppE::Held {
                     of,
                     columns,
@@ -3954,7 +3964,6 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 (format!("php.OrElse({}, {})", code(0), code(1)), ty)
             }
-            ("present", [t @ Ty::Opt(_)]) => (code(0), (*t).clone()),
             ("json_has", [Ty::Json, Ty::Str]) => {
                 self.uses("app/php");
                 (format!("php.JSONHas({}, {})", code(0), code(1)), Ty::Bool)
@@ -3976,6 +3985,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 (format!("php.CarbonJSON({})", code(0)), Ty::Json)
             }
+            ("valid_all", [Ty::Input(_)]) => (format!("{}.Array()", code(0)), Ty::Json),
             ("null_json", []) => ("nil".to_owned(), Ty::Json),
             ("text_empty", [Ty::Str]) => {
                 self.uses("app/php");
@@ -4547,47 +4557,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 format!("php.CarbonJSON({code})")
             }
             Ty::Model(_) => format!("{code}.PHPArray()"),
-            Ty::Input(name) => self.input_array(name)?,
+            // The array $request->validate() returned.
+            Ty::Input(_) => format!("{code}.Array()"),
             other => {
                 return unsupported("a value of this type in an array", format!("{other:?}"));
             }
         })
-    }
-
-    /// A validated input (`Ty::Input`, after its Validate call) used as an array: the array
-    /// $request->validate() returned, its rules' keys (Cognate's `input_keys`: each field's
-    /// request key) as php.ValidatedJSON reads them. A nested key fails closed, as Cognate's
-    /// `ValidatedJson` does.
-    fn input_array(&mut self, name: &str) -> R<String> {
-        let Some(input) = self
-            .cx
-            .app
-            .inputs
-            .iter()
-            .flat_map(|m| &m.inputs)
-            .find(|i| i.name == name)
-        else {
-            return unsupported("a validated input the IR doesn't list", name.to_owned());
-        };
-        let keys: Vec<String> = input
-            .fields
-            .iter()
-            .map(|f| f.key.clone().unwrap_or_else(|| f.name.clone()))
-            .collect();
-        self.validated_array(&keys)
-    }
-
-    /// php.ValidatedJSON of the request with these rule keys (top-level ones only).
-    fn validated_array(&mut self, keys: &[String]) -> R<String> {
-        if let Some(k) = keys.iter().find(|k| k.contains('.') || k.contains('*')) {
-            return unsupported("a validated input with nested keys as an array", k.clone());
-        }
-        self.uses("app/php");
-        let keys: Vec<String> = keys.iter().map(|k| quote(k)).collect();
-        Ok(self.hold(format!(
-            "php.ValidatedJSON(r, []string{{{}}})",
-            keys.join(", ")
-        )))
     }
 
     /// Laravel's collection methods (`AppE::ModelColl`, Cognate's body_coll.rs) on array values
@@ -5298,8 +5273,8 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn json_value(&mut self, e: &E) -> R<String> {
         let (code, ty) = self.expr(e)?;
         self.tiny_json(&ty);
-        if let Ty::Input(name) = &ty {
-            return self.input_array(name);
+        if matches!(ty, Ty::Input(_)) {
+            return Ok(format!("{code}.Array()"));
         }
         if truthy_is_not_nil(&ty) || matches!(ty, Ty::Obj(..)) {
             // json_encode() of an object reads its public properties (or JsonSerializable):

@@ -632,7 +632,8 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
         }
         if *fixture == "routes-app" {
             // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
-            // route-methods table's rows, and the barges routes', for validate-order.json's.
+            // route-methods table's rows, the barges routes', for validate-order.json's, and the
+            // chests routes', for row-routes.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
@@ -641,6 +642,9 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "BargeRigInput",
                     "BargeSealInput",
                     "BargeWeighInput",
+                    "ChestMoveInput",
+                    "ChestStoreInput",
+                    "ChestUpdateInput",
                     "RaftShowInput",
                     "SkiffAttachInput",
                     "SkiffStoreInput"
@@ -756,6 +760,9 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "BargeRigInput",
             "BargeSealInput",
             "BargeWeighInput",
+            "ChestMoveInput",
+            "ChestStoreInput",
+            "ChestUpdateInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
         ]
@@ -789,6 +796,9 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:BargeRigInput",
             "input:BargeSealInput",
             "input:BargeWeighInput",
+            "input:ChestMoveInput",
+            "input:ChestStoreInput",
+            "input:ChestUpdateInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
         ],
@@ -801,7 +811,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 7, "{warned:?}");
+    assert_eq!(warned.len(), 10, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -1651,7 +1661,10 @@ fn inputs_take_their_authorization_from_middleware() {
         inputs.contains("#[validate(authenticated)]\npub struct NoteStoreInput"),
         "{inputs}"
     );
-    assert!(inputs.contains("pub body: Option<String>,"), "{inputs}");
+    assert!(
+        inputs.contains("(\"body\", &[Rule::Text(\"nullable\"), Rule::Text(\"string\")]),"),
+        "{inputs}"
+    );
 }
 
 #[test]

@@ -747,26 +747,28 @@ pub fn app_expr(e: &AppE) -> String {
                 lit(name)
             )
         }
-        // PHP's `validate()` reads `input()`: the body read (src/http/php_input.rs), then
-        // laravel-rust's validation on that tree.
-        AppE::Validated(path) => format!(
-            "crate::http::php_input::validate::<{path}>(&mut request, {path}::PHP_ODD_KEYS, {path}::PHP_KEYS, {path}::PHP_QUERY_TEXT).await?"
-        ),
-        AppE::ValidatedJson { path, keys } => {
-            let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
-            format!(
-                "{{\n        crate::http::php_input::validate::<{path}>(&mut request, {path}::PHP_ODD_KEYS, {path}::PHP_KEYS, {path}::PHP_QUERY_TEXT).await?;\n        crate::http::middleware::validated_json(&mut request, &[{}]).await?\n    }}",
-                keys.join(", ")
-            )
+        // PHP's `validate()` (src/http/rules.rs).
+        AppE::Validated { path, ignored } | AppE::ValidatedJson { path, ignored, .. } => {
+            let call = |list: &str| {
+                format!("crate::http::rules::validate::<{path}>(&mut request, {list}).await?")
+            };
+            let valid = if ignored.is_empty() {
+                call("&[]")
+            } else {
+                // Read before the request is lent.
+                let list: Vec<String> = ignored.iter().map(top).collect();
+                format!(
+                    "{{ let ignored = [{}]; {} }}",
+                    list.join(", "),
+                    call("&ignored")
+                )
+            };
+            match e {
+                AppE::ValidatedJson { .. } => format!("{valid}.all()?"),
+                _ => valid,
+            }
         }
         AppE::NoneOf(_) => "None".to_owned(),
-        AppE::SentKeys(keys) => {
-            let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
-            format!(
-                "crate::http::middleware::validated_json(&mut request, &[{}]).await?",
-                keys.join(", ")
-            )
-        }
         AppE::PhpGuard { guard, ask } => {
             let user = format!(
                 "crate::bridge::php_user_on(&request, {}).await?",
@@ -956,6 +958,14 @@ pub fn app_expr(e: &AppE) -> String {
         // A copy of a list variable a loop runs over.
         AppE::Php { op: "cloned", args } if args.len() == 1 => {
             format!("{}.clone()", expr(&args[0]))
+        }
+        // `$data` of `$data = $request->validate([...])`, as an array.
+        AppE::Php {
+            op: "valid_all",
+            args,
+        } if args.len() == 1 => {
+            let data = expr(&args[0]);
+            format!("{}.all()?", data.strip_suffix(".clone()").unwrap_or(&data))
         }
         // A model field the enclosing `if` checked against null (`T::narrowed_fields`).
         AppE::Php {

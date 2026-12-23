@@ -10,7 +10,7 @@
 use std::collections::BTreeSet;
 
 use super::app::AppE;
-use super::{Ctx, E, S, T, Ty};
+use super::{Ctx, E, InputRead, S, T, Ty};
 use crate::ir;
 use crate::names;
 use crate::php::{self, ArrayItem, AssignOp, BinOp, Expr, Stmt};
@@ -112,6 +112,98 @@ const WRITES: [&str; 8] = [
     "updateQuietly",
     "make",
 ];
+
+/// Methods of a model that show what it holds; its other ones write it, load a relation or start a
+/// query.
+const SHOWS: [&str; 14] = [
+    "append",
+    "attributesToArray",
+    "except",
+    "getAttribute",
+    "getAttributes",
+    "getChanges",
+    "getOriginal",
+    "makeHidden",
+    "makeVisible",
+    "only",
+    "replicate",
+    "setVisible",
+    "toArray",
+    "toJson",
+];
+
+/// The variables a body gives to an answer, a view or another function as they are, or reads one of
+/// `numbers` (columns that aren't text) of. A route's parameter takes only a model's key.
+pub(super) fn shown(body: &[Stmt], numbers: &BTreeSet<String>) -> BTreeSet<String> {
+    fn walk(e: &Expr, numbers: &BTreeSet<String>, out: &mut BTreeSet<String>) {
+        match e {
+            Expr::Var(v) => {
+                out.insert(v.clone());
+            }
+            Expr::Assign { op, target, value } => {
+                walk(value, numbers, out);
+                if *op != AssignOp::Assign || !matches!(&**target, Expr::Var(_)) {
+                    match &**target {
+                        Expr::Prop { object, .. } if matches!(&**object, Expr::Var(_)) => {}
+                        t => walk(t, numbers, out),
+                    }
+                }
+            }
+            Expr::Prop { object, name, .. }
+                if matches!(&**object, Expr::Var(_)) && !numbers.contains(name) => {}
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                ..
+            } => {
+                if !matches!(&**object, Expr::Var(_)) || SHOWS.contains(&method.as_str()) {
+                    walk(object, numbers, out);
+                }
+                if method != "route" {
+                    args.iter().for_each(|a| walk(&a.value, numbers, out));
+                }
+            }
+            Expr::Call(f, _) if f == "route" || f == "to_route" => {}
+            Expr::Closure(c) => {
+                for s in &c.body {
+                    php::for_each_expr_in_stmt(s, &mut |e| walk(e, numbers, out));
+                }
+            }
+            _ => php::for_each_child(e, &mut |c| walk(c, numbers, out)),
+        }
+    }
+    let mut out = BTreeSet::new();
+    for s in body {
+        php::for_each_expr_in_stmt(s, &mut |e| walk(e, numbers, &mut out));
+    }
+    out
+}
+
+/// Whether a statement shows the model it writes: `$post->update($data);` doesn't where the body
+/// doesn't show `$post`.
+pub(super) fn shows_write(s: &Stmt, shown: &BTreeSet<String>) -> bool {
+    let Stmt::Expr(_, e) = s else {
+        return true;
+    };
+    let mut at = match e {
+        Expr::Assign { target, value, .. } => match &**target {
+            // A closure's value is made by the statements inside it.
+            Expr::Var(v) if !matches!(&**value, Expr::Closure(_)) => return shown.contains(v),
+            Expr::Prop { object, .. } => object,
+            _ => return true,
+        },
+        e => e,
+    };
+    loop {
+        at = match at {
+            Expr::Var(v) => return shown.contains(v),
+            Expr::StaticCall { .. } => return false,
+            Expr::MethodCall { object, .. } => object,
+            _ => return true,
+        };
+    }
+}
 
 /// The variables whose array a body gives to a model's write, directly or through another array.
 pub(super) fn mass_vars(body: &[Stmt]) -> BTreeSet<String> {
@@ -639,6 +731,21 @@ fn orders_differ(found: &[(&str, &str, bool)]) -> bool {
 }
 
 impl T<'_, '_> {
+    /// The columns of the app's models that aren't text, but their keys: a request's value of one
+    /// may be text in PHP until the row is read again.
+    pub(super) fn number_columns(&self) -> BTreeSet<String> {
+        let Some(app) = self.ctx.app else {
+            return BTreeSet::new();
+        };
+        app.models
+            .values()
+            .flat_map(|m| &m.fields)
+            .filter(|f| !matches!(f.ty, ir::FieldType::Text | ir::FieldType::Uuid) && !f.key)
+            .map(|f| super::app::column_of(f).to_owned())
+            .filter(|c| c != "id")
+            .collect()
+    }
+
     fn mass_scope(&self) -> u32 {
         self.scopes.last().copied().unwrap_or(0)
     }
@@ -659,7 +766,7 @@ impl T<'_, '_> {
         }
         let keys = self.app()?.input_keys.borrow().get(input).cloned()?;
         let mut attrs = Attrs::default();
-        let mut maybe = Vec::new();
+        let mut maybe = false;
         for k in &keys {
             if let Some((head, _)) = k.split_once('.') {
                 // The rules of an array's items: its own key is in the list too.
@@ -669,9 +776,7 @@ impl T<'_, '_> {
                 return None;
             }
             let sent = !matches!(self.input_fields.get(k), Some(t) if !matches!(t, Ty::Opt(_)));
-            if sent {
-                maybe.push(k.clone());
-            }
+            maybe |= sent;
             attrs.keys.push(Attr {
                 key: k.clone(),
                 value: index(var, k),
@@ -688,15 +793,17 @@ impl T<'_, '_> {
                 changed: false,
             },
         );
-        if maybe.is_empty() {
+        if !maybe {
             return None;
         }
-        self.needs_request = true;
         let name = sent_var(var);
         self.vars.insert(name.clone(), Ty::Json);
         Some(S::Let {
             name,
-            value: E::App(Box::new(AppE::SentKeys(maybe))),
+            value: E::App(Box::new(AppE::Php {
+                op: "valid_all",
+                args: vec![E::Var(var.to_owned(), Ty::Input(input.to_owned()))],
+            })),
             mutable: false,
         })
     }
@@ -1123,6 +1230,11 @@ impl T<'_, '_> {
                     let (c, _) = self.expr(line, &c.value)?;
                     let (a, at) = self.mass_value(line, &a.value)?;
                     let (b, bt) = self.mass_value(line, &b.value)?;
+                    let (a, b) = if self.shows_write {
+                        (a, b)
+                    } else {
+                        (a.for_column(), b.for_column())
+                    };
                     let to = match (&at, &bt) {
                         (x, y) if x == y => at.clone(),
                         (Ty::Opt(_), _) => at.clone(),
@@ -1137,6 +1249,13 @@ impl T<'_, '_> {
             Expr::Call(f, args) if f == SENT_CALL => {
                 let (v, ty) = self.mass_value(line, &args.first()?.value)?;
                 Some(Some(match ty {
+                    Ty::Opt(inner) if matches!(v, E::InputField(..)) => {
+                        let E::InputField(of, key, _, read, _) = v else {
+                            return None;
+                        };
+                        let ty = (*inner).clone();
+                        (E::InputField(of, key, *inner, read, false), ty)
+                    }
                     Ty::Opt(inner) => (
                         E::App(Box::new(AppE::Php {
                             op: "sent",
@@ -1194,28 +1313,10 @@ impl T<'_, '_> {
             );
             return None;
         };
-        Some((self.input_read(E::Var(var.to_owned(), of), key, &ty), ty))
-    }
-
-    /// `$data['key']` of the validated input `of`.
-    pub(super) fn input_read(&self, of: E, key: &str, ty: &Ty) -> E {
-        let sometimes = match (&of, self.app()) {
-            (E::Var(_, Ty::Input(name)), Some(app)) => app
-                .input_sometimes
-                .borrow()
-                .get(name)
-                .is_some_and(|k| k.contains(key)),
-            _ => false,
-        };
-        let read = E::InputField(Box::new(of), names::ident(key), ty.clone());
-        if sometimes {
-            E::App(Box::new(AppE::Php {
-                op: "present",
-                args: vec![read],
-            }))
-        } else {
-            read
-        }
+        // Null where the request left it out: what reads it has asked first.
+        let of = Box::new(E::Var(var.to_owned(), of));
+        let read = E::InputField(of, key.to_owned(), ty.clone(), InputRead::Exact, true);
+        Some((read, ty))
     }
 
     /// A created model a closure gives: which keys its array had is known outside only from
@@ -1240,24 +1341,6 @@ impl T<'_, '_> {
             held.why
                 .get_or_insert_with(|| "its array is built inside the closure".to_owned());
         }
-    }
-
-    /// The validated array itself as JSON: what the request sent of its rules' keys.
-    pub(super) fn input_json(&self, name: &str) -> Option<E> {
-        let keys = self.app()?.input_keys.borrow().get(name).cloned()?;
-        let why = if keys.iter().any(|k| k.contains(['.', '*'])) {
-            Some(("a validated input with nested keys as an array", keys.join(", ")))
-        } else if self.tx.is_some() {
-            Some(("a validated input as an array", "inside a closure".to_owned()))
-        } else {
-            None
-        };
-        if let Some(gap) = why {
-            self.json_extras.borrow_mut().push(gap);
-            return None;
-        }
-        self.json_request.set(true);
-        Some(E::App(Box::new(AppE::SentKeys(keys))))
     }
 
     /// Whether the keys of an array expression are known.

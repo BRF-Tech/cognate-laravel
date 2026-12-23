@@ -22,12 +22,10 @@ pub async fn pay(Params(account_key): Params<i64>, mut request: laravel::http::R
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Account", crate::php::model_ids(&account_key))),
     };
-    let data = crate::http::php_input::validate::<PaymentPayInput>(
-        &mut request, PaymentPayInput::PHP_ODD_KEYS, PaymentPayInput::PHP_KEYS, PaymentPayInput::PHP_QUERY_TEXT,
-    ).await?;
+    let data = crate::http::rules::validate::<PaymentPayInput>(&mut request, &[]).await?;
     #[allow(unused_mut)]
     let (mut payment,) = match async {
-        let payment = { let cognate_arg1 = data.amount; crate::app_code::ledger_charge(std::borrow::BorrowMut::<Account>::borrow_mut(&mut account), cognate_arg1).await? };
+        let payment = { let cognate_arg1 = crate::php::json_int(data.index("amount")?)?; crate::app_code::ledger_charge(std::borrow::BorrowMut::<Account>::borrow_mut(&mut account), cognate_arg1).await? };
         Ok::<_, laravel::Error>((payment,))
     }
     .await
