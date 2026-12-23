@@ -15,6 +15,34 @@ pub const ROUTE: &str = "route:GET|HEAD api/orders/queue";
 const ROLE: &str = "App\\Http\\Middleware\\EnsureRole";
 /// One of a package.
 const GATE: &str = "Acme\\Gate\\CheckBadge";
+/// An app middleware that reads the request's input, written into the copy.
+const READS_INPUT: &str = "App\\Http\\Middleware\\ReadsInput";
+const READS_INPUT_PHP: &str = r#"<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+
+class ReadsInput
+{
+    public function handle(Request $request, Closure $next)
+    {
+        if ($request->input('key') !== 'abc') {
+            abort(403);
+        }
+
+        return $next($request);
+    }
+}
+"#;
+/// What sentry-laravel adds to the kernel when a DSN is set.
+const SENTRY: &[&str] = &[
+    "Sentry\\Laravel\\Tracing\\Middleware",
+    "Sentry\\Laravel\\Http\\SetRequestMiddleware",
+    "Sentry\\Laravel\\Http\\SetRequestIpMiddleware",
+    "Sentry\\Laravel\\Http\\FlushEventsMiddleware",
+];
 const TRIM: &str = "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings";
 
 pub enum Then {
@@ -71,6 +99,44 @@ pub const CASES: &[Case] = &[
         what: "a global app middleware with a parameter",
         change: |http, _| push(&mut http["global"], &format!("{ROLE}:manager")),
         all: true,
+        then: Then::Applied(&["manager"]),
+    },
+    Case {
+        what: "a global app middleware before the input is trimmed",
+        change: |http, _| {
+            let global = http["global"].as_array_mut().unwrap();
+            global.insert(0, READS_INPUT.into());
+        },
+        all: true,
+        then: Then::Refused("ReadsInput before TrimStrings"),
+    },
+    Case {
+        what: "Sentry's global middleware",
+        change: |http, _| {
+            for m in SENTRY {
+                push(&mut http["global"], m);
+            }
+        },
+        all: true,
+        then: Then::Applied(&[]),
+    },
+    Case {
+        what: "another middleware of Sentry's",
+        change: |http, _| push(&mut http["global"], "Sentry\\Laravel\\Http\\Other"),
+        all: true,
+        then: Then::Refused("Sentry\\Laravel\\Http\\Other"),
+    },
+    Case {
+        what: "an alias of an app middleware, with a parameter",
+        change: |http, route| {
+            http["aliases"]["role"] = ROLE.into();
+            push(&mut route["middleware"], "role:manager");
+            push(
+                &mut route["middleware_expanded"],
+                &format!("{ROLE}:manager"),
+            );
+        },
+        all: false,
         then: Then::Applied(&["manager"]),
     },
     Case {
@@ -171,6 +237,11 @@ impl Case {
         std::fs::create_dir_all(to.join("app/Http/Middleware")).unwrap();
         let source = app.join("../../bridge-app/app").join(role);
         std::fs::copy(source, to.join(role)).unwrap();
+        std::fs::write(
+            to.join("app/Http/Middleware/ReadsInput.php"),
+            READS_INPUT_PHP,
+        )
+        .unwrap();
         let facts = std::fs::read_to_string(facts).unwrap();
         let plain: Value = serde_json::from_str(&facts).unwrap();
         let mut changed = plain.clone();
@@ -234,6 +305,210 @@ impl Case {
             let applied = (target.applies)(role);
             let at = now[from..].find(&applied);
             from += at.unwrap_or_else(|| panic!("{what}: {applied} in {now}")) + applied.len();
+        }
+    }
+}
+
+/// The report names each of [`SENTRY`] the app runs as skipped.
+pub fn skipped_is_named(case: &Case, got: &Generated) {
+    if case.what != "Sentry's global middleware" {
+        return;
+    }
+    for m in SENTRY {
+        let id = format!("middleware:{m}");
+        let unit = got.report.units.iter().find(|u| u.id == id).unwrap();
+        assert_eq!(unit.status, Status::KeptInPhp, "{id}");
+        assert!(unit.reasons[0].starts_with("skipped: "), "{id}");
+    }
+}
+
+/// A middleware PHP runs before the `web` group's cookies, session and CSRF check: at the start of
+/// the target's `web` group when every `web` route starts with it, else a 501.
+pub struct WebFirst<'a> {
+    pub generate: &'a dyn Fn(&Path, &Path) -> Generated,
+    /// The generated files of the `web` routes and of the group, and what registers `ROUTE`.
+    pub routes: &'static str,
+    pub group: &'static str,
+    pub line: &'static str,
+    /// `EnsureRole:manager` at the start of the group.
+    pub prepended: &'static str,
+}
+
+impl WebFirst<'_> {
+    pub fn check(&self, app: &Path, facts: &Path) {
+        // `routes`: which of the two `web` routes name it, before the group.
+        let run = |group: bool, routes: [bool; 2]| {
+            let dir = tempfile::tempdir().unwrap();
+            let nothing = Case {
+                what: "",
+                change: |_, _| (),
+                all: true,
+                then: Then::Applied(&[]),
+            };
+            let (app, _, facts) = nothing.write(app, facts, dir.path());
+            let mut v: Value =
+                serde_json::from_str(&std::fs::read_to_string(&facts).unwrap()).unwrap();
+            let own = format!("{ROLE}:manager");
+            let laravel = &mut v["laravel"];
+            let members = laravel["http_middleware"]["groups"]["web"]
+                .as_array_mut()
+                .unwrap();
+            if group {
+                members.insert(0, own.clone().into());
+            }
+            let members = members.clone();
+            let uris = ["api/orders/queue", "api/orders/lookup"];
+            for (uri, names) in uris.iter().zip(routes) {
+                let all = laravel["routes"].as_array_mut().unwrap();
+                let route = all.iter_mut().find(|r| r["uri"] == *uri).unwrap();
+                let own: Vec<Value> = names.then(|| own.clone().into()).into_iter().collect();
+                route["middleware"] = [&own[..], &["web".into()]].concat().into();
+                route["middleware_expanded"] = [&own[..], &members[..]].concat().into();
+            }
+            std::fs::write(&facts, v.to_string()).unwrap();
+            (self.generate)(&app, &facts)
+        };
+        let file = |g: &Generated, path: &str| {
+            let found = g.files.iter().find(|f| f.path == path).unwrap();
+            found.contents.clone()
+        };
+        let line = |g: &Generated| {
+            let text = file(g, self.routes);
+            let from = text.find(self.line).unwrap();
+            text[from..].split("\n\n").next().unwrap().to_owned()
+        };
+        let plain = run(false, [false, false]);
+        assert!(!file(&plain, self.group).contains(self.prepended));
+        for (what, got) in [
+            ("the group's", run(true, [false, false])),
+            ("both routes'", run(false, [true, true])),
+        ] {
+            assert!(file(&got, self.group).contains(self.prepended), "{what}");
+            assert_eq!(line(&got), line(&plain), "{what}");
+            let status = |g: &Generated| route_units(g)[ROUTE].status;
+            assert_eq!(status(&got), status(&plain), "{what}");
+        }
+        let one = run(false, [true, false]);
+        assert!(!file(&one, self.group).contains(self.prepended));
+        let named = |r: &String| r.contains("EnsureRole before the web group");
+        assert!(route_units(&one)[ROUTE].reasons.iter().any(named));
+    }
+}
+
+/// A route that binds a model, which PHP looks up before the middleware sorted after
+/// `SubstituteBindings`: a middleware that looks it up runs before those, or the route is a 501.
+pub struct BindsFirst<'a> {
+    pub generate: &'a dyn Fn(&Path, &Path) -> Generated,
+    /// The generated file of the `api` routes and what registers [`BOUND`].
+    pub routes: &'static str,
+    pub line: &'static str,
+    /// The lookup and `EnsureRole:manager` on the route.
+    pub bind: &'static str,
+    pub role: &'static str,
+    /// The generated file with the lookup, and what it has: the key, then the `404`.
+    pub file: &'static str,
+    pub lookup: [&'static str; 2],
+}
+
+const BOUND: &str = "api/orders/{order}/parent";
+/// An app middleware that reads the bound parameter, and one that writes, written into the copy.
+const BETWEEN: [(&str, &str); 2] = [
+    (
+        "ReadsOrder",
+        "if ($request->route('order') === '7') {\n            abort(403);\n        }",
+    ),
+    (
+        "WritesOrder",
+        "\\App\\Models\\Order::query()->update(['reference' => 'x']);",
+    ),
+];
+
+impl BindsFirst<'_> {
+    pub fn check(&self, app: &Path, facts: &Path) {
+        let run = |before: &[&str], after: &[&str], constraint: bool| {
+            let dir = tempfile::tempdir().unwrap();
+            let nothing = Case {
+                what: "",
+                change: |_, _| (),
+                all: true,
+                then: Then::Applied(&[]),
+            };
+            let (app, _, facts) = nothing.write(app, facts, dir.path());
+            for (name, body) in BETWEEN {
+                let php = READS_INPUT_PHP.replace("ReadsInput", name);
+                let (head, rest) = php.split_once("if (").unwrap();
+                let (_, tail) = rest.split_once("}\n").unwrap();
+                let path = app.join(format!("app/Http/Middleware/{name}.php"));
+                std::fs::write(path, format!("{head}{body}\n{tail}")).unwrap();
+            }
+            let mut v: Value =
+                serde_json::from_str(&std::fs::read_to_string(&facts).unwrap()).unwrap();
+            let all = v["laravel"]["routes"].as_array_mut().unwrap();
+            // It takes the same paths, without the middleware: a 501 for that.
+            all.retain(|r| r["uri"] != "api/orders/{number}/{total}");
+            let route = all.iter_mut().find(|r| r["uri"] == BOUND).unwrap();
+            for m in before.iter().chain(after) {
+                push(&mut route["middleware"], m);
+            }
+            let resolved = route["middleware_expanded"].as_array_mut().unwrap();
+            for (i, m) in before.iter().enumerate() {
+                resolved.insert(i, (*m).into());
+            }
+            resolved.extend(after.iter().map(|m| (*m).into()));
+            if constraint {
+                route["wheres"] = json!({"order": "[0-9]+"});
+            }
+            std::fs::write(&facts, v.to_string()).unwrap();
+            (self.generate)(&app, &facts)
+        };
+        let id = format!("route:GET|HEAD {BOUND}");
+        let line = |g: &Generated| {
+            let file = g.files.iter().find(|f| f.path == self.routes).unwrap();
+            let text = &file.contents;
+            let from = text.find(self.line).unwrap();
+            text[from..].split("// ").next().unwrap().to_owned()
+        };
+        let role = format!("{ROLE}:manager");
+        let plain = run(&[], &[], false);
+        assert_eq!(route_units(&plain)[id.as_str()].status, Status::Generated);
+        assert!(!line(&plain).contains(self.bind));
+        let first = line(&run(&[&role], &[], false));
+        assert!(
+            first.contains(self.role) && !first.contains(self.bind),
+            "{first}"
+        );
+
+        let got = run(&[], &[&role], false);
+        assert_eq!(route_units(&got)[id.as_str()].status, Status::Generated);
+        let now = line(&got);
+        let (bind, then) = (now.find(self.bind), now.find(self.role));
+        assert!(bind.is_some() && bind < then, "{now}");
+        let file = got.files.iter().find(|f| f.path == self.file).unwrap();
+        let [key, missing] = self.lookup.map(|part| file.contents.find(part));
+        assert!(key.is_some() && key < missing, "{}", file.contents);
+
+        for (after, constraint, why) in [
+            (
+                "App\\Http\\Middleware\\ReadsOrder",
+                false,
+                "reads the bound route parameter",
+            ),
+            ("App\\Http\\Middleware\\WritesOrder", false, "may write"),
+            (role.as_str(), true, "constraint"),
+        ] {
+            let got = run(&[], &[after], constraint);
+            let units = route_units(&got);
+            let unit = units[id.as_str()];
+            assert_eq!(unit.status, Status::Partial, "{after}");
+            let named = |r: &String| r.contains("SubstituteBindings of");
+            assert!(
+                unit.reasons.iter().any(named),
+                "{after}: {:?}",
+                unit.reasons
+            );
+            let stub = format!("middleware:SubstituteBindings of GET|HEAD {BOUND}");
+            let stub = got.report.units.iter().find(|u| u.id == stub).unwrap();
+            assert!(stub.gaps[0].evidence.contains(why), "{:?}", stub.gaps);
         }
     }
 }

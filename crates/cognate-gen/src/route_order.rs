@@ -350,6 +350,12 @@ impl Facts {
             unchecked,
         }
     }
+
+    /// The route also runs `middleware`, which the generator adds: a dispatcher can't run it for
+    /// a route without it.
+    pub(crate) fn runs(&mut self, middleware: &str) {
+        self.middleware.push_str(middleware);
+    }
 }
 
 /// Whether the generated app keeps PHP's order for two routes that [`order_disagrees`] finds, `a`

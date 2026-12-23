@@ -782,6 +782,13 @@ pub enum AppE {
     QueryParam(String),
     /// `$request->route('name')`: the matched route's parameter, as text.
     RouteParam(String),
+    /// The text a route's model binding queries: the matched route's parameter, or with `int` the
+    /// integer it is; other text is `class`'s missing-model 404.
+    RouteKey {
+        name: String,
+        class: String,
+        int: bool,
+    },
     /// `$request->ip()`.
     ClientIp,
     /// `url($path)`: the absolute URL, from the request's scheme and host.
@@ -3324,6 +3331,7 @@ impl T<'_, '_> {
                     self.app_gap(line, "$request->query() with a default", String::new());
                     return Some(None);
                 }
+                self.uses.query = true;
                 Some(Some((
                     E::App(Box::new(AppE::QueryParam(key.clone()))),
                     Ty::Opt(Box::new(Ty::Str)),

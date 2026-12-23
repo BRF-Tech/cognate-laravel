@@ -1010,6 +1010,13 @@ impl Target for LaravelGo {
         if let Some(test) = route_methods_test_go(app, &not_rendered) {
             add("route_methods_test.go", test);
         }
+        // The gaps of these are each web route's (`route_middleware`).
+        let web_first: Vec<String> = app.routes.web.first().map_or_else(Vec::new, |r| {
+            let list = &app.routes.web_first;
+            list.iter()
+                .map(|m| middleware_expr(&self.notes, app, &mw, &route_unit(r), m))
+                .collect()
+        });
         add(
             "bootstrap/app.go",
             bootstrap(
@@ -1020,6 +1027,7 @@ impl Target for LaravelGo {
                     .iter()
                     .flat_map(|c| &c.members)
                     .any(|m| m.key.0 < 2),
+                &web_first,
             ),
         );
 
@@ -1778,14 +1786,22 @@ fn route_handler(r: &Route, functions: &BTreeMap<(String, String), (String, Vec<
     format!("php.Params(handlers.{handler}{})", params.join(""))
 }
 
-/// A route's own middleware, outermost first (`php.RawBody` before a disk's upload).
-fn route_middleware(n: &Recorder, app: &App, mw: &BTreeMap<String, Mw>, r: &Route) -> Vec<String> {
+/// A route's own middleware, outermost first (`php.RawBody` before a disk's upload), without what
+/// the `web` stack starts with (`stacks`).
+fn route_middleware(
+    n: &Recorder,
+    app: &App,
+    mw: &BTreeMap<String, Mw>,
+    r: &Route,
+    web: bool,
+) -> Vec<String> {
     let unit = route_unit(r);
     let mut out: Vec<String> = r
         .middleware
         .iter()
         .map(|m| middleware_expr(n, app, mw, &unit, m))
         .collect();
+    out.drain(..r.middleware.len() - app.routes.on_route(r, web).len());
     let receives = matches!(
         &r.target,
         RouteTarget::Handler { module, function }
@@ -1893,7 +1909,7 @@ fn cover_block(
                 fields.push("Handler: php.Unrendered".to_owned());
             }
             None => {
-                let mws = route_middleware(n, app, mw, r);
+                let mws = route_middleware(n, app, mw, r, m.key.0 == 0);
                 if !mws.is_empty() {
                     fields.push(format!(
                         "Middleware: []web.Middleware{{{}}}",
@@ -1982,7 +1998,7 @@ fn route_file(
         };
         uses_php = true;
         let mut line = format!("{call}{})", route_handler(r, functions));
-        let mut mw = route_middleware(n, app, mw, r);
+        let mut mw = route_middleware(n, app, mw, r, group == 0);
         if func == "Bare" {
             // No stack runs the connector's route check here: the route does, first.
             mw.insert(0, "php.RouteCheck".to_owned());
@@ -2310,7 +2326,13 @@ fn bridge_env(bridge: &BridgeWiring) -> String {
 }
 
 /// `bootstrap/app.go`: the application's options.
-fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool) -> String {
+fn bootstrap(
+    app: &App,
+    views: bool,
+    converted: &BTreeSet<String>,
+    groups: bool,
+    web_first: &[String],
+) -> String {
     let user = session_user(app).ok().flatten();
     let mut imports: BTreeSet<String> = [
         "time",
@@ -2342,6 +2364,9 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
     }
     if uses_bridge(app) {
         imports.insert("app/bridgeapp".to_owned());
+    }
+    if web_first.iter().any(|m| m.starts_with("handlers.")) {
+        imports.insert("app/handlers".to_owned());
     }
     let mut s = format!(
         "{HEADER}\n// Package bootstrap configures the application: its routes, database, middleware and\n// PHP's error handling.\npackage bootstrap\n\n"
@@ -2534,6 +2559,13 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
     } else {
         "middleware.ValidateCSRFToken{Except: []string{\"*\"}}"
     };
+    if !web_first.is_empty() {
+        let _ = writeln!(
+            s,
+            "\t// What the PHP app runs before its web group's cookies, session and CSRF check.\n\tm.Web.Prepend({})",
+            web_first.join(", ")
+        );
+    }
     s.push_str("\t// The connector's route check, first in both stacks (php/cognate.go), and behind the\n\t// connector (TRUSTED_PROXIES) its address the only proxy whose forwarding headers count.\n\tm.Global.Prepend(php.RouteClaim)\n\tm.Web.Prepend(php.RouteCheck)\n\tm.API.Prepend(php.RouteCheck)\n\tif proxies := php.TrustedProxies(); len(proxies) > 0 {\n\t\tm.Proxies = proxies\n\t}");
     if app.http.proxies.is_empty() {
         s.push('\n');

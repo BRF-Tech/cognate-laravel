@@ -3264,6 +3264,27 @@ impl<'a, 'c> Gen<'a, 'c> {
                     (format!("php.URL(r, {})", bare(t)), Ty::Str)
                 }
                 AppE::RouteParam(name) => (format!("r.PathValue({})", quote(name)), Ty::Str),
+                AppE::RouteKey { name, class, int } => {
+                    self.uses("app/php");
+                    let text = self.hold(format!("r.PathValue({})", quote(name)));
+                    // As `php.Params` does for the handler.
+                    self.line(&format!("if php.EncodedSlash(r) || {text} == \"\" {{"));
+                    self.depth += 1;
+                    self.fail_line("php.NotTranslatedHere(\"a request without the route parameter, or with an encoded slash (%2F) in its path\")");
+                    self.depth -= 1;
+                    self.line("}");
+                    if !int {
+                        return Ok((text, Ty::Str));
+                    }
+                    let key = self.temp();
+                    self.line(&format!("{key}, ok := php.ParamInt({text})"));
+                    self.line("if !ok {");
+                    self.depth += 1;
+                    self.fail_line(&format!("php.ModelNotFound({}, {text})", quote(class)));
+                    self.depth -= 1;
+                    self.line("}");
+                    (key, Ty::Int)
+                }
                 AppE::Attribute { name, ty } => {
                     self.uses("app/php");
                     match ty {

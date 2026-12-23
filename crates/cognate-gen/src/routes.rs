@@ -290,6 +290,36 @@ pub(crate) fn analyze_with_tables(
         if !translated {
             global_stubbed.push((g.clone(), reason, class));
         }
+        // The generated app reads the input trimmed, wherever it reads it.
+        let reads = b
+            .stubs
+            .get(g.split(':').next().unwrap_or(g))
+            .is_some_and(|s| s.uses.input || s.uses.query);
+        if reads
+            && facts
+                .http_middleware
+                .as_ref()
+                .is_some_and(|http| http.before_trim(g))
+        {
+            let name = format!("{} before TrimStrings", names::basename(g));
+            let why = "PHP runs this global middleware before it trims the request's input, and the generated app reads the input trimmed: append it instead (`$middleware->append()`)".to_owned();
+            let module_fn = b.refused_stub(&name, &names::ident(&name), &why);
+            global_refs.push(MiddlewareRef::Stub(module_fn));
+            global_stubbed.push((name, why, GapClass::NotYet));
+        }
+    }
+    for (m, what) in facts
+        .http_middleware
+        .iter()
+        .flat_map(|http| http.global_skipped())
+    {
+        b.units.push(
+            Unit::new(Kind::Middleware, format!("middleware:{m}"), Status::KeptInPhp).reason(
+                format!(
+                    "skipped: {what} and never changes an answer; what the generated app answers isn't monitored"
+                ),
+            ),
+        );
     }
     // The CSRF middleware of the `web` group as `csrf.rs` read it, when the booted app agrees.
     let csrf_class = crate::csrf::analyze(facts).config.class;
@@ -394,6 +424,48 @@ pub(crate) fn analyze_with_tables(
         .filter(|r| !owners.contains_key(&r.label()))
         .map(|r| format!("/{}", r.uri.trim_matches('/')))
         .collect();
+    // What PHP runs on the `web` routes before the group's own middleware. The target's group can
+    // start with what they all start with; the rest is a 501 on its route.
+    let around_web = |r: &PhpRoute| match &facts.http_middleware {
+        Some(http) if is_web(&r.middleware) => http.around_web(r, csrf_class.as_deref()),
+        _ => Default::default(),
+    };
+    let mut web_first: Option<Vec<String>> = None;
+    for r in &sorted {
+        if owners.contains_key(&r.label()) || !is_web(&r.middleware) {
+            continue;
+        }
+        let mut before = around_web(r).0;
+        let shared = match &web_first {
+            Some(first) => first
+                .iter()
+                .zip(&before)
+                .take_while(|(a, b)| a == b)
+                .count(),
+            // Laravel's own (`auth`) needs the session the target starts after it.
+            None => before
+                .iter()
+                .take_while(|m| map_middleware(m).is_none())
+                .count(),
+        };
+        before.truncate(shared);
+        web_first = Some(before);
+    }
+    let web_first = web_first.unwrap_or_default();
+    routes.web_first = global_refs.clone();
+    for m in &web_first {
+        let ctx = MiddlewareCtx {
+            structs,
+            fields: &ctx_fields,
+            relations: &relations,
+            route_names: &route_names,
+            services,
+            app: Some(&app),
+            global: &globals,
+        };
+        let (module_fn, ..) = b.stub(m, facts, &ctx);
+        routes.web_first.push(MiddlewareRef::Stub(module_fn));
+    }
     let (mut forward, prefix_of) = forward_prefixes(&sorted, &owners, &own_uris);
     let mut exact_forward: Vec<ir::ForwardPrefix> = Vec::new();
 
@@ -509,14 +581,31 @@ pub(crate) fn analyze_with_tables(
         // Group and middleware.
         let is_web = is_web(&r.middleware);
         let is_api = !is_web && r.middleware.iter().any(|m| m == "api");
-        let mut middleware = global_refs.clone();
+        let mut middleware = if is_web {
+            routes.web_first.clone()
+        } else {
+            global_refs.clone()
+        };
         let mut stubbed = Vec::new();
         let csrf = (is_web && !csrf_agrees).then(csrf_unread);
-        for u in r.unapplied.iter().chain(&csrf) {
+        let (before, inside) = around_web(r);
+        let misplaced: Vec<_> = before
+            .iter()
+            .skip(web_first.len())
+            .chain(&inside)
+            .map(|m| misplaced_in_web(m))
+            .collect();
+        for u in r.unapplied.iter().chain(&csrf).chain(&misplaced) {
             let module_fn = b.refused_stub(&u.name, &names::ident(&u.name), &u.why);
             stubbed.push((u.name.clone(), u.why.clone(), GapClass::NotYet));
             middleware.push(MiddlewareRef::Stub(module_fn));
         }
+        // PHP looks the route's models up before these, the handler after them.
+        let after_bindings = match &facts.http_middleware {
+            Some(http) => http.after_bindings(r),
+            None => Vec::new(),
+        };
+        let mut bind_at = None;
         for m in &r.middleware {
             if m == "web"
                 || m == "api"
@@ -525,6 +614,9 @@ pub(crate) fn analyze_with_tables(
                 || csrf_class.as_ref() == Some(m)
             {
                 continue;
+            }
+            if after_bindings.contains(&m) {
+                bind_at.get_or_insert(middleware.len());
             }
             let mapped = map_middleware(m);
             // A guard middleware without a session guard to run it on: a 501 stub.
@@ -561,7 +653,9 @@ pub(crate) fn analyze_with_tables(
                     if !translated {
                         stubbed.push((m.clone(), reason.clone(), class));
                     }
-                    middleware.push(MiddlewareRef::Stub(module_fn));
+                    if !(is_web && web_first.contains(m)) {
+                        middleware.push(MiddlewareRef::Stub(module_fn));
+                    }
                 }
             }
         }
@@ -661,6 +755,28 @@ pub(crate) fn analyze_with_tables(
                 (RouteTarget::Handler { module, function }, ok)
             }
         };
+        let mut order_facts = crate::route_order::Facts::of(r);
+        if let Some(at) = bind_at
+            && let RouteTarget::Handler { module, function } = &target
+            && let Some(bound) = b.binds_first(facts, module, function, &after_bindings, &rust_uri)
+        {
+            let module_fn = match bound {
+                Ok(module_fn) => module_fn,
+                Err(why) => {
+                    let name = format!("SubstituteBindings of {label}");
+                    let module_fn = b.refused_stub(&name, "substitute_bindings", &why);
+                    b.summary.route_gaps.push(RouteGap {
+                        route: label.clone(),
+                        gap: format!("middleware `{name}` is a stub that answers 501: {why}"),
+                        class: GapClass::NotYet,
+                    });
+                    stubbed.push((name, why, GapClass::NotYet));
+                    module_fn
+                }
+            };
+            order_facts.runs(&module_fn);
+            middleware.insert(at, MiddlewareRef::Stub(module_fn));
+        }
 
         // A body that only calls packages which read the browser's request (its user, its
         // host): an adapter call runs without that request (docs/bridge.md, Limitations), so
@@ -858,7 +974,7 @@ pub(crate) fn analyze_with_tables(
             order: r.order,
             unit: format!("route:{label}"),
             label,
-            facts: crate::route_order::Facts::of(r),
+            facts: order_facts,
         });
     }
 
@@ -901,6 +1017,9 @@ pub(crate) fn analyze_with_tables(
             1 => routes.api.push(route),
             _ => routes.plain.push(route),
         }
+    }
+    if routes.web.is_empty() && rust_order.web.is_empty() {
+        routes.web_first.clear();
     }
 
     // Jobs and commands call the app's functions and services as handlers do: those are
@@ -2352,6 +2471,20 @@ fn csrf_unread() -> crate::http_middleware::Unapplied {
     }
 }
 
+/// The route's middleware `m`, which PHP runs before the `web` group's cookies, session and CSRF
+/// check or between them, where the target's group can't run it.
+fn misplaced_in_web(m: &str) -> crate::http_middleware::Unapplied {
+    crate::http_middleware::Unapplied {
+        name: format!(
+            "{} before the web group",
+            names::basename(m.split(':').next().unwrap_or(m))
+        ),
+        why: format!(
+            "PHP runs `{m}` before or between the `web` group's cookies, session and CSRF check, and the generated app can only start its `web` group with what every `web` route starts with: it would run after them"
+        ),
+    }
+}
+
 /// The app's middleware `class`: `handle()` translated, or the gaps that stopped it. `None` for a
 /// class that isn't the app's or has no `handle()`.
 #[allow(clippy::type_complexity)]
@@ -2542,7 +2675,153 @@ fn stub_reason(class: &str) -> (String, GapClass) {
     }
 }
 
+/// What the app's middleware `m`, which PHP runs between a route's model bindings (of the
+/// parameters `bound`) and its handler, does that the handler's own lookup after it shows.
+fn seen_after_bindings(facts: &Facts, m: &str, bound: &[String]) -> Option<&'static str> {
+    if tenancy_point(facts, m).is_some() {
+        return Some("starts or ends a tenant");
+    }
+    let class = m.split(':').next().unwrap_or(m);
+    let (_, parsed) = facts.class(class)?;
+    let class = parsed.class(class)?;
+    let injected = body::injected(class);
+    for st in &class.method("handle")?.body {
+        if body::php_writes(st, &injected) {
+            return Some("may write");
+        }
+        let (mut reads, mut next) = (false, false);
+        php::visit_stmt(st, &mut |e| match e {
+            Expr::VarCall(..) => next = true,
+            // Text in the generated app, the model in PHP.
+            Expr::MethodCall { method, args, .. } if method == "route" => {
+                reads |= match Expr::positional(args, 0) {
+                    Some(Expr::Str(name)) => bound.contains(name),
+                    _ => true,
+                };
+            }
+            _ => {}
+        });
+        if reads {
+            return Some("reads the bound route parameter");
+        }
+        if next {
+            break;
+        }
+    }
+    None
+}
+
 impl Builder {
+    /// PHP's `SubstituteBindings` for a route that runs `after` between it and the handler: a
+    /// middleware that looks the handler's models up as the handler does and answers `404` for a
+    /// missing one. The handler looks them up again. `None`: the handler binds none, or isn't
+    /// translated. `Err`: the second lookup could differ from PHP's only one.
+    fn binds_first(
+        &mut self,
+        facts: &Facts,
+        module: &str,
+        function: &str,
+        after: &[&String],
+        uri: &Result<RustUri, String>,
+    ) -> Option<Result<String, String>> {
+        let handlers = &self.handlers.get(module)?.handlers;
+        let Body::Translated(t) = &handlers.iter().find(|h| h.function == function)?.body else {
+            return None;
+        };
+        let (mut stmts, mut names, mut what) = (Vec::new(), Vec::new(), Vec::new());
+        for st in &t.stmts {
+            let body::S::Let {
+                name,
+                value:
+                    bind @ body::E::Bind {
+                        class, key, column, ..
+                    },
+                ..
+            } = st
+            else {
+                break;
+            };
+            if uri.as_ref().is_ok_and(|u| !u.checks.is_empty()) {
+                return Some(Err("the route has a constraint on a parameter (`where()`), and the Rust app checks it after the route's middleware: PHP's `404` for a missing model comes before them".to_owned()));
+            }
+            let body::E::Var(var, ty) = &**key else {
+                return Some(Err(format!(
+                    "the key of `${name}` isn't the route's parameter"
+                )));
+            };
+            let own = uri.as_ref().ok()?.params.iter().find(|p| p.0 == *name);
+            let int = match (own, ty) {
+                (Some((_, _, false)), body::Ty::Int) => true,
+                (Some((_, _, false)), body::Ty::Str) => false,
+                _ => {
+                    return Some(Err(format!(
+                        "`{{{name}}}` isn't a whole segment of text or an integer"
+                    )));
+                }
+            };
+            let own = own.map(|p| p.1.clone()).unwrap_or_default();
+            let by = column
+                .as_ref()
+                .map(|c| format!(" by {c}"))
+                .unwrap_or_default();
+            what.push(format!("{{{own}}}: {class}{by}"));
+            let read = body::AppE::RouteKey {
+                name: own,
+                class: class.clone(),
+                int,
+            };
+            for (name, value) in [
+                (var.clone(), body::E::App(Box::new(read))),
+                (format!("_{name}"), bind.clone()),
+            ] {
+                stmts.push(body::S::Let {
+                    name,
+                    value,
+                    mutable: false,
+                });
+            }
+            names.push(name.clone());
+        }
+        if names.is_empty() {
+            return None;
+        }
+        for m in after {
+            if let Some(does) = seen_after_bindings(facts, m, &names) {
+                return Some(Err(format!(
+                    "PHP looks the route's model up before `{m}`, which {does}, and the generated app's handler looks it up after it"
+                )));
+            }
+        }
+        stmts.push(body::S::Next);
+        let key = format!("{SUBSTITUTE_BINDINGS} ({})", what.join(", "));
+        if !self.stubs.contains_key(&key) {
+            let function = names::unique(
+                names::ident(&format!("bind_{}", names::snake(&names.join("_")))),
+                &mut self.stub_names,
+            );
+            self.units.push(
+                Unit::new(Kind::Middleware, format!("middleware:{key}"), Status::Generated)
+                    .file(format!("src/http/middleware/{function}.rs"))
+                    .reason("PHP answers 404 for a missing model before the route's other middleware; the handler looks it up again"),
+            );
+            self.stubs.insert(
+                key.clone(),
+                ir::MiddlewareStub {
+                    module: function.clone(),
+                    function,
+                    php_class: key.clone(),
+                    parameters: Vec::new(),
+                    reason: String::new(),
+                    body: Some(stmts),
+                    source: None,
+                    uses: crate::body::MiddlewareUses::default(),
+                    params: Vec::new(),
+                },
+            );
+        }
+        Some(Ok(middleware_path(&self.stubs[&key], "")))
+    }
+
     /// Takes back a handler whose body is a stub only because of (b) package calls, and that
     /// serves one route: its route goes to PHP whole instead. Returns the gaps.
     fn package_only(&mut self, module: &str, function: &str) -> Option<Vec<Gap>> {

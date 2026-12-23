@@ -63,6 +63,28 @@ pub const GLOBAL_KNOWN: &[(&str, &str)] = &[
     ),
 ];
 
+/// Global middleware of a package that never changes an answer, and what the generated app goes
+/// without: it is left out, and the report says so. Each `handle()` was read in sentry-laravel
+/// 3.8.2, 4.32.0 and 5.0.0-RC1: it returns `$next($request)` as it is on every path.
+pub const GLOBAL_SKIPPED: &[(&str, &str)] = &[
+    (
+        "Sentry\\Laravel\\Http\\SetRequestMiddleware",
+        "it keeps a copy of the request for Sentry's events",
+    ),
+    (
+        "Sentry\\Laravel\\Http\\SetRequestIpMiddleware",
+        "it adds the client's address to Sentry's events",
+    ),
+    (
+        "Sentry\\Laravel\\Http\\FlushEventsMiddleware",
+        "it sends Sentry's events after the answer",
+    ),
+    (
+        "Sentry\\Laravel\\Tracing\\Middleware",
+        "it times the request for Sentry's traces",
+    ),
+];
+
 pub(crate) const TRIM: &str = "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings";
 pub(crate) const EMPTY_TO_NULL: &str =
     "Illuminate\\Foundation\\Http\\Middleware\\ConvertEmptyStringsToNull";
@@ -171,9 +193,19 @@ impl HttpMiddleware {
     pub fn global_own(&self) -> Vec<String> {
         self.global
             .iter()
-            .filter(|m| !GLOBAL_KNOWN.iter().any(|(known, _)| known == m))
+            .filter(|m| {
+                let mut known = GLOBAL_KNOWN.iter().chain(GLOBAL_SKIPPED);
+                !known.any(|(known, _)| known == m)
+            })
             .cloned()
             .collect()
+    }
+
+    /// The app's [`GLOBAL_SKIPPED`] middleware.
+    pub fn global_skipped(&self) -> impl Iterator<Item = &(&'static str, &'static str)> {
+        GLOBAL_SKIPPED
+            .iter()
+            .filter(|(m, _)| self.global.iter().any(|g| g == m))
     }
 
     /// Whether the `web` group runs the CSRF middleware `class` and no other, or none for `None`:
@@ -223,9 +255,11 @@ impl HttpMiddleware {
             let Some(members) = self.group(name) else {
                 let class = self.class_of(name);
                 let known = ALIASES.iter().find(|(alias, _)| *alias == base_name(name));
-                // An alias the generator knows by name that stands for another class here.
+                // An alias the generator knows by name that stands for another class here, and any
+                // alias of an app class, which is translated as if the route named the class.
                 let shown = match known {
                     Some((_, laravel)) if base_name(&class) != *laravel => class.clone(),
+                    None if is_app_class(&class) => class.clone(),
                     _ => name.clone(),
                 };
                 self.take(r, &excluded, &class, shown, &mut out, &mut unapplied);
@@ -318,6 +352,65 @@ impl HttpMiddleware {
         out.sort_by_key(place);
     }
 
+    /// The middleware of the web route `r` that PHP runs before the `web` group's own (cookies,
+    /// session, CSRF; `csrf` is the app's CSRF class), and the ones it runs between those.
+    ///
+    /// A group's or the app's `prepend` puts them there, and the router's priority list leaves an
+    /// app middleware where it is. Facts without the resolved list give the registered order.
+    pub fn around_web(&self, r: &PhpRoute, csrf: Option<&str>) -> (Vec<String>, Vec<String>) {
+        let order: Vec<String> = match &r.middleware_expanded {
+            Some(list) => list.iter().map(|m| class(m)).collect(),
+            None => r.middleware.iter().flat_map(|m| self.resolve(m)).collect(),
+        };
+        let theirs =
+            |m: &str| WEB_ALWAYS.contains(&m) || CSRF.contains(&m) || csrf.is_some_and(|c| c == m);
+        let (Some(first), Some(last)) = (
+            order.iter().position(|m| theirs(m)),
+            order.iter().rposition(|m| theirs(m)),
+        ) else {
+            return Default::default();
+        };
+        let (mut before, mut inside) = (Vec::new(), Vec::new());
+        for m in &r.middleware {
+            let class = self.class_of(m);
+            if self.groups.contains_key(m) || theirs(&class) || class == SUBSTITUTE_BINDINGS {
+                continue;
+            }
+            match order.iter().position(|x| *x == class) {
+                Some(at) if at < first => before.push(m.clone()),
+                Some(at) if at < last => inside.push(m.clone()),
+                _ => {}
+            }
+        }
+        (before, inside)
+    }
+
+    /// The middleware of `r` that PHP runs after `SubstituteBindings`, so not for a request whose
+    /// model is missing.
+    pub fn after_bindings<'r>(&self, r: &'r PhpRoute) -> Vec<&'r String> {
+        let order: Vec<String> = r
+            .middleware_expanded
+            .iter()
+            .flatten()
+            .map(|m| class(m))
+            .collect();
+        let at = |class: &str| order.iter().position(|m| m == class);
+        let Some(bound) = at(SUBSTITUTE_BINDINGS) else {
+            return Vec::new();
+        };
+        r.middleware
+            .iter()
+            .filter(|m| at(&self.class_of(m)).is_some_and(|i| i > bound))
+            .collect()
+    }
+
+    /// Whether PHP runs the global middleware `m` before one that trims the request's input.
+    pub fn before_trim(&self, m: &str) -> bool {
+        let at = |m: &str| self.global.iter().position(|g| g == m);
+        let trims = GLOBAL_ALWAYS.iter().filter_map(|t| at(t)).max();
+        matches!((at(m), trims), (Some(own), Some(trims)) if own < trims)
+    }
+
     /// The classes a middleware name stands for: a group's members, or one.
     fn resolve(&self, name: &str) -> Vec<String> {
         self.group(name)
@@ -386,6 +479,10 @@ fn runs(r: &PhpRoute, excluded: &[String], class: &str) -> Runs {
 
 fn same(listed: &str, class: &str) -> bool {
     listed.trim_start_matches('\\') == class
+}
+
+fn is_app_class(m: &str) -> bool {
+    m.starts_with("App\\") || m.starts_with("Modules\\")
 }
 
 fn base_name(m: &str) -> &str {
@@ -501,6 +598,57 @@ mod tests {
         let (runs, unapplied) = run(&http, &["api"], &["Acme\\Base"], Some(&[AUTH]));
         assert_eq!(runs, ["api", AUTH]);
         assert_eq!(unapplied, ["Acme\\Gate or not"]);
+    }
+
+    #[test]
+    fn an_alias_of_an_app_class_is_the_class() {
+        let role = "App\\Http\\Middleware\\EnsureRole";
+        let http = http(|v| {
+            v["aliases"]["role"] = role.into();
+            v["aliases"]["permission"] = "Acme\\Permission".into();
+        });
+        let (runs, _) = run(
+            &http,
+            &["api", "role:manager", "permission:edit"],
+            &[],
+            None,
+        );
+        assert_eq!(runs, ["api", &format!("{role}:manager"), "permission:edit"]);
+    }
+
+    #[test]
+    fn a_middleware_before_or_inside_the_web_group_is_found() {
+        let own = ["App\\First", "App\\Between", "App\\Last"];
+        let http = http(|v| {
+            let web = v["groups"]["web"].as_array_mut().unwrap();
+            web.push(own[2].into());
+            web.insert(4, own[1].into());
+            web.insert(0, own[0].into());
+        });
+        let route = |expanded: Option<Vec<String>>| {
+            let facts = json!({ "laravel": { "routes": [{
+                "method": "GET", "uri": "a", "middleware": ["web"], "middleware_expanded": expanded,
+            }] } });
+            let mut routes = crate::facts::routes_of(&facts);
+            HttpMiddleware::apply(Some(&http), &mut routes);
+            http.around_web(&routes[0], Some(CSRF[0]))
+        };
+        let found = (vec![own[0].to_owned()], vec![own[1].to_owned()]);
+        assert_eq!(route(None), found);
+        assert_eq!(route(http.group("web")), found);
+        // The priority list moved the session middleware before it.
+        let mut sorted = http.group("web").unwrap();
+        sorted.rotate_left(1);
+        assert_eq!(route(Some(sorted)).0, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_global_middleware_before_the_trimming_is_found() {
+        let http = http(|v| {
+            v["global"] = json!(["App\\A", TRIM, "App\\B", EMPTY_TO_NULL, "App\\C"]);
+        });
+        let before = ["App\\A", "App\\B", "App\\C"].map(|m| http.before_trim(m));
+        assert_eq!(before, [true, true, false]);
     }
 
     #[test]

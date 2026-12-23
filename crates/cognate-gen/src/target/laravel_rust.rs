@@ -178,6 +178,7 @@ impl Target for LaravelRust {
         add(
             "src/routes/web.rs",
             route_file(
+                app,
                 &app.routes.web,
                 "web",
                 "the `web` group (sessions, cookies, CSRF)",
@@ -188,6 +189,7 @@ impl Target for LaravelRust {
         add(
             "src/routes/api.rs",
             route_file(
+                app,
                 &app.routes.api,
                 "api",
                 "the `api` group (stateless, under the API prefix)",
@@ -198,6 +200,7 @@ impl Target for LaravelRust {
         add(
             "src/routes/plain.rs",
             route_file(
+                app,
                 &app.routes.plain,
                 "plain",
                 "no middleware group",
@@ -1531,6 +1534,20 @@ fn app_rs(app: &App) -> String {
         "\n        // Behind the connector, only its address may name the client (X-Forwarded-For,\n        // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, no proxy\n        // is trusted; an entry that isn't an address stops the app at boot.\n        .with_middleware(|middleware, _| {\n            if let Ok(proxies) = std::env::var(\"TRUSTED_PROXIES\") {\n                middleware.trust_proxies(proxies.split(',').map(str::trim).filter(|p| !p.is_empty()));\n            }\n        })",
         );
     }
+    if !app.routes.web_first.is_empty() {
+        // Prepended before the input check and the route check are, so it runs after them.
+        s.push_str(
+            "\n        // What the PHP app runs before its `web` group's cookies, session and CSRF check.\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n",
+        );
+        for m in app.routes.web_first.iter().rev() {
+            let _ = writeln!(
+                s,
+                "                web.prepend(crate::http::{});",
+                middleware_expr(m)
+            );
+        }
+        s.push_str("            });\n        })");
+    }
     if php_input {
         // The input check (src/http/php_input.rs) right after the route check in both groups,
         // before sessions and CSRF: prepended first, so the route check's prepend comes before
@@ -2090,7 +2107,13 @@ fn middleware_expr(m: &MiddlewareRef) -> String {
     }
 }
 
-fn route_line(r: &Route, indent: &str, checked: bool, input_check: bool) -> String {
+fn route_line(
+    r: &Route,
+    on_route: &[MiddlewareRef],
+    indent: &str,
+    checked: bool,
+    input_check: bool,
+) -> String {
     let mut s = String::new();
     let _ = writeln!(
         s,
@@ -2145,7 +2168,7 @@ fn route_line(r: &Route, indent: &str, checked: bool, input_check: bool) -> Stri
             "\n{indent}    .middleware(crate::http::php_input::input_check)"
         );
     }
-    for m in &r.middleware {
+    for m in on_route {
         let _ = write!(line, "\n{indent}    .middleware({})", middleware_expr(m));
     }
     line.push_str(";\n");
@@ -2154,6 +2177,7 @@ fn route_line(r: &Route, indent: &str, checked: bool, input_check: bool) -> Stri
 }
 
 fn route_file(
+    app: &App,
     routes: &[Route],
     file: &str,
     what: &str,
@@ -2178,6 +2202,10 @@ fn route_file(
     for r in routes {
         by_domain.entry(r.domain.clone()).or_default().push(r);
     }
+    let line = |r: &Route, indent: &str| {
+        let on_route = app.routes.on_route(r, file == "web");
+        route_line(r, on_route, indent, file == "plain", input_check(r))
+    };
     // Domain routes first: they take precedence, and the first registered wins.
     let mut first = true;
     for (domain, list) in by_domain.iter().rev() {
@@ -2189,13 +2217,13 @@ fn route_file(
             Some(d) => {
                 let _ = writeln!(s, "    route.domain({}).group(|route| {{", lit(d));
                 for r in list {
-                    s.push_str(&route_line(r, "        ", file == "plain", input_check(r)));
+                    s.push_str(&line(r, "        "));
                 }
                 s.push_str("    });\n");
             }
             None => {
                 for r in list {
-                    s.push_str(&route_line(r, "    ", file == "plain", input_check(r)));
+                    s.push_str(&line(r, "    "));
                 }
             }
         }

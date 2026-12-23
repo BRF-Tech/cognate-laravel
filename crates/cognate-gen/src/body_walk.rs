@@ -533,7 +533,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
         AppE::HasAttribute(_) => {}
         AppE::Validated(_) => {}
         AppE::QueryParam(_) => {}
-        AppE::RouteParam(_) => {}
+        AppE::RouteParam(_) | AppE::RouteKey { .. } => {}
         AppE::ClientIp => {}
         AppE::Url(x) => each_call(x, f),
         AppE::ValidatedJson { path: _, keys: _ } => {}
