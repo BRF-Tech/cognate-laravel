@@ -4446,7 +4446,7 @@ diff_coverage?    { recorded, replayed, only[]?, complete { routes, verified_by_
 
 ## Not generated yet
 
-Feature tests (`#[laravel::test]`), form requests, event listeners, notifications and mail are
+Feature tests (`#[laravel::test]`), event listeners, notifications and mail are
 counted in `deferred` (from the audit) and planned. Translating a feature test needs
 what the differential test already replays (the request, the acting user, the database state),
 plus Pest's and PHPUnit's assertion APIs mapped to Laravel Rust's test client; until then the

@@ -47,7 +47,7 @@ CI runs [common packages](docs/bridge.md#the-package-matrix) from Rust end to en
 
 ## 2. Convert
 
-> **Most routes of most ordinary apps answer `501` today.** In one sample blog app with 52 routes, about one route in ten was translated in full. We are working on the common patterns in [the table below](#what-works-and-what-answers-501). [Connect](#1-connect) doesn't depend on any of this.
+> **Many routes of ordinary apps still answer `501` today.** In one sample blog app with 52 routes, 34 gave PHP's answer on Laravel Rust and 30 on Laravel Go. We are working on the common patterns in [the table below](#what-works-and-what-answers-501). [Connect](#1-connect) doesn't depend on any of this.
 
 1. **Collect facts.** `cognate-facts` reads types, routes and models from a copy of the PHP app.
 2. **Audit.** `cargo cognate audit` reports what needs care and how each Composer package maps.
@@ -69,9 +69,11 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | Routes, middleware, inline `validate()`, handlers | Translated by rules; other constructs answer 501 | Fewer constructs than Rust |
 | Validation rules | The common rules run as Laravel runs them: on the value as it was sent, in the rules' order, with its English messages. Any other rule answers 501 | The same |
 | Laravel's own routes (`/up`, `sanctum/csrf-cookie`, `Route::view()`) | Yes; forwarded to PHP where the app listens to the health event or the route's settings can't be read | The same |
-| Form requests | 501 | 501 |
+| Form requests (`store(StorePostRequest $request)`) | Yes, for a class with `rules()`, `messages()`, `attributes()` and a one-line `authorize()`; `prepareForValidation()`, `withValidator()`, `after()` and computed rules answer 501 | The same |
 | Models and relations | Yes; some relations in JSON answer 501 | Fewer: only belongs-to, has-one and has-many relations load |
-| Models with `SoftDeletes`, or a package trait other than Sanctum's `HasApiTokens` | 501 where the model is used | 501 where the model is used |
+| `SoftDeletes` | Yes: queries, relations and route binding leave the deleted rows out, and `delete()`, `restore()`, `forceDelete()`, `withTrashed()` and `onlyTrashed()` work; `destroy()`, `pluck()`, `firstOrCreate()` and `updateOrCreate()` on such a model answer 501 | The same |
+| Models with a package trait other than Sanctum's `HasApiTokens` | 501 where the model is used | 501 where the model is used |
+| `withCount('comments')` | Yes; a condition, an alias or `orderBy('comments_count')` answers 501 | The same; many-to-many relations answer 501 |
 | `create([...])`, `update([...])` with the keys written out | Yes; some cases answer 501 | Yes; more cases answer 501 |
 | `create($data)`, `update($data)`, `fill($data)` with a whole array | Yes, for the array `$request->validate([...])` returned, changed or not; 501 for any other array | The same |
 | `$model->delete()`, `destroy($id)` | Yes; 501 when an observer listens to `deleting`, or its `deleted` can't be translated | The same |
