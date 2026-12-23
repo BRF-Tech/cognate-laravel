@@ -26,6 +26,10 @@ use crate::php::not_translated;
 pub enum Rule<'a> {
     /// `max:3`.
     Text(&'a str),
+    /// `Rule::enum()` with the values of the enum's cases, `whole` when they are ints.
+    Enum { values: &'a [&'a str], whole: bool },
+    /// `unique` but for the row whose `column` holds the call's `at`th ignored value.
+    Ignoring { rule: &'a str, column: &'a str, at: usize },
     /// A rule object or a closure; the text says which.
     Unread(&'a str),
 }
@@ -64,8 +68,9 @@ pub struct Valid {
 }
 
 /// PHP's `$request->validate([...])`: who may submit it, the input as PHP's middleware leaves it,
-/// the rules. An answer `422` or a redirect back with the messages is laravel-rust's own.
-pub async fn validate<T>(request: &mut Request) -> laravel::Result<Valid>
+/// the rules. `ignored` is what its `unique` rules leave out, as text. An answer `422` or a redirect
+/// back with the messages is laravel-rust's own.
+pub async fn validate<T>(request: &mut Request, ignored: &[String]) -> laravel::Result<Valid>
 where
     T: serde::de::DeserializeOwned + Input + Send,
 {
@@ -79,6 +84,10 @@ where
     let mut files: Files = Vec::new();
     // The input tree has no uploaded files: laravel-rust reads them, and checks their size.
     if crate::http::php_input::multipart(request) {
+        let file = |rule: &Rule| matches!(rule, Rule::Text(t) if ["file", "image", "mimes", "mimetypes", "extensions", "dimensions"].contains(&t.split(':').next().unwrap_or_default()));
+        if rules.fields.iter().any(|(key, list)| key.contains(['.', '*']) && list.iter().any(file)) {
+            return Err(not_translated("the rules of a list of uploaded files"));
+        }
         match request.validate::<T>().await {
             Ok(valid) => files.extend(valid.files().into_iter().map(|key| (key, None))),
             Err(ValidationError::Failed(error)) => return Err(error),
@@ -95,7 +104,7 @@ where
             }
         }
     }
-    match check(rules, &data, &files).await? {
+    match check(rules, &data, &files, ignored).await? {
         Ok(data) => Ok(Valid { data, files: files.into_iter().map(|(key, _)| key).collect() }),
         Err(invalid) => {
             // PHP's old input has the query's keys; without a body to merge them into,
@@ -139,16 +148,25 @@ fn php_value(v: Value) -> Value {
 // The rules -----------------------------------------------------------------------------------
 
 /// A rule read: its name in snake case and its arguments.
+#[derive(Clone)]
 struct Read<'a> {
     name: &'a str,
     args: Vec<String>,
+}
+
+/// A key's rules, `None` for one PHP can't read here.
+struct Field<'a> {
+    key: String,
+    /// The rule key with `*` it comes from (`$implicitAttributes`).
+    star: Option<&'a str>,
+    rules: Vec<Result<Read<'a>, &'a str>>,
 }
 
 struct Checker<'a> {
     rules: &'a Rules<'a>,
     data: &'a Map<String, Value>,
     files: &'a Files,
-    fields: Vec<(&'a str, Vec<Result<Read<'a>, &'a str>>)>,
+    fields: Vec<Field<'a>>,
 }
 
 /// Runs the rules: PHP's `$validator->validated()`, or its messages.
@@ -156,27 +174,59 @@ pub async fn check(
     rules: &Rules<'_>,
     data: &Map<String, Value>,
     files: &Files,
+    ignored: &[String],
 ) -> laravel::Result<Result<Map<String, Value>, InvalidInput>> {
     if let Some(why) = rules.unread {
         return Err(not_translated(why));
     }
-    let mut fields = Vec::new();
+    if rules.fields.iter().any(|(key, _)| key.contains(['.', '*'])) && data.iter().any(|(k, v)| dotted(k, v)) {
+        return Err(not_translated("nested validation keys of an input whose own keys have a dot or `*`"));
+    }
+    let mut fields: Vec<Field> = Vec::new();
+    let mut opened = Vec::new();
     for (key, list) in rules.fields {
         let mut read = Vec::new();
         for rule in *list {
             read.push(match rule {
                 Rule::Text(text) => Ok(read_rule(text)?),
+                Rule::Enum { values, whole } => Ok(Read {
+                    name: if *whole { WHOLE_ENUM } else { ENUM },
+                    args: values.iter().map(|v| (*v).to_owned()).collect(),
+                }),
+                Rule::Ignoring { rule, column, at } => {
+                    let mut rule = read_rule(rule)?;
+                    if rule.args.len() == 1 {
+                        rule.args.push("NULL".to_owned());
+                    }
+                    rule.args.extend([ignored.get(*at).cloned().unwrap_or_default(), (*column).to_owned()]);
+                    Ok(rule)
+                }
                 Rule::Unread(what) => Err(*what),
             });
         }
-        fields.push((*key, read));
+        if key.contains('*') {
+            opened.push((*key, read));
+        } else {
+            fields.push(Field { key: (*key).to_owned(), star: None, rules: read });
+        }
+    }
+    // PHP opens the keys with `*` in the data and puts what it finds after the others.
+    let explicit = fields.len();
+    for (star, read) in opened {
+        for key in open(star, data)? {
+            match fields.iter().position(|f| f.key == key) {
+                None => fields.push(Field { key, star: Some(star), rules: read.clone() }),
+                Some(at) if at >= explicit => fields[at].rules.extend(read.iter().cloned()),
+                Some(_) => return Err(not_translated(format!("the validation key {key} beside {star}"))),
+            }
+        }
     }
     let v = Checker { rules, data, files, fields };
     let mut invalid = InvalidInput::new();
-    for (key, list) in &v.fields {
-        if key.contains(['.', '*']) {
-            v.nested(key, list)?;
-            continue;
+    for Field { key, star, rules: list } in &v.fields {
+        let key = key.as_str();
+        if key.contains('.') && v.file(key.split('.').next().unwrap_or_default()) {
+            return Err(not_translated(format!("the validation key {key} under an uploaded file")));
         }
         let mut failed = false;
         let mut implicit_failed = false;
@@ -190,6 +240,9 @@ pub async fn check(
                     continue;
                 }
             };
+            if star.is_some() && depends(rule.name) && rule.args.iter().any(|a| a.contains('*')) {
+                return Err(not_translated(format!("the rule {} of a field under `*`", rule.name)));
+            }
             // PHP doesn't ask the database about a field that failed already.
             if failed && matches!(rule.name, "exists" | "unique") {
                 continue;
@@ -199,30 +252,110 @@ pub async fn check(
             };
             failed = true;
             implicit_failed |= implicit(rule.name);
-            invalid.add(*key, v.message(key, rule, numeric)?);
+            invalid.add(key, v.message(key, rule, numeric)?);
             if v.has(key, &["bail"]) || implicit_failed {
                 break;
             }
         }
         // The file's own messages, after the rules this file runs.
         if !(failed && (implicit_failed || v.has(key, &["bail"])))
-            && let Some((_, Some(messages))) = files.iter().find(|(k, _)| k == key)
+            && let Some((_, Some(messages))) = files.iter().find(|(k, _)| *k == key)
         {
             for message in messages {
-                invalid.add(*key, message.clone());
+                invalid.add(key, message.clone());
             }
         }
     }
     if !invalid.errors().is_empty() {
         return Ok(Err(invalid));
     }
-    let mut out = Map::new();
-    for (key, _) in &v.fields {
-        if let Some(value) = data.get(*key) {
-            out.insert((*key).to_owned(), value.clone());
+    let mut out = Value::Object(Map::new());
+    for Field { key, rules, .. } in &v.fields {
+        let Some(value) = v.get(key) else { continue };
+        // `$excludeUnvalidatedArrayKeys`: of an array whose keys have rules, those keys alone.
+        let list = rules.iter().flatten().any(|r| matches!(r.name, "array" | "list") && r.args.is_empty());
+        let under = |f: &Field| f.key.strip_prefix(key.as_str()).is_some_and(|rest| rest.starts_with('.'));
+        if list && !value.is_null() && v.fields.iter().any(under) {
+            continue;
         }
+        put(&mut out, key, value.clone());
     }
-    Ok(Ok(out))
+    let Value::Object(out) = out else { return Ok(Ok(Map::new())) };
+    Ok(Ok(out.into_iter().map(|(key, value)| (key, php_value(value))).collect()))
+}
+
+/// Whether a key of the input, at any depth, has a dot or `*`.
+fn dotted(key: &str, v: &Value) -> bool {
+    key.contains(['.', '*'])
+        || match v {
+            Value::Array(a) => a.iter().any(|v| dotted("", v)),
+            Value::Object(o) => o.iter().any(|(k, v)| dotted(k, v)),
+            _ => false,
+        }
+}
+
+/// An array's values under their keys; none for another value.
+fn items(v: &Value) -> Vec<(String, &Value)> {
+    match v {
+        Value::Array(a) => a.iter().enumerate().map(|(i, v)| (i.to_string(), v)).collect(),
+        Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), v)).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `explodeWildcardRules`: the keys of the data a rule key with `*` stands for, in PHP's order.
+fn open(star: &str, data: &Map<String, Value>) -> laravel::Result<Vec<String>> {
+    let gap = || not_translated(format!("the validation key {star}"));
+    let mut parts = star.split('.');
+    let top = parts.next().unwrap_or_default();
+    let parts: Vec<&str> = parts.collect();
+    if top.contains('*') || parts.iter().any(|p| p.is_empty() || (p.contains('*') && *p != "*")) {
+        return Err(gap());
+    }
+    let Some(value) = data.get(top) else {
+        return Ok(Vec::new());
+    };
+    // A name after the last `*` is there for each item, whatever the item is.
+    let last = parts.iter().rposition(|p| *p == "*").unwrap_or_default();
+    let mut found: Vec<(String, &Value)> = vec![(top.to_owned(), value)];
+    for part in &parts[..=last] {
+        found = found
+            .iter()
+            .flat_map(|(at, value)| {
+                items(value)
+                    .into_iter()
+                    .filter(|(k, _)| *part == "*" || k == part)
+                    .map(move |(k, v)| (format!("{at}.{k}"), v))
+            })
+            .collect();
+    }
+    let tail: String = parts[last + 1..].iter().flat_map(|p| [".", p]).collect();
+    // Under a last `*` PHP finds the items that hold keys after those that don't.
+    let holds = |v: &Value| tail.is_empty() && !items(v).is_empty();
+    let (after, first): (Vec<_>, Vec<_>) = found.into_iter().partition(|(_, v)| holds(v));
+    Ok(first.into_iter().chain(after).map(|(key, _)| key + &tail).collect())
+}
+
+/// `Arr::set()`.
+fn put(out: &mut Value, key: &str, value: Value) {
+    if let Value::Array(a) = out {
+        *out = Value::Object(std::mem::take(a).into_iter().enumerate().map(|(i, v)| (i.to_string(), v)).collect());
+    } else if !out.is_object() {
+        *out = Value::Object(Map::new());
+    }
+    let Value::Object(map) = out else { return };
+    match key.split_once('.') {
+        None => {
+            map.insert(key.to_owned(), value);
+        }
+        Some((first, rest)) => put(map.entry(first).or_insert(Value::Null), rest, value),
+    }
+}
+
+/// `$dependentRules`: their arguments name other fields.
+fn depends(name: &str) -> bool {
+    name.starts_with("required_")
+        || matches!(name, "after" | "after_or_equal" | "before" | "before_or_equal" | "confirmed" | "different" | "gt" | "gte" | "lt" | "lte" | "same" | "unique")
 }
 
 /// `ValidationRuleParser::parseStringRule`: the name, and the arguments as `str_getcsv` cuts them.
@@ -237,7 +370,7 @@ fn read_rule(text: &str) -> laravel::Result<Read<'_>> {
         "notregex" => "not_regex",
         name => name,
     };
-    if !name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_') {
+    if name == ENUM || !name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_') {
         return Err(not_translated(format!("a validation rule that isn't translated: {name}")));
     }
     let args = match args {
@@ -301,13 +434,17 @@ fn implicit(name: &str) -> bool {
     name == "filled" || ["required", "present", "missing", "accepted", "declined"].iter().any(|p| name == *p || name.starts_with(&format!("{p}_")) && name != "required_array_keys")
 }
 
+/// `Rule::enum()`, which has no name a text can call it by.
+const ENUM: &str = "enum";
+const WHOLE_ENUM: &str = "enum of ints";
+
 const NUMERIC: [&str; 3] = ["numeric", "integer", "decimal"];
 
 impl Checker<'_> {
     fn has(&self, key: &str, names: &[&str]) -> bool {
         self.fields
             .iter()
-            .any(|(k, list)| *k == key && list.iter().flatten().any(|r| names.contains(&r.name)))
+            .any(|f| f.key == key && f.rules.iter().flatten().any(|r| names.contains(&r.name)))
     }
 
     fn file(&self, key: &str) -> bool {
@@ -345,7 +482,7 @@ impl Checker<'_> {
         if name.starts_with("exclude") || self.file(key) {
             return true;
         }
-        let value = self.data.get(key);
+        let value = self.get(key);
         if value.is_none() && self.has(key, &["sometimes"]) {
             return false;
         }
@@ -360,30 +497,9 @@ impl Checker<'_> {
         }
     }
 
-    /// A key with dots or `*`. With nothing under its first name PHP has nothing to run, unless a
-    /// rule is one that runs on a missing value.
-    fn nested(&self, key: &str, list: &[Result<Read<'_>, &str>]) -> laravel::Result<()> {
-        let gap = || Err(not_translated(format!("a nested validation key: {key}")));
-        let top = key.split('.').next().unwrap_or_default();
-        if top == "*" || top.contains('\\') || self.file(top) {
-            return gap();
-        }
-        let star = key.contains('*');
-        match self.data.get(top) {
-            None if star => Ok(()),
-            // `Validator::validated()` drops an empty array whose keys have rules of their own.
-            Some(Value::Array(a)) if a.is_empty() && key == format!("{top}.*") && !self.has(top, &["array", "list"]) => Ok(()),
-            Some(Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)) if key == format!("{top}.*") => Ok(()),
-            None if !star
-                && list.iter().all(|r| match r {
-                    Ok(r) => !implicit(r.name) && !r.name.starts_with("exclude"),
-                    Err(_) => false,
-                }) =>
-            {
-                Ok(())
-            }
-            _ => gap(),
-        }
+    /// The rule key with `*` the key comes from.
+    fn star(&self, key: &str) -> Option<&str> {
+        self.fields.iter().find(|f| f.key == key).and_then(|f| f.star)
     }
 
     /// `validateRequired`.
@@ -414,7 +530,7 @@ impl Checker<'_> {
             };
         }
         let null = Value::Null;
-        let value = self.data.get(key).unwrap_or(&null);
+        let value = self.get(key).unwrap_or(&null);
         let args = &rule.args;
         let gap = |what: &str| not_translated(format!("the rule {name} of {what}"));
         let least = |n: usize| {
@@ -427,8 +543,8 @@ impl Checker<'_> {
         let mut numeric = false;
         let pass = match name {
             "required" => self.required(key),
-            "present" => self.data.contains_key(key),
-            "filled" => !self.data.contains_key(key) || self.required(key),
+            "present" => self.get(key).is_some(),
+            "filled" => self.get(key).is_none() || self.required(key),
             "accepted" | "declined" if args.is_empty() => {
                 let texts: [&str; 3] = if name == "accepted" { ["yes", "on", "1"] } else { ["no", "off", "0"] };
                 let yes = name == "accepted";
@@ -738,15 +854,55 @@ impl Checker<'_> {
             }
             "file" | "image" | "mimes" | "mimetypes" | "dimensions" | "extensions" => false,
             "exists" | "unique" => {
-                if args.is_empty() || args.len() > 2 || args[0].contains(['.', '\\']) {
+                if args.is_empty() || args.len() > if name == "exists" { 2 } else { 4 } || args[0].contains(['.', '\\']) {
                     return Err(gap("these arguments"));
                 }
-                let column = args.get(1).filter(|c| *c != "NULL").map_or(key, String::as_str);
-                if !matches!(value, Value::String(_)) && value.as_i64().is_none() {
-                    return Err(gap("a value that is no text or whole number"));
+                // `guessColumnForQuery`: a key under `*` gives its last name.
+                let guess = match key.rsplit_once('.') {
+                    Some((_, last)) if self.star(key).is_some() && !is_numeric(&Value::from(last)) => last,
+                    _ => key,
+                };
+                let column = args.get(1).filter(|c| *c != "NULL").map_or(guess, String::as_str);
+                let skip = match args.get(2).map(String::as_str) {
+                    None => None,
+                    Some(id) if id.eq_ignore_ascii_case("null") => None,
+                    Some(id) if id.is_empty() || id.contains(['[', '\\']) => return Err(gap("this ignored value")),
+                    Some(id) => Some((args.get(3).map_or("id", String::as_str), id)),
+                };
+                let texts = match value {
+                    Value::Array(all) if name == "exists" => {
+                        let mut texts: Vec<&Value> = Vec::new();
+                        for v in all {
+                            if !texts.contains(&v) {
+                                texts.push(v);
+                            }
+                        }
+                        texts
+                    }
+                    value => vec![value],
+                };
+                let mut found = 0;
+                for value in &texts {
+                    if !value.is_string() && value.as_i64().is_none() {
+                        return Err(gap("a value that is no text or whole number"));
+                    }
+                    found += usize::from(row_exists(&args[0], column, value, skip).await?);
                 }
-                row_exists(&args[0], column, value).await? == (name == "exists")
+                if name == "exists" { found == texts.len() } else { found == 0 }
             }
+            // `Enum::passes`: `tryFrom()` takes what PHP's parameters convert.
+            ENUM => match value {
+                Value::Array(_) | Value::Object(_) => false,
+                value => scalar(value)?.is_some_and(|s| args.contains(&s)),
+            },
+            WHOLE_ENUM => match value {
+                Value::Number(n) if whole(n) => args.contains(&n.to_string()),
+                Value::String(s) if s.parse::<i64>().is_ok_and(|i| i.to_string() == *s) => args.contains(s),
+                Value::Bool(b) => args.contains(&u8::from(*b).to_string()),
+                Value::Number(_) => return Err(gap("a number that isn't whole")),
+                Value::String(s) if s.bytes().any(|b| b.is_ascii_digit()) => return Err(gap("this text")),
+                _ => false,
+            },
             _ => return Err(not_translated(format!("a validation rule that isn't translated: {name}"))),
         };
         Ok((!pass).then_some(numeric))
@@ -830,7 +986,9 @@ impl Checker<'_> {
         } else {
             "string"
         };
-        let line = [format!("{key}.{name}"), name.to_owned(), key.to_owned()]
+        // The app's messages know a rule object by its class.
+        let class = if matches!(name, ENUM | WHOLE_ENUM) { "Illuminate\\Validation\\Rules\\Enum" } else { name };
+        let line = [format!("{key}.{class}"), class.to_owned(), key.to_owned()]
             .iter()
             .find_map(|wanted| self.rules.messages.iter().find(|(k, _)| wild(k, wanted)))
             .map(|(_, text)| *text);
@@ -842,6 +1000,9 @@ impl Checker<'_> {
                     .ok_or_else(|| not_translated(format!("the message of the rule {name}")))?
             }
         };
+        if key.contains('.') && [":index", ":position", ":ordinal"].iter().any(|mark| line.contains(mark) || line.contains(&mark.replacen(':', "-", 1))) {
+            return Err(not_translated("a validation message with an item's place"));
+        }
         let args = &rule.args;
         if !key.is_ascii() || line.contains('\0') {
             return Err(not_translated("a validation message of a field whose name isn't ASCII"));
@@ -850,7 +1011,7 @@ impl Checker<'_> {
         let field = self.attribute(key)?;
         let mut last = cases("attribute", &field)?;
         if line.contains(":input") {
-            let shown = match self.data.get(key).unwrap_or(&Value::Null) {
+            let shown = match self.get(key).unwrap_or(&Value::Null) {
                 Value::Array(_) | Value::Object(_) => ":input".to_owned(),
                 value => self.shown(value)?,
             };
@@ -935,6 +1096,9 @@ impl Checker<'_> {
             return Ok((*name).to_owned());
         }
         self.own_lines()?;
+        if self.star(key).is_some() {
+            return Ok(key.to_owned());
+        }
         if !key.is_ascii() {
             return Err(not_translated("a validation message of a field whose name isn't ASCII"));
         }
@@ -1067,7 +1231,7 @@ fn default_line(name: &str, kind: &str) -> Option<&'static str> {
         ("doesnt_start_with", _) => "The :attribute field must not start with one of the following: :values.",
         ("email", _) => "The :attribute field must be a valid email address.",
         ("ends_with", _) => "The :attribute field must end with one of the following: :values.",
-        ("exists", _) => "The selected :attribute is invalid.",
+        ("exists" | "enum" | "enum of ints", _) => "The selected :attribute is invalid.",
         ("extensions", _) => "The :attribute field must have one of the following extensions: :values.",
         ("file", _) => "The :attribute field must be a file.",
         ("filled", _) => "The :attribute field must have a value.",
@@ -1605,7 +1769,7 @@ fn moment(s: &str) -> laravel::Result<Option<i64>> {
             };
         }
     };
-    let day = crate::clock::now().to_zoned(crate::clock::timezone().clone()).date();
+    let day = crate::clock::now().to_zoned_datetime(crate::clock::timezone().clone()).date();
     let day = match days {
         1 => day.tomorrow(),
         -1 => day.yesterday(),

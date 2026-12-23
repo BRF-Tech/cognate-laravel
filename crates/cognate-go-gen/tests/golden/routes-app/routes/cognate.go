@@ -7,6 +7,12 @@ import "app/php"
 
 // Cognate is this app's routes for the connector's route check (php/cognate.go).
 var Cognate = []php.CognateRoute{
+	{Methods: []string{"PATCH"}, URI: "/api/barges/{barge}", Domain: "", PHP: "PATCH api/barges/{barge}"},
+	{Methods: []string{"PATCH"}, URI: "/api/barges/{barge}/chests/{chest}", Domain: "", PHP: "PATCH api/barges/{barge}/chests/{chest}"},
+	{Methods: []string{"PATCH"}, URI: "/api/barges/{barge}/load", Domain: "", PHP: "PATCH api/barges/{barge}/load"},
+	{Methods: []string{"PATCH"}, URI: "/api/barges/{barge}/rig/{rig}", Domain: "", PHP: "PATCH api/barges/{barge}/rig/{rig}"},
+	{Methods: []string{"PATCH"}, URI: "/api/barges/{barge}/seal", Domain: "", PHP: "PATCH api/barges/{barge}/seal"},
+	{Methods: []string{"PATCH"}, URI: "/api/barges/{barge}/tons/{tons}", Domain: "", PHP: "PATCH api/barges/{barge}/tons/{tons}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/params/swap/{a}/{b}", Domain: "", PHP: "GET|HEAD params/swap/{a}/{b}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/route-methods/anchors/{anchor}", Domain: "", PHP: ""},
 	{Methods: []string{"GET", "HEAD"}, URI: "/route-methods/badges/{badge?}", Domain: "", PHP: "GET|HEAD route-methods/badges/{badge?}"},

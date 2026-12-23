@@ -1569,7 +1569,9 @@ func TestViewEchoFloatsLikePHP(t *testing.T) {
 
 // <, <=, > and >= in a view as PHP 8 compares (PHP-made: the scratch app's pages/delta view):
 // numbers by value, a numeric string as its number, other text byte by byte, a number next to
-// non-numeric text as its text; a null fails closed.
+// non-numeric text as its text; null and bools by truthiness (null next to text as ""); two dates
+// by instant; an array, or a date next to a value, fails closed.
+// php/tests/fixtures/view-comparisons.json has every pair of its values.
 func TestViewCompareLikePHP(t *testing.T) {
 	for _, c := range []struct {
 		op   string
@@ -1584,14 +1586,21 @@ func TestViewCompareLikePHP(t *testing.T) {
 		{"<", 2.5, int64(3), true},
 		{"<=", "abc", "abd", true},
 		{">", " 7 ", int64(7), false},
+		{"<", nil, int64(1), true},
+		{"<=", Undefined{}, "", true},
+		{">", true, int64(5), false},
+		{"<", time.Unix(1, 0), time.Unix(2, 0), true},
+		{">", time.Unix(1, 0), nil, true},
 	} {
 		got, err := viewCompare(c.op, c.a, c.b)
 		if err != nil || got != c.want {
 			t.Errorf("%#v %s %#v = %v %v, PHP says %v", c.a, c.op, c.b, got, err, c.want)
 		}
 	}
-	if _, err := viewCompare("<", nil, int64(1)); err == nil {
-		t.Error("null < 1: no error, the view should fail closed")
+	for _, v := range []any{[]any{int64(1)}, Object{}, time.Unix(1, 0)} {
+		if _, err := viewCompare("<", v, int64(1)); err == nil {
+			t.Errorf("%#v < 1: no error, the view should fail closed", v)
+		}
 	}
 }
 
@@ -2407,7 +2416,7 @@ var routerErrorsCases = []struct {
 
 // Each answer from the methods Laravel Go's router lists (sorted, as it sorts them), through the
 // route claim: a 404 or 405 rendered by Render (status, Allow in Router::$verbs order, the JSON
-// body byte for byte; an HTML 405's Allow on the error Laravel Go renders itself), an OPTIONS
+// body byte for byte; an HTML 405's Allow on the error Laravel Go renders itself, where the app hasn't Symfony's page), an OPTIONS
 // request's 200 (Allow joined by ",", PHP's Content-Type, no body); and each answer's cache
 // headers on both protocols.
 func TestTheRoutersAnswersArePHPs(t *testing.T) {

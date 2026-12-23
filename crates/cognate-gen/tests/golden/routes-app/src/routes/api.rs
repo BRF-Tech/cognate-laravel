@@ -12,5 +12,16 @@ use laravel::prelude::*;
 use crate::http::{handlers, middleware};
 
 pub fn routes(route: &mut Router) {
-    let _ = route;
+    // PATCH api/barges/{barge}
+    route.patch("/barges/{barge}", handlers::barge_controller::rename);
+    // PATCH api/barges/{barge}/chests/{chest}
+    route.patch("/barges/{barge}/chests/{chest}", handlers::barge_controller::move_);
+    // PATCH api/barges/{barge}/load
+    route.patch("/barges/{barge}/load", handlers::barge_controller::load);
+    // PATCH api/barges/{barge}/rig/{rig}
+    route.patch("/barges/{barge}/rig/{rig}", handlers::barge_controller::rig);
+    // PATCH api/barges/{barge}/seal
+    route.patch("/barges/{barge}/seal", handlers::barge_controller::seal);
+    // PATCH api/barges/{barge}/tons/{tons}
+    route.patch("/barges/{barge}/tons/{tons}", handlers::barge_controller::weigh);
 }

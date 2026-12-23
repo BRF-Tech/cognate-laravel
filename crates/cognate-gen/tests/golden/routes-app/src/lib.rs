@@ -7,6 +7,8 @@
 pub mod cors;
 pub mod http;
 pub mod models;
+pub mod php_round;
+pub mod php_rt;
 pub mod clock;
 pub mod route_check;
 pub mod errors;
@@ -15,6 +17,7 @@ pub mod php_case;
 pub mod php_version;
 pub mod replay;
 pub mod routes;
+pub mod services;
 pub mod testing;
 pub mod views;
 

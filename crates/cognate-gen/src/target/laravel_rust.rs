@@ -110,9 +110,13 @@ impl Target for LaravelRust {
             );
         }
         if app.error_json.is_some() {
-            boot.push_str(include_str!(
-                "../../templates/laravel-rust/boot_router_errors.rs"
-            ));
+            let symfony = app.error_pages.as_ref().is_some_and(|p| p.symfony);
+            boot.push_str(
+                &include_str!("../../templates/laravel-rust/boot_router_errors.rs").replace(
+                    "const SYMFONY_PAGE: bool = false;",
+                    &format!("const SYMFONY_PAGE: bool = {symfony};"),
+                ),
+            );
         }
         if let Some(test) = route_methods_boot(app) {
             boot.push_str(&test);
@@ -348,10 +352,19 @@ impl Target for LaravelRust {
             );
         }
         if !app.views.is_empty() {
-            add(
-                "src/views.rs",
-                include_str!("../../templates/laravel-rust/views.rs").to_owned(),
-            );
+            add("src/views.rs", {
+                // The comparisons go before the file's tests.
+                let views = include_str!("../../templates/laravel-rust/views.rs");
+                let tests = views
+                    .find("\n#[cfg(test)]\nmod tests")
+                    .unwrap_or(views.len());
+                format!(
+                    "{}\n{}{}",
+                    &views[..tests],
+                    include_str!("../../templates/laravel-rust/view_compare.rs"),
+                    &views[tests..]
+                )
+            });
             for (path, template) in &app.views {
                 add(path, template.clone());
             }
@@ -1402,6 +1415,11 @@ fn error_pages(pages: &ErrorPages) -> String {
         );
         "    if REFUSED_VIEWS.contains(name) {\n        // Not translated here: the app's Laravel major decides PHP's page.\n        let mut refused =\n            Response::new(String::new()).with_status(laravel::http::StatusCode::NOT_IMPLEMENTED);\n        refused.headers_mut().insert(\n            laravel::http::header::CONTENT_TYPE,\n            laravel::http::HeaderValue::from_static(\"text/html; charset=utf-8\"),\n        );\n        return Some(refused);\n    }\n"
     };
+    let _ = write!(
+        s,
+        "\n/// Whether PHP's page for a status no view takes is [`symfony_page`]: the app's\n/// symfony/error-handler is one whose page that is (the report's `error_pages` unit).\nconst SYMFONY_PAGE: bool = {};\n",
+        pages.symfony
+    );
     let locale = if pages.lang {
         "        \"cognate::locale\": crate::lang::locale(request).as_str(),\n"
     } else {
@@ -1412,6 +1430,8 @@ fn error_pages(pages: &ErrorPages) -> String {
             .replace("    // COGNATE:REFUSED\n", refused)
             .replace("        // COGNATE:LOCALE\n", locale),
     );
+    s.push('\n');
+    s.push_str(include_str!("../../templates/laravel-rust/symfony_page.rs"));
     s
 }
 
@@ -2832,6 +2852,18 @@ fn input_rules(input: &crate::ir::Input, lines: Option<&str>) -> String {
             .map(|r| match r {
                 PhpRule::Text(t) => format!("Rule::Text({})", lit(t)),
                 PhpRule::Unread(t) => format!("Rule::Unread({})", lit(t)),
+                PhpRule::Enum { values, whole } => {
+                    let values: Vec<String> = values.iter().map(|v| lit(v)).collect();
+                    format!(
+                        "Rule::Enum {{ values: &[{}], whole: {whole} }}",
+                        values.join(", ")
+                    )
+                }
+                PhpRule::Ignoring { rule, column, at } => format!(
+                    "Rule::Ignoring {{ rule: {}, column: {}, at: {at} }}",
+                    lit(rule),
+                    lit(column)
+                ),
             })
             .collect();
         let _ = writeln!(s, "            ({}, &[{}]),", lit(&f.key), rules.join(", "));
@@ -2895,7 +2927,11 @@ fn rules_rs(app: &App) -> String {
         .flat_map(|i| &i.rules.fields)
     {
         for r in &f.rules {
-            let PhpRule::Text(text) = r else { continue };
+            let (text, but) = match r {
+                PhpRule::Text(text) => (text, None),
+                PhpRule::Ignoring { rule, column, .. } => (rule, Some(column)),
+                _ => continue,
+            };
             let Some((name, args)) = text.split_once(':') else {
                 continue;
             };
@@ -2904,12 +2940,23 @@ fn rules_rs(app: &App) -> String {
             }
             let mut args = args.split(',');
             let table = args.next().unwrap_or_default().to_owned();
-            let column = args.next().filter(|c| *c != "NULL").unwrap_or(&f.key);
-            asked.push((table, column.to_owned()));
+            // A key under `*` asks for its last name.
+            let guess = match f.key.rsplit_once('.') {
+                Some((_, last)) if f.key.contains('*') && last != "*" => last,
+                _ => &f.key,
+            };
+            let column = args.next().filter(|c| *c != "NULL").unwrap_or(guess);
+            let left_out = args.next().map(|_| args.next().unwrap_or("id"));
+            for column in [Some(column), left_out, but.map(String::as_str)]
+                .into_iter()
+                .flatten()
+            {
+                asked.push((table.clone(), column.to_owned()));
+            }
         }
     }
     let database = if asked.is_empty() {
-        "\n/// No rule of the app asks for a row.\nasync fn row_exists(_table: &str, _column: &str, _value: &Value) -> laravel::Result<bool> {\n    Err(not_translated(\"a row in a validation rule\"))\n}\n".to_owned()
+        "\n/// No rule of the app asks for a row.\nasync fn row_exists(_table: &str, _column: &str, _value: &Value, _skip: Option<(&str, &str)>) -> laravel::Result<bool> {\n    Err(not_translated(\"a row in a validation rule\"))\n}\n".to_owned()
     } else {
         asked.sort();
         asked.dedup();
@@ -2928,7 +2975,11 @@ fn rules_rs(app: &App) -> String {
             };
             let _ = writeln!(s, "    ({}, {}, {whole}),", lit(table), lit(column));
         }
-        s.push_str("];\n");
+        let _ = writeln!(
+            s,
+            "];\n/// Whether the app's database is SQLite.\nconst SQLITE: bool = {};",
+            app.driver == Driver::Sqlite
+        );
         s + include_str!("../../templates/laravel-rust/rules_database.rs")
     };
     format!(
@@ -4675,12 +4726,13 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
                 crate::body::LOCALE_VAR
             )),
             // PHP's `validate()` reads `input()` (src/http/php_input.rs): the handler takes the
-            // request and validates it first, where the `Valid<T>` extractor did.
+            // request and validates it after the route's bindings, where the action's first
+            // statement runs.
             HParam::Valid { var, input, .. } => {
                 args.push("mut request: laravel::http::Request".to_owned());
                 let _ = writeln!(
                     valid_prelude,
-                    "    let {} = crate::http::rules::validate::<{input}>(&mut request).await?;",
+                    "    let {} = crate::http::rules::validate::<{input}>(&mut request, &[]).await?;",
                     names::ident(var)
                 );
             }
@@ -4690,10 +4742,15 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
             )),
         }
     }
-    let mut body = String::new();
-    own_stmts(&mut body, &t.stmts, 1, true);
-    body.insert_str(0, &absent_prelude);
-    body.insert_str(0, &valid_prelude);
+    let mut body = absent_prelude;
+    if valid_prelude.is_empty() {
+        own_stmts(&mut body, &t.stmts, 1, true);
+    } else {
+        let (bindings, rest) = t.stmts.split_at(t.bindings());
+        own_stmts(&mut body, bindings, 1, false);
+        body.push_str(&valid_prelude);
+        own_stmts(&mut body, rest, 1, true);
+    }
     // Validating (src/http/php_input.rs `before_validate`) reads the body into the request.
     if body.contains("&mut request") {
         for a in &mut args {

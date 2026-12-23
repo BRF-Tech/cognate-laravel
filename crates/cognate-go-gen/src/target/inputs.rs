@@ -45,12 +45,27 @@ fn rule_set(rules: &PhpRules) -> String {
         for field in &rules.fields {
             let mut texts = Vec::new();
             let mut unread = Vec::new();
+            let mut enums = Vec::new();
+            let mut ignoring = Vec::new();
             for (i, rule) in field.rules.iter().enumerate() {
                 match rule {
                     PhpRule::Text(text) => texts.push(quote(text)),
                     PhpRule::Unread(name) => {
                         texts.push(quote(""));
                         unread.push(format!("{i}: {}", quote(name)));
+                    }
+                    PhpRule::Enum { values, whole } => {
+                        texts.push(quote("enum"));
+                        let values: Vec<String> = values.iter().map(|v| quote(v)).collect();
+                        let whole = if *whole { ", Whole: true" } else { "" };
+                        enums.push(format!(
+                            "{i}: {{Values: []string{{{}}}{whole}}}",
+                            values.join(", ")
+                        ));
+                    }
+                    PhpRule::Ignoring { rule, column, at } => {
+                        texts.push(quote(rule));
+                        ignoring.push(format!("{i}: {{Column: {}, At: {at}}}", quote(column)));
                     }
                 }
             }
@@ -62,6 +77,16 @@ fn rule_set(rules: &PhpRules) -> String {
             );
             if !unread.is_empty() {
                 let _ = write!(s, ", Unread: map[int]string{{{}}}", unread.join(", "));
+            }
+            if !enums.is_empty() {
+                let _ = write!(s, ", Enums: map[int]php.RuleEnum{{{}}}", enums.join(", "));
+            }
+            if !ignoring.is_empty() {
+                let _ = write!(
+                    s,
+                    ", Ignoring: map[int]php.RuleIgnoring{{{}}}",
+                    ignoring.join(", ")
+                );
             }
             s.push_str("},\n");
         }
@@ -169,9 +194,22 @@ fn input(i: &Input) -> String {
     }
     s.push_str(&golang::comment(&doc, ""));
     let _ = writeln!(s, "type {} = php.Validated\n", i.name);
+    let (param, arg) = if i.rules.ignored.is_empty() {
+        ("", "")
+    } else {
+        (", ignored ...string", ", ignored...")
+    };
+    let _ = write!(
+        s,
+        "// Validate{0} validates the request's input as PHP's validate() does.",
+        i.name
+    );
+    if !param.is_empty() {
+        s.push_str(" ignored is what its `unique`\n// rules leave out.");
+    }
     let _ = writeln!(
         s,
-        "// Validate{0} validates the request's input as PHP's validate() does.\nfunc Validate{0}(r *web.Request) ({0}, error) {{",
+        "\nfunc Validate{0}(r *web.Request{param}) ({0}, error) {{",
         i.name
     );
     match gate.as_deref() {
@@ -191,7 +229,7 @@ fn input(i: &Input) -> String {
     }
     let _ = write!(
         s,
-        "\treturn {0}.Validate(r)\n}}\n\nvar {0} = {1}\n",
+        "\treturn {0}.Validate(r{arg})\n}}\n\nvar {0} = {1}\n",
         rules_name(&i.name),
         rule_set(&i.rules)
     );

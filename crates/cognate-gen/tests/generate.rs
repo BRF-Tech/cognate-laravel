@@ -628,10 +628,23 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
         }
         if *fixture == "routes-app" {
             // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
-            // route-methods table's rows.
+            // route-methods table's rows, the barges routes', for validate-order.json's, and the
+            // chests routes', for row-routes.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
-                ["RaftShowInput", "SkiffAttachInput", "SkiffStoreInput"],
+                [
+                    "BargeMoveInput",
+                    "BargeRenameInput",
+                    "BargeRigInput",
+                    "BargeSealInput",
+                    "BargeWeighInput",
+                    "ChestMoveInput",
+                    "ChestStoreInput",
+                    "ChestUpdateInput",
+                    "RaftShowInput",
+                    "SkiffAttachInput",
+                    "SkiffStoreInput"
+                ],
                 "{found:?}"
             );
             for (input, action) in [
@@ -737,7 +750,15 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
     opts.app_dir = app;
     assert_eq!(
         answered_anyone(&opts).keys().collect::<Vec<_>>(),
-        ["SkiffAttachInput", "SkiffStoreInput"]
+        [
+            "BargeMoveInput",
+            "BargeRenameInput",
+            "BargeRigInput",
+            "BargeSealInput",
+            "BargeWeighInput",
+            "SkiffAttachInput",
+            "SkiffStoreInput"
+        ]
     );
     let generated = cognate_gen::generate(&opts).expect("generate");
     let report = serde_json::to_value(&generated.report).unwrap();
@@ -762,7 +783,15 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .collect();
     assert_eq!(
         decided,
-        ["input:SkiffAttachInput", "input:SkiffStoreInput"],
+        [
+            "input:BargeMoveInput",
+            "input:BargeRenameInput",
+            "input:BargeRigInput",
+            "input:BargeSealInput",
+            "input:BargeWeighInput",
+            "input:SkiffAttachInput",
+            "input:SkiffStoreInput"
+        ],
         "{}",
         report["decided"]
     );
@@ -772,7 +801,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 2, "{warned:?}");
+    assert_eq!(warned.len(), 7, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -1622,7 +1651,10 @@ fn inputs_take_their_authorization_from_middleware() {
         inputs.contains("#[validate(authenticated)]\npub struct NoteStoreInput"),
         "{inputs}"
     );
-    assert!(inputs.contains("pub body: Option<String>,"), "{inputs}");
+    assert!(
+        inputs.contains("(\"body\", &[Rule::Text(\"nullable\"), Rule::Text(\"string\")]),"),
+        "{inputs}"
+    );
 }
 
 #[test]
@@ -2205,6 +2237,152 @@ fn laravels_error_pages_are_converted() {
     let any = &out["resources/errors/4xx.html"];
     assert!(any.contains("(exception.status)|php"), "{any}");
     assert!(out.contains_key("resources/errors/minimal.html"));
+}
+
+/// Symfony's error page is generated for the versions whose page the generator has, by the app's
+/// composer.lock; another version, or one nothing names, keeps the gap and Laravel Rust's page.
+#[test]
+fn symfonys_error_page_goes_by_the_apps_version() {
+    let generate = |handler: Option<&str>, foundation: &str, laravel: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("routes-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        let lock = app.join("composer.lock");
+        match handler {
+            Some(handler) => std::fs::write(
+                &lock,
+                serde_json::json!({ "packages": [
+                    { "name": "symfony/error-handler", "version": handler },
+                    { "name": "symfony/http-foundation", "version": foundation },
+                ] })
+                .to_string(),
+            )
+            .unwrap(),
+            None => std::fs::remove_file(&lock).unwrap(),
+        }
+        let mut facts: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+        facts["generator"]["laravel"] = laravel.into();
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, facts.to_string()).unwrap();
+        opts.php_facts = path;
+        opts.app_dir = app;
+        cognate_gen::generate(&opts).expect("generate")
+    };
+    for (handler, foundation, laravel, why) in [
+        (Some("v7.2.0"), "v7.2.0", "12.76.0", None),
+        (Some("v8.1.15"), "v8.1.15", "13.45.0", None),
+        // Laravel 12 takes only Symfony 7.
+        (None, "", "12.76.0", None),
+        (
+            None,
+            "",
+            "13.45.0",
+            Some("neither the app's vendor/ nor its composer.lock"),
+        ),
+        (
+            Some("v8.2.0"),
+            "v8.1.5",
+            "13.45.0",
+            Some("`symfony/error-handler` v8.2.0"),
+        ),
+        (
+            Some("v8.1.5"),
+            "v8.2.2",
+            "13.45.0",
+            Some("`symfony/http-foundation` v8.2.2"),
+        ),
+        (
+            Some("v7.1.11"),
+            "v7.2.0",
+            "12.76.0",
+            Some("`symfony/error-handler` v7.1.11"),
+        ),
+        (
+            Some("8.1.x-dev"),
+            "v8.1.5",
+            "13.45.0",
+            Some("`symfony/error-handler` 8.1.x-dev"),
+        ),
+    ] {
+        let case = format!("{handler:?} {foundation} Laravel {laravel}");
+        let generated = generate(handler, foundation, laravel);
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == "error_pages")
+            .unwrap();
+        let gap = unit
+            .gaps
+            .iter()
+            .find(|g| g.construct.starts_with("Symfony's error page"));
+        match (why, gap) {
+            (None, None) => {}
+            (Some(why), Some(gap)) => assert!(gap.evidence.contains(why), "{case}: {gap:?}"),
+            _ => panic!("{case}: {gap:?}"),
+        }
+        let errors = &generated
+            .files
+            .iter()
+            .find(|f| f.path == "src/errors.rs")
+            .unwrap()
+            .contents;
+        let set = format!("const SYMFONY_PAGE: bool = {};", why.is_none());
+        assert!(errors.contains(&set), "{case}: no {set}");
+    }
+}
+
+/// A view's comparison of a date is PHP's only with a date of the same kind, or null: PHP compares
+/// a Carbon object, and the view's data has the date's text.
+#[test]
+fn a_view_comparing_a_date_with_another_value_is_a_gap() {
+    let gaps = |condition: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("coll-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        std::fs::write(
+            app.join("resources/views/cards/stamped.blade.php"),
+            format!("@if ({condition})\n<p>x</p>\n@endif\n"),
+        )
+        .unwrap();
+        opts.app_dir = app;
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id.ends_with("CardController@stamped"))
+            .unwrap_or_else(|| panic!("no unit of CardController@stamped"));
+        unit.gaps
+            .iter()
+            .map(|g| format!("{}: {}", g.construct, g.evidence))
+            .collect::<Vec<_>>()
+    };
+    for condition in [
+        "$shelf->created_at < $shelf->updated_at",
+        "$shelf->opens_at > null",
+        "$shelf->name < 'm'",
+        "$shelf->id >= 3",
+    ] {
+        assert_eq!(gaps(condition), Vec::<String>::new(), "{condition}");
+    }
+    for condition in [
+        "$shelf->created_at < '2024-01-01'",
+        "$shelf->name >= $shelf->created_at",
+        "($shelf->opens_at ?? 'x') > $shelf->name",
+        "$shelf['created_at'] <= 5",
+    ] {
+        let found = gaps(condition);
+        assert!(
+            found
+                .iter()
+                .any(|g| g.starts_with("view compares a date with")),
+            "{condition}: {found:?}"
+        );
+    }
 }
 
 /// Laravel's error pages for an app without `vendor/` are the copy of the major php-facts

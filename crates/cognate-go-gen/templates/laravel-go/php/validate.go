@@ -33,6 +33,21 @@ type RuleField struct {
 	Key    string
 	Rules  []string
 	Unread map[int]string
+	// Enums are the places of Rule::enum(), Ignoring those of a `unique` that leaves a row out.
+	Enums    map[int]RuleEnum
+	Ignoring map[int]RuleIgnoring
+}
+
+// RuleEnum is Rule::enum(): the values of the enum's cases. Whole says they are ints.
+type RuleEnum struct {
+	Values []string
+	Whole  bool
+}
+
+// RuleIgnoring leaves out of a `unique` the row whose Column holds the At'th value the call names.
+type RuleIgnoring struct {
+	Column string
+	At     int
 }
 
 // Validated is the array $request->validate() returns: each rule's key the request has, with the
@@ -47,18 +62,18 @@ func (v Validated) Array() Object {
 }
 
 // Validate is $request->validate(): the ValidationException, or the validated array. An input that
-// isn't read here (InputNotHere) answers its 501 first.
-func (s RuleSet) Validate(r *web.Request) (Validated, error) {
+// isn't read here (InputNotHere) answers its 501 first. ignored is what its `unique` rules leave out.
+func (s RuleSet) Validate(r *web.Request, ignored ...string) (Validated, error) {
 	in, why := input(r)
 	if why != "" {
 		return Validated{}, NotTranslatedHere(why)
 	}
 
-	return s.Check(r.Context(), in)
+	return s.Check(r.Context(), in, ignored...)
 }
 
 // Check runs the rules over an input.
-func (s RuleSet) Check(ctx context.Context, in Object) (out Validated, err error) {
+func (s RuleSet) Check(ctx context.Context, in Object, ignored ...string) (out Validated, err error) {
 	defer Raised(&err)
 	defer func() {
 		switch raised := recover().(type) {
@@ -72,7 +87,7 @@ func (s RuleSet) Check(ctx context.Context, in Object) (out Validated, err error
 	if s.Unread != "" {
 		return Validated{}, NotTranslatedHere(s.Unread)
 	}
-	v := &validator{ctx: ctx, set: s, rules: map[string][]ruleCall{}, patterns: map[string]string{}}
+	v := &validator{ctx: ctx, set: s, ignored: ignored, rules: map[string][]ruleCall{}, patterns: map[string]string{}}
 	for _, p := range in {
 		v.data = append(v.data, Pair{Key: p.Key, Value: phpValue(p.Value)})
 	}
@@ -118,9 +133,10 @@ func phpValue(value any) any {
 }
 
 type validator struct {
-	ctx  context.Context
-	set  RuleSet
-	data Object
+	ctx     context.Context
+	set     RuleSet
+	ignored []string
+	data    Object
 	// order is the keys with rules, patterns the key with `*` one of them comes from.
 	order    []string
 	rules    map[string][]ruleCall
@@ -138,7 +154,11 @@ type ruleCall struct {
 	// unreadParams says the arguments' text is one PHP's str_getcsv() reads in a way not followed here.
 	unreadParams bool
 	object       bool
+	enum         *RuleEnum
 }
+
+// enumRule is the class of Rule::enum(), the name its message is looked up under.
+const enumRule = `Illuminate\Validation\Rules\Enum`
 
 // calls parses a field's rules (ValidationRuleParser::parse).
 func (v *validator) calls(f RuleField) []ruleCall {
@@ -146,6 +166,10 @@ func (v *validator) calls(f RuleField) []ruleCall {
 	for i, text := range f.Rules {
 		if name, ok := f.Unread[i]; ok {
 			out = append(out, ruleCall{text: name, object: true})
+			continue
+		}
+		if enum, ok := f.Enums[i]; ok {
+			out = append(out, ruleCall{text: "Rule::enum()", name: enumRule, enum: &enum})
 			continue
 		}
 		call := ruleCall{text: text}
@@ -165,6 +189,17 @@ func (v *validator) calls(f RuleField) []ruleCall {
 				params, ok := csvParams(param)
 				call.params, call.unreadParams = params, !ok
 			}
+		}
+		if row, ok := f.Ignoring[i]; ok {
+			id := v.ignored[row.At]
+			// PHP reads the id out of the rule's text.
+			if call.unreadParams || id == "" || id == "0" || strings.ContainsAny(id, "\"\\,\r\n") {
+				stop("the row a `unique` rule leaves out")
+			}
+			if len(call.params) == 1 {
+				call.params = append(call.params, "NULL")
+			}
+			call.params = append(call.params, id, row.Column)
 		}
 		out = append(out, call)
 	}
@@ -323,7 +358,7 @@ var notImplicit = []string{
 	"Lt", "Lte", "MacAddress", "Max", "MaxDigits", "Mimes", "Mimetypes", "Min", "MinDigits", "MultipleOf", "NotIn",
 	"NotRegex", "Numeric", "Prohibited", "ProhibitedIf", "ProhibitedIfAccepted", "ProhibitedIfDeclined",
 	"ProhibitedUnless", "Prohibits", "Regex", "RequiredArrayKeys", "Same", "Size", "StartsWith", "String", "Timezone",
-	"Ulid", "Unique", "Uppercase", "Url", "Uuid",
+	"Ulid", "Unique", "Uppercase", "Url", "Uuid", enumRule,
 }
 
 // implicit are the rules that run for a field the request doesn't have too, those run here
@@ -393,7 +428,11 @@ const ownMessages = "validation messages of the app's own language files"
 // message is getMessage() and makeReplacements().
 func (v *validator) message(key string, call ruleCall) string {
 	rule := ruleNames[call.name]
-	line, custom := v.customMessage(key, rule)
+	own := rule
+	if call.enum != nil {
+		rule, own = "enum", enumRule
+	}
+	line, custom := v.customMessage(key, own)
 	if !custom {
 		line = v.defaultMessage(key, call.name, rule)
 	}

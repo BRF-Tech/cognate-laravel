@@ -8,7 +8,20 @@
   },
   "app_root": "crates/cognate-gen/tests/fixtures/routes-app/app",
   "types": {
-    "models": []
+    "models": [
+      {
+        "class": "App\\Models\\Barge",
+        "file": "app/Models/Barge.php",
+        "line": 7,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Chest",
+        "file": "app/Models/Chest.php",
+        "line": 7,
+        "abstract": false
+      }
+    ]
   },
   "laravel": {
     "routes": [
@@ -600,9 +613,437 @@
         },
         "defaults": [],
         "order": 42
+      },
+      {
+        "domain": null,
+        "method": "PATCH",
+        "uri": "api/barges/{barge}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BargeController@rename",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BargeController.php:13",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 43,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "PATCH",
+        "uri": "api/barges/{barge}/chests/{chest}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BargeController@move",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BargeController.php:20",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 44,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          },
+          {
+            "parameter": "chest",
+            "variable": "chest",
+            "class": "App\\Models\\Chest",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "PATCH",
+        "uri": "api/barges/{barge}/tons/{tons}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BargeController@weigh",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BargeController.php:27",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 45,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "PATCH",
+        "uri": "api/barges/{barge}/seal",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BargeController@seal",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BargeController.php:34",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 46,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "PATCH",
+        "uri": "api/barges/{barge}/rig/{rig}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BargeController@rig",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BargeController.php:47",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 47,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "PATCH",
+        "uri": "api/barges/{barge}/load",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BargeController@load",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BargeController.php:54",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 48,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/chests",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ChestController@store",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ChestController.php:14",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 49,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "PUT",
+        "uri": "api/chests/{chest}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ChestController@update",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ChestController.php:27",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 50,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "chest",
+            "variable": "chest",
+            "class": "App\\Models\\Chest",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "PUT",
+        "uri": "api/chests/{chest}/move",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ChestController@move",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ChestController.php:36",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 51,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "chest",
+            "variable": "chest",
+            "class": "App\\Models\\Chest",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       }
     ],
-    "models": [],
+    "models": [
+      {
+        "class": "App\\Models\\Barge",
+        "raw": {
+          "class": "App\\Models\\Barge",
+          "database": "sqlite",
+          "table": "barges",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "name",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": []
+        }
+      },
+      {
+        "class": "App\\Models\\Chest",
+        "raw": {
+          "class": "App\\Models\\Chest",
+          "database": "sqlite",
+          "table": "chests",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "name",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": []
+        }
+      }
+    ],
     "providers": [],
     "events": {
       "events": {},

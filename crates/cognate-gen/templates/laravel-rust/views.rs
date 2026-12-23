@@ -28,6 +28,7 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_filter("php_values", php_values);
     environment.add_filter("php_iso8601", php_iso8601);
     environment.add_filter("php_str_replace", php_str_replace);
+    environment.add_function("php_compare", php_compare);
     environment.add_function("cognate_call", cognate_call);
     // Laravel's `@vite`, in place of laravel-rust's `vite()` (registered after it, so this one
     // answers; generators v0.12).
@@ -90,6 +91,34 @@ fn php_truthy(value: Value) -> Result<bool, Error> {
         },
         ValueKind::Seq | ValueKind::Map => value.len().is_some_and(|n| n > 0),
         _ => value.is_true(),
+    })
+}
+
+/// `$a < $b` (`op`: `<`, `<=`, `>` or `>=`) as PHP 8 compares, where MiniJinja's own operators
+/// order values by their kind first. An array or an object stops the request with a 501: PHP
+/// compares those by their items.
+fn php_compare(op: &str, a: Value, b: Value) -> Result<bool, Error> {
+    let (x, y) = (scalar(&a)?, scalar(&b)?);
+    for (one, other) in [(x, y), (y, x)] {
+        if let (Scalar::Float(f), Scalar::Null | Scalar::Bool(_)) = (one, other) {
+            float_to("bool", f)?;
+        }
+    }
+    Ok(compares(op, x, y))
+}
+
+fn scalar(value: &Value) -> Result<Scalar<'_>, Error> {
+    const WHY: &str = "a comparison in a view of a value other than null, a bool, a number or text isn't translated";
+    Ok(match value.kind() {
+        ValueKind::Undefined | ValueKind::None => Scalar::Null,
+        ValueKind::Bool => Scalar::Bool(value.is_true()),
+        ValueKind::String if value.as_str().is_some() => Scalar::Text(value.as_str().unwrap_or_default()),
+        ValueKind::Number if !value.is_integer() => Scalar::Float(f64::try_from(value.clone())?),
+        ValueKind::Number if i64::try_from(value.clone()).is_ok() => Scalar::Int(i64::try_from(value.clone())?),
+        _ => {
+            crate::php::stop_request(WHY);
+            return Err(raise(WHY.to_owned()));
+        }
     })
 }
 
@@ -449,6 +478,27 @@ mod tests {
         assert_eq!(echo(Value::from(123456789012345.0)), "1.2345678901234E+14");
         assert_eq!(echo(Value::from(true)), "1");
         assert_eq!(echo(Value::from(())), "");
+    }
+
+    /// PHP 8.4's answers; php/tests/fixtures/view-comparisons.json has every pair of its values.
+    #[test]
+    fn comparisons_are_php_8s() {
+        let v = |v: serde_json::Value| Value::from_serialize(v);
+        for (a, op, b, php) in [
+            (v("10".into()), ">", v("9".into()), true),
+            (Value::from(3), ">=", v("3".into()), true),
+            (v(" 7 ".into()), ">", Value::from(7), false),
+            (Value::from(3), "<", v("abc".into()), true),
+            (Value::from(()), "<", Value::from(1), true),
+            (Value::UNDEFINED, "<=", v("".into()), true),
+            (Value::from(true), ">", Value::from(5), false),
+            (Value::from(2.5), "<", Value::from(3), true),
+        ] {
+            assert_eq!(php_compare(op, a.clone(), b.clone()).unwrap(), php, "{a:?} {op} {b:?}");
+        }
+        // Outside a request, the guard names itself by a panic.
+        let list = std::panic::catch_unwind(|| php_compare("<", Value::from(vec![1]), Value::from(1)));
+        assert!(list.is_err());
     }
 
     /// Cognate's 501 from a call a view makes crosses the view as it is: `ViewException` is an

@@ -14,7 +14,8 @@
 //! - `renderHttpException` (1038-1056) renders `getHttpExceptionView` (1074-1089),
 //!   `errors::<status>`, else `errors::<d>xx`, with `['errors' => new ViewErrorBag,
 //!   'exception' => $e]`, the exception's status and its headers. Without a view, or when the
-//!   view throws, `convertExceptionToResponse` (973-980): Symfony's `HtmlErrorRenderer` page;
+//!   view throws, `convertExceptionToResponse` (973-980): Symfony's `HtmlErrorRenderer` page,
+//!   generated for the versions in [`SYMFONY`] (not where a view throws);
 //! - the `errors` namespace is `registerErrorViewPaths` (1063-1066,
 //!   `RegisterErrorViewPaths.php:15-22`): `<path>/errors` for every `view.paths` entry (the
 //!   app's `resources/views/errors`), then Laravel's own `Exceptions/views`.
@@ -115,6 +116,80 @@ const BUNDLED_12: &[(&str, &str)] = &[(
     "minimal",
     include_str!("../templates/laravel/errors/12/minimal.blade.php"),
 )];
+
+/// The versions of symfony/error-handler and symfony/http-foundation, from the first up to, not
+/// including, the last (major, minor), whose page and status texts are the generated
+/// `symfony_page`'s: 7.2.0 to 8.1.15. 8.2 puts a nonce attribute on the page's `<style>`.
+const SYMFONY: ((u32, u32), (u32, u32)) = ((7, 2), (8, 2));
+
+/// The page's two files in symfony/error-handler, with their sha256.
+const SYMFONY_FILES: [(&str, &str); 2] = [
+    (
+        "vendor/symfony/error-handler/Resources/views/error.html.php",
+        "7e8a0ed53e476093df9a986aa0d7252a20d226c820f850cbcf833cf4df2765b9",
+    ),
+    (
+        "vendor/symfony/error-handler/Resources/assets/css/error.css",
+        "de2c3d0581c6ce1a88e5d33e4844f27ebf7296e8ee1fbb7b19fa023b8e145687",
+    ),
+];
+
+/// Why Symfony's error page of this app isn't known to be the generated one; `None`: it is.
+fn symfony_unproven(facts: &Facts) -> Option<String> {
+    use sha2::Digest as _;
+    for package in ["symfony/error-handler", "symfony/http-foundation"] {
+        let Some(version) = package_version(facts, package) else {
+            // Laravel 12 takes `^7.2.0`, all of whose versions are in the range; Laravel 13 takes
+            // 8.2 too.
+            if crate::csrf::laravel_major(facts) == Some(12) {
+                continue;
+            }
+            return Some(format!(
+                "neither the app's vendor/ nor its composer.lock says which `{package}` it runs"
+            ));
+        };
+        let mut parts = version.trim_start_matches('v').splitn(3, '.');
+        let mut number = || parts.next().and_then(|p| p.parse::<u32>().ok());
+        let minor = number().zip(number());
+        // A release, not a branch (`8.1.x-dev`).
+        let release = parts
+            .next()
+            .is_some_and(|p| p.starts_with(|c: char| c.is_ascii_digit()));
+        let known = release && minor.is_some_and(|m| m >= SYMFONY.0 && m < SYMFONY.1);
+        if !known {
+            return Some(format!(
+                "the app runs `{package}` {version}, and the generator has the page of {}.{} up to, not including, {}.{}",
+                SYMFONY.0.0, SYMFONY.0.1, SYMFONY.1.0, SYMFONY.1.1
+            ));
+        }
+    }
+    for (file, sha) in SYMFONY_FILES {
+        if let Ok(bytes) = std::fs::read(facts.app_dir.join(file)) {
+            let read: String = sha2::Sha256::digest(&bytes)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            if read != sha {
+                return Some(format!("`{file}` isn't Symfony's own"));
+            }
+        }
+    }
+    None
+}
+
+/// The version of a Composer package the app runs: `vendor/`'s, else the one composer.lock pins.
+fn package_version(facts: &Facts, package: &str) -> Option<String> {
+    crate::http_middleware::installed(&facts.app_dir, package).or_else(|| {
+        let text = std::fs::read_to_string(facts.app_dir.join("composer.lock")).ok()?;
+        let lock: serde_json::Value = serde_json::from_str(&text).ok()?;
+        lock["packages"]
+            .as_array()?
+            .iter()
+            .find(|p| p["name"] == package)?["version"]
+            .as_str()
+            .map(str::to_owned)
+    })
+}
 
 /// The gap of an error view whose bytes depend on the Laravel major, for an app whose major the
 /// generator has no copy of.
@@ -274,7 +349,10 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
         .into_iter()
         .filter(|c| !entries.iter().any(|n| n == c))
         .collect();
-    if !fallbacks.is_empty() {
+    let unproven_page = symfony_unproven(facts);
+    if let Some(why) = &unproven_page
+        && !fallbacks.is_empty()
+    {
         let examples: Vec<&str> = fallbacks
             .iter()
             .map(|c| if *c == "4xx" { "405, 422" } else { "501, 502" })
@@ -284,7 +362,7 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
             construct: "Symfony's error page for a status without an `errors::` view".to_owned(),
             location: Some(format!("{HANDLER}:1055")),
             evidence: format!(
-                "The app has no `errors::{}` view. For statuses without a dedicated view ({}, ...), PHP uses `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`). The generated app keeps its framework's default page.",
+                "The app has no `errors::{}` view. For statuses without a dedicated view ({}, ...), PHP uses `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`). The generated app keeps its framework's default page: {why}.",
                 fallbacks.join("` or `errors::"),
                 examples.join(", ")
             ),
@@ -374,6 +452,7 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
             views: pages,
             lang,
             refused,
+            symfony: unproven_page.is_none(),
         }),
         views,
         unit,

@@ -119,6 +119,7 @@ var ruleMessages = map[string]string{
 	"distinct":          "The :attribute field has a duplicate value.",
 	"doesnt_start_with": "The :attribute field must not start with one of the following: :values.",
 	"email":             "The :attribute field must be a valid email address.",
+	"enum":              "The selected :attribute is invalid.",
 	"ends_with":         "The :attribute field must end with one of the following: :values.",
 	"file":              "The :attribute field must be a file.",
 	"filled":            "The :attribute field must have a value.",
@@ -184,6 +185,9 @@ func (v *validator) passes(call ruleCall, key string, value any, present bool) b
 	}
 	text, isText := value.(string)
 	list, isArray := values(value)
+	if call.enum != nil {
+		return call.enum.has(call, value)
+	}
 	switch call.name {
 	case "", "Bail", "Nullable", "Sometimes":
 		return true
@@ -1070,4 +1074,33 @@ func isURL(call ruleCall, text string) bool {
 	}
 
 	return pattern.(*regexp.Regexp).MatchString(text)
+}
+
+// has is Enum::passes(): what the enum's tryFrom() finds, whose argument PHP converts.
+func (e *RuleEnum) has(call ruleCall, value any) bool {
+	if value == nil {
+		return false
+	}
+	if _, isArray := values(value); isArray {
+		return false
+	}
+	if !e.Whole {
+		return slices.Contains(e.Values, Str(value))
+	}
+	switch sent := value.(type) {
+	case int64:
+		return slices.Contains(e.Values, strconv.FormatInt(sent, 10))
+	case bool:
+		return slices.Contains(e.Values, map[bool]string{true: "1", false: "0"}[sent])
+	case string:
+		if number, err := strconv.ParseInt(sent, 10, 64); err == nil && strconv.FormatInt(number, 10) == sent {
+			return slices.Contains(e.Values, sent)
+		}
+		if !strings.ContainsAny(sent, "0123456789") {
+			return false
+		}
+	}
+	untranslatedValue(call, value)
+
+	return false
 }

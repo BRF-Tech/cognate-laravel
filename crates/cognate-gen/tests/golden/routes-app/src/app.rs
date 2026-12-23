@@ -10,6 +10,8 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 
 /// The application: its migrations and its routes.
 pub fn configure() -> ApplicationBuilder {
+    // `Carbon::now()` in the translated services reads the app's clock (src/clock.rs).
+    crate::php_rt::set_clock(crate::clock::frozen_seconds);
     Application::configure()
         .with_migrations(migrations())
         .with_routing(|routing, _| {

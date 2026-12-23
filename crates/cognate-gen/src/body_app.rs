@@ -57,6 +57,8 @@ pub struct AppCtx<'a> {
     pub inputs: RefCell<BTreeMap<String, InputEntry>>,
     /// Each input struct's request keys, in the order of its rules (`validate()`'s array).
     pub input_keys: RefCell<BTreeMap<String, Vec<String>>>,
+    /// The values an input's `unique` rules leave out ([`ir::PhpRules::ignored`]), by its name.
+    pub ignored: RefCell<BTreeMap<String, Vec<Expr>>>,
     /// `config()` keys translated bodies read (added to `crate::services::php_config`, which
     /// `crate::php::php_config` reads).
     pub config_keys: RefCell<std::collections::BTreeSet<String>>,
@@ -173,6 +175,7 @@ impl<'a> AppCtx<'a> {
             attributes: RefCell::new(BTreeMap::new()),
             inputs: RefCell::new(BTreeMap::new()),
             input_keys: RefCell::new(BTreeMap::new()),
+            ignored: RefCell::new(BTreeMap::new()),
             config_keys: RefCell::new(BTreeSet::new()),
             adapters: super::adapters::Adapters::default(),
             php_guards: RefCell::new(BTreeSet::new()),
@@ -248,6 +251,38 @@ impl<'a> AppCtx<'a> {
     /// The functions translated so far, in a stable order.
     pub fn functions(&self) -> Vec<AppFn> {
         self.fns.borrow().values().cloned().collect()
+    }
+
+    /// What the `unique` rules of the input `name` leave out, as text: a model stands for its key.
+    pub(super) fn ignored(&mut self, line: u32, name: &str) -> Option<Vec<E>> {
+        let list = self.app()?.ignored.borrow().get(name).cloned();
+        let mut out = Vec::new();
+        for e in list.unwrap_or_default() {
+            let e = match e {
+                Expr::Var(ref v) => match self.vars.get(v) {
+                    Some(Ty::Model(m))
+                        if self
+                            .model(m)
+                            .is_some_and(|m| m.fields.iter().any(|f| f.key && f.name == "id")) =>
+                    {
+                        Expr::Prop {
+                            object: Box::new(Expr::Var(v.clone())),
+                            name: "id".to_owned(),
+                            nullsafe: false,
+                        }
+                    }
+                    Some(Ty::Int | Ty::Str) => e,
+                    _ => {
+                        self.app_gap(line, "the row a `unique` rule leaves out", format!("${v}"));
+                        return None;
+                    }
+                },
+                _ => e,
+            };
+            let text = Expr::Binary(BinOp::Concat, Box::new(Expr::Str(String::new())), Box::new(e));
+            out.push(self.expr(line, &text)?.0);
+        }
+        Some(out)
     }
 
     pub(super) fn model(&self, name: &str) -> Option<&ir::Model> {
@@ -777,7 +812,11 @@ pub enum AppE {
     /// `$request->attributes->has('name')`.
     HasAttribute(String),
     /// `$request->validate([...])` where it stands: the input struct (full path).
-    Validated(String),
+    Validated {
+        path: String,
+        /// What its `unique` rules leave out, as text.
+        ignored: Vec<E>,
+    },
     /// `$request->query('key')`: the query string's value after the global middleware.
     QueryParam(String),
     /// `$request->route('name')`: the matched route's parameter, as text.
@@ -795,7 +834,11 @@ pub enum AppE {
     Url(Box<E>),
     /// `$request->validate([...])` as the array PHP returns: the input struct (full path)
     /// validates, then the keys of its rules the request has, as the global middleware left them.
-    ValidatedJson { path: String, keys: Vec<String> },
+    ValidatedJson {
+        path: String,
+        keys: Vec<String>,
+        ignored: Vec<E>,
+    },
     /// An object the container gives a body: a container singleton the app's service providers
     /// fill, as they left it (`booted`: its `cognate_booted()`), or a new object (its constructor
     /// without arguments).
@@ -1353,13 +1396,15 @@ impl T<'_, '_> {
                     return Some(None);
                 };
                 self.needs_request = true;
+                let ignored = self.ignored(line, &name)?;
                 self.input_fields.extend(fields);
                 self.vars.insert(var.clone(), Ty::Input(name.clone()));
                 Some(Some(vec![S::Let {
                     name: var.clone(),
-                    value: E::App(Box::new(AppE::Validated(format!(
-                        "crate::http::inputs::{module}::{name}"
-                    )))),
+                    value: E::App(Box::new(AppE::Validated {
+                        path: format!("crate::http::inputs::{module}::{name}"),
+                        ignored,
+                    })),
                     mutable: false,
                 }]))
             }
@@ -2039,23 +2084,16 @@ impl T<'_, '_> {
                     self.app_gap(line, "a validated input as an array", String::new());
                     return None;
                 };
-                let AppE::Validated(path) = &**a else {
+                let AppE::Validated { path, ignored } = &**a else {
                     self.app_gap(line, "a validated input as an array", String::new());
                     return None;
                 };
                 let keys = self.app()?.input_keys.borrow().get(name).cloned()?;
-                if keys.iter().any(|k| k.contains('.') || k.contains('*')) {
-                    self.app_gap(
-                        line,
-                        "a validated input with nested keys as an array",
-                        keys.join(", "),
-                    );
-                    return None;
-                }
                 self.uses.input = true;
                 Some(E::App(Box::new(AppE::ValidatedJson {
                     path: path.clone(),
                     keys,
+                    ignored: ignored.clone(),
                 })))
             }
             (_, Ty::Json) => Some(self.to_json(v, from)),

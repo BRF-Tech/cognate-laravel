@@ -3314,6 +3314,7 @@ impl Builder {
                             src.clone(),
                             call,
                             auth.clone(),
+                            facts,
                         ) {
                             Ok(input) => {
                                 // Where it stands, for a `validate()` that isn't the first
@@ -3326,6 +3327,9 @@ impl Builder {
                                         body::input_types(&input),
                                     ),
                                 );
+                                app.ignored
+                                    .borrow_mut()
+                                    .insert(name.clone(), input.rules.ignored.clone());
                                 app.input_keys.borrow_mut().insert(
                                     name.clone(),
                                     input

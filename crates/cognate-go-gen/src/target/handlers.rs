@@ -2037,26 +2037,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         // PHP binds the route's models (SubstituteBindings) and coerces the `int` parameters at
         // the action's call before the action validates its input: the leading bindings and
         // coercions first, then the validated input, then the rest.
-        let binds = t
-            .stmts
-            .iter()
-            .take_while(|s| match s {
-                S::Let {
-                    value: E::Bind { .. },
-                    ..
-                } => true,
-                S::Let {
-                    value: E::App(a), ..
-                } => matches!(
-                    &**a,
-                    AppE::Php {
-                        op: "route_int" | "opt_route_int",
-                        ..
-                    }
-                ),
-                _ => false,
-            })
-            .count();
+        let binds = t.bindings();
         for p in t
             .params
             .iter()
@@ -3601,7 +3582,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                     };
                     self.if_else_with(cond, Some((var.clone(), inner, ptr)), some, none)?
                 }
-                AppE::Validated(path) => {
+                // `$request->validate([...])`: the values, or the array PHP returns.
+                AppE::Validated { path, ignored } | AppE::ValidatedJson { path, ignored, .. } => {
                     let name = path.rsplit("::").next().unwrap_or(path);
                     if !self.cx.inputs.contains(name) {
                         return unsupported(
@@ -3610,21 +3592,15 @@ impl<'a, 'c> Gen<'a, 'c> {
                         );
                     }
                     self.uses("app/inputs");
-                    let t = self.fallible(format!("inputs.Validate{name}(r)"));
-                    (t, Ty::Input(name.to_owned()))
-                }
-                // `$request->validate([...])` as the array PHP returns.
-                AppE::ValidatedJson { path, .. } => {
-                    let name = path.rsplit("::").next().unwrap_or(path);
-                    if !self.cx.inputs.contains(name) {
-                        return unsupported(
-                            "a validated input the target didn't render",
-                            name.to_owned(),
-                        );
+                    let mut args = String::from("r");
+                    for e in ignored {
+                        args = format!("{args}, {}", self.text(e)?);
                     }
-                    self.uses("app/inputs");
-                    let t = self.fallible(format!("inputs.Validate{name}(r)"));
-                    (format!("{t}.Array()"), Ty::Json)
+                    let t = self.fallible(format!("inputs.Validate{name}({args})"));
+                    match &**a {
+                        AppE::ValidatedJson { .. } => (format!("{t}.Array()"), Ty::Json),
+                        _ => (t, Ty::Input(name.to_owned())),
+                    }
                 }
                 AppE::Upsert(u) => {
                     let (m, _) = self.upsert(u)?;

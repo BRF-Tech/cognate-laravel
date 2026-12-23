@@ -60,3 +60,17 @@ Route::post('route-methods/skiffs/docs', [SkiffController::class, 'attach']);
 // Outside the table: handlers whose parameters PHP passes by position, not by name.
 Route::get('params/swap/{a}/{b}', [ParamsController::class, 'swap']);
 Route::domain('{account}.params.test')->get('params/host/{id}', [ParamsController::class, 'host']);
+
+// Outside the table: handlers that take a bound model and validate the request.
+Route::middleware('api')->group(function () {
+    Route::patch('api/barges/{barge}', [\App\Http\Controllers\BargeController::class, 'rename']);
+    Route::patch('api/barges/{barge}/chests/{chest}', [\App\Http\Controllers\BargeController::class, 'move']);
+    Route::patch('api/barges/{barge}/tons/{tons}', [\App\Http\Controllers\BargeController::class, 'weigh']);
+    Route::patch('api/barges/{barge}/seal', [\App\Http\Controllers\BargeController::class, 'seal']);
+    Route::patch('api/barges/{barge}/rig/{rig}', [\App\Http\Controllers\BargeController::class, 'rig']);
+    Route::patch('api/barges/{barge}/load', [\App\Http\Controllers\BargeController::class, 'load']);
+    // Rules that ask the database for a row.
+    Route::post('api/chests', [\App\Http\Controllers\ChestController::class, 'store']);
+    Route::put('api/chests/{chest}', [\App\Http\Controllers\ChestController::class, 'update']);
+    Route::put('api/chests/{chest}/move', [\App\Http\Controllers\ChestController::class, 'move']);
+});

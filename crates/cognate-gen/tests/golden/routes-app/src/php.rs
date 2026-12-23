@@ -4464,3 +4464,81 @@ pub fn int_list(v: Value) -> laravel::Result<Vec<Option<i64>>> {
 pub fn text_list(v: Value) -> laravel::Result<Vec<Option<String>>> {
     where_in_items(v)?.into_iter().map(bind_opt_text).collect()
 }
+
+/// The configuration translated code reads with `config()` (`crate::services::php_config`), with
+/// the config keys a replayed request's test changed (`X-Cognate-Replay-Config`, src/replay.rs) set as
+/// `config([...])` sets them; outside a replayed request there are none.
+pub fn php_config() -> crate::php_rt::Value {
+    let mut config = crate::services::php_config();
+    for (key, value) in crate::replay::config_overrides() {
+        let path: Vec<&str> = key.split('.').collect();
+        set_config_path(&mut config, &path, crate::errors::php_value(&value));
+    }
+    config
+}
+
+/// `Arr::set($config, $key, $value)`: what `config([$key => $value])` does to the tree (a missing
+/// or non-array step becomes an array).
+fn set_config_path(tree: &mut crate::php_rt::Value, path: &[&str], value: crate::php_rt::Value) {
+    use crate::php_rt;
+    let Some((first, rest)) = path.split_first() else {
+        *tree = value;
+        return;
+    };
+    if !matches!(tree, php_rt::Value::Array(_)) {
+        *tree = php_rt::Value::Array(Default::default());
+    }
+    let php_rt::Value::Array(array) = tree else {
+        return;
+    };
+    let array = std::sync::Arc::make_mut(array);
+    let key = php_rt::Key::from_str(&php_rt::Str::from(*first));
+    let mut child = array.get(&key).cloned().unwrap_or_default();
+    set_config_path(&mut child, rest, value);
+    array.insert(key, child);
+}
+
+#[cfg(test)]
+mod config_override_tests {
+    use crate::php_rt::{self, Str, Value};
+
+    fn read(key: &str) -> String {
+        let value = php_rt::config(&Str::from(key), Value::Null).unwrap();
+        php_rt::to_str(&value).unwrap().to_string_lossy()
+    }
+
+    #[tokio::test]
+    async fn a_replayed_request_reads_the_config_its_test_changed() {
+        let overrides = vec![
+            ("app.env".to_owned(), serde_json::json!("demo")),
+            ("cognate_fixture.nested".to_owned(), serde_json::json!({"items": [1, 2]})),
+            ("cognate_fixture.nested.flag".to_owned(), serde_json::json!(true)),
+        ];
+        let seen = crate::replay::with_config(overrides, async {
+            php_rt::set_config(super::php_config());
+            (read("app.env"), read("cognate_fixture.nested.items.1"), read("cognate_fixture.nested.flag"))
+        })
+        .await;
+        assert_eq!(seen, ("demo".to_owned(), "2".to_owned(), "1".to_owned()));
+        // Outside a replayed request: the configuration as the config files set it.
+        php_rt::set_config(super::php_config());
+        assert_ne!(read("app.env"), "demo");
+        assert_eq!(read("cognate_fixture.nested.flag"), "");
+    }
+}
+
+/// `config($key)` as text, as the PHP app's config files set it (`crate::php::php_config`).
+pub fn config_text(key: &str) -> laravel::Result<String> {
+    crate::php_rt::set_config(crate::php::php_config());
+    let value = crate::php_rt::config(&crate::php_rt::Str::from(key), crate::php_rt::Value::Null)
+        .map_err(crate::errors::Exception::php)?;
+    crate::errors::php_text(&crate::php_rt::to_str(&value).map_err(crate::errors::Exception::php)?)
+}
+
+/// `config($key)` as PHP's config files set it, as an array value.
+pub fn config_json(key: String) -> laravel::Result<Value> {
+    crate::php_rt::set_config(crate::php::php_config());
+    let value = crate::php_rt::config(&crate::php_rt::Str::from(key.as_str()), crate::php_rt::Value::Null)
+        .map_err(crate::errors::Exception::php)?;
+    crate::errors::php_json(&value)
+}

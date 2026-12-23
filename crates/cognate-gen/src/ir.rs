@@ -307,6 +307,9 @@ pub struct ErrorPages {
     /// The views whose page PHP renders with bytes that depend on the app's Laravel major, where
     /// the generator has no copy of that major's views (no `vendor/`): their pages answer 501.
     pub refused: Vec<String>,
+    /// A status no view takes is Symfony's `HtmlErrorRenderer` page, and the app's version of it is
+    /// one the generator has (`error_pages::SYMFONY`).
+    pub symfony: bool,
 }
 
 /// How PHP's exception handler decides on JSON for an error, and which errors it leaves to their
@@ -1104,6 +1107,8 @@ pub struct PhpRules {
     pub messages: Vec<(String, String)>,
     /// The third argument: a field and the name messages give it.
     pub attributes: Vec<(String, String)>,
+    /// The values the call's `unique` rules leave out ([`PhpRule::Ignoring`]).
+    pub ignored: Vec<crate::php::Expr>,
     /// Why no request can be validated here: an argument that isn't a literal array of text.
     pub unread: Option<String>,
 }
@@ -1119,6 +1124,14 @@ pub struct PhpField {
 pub enum PhpRule {
     /// `max:3`.
     Text(String),
+    /// `Rule::enum()`: the values of the enum's cases, `whole` when they are ints.
+    Enum { values: Vec<String>, whole: bool },
+    /// `unique:posts,slug` but for the row whose `column` holds [`PhpRules::ignored`]`[at]`.
+    Ignoring {
+        rule: String,
+        column: String,
+        at: usize,
+    },
     /// A rule object or a closure, by name.
     Unread(String),
 }

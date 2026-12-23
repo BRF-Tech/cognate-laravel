@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::blade::{self, Converted, ViewCall};
+use crate::blade::{self, Compared, Converted, ViewCall};
 use crate::facts::Facts;
 use crate::report::{Gap, GapClass};
 
@@ -18,6 +18,8 @@ pub struct ViewEntry {
     /// Every property name and literal key the view and the views it uses read
     /// (`blade::Converted::props`).
     pub props: BTreeSet<String>,
+    /// What their comparisons compare (`blade::Converted::compares`).
+    pub compares: BTreeSet<Compared>,
     /// The view (or a view it uses) translates or reads the locale.
     pub uses_locale: bool,
     /// The model method calls the view and the views it uses make (generators v0.12): the
@@ -193,6 +195,7 @@ impl<'f> Views<'f> {
         let mut gaps = Vec::new();
         let mut reads = BTreeSet::new();
         let mut props = BTreeSet::new();
+        let mut compares = BTreeSet::new();
         let mut uses_locale = false;
         let mut calls = Vec::new();
         let mut uses_vite = false;
@@ -218,6 +221,7 @@ impl<'f> Views<'f> {
                     }
                     reads.extend(c.reads.iter().cloned());
                     props.extend(c.props.iter().cloned());
+                    compares.extend(c.compares.iter().cloned());
                     uses_locale |= c.uses_locale;
                     for (line, what) in &c.flash {
                         flash.push(format!("{rel}:{line}: {what}"));
@@ -275,6 +279,7 @@ impl<'f> Views<'f> {
             gaps,
             reads,
             props,
+            compares,
             uses_locale,
             calls,
             uses_vite,

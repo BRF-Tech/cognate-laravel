@@ -1265,6 +1265,187 @@ mod error_json_tests {
     }
 }
 
+impl Exception {
+    /// What a translated service threw (`php_rt::Throwable`): PHP's `500`, with its message and,
+    /// for PHP's own exceptions, the classes its class extends (`catch` tests them); where the
+    /// service stopped because it doesn't do what PHP does, Cognate's 501.
+    pub fn php(t: crate::php_rt::Throwable) -> laravel::Error {
+        let classes = php_classes(&t.class);
+        if classes == NOT_TRANSLATED {
+            return crate::php::not_translated(t.message);
+        }
+        Self {
+            classes,
+            message: t.message,
+            status: None,
+            props: Vec::new(),
+            errors: serde_json::Value::Null,
+        }
+        .raise()
+    }
+}
+
+/// PHP strings are bytes. Reject invalid UTF-8 before a lossy conversion can hide it.
+pub fn php_text(value: &crate::php_rt::Str) -> laravel::Result<String> {
+    std::str::from_utf8(value.as_bytes())
+        .map(str::to_owned)
+        .map_err(|_| crate::php::not_translated("a service returned a string that is not UTF-8"))
+}
+
+/// Convert PHP values without parsing the whole document again. A parser with a lower
+/// recursion limit would silently lose valid arrays even below PHP's 512-level limit.
+pub fn php_json(value: &crate::php_rt::Value) -> laravel::Result<serde_json::Value> {
+    use crate::php_rt::{Array, Key, Value as Php};
+    use serde_json::Value as Json;
+
+    fn fields(items: &Array, budget: usize) -> laravel::Result<Json> {
+        let mut out = serde_json::Map::new();
+        for (key, item) in items.iter() {
+            let name = match key {
+                Key::Int(i) => i.to_string(),
+                Key::Str(s) => php_text(s)?,
+            };
+            out.insert(name, convert(item, budget)?);
+        }
+        Ok(Json::Object(out))
+    }
+
+    fn convert(value: &Php, budget: usize) -> laravel::Result<Json> {
+        Ok(match value {
+            Php::Null => Json::Null,
+            Php::Bool(v) => Json::Bool(*v),
+            Php::Int(v) => Json::from(*v),
+            Php::Str(v) => Json::String(php_text(v)?),
+            Php::Float(f) => {
+                if !f.is_finite() {
+                    return Err(crate::php::not_translated(crate::php::FLOAT_JSON_GAP));
+                }
+                // Preserve the existing conversion of an integral double to an integer.
+                serde_json::from_str(&crate::php_rt::float_repr(*f))
+                    .map_err(|_| crate::php::not_translated("a service float cannot be read as JSON"))?
+            }
+            Php::Array(_) | Php::Object(_) if budget == 0 => {
+                return Err(crate::php::not_translated("a service value is nested deeper than 512 levels"));
+            }
+            Php::Array(items) if items.is_list() => {
+                let mut out = Vec::with_capacity(items.len());
+                for item in items.values() {
+                    out.push(convert(item, budget - 1)?);
+                }
+                Json::Array(out)
+            }
+            Php::Array(items) => fields(items, budget - 1)?,
+            Php::Object(object) => fields(&object.public_props(), budget - 1)?,
+        })
+    }
+    convert(value, 512)
+}
+
+/// A JSON value as PHP reads it with `json_decode($json, true)`: objects are arrays, numeric
+/// keys are integers, a number without a fraction an int.
+#[allow(dead_code)]
+pub fn php_value(value: &serde_json::Value) -> crate::php_rt::Value {
+    let text = serde_json::to_string(value).unwrap_or_else(|_| "null".to_owned());
+    crate::php_rt::json_decode_assoc(&crate::php_rt::Str::from(text.as_str()))
+}
+
+#[cfg(test)]
+mod service_guard_tests {
+    use super::*;
+    use crate::php_rt::{self, Str, Value};
+
+    #[test]
+    fn service_json_keeps_valid_values_and_rejects_invalid_bytes() {
+        use php_rt::{Array, Key};
+
+        let invalid = Str::new(&[0xc3, 0x28]);
+        guard_tests::assert_guard("invalid string", &php_text(&invalid).unwrap_err());
+        let text = Value::Str(invalid.clone());
+        guard_tests::assert_guard("invalid value", &php_json(&text).unwrap_err());
+        let mut array = Array::new();
+        array.insert(Key::Str(invalid), Value::Int(1));
+        guard_tests::assert_guard("invalid key", &php_json(&Value::from(array)).unwrap_err());
+
+        let mut nested = Value::Int(1);
+        for depth in 1..=513 {
+            let mut outer = Array::new();
+            outer.insert(Key::Int(0), nested);
+            nested = Value::from(outer);
+            if matches!(depth, 128 | 511 | 512) {
+                let json = php_json(&nested).unwrap();
+                let mut leaf = &json;
+                for _ in 0..depth {
+                    leaf = &leaf[0];
+                }
+                assert_eq!(leaf, &serde_json::json!(1));
+            }
+        }
+        guard_tests::assert_guard("service JSON depth", &php_json(&nested).unwrap_err());
+        assert_eq!(php_json(&Value::Null).unwrap(), serde_json::Value::Null);
+        assert_eq!(php_json(&Value::Bool(false)).unwrap(), serde_json::json!(false));
+    }
+
+    /// Where PHP goes on and a translated service can't, it stops with Cognate's 501, which no
+    /// `catch` of the app takes. What PHP throws stays PHP's.
+    #[test]
+    fn what_a_service_doesnt_translate_is_a_guard() {
+        let md5 = Str::from("md5");
+        let cases: Vec<(&str, php_rt::Throwable)> = vec![
+            ("a method", php_rt::Throwable::not_translated("App\\Support\\Any::run")),
+            ("+ past PHP_INT_MAX", php_rt::int_add(i64::MAX, 1).unwrap_err()),
+            ("- past PHP_INT_MIN", php_rt::int_sub(i64::MIN, 1).unwrap_err()),
+            ("* past PHP_INT_MAX", php_rt::int_mul(i64::MAX, 2).unwrap_err()),
+            ("hash('md5', ..)", php_rt::hash(&md5, &md5, false).unwrap_err()),
+            ("hash_hmac('md5', ..)", php_rt::hash_hmac(&md5, &md5, &md5, false).unwrap_err()),
+        ];
+        for (name, thrown) in cases {
+            guard_tests::assert_guard(name, &Exception::php(thrown));
+        }
+        let zero = Exception::php(php_rt::intdiv(1, 0).unwrap_err());
+        assert_eq!(zero.status().as_u16(), 500);
+        assert!(Exception::caught(&zero, &[]).is("DivisionByZeroError"));
+    }
+
+    /// `config()` on a thread no one installed the configuration on.
+    #[test]
+    fn config_before_it_is_installed_is_a_guard() {
+        let read = || php_rt::config(&Str::from("app.name"), Value::Null).map(drop);
+        let thrown = std::thread::spawn(read).join().unwrap().unwrap_err();
+        guard_tests::assert_guard("config()", &Exception::php(thrown));
+    }
+}
+
+/// The classes the exception a translated service threw extends (PHP's own exceptions and
+/// errors; anything else is `Exception`).
+fn php_classes(class: &str) -> &'static [&'static str] {
+    match class {
+        "Exception" => &["Exception", "Throwable"],
+        "Illuminate\\Http\\Client\\HttpClientException" => &["Illuminate\\Http\\Client\\HttpClientException", "Exception", "Throwable"],
+        "Illuminate\\Http\\Client\\ConnectionException" => &["Illuminate\\Http\\Client\\ConnectionException", "Illuminate\\Http\\Client\\HttpClientException", "Exception", "Throwable"],
+        "Illuminate\\Http\\Client\\StrayRequestException" => &["Illuminate\\Http\\Client\\StrayRequestException", "RuntimeException", "Exception", "Throwable"],
+        "Illuminate\\Http\\Client\\RequestException" => &["Illuminate\\Http\\Client\\RequestException", "Illuminate\\Http\\Client\\HttpClientException", "Exception", "Throwable"],
+        "Illuminate\\View\\ViewException" => &["Illuminate\\View\\ViewException", "ErrorException", "Exception", "Throwable"],
+        "RuntimeException" => &["RuntimeException", "Exception", "Throwable"],
+        "LogicException" => &["LogicException", "Exception", "Throwable"],
+        "InvalidArgumentException" => &["InvalidArgumentException", "LogicException", "Exception", "Throwable"],
+        "DomainException" => &["DomainException", "LogicException", "Exception", "Throwable"],
+        "UnexpectedValueException" => &["UnexpectedValueException", "RuntimeException", "Exception", "Throwable"],
+        "OutOfBoundsException" => &["OutOfBoundsException", "RuntimeException", "Exception", "Throwable"],
+        "Error" => &["Error", "Throwable"],
+        "UnhandledMatchError" => &["UnhandledMatchError", "Error", "Throwable"],
+        "TypeError" => &["TypeError", "Error", "Throwable"],
+        "ValueError" => &["ValueError", "Error", "Throwable"],
+        "ArithmeticError" => &["ArithmeticError", "Error", "Throwable"],
+        "DivisionByZeroError" => &["DivisionByZeroError", "ArithmeticError", "Error", "Throwable"],
+        "ArgumentCountError" => &["ArgumentCountError", "TypeError", "Error", "Throwable"],
+        "ErrorException" => &["ErrorException", "Exception", "Throwable"],
+        "JsonException" => &["JsonException", "Exception", "Throwable"],
+        "Random\\RandomException" => &["Random\\RandomException", "Exception", "Throwable"],
+        "Cognate\\NotTranslated" => NOT_TRANSLATED,
+        _ => ERROR,
+    }
+}
+
 /// The error handler's last word (`with_errors` in `src/app.rs`), in PHP's order:
 /// - a request PHP answers with JSON gets the body `prepareJsonResponse` sends;
 /// - any other gets Laravel's HTML error page, as PHP renders it;
@@ -1448,6 +1629,10 @@ const ERROR_VIEWS: &[(&str, Option<(&str, &str)>)] = &[
     ("503", Some(("\n\n", "\n"))),
 ];
 
+/// Whether PHP's page for a status no view takes is [`symfony_page`]: the app's
+/// symfony/error-handler is one whose page that is (the report's `error_pages` unit).
+const SYMFONY_PAGE: bool = true;
+
 // ---------------------------------------------------------------------------------------------
 // Laravel's HTML error pages
 // ---------------------------------------------------------------------------------------------
@@ -1463,8 +1648,9 @@ const ERROR_VIEWS: &[(&str, Option<(&str, &str)>)] = &[
 /// `prepareResponse` (952-965), where an HTTP exception renders its view whatever `APP_DEBUG`
 /// says and any other error is an `HttpException(500)` with `APP_DEBUG` off (on, PHP shows its
 /// debug page). `renderHttpException` (1038-1056) renders `getHttpExceptionView` (1074-1089)
-/// with the exception's status and headers. Without a view, or when the view fails, PHP renders
-/// Symfony's `HtmlErrorRenderer` page (973-980), which isn't generated: Laravel Rust's page stays.
+/// with the exception's status and headers. Without a view PHP renders Symfony's
+/// `HtmlErrorRenderer` page (973-980, [`symfony_page`]); with `APP_DEBUG` on that is a debug page,
+/// and Laravel Rust's stays, as it does when a view fails.
 pub fn page(e: &Exception, response: Response, request: &Request) -> Response {
     match error_page(e, &response, request) {
         Some(page) => page,
@@ -1494,10 +1680,20 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
     }
     let code = status.to_string();
     let class = format!("{}xx", status / 100);
-    let (name, frame) = ERROR_VIEWS
+    let Some((name, frame)) = ERROR_VIEWS
         .iter()
         .find(|(name, _)| *name == code)
-        .or_else(|| ERROR_VIEWS.iter().find(|(name, _)| *name == class))?;
+        .or_else(|| ERROR_VIEWS.iter().find(|(name, _)| *name == class))
+    else {
+        // This app's own 501 isn't an error PHP has a page for.
+        let symfony = SYMFONY_PAGE
+            && (400..600).contains(&status)
+            && !app_debug()
+            && !e.is(NOT_TRANSLATED[0]);
+        return symfony
+            .then(|| page_response(symfony_page(status), status, response))
+            .flatten();
+    };
     // `None`: PHP has the view, but it isn't converted (the report's `error_pages` unit).
     let (before, after) = (*frame)?;
     let data = serde_json::json!({
@@ -1512,6 +1708,11 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
     let page = format!("{before}{}{after}", html.as_str())
         .trim_start_matches([' ', '\t', '\n', '\r', '\0', '\x0B'])
         .to_owned();
+    page_response(page, status, response)
+}
+
+/// A page with `status` and the headers of Laravel Rust's `response`.
+fn page_response(page: String, status: u16, response: &Response) -> Option<Response> {
     let status = laravel::http::StatusCode::from_u16(status).ok()?;
     let mut page = Response::new(page).with_status(status);
     for (header, value) in response.headers() {
@@ -1528,4 +1729,107 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
         laravel::http::HeaderValue::from_static("text/html; charset=utf-8"),
     );
     Some(page)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Symfony's error page
+// ---------------------------------------------------------------------------------------------
+
+/// The page of Symfony's `HtmlErrorRenderer` for `status` with `APP_DEBUG` off, which PHP
+/// answers where no `errors::` view takes the status: `Resources/views/error.html.php` and
+/// `Resources/assets/css/error.css` of symfony/error-handler, the same bytes from 7.2 to 8.1, with
+/// the status's text (`Response::$statusTexts`, `FlattenException`'s own text for another one).
+/// php/tests/fixtures/symfony-error-page.json has PHP's page for every status.
+///
+/// The page is symfony/error-handler's:
+///
+/// Copyright (c) 2019-present Fabien Potencier
+///
+/// Permission is hereby granted, free of charge, to any person obtaining a copy
+/// of this software and associated documentation files (the "Software"), to deal
+/// in the Software without restriction, including without limitation the rights
+/// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+/// copies of the Software, and to permit persons to whom the Software is furnished
+/// to do so, subject to the following conditions:
+///
+/// The above copyright notice and this permission notice shall be included in all
+/// copies or substantial portions of the Software.
+///
+/// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+/// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+/// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+/// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+/// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+/// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+/// THE SOFTWARE.
+pub fn symfony_page(status: u16) -> String {
+    let text = match status {
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        402 => "Payment Required",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        406 => "Not Acceptable",
+        407 => "Proxy Authentication Required",
+        408 => "Request Timeout",
+        409 => "Conflict",
+        410 => "Gone",
+        411 => "Length Required",
+        412 => "Precondition Failed",
+        413 => "Content Too Large",
+        414 => "URI Too Long",
+        415 => "Unsupported Media Type",
+        416 => "Range Not Satisfiable",
+        417 => "Expectation Failed",
+        418 => "I'm a teapot",
+        421 => "Misdirected Request",
+        422 => "Unprocessable Content",
+        423 => "Locked",
+        424 => "Failed Dependency",
+        425 => "Too Early",
+        426 => "Upgrade Required",
+        428 => "Precondition Required",
+        429 => "Too Many Requests",
+        431 => "Request Header Fields Too Large",
+        451 => "Unavailable For Legal Reasons",
+        500 => "Internal Server Error",
+        501 => "Not Implemented",
+        502 => "Bad Gateway",
+        503 => "Service Unavailable",
+        504 => "Gateway Timeout",
+        505 => "HTTP Version Not Supported",
+        506 => "Variant Also Negotiates",
+        507 => "Insufficient Storage",
+        508 => "Loop Detected",
+        510 => "Not Extended",
+        511 => "Network Authentication Required",
+        _ => "Whoops, looks like something went wrong.",
+    };
+    format!(
+        r##"<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>An Error Occurred: {text}</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>❌</text></svg>" />
+    <style>body {{ background-color: #fff; color: #222; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; }}
+.container {{ margin: 30px; max-width: 600px; }}
+h1 {{ color: #dc3545; font-size: 24px; }}
+h2 {{ font-size: 18px; }}</style>
+</head>
+<body>
+<div class="container">
+    <h1>Oops! An Error Occurred</h1>
+    <h2>The server returned a "{status} {text}".</h2>
+
+    <p>
+        Something is broken. Please let us know what you were doing when this error occurred.
+        We will fix it as soon as possible. Sorry for any inconvenience caused.
+    </p>
+</div>
+</body>
+</html>"##
+    )
 }
