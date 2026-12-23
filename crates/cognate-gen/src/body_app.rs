@@ -951,7 +951,9 @@ pub enum AppE {
         value: Box<E>,
         many: bool,
         /// Each relation path as its steps: the model and the relation's field.
-        paths: Vec<Vec<(String, String)>>,
+        paths: Vec<LoadPath>,
+        /// The relations among them whose query has an order or a condition, as such a query.
+        clauses: LoadClauses,
     },
     /// `Model::create([...])`, `$parent->rel()->create([...])`.
     Create {
@@ -1056,6 +1058,67 @@ pub struct AppQuery {
     /// `withCount()`: each relation's field and, where PHP soft-deletes the related model, that
     /// model: its deleted rows aren't counted.
     pub counts: Vec<(String, Option<String>)>,
+}
+
+/// A relation path as its steps: the model and the relation's field.
+pub type LoadPath = Vec<(String, String)>;
+
+/// Relations by their path, each with its query's conditions and order.
+pub type LoadClauses = Vec<(LoadPath, AppQuery)>;
+
+impl AppQuery {
+    /// The rows of a model with no clause of its own yet.
+    #[must_use]
+    pub fn of(model: &str, class: &str) -> Self {
+        Self {
+            model: model.to_owned(),
+            class: class.to_owned(),
+            connection: None,
+            filters: Vec::new(),
+            groups: Vec::new(),
+            order: Vec::new(),
+            limit: None,
+            lock: None,
+            with: Vec::new(),
+            with_rust: Vec::new(),
+            end: QEnd::Get,
+            guards: Vec::new(),
+            find_key: None,
+            soft: true,
+            soft_with: None,
+            counts: Vec::new(),
+        }
+    }
+
+    /// PHP's `SoftDeletingScope`.
+    pub fn hide_deleted(&mut self) {
+        self.filters
+            .push((super::soft::DELETED_AT.to_owned(), "is_null", E::Null));
+    }
+}
+
+/// The calls a closure `fn ($q) => $q->a()->b()` chains on its parameter, in order.
+fn closure_links(f: &php::FunctionLike) -> Option<Vec<(&str, &[php::Arg])>> {
+    let [param] = f.params.as_slice() else {
+        return None;
+    };
+    let ([Stmt::Return(_, Some(body))] | [Stmt::Expr(_, body)]) = f.body.as_slice() else {
+        return None;
+    };
+    let mut links: Vec<(&str, &[php::Arg])> = Vec::new();
+    let mut cur = body;
+    while let Expr::MethodCall {
+        object,
+        method,
+        args,
+        nullsafe: false,
+    } = cur
+    {
+        links.push((method.as_str(), args.as_slice()));
+        cur = object;
+    }
+    links.reverse();
+    matches!(cur, Expr::Var(v) if *v == param.name).then_some(links)
 }
 
 /// The binding of `findOrFail()`'s key as the app gave it ([`AppQuery::find_key`]).
@@ -1685,8 +1748,8 @@ impl T<'_, '_> {
                     value: v,
                 }]))
             }
-            // `$model->load(..)` / `loadMissing(..)`: relation reads query where they stand, so
-            // loading ahead changes nothing PHP would show.
+            // `$model->load(..)` / `loadMissing(..)`. One that isn't translated is left out where
+            // that changes nothing PHP would show: relation reads query where they stand.
             Stmt::Expr(
                 _,
                 Expr::MethodCall {
@@ -1698,6 +1761,14 @@ impl T<'_, '_> {
             ) if matches!(method.as_str(), "load" | "loadMissing")
                 && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
             {
+                if let Expr::Var(v) = &**object {
+                    let gaps = self.gaps.len();
+                    match self.load_statement(line, v, method, args) {
+                        Some(out) => return Some(Some(out)),
+                        None if self.gaps.len() > gaps => return Some(None),
+                        None => {}
+                    }
+                }
                 let constrained = |a: &php::Arg| match &a.value {
                     Expr::Array(items) => items.iter().any(|i| i.key.is_some()),
                     _ => false,
@@ -7214,8 +7285,245 @@ impl T<'_, '_> {
         }
     }
 
-    /// Whether `a.b.c` names a relation of `model`, then one of the related model, and so on.
+    /// The orders of the relations on `paths`, as their definitions give them, for
+    /// [`AppE::ViewLoad`]. `None` with a gap for one on a column the model doesn't map.
+    pub(super) fn relation_orders(
+        &mut self,
+        line: u32,
+        paths: &[LoadPath],
+    ) -> Option<LoadClauses> {
+        let mut out = LoadClauses::new();
+        for path in paths {
+            for n in 1..=path.len() {
+                if out.iter().any(|(p, _)| p == &path[..n]) {
+                    continue;
+                }
+                if let Some(q) = self.relation_clauses(line, &path[n - 1], None)? {
+                    out.push((path[..n].to_vec(), q));
+                }
+            }
+        }
+        Some(out)
+    }
+
+    /// The query of the relation `step` names: its definition's order, then what the closure `f`
+    /// of a `load()` adds. `Some(None)` when it has neither.
+    fn relation_clauses(
+        &mut self,
+        line: u32,
+        step: &(String, String),
+        f: Option<&php::FunctionLike>,
+    ) -> Option<Option<AppQuery>> {
+        let (rel, target) = {
+            let app = self.app()?;
+            let mut rels = app.model(&step.0)?.relations.iter();
+            let rel = rels.find(|r| r.field == step.1)?.clone();
+            let target = app.model(&rel.target).cloned();
+            (rel, target)
+        };
+        let soft = target.as_ref().is_some_and(|m| m.soft);
+        if rel.order.is_empty() && f.is_none() && !soft {
+            return Some(None);
+        }
+        let known = matches!(
+            rel.kind,
+            RelationKind::HasMany | RelationKind::HasOne | RelationKind::BelongsTo
+        );
+        let (Some(m), true) = (target, known) else {
+            let at = format!("`{}::{}`", step.0, rel.php_name);
+            self.app_gap(line, "load() with a constraint on a relation of this kind", at);
+            return None;
+        };
+        // A related row that is deleted is null in PHP: the field has to be optional.
+        if soft && rel.kind != RelationKind::HasMany && !rel.optional {
+            self.app_gap(
+                line,
+                "read of a model PHP soft-deletes that may show deleted rows",
+                format!("`{}` (`{}::{}`)", m.name, step.0, rel.php_name),
+            );
+            return None;
+        }
+        let mut q = AppQuery::of(&m.name, &m.class);
+        if soft {
+            q.hide_deleted();
+        }
+        for (col, desc) in &rel.order {
+            let Some(f) = m.fields.iter().find(|f| column_of(f) == *col) else {
+                self.app_gap(
+                    line,
+                    "relation ordered by a column the model doesn't map",
+                    format!("`{}::{col}`", m.name),
+                );
+                return None;
+            };
+            q.order.push((f.name.clone(), *desc));
+        }
+        if let Some(f) = f {
+            const LINKS: &[&str] = &[
+                "where",
+                "whereNull",
+                "whereNotNull",
+                "orderBy",
+                "orderByDesc",
+                "latest",
+                "oldest",
+            ];
+            let links = closure_links(f).filter(|links| {
+                links.iter().all(|(name, args)| {
+                    LINKS.contains(name)
+                        && args.iter().all(|a| {
+                            matches!(
+                                a.value,
+                                Expr::Str(_) | Expr::Int(_) | Expr::Bool(_) | Expr::Null
+                            )
+                        })
+                })
+            });
+            let Some(links) = links else {
+                self.app_gap(
+                    line,
+                    "load() with a constraint of another shape",
+                    format!("`{}::{}`", step.0, rel.php_name),
+                );
+                return None;
+            };
+            for (name, args) in links {
+                self.query_link(
+                    line,
+                    &m,
+                    &mut q,
+                    name,
+                    args,
+                    false,
+                    &mut false,
+                    &mut None,
+                    &mut Ty::Models(m.name.clone()),
+                )?;
+            }
+            if !q.guards.is_empty() {
+                self.app_gap(
+                    line,
+                    "load() with a constraint of another shape",
+                    format!("`{}::{}`", step.0, rel.php_name),
+                );
+                return None;
+            }
+        }
+        Some(Some(q))
+    }
+
+    /// `$var->load(..)` / `loadMissing(..)` as a statement of a handler: the variable with the
+    /// relations loaded, as PHP's JSON shows them and its later reads find them. `None` when it
+    /// isn't translated (a relation the generated model doesn't have).
+    fn load_statement(
+        &mut self,
+        line: u32,
+        var: &str,
+        method: &str,
+        args: &[php::Arg],
+    ) -> Option<Vec<S>> {
+        let Some(Ty::Model(model)) = self.vars.get(var).cloned() else {
+            return None;
+        };
+        if self.ctx.mode != Mode::Handler {
+            return None;
+        }
+        let mut wanted: Vec<(String, Option<&php::FunctionLike>)> = Vec::new();
+        for a in args {
+            match &a.value {
+                Expr::Str(p) => wanted.push((p.clone(), None)),
+                Expr::Array(items) => {
+                    for i in items {
+                        wanted.push(match (&i.key, &i.value) {
+                            (None, Expr::Str(p)) => (p.clone(), None),
+                            (Some(Expr::Str(p)), Expr::Closure(f)) => (p.clone(), Some(f)),
+                            _ => return None,
+                        });
+                    }
+                }
+                _ => return None,
+            }
+        }
+        // A second load of a relation reads what was written since the first.
+        let before = self.loaded.get(var).cloned().unwrap_or_default();
+        if method == "load"
+            && wanted.iter().any(|(p, _)| {
+                before.contains(p) || self.php_loaded.iter().any(|(v, _, q)| v == var && q == p)
+            })
+        {
+            self.app_gap(line, "load() of a relation loaded before", format!("`${var}`"));
+            return None;
+        }
+        // PHP registers what a branch loaded for the rest of the body only when it ran.
+        let top = self.scopes.len() == 1;
+        if !top && wanted.iter().any(|(_, f)| f.is_some()) {
+            return None;
+        }
+        let mut paths = Vec::new();
+        for (p, _) in &wanted {
+            let steps = self.relation_steps(&model, p)?;
+            for (m, field) in &steps {
+                let mut rels = self.app()?.model(m)?.relations.iter();
+                let r = rels.find(|r| &r.field == field)?;
+                if !matches!(
+                    r.kind,
+                    RelationKind::HasMany | RelationKind::HasOne | RelationKind::BelongsTo
+                ) {
+                    return None;
+                }
+            }
+            paths.push(steps);
+        }
+        let mut clauses = Vec::new();
+        for ((_, f), path) in wanted.iter().zip(&paths) {
+            if let (Some(f), Some(step)) = (f, path.last())
+                && let Some(q) = self.relation_clauses(line, step, Some(f))?
+            {
+                clauses.push((path.clone(), q));
+            }
+        }
+        for (path, q) in self.relation_orders(line, &paths)? {
+            if !clauses.iter().any(|(p, _)| *p == path) {
+                clauses.push((path, q));
+            }
+        }
+        let scope = self.scopes.last().copied().unwrap_or_default();
+        for (p, _) in &wanted {
+            self.php_loaded.push((var.to_owned(), scope, p.clone()));
+        }
+        if top {
+            let loaded = self.loaded.entry(var.to_owned()).or_default();
+            for (p, _) in &wanted {
+                let parts: Vec<&str> = p.split('.').collect();
+                loaded.extend((1..=parts.len()).map(|n| parts[..n].join(".")));
+            }
+        }
+        Some(vec![S::Assign {
+            name: var.to_owned(),
+            value: E::App(Box::new(AppE::ViewLoad {
+                value: Box::new(E::Var(var.to_owned(), Ty::Model(model))),
+                many: false,
+                paths,
+                clauses,
+            })),
+        }])
+    }
+
+    /// Whether `a.b.c` names a relation of `model`, then one of the related model, and so on,
+    /// none of them defined with an order (an eager load by `with()` would lose it, v0.11).
     pub(super) fn relation_path(&self, model: &str, path: &str) -> bool {
+        self.relation_reach(model, path)
+            && self.relation_steps(model, path).is_some_and(|steps| {
+                steps.iter().all(|(m, field)| {
+                    self.app()
+                        .and_then(|a| a.model(m))
+                        .is_some_and(|m| m.relations.iter().any(|r| r.field == *field && r.order.is_empty()))
+                })
+            })
+    }
+
+    /// Whether `a.b.c` names a relation of `model`, then one of the related model, and so on.
+    pub(super) fn relation_reach(&self, model: &str, path: &str) -> bool {
         let Some(app) = self.app() else {
             return false;
         };
@@ -7225,12 +7533,7 @@ impl T<'_, '_> {
             let Some(m) = app.model(&cur) else {
                 return false;
             };
-            // An ordered relation's eager load would come back unordered (v0.11).
-            let Some(r) = m
-                .relations
-                .iter()
-                .find(|x| x.php_name == *seg && x.order.is_empty())
-            else {
+            let Some(r) = m.relations.iter().find(|x| x.php_name == *seg) else {
                 return false;
             };
             if r.kind == RelationKind::MorphTo && i + 1 < segments.len() {

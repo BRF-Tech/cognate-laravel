@@ -85,6 +85,16 @@ Route::middleware('web')->group(function () {
     Route::get('ledger-fleet', [LedgerController::class, 'fleet'])->name('ledger.fleet');
     Route::get('ledger-anchors', [LedgerController::class, 'anchors'])->name('ledger.anchors');
     Route::get('ledger-barges/{barge}/anchors', [LedgerController::class, 'moored'])->name('ledger.barge.anchors');
+    Route::get('ledger-assets', [LedgerController::class, 'assets'])->name('ledger.assets');
+    Route::get('ledger-barges/{barge}/loaded', [LedgerController::class, 'loaded'])->name('ledger.barge.loaded');
+    Route::get('ledger-barges/{barge}/json', [LedgerController::class, 'json'])->name('ledger.barge.json');
+    Route::get('ledger-barges/{barge}/when', [LedgerController::class, 'when'])->name('ledger.barge.when');
+    Route::get('ledger-crews', [LedgerController::class, 'crews'])->name('ledger.crews');
+    Route::get('ledger-crews/short', [LedgerController::class, 'short'])->name('ledger.crews.short');
+    Route::get('ledger-barges/{barge}/crews', [LedgerController::class, 'aboard'])->name('ledger.barge.crews');
+    Route::get('ledger-badges', [LedgerController::class, 'badges'])->name('ledger.badges');
+    Route::get('ledger-givers', [LedgerController::class, 'givers'])->name('ledger.givers');
+    Route::get('ledger-counted', [LedgerController::class, 'counted'])->name('ledger.counted');
 });
 
 // Handlers that return API resources.

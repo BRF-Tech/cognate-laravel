@@ -8,7 +8,7 @@
             <x-ledger.row :name="$name" :count="$count" :last-one="$loop->last">no. {{ $loop->iteration }}</x-ledger.row>
         @endforeach
         <x-ledger.row name="a &amp; b" />
-        <x-ledger.row :name="$title" :count="$none"/>
+        <x-ledger.row :name="$title" :count="$gone"/>
     </ul>
     <x-note kind="plain">
         Slots <b>keep</b> their HTML, {{ '<not this>' }}.

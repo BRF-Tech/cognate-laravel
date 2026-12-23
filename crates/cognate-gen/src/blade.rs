@@ -76,6 +76,10 @@ pub struct Converted {
     pub free: BTreeSet<String>,
     /// An anonymous component's parameters: (name, whether a tag may leave it out).
     pub params: Vec<(String, bool)>,
+    /// What it reads besides its props, which only a named slot gives, the same way.
+    pub slots: Vec<(String, bool)>,
+    /// The variables it reads somewhere without asking whether they are set.
+    bare: BTreeSet<String>,
 }
 
 /// An expression a view leaves to its handler.
@@ -133,6 +137,7 @@ pub struct Component {
     /// Its view (`components.forms.input`).
     pub view: String,
     pub params: Vec<(String, bool)>,
+    pub slots: Vec<(String, bool)>,
 }
 
 /// A named route as a view links to it.
@@ -426,7 +431,12 @@ pub fn convert_component(
         ..Mode::default()
     };
     let mut c = convert_full(source, mode, routes, None, Some(components));
-    let names: Vec<&str> = c.params.iter().map(|(n, _)| n.as_str()).collect();
+    let names: Vec<&str> = c
+        .params
+        .iter()
+        .chain(&c.slots)
+        .map(|(n, _)| n.as_str())
+        .collect();
     c.template = format!(
         "{{% macro {}({}) %}}{{% set slot = php_slot(caller()) %}}{}{{% endmacro %}}",
         component_macro(view),
@@ -470,7 +480,8 @@ struct Mode {
 /// The view name of Laravel's own pagination links (`tailwind`, `simple-tailwind`).
 pub const PAGINATION: &str = "pagination::";
 
-/// The methods only a paginator has, as a view reads them.
+/// The methods only a paginator has, as a view reads them (`total()` is also a common name of a
+/// model's own).
 const PAGE_METHODS: &[&str] = &[
     "links",
     "hasPages",
@@ -479,7 +490,6 @@ const PAGE_METHODS: &[&str] = &[
     "currentPage",
     "lastPage",
     "perPage",
-    "total",
     "firstItem",
     "lastItem",
     "previousPageUrl",
@@ -547,6 +557,7 @@ fn convert_full(
         } else {
             page_vars(&source)
         },
+        asked: Vec::new(),
     };
     c.result.pages = c.pages.clone();
     c.run();
@@ -556,26 +567,19 @@ fn convert_full(
         for name in ["slot", "errors", "attributes", "component"] {
             result.free.remove(name);
         }
-        result.params = match props {
-            // PHP takes a variable that isn't a prop out of the view's scope.
+        let read = |name: &String| (name.clone(), !result.bare.contains(name));
+        match props {
+            // PHP takes an attribute that isn't a prop out of the view's scope, not a slot.
             Some(props) => {
-                let names: BTreeSet<&String> = props.iter().map(|(n, _)| n).collect();
-                for name in &result.free {
-                    if !names.contains(name) {
-                        result.gaps.push(BladeGap {
-                            line: 1,
-                            class: GapClass::NotYet,
-                            construct:
-                                "component that reads a variable that isn't one of its props"
-                                    .to_owned(),
-                            evidence: format!("`${name}`"),
-                        });
-                    }
-                }
-                props
+                let others = result
+                    .free
+                    .iter()
+                    .filter(|n| !props.iter().any(|(p, _)| p == *n));
+                result.slots = others.map(read).collect();
+                result.params = props;
             }
-            None => result.free.iter().map(|n| (n.clone(), false)).collect(),
-        };
+            None => result.params = result.free.iter().map(read).collect(),
+        }
     }
     result.template = c.out;
     result
@@ -615,6 +619,8 @@ struct Conv<'s> {
     loops: Vec<Option<(String, String)>>,
     /// The variables that are paginators.
     pages: BTreeSet<String>,
+    /// The variables each `isset()` open here found set (`@isset($x)`); empty for another value.
+    asked: Vec<String>,
 }
 
 impl Conv<'_> {
@@ -860,12 +866,13 @@ impl Conv<'_> {
         for (slot, text) in &tag.slots {
             let _ = write!(sets, "{{% set x_slot_{slot} %}}{text}{{% endset %}}");
             tag.args.retain(|(n, _)| n != slot);
-            if component.params.iter().any(|(p, _)| p == slot) {
+            let mut takes = component.params.iter().chain(&component.slots);
+            if takes.any(|(p, _)| p == slot) {
                 tag.args
                     .push((slot.clone(), format!("php_slot(x_slot_{slot})")));
             }
         }
-        for (param, optional) in &component.params {
+        for (param, optional) in component.params.iter().chain(&component.slots) {
             if !optional && !tag.args.iter().any(|(n, _)| n == param) {
                 self.gap(
                     GapClass::NotYet,
@@ -1059,7 +1066,13 @@ impl Conv<'_> {
             }
             "isset" => {
                 self.stack.push("isset");
-                match self.parse_expr(&a).and_then(|e| self.isset(&e)) {
+                let asked = self.parse_expr(&a);
+                let set = asked.as_ref().and_then(|e| self.isset(e));
+                self.asked.push(match asked {
+                    Some(Expr::Var(v)) => v,
+                    _ => String::new(),
+                });
+                match set {
                     Some(c) => format!("{{% if {c} %}}"),
                     None => "{% if false %}".to_owned(),
                 }
@@ -1074,13 +1087,23 @@ impl Conv<'_> {
                     None => "{% if false %}".to_owned(),
                 }
             }
-            "else" => "{% else %}".to_owned(),
+            "else" => {
+                // What `@isset` asked for isn't set there.
+                if self.stack.last() == Some(&"isset")
+                    && let Some(asked) = self.asked.last_mut()
+                {
+                    asked.clear();
+                }
+                "{% else %}".to_owned()
+            }
             "empty" => {
                 // `@empty` inside `@forelse`.
                 "{% else %}".to_owned()
             }
             "endif" | "endunless" | "endisset" | "endempty" => {
-                self.stack.pop();
+                if self.stack.pop() == Some("isset") {
+                    self.asked.pop();
+                }
                 "{% endif %}".to_owned()
             }
             "foreach" | "forelse" => {
@@ -1566,7 +1589,13 @@ impl Conv<'_> {
 
     /// `isset(...)`: defined and not null.
     fn isset(&mut self, e: &Expr) -> Option<String> {
-        let j = self.jinja(e)?;
+        self.asked.push(match e {
+            Expr::Var(v) => v.clone(),
+            _ => String::new(),
+        });
+        let j = self.jinja(e);
+        self.asked.pop();
+        let j = j?;
         Some(format!("({j} is defined and {j} is not none)"))
     }
 
@@ -1603,6 +1632,9 @@ impl Conv<'_> {
                         && !self.php_vars.contains(v)
                     {
                         self.result.free.insert(v.clone());
+                        if !self.asked.contains(v) {
+                            self.result.bare.insert(v.clone());
+                        }
                     }
                     v.clone()
                 }
@@ -1674,7 +1706,13 @@ impl Conv<'_> {
             }
             Expr::Binary(BinOp::Coalesce, l, r) => {
                 let set = self.isset(l)?;
-                let l = self.jinja(l)?;
+                self.asked.push(match &**l {
+                    Expr::Var(v) => v.clone(),
+                    _ => String::new(),
+                });
+                let l = self.jinja(l);
+                self.asked.pop();
+                let l = l?;
                 let r = self.jinja(r)?;
                 format!("({l} if {set} else {r})")
             }
@@ -2940,6 +2978,7 @@ mod tests {
             "card" => Ok(Component {
                 view: "components.card".to_owned(),
                 params: vec![("title".to_owned(), true)],
+                slots: vec![("side".to_owned(), true)],
             }),
             _ => Err("its view isn't in the app".to_owned()),
         };
@@ -2962,6 +3001,18 @@ mod tests {
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         assert!(c.template.contains("x_card("), "{}", c.template);
         assert!(c.views.contains(&component_view("components.card")));
+        // A slot the component reads without a prop of its name: a tag may leave out the one it
+        // asks for first.
+        for (body, optional) in [
+            ("@props([])@isset($side){{ $side }}@endisset", true),
+            ("@props([]){{ $side ?? '' }}", true),
+            ("@props([])@isset($side)a@else{{ $side }}@endisset", false),
+            ("@props([])@isset($side)a@endisset{{ $side }}", false),
+        ] {
+            let c = convert_component(body, "components.card", &BTreeMap::new(), &find);
+            assert!(c.gaps.is_empty(), "{:?}", c.gaps);
+            assert_eq!(c.slots, vec![("side".to_owned(), optional)], "{body}");
+        }
         // A component the app hasn't, and a tag that isn't closed.
         for source in ["<x-other>a</x-other>", "<x-card>a"] {
             let c = convert_with_calls(source, &BTreeMap::new(), &mut calls, &find);
@@ -3002,11 +3053,23 @@ mod tests {
             &none,
         );
         assert_eq!(d.template, "{{ (cognate_call(2))|php }}");
-        // Not on a loop variable, a variable `@php` sets, or with computed arguments; without the
+        // An item's method is the handler's to answer: only `X::cases()` has one.
+        let mut calls = Vec::new();
+        let c = convert_with_calls(
+            "@foreach ($notes as $n)\n{{ $n->summary() }}\n@endforeach\n",
+            &BTreeMap::new(),
+            &mut calls,
+            &none,
+        );
+        assert!(calls.is_empty());
+        assert_eq!(
+            c.cases,
+            BTreeSet::from([("notes".to_owned(), "summary()".to_owned())])
+        );
+        // Not on a variable `@php` sets, or with computed arguments; without the
         // app's registry (an error view) a method call stays a gap.
         let mut calls = Vec::new();
         for source in [
-            "@foreach ($notes as $n)\n{{ $n->summary() }}\n@endforeach\n",
             "@php($n = $note)\n{{ $n->summary() }}",
             "{{ $note->tag($x) }}",
             "{{ $note->summary()->upper() }}",

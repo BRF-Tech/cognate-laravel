@@ -715,16 +715,24 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
                 each_call(w, f);
             }
         }
-        // Its targets load without a condition on soft-deleted rows.
+        // A target PHP soft-deletes has its condition among the clauses.
         AppE::ViewLoad {
             value,
             many: _,
             paths,
+            clauses,
         } => {
-            for (model, path) in paths.iter().flatten() {
-                f(Visit::Loads { model, path });
+            for path in paths {
+                for (n, (model, field)) in path.iter().enumerate() {
+                    if !clauses.iter().any(|(p, _)| p == &path[..=n]) {
+                        f(Visit::Loads { model, path: field });
+                    }
+                }
             }
             each_call(value, f);
+            for (_, q) in clauses {
+                each_call_in_query(q, f);
+            }
         }
         AppE::RefMut { var: _, model: _ } => {}
         AppE::Upsert(u) => each_call_in_upsert(u, f),

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Badge;
 use App\Models\Barge;
+use App\Models\Crew;
 use Illuminate\Http\Request;
 
 class LedgerController
@@ -11,9 +13,8 @@ class LedgerController
     {
         $title = 'Page <'.$page.'>';
         $rows = ['tin' => 3, 'oak & elm' => 0];
-        $none = null;
 
-        return view('ledger.show', compact('page', 'title', 'rows', 'none'));
+        return view('ledger.show', ['page' => $page, 'title' => $title, 'rows' => $rows, 'gone' => null]);
     }
 
     public function barge(Barge $barge)
@@ -51,5 +52,65 @@ class LedgerController
     public function moored(Barge $barge)
     {
         return view('ledger.moored', compact('barge'));
+    }
+
+    public function assets()
+    {
+        return view('ledger.assets');
+    }
+
+    public function loaded(Barge $barge)
+    {
+        $barge->load(['anchors' => fn ($q) => $q->where('name', '!=', 'bow')->orderByDesc('id')]);
+
+        return view('ledger.loaded', compact('barge'));
+    }
+
+    public function json(Barge $barge)
+    {
+        $barge->load('moorings.barge', 'anchors');
+
+        return $barge;
+    }
+
+    public function when(Barge $barge)
+    {
+        $barge->load(['anchors' => fn ($q) => $q->where('id', '>', 1)->latest('id')]);
+
+        return response()->json(['barge' => $barge, 'count' => $barge->anchors->count()]);
+    }
+
+    public function crews()
+    {
+        $crews = Crew::orderBy('id')->paginate(1)->withQueryString();
+
+        return view('ledger.crews', compact('crews'));
+    }
+
+    public function short()
+    {
+        return view('ledger.short', ['crews' => Crew::orderByDesc('id')->simplePaginate(10)]);
+    }
+
+    public function aboard(Barge $barge)
+    {
+        return view('ledger.aboard', compact('barge'));
+    }
+
+    public function badges()
+    {
+        return view('ledger.badges', ['badges' => Badge::orderBy('id')->get()]);
+    }
+
+    public function givers()
+    {
+        return view('ledger.givers', ['badges' => Badge::orderBy('id')->get()]);
+    }
+
+    public function counted()
+    {
+        $barges = Barge::withCount('crews')->orderBy('id')->paginate(5);
+
+        return view('ledger.counted', compact('barges'));
     }
 }

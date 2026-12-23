@@ -675,6 +675,24 @@ func LoadManyMissing[T any](ctx context.Context, rows []T, relations ...string) 
 	return readDB(rows, false)
 }
 
+// LoadWhere loads one relation of a model by a query with more clauses.
+func LoadWhere[T, R any](ctx context.Context, m T, relation string, clauses func(*model.Builder[R]) *model.Builder[R]) (T, error) {
+	if err := model.LoadWhere(ctx, &m, relation, clauses); err != nil {
+		return m, err
+	}
+
+	return readDB(m, false)
+}
+
+// LoadManyWhere is LoadWhere for a list of models.
+func LoadManyWhere[T, R any](ctx context.Context, rows []T, relation string, clauses func(*model.Builder[R]) *model.Builder[R]) ([]T, error) {
+	if err := model.LoadManyWhere(ctx, rows, relation, clauses); err != nil {
+		return rows, err
+	}
+
+	return readDB(rows, false)
+}
+
 // MarkLoaded records relations a query's with() loaded on each of its models.
 func MarkLoaded[T any](rows []T, relations ...string) {
 	for i := range rows {

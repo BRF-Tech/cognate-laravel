@@ -620,15 +620,6 @@ fn case_has(case: &Expr, what: &str) -> bool {
     has(crate::enums::CASE) && has(what)
 }
 
-/// `value` with the relations of `paths` loaded on it for a view.
-fn view_load(value: E, many: bool, paths: Vec<Vec<(String, String)>>) -> E {
-    E::App(Box::new(app::AppE::ViewLoad {
-        value: Box::new(value),
-        many,
-        paths,
-    }))
-}
-
 /// The models a view's data gives it, and those their relations reach.
 fn view_models<'a>(app: &'a AppCtx<'_>, tys: &[Ty]) -> Vec<&'a crate::ir::Model> {
     fn models_of(ty: &Ty, out: &mut Vec<String>) {
@@ -1485,6 +1476,10 @@ struct T<'c, 'a> {
     php_body: Option<Vec<Stmt>>,
     /// The expression being translated is an answer's JSON, where a paginator is its own array.
     shows_pages: bool,
+    /// The variables a `simplePaginate()` is in: it has no total.
+    uncounted: std::collections::BTreeSet<String>,
+    /// The `withCount()` keys on the models of a variable (`posts_count`).
+    row_counts: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
     /// What `$model->load(..)` loaded in PHP: the variable, the block (`scopes`) and the relation
     /// path. The generated code loads it where it is read.
     php_loaded: Vec<(String, u32, String)>,
@@ -3189,6 +3184,8 @@ impl<'c, 'a> T<'c, 'a> {
             loaded: BTreeMap::new(),
             php_body: None,
             shows_pages: false,
+            uncounted: std::collections::BTreeSet::new(),
+            row_counts: std::collections::BTreeMap::new(),
             php_loaded: Vec::new(),
             load_statements: std::collections::BTreeSet::new(),
             kept_tenant: false,
@@ -4947,6 +4944,8 @@ impl T<'_, '_> {
         };
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
+        // Each value's name, whether it is a paginator, and one without a total.
+        let mut passed: Vec<(String, bool, bool)> = Vec::new();
         let mut times = std::collections::BTreeSet::new();
         let given = view_data(args).map(|data| self.view_cases(data));
         let mut ok = entry.gaps.is_empty();
@@ -4967,6 +4966,9 @@ impl T<'_, '_> {
                         continue;
                     };
                     data_tys.push(ty.clone());
+                    let uncounted =
+                        matches!(&i.value, Expr::Var(v) if self.uncounted.contains(v));
+                    passed.push((k.clone(), matches!(ty, Ty::Page(_)), uncounted));
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
@@ -4994,15 +4996,17 @@ impl T<'_, '_> {
                             if self.view_uncast_times(line, m, k, &entry.reads) {
                                 ok = false;
                             }
+                            let loaded = self.loaded_of(&i.value).unwrap_or_default();
                             for (var, prop) in &entry.reads {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+                                    || self.counts_on(&i.value, prop)
                                 {
                                     continue;
                                 }
                                 match rels.get(prop) {
                                     Some(f) => {
-                                        if !load.contains(f) {
+                                        if !load.contains(f) && !loaded.contains(prop) {
                                             load.push(f.clone());
                                         }
                                     }
@@ -5018,7 +5022,7 @@ impl T<'_, '_> {
                                 }
                             }
                             if !deep.is_empty() {
-                                view_load(v, false, deep)
+                                self.view_load(line, v, false, deep)?
                             } else if load.is_empty() {
                                 v
                             } else {
@@ -5031,17 +5035,18 @@ impl T<'_, '_> {
                             }
                         }
                         Ty::Page(_) => {
-                            self.gap(
-                                line,
-                                GapClass::NotYet,
-                                "a paginator in a view",
-                                format!("`${k}`"),
-                            );
-                            ok = false;
-                            self.page_view(&v)?
+                            let (state, rows, model) = self.page_view(&v)?;
+                            let loaded = if deep.is_empty() {
+                                rows.clone()
+                            } else {
+                                self.view_load(line, rows.clone(), true, deep)?
+                            };
+                            let items = self.json(loaded, &Ty::Models(model));
+                            page::view_value(state, items, rows)
                         }
                         Ty::Models(_) if !deep.is_empty() => {
-                            self.json(view_load(v, true, deep), &ty)
+                            let v = self.view_load(line, v, true, deep)?;
+                            self.json(v, &ty)
                         }
                         _ => self.json(v, &ty),
                     };
@@ -5067,6 +5072,7 @@ impl T<'_, '_> {
                 None => ok = false,
             }
         }
+        ok &= self.view_pages(line, &entry, &passed);
         ok &= self.view_untraced(line, &data_tys, &entry.untraced);
         ok &= self.view_reads_cases(line, &entry.cases, given.as_ref());
         ok &= self.view_asks(line, &entry.asks, given.as_ref(), &mut data);
@@ -5101,6 +5107,45 @@ impl T<'_, '_> {
         })
     }
 
+    /// Whether the models of the variable `value` hold `withCount()`'s `key`.
+    fn counts_on(&self, value: &Expr, key: &str) -> bool {
+        matches!(value, Expr::Var(v) if self.row_counts.get(v).is_some_and(|c| c.contains(key)))
+    }
+
+    /// Whether the handler passes a paginator where the view reads one, and nowhere else.
+    fn view_pages(
+        &mut self,
+        line: u32,
+        entry: &crate::view_files::ViewEntry,
+        given: &[(String, bool, bool)],
+    ) -> bool {
+        let mut wrong = Vec::new();
+        for v in &entry.pages {
+            match given.iter().find(|(k, ..)| k == v) {
+                Some((_, true, uncounted)) => {
+                    if *uncounted && entry.counted_pages.contains(v) {
+                        wrong.push(("the total of a simplePaginate() in a view", v));
+                    }
+                }
+                _ => wrong.push(("a paginator's method on another value in a view", v)),
+            }
+        }
+        for (v, page, _) in given {
+            if *page && !entry.pages.contains(v) {
+                wrong.push(("a paginator used as a value in a view", v));
+            }
+        }
+        for (construct, v) in &wrong {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                construct,
+                format!("`${v}` in {}", entry.source),
+            );
+        }
+        wrong.is_empty()
+    }
+
     /// The relation paths a view reads on the data `key` that the handler didn't load, for
     /// [`view_load`]: PHP loads each where the view reads it. Empty when all are loaded, and for
     /// a model whose first level is all there is (`view()` loads that itself). `None` with a gap:
@@ -5117,7 +5162,7 @@ impl T<'_, '_> {
     ) -> Option<Vec<Vec<(String, String)>>> {
         let (root, one) = match ty {
             Ty::Model(m) | Ty::OptModel(m) => (m, true),
-            Ty::Models(m) => (m, false),
+            Ty::Models(m) | Ty::Page(m) => (m, false),
             _ => return Some(Vec::new()),
         };
         let Some(app) = self.ctx.app else {
@@ -5141,7 +5186,8 @@ impl T<'_, '_> {
                     .ctx
                     .fields
                     .get(&cur)
-                    .is_some_and(|f| f.iter().any(|(f, _, _)| *f == names::ident(seg)));
+                    .is_some_and(|f| f.iter().any(|(f, _, _)| *f == names::ident(seg)))
+                    || done.is_empty() && self.counts_on(value, seg);
                 // `view()` answers for a model's own first level.
                 if !known && !(one && done.is_empty()) {
                     wrong.push((
@@ -5155,7 +5201,7 @@ impl T<'_, '_> {
                 continue;
             }
             let done = done.join(".");
-            if self.relation_path(root, &done) || (one && !done.contains('.')) {
+            if self.relation_reach(root, &done) || (one && !done.contains('.')) {
                 wanted.insert(done);
             } else {
                 wrong.push((
@@ -5188,13 +5234,9 @@ impl T<'_, '_> {
                 else {
                     continue;
                 };
-                linked |= r.kind == crate::ir::RelationKind::BelongsToMany;
-                if !r.order.is_empty() && one && steps.len() == 1 {
-                    wrong.push((
-                        "view reads a relation defined with an order",
-                        format!("`${key}`: `{p}` in {source}"),
-                    ));
-                }
+                linked |= r.kind == crate::ir::RelationKind::BelongsToMany
+                    || !r.order.is_empty()
+                    || app.model(&r.target).is_some_and(|m| m.soft);
             }
         }
         if wrong.is_empty() && *ty == Ty::OptModel(root.clone()) && !wanted.is_empty() {
@@ -5216,6 +5258,24 @@ impl T<'_, '_> {
             .iter()
             .filter(|p| !wanted.iter().any(|q| q.starts_with(&format!("{p}."))));
         longest.map(|p| self.relation_steps(root, p)).collect()
+    }
+
+    /// `value` with the relations of `paths` loaded on it for a view, each in the order its
+    /// definition gives.
+    fn view_load(
+        &mut self,
+        line: u32,
+        value: E,
+        many: bool,
+        paths: Vec<Vec<(String, String)>>,
+    ) -> Option<E> {
+        let clauses = self.relation_orders(line, &paths)?;
+        Some(E::App(Box::new(app::AppE::ViewLoad {
+            value: Box::new(value),
+            many,
+            paths,
+            clauses,
+        })))
     }
 
     /// Whether the handler's `$model->load(..)` loaded `path` on the variable `value`, in a block
@@ -5619,6 +5679,21 @@ impl T<'_, '_> {
         let mut cases = std::collections::BTreeSet::new();
         for c in &candidates {
             match views.load(c) {
+                Ok(mut entry) if !entry.pages.is_empty() => {
+                    entry.gaps.push(Gap {
+                        class: GapClass::NotYet,
+                        construct: "a paginator in a view with a computed name".to_owned(),
+                        location: Some(entry.source),
+                        evidence: format!("`{c}`"),
+                        bridge: None,
+                    });
+                    for g in entry.gaps {
+                        if !self.runtime_gaps.contains(&g) {
+                            self.runtime_gaps.push(g);
+                        }
+                    }
+                    untranslated.push(c.clone());
+                }
                 Ok(entry) if entry.gaps.is_empty() => {
                     reads.extend(entry.reads.iter().cloned());
                     props.extend(entry.props.iter().cloned());
@@ -5701,15 +5776,17 @@ impl T<'_, '_> {
                             if self.view_uncast_times(line, m, k, &reads) {
                                 ok = false;
                             }
+                            let loaded = self.loaded_of(&i.value).unwrap_or_default();
                             for (var, prop) in &reads {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+                                    || self.counts_on(&i.value, prop)
                                 {
                                     continue;
                                 }
                                 match rels.get(prop) {
                                     Some(f) => {
-                                        if !load.contains(f) {
+                                        if !load.contains(f) && !loaded.contains(prop) {
                                             load.push(f.clone());
                                         }
                                     }
@@ -5725,7 +5802,7 @@ impl T<'_, '_> {
                                 }
                             }
                             if !deep.is_empty() {
-                                view_load(v, false, deep)
+                                self.view_load(line, v, false, deep)?
                             } else if load.is_empty() {
                                 v
                             } else {
@@ -5738,7 +5815,8 @@ impl T<'_, '_> {
                             }
                         }
                         Ty::Models(_) if !deep.is_empty() => {
-                            self.json(view_load(v, true, deep), &ty)
+                            let v = self.view_load(line, v, true, deep)?;
+                            self.json(v, &ty)
                         }
                         _ => self.json(v, &ty),
                     };
@@ -6037,6 +6115,14 @@ impl T<'_, '_> {
         // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
         self.carry(name, v);
         self.hold(name, v);
+        self.row_counts.remove(name);
+        if let E::App(a) = v
+            && let app::AppE::Query(q) = &**a
+            && !q.counts.is_empty()
+        {
+            let keys = q.counts.iter().map(|(field, _)| format!("{field}_count"));
+            self.row_counts.insert(name.to_owned(), keys.collect());
+        }
         self.loaded.remove(name);
         if let Some(paths) = app::eager_paths(v) {
             self.loaded.insert(name.to_owned(), paths);

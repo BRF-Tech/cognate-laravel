@@ -31,7 +31,11 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		"INSERT INTO ports (id, name) VALUES (1, 'Oslo'), (2, 'Bergen')",
 		"INSERT INTO barge_port (barge_id, port_id) VALUES (7, 2), (7, 1)",
 		"INSERT INTO barges (id, name, created_at) VALUES (7, 'seal''ed', '2024-03-02 21:05:09'), (8, 'bare', '2024-03-02 21:05:09')",
-		"INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern & \"spare\"')",
+		"INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern & \"spare\"'), (3, 7, 'kedge')",
+		"CREATE TABLE crews (id INTEGER PRIMARY KEY AUTOINCREMENT, barge_id INTEGER NOT NULL, name VARCHAR NOT NULL, deleted_at DATETIME)",
+		"CREATE TABLE badges (id INTEGER PRIMARY KEY AUTOINCREMENT, crew_id INTEGER, giver_id INTEGER NOT NULL)",
+		"INSERT INTO crews (id, barge_id, name, deleted_at) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 31) SELECT i, 7 + i % 2, 'hand ' || i, CASE WHEN i IN (3, 31) THEN '2024-03-02 21:05:09' END FROM n",
+		"INSERT INTO badges (id, crew_id, giver_id) VALUES (1, 1, 1), (2, 3, 1), (3, NULL, 3)",
 	} {
 		if _, err := db.Exec(ctx, sql); err != nil {
 			t.Fatal(err)
@@ -54,6 +58,7 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		Method   string  `json:"method"`
 		Path     string  `json:"path"`
 		Form     string  `json:"form"`
+		Public map[string]string `json:"public"`
 		Status   int     `json:"status"`
 		Location *string `json:"location"`
 		Body     string  `json:"body"`
@@ -61,12 +66,25 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 13 {
-		t.Fatalf("%d cases, want 13", len(cases))
+	if len(cases) != 31 {
+		t.Fatalf("%d cases, want 31", len(cases))
 	}
 	app := routesApp(t)
 	cookies := map[string]string{}
+	public := filepath.Join(os.Getenv("APP_BASE_PATH"), "public")
 	for _, c := range cases {
+		if err := os.RemoveAll(public); err != nil {
+			t.Fatal(err)
+		}
+		for name, text := range c.Public {
+			file := filepath.Join(public, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
 		req := httptest.NewRequest(c.Method, "http://localhost"+c.Path, strings.NewReader(c.Form))
 		req.Header.Set("Accept", "text/html")
 		req.Header.Set("Referer", "http://localhost/ledger-form")
@@ -93,5 +111,13 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		if res.Code != c.Status || ours != php {
 			t.Errorf("%s %s: %d\n%s\nPHP: %d\n%s", c.Method, c.Path, res.Code, ours, c.Status, php)
 		}
+	}
+	// A related row PHP leaves out as deleted, on a key that can't be null: no answer.
+	req := httptest.NewRequest("GET", "http://localhost/ledger-givers", nil)
+	req.Header.Set("Accept", "text/html")
+	res := httptest.NewRecorder()
+	app.ServeHTTP(res, req)
+	if res.Code != 501 {
+		t.Errorf("ledger-givers: %d, want 501", res.Code)
 	}
 }

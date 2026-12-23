@@ -136,6 +136,14 @@ fn ended(call: &Expr, end: &str) -> Expr {
     }
 }
 
+/// `page_view` of a paginator's parts, `items` being its models as the view reads them.
+pub(super) fn view_value(state: E, items: E, rows: E) -> E {
+    E::App(Box::new(AppE::Php {
+        op: "page_view",
+        args: vec![state, items, rows],
+    }))
+}
+
 impl T<'_, '_> {
     fn page_gap<X>(&mut self, line: u32, construct: &str, evidence: String) -> Option<X> {
         self.gap(line, GapClass::NotYet, construct, evidence);
@@ -269,6 +277,10 @@ impl T<'_, '_> {
         }));
         let rows = E::App(rows);
         self.assigned(name, &rows);
+        self.uncounted.remove(name);
+        if simple {
+            self.uncounted.insert(name.to_owned());
+        }
         self.vars.insert(name.to_owned(), Ty::Page(model));
         self.vars.insert(state.clone(), Ty::Json);
         Some(vec![
@@ -351,11 +363,17 @@ impl T<'_, '_> {
 
     /// What a view has of the paginator in `$name`: `items` with what the paginator knows
     /// (`page_view` in page.rs and `PageView` in page.go).
-    pub(super) fn page_view(&self, v: &E) -> Option<E> {
+    ///
+    /// Here its parts: what it knows, its models and their type.
+    pub(super) fn page_view(&self, v: &E) -> Option<(E, E, String)> {
         let E::Var(name, Ty::Page(model)) = v else {
             return None;
         };
-        Some(self.page_value("page_view", name, model))
+        Some((
+            E::Var(state_of(name), Ty::Json),
+            E::Var(name.to_owned(), Ty::Models(model.to_owned())),
+            model.to_owned(),
+        ))
     }
 
     fn page_value(&self, op: &'static str, name: &str, model: &str) -> E {

@@ -5,6 +5,7 @@
 use std::fmt::Write as _;
 
 use super::{HEADER, expr, json, not_translated, own_stmts, rust_ty, stmt, top};
+use crate::body::app::LoadPath;
 use crate::body::{AppE, AppFn, AppQuery, AppS, ColTy, E, FIND_KEY, QEnd, Ty};
 use crate::ir::{App, FieldType, RelationKind};
 use crate::names::{self, string_literal as lit};
@@ -1163,16 +1164,33 @@ pub fn app_expr(e: &AppE) -> String {
                 )
             }
         }
-        AppE::ViewLoad { value, many, paths } => {
+        AppE::ViewLoad {
+            value,
+            many,
+            paths,
+            clauses,
+        } => {
+            // What the conditions compare with, bound before the closures that use it.
+            let mut bound = String::new();
+            let mut held = clauses.clone();
+            for (n, (_, q)) in held.iter_mut().enumerate() {
+                for (i, (_, op, v)) in q.filters.iter_mut().enumerate() {
+                    if !matches!(*op, "is_null" | "is_not_null") {
+                        let name = format!("cognate_when{n}_{i}");
+                        let _ = write!(bound, "let {name} = {}; ", expr(v));
+                        *v = E::Var(name, Ty::Json);
+                    }
+                }
+            }
             let list = if *many {
                 "use laravel::model::ModelList as _; "
             } else {
                 ""
             };
             format!(
-                "{{ {list}let mut cognate_of = {}; cognate_of.load_missing({}).await?; cognate_of }}",
+                "{{ {list}{bound}let mut cognate_of = {}; cognate_of.load_missing({}).await?; cognate_of }}",
                 expr(value),
-                eager_tree(paths, "", &[])
+                eager_tree_with(paths, &held, &[])
             )
         }
         AppE::Create { model, fields, sent, .. } => {
@@ -1496,9 +1514,35 @@ fn model_coll(op: &crate::body::coll::CollOp) -> String {
 /// descriptor with its nested loads (`Post::comments.with((Comment::author, Comment::tags))`), several are a
 /// tuple.
 ///
-/// `soft`: the paths (from the query's model, `at` the one so far) whose related model leaves
-/// out its soft-deleted rows.
-fn eager_tree(paths: &[Vec<(String, String)>], at: &str, soft: &[(String, String)]) -> String {
+/// `soft`: the paths (from the query's model) whose related model leaves out its soft-deleted
+/// rows.
+fn eager_tree(paths: &[LoadPath], soft: &[(String, String)]) -> String {
+    let mut kept: Vec<(LoadPath, AppQuery)> = Vec::new();
+    for path in paths {
+        let mut at = String::new();
+        for (n, (_, f)) in path.iter().enumerate() {
+            if n > 0 {
+                at.push('.');
+            }
+            at.push_str(f);
+            if let Some((_, target)) = soft.iter().find(|(p, _)| *p == at)
+                && !kept.iter().any(|(p, _)| p == &path[..=n])
+            {
+                let mut q = AppQuery::of(target, "");
+                q.hide_deleted();
+                kept.push((path[..=n].to_vec(), q));
+            }
+        }
+    }
+    eager_tree_with(paths, &kept, &[])
+}
+
+/// [`eager_tree`] of the paths after `before`, with the clauses each relation's query has.
+fn eager_tree_with(
+    paths: &[LoadPath],
+    with: &[(LoadPath, AppQuery)],
+    before: &[(String, String)],
+) -> String {
     let mut firsts: Vec<(String, String)> = Vec::new();
     for p in paths {
         if let Some(head) = p.first()
@@ -1515,22 +1559,16 @@ fn eager_tree(paths: &[Vec<(String, String)>], at: &str, soft: &[(String, String
                 .filter(|p| p.first() == Some(&(m.clone(), f.clone())) && p.len() > 1)
                 .map(|p| p[1..].to_vec())
                 .collect();
-            let here = if at.is_empty() {
-                f.clone()
-            } else {
-                format!("{at}.{f}")
-            };
-            let kept = match soft.iter().find(|(p, _)| *p == here) {
-                Some((_, target)) => format!(
-                    ".query(|cognate_q| cognate_q.filter({target}::deleted_at.is_null()))"
-                ),
-                None => String::new(),
-            };
-            if rest.is_empty() {
-                format!("{m}::{f}{kept}")
-            } else {
-                format!("{m}::{f}{kept}.with({})", eager_tree(&rest, &here, soft))
+            let mut at = before.to_vec();
+            at.push((m.clone(), f.clone()));
+            let mut out = format!("{m}::{f}");
+            if let Some((_, q)) = with.iter().find(|(p, _)| *p == at) {
+                let _ = write!(out, ".query(|cognate_q| cognate_q{})", clauses(q));
             }
+            if !rest.is_empty() {
+                let _ = write!(out, ".with({})", eager_tree_with(&rest, with, &at));
+            }
+            out
         })
         .collect();
     if parts.len() == 1 {
@@ -1657,10 +1695,10 @@ fn column(value: &E, col: &ColTy) -> String {
     }
 }
 
-/// A query, run.
-fn query(q: &AppQuery) -> String {
+/// A query's conditions and order, as calls on its builder.
+fn clauses(q: &AppQuery) -> String {
     let m = &q.model;
-    let mut s = format!("{m}::query()");
+    let mut s = String::new();
     for (f, op, v) in &q.filters {
         match *op {
             "is_null" | "is_not_null" => {
@@ -1725,6 +1763,14 @@ fn query(q: &AppQuery) -> String {
             let _ = write!(s, ".order_by({m}::{f})");
         }
     }
+    s
+}
+
+/// A query, run.
+fn query(q: &AppQuery) -> String {
+    let m = &q.model;
+    let mut s = format!("{m}::query()");
+    s.push_str(&clauses(q));
     if let Some(n) = q.limit {
         let _ = write!(s, ".limit({n})");
     }
@@ -1739,7 +1785,7 @@ fn query(q: &AppQuery) -> String {
             QEnd::Get | QEnd::Page(..) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
         )
     {
-        let _ = write!(s, ".with({})", eager_tree(&q.with_rust, "", q.soft_with.as_deref().unwrap_or_default()));
+        let _ = write!(s, ".with({})", eager_tree(&q.with_rust, q.soft_with.as_deref().unwrap_or_default()));
     }
     if q.end.gives_models() {
         for (field, soft) in &q.counts {

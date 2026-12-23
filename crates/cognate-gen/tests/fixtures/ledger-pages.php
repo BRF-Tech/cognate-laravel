@@ -24,6 +24,8 @@ $fixture = __DIR__.'/routes-app/app/';
 require $fixture.'app/Models/Barge.php';
 require $fixture.'app/Models/Anchor.php';
 require $fixture.'app/Models/Port.php';
+require $fixture.'app/Models/Crew.php';
+require $fixture.'app/Models/Badge.php';
 require $fixture.'app/Http/Controllers/LedgerController.php';
 
 $app = require $root.'/bootstrap/app.php';
@@ -64,7 +66,17 @@ DB::table('barges')->insert([['id' => 8, 'name' => 'bare', 'created_at' => '2024
 DB::table('anchors')->insert([
     ['id' => 1, 'barge_id' => 7, 'name' => 'bow'],
     ['id' => 2, 'barge_id' => 7, 'name' => 'stern & "spare"'],
+    ['id' => 3, 'barge_id' => 7, 'name' => 'kedge'],
 ]);
+
+foreach ([
+    "CREATE TABLE crews (id INTEGER PRIMARY KEY, barge_id INTEGER NOT NULL, name VARCHAR NOT NULL, deleted_at DATETIME)",
+    "CREATE TABLE badges (id INTEGER PRIMARY KEY, crew_id INTEGER, giver_id INTEGER NOT NULL)",
+    "INSERT INTO crews (id, barge_id, name, deleted_at) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 31) SELECT i, 7 + i % 2, 'hand ' || i, CASE WHEN i IN (3, 31) THEN '2024-03-02 21:05:09' END FROM n",
+    "INSERT INTO badges (id, crew_id, giver_id) VALUES (1, 1, 1), (2, 3, 1), (3, NULL, 3)",
+] as $sql) {
+    DB::statement($sql);
+}
 
 // The fixture's own route lines, from the comment on.
 $routes = file_get_contents($fixture.'routes/plain.php');
@@ -75,6 +87,16 @@ $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 
 $cases = [];
 $cookies = [];
+// The app's public directory, as each of the last requests finds it.
+$public = sys_get_temp_dir().'/ledger-public-'.getmypid();
+$app->usePublicPath($public);
+$manifest = json_encode([
+    '_shared-Ba1.js' => ['file' => 'assets/shared-Ba1.js', 'name' => 'shared', 'css' => ['assets/shared-Cs2.css'], 'imports' => ['_deep-De3.js']],
+    '_deep-De3.js' => ['file' => 'assets/deep-De3.js', 'name' => 'deep', 'imports' => ['_shared-Ba1.js']],
+    'resources/css/app.css' => ['file' => 'assets/app-Dq4.css', 'src' => 'resources/css/app.css', 'isEntry' => true, 'integrity' => 'sha384-abc'],
+    'resources/js/app.js' => ['file' => 'assets/app-Ef5.js', 'name' => 'app', 'src' => 'resources/js/app.js', 'isEntry' => true, 'imports' => ['_shared-Ba1.js'], 'css' => ['assets/app-Gh6.css']],
+    'resources/js/chart.js' => ['file' => 'assets/chart-Ij7.js', 'name' => 'chart', 'src' => 'resources/js/chart.js', 'isEntry' => true, 'imports' => ['_deep-De3.js']],
+], JSON_UNESCAPED_SLASHES);
 foreach ([
     ['GET', '/ledger/7', ''],
     ['GET', '/ledger-barges/7', ''],
@@ -89,7 +111,34 @@ foreach ([
     ['GET', '/ledger-form', ''],
     ['POST', '/ledger', 'name=tin&kind=out'],
     ['GET', '/ledger-form', ''],
-] as [$method, $path, $form]) {
+    ['GET', '/ledger-barges/7/loaded', ''],
+    ['GET', '/ledger-barges/7/json', ''],
+    ['GET', '/ledger-barges/7/when', ''],
+    ['GET', '/ledger-assets', '', []],
+    ['GET', '/ledger-assets', '', ['hot' => "http://[::1]:5173\n", 'build/manifest.json' => $manifest]],
+    ['GET', '/ledger-assets', '', ['build/manifest.json' => $manifest]],
+    ['GET', '/ledger-barges/7/anchors', '', ['build/manifest.json' => $manifest]],
+    ['GET', '/ledger-crews', ''],
+    ['GET', '/ledger-crews?tab=a+%3Cb%3E&page=8&none=', ''],
+    ['GET', '/ledger-crews?page=14', ''],
+    ['GET', '/ledger-crews?page=29', ''],
+    ['GET', '/ledger-crews?page=99', ''],
+    ['GET', '/ledger-crews/short', ''],
+    ['GET', '/ledger-crews/short?page=3&tab=a', ''],
+    ['GET', '/ledger-crews/short?page=9', ''],
+    ['GET', '/ledger-barges/8/crews', ''],
+    ['GET', '/ledger-badges', ''],
+    ['GET', '/ledger-counted', ''],
+] as $sent) {
+    [$method, $path, $form] = $sent;
+    $files = $sent[3] ?? [];
+    foreach (['hot', 'build/manifest.json'] as $name) {
+        @unlink($public.'/'.$name);
+    }
+    foreach ($files as $name => $text) {
+        @mkdir(dirname($public.'/'.$name), recursive: true);
+        file_put_contents($public.'/'.$name, $text);
+    }
     parse_str($form, $fields);
     $request = Illuminate\Http\Request::create('http://localhost'.$path, $method, $fields, $cookies, server: [
         'HTTP_ACCEPT' => 'text/html',
@@ -100,12 +149,16 @@ foreach ([
     foreach ($response->headers->getCookies() as $cookie) {
         $cookies[$cookie->getName()] = $cookie->getValue();
     }
-    $case = ['method' => $method, 'path' => $path, 'form' => $form, 'status' => $response->getStatusCode()];
+    $case = ['method' => $method, 'path' => $path, 'form' => $form, 'public' => (object) $files, 'status' => $response->getStatusCode()];
     // A redirect's own page isn't compared, only where it goes.
     $cases[] = $case + ($response->isRedirection()
         ? ['location' => $response->headers->get('Location')]
         : ['body' => $response->getContent()]);
     $kernel->terminate($request, $response);
+}
+
+foreach (['/build/manifest.json', '/build', ''] as $name) {
+    is_dir($public.$name) ? rmdir($public.$name) : @unlink($public.$name);
 }
 
 echo json_encode($cases, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n";

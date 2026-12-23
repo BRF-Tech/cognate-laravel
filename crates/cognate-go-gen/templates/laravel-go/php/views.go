@@ -394,6 +394,10 @@ func funcs(r *web.Request) template.FuncMap {
 	m["e"] = func(v any) string { return E(plain(v)) }
 	m["nl2br"] = func(v any) string { return nl2br(Str(plain(v))) }
 	m["limit"] = func(v any, limit int, end string) (string, error) { return viewLimit(Str(plain(v)), limit, end) }
+	m["vite"] = func(entries any) (string, error) { return viteTags(r, entries, nil) }
+	m["viteNavigate"] = func(entries any) (string, error) {
+		return viteTags(r, entries, Object{{Key: "data-navigate-track", Value: "reload"}})
+	}
 	m["publicFile"] = func(name string) (bool, error) {
 		if r == nil {
 			return false, NotTranslatedHere("a public file in a view without a request")
@@ -404,6 +408,8 @@ func funcs(r *web.Request) template.FuncMap {
 	m["list"] = func(items ...any) []any { return items }
 	m["dict"] = dict
 	m["iter"] = iter
+	m["loops"] = viewLoops
+	m["even"] = func(n int64) bool { return n%2 == 0 }
 	ctx := context.Background()
 	if r != nil {
 		ctx = r.Context()
@@ -889,6 +895,23 @@ func viewItems(v any) []any {
 	}
 	for i, item := range iter(v) {
 		out = append(out, []any{int64(i), item})
+	}
+
+	return out
+}
+
+// viewLoops is a list's items, each after what jinja's `loop` is for it.
+func viewLoops(list []any) []any {
+	out := make([]any, 0, len(list))
+	for i, item := range list {
+		out = append(out, []any{Object{
+			{Key: "index", Value: int64(i + 1)},
+			{Key: "index0", Value: int64(i)},
+			{Key: "revindex0", Value: int64(len(list) - i - 1)},
+			{Key: "first", Value: i == 0},
+			{Key: "last", Value: i == len(list)-1},
+			{Key: "length", Value: int64(len(list))},
+		}, item})
 	}
 
 	return out
