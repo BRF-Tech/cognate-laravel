@@ -167,8 +167,8 @@ route to a later one on a path both match, because the earlier one doesn't take 
 method (nor does a route before it on the same segments) or one of its constraints fails there,
 and matchit would stop at the earlier route's pattern (docs/generate.md, "PHP passing over a
 route"). Where a dispatcher can't express the pair (different middleware; an optional parameter,
-a wildcard, a constraint Rust can't read or text after a parameter; a domain against none or
-another; parameters at one position with different text before them), the generated app answers
+a wildcard, a constraint the generator can't read or text after a parameter; a domain against none
+or another; parameters at one position with different text before them), the generated app answers
 with 501 both routes, or, where PHP passes over the earlier route, the later one, and the table
 keeps those on PHP (`rust-route-order`, with the reason); a placement can't move them. The
 generator and the table compiler decide by one rule (`route_order.rs`). The check fails closed: a

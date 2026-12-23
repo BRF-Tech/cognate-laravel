@@ -429,14 +429,14 @@ fn backoff(class: &php::Class, file: &str, gaps: &mut Vec<Gap>) -> Vec<i64> {
                 class: GapClass::NoEquivalent,
                 construct: "job backoff computed from the job's own state".to_owned(),
                 location: Some(format!("{file}:{}", m.line)),
-                evidence: "PHP computes `backoff()` for each dispatched job (Laravel 13 `Queue::createObjectPayload`, `getJobBackoff($job)` into the payload); laravel-rust 0.1.5's job options belong to the job type, `fn options() -> JobOptions` without `self` (laravel-rust-queue-macros src/job.rs:121-133)".to_owned(),
+                evidence: "PHP evaluates `backoff()` for each dispatched job (Laravel 13 `Queue::createObjectPayload` and `getJobBackoff($job)`). The generator cannot represent a backoff that depends on the individual job.".to_owned(),
                 bridge: None,
             }),
             Err(false) => gaps.push(Gap {
                 class: GapClass::NotYet,
                 construct: "job backoff computed at run time".to_owned(),
                 location: Some(format!("{file}:{}", m.line)),
-                evidence: "a `backoff()` that is one `return` of numbers, the class's constants and `+`, `-`, `*` maps to `#[job(backoff = [..])]`".to_owned(),
+                evidence: "The generator expects a single `return` in `backoff()` that yields an integer or a list of integers. Use integer literals, the class's constants and the operators `+`, `-` and `*`.".to_owned(),
                 bridge: None,
             }),
         }
@@ -475,7 +475,9 @@ fn job_middleware(class: &php::Class, file: &str, gaps: &mut Vec<Gap>) {
             class: GapClass::NotYet,
             construct: "job middleware of the app's own".to_owned(),
             location: Some(format!("{file}:{}", m.line)),
-            evidence: "laravel-rust's `#[middleware]` functions (docs/queues.md, \"Job middleware\") aren't generated from the app's middleware classes yet".to_owned(),
+            evidence:
+                "The generator cannot translate the app's middleware classes into job middleware."
+                    .to_owned(),
             bridge: None,
         });
         return;
@@ -487,7 +489,7 @@ fn job_middleware(class: &php::Class, file: &str, gaps: &mut Vec<Gap>) {
         construct: "Laravel's job middleware".to_owned(),
         location: Some(format!("{file}:{}", m.line)),
         evidence: format!(
-            "`{}`: laravel-rust 0.1.5 runs job middleware (`#[middleware]`, src/queue/middleware.rs: the `Middleware` trait, `Next`, `MiddlewareGroup`) but has none of Laravel's `Illuminate\\Queue\\Middleware` classes; its docs build overlap prevention from a cache lock (docs/queues.md:727)",
+            "The generator has no equivalent for these `Illuminate\\Queue\\Middleware` classes (`{}`).",
             laravel.join("`, `")
         ),
         bridge: None,
@@ -622,7 +624,8 @@ fn job(
                     class: GapClass::NotYet,
                     construct: "job failed() hook that reads the attempt".to_owned(),
                     location: Some(format!("{file}:{}", f.line)),
-                    evidence: "laravel-rust's `failed` hook doesn't take the `&Attempt`".to_owned(),
+                    evidence: "The generator cannot supply the attempt to the job's `failed` hook."
+                        .to_owned(),
                     bridge: None,
                 }),
                 Ok(s) if out.runtime_gaps.is_empty() => failed = Some((var, s)),
@@ -672,7 +675,7 @@ fn job(
         unit.gaps = gaps.clone();
     } else if !runtime_gaps.is_empty() {
         unit = unit.reason(
-            "translated in full; fails closed on the paths its gaps name, where laravel-rust can't do what PHP does",
+            "The analysis covers the full body. The listed gaps identify unsupported execution paths.",
         );
         unit.gaps = runtime_gaps;
     }
@@ -791,7 +794,7 @@ fn command(
         unit.gaps = gaps.clone();
     } else if !runtime_gaps.is_empty() {
         unit = unit.reason(
-            "translated in full; fails closed on the paths its gaps name, where laravel-rust can't do what PHP does",
+            "The analysis covers the full body. The listed gaps identify unsupported execution paths.",
         );
         unit.gaps = runtime_gaps;
     }

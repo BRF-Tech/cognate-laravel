@@ -106,7 +106,7 @@ pub fn analyze(facts: &Facts) -> Output {
             units.push(
                 Unit::new(Kind::Config, id, Status::Partial)
                     .source(Some(rel.clone()))
-                    .reason("framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"),
+                    .reason("Compare the generated application's environment variables and defaults with the PHP framework settings in this file."),
             );
             continue;
         }
@@ -126,7 +126,7 @@ pub fn analyze(facts: &Facts) -> Output {
                 construct: format!("{package} configuration"),
                 location: Some(rel.clone()),
                 evidence: format!(
-                    "the settings belong to `{package}`, which has no Laravel Rust counterpart in the audit's package mapping"
+                    "The audit lists no replacement for `{package}`, which owns these settings."
                 ),
                 bridge: None,
             });

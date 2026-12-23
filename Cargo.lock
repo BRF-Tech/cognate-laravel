@@ -702,6 +702,7 @@ name = "cognate-go-gen"
 version = "0.0.1"
 dependencies = [
  "cognate-gen",
+ "regex",
  "serde_json",
  "tempfile",
 ]

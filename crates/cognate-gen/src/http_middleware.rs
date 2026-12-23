@@ -13,6 +13,7 @@
 //! the route answers 501. With php-facts from before the field, that is every route.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde_json::Value;
 
@@ -84,6 +85,171 @@ pub const GLOBAL_SKIPPED: &[(&str, &str)] = &[
         "it times the request for Sentry's traces",
     ),
 ];
+
+/// A package's global middleware whose source was read: [`HttpMiddleware::read_sources`] takes the
+/// class for this one only while each of `files` in the app's `vendor/` is a version that was.
+#[derive(Debug)]
+pub struct ReadSource {
+    pub class: &'static str,
+    /// Its Composer package, and the versions that were read.
+    package: &'static str,
+    versions: &'static str,
+    /// The generated app does what it does; the others are left out.
+    pub applied: bool,
+    /// What it does and what the generated app goes without, for the report.
+    pub what: &'static str,
+    /// The files that decide it, with the SHA-256 of each version read.
+    files: &'static [(&'static str, &'static [&'static str])],
+}
+
+/// Filament's: it can change an answer of the `web` routes, which the generated app refuses
+/// (`ir::App::filament_notifications`).
+pub const FILAMENT_NOTIFICATIONS: &str =
+    "Filament\\Notifications\\Http\\Middleware\\PublishNotifications";
+
+/// Inertia's: the generated app applies it (`ir::App::inertia_redirects`).
+pub const INERTIA_REDIRECTS: &str = "Inertia\\Middleware\\EnsureGetOnRedirect";
+
+/// Every tagged version with the class was read, up to the last in `versions`. The ones before
+/// have no such global middleware.
+pub const GLOBAL_READ: &[ReadSource] = &[
+    ReadSource {
+        class: "Laravel\\Nightwatch\\Hooks\\GlobalMiddleware",
+        package: "laravel/nightwatch",
+        versions: "1.1.2 to 1.30.7",
+        applied: false,
+        // `handle()` returns `$next($request)` as it is on every path; `terminate()` runs after
+        // the answer.
+        what: "it times the request for Nightwatch and never changes an answer; what the generated app answers isn't monitored",
+        files: &[(
+            "vendor/laravel/nightwatch/src/Hooks/GlobalMiddleware.php",
+            &[
+                // 1.1.2, 1.3.0, 1.7.2, 1.8.4 and 1.20.0 on.
+                "4e14fc0f8b9a636d368f5e04f8b61058bd4f59bdb405b596fba5b862db3b5347",
+                "607860b46dd69180c7b0a264b414fafb750b37f7d3bcd7264d0db7441299d6ab",
+                "3d4787bc890c0eb873934eea9592e6ac656bdb9a6116c84c010647272e835b40",
+                "f531b86f19a55b2b03f5741577aa40fbfb10c5be349eb52ef08827950daa4918",
+                "672eaeb1a7695a1a6ee1bf2cb86ee8819c96c94d361ff15662114988f3a4e070",
+            ],
+        )],
+    },
+    ReadSource {
+        class: FILAMENT_NOTIFICATIONS,
+        package: "filament/notifications",
+        versions: "4.15.2 to 4.17.7 and 5.10.2 to 5.12.7",
+        applied: false,
+        // The package's provider also runs `InitializeNotificationMailbox` on every route
+        // (`RouteMatched`), which `route:list` can't show: it writes the mailbox's name into the
+        // session, and the next request PHP answers writes a missing one.
+        what: "it adds the session's notifications to an answer to a Livewire request (`X-Livewire`) and changes no other; on a `web` route the generated app answers 501 to a request whose answer it may change",
+        files: &[
+            (
+                "vendor/filament/notifications/src/Http/Middleware/PublishNotifications.php",
+                &[
+                    // 4.15.2 and 5.10.2, 4.15.3 on, 5.10.3 on.
+                    "46c15ce457c6e69991cbe051b1189c2f3a6e97e705015fd0a171073007b09bcf",
+                    "092ea7507967b58dd99d6704e39370a2bf2dd7e4821413f8a43042bd04a43a15",
+                    "b5084714d4c81ad2858eea043cbcd403722e153e82a0aef4f1ba0f147d2ed45c",
+                ],
+            ),
+            (
+                "vendor/filament/notifications/src/Http/Middleware/InitializeNotificationMailbox.php",
+                &["2ac3d71001f2c4ee3ac0eba500bb2d865157940ebfd9f10bb85540d215ae4810"],
+            ),
+            (
+                "vendor/filament/notifications/src/NotificationMailbox.php",
+                &[
+                    // 4.15.2, 4.15.3, 4.16.0 and 4.16.1 on; 5.10.2, 5.10.3, 5.11.0 and 5.11.1 on.
+                    "9dad1d17a6a59dfc39c4be2b6b64a23491ba935e435b6313e0bf2a84a5594e15",
+                    "04dcd8a10411ccdd0d4a554979d19237dca41fe5ac0445d6890ffa0ebea2fcc5",
+                    "15cabc02f07fd562d80a6b5af4140a91328279b427cb0f37891a4e4d42159d0c",
+                    "c168f5b2486c8cae725e8c270c76ec1c9c7a43ea38ea0ac4d2b82ec5288de598",
+                ],
+            ),
+        ],
+    },
+    ReadSource {
+        class: INERTIA_REDIRECTS,
+        package: "inertiajs/inertia-laravel",
+        versions: "3.0.5 to 3.8.0",
+        applied: true,
+        what: "a 302 to an Inertia request (`X-Inertia`) that is a PUT, PATCH or DELETE is a 303",
+        files: &[
+            (
+                "vendor/inertiajs/inertia-laravel/src/Middleware/EnsureGetOnRedirect.php",
+                &["82144e83745b10ff2676b3e8ec2c1e33f35de56edd98b317afc330058a92ca34"],
+            ),
+            (
+                "vendor/inertiajs/inertia-laravel/src/Support/Header.php",
+                &[
+                    // 3.0.5, then 3.2.0 on.
+                    "f86602e899945c5eb0f743e2128c8ea36b12a1a8aa540ea250b85d1180d1b7cc",
+                    "2e253f658bb43c050362717e45a3ca0bfb53e8ecacbb58b9fd4a0713a8270c55",
+                ],
+            ),
+        ],
+    },
+    ReadSource {
+        class: "Inertia\\Middleware\\EnsureDeferredCallbacksRun",
+        package: "inertiajs/inertia-laravel",
+        versions: "3.4.0 to 3.8.0",
+        applied: false,
+        // On a 409 that sends the client elsewhere it marks what `defer()` queued, so that
+        // `InvokeDeferredCallbacks` runs it. Laravel 11 to 13 queue there from `defer()`,
+        // `Cache::flexible()`, `Concurrency::defer()` and a deferred HTTP batch, and none of them
+        // is translated, and from the `deferred` and `background` queue drivers, on which the
+        // generated app answers 501 (`body::tx::unsent_driver`).
+        what: "it lets what `defer()` queued run after a 409 redirect of Inertia's, and never changes an answer; a handler that queues with `defer()` isn't translated",
+        files: &[
+            (
+                "vendor/inertiajs/inertia-laravel/src/Middleware/EnsureDeferredCallbacksRun.php",
+                &["1f1d67d39a5884faeb3ab45a7474625527ec1d63348746b9232f339e3cc58c66"],
+            ),
+            (
+                "vendor/inertiajs/inertia-laravel/src/Support/Header.php",
+                &[
+                    // 3.0.5, then 3.2.0 on.
+                    "f86602e899945c5eb0f743e2128c8ea36b12a1a8aa540ea250b85d1180d1b7cc",
+                    "2e253f658bb43c050362717e45a3ca0bfb53e8ecacbb58b9fd4a0713a8270c55",
+                ],
+            ),
+        ],
+    },
+];
+
+impl ReadSource {
+    /// Why the app's copy isn't one of the versions that were read, and what can be done; `None`
+    /// when it is.
+    fn unread(&self, app_dir: &Path) -> Option<String> {
+        let ReadSource {
+            package, versions, ..
+        } = self;
+        for (file, read) in self.files {
+            let Some(sha) = crate::decisions::file_sha256(app_dir, file) else {
+                return Some(format!(
+                    "`{package}` adds it, and what it does depends on the version, but `{file}` isn't in the app directory: run `composer install` there and generate again. Versions Cognate knows: {versions}"
+                ));
+            };
+            if !read.contains(&sha.as_str()) {
+                let installed =
+                    installed(app_dir, package).map_or(String::new(), |v| format!(" {v}"));
+                return Some(format!(
+                    "`{package}`{installed} adds it, and Cognate doesn't know what this version does to an answer: `{file}` isn't as in the versions it knows ({versions}). Install one of those, take a Cognate release that knows this one, or let PHP answer the app's routes until then"
+                ));
+            }
+        }
+        None
+    }
+}
+
+/// The version of `package` in the app's `vendor/`, as Composer recorded it.
+fn installed(app_dir: &Path, package: &str) -> Option<String> {
+    let text = std::fs::read_to_string(app_dir.join("vendor/composer/installed.json")).ok()?;
+    let json: Value = serde_json::from_str(&text).ok()?;
+    let packages = json["packages"].as_array().or_else(|| json.as_array())?;
+    let entry = packages.iter().find(|p| p["name"] == package)?;
+    entry["version"].as_str().map(str::to_owned)
+}
 
 pub(crate) const TRIM: &str = "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings";
 pub(crate) const EMPTY_TO_NULL: &str =
@@ -164,6 +330,10 @@ pub struct HttpMiddleware {
     /// How the app configures them, as php-facts has it ([`crate::http_settings`]); null with
     /// php-facts from before the field.
     pub settings: Value,
+    /// The global middleware [`Self::read_sources`] knows, in PHP's order.
+    pub read: Vec<&'static ReadSource>,
+    /// The ones it doesn't, with the reason.
+    unread: BTreeMap<String, String>,
 }
 
 /// Whether a route runs a middleware one of its groups holds or it names.
@@ -186,7 +356,36 @@ impl HttpMiddleware {
             groups,
             aliases,
             settings: v["settings"].clone(),
+            read: Vec::new(),
+            unread: BTreeMap::new(),
         })
+    }
+
+    /// Looks up the app's [`GLOBAL_READ`] middleware in its `vendor/`. Without the files, or with
+    /// others than were read, the class stays one the generated app answers 501 for.
+    pub fn read_sources(mut self, app_dir: &Path) -> Self {
+        for m in &self.global {
+            let Some(source) = GLOBAL_READ.iter().find(|s| s.class == m) else {
+                continue;
+            };
+            match source.unread(app_dir) {
+                None => self.read.push(source),
+                Some(why) => {
+                    self.unread.insert(m.clone(), why);
+                }
+            }
+        }
+        self
+    }
+
+    /// Why the global [`GLOBAL_READ`] middleware `class` isn't one that was read.
+    pub fn unread(&self, class: &str) -> Option<&str> {
+        self.unread.get(class).map(String::as_str)
+    }
+
+    /// Whether the app runs the [`GLOBAL_READ`] middleware `class` in a version that was read.
+    pub fn reads(&self, class: &str) -> bool {
+        self.read.iter().any(|s| s.class == class)
     }
 
     /// The global middleware the generated app must run or answer 501 for, in PHP's order.
@@ -195,7 +394,7 @@ impl HttpMiddleware {
             .iter()
             .filter(|m| {
                 let mut known = GLOBAL_KNOWN.iter().chain(GLOBAL_SKIPPED);
-                !known.any(|(known, _)| known == m)
+                !known.any(|(known, _)| known == m) && !self.reads(m)
             })
             .cloned()
             .collect()

@@ -133,6 +133,24 @@ impl Target for LaravelRust {
                 ),
             );
         }
+        if app.filament_notifications {
+            add(
+                "src/filament_notifications.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/filament_notifications.rs")
+                ),
+            );
+        }
+        if app.inertia_redirects {
+            add(
+                "src/inertia.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/inertia.rs")
+                ),
+            );
+        }
         add("src/clock.rs", clock_rs(app));
         add("src/php.rs", php_rs(app));
         add(
@@ -388,6 +406,15 @@ fn queueing_rs(app: &App, q: &crate::ir::QueueConfig) -> String {
         q.source
     );
     for (name, driver, after) in &q.connections {
+        if crate::body::tx::unsent_driver(driver).is_some() {
+            let _ = writeln!(
+                s,
+                "        {} => return Err(unsent(&name, {})),",
+                lit(name),
+                lit(driver)
+            );
+            continue;
+        }
         let after = match after {
             ConfigBool::Literal(b) => b.to_string(),
             ConfigBool::Env(var, d) => format!("env_truthy({}, {d})", lit(var)),
@@ -556,6 +583,12 @@ fn lib_rs(app: &App) -> String {
     s.push_str(
         "pub mod clock;\npub mod route_check;\npub mod errors;\npub mod php;\npub mod php_case;\npub mod php_version;\n",
     );
+    if app.filament_notifications {
+        s.push_str("pub mod filament_notifications;\n");
+    }
+    if app.inertia_redirects {
+        s.push_str("pub mod inertia;\n");
+    }
     if super::bridge::php_session_used(app) {
         s.push_str("pub mod php_session;\n");
     }
@@ -1556,6 +1589,12 @@ fn app_rs(app: &App) -> String {
             "\n        // The input check on the routes that read their input, right after the route check\n        // and before sessions and CSRF read the body (src/http/php_input.rs).\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.prepend(crate::http::php_input::input_check);\n            });\n            middleware.api(|api| {\n                api.prepend(crate::http::php_input::input_check);\n            });\n        })",
         );
     }
+    if app.filament_notifications {
+        // Prepended before the route check is, so it runs right after it.
+        s.push_str(
+            "\n        // The answers Filament's PublishNotifications may change\n        // (src/filament_notifications.rs).\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.prepend(crate::filament_notifications::livewire_answers);\n            });\n        })",
+        );
+    }
     // The connector's route check (src/route_check.rs): first in both groups, before sessions; the
     // routes outside them run it as their first route middleware (src/routes/plain.rs).
     s.push_str(
@@ -1566,6 +1605,11 @@ fn app_rs(app: &App) -> String {
         // (src/php_cache.rs).
         s.push_str(
             "\n        .with_middleware(|middleware, _| {\n            middleware.append(crate::php_cache::scope);\n        })",
+        );
+    }
+    if app.inertia_redirects {
+        s.push_str(
+            "\n        // Inertia's EnsureGetOnRedirect (src/inertia.rs).\n        .with_middleware(|middleware, _| {\n            middleware.append(crate::inertia::get_on_redirect);\n        })",
         );
     }
     if app.request_context {
@@ -6269,8 +6313,6 @@ mod cognate_tests {
         assert_eq!(join_uri("", "/"), "/");
     }
 
-    /// src/route_check.rs's own test carries a copy of the shared connector vectors' signing parts
-    /// (an app can't read Cognate's fixtures): it must equal php/tests/fixtures/connector-vectors.json.
     #[test]
     fn the_replay_shims_header_lists_are_the_shared_vectors() {
         let template = include_str!("../../templates/laravel-rust/replay.rs");
@@ -6304,6 +6346,8 @@ mod cognate_tests {
         }
     }
 
+    /// Generated applications cannot read Cognate's fixtures. Check the embedded copy against
+    /// the shared app key, the route headers and every route mismatch for this audience.
     #[test]
     fn the_route_checks_copy_of_the_shared_vectors_is_current() {
         let template = include_str!("../../templates/laravel-rust/route_check.rs");
@@ -6320,11 +6364,18 @@ mod cognate_tests {
         let shared: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         let signing = &shared["signing"];
+        let mismatches: Vec<_> = signing["directive"]["route_mismatch"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["audience"] == "laravel-rust")
+            .collect();
+        assert!(!mismatches.is_empty());
         assert_eq!(
             copy,
             serde_json::json!({
                 "app_key": signing["app_key"],
-                "route_mismatch": signing["directive"]["route_mismatch"],
+                "route_mismatch": mismatches,
                 "route_header": signing["route_header"],
             }),
             "python3 tools/vectors/generate.py --write"

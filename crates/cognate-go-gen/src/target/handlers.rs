@@ -474,12 +474,47 @@ pub(super) fn gap_of(u: &Unsupported, location: Option<String>) -> Gap {
         },
         location,
         evidence: if u.services {
-            format!("{}: Rust text in Cognate's IR until R2", u.construct)
+            format!(
+                "The Go target cannot translate `{}` in this form.",
+                u.construct
+            )
         } else {
             u.evidence.clone()
         },
         bridge: None,
     }
+}
+
+#[test]
+fn a_service_gap_and_its_review_describe_the_target_limitation() {
+    let issue = Unsupported {
+        construct: "call".to_owned(),
+        evidence: String::new(),
+        services: true,
+        also: Vec::new(),
+    };
+    let gap = gap_of(&issue, None);
+    assert_eq!(gap.construct, crate::notes::SERVICES_GAP);
+    assert_eq!(
+        gap.evidence,
+        "The Go target cannot translate `call` in this form."
+    );
+
+    let recorder = crate::notes::Recorder::default();
+    recorder.gap("handler", gap);
+    recorder.services("handler", &issue.construct, None);
+    let notes = recorder.take();
+    let gaps = &notes.gaps["handler"];
+    assert_eq!(gaps.len(), 2);
+    assert_eq!(
+        gaps[1].evidence,
+        "The Go target needs a structured representation of `call` to translate it."
+    );
+    assert_eq!(notes.review.len(), 1);
+    assert_eq!(
+        notes.review[0].why,
+        "The Go target cannot translate this use of application services from the available representation."
+    );
 }
 
 /// The Go type of a body type.

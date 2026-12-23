@@ -3532,7 +3532,7 @@ fn category(gaps: &[Gap]) -> String {
     match by.first() {
         Some(g) => match g.class {
             GapClass::ThirdParty => format!("third-party package: {}", g.construct),
-            GapClass::NoEquivalent => format!("no Laravel Rust 0.1.4 counterpart: {}", g.construct),
+            GapClass::NoEquivalent => format!("no counterpart in the target: {}", g.construct),
             GapClass::Dynamic => format!("dynamic PHP: {}", g.construct),
             GapClass::NotYet => format!("not translated yet: {}", g.construct),
         },
@@ -4102,7 +4102,8 @@ impl T<'_, '_> {
                     line,
                     GapClass::NotYet,
                     "the request after `$next`",
-                    "Laravel Rust's `Next::run` takes the request; reading it after `$next` isn't translated yet".to_owned(),
+                    "The generator cannot translate reads of the request after `$next` returns."
+                        .to_owned(),
                 );
                 Some(None)
             }
@@ -5521,6 +5522,9 @@ impl T<'_, '_> {
         if let Some(out) = self.app_expr(line, e) {
             return out;
         }
+        // Each longer case is a function of its own. An unoptimized build gives a function's frame
+        // room for the values of all its cases, and this one is on the stack once for each level the
+        // app's code nests.
         match e {
             Expr::Str(s) => Some((E::Str(s.clone()), Ty::Str)),
             Expr::Int(i) => Some((E::Int(*i), Ty::Int)),
@@ -5555,94 +5559,18 @@ impl T<'_, '_> {
             } if matches!(&**object, Expr::Var(v) if Some(v) == self.request_var.as_ref()) => {
                 self.request_call(line, method, args)
             }
-            Expr::Ternary {
-                cond,
-                then: None,
-                otherwise,
-            } => {
-                let (a, at) = self.expr(line, cond)?;
-                let (b, bt) = self.expr(line, otherwise)?;
-                let text =
-                    |t: &Ty| matches!(t, Ty::Str) || matches!(t, Ty::Opt(x) if **x == Ty::Str);
-                if !text(&at) || !text(&bt) {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "`?:` on something other than text",
-                        "PHP truthiness".to_owned(),
-                    );
-                    return None;
-                }
-                let a = match at {
-                    Ty::Str => E::Some(Box::new(a)),
-                    _ => a,
-                };
-                Some((E::Elvis(Box::new(a), Box::new(b), bt.clone()), bt))
-            }
+            Expr::Ternary { then: None, .. } => self.short_ternary(line, e),
             Expr::Call(name, args)
                 if name == "hash"
                     && args.len() == 2
                     && matches!(Expr::positional(args, 0), Some(Expr::Str(a)) if a == "sha256") =>
             {
-                let (x, ty) = self.expr(line, Expr::positional(args, 1)?)?;
-                if ty != Ty::Str {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "hash() of something other than text",
-                        String::new(),
-                    );
-                    return None;
-                }
-                self.uses.sha256 = true;
-                Some((E::Sha256(Box::new(x)), Ty::Str))
+                self.sha256_call(line, e)
             }
-            Expr::Binary(op @ (BinOp::Identical | BinOp::NotIdentical), l, r)
+            Expr::Binary(BinOp::Identical | BinOp::NotIdentical, l, r)
                 if matches!(&**r, Expr::Null) || matches!(&**l, Expr::Null) =>
             {
-                let other = if matches!(&**r, Expr::Null) { l } else { r };
-                let is_null = *op == BinOp::Identical;
-                if let Expr::Prop {
-                    object,
-                    name,
-                    nullsafe: false,
-                } = &**other
-                {
-                    let (o, ty) = self.expr(line, object)?;
-                    if let Ty::Model(m) = &ty {
-                        let field = names::ident(name);
-                        if self.ctx.fields.get(m).is_some_and(|f| {
-                            f.iter().any(|(n, _, nullable)| *n == field && *nullable)
-                        }) {
-                            return Some((
-                                E::FieldIsNull {
-                                    object: Box::new(o),
-                                    field,
-                                    is_null,
-                                },
-                                Ty::Bool,
-                            ));
-                        }
-                    }
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "null check of something that can't be null",
-                        format!("`->{name}`"),
-                    );
-                    return None;
-                }
-                let (v, ty) = self.expr(line, other)?;
-                if !matches!(ty, Ty::Opt(_) | Ty::OptModel(_)) {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "null check of something that can't be null",
-                        String::new(),
-                    );
-                    return None;
-                }
-                Some((E::IsNull(Box::new(v), is_null), Ty::Bool))
+                self.null_test_of(line, e)
             }
             Expr::MethodCall {
                 object,
@@ -5653,46 +5581,7 @@ impl T<'_, '_> {
                 && args.len() == 1
                 && matches!(&**object, Expr::StaticCall { method: on, args: a, class } if on == "on" && a.len() == 1 && self.ctx.structs.contains_key(class)) =>
             {
-                let Expr::StaticCall {
-                    class,
-                    args: on_args,
-                    ..
-                } = &**object
-                else {
-                    return None;
-                };
-                let Some(Expr::Str(connection)) = Expr::positional(on_args, 0) else {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "Model::on() with a computed connection",
-                        String::new(),
-                    );
-                    return None;
-                };
-                let model = self.ctx.structs[class].clone();
-                let (key, key_ty) = self.expr(line, Expr::positional(args, 0)?)?;
-                let find = if key_ty == Ty::Json {
-                    let int = self.ctx.fields.get(&model).is_some_and(|f| {
-                        f.iter().any(|(n, ft, _)| {
-                            n == "id" && matches!(ft, FieldType::I64 | FieldType::I32)
-                        })
-                    });
-                    E::FindJson {
-                        model: model.clone(),
-                        key: Box::new(key),
-                        int,
-                    }
-                } else {
-                    E::Find {
-                        model: model.clone(),
-                        key: Box::new(key),
-                    }
-                };
-                Some((
-                    E::OnConnection(connection.clone(), Box::new(find)),
-                    Ty::OptModel(model),
-                ))
+                self.find_call(line, e)
             }
             Expr::MethodCall {
                 object,
@@ -5732,163 +5621,22 @@ impl T<'_, '_> {
                     None
                 }
             },
-            Expr::Array(items) => {
-                if items.iter().all(|i| i.key.is_none() && !i.spread) {
-                    let mut out = Vec::new();
-                    for i in items {
-                        let (v, ty) = self.expr(line, &i.value)?;
-                        if ty.carries_object() {
-                            self.comparisons.store_object();
-                        }
-                        out.push(self.json(v, &ty));
-                    }
-                    Some((E::JsonArray(out), Ty::Json))
-                } else if items
-                    .iter()
-                    .all(|i| matches!(i.key, Some(Expr::Str(_))) && !i.spread)
-                {
-                    let mut out = Vec::new();
-                    for i in items {
-                        let Some(Expr::Str(k)) = &i.key else {
-                            unreachable!()
-                        };
-                        let (v, ty) = self.expr(line, &i.value)?;
-                        if ty.carries_object() {
-                            self.comparisons.store_object();
-                        }
-                        out.push((k.clone(), self.json(v, &ty)));
-                    }
-                    Some((E::JsonObject(out), Ty::Json))
-                } else {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "array with computed or numeric keys",
-                        String::new(),
-                    );
-                    None
-                }
-            }
-            Expr::Interp(parts) => {
-                let mut out = Vec::new();
-                for p in parts {
-                    let (v, ty) = self.expr(line, p)?;
-                    let (v, ty) = self.text_operand(v, ty);
-                    if !matches!(ty, Ty::Str | Ty::Int | Ty::Float) {
-                        self.gap(
-                            line,
-                            GapClass::NotYet,
-                            "string interpolation of a non-scalar",
-                            String::new(),
-                        );
-                        return None;
-                    }
-                    // A float as PHP prints it (`precision=14`), not Rust's shortest form (v0.12).
-                    let v = if ty == Ty::Float {
-                        E::App(Box::new(app::AppE::Php {
-                            op: "float_text",
-                            args: vec![v],
-                        }))
-                    } else {
-                        v
-                    };
-                    out.push(v);
-                }
-                Some((E::Format(out), Ty::Str))
-            }
-            Expr::Binary(BinOp::Concat, l, r) => {
-                let (lv, lt) = self.expr(line, l)?;
-                let (lv, lt) = self.text_operand(lv, lt);
-                let (rv, rt) = self.expr(line, r)?;
-                let (rv, rt) = self.text_operand(rv, rt);
-                if !matches!(lt, Ty::Str | Ty::Int) || !matches!(rt, Ty::Str | Ty::Int) {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "concatenation of a non-scalar",
-                        String::new(),
-                    );
-                    return None;
-                }
-                let mut parts = Vec::new();
-                for v in [lv, rv] {
-                    match v {
-                        E::Format(p) => parts.extend(p),
-                        other => parts.push(other),
-                    }
-                }
-                Some((E::Format(parts), Ty::Str))
-            }
+            Expr::Array(_) => self.array_literal(line, e),
+            Expr::Interp(_) => self.interpolation(line, e),
+            Expr::Binary(BinOp::Concat, _, _) => self.concatenation(line, e),
             Expr::Binary(
-                op @ (BinOp::Identical
+                BinOp::Identical
                 | BinOp::NotIdentical
                 | BinOp::Lt
                 | BinOp::Le
                 | BinOp::Gt
-                | BinOp::Ge),
-                l,
-                r,
-            ) => {
-                let (lv, lt) = self.expr(line, l)?;
-                let (rv, rt) = self.expr(line, r)?;
-                if lt != rt || !matches!(lt, Ty::Str | Ty::Int | Ty::Float | Ty::Bool) {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "comparison of different or non-scalar types",
-                        String::new(),
-                    );
-                    return None;
-                }
-                Some((E::Binary(*op, Box::new(lv), Box::new(rv), lt), Ty::Bool))
-            }
-            Expr::Binary(op @ (BinOp::And | BinOp::Or), l, r) => {
-                let (lv, lt) = self.expr(line, l)?;
-                let (rv, rt) = self.expr(line, r)?;
-                if lt != Ty::Bool || rt != Ty::Bool {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "boolean operator on non-booleans",
-                        "PHP truthiness".to_owned(),
-                    );
-                    return None;
-                }
-                Some((
-                    E::Binary(*op, Box::new(lv), Box::new(rv), Ty::Bool),
-                    Ty::Bool,
-                ))
-            }
-            Expr::Binary(op @ (BinOp::Add | BinOp::Sub | BinOp::Mul), l, r) => {
-                let (lv, lt) = self.expr(line, l)?;
-                let (rv, rt) = self.expr(line, r)?;
-                if lt != rt || !matches!(lt, Ty::Int | Ty::Float) {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "arithmetic on mixed or non-numeric types",
-                        String::new(),
-                    );
-                    return None;
-                }
-                Some((E::Binary(*op, Box::new(lv), Box::new(rv), lt.clone()), lt))
-            }
-            Expr::Unary(UnOp::Not, x) => {
-                let (v, ty) = self.expr(line, x)?;
-                if ty == Ty::Json {
-                    return Some((E::Not(Box::new(E::JsonTruthy(Box::new(v)))), Ty::Bool));
-                }
-                if ty != Ty::Bool {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "negation of a non-boolean",
-                        "PHP truthiness".to_owned(),
-                    );
-                    return None;
-                }
-                Some((E::Not(Box::new(v)), Ty::Bool))
-            }
+                | BinOp::Ge,
+                _,
+                _,
+            ) => self.comparison(line, e),
+            Expr::Binary(BinOp::And | BinOp::Or, _, _) => self.logic(line, e),
+            Expr::Binary(BinOp::Add | BinOp::Sub | BinOp::Mul, _, _) => self.arithmetic(line, e),
+            Expr::Unary(UnOp::Not, _) => self.negation(line, e),
             Expr::Prop {
                 object,
                 name,
@@ -5898,138 +5646,9 @@ impl T<'_, '_> {
                 Some((E::SelfField(rust, ty.clone()), ty))
             }
             Expr::Prop {
-                object,
-                name,
-                nullsafe: false,
-            } => {
-                let (o, ty) = self.expr(line, object)?;
-                match ty {
-                    Ty::Model(m) => {
-                        let fields = self.ctx.fields.get(&m).cloned().unwrap_or_default();
-                        match fields.iter().find(|(f, _, _)| f == &names::ident(name)) {
-                            Some((f, ft, nullable)) => {
-                                let Some(t) = field_ty(ft) else {
-                                    self.gap(
-                                        line,
-                                        GapClass::NotYet,
-                                        "read of a model field of an unsupported type",
-                                        format!("`{m}::{name}`"),
-                                    );
-                                    return None;
-                                };
-                                let read = |o: E, ty| {
-                                    let field = E::Field(Box::new(o), f.clone(), ty);
-                                    if self.policy_tiny.contains(&(m.clone(), f.clone())) {
-                                        self.sqlite_tiny_reads
-                                            .borrow_mut()
-                                            .push(format!("`{m}::{name}`"));
-                                        E::App(Box::new(app::AppE::Php {
-                                            op: if *nullable {
-                                                "opt_tiny_read"
-                                            } else {
-                                                "tiny_read"
-                                            },
-                                            args: vec![field],
-                                        }))
-                                    } else {
-                                        field
-                                    }
-                                };
-                                // Checked against null by the enclosing `if`: its value.
-                                if *nullable
-                                    && let Expr::Var(v) = &**object
-                                    && self.narrowed_fields.contains(&(v.clone(), name.clone()))
-                                {
-                                    let opt = Ty::Opt(Box::new(t.clone()));
-                                    return Some((
-                                        E::App(Box::new(app::AppE::Php {
-                                            op: "checked",
-                                            args: vec![read(o, opt)],
-                                        })),
-                                        t,
-                                    ));
-                                }
-                                let t = if *nullable { Ty::Opt(Box::new(t)) } else { t };
-                                Some((read(o, t.clone()), t))
-                            }
-                            None => {
-                                self.gap(line, GapClass::NotYet, "read of a model relation or accessor", format!("`{m}->{name}`: relations must be eager-loaded in Laravel Rust (lazy loading panics); handler code doesn't plan the loads yet (views do)"));
-                                None
-                            }
-                        }
-                    }
-                    _ => {
-                        self.gap(
-                            line,
-                            GapClass::NotYet,
-                            "property read on a non-model",
-                            format!("`->{name}`"),
-                        );
-                        None
-                    }
-                }
-            }
-            Expr::Index(arr, Some(key)) => {
-                let (o, ty) = self.expr(line, arr)?;
-                match (ty, &**key) {
-                    (Ty::Json, Expr::Str(k)) => Some((
-                        E::JsonGet {
-                            value: Box::new(o),
-                            key: k.clone(),
-                            strict: true,
-                        },
-                        Ty::Json,
-                    )),
-                    (Ty::Input(_), Expr::Str(k)) => match self.input_fields.get(k).cloned() {
-                        Some(ty) => {
-                            Some((E::InputField(Box::new(o), names::ident(k), ty.clone()), ty))
-                        }
-                        None => {
-                            self.gap(
-                                line,
-                                GapClass::NotYet,
-                                "read of an input field that isn't validated",
-                                format!("`{k}`"),
-                            );
-                            None
-                        }
-                    },
-                    // A computed key: PHP's warning when the key is missing.
-                    (ref t, k)
-                        if self.ctx.app.is_some()
-                            && (*t == Ty::Json || matches!(t, Ty::Opt(i) if **i == Ty::Json)) =>
-                    {
-                        let o = self.to_json(o, t);
-                        let (kv, kt) = self.expr(line, k)?;
-                        let kv = match kt {
-                            Ty::Str | Ty::Int | Ty::Json => self.to_json(kv, &kt),
-                            Ty::Opt(ref t) if matches!(**t, Ty::Str | Ty::Int) => {
-                                self.to_json(kv, &kt)
-                            }
-                            _ => {
-                                self.gap(
-                                    line,
-                                    GapClass::NotYet,
-                                    "array element read with a key that isn't text or an integer",
-                                    String::new(),
-                                );
-                                return None;
-                            }
-                        };
-                        Some((
-                            E::App(Box::new(app::AppE::Php {
-                                op: "json_index",
-                                args: vec![o, kv],
-                            })),
-                            Ty::Json,
-                        ))
-                    }
-                    _ => {
-                        self.gap(line, GapClass::NotYet, "array element read", String::new());
-                        None
-                    }
-                }
-            }
+                nullsafe: false, ..
+            } => self.property_read(line, e),
+            Expr::Index(_, Some(_)) => self.index(line, e),
             Expr::MethodCall { .. } | Expr::StaticCall { .. } if self.query_chain(e).is_some() => {
                 self.query(line, e)
             }
@@ -6051,251 +5670,21 @@ impl T<'_, '_> {
                 method,
                 args,
             } if class == "Illuminate\\Support\\Str" && method == "random" && args.len() <= 1 => {
-                let n = match Expr::positional(args, 0) {
-                    Some(x) => {
-                        let (v, ty) = self.expr(line, x)?;
-                        if ty != Ty::Int {
-                            self.gap(
-                                line,
-                                GapClass::NotYet,
-                                "Str::random() of a non-integer",
-                                String::new(),
-                            );
-                            return None;
-                        }
-                        v
-                    }
-                    None => E::Int(16),
-                };
-                Some((E::Random(Box::new(n)), Ty::Str))
+                self.random_text(line, e)
             }
-            Expr::Unary(UnOp::CastString, x) => {
-                let (v, ty) = self.expr(line, x)?;
-                match ty {
-                    Ty::Str => Some((v, Ty::Str)),
-                    Ty::Int => Some((E::ToText(Box::new(v)), Ty::Str)),
-                    Ty::Float => Some((
-                        E::App(Box::new(AppE::Php {
-                            op: "float_text",
-                            args: vec![v],
-                        })),
-                        Ty::Str,
-                    )),
-                    _ => {
-                        self.gap(
-                            line,
-                            GapClass::NotYet,
-                            "(string) of a non-scalar",
-                            String::new(),
-                        );
-                        None
-                    }
-                }
-            }
-            Expr::Unary(UnOp::CastInt, x) => {
-                let (v, ty) = self.expr(line, x)?;
-                if ty == Ty::Int {
-                    Some((v, Ty::Int))
-                } else {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "(int) of a non-integer",
-                        "PHP's numeric-string conversion".to_owned(),
-                    );
-                    None
-                }
-            }
-            Expr::StaticCall {
-                class,
-                method,
-                args,
-            } => {
-                if let Some(model) = self.ctx.structs.get(class).cloned() {
-                    return match (method.as_str(), args.len()) {
-                        ("findOrFail", 1) => {
-                            let (k, _) = self.expr(line, &args[0].value)?;
-                            Some((
-                                E::FindOrFail {
-                                    model: model.clone(),
-                                    class: class.clone(),
-                                    key: Box::new(k),
-                                },
-                                Ty::Model(model),
-                            ))
-                        }
-                        ("find", 1) => {
-                            let (k, _) = self.expr(line, &args[0].value)?;
-                            Some((
-                                E::Find {
-                                    model: model.clone(),
-                                    key: Box::new(k),
-                                },
-                                Ty::OptModel(model),
-                            ))
-                        }
-                        ("all", 0) => Some((
-                            E::All {
-                                model: model.clone(),
-                            },
-                            Ty::Models(model),
-                        )),
-                        _ => {
-                            self.gap(
-                                line,
-                                GapClass::NotYet,
-                                &format!("Eloquent `{}::{method}()`", names::basename(class)),
-                                "this query builder method isn't translated yet".to_owned(),
-                            );
-                            None
-                        }
-                    };
-                }
-                let (class_, why) = self.classify(e);
-                self.gap(line, class_, &self.describe(e), why);
-                None
-            }
-            Expr::Ternary {
-                cond,
-                then: Some(then),
-                otherwise,
-            } => {
-                let (c, ct) = self.expr(line, cond)?;
-                if ct != Ty::Bool {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "condition that isn't a boolean",
-                        "PHP truthiness of a non-boolean value".to_owned(),
-                    );
-                    return None;
-                }
-                let (a, at) = self.expr(line, then)?;
-                let (b, bt) = self.expr(line, otherwise)?;
-                if at != bt {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "ternary with branches of different types",
-                        String::new(),
-                    );
-                    return None;
-                }
-                Some((E::IfElse(Box::new(c), Box::new(a), Box::new(b)), at))
-            }
+            Expr::Unary(UnOp::CastString, _) => self.string_cast(line, e),
+            Expr::Unary(UnOp::CastInt, _) => self.int_cast(line, e),
+            Expr::StaticCall { .. } => self.static_call_value(line, e),
+            Expr::Ternary { then: Some(_), .. } => self.ternary(line, e),
             Expr::Binary(BinOp::Coalesce, l, r)
                 if matches!(&**r, Expr::Null)
                     && matches!(&**l, Expr::Index(_, Some(k)) if matches!(&**k, Expr::Str(_))) =>
             {
-                let (lv, lt) = self.expr(line, l)?;
-                match (lt, lv) {
-                    (Ty::Json, E::JsonGet { value, key, .. }) => Some((
-                        E::JsonGet {
-                            value,
-                            key,
-                            strict: false,
-                        },
-                        Ty::Json,
-                    )),
-                    _ => {
-                        self.gap(
-                            line,
-                            GapClass::NotYet,
-                            "?? null on an element of something other than an array",
-                            String::new(),
-                        );
-                        None
-                    }
-                }
+                self.json_or_null(line, e)
             }
-            Expr::Binary(BinOp::Coalesce, l, r) => {
-                let (lv, lt) = self.expr(line, l)?;
-                let (rv, rt) = self.expr(line, r)?;
-                match lt {
-                    Ty::Opt(inner) if *inner == rt => {
-                        Some((E::UnwrapOr(Box::new(lv), Box::new(rv)), rt))
-                    }
-                    Ty::OptModel(m) if rt == Ty::Model(m.clone()) => {
-                        Some((E::UnwrapOr(Box::new(lv), Box::new(rv)), rt))
-                    }
-                    _ => {
-                        self.gap(
-                            line,
-                            GapClass::NotYet,
-                            "?? on a value that isn't optional, or with a default of another type",
-                            String::new(),
-                        );
-                        None
-                    }
-                }
-            }
-            Expr::Call(name, args) if STRING_FUNCTIONS.contains(&name.as_str()) => {
-                let mut vals = Vec::new();
-                for a in args {
-                    if a.name.is_some() || a.spread {
-                        self.gap(
-                            line,
-                            GapClass::NotYet,
-                            &format!("{name}() with named or spread arguments"),
-                            String::new(),
-                        );
-                        return None;
-                    }
-                    vals.push(self.expr(line, &a.value)?);
-                }
-                let tys: Vec<&Ty> = vals.iter().map(|(_, t)| t).collect();
-                let ok = match (name.as_str(), tys.as_slice()) {
-                    (
-                        "trim" | "ltrim" | "rtrim" | "strtolower" | "strtoupper" | "mb_strtolower"
-                        | "mb_strtoupper" | "strlen" | "ucfirst",
-                        [Ty::Str],
-                    ) => true,
-                    ("str_contains" | "str_starts_with" | "str_ends_with", [Ty::Str, Ty::Str]) => {
-                        true
-                    }
-                    ("max" | "min", [a, b]) => a == b && matches!(a, Ty::Int | Ty::Float),
-                    ("mb_substr", [Ty::Str, Ty::Int] | [Ty::Str, Ty::Int, Ty::Int | Ty::Null]) => {
-                        true
-                    }
-                    ("abs", [Ty::Int | Ty::Float]) => true,
-                    _ => false,
-                };
-                if !ok {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        &format!("{name}() with these argument types"),
-                        String::new(),
-                    );
-                    return None;
-                }
-                // mb_strtolower() lowers a word-final capital sigma to final sigma from PHP 8.3:
-                // translated only where the app's PHP range settles it as the targets lower it.
-                if name == "mb_strtolower" {
-                    let why = match self.ctx.app {
-                        Some(app) => app.facts.php_range.gap(&crate::php_range::FINAL_SIGMA),
-                        None => Some("the app's PHP range isn't known here".to_owned()),
-                    };
-                    if let Some(why) = why {
-                        self.gap(
-                            line,
-                            GapClass::NotYet,
-                            "mb_strtolower() where PHP's final-sigma rule depends on the PHP version",
-                            why,
-                        );
-                        return None;
-                    }
-                }
-                let ty = match name.as_str() {
-                    "strlen" => Ty::Int,
-                    "str_contains" | "str_starts_with" | "str_ends_with" => Ty::Bool,
-                    "max" | "min" | "abs" => vals[0].1.clone(),
-                    _ => Ty::Str,
-                };
-                Some((
-                    E::Func(name.clone(), vals.into_iter().map(|(v, _)| v).collect()),
-                    ty,
-                ))
+            Expr::Binary(BinOp::Coalesce, _, _) => self.coalesced(line, e),
+            Expr::Call(name, _) if STRING_FUNCTIONS.contains(&name.as_str()) => {
+                self.string_function(line, e)
             }
             other => {
                 let (class, why) = self.classify(other);
@@ -6304,6 +5693,751 @@ impl T<'_, '_> {
                 None
             }
         }
+    }
+
+    fn short_ternary(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Ternary {
+            cond,
+            then: None,
+            otherwise,
+        } = e
+        else {
+            return None;
+        };
+        let (a, at) = self.expr(line, cond)?;
+        let (b, bt) = self.expr(line, otherwise)?;
+        let text = |t: &Ty| matches!(t, Ty::Str) || matches!(t, Ty::Opt(x) if **x == Ty::Str);
+        if !text(&at) || !text(&bt) {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "`?:` on something other than text",
+                "PHP truthiness".to_owned(),
+            );
+            return None;
+        }
+        let a = match at {
+            Ty::Str => E::Some(Box::new(a)),
+            _ => a,
+        };
+        Some((E::Elvis(Box::new(a), Box::new(b), bt.clone()), bt))
+    }
+
+    fn sha256_call(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Call(_, args) = e else {
+            return None;
+        };
+        let (x, ty) = self.expr(line, Expr::positional(args, 1)?)?;
+        if ty != Ty::Str {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "hash() of something other than text",
+                String::new(),
+            );
+            return None;
+        }
+        self.uses.sha256 = true;
+        Some((E::Sha256(Box::new(x)), Ty::Str))
+    }
+
+    fn null_test_of(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Binary(op @ (BinOp::Identical | BinOp::NotIdentical), l, r) = e else {
+            return None;
+        };
+        let other = if matches!(&**r, Expr::Null) { l } else { r };
+        let is_null = *op == BinOp::Identical;
+        if let Expr::Prop {
+            object,
+            name,
+            nullsafe: false,
+        } = &**other
+        {
+            let (o, ty) = self.expr(line, object)?;
+            if let Ty::Model(m) = &ty {
+                let field = names::ident(name);
+                if self
+                    .ctx
+                    .fields
+                    .get(m)
+                    .is_some_and(|f| f.iter().any(|(n, _, nullable)| *n == field && *nullable))
+                {
+                    return Some((
+                        E::FieldIsNull {
+                            object: Box::new(o),
+                            field,
+                            is_null,
+                        },
+                        Ty::Bool,
+                    ));
+                }
+            }
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "null check of something that can't be null",
+                format!("`->{name}`"),
+            );
+            return None;
+        }
+        let (v, ty) = self.expr(line, other)?;
+        if !matches!(ty, Ty::Opt(_) | Ty::OptModel(_)) {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "null check of something that can't be null",
+                String::new(),
+            );
+            return None;
+        }
+        Some((E::IsNull(Box::new(v), is_null), Ty::Bool))
+    }
+
+    fn find_call(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::MethodCall {
+            object,
+            args,
+            nullsafe: false,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        let Expr::StaticCall {
+            class,
+            args: on_args,
+            ..
+        } = &**object
+        else {
+            return None;
+        };
+        let Some(Expr::Str(connection)) = Expr::positional(on_args, 0) else {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "Model::on() with a computed connection",
+                String::new(),
+            );
+            return None;
+        };
+        let model = self.ctx.structs[class].clone();
+        let (key, key_ty) = self.expr(line, Expr::positional(args, 0)?)?;
+        let find = if key_ty == Ty::Json {
+            let int = self.ctx.fields.get(&model).is_some_and(|f| {
+                f.iter()
+                    .any(|(n, ft, _)| n == "id" && matches!(ft, FieldType::I64 | FieldType::I32))
+            });
+            E::FindJson {
+                model: model.clone(),
+                key: Box::new(key),
+                int,
+            }
+        } else {
+            E::Find {
+                model: model.clone(),
+                key: Box::new(key),
+            }
+        };
+        Some((
+            E::OnConnection(connection.clone(), Box::new(find)),
+            Ty::OptModel(model),
+        ))
+    }
+
+    fn array_literal(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Array(items) = e else {
+            return None;
+        };
+        if items.iter().all(|i| i.key.is_none() && !i.spread) {
+            let mut out = Vec::new();
+            for i in items {
+                let (v, ty) = self.expr(line, &i.value)?;
+                if ty.carries_object() {
+                    self.comparisons.store_object();
+                }
+                out.push(self.json(v, &ty));
+            }
+            Some((E::JsonArray(out), Ty::Json))
+        } else if items
+            .iter()
+            .all(|i| matches!(i.key, Some(Expr::Str(_))) && !i.spread)
+        {
+            let mut out = Vec::new();
+            for i in items {
+                let Some(Expr::Str(k)) = &i.key else {
+                    unreachable!()
+                };
+                let (v, ty) = self.expr(line, &i.value)?;
+                if ty.carries_object() {
+                    self.comparisons.store_object();
+                }
+                out.push((k.clone(), self.json(v, &ty)));
+            }
+            Some((E::JsonObject(out), Ty::Json))
+        } else {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "array with computed or numeric keys",
+                String::new(),
+            );
+            None
+        }
+    }
+
+    fn interpolation(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Interp(parts) = e else {
+            return None;
+        };
+        let mut out = Vec::new();
+        for p in parts {
+            let (v, ty) = self.expr(line, p)?;
+            let (v, ty) = self.text_operand(v, ty);
+            if !matches!(ty, Ty::Str | Ty::Int | Ty::Float) {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "string interpolation of a non-scalar",
+                    String::new(),
+                );
+                return None;
+            }
+            // A float as PHP prints it (`precision=14`), not Rust's shortest form (v0.12).
+            let v = if ty == Ty::Float {
+                E::App(Box::new(app::AppE::Php {
+                    op: "float_text",
+                    args: vec![v],
+                }))
+            } else {
+                v
+            };
+            out.push(v);
+        }
+        Some((E::Format(out), Ty::Str))
+    }
+
+    fn concatenation(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Binary(BinOp::Concat, l, r) = e else {
+            return None;
+        };
+        let (lv, lt) = self.expr(line, l)?;
+        let (lv, lt) = self.text_operand(lv, lt);
+        let (rv, rt) = self.expr(line, r)?;
+        let (rv, rt) = self.text_operand(rv, rt);
+        if !matches!(lt, Ty::Str | Ty::Int) || !matches!(rt, Ty::Str | Ty::Int) {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "concatenation of a non-scalar",
+                String::new(),
+            );
+            return None;
+        }
+        let mut parts = Vec::new();
+        for v in [lv, rv] {
+            match v {
+                E::Format(p) => parts.extend(p),
+                other => parts.push(other),
+            }
+        }
+        Some((E::Format(parts), Ty::Str))
+    }
+
+    fn comparison(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Binary(
+            op @ (BinOp::Identical
+            | BinOp::NotIdentical
+            | BinOp::Lt
+            | BinOp::Le
+            | BinOp::Gt
+            | BinOp::Ge),
+            l,
+            r,
+        ) = e
+        else {
+            return None;
+        };
+        let (lv, lt) = self.expr(line, l)?;
+        let (rv, rt) = self.expr(line, r)?;
+        if lt != rt || !matches!(lt, Ty::Str | Ty::Int | Ty::Float | Ty::Bool) {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "comparison of different or non-scalar types",
+                String::new(),
+            );
+            return None;
+        }
+        Some((E::Binary(*op, Box::new(lv), Box::new(rv), lt), Ty::Bool))
+    }
+
+    fn logic(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Binary(op @ (BinOp::And | BinOp::Or), l, r) = e else {
+            return None;
+        };
+        let (lv, lt) = self.expr(line, l)?;
+        let (rv, rt) = self.expr(line, r)?;
+        if lt != Ty::Bool || rt != Ty::Bool {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "boolean operator on non-booleans",
+                "PHP truthiness".to_owned(),
+            );
+            return None;
+        }
+        Some((
+            E::Binary(*op, Box::new(lv), Box::new(rv), Ty::Bool),
+            Ty::Bool,
+        ))
+    }
+
+    fn arithmetic(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Binary(op @ (BinOp::Add | BinOp::Sub | BinOp::Mul), l, r) = e else {
+            return None;
+        };
+        let (lv, lt) = self.expr(line, l)?;
+        let (rv, rt) = self.expr(line, r)?;
+        if lt != rt || !matches!(lt, Ty::Int | Ty::Float) {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "arithmetic on mixed or non-numeric types",
+                String::new(),
+            );
+            return None;
+        }
+        Some((E::Binary(*op, Box::new(lv), Box::new(rv), lt.clone()), lt))
+    }
+
+    fn negation(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Unary(UnOp::Not, x) = e else {
+            return None;
+        };
+        let (v, ty) = self.expr(line, x)?;
+        if ty == Ty::Json {
+            return Some((E::Not(Box::new(E::JsonTruthy(Box::new(v)))), Ty::Bool));
+        }
+        if ty != Ty::Bool {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "negation of a non-boolean",
+                "PHP truthiness".to_owned(),
+            );
+            return None;
+        }
+        Some((E::Not(Box::new(v)), Ty::Bool))
+    }
+
+    fn property_read(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Prop {
+            object,
+            name,
+            nullsafe: false,
+        } = e
+        else {
+            return None;
+        };
+        let (o, ty) = self.expr(line, object)?;
+        match ty {
+            Ty::Model(m) => {
+                let fields = self.ctx.fields.get(&m).cloned().unwrap_or_default();
+                match fields.iter().find(|(f, _, _)| f == &names::ident(name)) {
+                    Some((f, ft, nullable)) => {
+                        let Some(t) = field_ty(ft) else {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "read of a model field of an unsupported type",
+                                format!("`{m}::{name}`"),
+                            );
+                            return None;
+                        };
+                        let read = |o: E, ty| {
+                            let field = E::Field(Box::new(o), f.clone(), ty);
+                            if self.policy_tiny.contains(&(m.clone(), f.clone())) {
+                                self.sqlite_tiny_reads
+                                    .borrow_mut()
+                                    .push(format!("`{m}::{name}`"));
+                                E::App(Box::new(app::AppE::Php {
+                                    op: if *nullable {
+                                        "opt_tiny_read"
+                                    } else {
+                                        "tiny_read"
+                                    },
+                                    args: vec![field],
+                                }))
+                            } else {
+                                field
+                            }
+                        };
+                        // Checked against null by the enclosing `if`: its value.
+                        if *nullable
+                            && let Expr::Var(v) = &**object
+                            && self.narrowed_fields.contains(&(v.clone(), name.clone()))
+                        {
+                            let opt = Ty::Opt(Box::new(t.clone()));
+                            return Some((
+                                E::App(Box::new(app::AppE::Php {
+                                    op: "checked",
+                                    args: vec![read(o, opt)],
+                                })),
+                                t,
+                            ));
+                        }
+                        let t = if *nullable { Ty::Opt(Box::new(t)) } else { t };
+                        Some((read(o, t.clone()), t))
+                    }
+                    None => {
+                        self.gap(line, GapClass::NotYet, "read of a model relation or accessor", format!("The generator cannot plan the eager load needed to read `{m}->{name}` in this handler."));
+                        None
+                    }
+                }
+            }
+            _ => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "property read on a non-model",
+                    format!("`->{name}`"),
+                );
+                None
+            }
+        }
+    }
+
+    fn index(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Index(arr, Some(key)) = e else {
+            return None;
+        };
+        let (o, ty) = self.expr(line, arr)?;
+        match (ty, &**key) {
+            (Ty::Json, Expr::Str(k)) => Some((
+                E::JsonGet {
+                    value: Box::new(o),
+                    key: k.clone(),
+                    strict: true,
+                },
+                Ty::Json,
+            )),
+            (Ty::Input(_), Expr::Str(k)) => match self.input_fields.get(k).cloned() {
+                Some(ty) => Some((E::InputField(Box::new(o), names::ident(k), ty.clone()), ty)),
+                None => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "read of an input field that isn't validated",
+                        format!("`{k}`"),
+                    );
+                    None
+                }
+            },
+            // A computed key: PHP's warning when the key is missing.
+            (ref t, k)
+                if self.ctx.app.is_some()
+                    && (*t == Ty::Json || matches!(t, Ty::Opt(i) if **i == Ty::Json)) =>
+            {
+                let o = self.to_json(o, t);
+                let (kv, kt) = self.expr(line, k)?;
+                let kv = match kt {
+                    Ty::Str | Ty::Int | Ty::Json => self.to_json(kv, &kt),
+                    Ty::Opt(ref t) if matches!(**t, Ty::Str | Ty::Int) => self.to_json(kv, &kt),
+                    _ => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "array element read with a key that isn't text or an integer",
+                            String::new(),
+                        );
+                        return None;
+                    }
+                };
+                Some((
+                    E::App(Box::new(app::AppE::Php {
+                        op: "json_index",
+                        args: vec![o, kv],
+                    })),
+                    Ty::Json,
+                ))
+            }
+            _ => {
+                self.gap(line, GapClass::NotYet, "array element read", String::new());
+                None
+            }
+        }
+    }
+
+    fn random_text(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::StaticCall { args, .. } = e else {
+            return None;
+        };
+        let n = match Expr::positional(args, 0) {
+            Some(x) => {
+                let (v, ty) = self.expr(line, x)?;
+                if ty != Ty::Int {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "Str::random() of a non-integer",
+                        String::new(),
+                    );
+                    return None;
+                }
+                v
+            }
+            None => E::Int(16),
+        };
+        Some((E::Random(Box::new(n)), Ty::Str))
+    }
+
+    fn string_cast(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Unary(UnOp::CastString, x) = e else {
+            return None;
+        };
+        let (v, ty) = self.expr(line, x)?;
+        match ty {
+            Ty::Str => Some((v, Ty::Str)),
+            Ty::Int => Some((E::ToText(Box::new(v)), Ty::Str)),
+            Ty::Float => Some((
+                E::App(Box::new(AppE::Php {
+                    op: "float_text",
+                    args: vec![v],
+                })),
+                Ty::Str,
+            )),
+            _ => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "(string) of a non-scalar",
+                    String::new(),
+                );
+                None
+            }
+        }
+    }
+
+    fn int_cast(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Unary(UnOp::CastInt, x) = e else {
+            return None;
+        };
+        let (v, ty) = self.expr(line, x)?;
+        if ty == Ty::Int {
+            Some((v, Ty::Int))
+        } else {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "(int) of a non-integer",
+                "PHP's numeric-string conversion".to_owned(),
+            );
+            None
+        }
+    }
+
+    fn static_call_value(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::StaticCall {
+            class,
+            method,
+            args,
+        } = e
+        else {
+            return None;
+        };
+        if let Some(model) = self.ctx.structs.get(class).cloned() {
+            return match (method.as_str(), args.len()) {
+                ("findOrFail", 1) => {
+                    let (k, _) = self.expr(line, &args[0].value)?;
+                    Some((
+                        E::FindOrFail {
+                            model: model.clone(),
+                            class: class.clone(),
+                            key: Box::new(k),
+                        },
+                        Ty::Model(model),
+                    ))
+                }
+                ("find", 1) => {
+                    let (k, _) = self.expr(line, &args[0].value)?;
+                    Some((
+                        E::Find {
+                            model: model.clone(),
+                            key: Box::new(k),
+                        },
+                        Ty::OptModel(model),
+                    ))
+                }
+                ("all", 0) => Some((
+                    E::All {
+                        model: model.clone(),
+                    },
+                    Ty::Models(model),
+                )),
+                _ => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        &format!("Eloquent `{}::{method}()`", names::basename(class)),
+                        "this query builder method isn't translated yet".to_owned(),
+                    );
+                    None
+                }
+            };
+        }
+        let (class_, why) = self.classify(e);
+        self.gap(line, class_, &self.describe(e), why);
+        None
+    }
+
+    fn ternary(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Ternary {
+            cond,
+            then: Some(then),
+            otherwise,
+        } = e
+        else {
+            return None;
+        };
+        let (c, ct) = self.expr(line, cond)?;
+        if ct != Ty::Bool {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "condition that isn't a boolean",
+                "PHP truthiness of a non-boolean value".to_owned(),
+            );
+            return None;
+        }
+        let (a, at) = self.expr(line, then)?;
+        let (b, bt) = self.expr(line, otherwise)?;
+        if at != bt {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "ternary with branches of different types",
+                String::new(),
+            );
+            return None;
+        }
+        Some((E::IfElse(Box::new(c), Box::new(a), Box::new(b)), at))
+    }
+
+    fn json_or_null(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Binary(BinOp::Coalesce, l, _) = e else {
+            return None;
+        };
+        let (lv, lt) = self.expr(line, l)?;
+        match (lt, lv) {
+            (Ty::Json, E::JsonGet { value, key, .. }) => Some((
+                E::JsonGet {
+                    value,
+                    key,
+                    strict: false,
+                },
+                Ty::Json,
+            )),
+            _ => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "?? null on an element of something other than an array",
+                    String::new(),
+                );
+                None
+            }
+        }
+    }
+
+    fn coalesced(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Binary(BinOp::Coalesce, l, r) = e else {
+            return None;
+        };
+        let (lv, lt) = self.expr(line, l)?;
+        let (rv, rt) = self.expr(line, r)?;
+        match lt {
+            Ty::Opt(inner) if *inner == rt => Some((E::UnwrapOr(Box::new(lv), Box::new(rv)), rt)),
+            Ty::OptModel(m) if rt == Ty::Model(m.clone()) => {
+                Some((E::UnwrapOr(Box::new(lv), Box::new(rv)), rt))
+            }
+            _ => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "?? on a value that isn't optional, or with a default of another type",
+                    String::new(),
+                );
+                None
+            }
+        }
+    }
+
+    fn string_function(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let Expr::Call(name, args) = e else {
+            return None;
+        };
+        let mut vals = Vec::new();
+        for a in args {
+            if a.name.is_some() || a.spread {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    &format!("{name}() with named or spread arguments"),
+                    String::new(),
+                );
+                return None;
+            }
+            vals.push(self.expr(line, &a.value)?);
+        }
+        let tys: Vec<&Ty> = vals.iter().map(|(_, t)| t).collect();
+        let ok = match (name.as_str(), tys.as_slice()) {
+            (
+                "trim" | "ltrim" | "rtrim" | "strtolower" | "strtoupper" | "mb_strtolower"
+                | "mb_strtoupper" | "strlen" | "ucfirst",
+                [Ty::Str],
+            ) => true,
+            ("str_contains" | "str_starts_with" | "str_ends_with", [Ty::Str, Ty::Str]) => true,
+            ("max" | "min", [a, b]) => a == b && matches!(a, Ty::Int | Ty::Float),
+            ("mb_substr", [Ty::Str, Ty::Int] | [Ty::Str, Ty::Int, Ty::Int | Ty::Null]) => true,
+            ("abs", [Ty::Int | Ty::Float]) => true,
+            _ => false,
+        };
+        if !ok {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &format!("{name}() with these argument types"),
+                String::new(),
+            );
+            return None;
+        }
+        // mb_strtolower() lowers a word-final capital sigma to final sigma from PHP 8.3:
+        // translated only where the app's PHP range settles it as the targets lower it.
+        if name == "mb_strtolower" {
+            let why = match self.ctx.app {
+                Some(app) => app.facts.php_range.gap(&crate::php_range::FINAL_SIGMA),
+                None => Some("the app's PHP range isn't known here".to_owned()),
+            };
+            if let Some(why) = why {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "mb_strtolower() where PHP's final-sigma rule depends on the PHP version",
+                    why,
+                );
+                return None;
+            }
+        }
+        let ty = match name.as_str() {
+            "strlen" => Ty::Int,
+            "str_contains" | "str_starts_with" | "str_ends_with" => Ty::Bool,
+            "max" | "min" | "abs" => vals[0].1.clone(),
+            _ => Ty::Str,
+        };
+        Some((
+            E::Func(name.clone(), vals.into_iter().map(|(v, _)| v).collect()),
+            ty,
+        ))
     }
 
     /// `__()`, `trans()` and `trans_choice()`.
@@ -6756,7 +6890,7 @@ impl T<'_, '_> {
             let hit = match x {
                 Expr::Call(name, _) if matches!(name.as_str(), "tenancy" | "tenant") => Some((
                     GapClass::ThirdParty,
-                    "stancl/tenancy (`tenancy()`/`tenant()`): no Rust counterpart; the bridge can't carry it either, because the tenant is process state of the PHP request".to_owned(),
+                    "This use of stancl/tenancy (`tenancy()`/`tenant()`) depends on state in the PHP request that a separate bridge call cannot access.".to_owned(),
                 )),
                 Expr::Call(name, _) if matches!(name.as_str(), "call_user_func" | "call_user_func_array" | "compact" | "extract") => Some((
                     GapClass::Dynamic,
@@ -6785,12 +6919,12 @@ impl T<'_, '_> {
                 {
                     Some((
                         GapClass::ThirdParty,
-                        format!("`{class}`: Filament/Livewire have no Rust counterpart (Filament for Rust is a placeholder crate); the bridge can call plain PHP methods, not render their components"),
+                        format!("The generator has no mapping for this use of `{class}`. The bridge cannot render Filament or Livewire components."),
                     ))
                 }
                 Expr::StaticCall { class, .. } | Expr::New { class, .. } if class.starts_with("Stancl\\") => Some((
                     GapClass::ThirdParty,
-                    format!("`{class}`: stancl/tenancy has no Rust counterpart"),
+                    format!("`{class}` uses a stancl/tenancy operation the generator cannot translate."),
                 )),
                 // A model PHP keeps (`models::Output::kept`): why.
                 Expr::StaticCall { class, .. } | Expr::New { class, .. } => self

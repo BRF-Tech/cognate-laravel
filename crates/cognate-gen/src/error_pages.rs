@@ -193,7 +193,7 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
         Output {
             pages: None,
             views: Vec::new(),
-            unit: unit.reason(format!("Laravel Rust's own error pages are kept: {why}")),
+            unit: unit.reason(format!("Default error pages apply. {why}")),
             json: None,
         }
     };
@@ -284,7 +284,7 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
             construct: "Symfony's error page for a status without an `errors::` view".to_owned(),
             location: Some(format!("{HANDLER}:1055")),
             evidence: format!(
-                "the app has no `errors::{}` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own ({}, ...); the generated app keeps Laravel Rust's page there",
+                "The app has no `errors::{}` view. For statuses without a dedicated view ({}, ...), PHP uses `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`). The generated app keeps its framework's default page.",
                 fallbacks.join("` or `errors::"),
                 examples.join(", ")
             ),
@@ -299,7 +299,7 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
             construct: "exception class with its own render()".to_owned(),
             location: facts.class_file(class),
             evidence: format!(
-                "`{class}`: PHP answers what its `render()` returns (Handler.php:709-715); the generated app keeps Laravel Rust's page for it"
+                "PHP uses the response from `{class}`'s `render()` method (Handler.php:709-715). The generated app keeps its framework's default page."
             ),
             bridge: None,
         });
@@ -351,7 +351,7 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
                 ),
             }
         ))
-        .reason("the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`".to_owned());
+        .reason("The error page uses the last locale set by `App::setLocale` during the request, falling back to `config('app.locale')`.".to_owned());
     if !lang {
         unit = unit.reason("the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line".to_owned());
     }
@@ -363,8 +363,9 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
         return Output {
             pages: None,
             views: Vec::new(),
-            unit: unit
-                .reason("no error view was converted: Laravel Rust's own error pages are kept"),
+            unit: unit.reason(
+                "No error view was converted. The generated app keeps its default error pages.",
+            ),
             json: None,
         };
     }
@@ -591,7 +592,7 @@ impl Walk<'_> {
                 class: GapClass::NotYet,
                 construct: construct.to_owned(),
                 location: Some(origin.to_owned()),
-                evidence: "Blade prints it before the layout; MiniJinja ignores a child template's text outside its blocks".to_owned(),
+                evidence: "Blade prints this content before the layout. The generator cannot preserve it outside a section of the child view.".to_owned(),
                 bridge: None,
             }
             };

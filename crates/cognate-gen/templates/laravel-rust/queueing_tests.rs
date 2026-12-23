@@ -187,6 +187,13 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn a_job_on_a_driver_laravel_rust_has_not_got_fails_closed() {
+        for driver in ["deferred", "background", "failover"] {
+            crate::errors::guard_tests::assert_guard(driver, &unsent("later", driver));
+        }
+    }
+
     #[laravel::test(app = probe_app)]
     async fn a_job_php_pushes_before_the_commit_fails_closed_inside_a_transaction() -> laravel::Result<()> {
         probe_table().await?;

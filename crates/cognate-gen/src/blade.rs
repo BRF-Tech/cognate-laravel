@@ -382,7 +382,7 @@ impl Conv<'_> {
                 self.gap(
                     GapClass::NotYet,
                     "Blade component tag",
-                    format!("`<{tag}>`: Blade components aren't converted to MiniJinja macros yet"),
+                    format!("`<{tag}>`: Blade components aren't converted yet"),
                 );
                 self.out.push('<');
                 self.pos += 1;
@@ -412,7 +412,7 @@ impl Conv<'_> {
                 line,
                 class: GapClass::NotYet,
                 construct: "@php in a view that extends a layout".to_owned(),
-                evidence: "Blade runs it before the layout, which sees the variable; a MiniJinja child template's top-level `set` isn't the layout's".to_owned(),
+                evidence: "Blade makes the variable available to the layout. In the generated template, the assignment belongs to the child view and the layout cannot see it.".to_owned(),
             });
         }
         self.result.sets.extend(self.php_vars.iter().cloned());
@@ -645,18 +645,26 @@ impl Conv<'_> {
             | "endteleport"
             | "entangle"
             | "this" => {
-                self.gap(GapClass::ThirdParty, &format!("@{name}"), "livewire/livewire renders it; the bridge can't render components into a MiniJinja page");
+                self.gap(
+                    GapClass::ThirdParty,
+                    &format!("@{name}"),
+                    "The bridge cannot embed output from `livewire/livewire` in a generated view.",
+                );
                 String::new()
             }
             "filamentStyles" | "filamentScripts" => {
-                self.gap(GapClass::ThirdParty, &format!("@{name}"), "filament/filament renders it; the bridge can't render components into a MiniJinja page");
+                self.gap(
+                    GapClass::ThirdParty,
+                    &format!("@{name}"),
+                    "The bridge cannot embed output from `filament/filament` in a generated view.",
+                );
                 String::new()
             }
             other => {
                 self.gap(
                     GapClass::NotYet,
                     &format!("@{other}"),
-                    "this directive isn't converted to MiniJinja yet",
+                    "The generator does not yet support this Blade directive.",
                 );
                 String::new()
             }
@@ -684,7 +692,7 @@ impl Conv<'_> {
                 Some("method call on a variable the view's `@php` sets")
             }
             Expr::Var(v) if JINJA_RESERVED.contains(&v.as_str()) || v == "this" => {
-                Some("method call on a variable named like a MiniJinja keyword")
+                Some("method call on a variable whose name is reserved in the generated template")
             }
             Expr::Var(_) => args
                 .iter()
@@ -792,7 +800,7 @@ impl Conv<'_> {
             {
                 return gap(
                     self,
-                    "@php assignment to a variable named like a MiniJinja keyword",
+                    "@php assignment to a variable whose name is reserved in this scope",
                     format!("`${name}`"),
                 );
             }
@@ -944,7 +952,7 @@ impl Conv<'_> {
                 } else if JINJA_RESERVED.contains(&v.as_str()) {
                     self.gap(
                         GapClass::NotYet,
-                        "variable named like a MiniJinja keyword",
+                        "variable whose name is reserved in the generated template",
                         format!("`${v}`"),
                     );
                     return None;
@@ -1252,7 +1260,11 @@ impl Conv<'_> {
                     }
                     Some(Expr::Str(k)) if k == "app.url" => Some("app_url".to_owned()),
                     _ => {
-                        self.gap(GapClass::NotYet, "config() in a view", "only `app.name`, `app.url` (view globals in Laravel Rust, view/jinja.rs) and `app.locale` are converted");
+                        self.gap(
+                            GapClass::NotYet,
+                            "config() in a view",
+                            "only `app.name`, `app.url` and `app.locale` are converted",
+                        );
                         None
                     }
                 };

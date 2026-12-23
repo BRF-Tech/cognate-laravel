@@ -71,6 +71,13 @@ pub struct App {
     pub queue: Option<QueueConfig>,
     /// A translated function reads the request it runs in (`src/request_context.rs`).
     pub request_context: bool,
+    /// PHP runs Filament's `PublishNotifications` on every request
+    /// (`http_middleware::FILAMENT_NOTIFICATIONS`): the `web` routes refuse the answers it may
+    /// change.
+    pub filament_notifications: bool,
+    /// PHP runs Inertia's `EnsureGetOnRedirect` on every request
+    /// (`http_middleware::INERTIA_REDIRECTS`), and so does the generated app.
+    pub inertia_redirects: bool,
     /// The app's Laravel major, when the facts name it: PHP's `isJson()` differs between majors
     /// (`src/http/php_input.rs`).
     pub laravel_major: Option<u64>,
@@ -200,11 +207,9 @@ pub struct CsrfConfig {
     /// `csrf`). Not empty: the generated check refuses the `web` group's requests (501) until the
     /// code owner writes it literally.
     pub unread: Vec<String>,
-    /// What the generator couldn't prove but checks through, `file:line: what` (the same review
-    /// entry): with older php-facts, which don't record the routes that leave the
-    /// middleware out, a `withoutMiddleware()` that may name it. The check then runs on every
-    /// `web` route, as laravel-rust's own check does: a route PHP leaves out answers 419
-    /// to a request without a token where PHP passes it (fails safe; the differential test shows it).
+    /// Sites where older php-facts cannot confirm a CSRF exclusion (`file:line: what`).
+    /// The generated app keeps the middleware. When a token is required, the app can
+    /// return 419 for a request PHP would accept. A replay cannot measure this difference.
     pub checked_anyway: Vec<String>,
     /// The routes `checked_anyway` names, as php-facts names them (`POST feeds/telescope`), each
     /// with its `withoutMiddleware()` site (`routes/web.php:19`): the differential test's
@@ -231,7 +236,8 @@ pub struct QueueConfig {
     /// Where it was read (`config/queue.php`, or Laravel's own copy in `vendor/`).
     pub source: String,
     pub default: ConfigText,
-    /// (name, driver, after_commit), in the file's order.
+    /// (name, driver, after_commit), in the file's order, then the ones Laravel adds
+    /// (`body::tx::MERGED`).
     pub connections: Vec<(String, String, ConfigBool)>,
 }
 

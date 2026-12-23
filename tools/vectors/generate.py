@@ -476,19 +476,22 @@ def connector():
     return json.dumps(document, ensure_ascii=False, indent=4) + "\n"
 
 
-# A generated app can't read these files, so the tests of its route check carry a copy of the
-# signing parts it implements (app_key, directive.route_mismatch, route_header), written here
-# into the templates between these markers. cognate-gen's and cognate-go-gen's tests check it too.
+# Generated apps cannot read the shared fixture. Copy its app key and route headers
+# into both templates, but only the route mismatches for each app's own audience.
+# The two generators check these copies against the complete fixture.
 TEMPLATE_COPIES = [
-    ("crates/cognate-gen/templates/laravel-rust/route_check.rs", 'const SHARED_VECTORS: &str = r#"', '"#;'),
-    ("crates/cognate-go-gen/templates/laravel-go/php/php_test.go", "const cognateSharedVectors = `", "`"),
+    ("crates/cognate-gen/templates/laravel-rust/route_check.rs", "laravel-rust", 'const SHARED_VECTORS: &str = r#"', '"#;'),
+    ("crates/cognate-go-gen/templates/laravel-go/php/php_test.go", "laravel-go", "const cognateSharedVectors = `", "`"),
 ]
 
 
-def shared_copy():
+def shared_copy(audience):
     signing = json.loads(connector())["signing"]
+    mismatches = [row for row in signing["directive"]["route_mismatch"] if row["audience"] == audience]
+    if not mismatches:
+        raise SystemExit("no route mismatch vectors for " + audience)
     lists = [
-        ("route_mismatch", signing["directive"]["route_mismatch"]),
+        ("route_mismatch", mismatches),
         ("route_header", signing["route_header"]),
     ]
     parts = ['"app_key": ' + json.dumps(signing["app_key"])]
@@ -498,7 +501,7 @@ def shared_copy():
     return "{\n" + ",\n".join(parts) + "\n}"
 
 
-def template_copy(path, start, end):
+def template_copy(path, audience, start, end):
     def make():
         with open(os.path.join(ROOT, path), encoding="utf-8", newline="") as f:
             text = f.read()
@@ -508,7 +511,7 @@ def template_copy(path, start, end):
         _, found, tail = rest.partition(end)
         if not found:
             raise SystemExit(path + ": no " + end + " after " + start)
-        copy = shared_copy()
+        copy = shared_copy(audience)
         if end in copy:
             raise SystemExit(path + ": the copy holds " + end)
         return head + start + copy + end + tail
@@ -517,7 +520,8 @@ def template_copy(path, start, end):
 
 
 FILES = [(BRIDGE_FILE, bridge), (CONNECTOR_FILE, connector)] + [
-    (path, template_copy(path, start, end)) for path, start, end in TEMPLATE_COPIES
+    (path, template_copy(path, audience, start, end))
+    for path, audience, start, end in TEMPLATE_COPIES
 ]
 
 

@@ -371,7 +371,7 @@ pub(crate) fn order_resolution(a: &Facts, b: &Facts) -> Result<(), &'static str>
     }
     if !a.plain || !b.plain {
         return Err(
-            "one has an optional parameter, a wildcard, a constraint Rust can't read, or text after a parameter in a segment",
+            "one has an optional parameter, a wildcard, a constraint the generator can't read, or text after a parameter in a segment",
         );
     }
     if a.middleware != b.middleware {
@@ -399,7 +399,7 @@ pub(crate) fn pass_resolution(a: &Facts, b: &Facts) -> Result<(), &'static str> 
     }
     if !a.plain || !b.mappable {
         return Err(
-            "one has a wildcard, a constraint Rust can't read or that may span segments, or text after a parameter in a segment, or the earlier one an optional parameter",
+            "one has a wildcard, a constraint the generator can't read or that may span segments, or text after a parameter in a segment, or the earlier one an optional parameter",
         );
     }
     if a.middleware != b.middleware {

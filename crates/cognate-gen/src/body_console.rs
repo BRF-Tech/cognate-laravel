@@ -1483,7 +1483,7 @@ impl T<'_, '_> {
             )],
             why: stale.clone().unwrap_or_else(|| {
                 format!(
-                    "The generated app shares the PHP app's cache store only when it is the `database` store ({}), so it recomputes the closure on every call. That equals PHP's cached value only while the app forgets the key (`Cache::forget()`) whenever what the closure reads changes; a change without a forget gives PHP the old value and the Rust app the new one.",
+                    "The generator cannot confirm a shared database cache ({}). Until you approve recomputation, translation stops at this call. With approval, the generated app reruns the closure on each translated call. If the data changes while PHP still holds the old value, the two results can differ. Approve only if the app invalidates the key whenever the data changes.",
                     app.cache.not_database.as_deref().unwrap_or("not proved")
                 )
             }),

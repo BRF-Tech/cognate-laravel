@@ -162,8 +162,14 @@ mod model_events;
 mod model_writes;
 #[path = "common/objects.rs"]
 mod objects;
+#[path = "common/output_terms.rs"]
+mod output_terms;
+#[path = "common/package_middleware.rs"]
+mod package_middleware;
 #[path = "common/policy_reach.rs"]
 mod policy_reach;
+#[path = "common/queue_drivers.rs"]
+mod queue_drivers;
 #[path = "common/report_counts.rs"]
 mod report_counts;
 #[path = "common/route_middleware.rs"]
@@ -427,6 +433,11 @@ fn the_tenant_call_walk_goes_through_every_fixture() {
         apiary > 0,
         "apiary-app's methods that start a tenant aren't called"
     );
+}
+
+#[test]
+fn generated_files_name_only_their_own_target() {
+    output_terms::check("laravel-rust");
 }
 
 #[test]
@@ -1403,6 +1414,10 @@ fn a_cache_over_the_database_waits_for_a_recompute_decision() {
         .unwrap_or_else(|| panic!("no cache review entry: {}", report["review"]));
     assert_eq!(item["unit"], "cache:app/Models/Edition.php:36");
     assert_eq!(item["proposed"]["answer"], "recompute");
+    let why = item["why"].as_str().unwrap();
+    assert!(why.contains("Until you approve recomputation, translation stops at this call."));
+    assert!(why.contains("the generated app reruns the closure on each translated call"));
+    assert!(why.contains("invalidates the key whenever the data changes"));
     assert!(
         item["why"].as_str().is_some_and(
             |w| w.contains("the default store `file` (driver `file`) isn't `database`")
@@ -2519,6 +2534,42 @@ fn session_writes_go_through_the_bridge_with_the_keys_the_code_proves() {
     assert!(report.needs_decision.iter().any(|d| d.unit == review.unit));
 }
 
+#[test]
+fn a_first_provider_check_reports_the_guard_operation() {
+    let mut opts = options("bridge-app");
+    let copy = tempfile::tempdir().unwrap();
+    copy_tree(&opts.app_dir, copy.path());
+    opts.app_dir = copy.path().to_owned();
+    let path = opts
+        .app_dir
+        .join("app/Http/Controllers/OrderController.php");
+    let content = std::fs::read_to_string(&path).unwrap();
+    assert!(content.contains("Auth::guard('staff')->check()"));
+    let edited = content.replacen(
+        "Auth::guard('staff')->check()",
+        "Auth::guard('web')->check()",
+        1,
+    );
+    std::fs::write(path, edited).unwrap();
+
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let unit = generated
+        .report
+        .units
+        .iter()
+        .find(|u| u.id == r"handler:App\Http\Controllers\OrderController@staff")
+        .unwrap();
+    let gap = unit
+        .gaps
+        .iter()
+        .find(|g| g.construct == "Auth::guard()->check()")
+        .unwrap();
+    assert_eq!(
+        gap.evidence,
+        "`web` uses the first provider's model. The generator cannot translate this guard operation here."
+    );
+}
+
 /// The bridge fixture's handler that forgets a session key (behind a second session guard) is
 /// translated in full through the bridge, and asks that guard about the user through it.
 #[test]
@@ -2988,9 +3039,9 @@ fn excluded_middleware_from_old_facts_is_reviewed_and_checked() {
     assert_eq!(
         csrf.checked_anyway,
         vec![
-            "routes/web.php:19: `withoutMiddleware()` may leave the CSRF middleware out of POST feeds/telescope; older php-facts don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass".to_owned(),
-            "routes/web.php:22: `withoutMiddleware()` may leave the CSRF middleware out of POST relays/north; older php-facts don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass".to_owned(),
-            "routes/web.php:27: `withoutMiddleware()` may leave the CSRF middleware out of routes the generator can't name from older php-facts (the site only); the generated app checks the token on them: they answer 419 where PHP may pass".to_owned(),
+            "routes/web.php:19: `withoutMiddleware()` may leave the CSRF middleware out of POST feeds/telescope. The generated app keeps CSRF protection. A request PHP accepts can receive 419 if a required token is missing or invalid.".to_owned(),
+            "routes/web.php:22: `withoutMiddleware()` may leave the CSRF middleware out of POST relays/north. The generated app keeps CSRF protection. A request PHP accepts can receive 419 if a required token is missing or invalid.".to_owned(),
+            "routes/web.php:27: `withoutMiddleware()` may leave the CSRF middleware out of routes the generator can't name from older php-facts (the site only). The generated app keeps CSRF protection. A request PHP accepts can receive 419 if a required token is missing or invalid.".to_owned(),
         ],
         "{csrf:?}"
     );
@@ -3014,11 +3065,15 @@ fn excluded_middleware_from_old_facts_is_reviewed_and_checked() {
         .iter()
         .find(|r| r.kind == "csrf")
         .expect("a csrf review entry");
-    assert!(
-        review.why.contains("checks the token on every `web` route"),
-        "{review:?}"
-    );
-    assert!(review.why.contains("Nothing answers 501"), "{review:?}");
+    for rule in [
+        "GET, HEAD, OPTIONS and known exceptions are exempt",
+        "In Laravel 13 a valid request origin also suffices",
+        "An origin-only check can return 403",
+        "When a token is required, a missing or mismatched token can cause a 419",
+        "This uncertainty alone does not cause a 501",
+    ] {
+        assert!(review.why.contains(rule), "{rule}: {review:?}");
+    }
     assert!(
         review
             .found
@@ -3064,7 +3119,10 @@ fn excluded_middleware_from_old_facts_is_reviewed_and_checked() {
     let feed = unit("route:POST feeds/telescope");
     assert_eq!(feed["class"], "verified", "{feed}");
     let note = feed["csrf"].as_str().expect("csrf on the checked route");
-    assert!(note.starts_with("CSRF not judged: the replay runs with the check off; answers 419 where PHP may pass (review csrf:web, routes/web.php:19)"), "{note}");
+    assert!(
+        note.starts_with("CSRF not judged. Replay skips CSRF checks. A missing required token can cause a 419 (review csrf:web, routes/web.php:19)"),
+        "{note}"
+    );
     assert!(unit("route:POST hooks/{source}").get("csrf").is_none());
     assert_eq!(
         generated
@@ -4524,7 +4582,7 @@ fn order_501_and_order_pinned(
             u["gaps"].as_array().is_some_and(|gaps| {
                 gaps.iter().any(|g| {
                     g["construct"].as_str()
-                        == Some("a route PHP orders differently from Laravel Rust's router")
+                        == Some("a route PHP orders differently from the generated app's router")
                 })
             })
         })
@@ -11201,6 +11259,136 @@ fn a_missing_model_answers_before_the_middleware_after_the_bindings() {
         ],
     }
     .check(&opts.app_dir, &opts.php_facts);
+}
+
+/// A package's global middleware whose source was read is left out and reported, and Filament's
+/// has its check on the `web` routes; with another source every route answers 501.
+#[test]
+fn a_read_package_middleware_is_left_out_and_another_version_refused() {
+    let target = package_middleware::Target {
+        files: &["src/inertia.rs", "src/lib.rs"],
+        web_files: &["src/filament_notifications.rs"],
+        registers: "src/app.rs",
+        lines: [
+            "middleware.append(crate::inertia::get_on_redirect);",
+            "web.prepend(crate::filament_notifications::livewire_answers);",
+        ],
+    };
+    for (fixture, web) in [("tx-app", false), ("bridge-app", true)] {
+        let opts = options(fixture);
+        package_middleware::check(
+            &opts.app_dir,
+            &opts.php_facts,
+            web,
+            &target,
+            &|app, facts| {
+                let mut opts = options(fixture);
+                (opts.app_dir, opts.php_facts) = (app, facts);
+                cognate_gen::generate(&opts).unwrap()
+            },
+        );
+    }
+}
+
+/// What `defer()` queues runs in PHP after the answer, and Inertia's `EnsureDeferredCallbacksRun`
+/// decides whether: no handler that queues it is translated.
+#[test]
+fn a_handler_that_defers_is_not_translated() {
+    let opts = options("tx-app");
+    package_middleware::check_defers(&opts.app_dir, &opts.php_facts, &|app, facts| {
+        let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app, facts);
+        cognate_gen::generate(&opts).unwrap()
+    });
+}
+
+/// A job PHP would run after the answer, or send to the first connection that takes it, isn't
+/// sent another way: its handler is a stub.
+#[test]
+fn a_job_on_a_deferred_queue_is_not_translated() {
+    let app = options("tx-app").app_dir;
+    queue_drivers::check(&app, &|app| {
+        let mut opts = options("tx-app");
+        opts.app_dir = app;
+        cognate_gen::generate(&opts).unwrap()
+    });
+}
+
+/// The environment chooses the connection when `config/queue.php` reads it from there: the
+/// generated code answers 501 on those drivers at run time, also on the connections Laravel 12
+/// and 13 add to the app's own. Only a default that is one of them is in the report.
+#[test]
+fn a_deferred_queue_the_environment_chooses_fails_closed() {
+    use cognate_gen::report::Status;
+
+    let arm = |name: &str, driver: &str| {
+        format!("        \"{name}\" => return Err(unsent(&name, \"{driver}\")),\n")
+    };
+    let run = |edits: &[(&str, &str, &str)], laravel: Option<&str>| {
+        let mut opts = options("tx-app");
+        let dir = tempfile::tempdir().unwrap();
+        opts.app_dir = queue_drivers::edited(&opts.app_dir, dir.path(), edits);
+        if let Some(version) = laravel {
+            let text = std::fs::read_to_string(&opts.php_facts).unwrap();
+            let mut facts: serde_json::Value = serde_json::from_str(&text).unwrap();
+            facts["generator"]["laravel"] = version.into();
+            opts.php_facts = dir.path().join("facts.json");
+            std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        }
+        let got = cognate_gen::generate(&opts).unwrap();
+        let file = got.files.iter().find(|f| f.path == "src/queueing.rs");
+        let queueing = match file {
+            Some(file) => file.contents.clone(),
+            None => panic!("{laravel:?} {edits:?}: {:?}", queue_drivers::bill(&got)),
+        };
+        (got, queueing)
+    };
+    let bill = |got: &cognate_gen::Generated| {
+        let (status, gaps) = queue_drivers::bill(got);
+        (status, serde_json::to_string(&gaps).unwrap())
+    };
+
+    let (got, queueing) = run(&[], None);
+    assert_eq!(bill(&got).0, Status::Generated);
+    for driver in ["deferred", "background", "failover"] {
+        assert!(
+            queueing.contains(&arm(driver, driver)),
+            "{driver}: {queueing}"
+        );
+    }
+    // Laravel 11 adds none: PHP throws there. No model is translated for it, so the job is sent
+    // where none is read.
+    let sent = [(
+        "app/Http/Controllers/OrderController.php",
+        "        return response()->json(['connection' => config('queue.default')]);",
+        "        IssueInvoice::dispatch(1);\n\n        return response()->json(['queued' => true]);",
+    )];
+    let (_, queueing) = run(&sent, Some("11.57.2"));
+    assert!(!queueing.contains("return Err(unsent("), "{queueing}");
+    // The app's own connection, by its driver.
+    let own = [(
+        "config/queue.php",
+        "'driver' => 'redis'",
+        "'driver' => 'failover'",
+    )];
+    let (got, queueing) = run(&own, None);
+    assert_eq!(bill(&got).0, Status::Generated);
+    assert!(queueing.contains(&arm("redis", "failover")), "{queueing}");
+
+    let default = [(
+        "config/queue.php",
+        "env('QUEUE_CONNECTION', 'database')",
+        "env('QUEUE_CONNECTION', 'deferred')",
+    )];
+    let (got, _) = run(&default, None);
+    let (status, gaps) = bill(&got);
+    assert_eq!(status, Status::Partial);
+    for part in [
+        "job on the queue driver `deferred`",
+        "unless `QUEUE_CONNECTION`",
+    ] {
+        assert!(gaps.contains(part), "{gaps}");
+    }
 }
 
 /// A route that runs PHP's rate limiter, on its own or through a group or the global middleware,

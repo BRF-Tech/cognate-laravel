@@ -552,9 +552,9 @@ generated dispatcher checks PHP's `where()` constraints.
   first, for **the later route** where PHP passes over the earlier one (the earlier route answers
   the paths PHP gives it as PHP does). Where matchit takes the later route first, a dispatcher
   can't express different middleware (laravel-rust attaches middleware to the registered route),
-  an optional parameter, a wildcard, a constraint Rust can't read, or text after a parameter in
-  either route, a domain against none or another, or parameters at one position with different
-  text before them. Where PHP passes over the earlier route, it can't express the same, except
+  an optional parameter, a wildcard, a constraint the generator can't read, or text after a
+  parameter in either route, a domain against none or another, or parameters at one position with
+  different text before them. Where PHP passes over the earlier route, it can't express the same, except
   that the later route may have an optional parameter alone in its segment, and the two must have
   as many segments. An earlier route the app doesn't register (its URI can't be expressed) is a
   501 candidate on the paths it shares with a later one. The connector keeps exactly those routes
@@ -616,6 +616,22 @@ provider or a package put it there, and `src/http_middleware.rs` gives each rout
   that says so: sentry-laravel adds `SetRequestMiddleware`, `SetRequestIpMiddleware`,
   `FlushEventsMiddleware` and its tracing `Middleware` when a DSN is set, and each returns the
   answer as it is. What the generated app answers isn't monitored.
+- **A global middleware of Nightwatch, Filament or Inertia 3** is known when its source in the app's
+  `vendor/` is a version Cognate was checked against (`GLOBAL_READ`, by SHA-256: Nightwatch 1.1.2
+  to 1.30.7, Filament 4.15.2 to 4.17.7 and 5.10.2 to 5.12.7, Inertia 3.0.5 to 3.8.0), and the
+  report has a `skipped` or `applied` unit for it. With another version, or without `vendor/`,
+  every route answers `501`, and the report names the package, the installed version and what to
+  do. Nightwatch's `GlobalMiddleware` never changes an answer. Filament's
+  `PublishNotifications` changes one kind: when a request with an `X-Livewire` header gets a JSON
+  object whose `components` is a list, it adds the notifications waiting in PHP's session. On its
+  `web` routes the generated app answers `501` there, and to every such request that isn't a
+  `GET`, `HEAD` or `OPTIONS`, before the handler runs. Routes outside `web` have no session and no
+  such check, and forwarded routes stay PHP's. Inertia's `EnsureGetOnRedirect` is applied: a `302`
+  to a `PUT`, `PATCH` or `DELETE` with an `X-Inertia` header is a `303`. Its
+  `EnsureDeferredCallbacksRun` is left out: it only decides whether what `defer()` queued runs
+  after a `409`, and a handler that queues that way isn't translated, nor is a job sent to a
+  [`deferred` or `background` queue](#transactions-jobs-and-model-events). The app's
+  `HandleInertiaRequests` is a middleware of the `web` group and stays a stand-in there.
 - **An alias** counts as Laravel's only while it stands for Laravel's class: `can` that the app
   points at `App\Http\Middleware\Can` is that class. An alias of an app middleware, with its
   parameters (`role:manager`), is translated as the class is. An app class that extends a framework
@@ -675,8 +691,9 @@ has a warning for each such line, with the middleware collected for the route wh
 its URI.
 
 Known limits: a condition inside a package or in a controller's own `middleware()` isn't reported, a
-middleware added only for some requests isn't in the facts, and a request no route matches (`404`,
-`405`) doesn't run the app's global middleware.
+middleware added only for some requests, or by a listener once the route is matched
+(`RouteMatched`), isn't in the facts, and a request no route matches (`404`, `405`) doesn't run the
+app's global middleware.
 
 **The settings of Laravel's middleware.**
 
@@ -1223,23 +1240,22 @@ record no version, or a major the generator has no rules for, get the token only
 closed and never takes the origin step. An `originOnly` configuration can't be honoured without
 that step, so there it is unread (a `csrf` review entry, `501`).
 
-**Older php-facts** don't record the excluded middleware. A `withoutMiddleware()` in
-the route files that may name the CSRF middleware is then a `csrf` review entry too, but the check
-runs on every `web` route, as laravel-rust's own check does: that alone answers no `501`, and a
-route PHP leaves out answers `419` to a request without a token where PHP may pass (it fails
-safe). The entry names each site with `file:line` and the routes the route file lets the generator
-name (a `Route::<verb>` chain with a literal URI, or every route of a group whose chain leaves the
-middleware out, under the groups' literal prefixes), as php-facts names them; a site it can't map
-(a computed URI, `Route::resource`, a call outside a route chain) is the site only, and the entry
-says so. Generate the facts again with this release to make it exact.
+**Older php-facts** omit middleware exclusions. When `withoutMiddleware()` may remove CSRF
+protection, the generator records a `csrf` review entry and keeps the middleware. This uncertainty
+alone does not cause a `501`. The check exempts `GET`, `HEAD`, `OPTIONS` and known exceptions.
+Laravel 13 can also accept a valid request origin. An origin-only policy can reject a request
+with `403`. When a token is required, a missing or invalid token can cause a `419` on a route
+that PHP exempts. Each entry gives the source file and line. For a literal URI or a route
+group with literal prefixes, it also lists the affected routes by their php-facts names.
+For a computed URI, `Route::resource` or a call outside a route chain, the entry identifies
+only the call site. Regenerate php-facts with this release to record the actual exclusions.
 
 **A replay doesn't judge the CSRF check.** PHP's replay shim lets every request through and so
 does the generated check in a replay copy (the recorded requests come from tests, which carry no
 token), so `cargo cognate diff` never sees a `419` from it. `generate --diff` marks each route the
-`csrf` review names (`details.diff.csrf`: "CSRF not judged: the replay runs with the check off;
-answers 419 where PHP may pass (review csrf:web, `<site>`)", counted in
-`diff_coverage.csrf_not_judged`). The check itself is measured against the PHP app served outside
-a replay copy (below).
+`csrf` review names in `details.diff.csrf` and counts them in `diff_coverage.csrf_not_judged`.
+The note explains that a replay skips CSRF checks and points to the review site. The check
+itself is measured against the PHP app served outside a replay copy (below).
 
 **The app's own session cookie** (`SESSION_COOKIE`, `app_rust_session`) is laravel-rust's
 framework session, kept apart from PHP's by design; PHP never sends it. The generated
@@ -1490,6 +1506,8 @@ The guards, each with its reason:
   generated app doesn't share, an entry its codec can't read, or a cached scalar of another type
   than the function returns in a file without `strict_types`, which PHP converts or refuses.
 - **A job PHP pushes to a queue before the transaction commits**
+  ([why](#transactions-jobs-and-model-events)).
+- **A job on a `deferred`, `background` or `failover` queue connection** the environment chose
   ([why](#transactions-jobs-and-model-events)).
 - **`tenancy()->end()` inside a tenant**, and a text key in an array whose docblock gives integers.
 - **A `catch` that can't tell whether PHP would take the error**: a database error the runtime
@@ -2972,6 +2990,7 @@ and `after_commit`, with `env()` read by PHP's rules):
 |---|---|
 | after commit: `ShouldQueueAfterCommit` (unless `$afterCommit` is `false`), the job's `afterCommit`, else the connection's `after_commit` | held until the transaction commits, dropped when it rolls back, run now outside one (`laravel::db::after_commit`). What a `sync` one throws leaves `DB::transaction()` as it was thrown (`crate::errors::Exception::committed`), not as the `AfterCommitError` laravel-rust wraps it in |
 | the `sync` driver | run in place, in the caller's transaction (`laravel::queue::dispatch_sync`: the job's context keeps the caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`), so a rollback undoes what it wrote |
+| the `deferred`, `background` and `failover` drivers | 501, before the job goes anywhere: PHP runs the job after the answer and only when the answer's status is below 400 (`deferred` in its own process, `background` in one it starts), or tries a list of connections in turn, and Laravel Rust's queue does neither (below) |
 | any other driver, outside a transaction | pushed now to laravel-rust's connection of the same name (`laravel::queue::dispatch(..).on_connection(..)`) |
 | any other driver, inside a transaction | PHP pushes it before the commit. laravel-rust holds every dispatch until the commit (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, the one way out of the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`): (a). The generated code answers 501 on this path only (a [run-time guard](#run-time-guards)) |
 
@@ -2984,6 +3003,36 @@ A route whose handler has the gap doesn't count in `routes.complete`. The job's 
 must exist in Laravel Rust's queue configuration under PHP's name (`database`, `redis`, `sqs`,
 `sync`). `crate::queueing::in_transaction()` tells a transaction from none by registering a
 no-op `after_commit` callback (it runs at once only outside one).
+
+**Queue drivers that answer 501.** A job on a connection whose driver is `deferred`, `background`
+or `failover` isn't sent, since any other way would run it at another time or although the answer
+failed. The driver decides, not the connection's name:
+
+- **The app's PHP names the connection** (`->onConnection('..')`, the job's `$connection`,
+  `dispatchSync()`, which uses the connection `sync`, or a `queue.default` without `env()`): the
+  dispatch is a gap (`job on the queue driver ..`), and the handler is a stub.
+- **The environment names it** (`QUEUE_CONNECTION`): the generated code answers 501 at the dispatch
+  (a [run-time guard](#run-time-guards)). What the handler wrote before that stays written unless a
+  transaction holds it. The report has the gap only when the default in `config/queue.php` is such
+  a connection, so check the value you run with. `target` also knows the connections of the three
+  names that Laravel 12 and 13 add to the app's own `config/queue.php`.
+- **`failover`** is refused whatever its list holds. Laravel's own goes from `database` to
+  `deferred`.
+
+A dispatch is a gap too when the generator doesn't read what decides where or when the job runs:
+
+- a constructor of the job that calls a method on `$this` (`onQueue()`, `delay()`, `afterCommit()`,
+  or one of the app's own) or sets `$connection`, `$queue`, `$delay`, `$afterCommit` or
+  `$middleware`;
+- one of those properties with a value, unless it is a literal `$connection`, `$queue` or
+  `$afterCommit` of the job's own class (an empty `$middleware` is none);
+- `#[Connection]`, `#[Queue]` or `#[Delay]`;
+- an interface of `Illuminate\Contracts\Queue`, also through a parent or an interface of the app,
+  other than `ShouldQueue` and the job's own `ShouldQueueAfterCommit`: `ShouldBeUnique`,
+  `ShouldBeUniqueUntilProcessing` (the generated app takes no lock and would run the job twice) and
+  `ShouldBeEncrypted`;
+- `Queue::route()` or `Queue::forward()` (Laravel 13) anywhere in the app's code, which makes every
+  dispatch a gap.
 
 The SQLite crates carry the rules' tests in `src/queueing.rs` (the `tx-app` fixture runs them in
 CI), on a pool of connections to a file of the test's own, without the test transaction
@@ -4053,6 +4102,11 @@ the framework release in `target.laravel_rust`. In `cognate.generate/2`, read
 
 When importing a schema 1 report, map the ID and preserve its original release string.
 For example, a Go report with `go.laravel.com v0.2.0` keeps that value after conversion.
+
+If a program reads the report: `construct` and the keys of `routes.stub_categories` are wording,
+not identifiers, and can change without a new `schema`. For example, `no Laravel Rust 0.1.4
+counterpart: X` is now `no counterpart in the target: X`. Match `id`, `kind`, `status` and
+`class` instead.
 
 ```text
 schema            "cognate.generate/2"

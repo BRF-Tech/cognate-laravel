@@ -223,7 +223,7 @@ fn route_order_notes(generated: &mut Generated, not_here: &[(String, String)]) {
             .or_default() += 1;
         u.gaps.push(report::Gap {
             class: report::GapClass::NoEquivalent,
-            construct: "a route PHP orders differently from Laravel Rust's router".to_owned(),
+            construct: "a route PHP orders differently from the generated app's router".to_owned(),
             location: None,
             evidence: why.clone(),
             bridge: None,
@@ -430,7 +430,7 @@ fn analyze_with_models(
             unit.gaps = cut.gaps.clone();
         } else if !f.runtime_gaps.is_empty() || !f.tx_runtime_gaps.is_empty() {
             unit = unit.reason(
-                "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does",
+                "The analysis covers the full body. The listed gaps identify paths that require a 501 response.",
             );
             unit.gaps = f.runtime_gaps.clone();
             for g in &f.tx_runtime_gaps {
@@ -459,7 +459,7 @@ fn analyze_with_models(
                 construct: a.package.clone(),
                 location: Some(a.location.clone()),
                 how: format!(
-                    "`{}` through the bridge: the adapter `{}.{}` (cognate/bridge-adapters.json; `cargo cognate bridge adapters` writes the PHP class {}), called with crate::bridge::call{}",
+                    "`{}` through the bridge: the adapter `{}.{}` (cognate/bridge-adapters.json; `cargo cognate bridge adapters` writes the PHP class {}){}",
                     a.method
                         .chain
                         .iter()
@@ -527,6 +527,13 @@ fn analyze_with_models(
         end_tenant: r.ends_tenant,
     };
     let request_context = r.request_context;
+    let reads = |class| {
+        let http = facts.http_middleware.as_ref();
+        http.is_some_and(|http| http.reads(class))
+    };
+    let filament_notifications =
+        !r.routes.web.is_empty() && reads(http_middleware::FILAMENT_NOTIFICATIONS);
+    let inertia_redirects = reads(http_middleware::INERTIA_REDIRECTS);
     let records = r.records.clone();
     // The `web` group's CSRF middleware, as the app configures it. It matters where the
     // generated app answers the group's requests with PHP's session: a bridge app.
@@ -562,7 +569,7 @@ fn analyze_with_models(
         if t.name == "migrations" {
             migration.skipped.push((
                 t.name.clone(),
-                "Laravel's migration log; Laravel Rust keeps its own".to_owned(),
+                "Laravel's migration history is excluded from the generated base schema".to_owned(),
             ));
             continue;
         }
@@ -718,6 +725,8 @@ fn analyze_with_models(
             .collect(),
         queue: r.queue.clone(),
         request_context,
+        filament_notifications,
+        inertia_redirects,
         laravel_major: csrf::laravel_major(&facts),
         rounding: facts.php_range.rounding().ok(),
         php_versions: facts.php_range.versions(),
@@ -888,7 +897,7 @@ fn csrf_config(facts: &facts::Facts, routes: &ir::Routes) -> ir::CsrfConfig {
                 })
         }) {
             config.unread.push(format!(
-                "route {} {}: one Laravel Rust route stands for PHP routes with and without the CSRF middleware",
+                "The generated route {} {} combines PHP routes with and without CSRF middleware",
                 w.methods.join("|"),
                 w.php_uri
             ));
@@ -923,12 +932,12 @@ fn bridge_package_config(units: &mut [Unit], bridge: &ir::BridgeWiring) {
                     construct: g.construct.clone(),
                     location: g.location.clone(),
                     how: format!(
-                        "read by `{package}` in the PHP app, whose routes the Rust app forwards under `{}`",
+                        "`{package}` reads these settings in PHP. The generated app forwards its routes under `{}`",
                         f.prefix
                     ),
                 });
             } else if package == "nwidart/laravel-modules" {
-                u.reasons.push("module discovery for the PHP app; the generator reads `Modules/` itself, so the Rust app needs none of it".to_owned());
+                u.reasons.push("The PHP app uses this package for module discovery. The generator reads `Modules/` directly.".to_owned());
             } else {
                 kept.push(g);
             }
@@ -1074,7 +1083,7 @@ pub fn write(generated: &Generated, app_dir: &Path, out: &Path) -> Result<Vec<Pa
             .unwrap_or(false);
         if non_empty && !out.join(MARKER).is_file() {
             return Err(Error::new(format!(
-                "{} isn't empty and wasn't written by `cargo cognate generate` (no {MARKER}); pick another --out",
+                "{} isn't empty and wasn't written by Cognate for Laravel (no {MARKER}); pick another --out",
                 out.display()
             )));
         }

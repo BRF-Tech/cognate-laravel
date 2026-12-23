@@ -134,7 +134,7 @@ pub fn analyze(facts: &Facts) -> Served {
                         .file("src/http/handlers/storage.rs")
                         .source(r.path.clone())
                         .reason(format!(
-                            "Laravel's served local disk `{name}` (root `{root}`{}, from {file}): `Illuminate\\Filesystem\\{what}` written in Rust line by line (signature, status codes, path rules, headers); {}",
+                            "Laravel's local disk `{name}` (root `{root}`{}, from {file}) uses the signature, status, path and header rules of `Illuminate\\Filesystem\\{what}`. {}",
                             if public { ", visibility public" } else { "" },
                             rules.evidence
                         ))

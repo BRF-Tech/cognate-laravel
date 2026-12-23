@@ -145,7 +145,7 @@
       "id": "config:app",
       "status": "partial",
       "reasons": [
-        "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
+        "Compare the generated application's environment variables and defaults with the PHP framework settings in this file."
       ],
       "source": "config/app.php"
     },
@@ -154,7 +154,7 @@
       "id": "config:filesystems",
       "status": "partial",
       "reasons": [
-        "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
+        "Compare the generated application's environment variables and defaults with the PHP framework settings in this file."
       ],
       "source": "config/filesystems.php"
     },
@@ -270,14 +270,14 @@
       "id": "route:GET|HEAD livewire-0a1b2c3d/js/{component}.js",
       "status": "generated",
       "reasons": [
-        "`livewire-0a1b2c3d/js/{component}.js` is registered by `livewire/livewire` (vendor/livewire/livewire/src/Features/SupportJsModules/SupportJsModules.php), which has no Rust counterpart: the request goes to PHP whole"
+        "`livewire-0a1b2c3d/js/{component}.js` is registered by `livewire/livewire` (vendor/livewire/livewire/src/Features/SupportJsModules/SupportJsModules.php). The package requires the entire request in PHP"
       ],
       "bridged": [
         {
           "strategy": "http_forward",
           "construct": "livewire/livewire",
           "location": "vendor/livewire/livewire/src/Features/SupportJsModules/SupportJsModules.php:23",
-          "how": "forwarded to the PHP app under `/livewire-0a1b2c3d` (cognate::forward_routes)"
+          "how": "The generated app forwards requests under `/livewire-0a1b2c3d` to the PHP app."
         }
       ],
       "file": "src/bridge.rs",
@@ -403,13 +403,13 @@
       "id": "route:POST livewire-0a1b2c3d/update",
       "status": "generated",
       "reasons": [
-        "`Livewire\\Mechanisms\\HandleRequests\\HandleRequests` is a Livewire component: Livewire has no Rust counterpart; the bridge can't render components: the request goes to PHP whole"
+        "`Livewire\\Mechanisms\\HandleRequests\\HandleRequests` is a Livewire component. The bridge cannot render Livewire components. PHP must handle the entire request"
       ],
       "bridged": [
         {
           "strategy": "http_forward",
           "construct": "livewire/livewire",
-          "how": "forwarded to the PHP app under `/livewire-0a1b2c3d` (cognate::forward_routes)"
+          "how": "The generated app forwards requests under `/livewire-0a1b2c3d` to the PHP app."
         }
       ],
       "file": "src/bridge.rs",
@@ -483,7 +483,7 @@
       "id": "handler:App\\Http\\Controllers\\PostController@index",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
@@ -507,7 +507,7 @@
       "id": "handler:App\\Http\\Controllers\\PostController@show",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
@@ -700,7 +700,7 @@
       "id": "handler:ReceiveFile (storage.exports.upload)",
       "status": "generated",
       "reasons": [
-        "Laravel's served local disk `exports` (root `storage/app/exports`, visibility public, from config/filesystems.php): `Illuminate\\Filesystem\\ReceiveFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+        "Laravel's local disk `exports` (root `storage/app/exports`, visibility public, from config/filesystems.php) uses the signature, status, path and header rules of `Illuminate\\Filesystem\\ReceiveFile`. no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
       ],
       "file": "src/http/handlers/storage.rs",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
@@ -714,7 +714,7 @@
       "id": "handler:ReceiveFile (storage.local.upload)",
       "status": "generated",
       "reasons": [
-        "Laravel's served local disk `local` (root `storage/app/private`, from config/filesystems.php): `Illuminate\\Filesystem\\ReceiveFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+        "Laravel's local disk `local` (root `storage/app/private`, from config/filesystems.php) uses the signature, status, path and header rules of `Illuminate\\Filesystem\\ReceiveFile`. no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
       ],
       "file": "src/http/handlers/storage.rs",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
@@ -728,7 +728,7 @@
       "id": "handler:ServeFile (storage.exports)",
       "status": "generated",
       "reasons": [
-        "Laravel's served local disk `exports` (root `storage/app/exports`, visibility public, from config/filesystems.php): `Illuminate\\Filesystem\\ServeFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+        "Laravel's local disk `exports` (root `storage/app/exports`, visibility public, from config/filesystems.php) uses the signature, status, path and header rules of `Illuminate\\Filesystem\\ServeFile`. no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
       ],
       "file": "src/http/handlers/storage.rs",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
@@ -742,7 +742,7 @@
       "id": "handler:ServeFile (storage.local)",
       "status": "generated",
       "reasons": [
-        "Laravel's served local disk `local` (root `storage/app/private`, from config/filesystems.php): `Illuminate\\Filesystem\\ServeFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+        "Laravel's local disk `local` (root `storage/app/private`, from config/filesystems.php) uses the signature, status, path and header rules of `Illuminate\\Filesystem\\ServeFile`. no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
       ],
       "file": "src/http/handlers/storage.rs",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
@@ -1057,14 +1057,14 @@
       "status": "partial",
       "reasons": [
         "Laravel's error views come from Laravel 13.45's copy, for the Laravel 13.45.0 php-facts records (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
-        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`"
+        "The error page uses the last locale set by `App::setLocale` during the request, falling back to `config('app.locale')`."
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "Symfony's error page for a status without an `errors::` view",
           "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
-          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+          "evidence": "The app has no `errors::4xx` or `errors::5xx` view. For statuses without a dedicated view (405, 422, 501, 502, ...), PHP uses `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`). The generated app keeps its framework's default page."
         }
       ],
       "file": "src/errors.rs",

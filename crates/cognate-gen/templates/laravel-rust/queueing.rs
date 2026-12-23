@@ -9,6 +9,8 @@
 //! - the `sync` driver: run in place, in the caller's transaction, so a rollback undoes what the
 //!   job wrote (`laravel::queue::dispatch_sync`: the job runs in a fresh context that keeps the
 //!   caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`);
+//! - the `deferred`, `background` and `failover` drivers: laravel-rust has none of them, so the
+//!   dispatch answers 501 before the job goes anywhere (`unsent`);
 //! - any other driver: pushed at once, outside a transaction with `laravel::queue::dispatch`.
 //!   Inside one PHP pushes it before the commit, which laravel-rust doesn't do (it holds every
 //!   dispatch until the commit: laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`), so that
@@ -135,6 +137,21 @@ fn env_truthy(name: &str, default: bool) -> bool {
         Some(None) => false,
         Some(Some(v)) => !(v.is_empty() || v == "0"),
     }
+}
+
+/// The 501 for a job on a connection whose driver laravel-rust hasn't got (Laravel 13
+/// `DeferredQueue::push`, `BackgroundQueue::push`, `FailoverQueue::attemptOnAllConnections`).
+fn unsent(name: &str, driver: &str) -> laravel::Error {
+    let how = match driver {
+        "deferred" => "runs it after the answer, and drops it when the answer is an error",
+        "background" => {
+            "runs it in a process it starts after the answer, and drops it when the answer is an error"
+        }
+        _ => "tries that connection's own list of connections in turn",
+    };
+    crate::php::not_translated(format!(
+        "a job on the queue connection `{name}` (driver `{driver}`): PHP {how}, laravel-rust can't"
+    ))
 }
 
 /// `QueueManager::resolve`'s error for a connection `config/queue.php` doesn't define.

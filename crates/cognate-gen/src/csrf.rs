@@ -172,7 +172,7 @@ pub fn review(config: &CsrfConfig) -> Option<Review> {
     let facts = "generate php-facts again with this release's php/bin/cognate-facts: it records the middleware each route leaves out (`excluded_middleware`), and only those routes skip the check".to_owned();
     let (why, options, owner_fix) = if config.unread.is_empty() {
         (
-            "older php-facts don't record which routes leave the CSRF middleware out (`->withoutMiddleware(..)`), and the route files have a call that may. The generated app checks the token on every `web` route, as laravel-rust's own check does: a route PHP leaves out answers 419 to a request without a token where PHP passes it (it fails safe, and the differential test shows it). Nothing answers 501 for this.".to_owned(),
+            "Older php-facts don't record which routes leave the CSRF middleware out (`->withoutMiddleware(..)`), and the route files have a call that may. The generated app keeps CSRF protection when it cannot confirm an exclusion. GET, HEAD, OPTIONS and known exceptions are exempt. In Laravel 13 a valid request origin also suffices. An origin-only check can return 403. When a token is required, a missing or mismatched token can cause a 419 on a route PHP exempts. This uncertainty alone does not cause a 501.".to_owned(),
             vec![
                 format!("(i) {facts}"),
                 "(ii) forward the routes to the PHP app whole (http_forward)".to_owned(),
@@ -730,18 +730,18 @@ impl Reader<'_> {
                         self.checked_routes
                             .push((r.clone(), format!("{file}:{line}")));
                     }
-                    let tail = "older php-facts don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass";
+                    let tail = "The generated app keeps CSRF protection. A request PHP accepts can receive 419 if a required token is missing or invalid.";
                     self.checked_anyway.push(match (routes.is_empty(), site.unnamed) {
                         (false, false) => format!(
-                            "{file}:{line}: `withoutMiddleware()` may leave the CSRF middleware out of {}; {tail}",
+                            "{file}:{line}: `withoutMiddleware()` may leave the CSRF middleware out of {}. {tail}",
                             routes.join(", ")
                         ),
                         (false, true) => format!(
-                            "{file}:{line}: `withoutMiddleware()` may leave the CSRF middleware out of {}, and of routes the route file doesn't let the generator name (for those, the site only); {tail}",
+                            "{file}:{line}: `withoutMiddleware()` may leave the CSRF middleware out of {}, and of routes the route file doesn't let the generator name (for those, the site only). {tail}",
                             routes.join(", ")
                         ),
                         (true, _) => format!(
-                            "{file}:{line}: `withoutMiddleware()` may leave the CSRF middleware out of routes the generator can't name from older php-facts (the site only); the generated app checks the token on them: they answer 419 where PHP may pass"
+                            "{file}:{line}: `withoutMiddleware()` may leave the CSRF middleware out of routes the generator can't name from older php-facts (the site only). {tail}"
                         ),
                     });
                 }

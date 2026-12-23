@@ -229,10 +229,24 @@ impl Case {
 
         for action in ["index", "show", "stats", "first"] {
             let id = format!("handler:App\\Http\\Controllers\\PostController@{action}");
-            self.names_the_file(unit(report, &id));
+            let handler = unit(report, &id);
+            self.names_the_file(handler);
+            // The whole reason: nothing says part of the body was read or translated.
+            assert_eq!(
+                handler.reasons,
+                [format!("501 stub: not translated yet: {CONSTRUCT}")],
+                "{what}"
+            );
         }
         for uri in ["posts", "posts/{post}", "posts/stats", "first/{id}"] {
-            stubbed(what, unit(report, &format!("route:GET|HEAD {uri}")));
+            let route = unit(report, &format!("route:GET|HEAD {uri}"));
+            stubbed(what, route);
+            assert!(
+                route
+                    .reasons
+                    .contains(&"handler body is a 501 stub (see its handler unit)".to_owned()),
+                "{what}: {route:#?}"
+            );
         }
         assert!(
             report

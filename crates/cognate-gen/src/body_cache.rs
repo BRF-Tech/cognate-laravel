@@ -238,7 +238,7 @@ impl T<'_, '_> {
                 line,
                 class,
                 &format!("Cache::{method}() while cache events are listened to"),
-                format!("{what}: PHP's `Repository` fires them on every call (Repository.php `event()`), the Rust app fires none"),
+                format!("{what}. PHP's `Repository` fires the events on every call (Repository.php `event()`). The generator does not reproduce those events."),
             );
             return Some(None);
         }
@@ -369,7 +369,7 @@ impl T<'_, '_> {
                 line,
                 GapClass::NotYet,
                 &format!("Cache::{method}() whose value may not be a plain value"),
-                format!("{why}: `serialize()` writes an object with its class, which the Rust app can't write or read"),
+                format!("{why}. PHP's `serialize()` records the object's class. The generator cannot read or write that representation."),
             );
             return Some(None);
         }

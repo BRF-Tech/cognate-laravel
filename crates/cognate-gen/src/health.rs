@@ -41,7 +41,7 @@ pub fn page(facts: &Facts) -> Result<Health, String> {
     }
     if !app_name_is_default(facts) {
         return Err(
-            "config/app.php sets `name` other than `env('APP_NAME', 'Laravel')`, which Laravel Rust's `config().app.name` reads"
+            "The health page requires `config/app.php` to read `name` from `env('APP_NAME', 'Laravel')`."
                 .to_owned(),
         );
     }

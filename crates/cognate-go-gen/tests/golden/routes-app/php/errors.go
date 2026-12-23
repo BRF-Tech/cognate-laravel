@@ -307,7 +307,7 @@ func Caught(err error) *Exception {
 // own Exception, a model that wasn't found, an HTTP error): false for an error it didn't raise as
 // one, such as a database error the runtime doesn't model, whose class in PHP (QueryException)
 // the generated code can't tell. A catch that names QueryException, PDOException or
-// RuntimeException answers 501 for such an error before its own test (Cognate's body_try.rs);
+// RuntimeException answers 501 for such an error before testing the class.
 // Exception and Throwable take it, as PHP's do.
 func RaisedAsPHP(e *Exception) bool {
 	return e.Cause == nil

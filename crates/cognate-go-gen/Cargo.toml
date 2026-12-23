@@ -17,5 +17,7 @@ cognate-gen.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# The shared checks for target names in generated files and reports.
+regex = "1"
 # A temporary php-facts file per test case (tests/golden.rs).
 tempfile = "3"

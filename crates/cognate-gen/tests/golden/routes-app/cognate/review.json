@@ -23,7 +23,7 @@
       "kind": "route-order",
       "question": "Which handler answers the paths this route shares with the route PHP orders differently?",
       "found": [
-        "PHP tries `GET|HEAD route-methods/anchors/{anchor}` before `GET|HEAD route-methods/anchors/{word}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: one has an optional parameter, a wildcard, a constraint Rust can't read, or text after a parameter in a segment"
+        "PHP tries `GET|HEAD route-methods/anchors/{anchor}` before `GET|HEAD route-methods/anchors/{word}`, which the generated app's router takes first on a path both match, and a dispatcher can't keep PHP's order there: one has an optional parameter, a wildcard, a constraint the generator can't read, or text after a parameter in a segment"
       ],
       "why": "the generated app answers this route with 501 (not translated here): it can't keep PHP's order for the pair, and either handler could be the wrong one",
       "proposed": null,

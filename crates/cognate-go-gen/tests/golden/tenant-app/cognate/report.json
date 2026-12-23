@@ -526,7 +526,7 @@
           "class": "not_yet",
           "construct": "cast not modelled on the column's type",
           "location": "app/Models/Ferrule.php",
-          "evidence": "`ferrules.level`: its cast `App\\Enums\\Level` (a int-backed enum: a Laravel Rust enum is a string-backed one on a text column) isn't modelled exactly on a `integer` column; the field is left out"
+          "evidence": "`ferrules.level`: its cast `App\\Enums\\Level` (int backing, conversion requires a string-backed enum on a text column and a value for every case) isn't modelled exactly on a `integer` column; the field is left out"
         },
         {
           "class": "not_yet",
@@ -817,7 +817,7 @@
           "class": "not_yet",
           "construct": "cast model:show didn't confirm, not modelled on the column's type",
           "location": "app/Models/Meter.php",
-          "evidence": "`meters.mode`: its cast `App\\Enums\\MeterMode` (an enum, which becomes a Rust enum only where model:show confirms the cast), which model:show didn't confirm, isn't modelled exactly on a `character varying(255)` column; the field is left out"
+          "evidence": "`meters.mode`: its cast `App\\Enums\\MeterMode` (an enum that can be generated only when `model:show` confirms its cast), which model:show didn't confirm, isn't modelled exactly on a `character varying(255)` column; the field is left out"
         },
         {
           "class": "not_yet",
@@ -1468,7 +1468,7 @@
       "id": "config:queue",
       "status": "partial",
       "reasons": [
-        "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
+        "Compare the generated application's environment variables and defaults with the PHP framework settings in this file."
       ],
       "gaps": [
         {
@@ -4734,7 +4734,7 @@
       "id": "route:POST api/v1/shoals",
       "status": "partial",
       "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
+        "See `handler:App\\Http\\Controllers\\ShoalController@store` for the scope of the 501 response."
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ShoalController.php:11",
@@ -4871,7 +4871,7 @@
           "strategy": "tenant_context",
           "construct": "tenancy()->initialize()",
           "location": "app/Http/Middleware/TenantFromAccessKey.php:15",
-          "how": "the PHP app resolves the tenant (`resolve_context(\"tenant\", \"id\", ..)`, `cognate-bridge.contexts.tenant`); the rest of the middleware and the request run on its schema (`cognate::context_connection`)"
+          "how": "The PHP app resolves the tenant by ID through `cognate-bridge.contexts.tenant`. The remaining middleware and request handler use its database schema."
         }
       ],
       "file": "handlers/middleware.go",
@@ -4895,7 +4895,7 @@
           "strategy": "tenant_context",
           "construct": "tenancy()->initialize()",
           "location": "app/Http/Middleware/TenantFromSignedToken.php:16",
-          "how": "the PHP app resolves the tenant (`resolve_context(\"tenant\", \"id\", ..)`, `cognate-bridge.contexts.tenant`); the rest of the middleware and the request run on its schema (`cognate::context_connection`)"
+          "how": "The PHP app resolves the tenant by ID through `cognate-bridge.contexts.tenant`. The remaining middleware and request handler use its database schema."
         }
       ],
       "file": "handlers/middleware.go",
@@ -5659,7 +5659,8 @@
       "id": "handler:App\\Http\\Controllers\\CouterController@draft",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/CouterController.php:70 (its first write), 501 from there; nothing before it writes"
+        "The handler returns 501 before running any checks in the body.",
+        "The analysis stopped at app/Http/Controllers/CouterController.php:70. No part of this body runs."
       ],
       "gaps": [
         {
@@ -6738,7 +6739,7 @@
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
           "location": "app/Http/Controllers/FerruleController.php:47",
-          "evidence": "`ferrules.level` (its cast `App\\Enums\\Level` (a int-backed enum: a Laravel Rust enum is a string-backed one on a text column) isn't modelled exactly on a `integer` column)"
+          "evidence": "`ferrules.level` (its cast `App\\Enums\\Level` (int backing, conversion requires a string-backed enum on a text column and a value for every case) isn't modelled exactly on a `integer` column)"
         }
       ],
       "file": "handlers/ferrule_controller.go",
@@ -6946,7 +6947,7 @@
           "class": "not_yet",
           "construct": "JSON of a model with a column the model leaves out",
           "location": "app/Http/Controllers/FerruleController.php:12",
-          "evidence": "`ferrules.flag` (its cast `boolean` isn't modelled exactly on a `integer` column), `ferrules.seen_at` (its cast `datetime` isn't modelled exactly on a `character varying(255)` column), `ferrules.due_on` (its cast `date` isn't modelled exactly on a `character varying(255)` column), `ferrules.tags` (its cast `array` isn't modelled exactly on a `text` column), `ferrules.bag` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject` isn't modelled exactly on a `text` column), `ferrules.crowd` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection` isn't modelled exactly on a `text` column), `ferrules.level` (its cast `App\\Enums\\Level` (a int-backed enum: a Laravel Rust enum is a string-backed one on a text column) isn't modelled exactly on a `integer` column), `ferrules.meta` (its cast `json:unicode` isn't modelled exactly on a `jsonb` column), `ferrules.motto` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsStringable` (a custom cast) isn't modelled exactly on a `character varying(255)` column), `ferrules.site` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsUri` (a custom cast) isn't modelled exactly on a `character varying(255)` column), `ferrules.opened_at` (its cast `datetime:Y-m-d` isn't modelled exactly on a `timestamp(0) without time zone` column), `ferrules.rate` (its cast `decimal:2` isn't modelled exactly on a `numeric(10,4)` column), `ferrules.code` (its cast `string` isn't modelled exactly on a `integer` column), `ferrules.serial` (its cast `integer` isn't modelled exactly on a `character varying(255)` column), `ferrules.stamp` (its cast `timestamp` isn't modelled exactly on a `timestamp(0) without time zone` column): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+          "evidence": "`ferrules.flag` (its cast `boolean` isn't modelled exactly on a `integer` column), `ferrules.seen_at` (its cast `datetime` isn't modelled exactly on a `character varying(255)` column), `ferrules.due_on` (its cast `date` isn't modelled exactly on a `character varying(255)` column), `ferrules.tags` (its cast `array` isn't modelled exactly on a `text` column), `ferrules.bag` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject` isn't modelled exactly on a `text` column), `ferrules.crowd` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection` isn't modelled exactly on a `text` column), `ferrules.level` (its cast `App\\Enums\\Level` (int backing, conversion requires a string-backed enum on a text column and a value for every case) isn't modelled exactly on a `integer` column), `ferrules.meta` (its cast `json:unicode` isn't modelled exactly on a `jsonb` column), `ferrules.motto` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsStringable` (a custom cast) isn't modelled exactly on a `character varying(255)` column), `ferrules.site` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsUri` (a custom cast) isn't modelled exactly on a `character varying(255)` column), `ferrules.opened_at` (its cast `datetime:Y-m-d` isn't modelled exactly on a `timestamp(0) without time zone` column), `ferrules.rate` (its cast `decimal:2` isn't modelled exactly on a `numeric(10,4)` column), `ferrules.code` (its cast `string` isn't modelled exactly on a `integer` column), `ferrules.serial` (its cast `integer` isn't modelled exactly on a `character varying(255)` column), `ferrules.stamp` (its cast `timestamp` isn't modelled exactly on a `timestamp(0) without time zone` column): PHP's JSON of the model can show it, and the generated model doesn't hold it"
         }
       ],
       "file": "handlers/ferrule_controller.go",
@@ -7832,7 +7833,7 @@
           "class": "not_yet",
           "construct": "JSON of a model with a column the model leaves out",
           "location": "app/Http/Controllers/MeterController.php:12",
-          "evidence": "`meters.reading` (its cast `float`, which model:show didn't confirm, isn't modelled exactly on a `numeric(8,2)` column), `meters.ballast` (its cast `decimal:2`, which model:show didn't confirm, isn't modelled exactly on a `numeric(8,3)` column), `meters.code` (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `integer` column), `meters.latched` (its cast `boolean`, which model:show didn't confirm, isn't modelled exactly on a `integer` column), `meters.stamp` (its cast `datetime`, which model:show didn't confirm, isn't modelled exactly on a `character varying(255)` column), `meters.remarks` (its cast `array`, which model:show didn't confirm, isn't modelled exactly on a `text` column), `meters.mode` (its cast `App\\Enums\\MeterMode` (an enum, which becomes a Rust enum only where model:show confirms the cast), which model:show didn't confirm, isn't modelled exactly on a `character varying(255)` column), `meters.opts` (its cast `object`, which model:show didn't confirm, isn't modelled exactly on a `jsonb` column), `meters.seen` (its cast `timestamp`, which model:show didn't confirm, isn't modelled exactly on a `timestamp(0) without time zone` column): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+          "evidence": "`meters.reading` (its cast `float`, which model:show didn't confirm, isn't modelled exactly on a `numeric(8,2)` column), `meters.ballast` (its cast `decimal:2`, which model:show didn't confirm, isn't modelled exactly on a `numeric(8,3)` column), `meters.code` (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `integer` column), `meters.latched` (its cast `boolean`, which model:show didn't confirm, isn't modelled exactly on a `integer` column), `meters.stamp` (its cast `datetime`, which model:show didn't confirm, isn't modelled exactly on a `character varying(255)` column), `meters.remarks` (its cast `array`, which model:show didn't confirm, isn't modelled exactly on a `text` column), `meters.mode` (its cast `App\\Enums\\MeterMode` (an enum that can be generated only when `model:show` confirms its cast), which model:show didn't confirm, isn't modelled exactly on a `character varying(255)` column), `meters.opts` (its cast `object`, which model:show didn't confirm, isn't modelled exactly on a `jsonb` column), `meters.seen` (its cast `timestamp`, which model:show didn't confirm, isn't modelled exactly on a `timestamp(0) without time zone` column): PHP's JSON of the model can show it, and the generated model doesn't hold it"
         }
       ],
       "file": "handlers/meter_controller.go",
@@ -9299,7 +9300,7 @@
       "id": "handler:App\\Http\\Controllers\\ShoalController@store",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
@@ -10584,7 +10585,7 @@
       "status": "partial",
       "reasons": [
         "Laravel's error views come from Laravel 13.45's copy, for the Laravel 13.46.0 php-facts records (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
-        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "The error page uses the last locale set by `App::setLocale` during the request, falling back to `config('app.locale')`.",
         "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
       ],
       "gaps": [
@@ -10592,7 +10593,7 @@
           "class": "not_yet",
           "construct": "Symfony's error page for a status without an `errors::` view",
           "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
-          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+          "evidence": "The app has no `errors::4xx` or `errors::5xx` view. For statuses without a dedicated view (405, 422, 501, 502, ...), PHP uses `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`). The generated app keeps its framework's default page."
         }
       ],
       "file": "php/errors.go",

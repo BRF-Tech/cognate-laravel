@@ -291,8 +291,7 @@ func TestStringToIntSaturatesLikePHP(t *testing.T) {
 	}
 }
 
-// The cases of the Rust runtime's INT_PARAMS and FRACTION_INT_PARAMS (crates/cognate-gen
-// tests/php_rt.rs), which that test checks against PHP.
+// TestParseArgIntWeakLikePHP checks weak integer parameter conversion against PHP.
 func TestParseArgIntWeakLikePHP(t *testing.T) {
 	cases := []struct {
 		in   string
@@ -1611,15 +1610,13 @@ func TestExceptionMessageLikePHP(t *testing.T) {
 	}
 }
 
-// cognateSharedVectors is the app_key, directive.route_mismatch and route_header parts of
-// Cognate's shared connector vectors (php/tests/fixtures/connector-vectors.json), which cognate-go-gen's
-// tests keep equal to that file. The keys are public test values.
+// cognateSharedVectors contains the shared app_key and route_header cases and only the
+// laravel-go route_mismatch cases from php/tests/fixtures/connector-vectors.json.
+// The generator tests check this copy. The keys are public test values.
 const cognateSharedVectors = `{
 "app_key": "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
 "route_mismatch": [
-{"audience": "laravel-rust", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIHRoaW5ncy97dGhpbmd9Iiwia2luZCI6ImVycm9yIiwibWF0Y2hlZCI6IkdFVHxIRUFEIHRoaW5ncy9jcmVhdGUiLCJ2IjoxfQ", "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD things/{thing}\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "fee85dcceea155b986091a7e3fdd6147a58537143ed26e734cca1484ad62cea3", "nonce": "00112233445566778899aabbccddeeff", "signature": "f1b84b27345a6e217dc3ec56f7c1c99803763f971096a969a45868a94e5d5493", "status": 409},
 {"audience": "laravel-go", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIHRoaW5ncy97dGhpbmd9Iiwia2luZCI6ImVycm9yIiwibWF0Y2hlZCI6IkdFVHxIRUFEIHRoaW5ncy9jcmVhdGUiLCJ2IjoxfQ", "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD things/{thing}\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "1b1ea17d1c31c3326e5fb2052ee4786ab4b884fd78bc4d5a9147825c13a6cf6f", "nonce": "00112233445566778899aabbccddeeff", "signature": "7ffd3e4f2ba1c9ee3a98eb7b7a6fd708494719b09b32a4c30135d06508f8aefb", "status": 409},
-{"audience": "laravel-rust", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IiIsImtpbmQiOiJlcnJvciIsIm1hdGNoZWQiOiJHRVR8SEVBRCB0aGluZ3MvY3JlYXRlIiwidiI6MX0", "json": "{\"code\":\"route_mismatch\",\"expected\":\"\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "fee85dcceea155b986091a7e3fdd6147a58537143ed26e734cca1484ad62cea3", "nonce": "", "signature": "dfe508e4691aba40e1332f6e3ceec809d92138f8d190023eb7f3f3b6553dc8b9", "status": 409},
 {"audience": "laravel-go", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIGNhZiVDMyVBOS97eH0iLCJraW5kIjoiZXJyb3IiLCJtYXRjaGVkIjoiIiwidiI6MX0", "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD caf%C3%A9/{x}\",\"kind\":\"error\",\"matched\":\"\",\"v\":1}", "key": "1b1ea17d1c31c3326e5fb2052ee4786ab4b884fd78bc4d5a9147825c13a6cf6f", "nonce": "00112233445566778899aabbccddeeff", "signature": "96c7ff543f01986149316d0ffc87f6ce9f4adfd0f52a83991bebb8f661644210", "status": 409},
 {"audience": "laravel-go", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IiIsImtpbmQiOiJlcnJvciIsIm1hdGNoZWQiOiJHRVR8SEVBRCB0aGluZ3MvY3JlYXRlIiwidiI6MX0", "json": "{\"code\":\"route_mismatch\",\"expected\":\"\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "1b1ea17d1c31c3326e5fb2052ee4786ab4b884fd78bc4d5a9147825c13a6cf6f", "nonce": "", "signature": "08693a0682ca21f9cbc4df6e91a843489b0db2f7d7095469633ec2a6c5f1d15e", "status": 409}
 ],
@@ -1645,8 +1642,13 @@ func TestTheRouteCheckSignsAndEncodesAsTheSharedVectors(t *testing.T) {
 	if err := json.Unmarshal([]byte(cognateSharedVectors), &vectors); err != nil {
 		t.Fatal(err)
 	}
-	own := 0
+	if len(vectors.RouteMismatch) < 2 {
+		t.Errorf("%d laravel-go vectors", len(vectors.RouteMismatch))
+	}
 	for _, d := range vectors.RouteMismatch {
+		if d.Audience != "laravel-go" {
+			t.Fatal("unexpected route mismatch audience")
+		}
 		var text struct{ Expected, Matched string }
 		if err := json.Unmarshal([]byte(d.JSON), &text); err != nil {
 			t.Fatal(err)
@@ -1655,16 +1657,9 @@ func TestTheRouteCheckSignsAndEncodesAsTheSharedVectors(t *testing.T) {
 		if !ok || d.Status != http.StatusConflict || header != d.Header || signature != d.Signature {
 			t.Errorf("%+v: got %s %s", d, header, signature)
 		}
-		if d.Audience != "laravel-go" {
-			continue
-		}
-		own++
 		if h, s, _ := RouteMismatch(vectors.AppKey, d.Nonce, text.Expected, text.Matched); h != d.Header || s != d.Signature {
 			t.Errorf("RouteMismatch: %+v", d)
 		}
-	}
-	if own < 2 {
-		t.Errorf("%d laravel-go vectors", own)
 	}
 	for _, r := range vectors.RouteHeader {
 		if got := RouteHeader(r.ID); got != r.Header {
@@ -2205,11 +2200,10 @@ func TestAFlashReaderIsItsPHPRoute(t *testing.T) {
 	}
 }
 
-// The framework classes a catch may name (Cognate's exceptions.rs FRAMEWORK_CATCHABLE): what
-// Caught gives for each error that raises one is that class and its parents, PHP's chain, and
-// none of the others. An error the generated code didn't raise as PHP's (a database driver's) is
-// only Exception and Throwable, and RaisedAsPHP (the generated catch's guard) is false for it
-// alone.
+// Caught includes each framework exception's class and its parents in PHP's class chain.
+// For an error such as a database driver failure that the generated code did not raise
+// as a PHP exception, Caught lists only Exception and Throwable. RaisedAsPHP returns
+// false only in that case.
 func TestCaughtTellsTheFrameworkClassesApart(t *testing.T) {
 	const (
 		mnf  = `Illuminate\Database\Eloquent\ModelNotFoundException`
@@ -3687,9 +3681,8 @@ func TestIsJSONByLaravelMajor(t *testing.T) {
 	}
 }
 
-// TestPHPReadsEachShapeFromThisSource: getInputSource() of each shape PHP reads the same way on
-// every version (the Rust target's php_reads_each_shape_from_this_source, and the shapes this
-// target reads as PHP does where laravel-rust can't).
+// TestPHPReadsEachShapeFromThisSource checks getInputSource() for requests whose input
+// source is known for the app's Laravel major across supported PHP versions.
 func TestPHPReadsEachShapeFromThisSource(t *testing.T) {
 	cases := []struct {
 		method  string
@@ -3726,9 +3719,8 @@ func TestPHPReadsEachShapeFromThisSource(t *testing.T) {
 	}
 }
 
-// TestAShapePHPReadsByVersionIsNotHere: the shapes PHP reads differently by its version or the
-// app's Laravel major are not read here (501 where the input is read), with the Rust target's
-// reasons (a_shape_php_reads_by_version_is_not_here).
+// TestAShapePHPReadsByVersionIsNotHere checks why a request with a version-dependent
+// input source returns 501 when the app reads the input.
 func TestAShapePHPReadsByVersionIsNotHere(t *testing.T) {
 	cases := []struct {
 		method  string

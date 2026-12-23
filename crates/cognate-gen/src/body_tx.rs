@@ -10,7 +10,9 @@
 //!   rules (Laravel 13 `Queue::shouldDispatchAfterCommit`, `Queue::enqueueUsing`,
 //!   `SyncQueue::push`), decided at run time from the app's `config/queue.php`
 //!   (`src/queueing.rs`): held until the transaction commits when the job or its connection says
-//!   so, run in place on the `sync` driver, pushed at once otherwise.
+//!   so, run in place on the `sync` driver, pushed at once otherwise. A connection whose driver is
+//!   in `unsent_driver` is a gap when the app's PHP says the job goes there, and a run-time 501
+//!   when the environment does.
 
 use super::writes::Write;
 use super::{AppE, AppS, E, Mode, S, T, Ty};
@@ -507,7 +509,7 @@ impl T<'_, '_> {
                 line,
                 GapClass::NotYet,
                 "DB::transaction() with retries",
-                "`$attempts` above 1: laravel-rust's `transaction_with_attempts` calls a fresh clone of its callback (laravel-rust-database 0.1.5 `src/db.rs:1014`), and the translated block borrows the caller's variables".to_owned(),
+                "An `$attempts` value above 1 requires retrying the transaction callback with the caller's variables. The generator does not support these retries.".to_owned(),
             );
             return None;
         }
@@ -851,6 +853,15 @@ impl T<'_, '_> {
         {
             after_commit = Some(after_commit != Some(false));
         }
+        if let Some(why) = unread_options(app.facts, &class) {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &format!("dispatch of `{base}`, whose queue options aren't read"),
+                why,
+            );
+            return Some(None);
+        }
         if sync {
             // `Dispatcher::dispatchSync`: the job on the `sync` connection (`onConnection('sync')`).
             connection = Some("sync".to_owned());
@@ -935,6 +946,20 @@ impl T<'_, '_> {
             }
         }
         let site = format!("{}:{line}", self.ctx.file);
+        if let Some((gap, by_default)) = app
+            .queue
+            .borrow()
+            .as_ref()
+            .and_then(|q| unsent_gap(q, connection.as_deref(), &base, &site))
+        {
+            if !by_default {
+                self.gaps.push(gap);
+                return Some(None);
+            }
+            if !self.runtime_gaps.contains(&gap) {
+                self.runtime_gaps.push(gap);
+            }
+        }
         // A job PHP pushes at once may be dispatched inside a transaction: laravel-rust can't
         // push it there before the commit, so that path fails closed (`src/queueing.rs`). A
         // handler's own statements run outside one; a function's may run inside its caller's.
@@ -947,7 +972,7 @@ impl T<'_, '_> {
                 construct: "job pushed to a queue inside a transaction".to_owned(),
                 location: Some(site.clone()),
                 evidence: format!(
-                    "`{base}` isn't `afterCommit` for every connection: PHP pushes it to a non-`sync` queue at once even inside `DB::transaction()` (Laravel 13 `Queue::enqueueUsing`), while laravel-rust holds every dispatch until the transaction commits (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, which runs outside the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`). The generated code answers 501 on that path only; outside a transaction, on `sync` and after commit it dispatches like PHP"
+                    "PHP can push `{base}` to a non-`sync` queue before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). Deferring the push until commit would lose it on rollback. Only this timing requires a 501 response. Where job dispatch is supported, dispatch outside a transaction, on the `sync` driver or after commit follows PHP's timing."
                 ),
                 bridge: None,
             };
@@ -1000,9 +1025,198 @@ pub fn queue_tenancy(facts: &crate::facts::Facts) -> Option<String> {
         .then(|| format!("`{rel}`"))
 }
 
+/// The queue drivers the generated app has no counterpart of, each with what PHP does with a job
+/// there (Laravel 13 `DeferredQueue::push`, `BackgroundQueue::push` through `ProcessDriver::defer`,
+/// `FailoverQueue::attemptOnAllConnections`, whose list may lead to the other two: Laravel's own
+/// `failover` connection falls back to `deferred`).
+pub fn unsent_driver(driver: &str) -> Option<&'static str> {
+    Some(match driver {
+        "deferred" => {
+            "PHP runs the job in its own process after the answer, and only when the answer's status is below 400 (`InvokeDeferredCallbacks`)"
+        }
+        "background" => {
+            "PHP runs the job in a process it starts after the answer, and only when the answer's status is below 400 (`InvokeDeferredCallbacks`)"
+        }
+        "failover" => {
+            "PHP tries the connections of its list in turn until one takes the job, `deferred` and `background` ones included"
+        }
+        _ => return None,
+    })
+}
+
+/// The connections of those drivers Laravel's own config/queue.php has, by name and driver alike:
+/// since Laravel 11 `LoadConfiguration` merges Laravel's `connections` under the app's, so
+/// `QUEUE_CONNECTION=deferred` works in an app whose file never names it. Laravel 11 has none of
+/// the three, and Laravel 12 no `background` one: PHP throws there, the generated app answers 501.
+const MERGED: [&str; 3] = ["deferred", "background", "failover"];
+
+/// The gap of a job PHP sends to a connection of an `unsent_driver`, and whether only the default
+/// `config/queue.php` gives `env()` sends it there: then another environment may not, and the
+/// generated code decides at run time.
+fn unsent_gap(
+    q: &QueueConfig,
+    connection: Option<&str>,
+    job: &str,
+    site: &str,
+) -> Option<(Gap, bool)> {
+    let (name, by_default) = match (connection, &q.default) {
+        (Some(c), _) => (c, false),
+        (None, ConfigText::Literal(v)) => (v.as_str(), false),
+        (None, ConfigText::Env(_, Some(d))) => (d.as_str(), true),
+        (None, ConfigText::Env(_, None)) => return None,
+    };
+    let (_, driver, _) = q.connections.iter().find(|(n, ..)| n == name)?;
+    let what = unsent_driver(driver)?;
+    let when = match &q.default {
+        ConfigText::Env(var, _) if by_default => format!(
+            "The generated code answers 501 there unless `{var}` names a connection of another driver"
+        ),
+        _ => "The generated app can't, so nothing of this code is translated".to_owned(),
+    };
+    let gap = Gap {
+        class: GapClass::NoEquivalent,
+        construct: format!("job on the queue driver `{driver}`"),
+        location: Some(site.to_owned()),
+        evidence: format!(
+            "`{job}` goes to the connection `{name}` of {}: {what}. {when}",
+            q.source
+        ),
+        bridge: None,
+    };
+    Some((gap, by_default))
+}
+
+/// The properties of Laravel's `Queueable` that decide where, when and how a job runs.
+const OPTIONS: [&str; 5] = ["connection", "queue", "delay", "afterCommit", "middleware"];
+
+/// Where a job's class, an app parent or an app trait of it sets one of the `OPTIONS` in a way
+/// `dispatch_stmt` doesn't read: anything but a literal `$connection`, `$queue` or `$afterCommit`
+/// of the class itself. In a constructor that is any call on `$this`, since the method may set one.
+/// Or where it implements one of Laravel's queue interfaces other than `ShouldQueue` and, on the
+/// class itself, `ShouldQueueAfterCommit`: the generated app takes no unique lock
+/// (`ShouldBeUnique`) and encrypts no payload (`ShouldBeEncrypted`).
+fn unread_options(facts: &crate::facts::Facts, class: &str) -> Option<String> {
+    const INTERFACES: &str = "Illuminate\\Contracts\\Queue\\";
+    const ATTRIBUTES: &str = "Illuminate\\Queue\\Attributes\\";
+    let class = class.trim_start_matches('\\');
+    let mut names = vec![class.to_owned()];
+    names.extend(facts.ancestors(class));
+    let mut i = 0;
+    while i < names.len() {
+        let name = names[i].clone();
+        i += 1;
+        let Some((file, parsed)) = facts.class(&name) else {
+            continue;
+        };
+        let Some(c) = parsed.class(&name) else {
+            continue;
+        };
+        // An interface's own parents are in `parents`.
+        for t in c.traits.iter().chain(&c.implements).chain(&c.parents) {
+            let t = t.trim_start_matches('\\');
+            match t.strip_prefix(INTERFACES) {
+                Some("ShouldQueue") => {}
+                Some("ShouldQueueAfterCommit") if name == class => {}
+                Some(short) => return Some(format!("`{short}` at {file}:{}", c.line)),
+                None if names.iter().any(|n| n == t) => {}
+                None => names.push(t.to_owned()),
+            }
+        }
+        for a in &c.attributes {
+            let short = a.name.trim_start_matches('\\').strip_prefix(ATTRIBUTES);
+            if let Some(short @ ("Connection" | "Queue" | "Delay")) = short {
+                return Some(format!("`#[{short}]` at {file}:{}", a.line));
+            }
+        }
+        for option in OPTIONS {
+            let Some(p) = c.property(option) else {
+                continue;
+            };
+            let read = match (&p.default, option) {
+                (None | Some(Expr::Null), _) => true,
+                (Some(Expr::Array(items)), "middleware") => items.is_empty(),
+                (Some(Expr::Str(_)), "connection" | "queue")
+                | (Some(Expr::Bool(_)), "afterCommit") => name == class,
+                _ => false,
+            };
+            if !read {
+                return Some(format!("`${option}` at {file}:{}", p.line));
+            }
+        }
+        let Some(ctor) = c.method("__construct") else {
+            continue;
+        };
+        let mut set = ctor
+            .params
+            .iter()
+            .any(|p| p.promoted.is_some() && OPTIONS.contains(&p.name.as_str()));
+        for s in &ctor.body {
+            php::visit_stmt(s, &mut |e| {
+                set |= match e {
+                    Expr::MethodCall { object, .. } => chain_of_this(object),
+                    Expr::Prop { object, name, .. } => {
+                        chain_of_this(object) && OPTIONS.contains(&name.as_str())
+                    }
+                    _ => false,
+                };
+            });
+        }
+        if set {
+            return Some(format!("the constructor at {file}:{}", ctor.line));
+        }
+    }
+    None
+}
+
+/// Where the app's code calls `Queue::route()` or `Queue::forward()` (Laravel 13 `QueueRoutes`):
+/// they give jobs another connection or queue than the job and the config say.
+fn queue_routes(facts: &crate::facts::Facts) -> Option<String> {
+    for file in facts.app_php_files() {
+        let Some(parsed) = facts.parse(&file) else {
+            continue;
+        };
+        let methods = parsed
+            .classes
+            .iter()
+            .flat_map(|c| c.methods.iter())
+            .flat_map(|m| m.body.iter());
+        for s in parsed.statements.iter().chain(methods) {
+            let mut found = None;
+            php::visit_stmt(s, &mut |e| {
+                if let Expr::StaticCall { class, method, .. } = e
+                    && matches!(
+                        class.trim_start_matches('\\'),
+                        "Queue" | "Illuminate\\Support\\Facades\\Queue"
+                    )
+                    && (method.eq_ignore_ascii_case("route")
+                        || method.eq_ignore_ascii_case("forward"))
+                {
+                    found = Some(format!("`Queue::{method}()` at {file}:{}", s.line()));
+                }
+            });
+            if found.is_some() {
+                return found;
+            }
+        }
+    }
+    None
+}
+
+/// `$this`, or a chain of calls on it (`$this->onQueue('mail')->onConnection('redis')`).
+fn chain_of_this(e: &Expr) -> bool {
+    match e {
+        Expr::Var(v) => v == "this",
+        Expr::MethodCall { object, .. } => chain_of_this(object),
+        _ => false,
+    }
+}
+
 /// `config/queue.php` (or Laravel's own copy in `vendor/`): the default connection and each
-/// connection's driver and `after_commit`.
+/// connection's driver and `after_commit`, with the connections Laravel adds (`MERGED`).
 pub fn queue_config(facts: &crate::facts::Facts) -> Result<QueueConfig, String> {
+    if let Some(at) = queue_routes(facts) {
+        return Err(format!("{at} sends jobs elsewhere, which isn't read"));
+    }
     for rel in [
         "config/queue.php",
         "vendor/laravel/framework/config/queue.php",
@@ -1081,6 +1295,14 @@ pub fn queue_config(facts: &crate::facts::Facts) -> Result<QueueConfig, String> 
                 }
             };
             connections.push((name.clone(), driver, after_commit));
+        }
+        if crate::csrf::laravel_major(facts).is_none_or(|major| major > 11) {
+            for name in MERGED {
+                if !connections.iter().any(|(n, ..)| n == name) {
+                    let driver = name.to_owned();
+                    connections.push((name.to_owned(), driver, ConfigBool::Literal(false)));
+                }
+            }
         }
         return Ok(QueueConfig {
             source: rel.to_owned(),

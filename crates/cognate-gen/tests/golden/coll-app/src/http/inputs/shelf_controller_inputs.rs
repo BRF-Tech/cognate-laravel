@@ -14,7 +14,7 @@ use laravel::validation::ValidatesRequest;
 /// POST api/shelves (no authentication middleware on the route; the method may check access itself). `authorize` refuses every request until a human decides; `anyone` is never
 /// a default.
 ///
-/// cognate: rule not translated: `opens_at`: PHP's `date` accepts anything strtotime() parses; Laravel Rust's `date` takes a calendar date (YYYY-MM-DD)
+/// cognate: rule not translated: PHP's `date` rule for `opens_at` uses `strtotime()` and accepts formats beyond YYYY-MM-DD. The generator cannot reproduce the full set of accepted dates.
 #[laravel::input]
 pub struct ShelfStoreInput {
     #[validate(required, max_length(64))]
