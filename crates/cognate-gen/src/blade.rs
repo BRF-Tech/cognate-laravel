@@ -121,6 +121,18 @@ pub trait ViewApp {
     fn enum_column(&self, _name: &str) -> Option<Option<ViewEnum>> {
         None
     }
+
+    /// Whether the installed Laravel's own compiler has a `compile..` method for `@word` (a
+    /// method's name has no case); `None`: its source isn't there to read.
+    fn compiles(&self, _word: &str) -> Option<bool> {
+        None
+    }
+
+    /// Whether the app or a package of it registers `@word` (`Blade::directive()`, `Blade::if()`);
+    /// `None`: not known.
+    fn registers(&self, _word: &str) -> Option<bool> {
+        None
+    }
 }
 
 impl<F: Fn(&str) -> Result<Component, String>> ViewApp for F {
@@ -256,7 +268,8 @@ pub struct BladeGap {
     pub evidence: String,
 }
 
-/// Blade's built-in directives (Illuminate\View\Compilers\Concerns), the names Blade compiles.
+/// Blade's built-in directives (Illuminate\View\Compilers\Concerns), the names Blade compiles in
+/// some release of Laravel 12 or 13 (`fonts`, `hasStack` and `includeIsolated` not in all of them).
 const DIRECTIVES: &[&str] = &[
     "if",
     "elseif",
@@ -365,6 +378,24 @@ const DIRECTIVES: &[&str] = &[
     "use",
     "fragment",
     "endfragment",
+    "fonts",
+    "hasStack",
+    "includeIsolated",
+    "elseAuth",
+    "elseGuest",
+    "elsecan",
+    "elsecanany",
+    "elsecannot",
+    "elsePush",
+    "elsePushIf",
+    "endlang",
+    "endComponentClass",
+    "unset",
+    "bool",
+];
+
+/// The directives Livewire and Filament register.
+const PACKAGE_DIRECTIVES: &[&str] = &[
     "livewire",
     "livewireStyles",
     "livewireScripts",
@@ -377,16 +408,69 @@ const DIRECTIVES: &[&str] = &[
     "endteleport",
     "entangle",
     "this",
-    "unset",
-    "endunset",
-    "bool",
 ];
+
+/// What PHP's `ltrim` takes off.
+const BLANK: [char; 6] = [' ', '\t', '\n', '\r', '\0', '\x0B'];
 
 /// The view data key of the logged-in user, which no template variable can name.
 pub const VIEW_USER: &str = "cognate::user";
 
 pub fn is_directive(name: &str) -> bool {
-    DIRECTIVES.contains(&name)
+    DIRECTIVES.contains(&name) || PACKAGE_DIRECTIVES.contains(&name)
+}
+
+/// What Blade makes of an `@word` (`BladeCompiler::compileStatement`).
+enum Word {
+    /// No directive: it stays in the page, as `@media` does.
+    Text,
+    /// One of the compiler's own, by the name [`Conv::compile`] knows it.
+    Blade(String),
+    /// One the app or a package of it registers.
+    Registered,
+}
+
+/// The `\w+(?:::\w+)?` at the start of `text`, as PHP reads it: bytes, so ASCII.
+fn word_at(text: &str) -> &str {
+    let len = |s: &str| {
+        s.bytes()
+            .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+            .count()
+    };
+    let first = len(text);
+    let more = text[first..].strip_prefix("::").map_or(0, len);
+    match (first, more) {
+        (0, _) => "",
+        (_, 0) => &text[..first],
+        _ => &text[..first + 2 + more],
+    }
+}
+
+/// The template with what it prints first left-trimmed, as Laravel trims the output of every view
+/// it renders, a page, an included one or a component's (`PhpEngine::evaluatePath`). A view that
+/// starts with text is trimmed here, another when it is rendered.
+pub fn trim_start(template: &str) -> String {
+    let mut kept = String::new();
+    let mut rest = template.trim_start_matches(BLANK);
+    while let Some(len) = prints_nothing(rest) {
+        kept.push_str(&rest[..len]);
+        rest = rest[len..].trim_start_matches(BLANK);
+    }
+    // The layout trims what it prints.
+    let ours = !rest.starts_with("{% extends ");
+    if ours && ["{{", "{%"].iter().any(|open| rest.starts_with(open)) {
+        format!("{kept}{{% filter php_ltrim %}}{rest}{{% endfilter %}}")
+    } else {
+        kept + rest
+    }
+}
+
+/// The length of the `{% set name = value %}` that `template` starts with.
+fn prints_nothing(template: &str) -> Option<usize> {
+    let end = template.starts_with("{% set ").then(|| template.find("%}"))?? + 2;
+    let tag = &template[..end];
+    // An odd quote: the `%}` found is inside a text.
+    (tag.contains(" = ") && tag.matches('"').count() % 2 == 0).then_some(end)
 }
 
 /// Converts a Blade template.
@@ -414,6 +498,7 @@ pub fn convert_with_calls(
         routes,
         Some(calls),
         Some(components),
+        Some(components),
     )
 }
 
@@ -430,7 +515,14 @@ pub fn convert_component(
         component: true,
         ..Mode::default()
     };
-    let mut c = convert_full(source, mode, routes, None, Some(components));
+    let mut c = convert_full(
+        source,
+        mode,
+        routes,
+        None,
+        Some(components),
+        Some(components),
+    );
     let names: Vec<&str> = c
         .params
         .iter()
@@ -441,7 +533,7 @@ pub fn convert_component(
         "{{% macro {}({}) %}}{{% set slot = php_slot(caller()) %}}{}{{% endmacro %}}",
         component_macro(view),
         names.join(", "),
-        c.template
+        trim_start(&c.template)
     );
     c
 }
@@ -454,16 +546,14 @@ pub fn convert_component(
 /// `$exception->getStatusCode()` reads `exception.status`. Without language files (`lang` false)
 /// `__($key)` with one argument answers its key, as Laravel's translator does when no line
 /// matches (`Translator::get`: `$this->makeReplacements($line ?: $key, $replace)`).
-pub fn convert_error_view(source: &str, lang: bool) -> Converted {
-    convert_with(
-        source,
-        Mode {
-            error_view: true,
-            no_lang: !lang,
-            component: false,
-        },
-        &BTreeMap::new(),
-    )
+/// `app` says which `@words` are directives.
+pub fn convert_error_view(source: &str, lang: bool, app: Option<&dyn ViewApp>) -> Converted {
+    let mode = Mode {
+        error_view: true,
+        no_lang: !lang,
+        component: false,
+    };
+    convert_full(source, mode, &BTreeMap::new(), None, None, app)
 }
 
 /// What a converted template may read beyond the handler's data.
@@ -522,7 +612,7 @@ fn page_vars(source: &str) -> BTreeSet<String> {
 }
 
 fn convert_with(source: &str, mode: Mode, routes: &BTreeMap<String, RouteUrl>) -> Converted {
-    convert_full(source, mode, routes, None, None)
+    convert_full(source, mode, routes, None, None, None)
 }
 
 fn convert_full(
@@ -531,6 +621,7 @@ fn convert_full(
     routes: &BTreeMap<String, RouteUrl>,
     calls: Option<&mut Vec<ViewCall>>,
     components: Option<Components<'_>>,
+    words: Option<&dyn ViewApp>,
 ) -> Converted {
     let source = source.replace("\r\n", "\n");
     let mut c = Conv {
@@ -548,6 +639,7 @@ fn convert_full(
         extends: false,
         php_line: None,
         components,
+        words,
         tags: Vec::new(),
         props: None,
         scoped: Vec::new(),
@@ -608,6 +700,8 @@ struct Conv<'s> {
     /// The line of the first `@php` assignment.
     php_line: Option<u32>,
     components: Option<Components<'s>>,
+    /// The app whose directives these are.
+    words: Option<&'s dyn ViewApp>,
     /// The component tags open here.
     tags: Vec<Tag>,
     /// What `@props` declares: (name, whether it has a default).
@@ -704,11 +798,22 @@ impl Conv<'_> {
                     None => Some(format!("{{{{ ({})|php }}}}", self.jinja(&e)?)),
                 });
                 self.out.push_str(echo.as_deref().unwrap_or("{{ \"\" }}"));
-            } else if rest.starts_with("@@") {
-                self.out.push('@');
-                self.pos += 2;
-            } else if rest.starts_with('@') && self.directive_here() {
-                self.directive();
+            } else if rest.starts_with("@@")
+                && !self.in_word()
+                && let name @ 1.. = word_at(&rest[2..]).len()
+            {
+                // `@@if (..)` prints `@if(..)`: Blade drops the spaces too.
+                let after = &rest[2 + name..];
+                let spaces = after.len() - after.trim_start_matches([' ', '\t']).len();
+                let args = after[spaces..].starts_with('(') && balanced(&after[spaces..]).is_some();
+                let kept = rest[1..2 + name].to_owned();
+                self.pos += 2 + name + if args { spaces } else { 0 };
+                self.out.push_str(&kept);
+            } else if rest.starts_with('@')
+                && !self.in_word()
+                && let word @ (Word::Blade(_) | Word::Registered) = self.word(word_at(&rest[1..]))
+            {
+                self.directive(word);
             } else if ["<x-", "<x:", "</x-", "</x:"]
                 .iter()
                 .any(|t| rest.starts_with(t))
@@ -991,25 +1096,41 @@ impl Conv<'_> {
         out
     }
 
-    /// `@name` here is a directive: Blade's `\B@(\w+)`, a known name.
-    fn directive_here(&self) -> bool {
-        let before = self.src[..self.pos].chars().next_back();
-        if before.is_some_and(|c| c.is_alphanumeric() || c == '_') {
-            return false;
-        }
-        let name: String = self.rest()[1..]
-            .chars()
-            .take_while(|c| c.is_alphanumeric() || *c == '_')
-            .collect();
-        is_directive(&name)
+    /// Whether the character before is one of a word: Blade's `\B@` isn't after one (`a@b.com`).
+    fn in_word(&self) -> bool {
+        let before = self.src.as_bytes()[..self.pos].last();
+        before.is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
     }
 
-    fn directive(&mut self) {
+    /// What Blade makes of `@name` in this app: a registered directive goes before the compiler's
+    /// own, and a word neither has is text.
+    fn word(&self, name: &str) -> Word {
+        let package = PACKAGE_DIRECTIVES.contains(&name);
+        match self.words.and_then(|app| app.registers(name)) {
+            Some(false) => {}
+            // `compile` names the package.
+            _ if package => return Word::Blade(name.to_owned()),
+            Some(true) => return Word::Registered,
+            None => {}
+        }
+        let known = DIRECTIVES.iter().find(|d| d.eq_ignore_ascii_case(name));
+        // Blade takes these blocks out before it compiles a directive.
+        let block = ["verbatim", "endverbatim", "php", "endphp"].contains(&name);
+        let compiled = self.words.and_then(|app| app.compiles(name));
+        if block || compiled.unwrap_or(known.is_some()) {
+            Word::Blade((*known.unwrap_or(&name)).to_owned())
+        } else {
+            Word::Text
+        }
+    }
+
+    fn directive(&mut self, word: Word) {
         let rest = self.rest();
-        let name: String = rest[1..]
-            .chars()
-            .take_while(|c| c.is_alphanumeric() || *c == '_')
-            .collect();
+        let written = word_at(&rest[1..]);
+        let name = match &word {
+            Word::Blade(name) => name.clone(),
+            _ => written.to_owned(),
+        };
         // `@php ... @endphp`: Blade stores every `@php(.*?)@endphp` before it compiles anything
         // else (Laravel 13 `View/Compilers/BladeCompiler.php:430-435`, `storePhpBlocks`), so an
         // `@php` with an `@endphp` after it is a block even when parentheses follow it.
@@ -1026,7 +1147,7 @@ impl Conv<'_> {
             }
             return;
         }
-        let mut end = 1 + name.len();
+        let mut end = 1 + written.len();
         // Blade allows spaces before the parenthesis.
         let after = &rest[end..];
         let spaces = after.len() - after.trim_start_matches([' ', '\t']).len();
@@ -1038,6 +1159,14 @@ impl Conv<'_> {
             end += spaces + close + 1;
         }
         self.pos += end;
+        if matches!(word, Word::Registered) {
+            self.gap(
+                GapClass::NotYet,
+                &format!("@{name}"),
+                "The app or a package registers this Blade directive (`Blade::directive()`, `Blade::if()`).",
+            );
+            return;
+        }
         let converted = self.compile(&name, args.as_deref());
         self.out.push_str(&converted);
         // PHP drops the newline right after `?>`. `@extends` compiles to nothing in place (its
@@ -1269,6 +1398,21 @@ impl Conv<'_> {
                 }
                 None => String::new(),
             },
+            // Laravel's `Vite::fonts` (`src/views.rs` `php_fonts`): the families asked for only
+            // matter to a build that has fonts.
+            "fonts" => {
+                self.result.uses_vite = true;
+                let text = |e: &Expr| matches!(e, Expr::Str(_));
+                let read = a.is_empty()
+                    || self.parse_expr(&a).is_some_and(|e| match &e {
+                        Expr::Array(items) => items.iter().all(|i| text(&i.value)),
+                        e => text(e),
+                    });
+                if !read {
+                    self.gap(GapClass::NotYet, "@fonts with computed families", a);
+                }
+                "{{ php_fonts() }}".to_owned()
+            }
             // `@lang('x', [...])` echoes `app('translator')->get(...)` unescaped; `@choice` its
             // `choice(...)` (CompilesTranslations).
             "lang" | "choice" => {
@@ -2854,6 +2998,88 @@ mod tests {
         assert!(c.reads.contains(&("note".to_owned(), "title".to_owned())));
     }
 
+    /// An app on a Laravel that compiles `if`, `endif` and what `has` adds, and registers `role`.
+    struct Installed(&'static [&'static str]);
+
+    impl ViewApp for Installed {
+        fn component(&self, _tag: &str) -> Result<Component, String> {
+            Err("none".to_owned())
+        }
+        fn compiles(&self, word: &str) -> Option<bool> {
+            let word = word.to_lowercase();
+            Some(["if", "endif"].contains(&&*word) || self.0.contains(&&*word))
+        }
+        fn registers(&self, word: &str) -> Option<bool> {
+            Some(word == "role")
+        }
+    }
+
+    #[test]
+    fn a_word_is_a_directive_where_the_apps_blade_has_it() {
+        let convert = |page: &str, has| {
+            let mut calls = Vec::new();
+            let c = convert_with_calls(page, &BTreeMap::new(), &mut calls, &Installed(has));
+            let gaps: Vec<String> = c.gaps.iter().map(|g| g.construct.clone()).collect();
+            (c.template, gaps.join(", "))
+        };
+        let kept = |page: &str| (page.to_owned(), String::new());
+        for page in [
+            "@media (min-width: 9px) { a }\n",
+            "@example @Role @livewire a@b.com a@if.com x\n",
+            "@@ @ a@@b @if::x\n",
+        ] {
+            assert_eq!(convert(page, &[]), kept(page));
+        }
+        // Laravel 13.49 compiles `@fonts`; 12.4 and 13.0 print it.
+        assert_eq!(convert("  @fonts\n", &[]), kept("  @fonts\n"));
+        assert_eq!(
+            convert("  @fonts\n<p>", &["fonts"]),
+            kept("  {{ php_fonts() }}<p>")
+        );
+        assert_eq!(convert("@fonts($x)", &["fonts"]).1, "@fonts with computed families");
+        // An escaped one loses the spaces before its parentheses.
+        assert_eq!(
+            convert("@@if ($x) @@media @@fonts @@@if\n", &["fonts"]),
+            kept("@if($x) @media @fonts @@if\n")
+        );
+        // A method's name has no case, a registered one does.
+        assert_eq!(
+            convert("@If ($x)\na\n@endIf", &[]),
+            kept("{% if (x)|php_truthy %}a\n{% endif %}")
+        );
+        assert_eq!(convert("@role('a')", &[]).1, "@role");
+        assert_eq!(convert("@hasStack('a')", &["hasstack"]).1, "@hasStack");
+        assert_eq!(convert("@later", &["later"]).1, "@later");
+        // Nothing known of the app: a word some release compiles isn't printed.
+        for (page, gap) in [("@hasStack('a')", true), ("@livewire('a')", true), ("@media", false)] {
+            assert_eq!(!super::convert(page).gaps.is_empty(), gap, "{page}");
+        }
+    }
+
+    #[test]
+    fn a_view_starts_where_php_starts_it() {
+        for (template, trimmed) in [
+            (" \n\t<p> a\n", "<p> a\n"),
+            ("<p>", "<p>"),
+            ("\n", ""),
+            ("\n{% extends \"a.html\" %}\n", "{% extends \"a.html\" %}\n"),
+            (
+                "{% set a = (a or \"b\") %}\n\n<p>",
+                "{% set a = (a or \"b\") %}<p>",
+            ),
+            (
+                "\n{% if a %}\n b{% endif %}\n",
+                "{% filter php_ltrim %}{% if a %}\n b{% endif %}\n{% endfilter %}",
+            ),
+            (
+                "{% set a = \"%}  \" %}<p>",
+                "{% filter php_ltrim %}{% set a = \"%}  \" %}<p>{% endfilter %}",
+            ),
+        ] {
+            assert_eq!(trim_start(template), trimmed, "{template:?}");
+        }
+    }
+
     #[test]
     fn csrf_keeps_php_whitespace() {
         let c = convert("    <form>\n        @csrf\n        <label>\n");
@@ -2902,7 +3128,7 @@ mod tests {
     #[test]
     fn error_views_read_the_exception() {
         let source = "@extends('errors::minimal')\n\n@section('code', $exception->getStatusCode())\n@section('message', __($exception->getMessage() ?: 'Forbidden'))\n";
-        let c = convert_error_view(source, true);
+        let c = convert_error_view(source, true, None);
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         assert!(c.uses_locale);
         assert_eq!(c.views, vec!["errors::minimal".to_owned()]);
@@ -2911,7 +3137,7 @@ mod tests {
             "{% extends \"errors::minimal.html\" %}\n\n{% block code %}{{ (exception.status)|php }}{% endblock %}{% block message %}{{ (php_trans((exception.message if (exception.message)|php_truthy else \"Forbidden\")))|php }}{% endblock %}"
         );
         // Without language files the key is the line.
-        let c = convert_error_view(source, false);
+        let c = convert_error_view(source, false, None);
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         assert!(!c.uses_locale);
         assert!(c.template.contains(

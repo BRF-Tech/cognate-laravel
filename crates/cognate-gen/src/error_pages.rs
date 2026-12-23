@@ -549,7 +549,7 @@ impl Walk<'_> {
             })
         };
         let out = found.map(|(origin, text)| {
-            let c = blade::convert_error_view(&text, self.lang);
+            let c = blade::convert_error_view(&text, self.lang, Some(&self.views));
             (origin, c)
         });
         self.converted.insert(name.to_owned(), out.clone());
@@ -858,12 +858,12 @@ mod tests {
     #[test]
     fn a_child_prints_its_text_outside_sections_before_the_layout() {
         // Laravel's 404: the newline after `@extends` and the blank line after it stay.
-        let c = blade::convert_error_view(BUNDLED[3].1, true);
+        let c = blade::convert_error_view(BUNDLED[3].1, true, None);
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         let (parent, outside) = split_extends(&c.template).expect("extends");
         assert_eq!(parent, "errors::minimal.html");
         assert_eq!(outside.as_deref(), Some("\n\n"));
-        let minimal = blade::convert_error_view(BUNDLED[9].1, true);
+        let minimal = blade::convert_error_view(BUNDLED[9].1, true, None);
         assert!(minimal.gaps.is_empty(), "{:?}", minimal.gaps);
         assert!(split_extends(&minimal.template).is_none());
         assert!(minimal.template.ends_with("</html>\n"));

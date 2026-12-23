@@ -71,6 +71,10 @@ pub struct Views<'f> {
     vite_navigate: bool,
     /// The app's Laravel preloads only a chunk's own imports, not theirs (`flat_imports`).
     vite_flat: bool,
+    /// The directives the installed Laravel compiles, in lower case.
+    compiled: Option<BTreeSet<String>>,
+    /// Those the app's own code registers, for facts that don't list them.
+    registered: Option<BTreeSet<String>>,
 }
 
 /// Where the generated crate keeps the views of the app's namespace `ns` (v0.11): its own
@@ -107,6 +111,17 @@ impl<'f> Views<'f> {
             strict: app_calls(facts, "Model", &["preventLazyLoading", "shouldBeStrict"]),
             vite_navigate: livewire_navigate(&facts.app_dir),
             vite_flat: flat_imports(facts) == Some(true),
+            compiled: compiled_words(&facts.app_dir),
+            registered: facts.blade_directives.is_none().then(|| {
+                let mut words = BTreeSet::new();
+                app_code(facts, |_, text| {
+                    if text.contains("Blade") || text.contains("blade.compiler") {
+                        registered_words(text, &mut words);
+                    }
+                    None::<()>
+                });
+                words
+            }),
         }
     }
 
@@ -239,6 +254,9 @@ impl<'f> Views<'f> {
             if c.template.ends_with('\n') {
                 c.template.pop();
                 c.template.push_str("{{ \"\\n\" }}");
+            }
+            if component.is_none() {
+                c.template = blade::trim_start(&c.template);
             }
             Some((rel, c))
         });
@@ -514,6 +532,17 @@ impl blade::ViewApp for Views<'_> {
     fn enum_column(&self, name: &str) -> Option<Option<ViewEnum>> {
         self.enums.get(name).cloned()
     }
+
+    fn compiles(&self, word: &str) -> Option<bool> {
+        Some(self.compiled.as_ref()?.contains(&word.to_lowercase()))
+    }
+
+    fn registers(&self, word: &str) -> Option<bool> {
+        if let Some(words) = &self.facts.blade_directives {
+            return Some(words.contains(word));
+        }
+        self.registered.as_ref()?.contains(word).then_some(true)
+    }
 }
 
 /// What makes `links()` render another view, or other links.
@@ -544,6 +573,7 @@ fn vite_gap(facts: &Facts) -> Option<String> {
         "useBuildDirectory",
         "useManifestFilename",
         "useHotFile",
+        "useFontsManifestFilename",
         "withEntryPoints",
         "createAssetPathsUsing",
         "prefetch",
@@ -588,6 +618,17 @@ fn a_release_before_13_8_preloads_a_chunks_own_imports() {
 
 /// The first of the app's own files that names `class` and calls one of `methods`: "`m()` in f".
 fn app_calls(facts: &Facts, class: &str, methods: &[&str]) -> Option<String> {
+    app_code(facts, |rel, text| {
+        let called = |m: &&&str| {
+            text.contains(&format!("::{m}(")) || text.contains(&format!("->{m}("))
+        };
+        let method = text.contains(class).then(|| methods.iter().find(called))??;
+        Some(format!("`{method}()` in {rel}"))
+    })
+}
+
+/// The first answer of `read` for a PHP file of the app's own code (its path in the app, its text).
+fn app_code<T>(facts: &Facts, mut read: impl FnMut(&str, &str) -> Option<T>) -> Option<T> {
     let mut stack: Vec<std::path::PathBuf> = ["app", "bootstrap", "config", "routes", "Modules"]
         .iter()
         .map(|d| facts.app_dir.join(d))
@@ -611,22 +652,86 @@ fn app_calls(facts: &Facts, class: &str, methods: &[&str]) -> Option<String> {
             let Ok(text) = std::fs::read_to_string(&path) else {
                 continue;
             };
-            if !text.contains(class) {
-                continue;
-            }
-            for m in methods {
-                if text.contains(&format!("::{m}(")) || text.contains(&format!("->{m}(")) {
-                    let rel = path
-                        .strip_prefix(&facts.app_dir)
-                        .unwrap_or(&path)
-                        .to_string_lossy()
-                        .replace('\\', "/");
-                    return Some(format!("`{m}()` in {rel}"));
-                }
+            let rel = path
+                .strip_prefix(&facts.app_dir)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if let Some(found) = read(&rel, &text) {
+                return Some(found);
             }
         }
     }
     None
+}
+
+/// The directives the installed Laravel's compiler has a method for (`compileFonts`), in lower
+/// case; `None` where its source isn't in the app's directory.
+fn compiled_words(app_dir: &std::path::Path) -> Option<BTreeSet<String>> {
+    let dir = app_dir.join("vendor/laravel/framework/src/Illuminate/View/Compilers");
+    let mut texts = vec![std::fs::read_to_string(dir.join("BladeCompiler.php")).ok()?];
+    for entry in std::fs::read_dir(dir.join("Concerns")).ok()? {
+        texts.push(std::fs::read_to_string(entry.ok()?.path()).ok()?);
+    }
+    let mut out = BTreeSet::new();
+    for text in &texts {
+        for (_, rest) in text
+            .match_indices("function compile")
+            .map(|(at, found)| text.split_at(at + found.len()))
+        {
+            let name = rest.split('(').next().unwrap_or_default().trim();
+            out.insert(name.to_lowercase());
+        }
+    }
+    Some(out)
+}
+
+/// The directives code registers by a literal name (`Blade::directive('money', ..)`,
+/// `Blade::if('admin', ..)`), for facts that don't list the booted app's.
+fn registered_words(text: &str, out: &mut BTreeSet<String>) {
+    let name = |rest: &str| {
+        let rest = rest.trim_start();
+        let quote = rest.chars().next().filter(|c| matches!(c, '\'' | '"'))?;
+        Some(rest[1..].split(quote).next()?.to_owned())
+    };
+    for (call, forms) in [
+        ("directive(", &[""][..]),
+        ("::if(", &["", "unless", "else", "end"]),
+        ("->if(", &["", "unless", "else", "end"]),
+    ] {
+        for (at, _) in text.match_indices(call) {
+            if let Some(name) = name(&text[at + call.len()..]) {
+                out.extend(forms.iter().map(|form| format!("{form}{name}")));
+            }
+        }
+    }
+}
+
+#[test]
+fn what_blade_compiles_is_read_from_the_installed_laravel() {
+    let dir = std::env::temp_dir().join(format!("cognate-blade-words-{}", std::process::id()));
+    let compilers = dir.join("vendor/laravel/framework/src/Illuminate/View/Compilers");
+    std::fs::create_dir_all(compilers.join("Concerns")).unwrap();
+    assert_eq!(compiled_words(&dir), None);
+    let class = "protected function compileString($value)\nprotected function hasEven()";
+    std::fs::write(compilers.join("BladeCompiler.php"), class).unwrap();
+    let helpers = "protected function compileFonts($arguments)\nprotected function compileEndIf()";
+    std::fs::write(compilers.join("Concerns/CompilesHelpers.php"), helpers).unwrap();
+    let words = compiled_words(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(
+        words.iter().map(String::as_str).collect::<Vec<_>>(),
+        ["endif", "fonts", "string"]
+    );
+    let mut words = BTreeSet::new();
+    registered_words(
+        "Blade::directive('money', fn ($e) => 1); Blade::if( \"admin\", fn () => true); Blade::directive($name, $f);",
+        &mut words,
+    );
+    assert_eq!(
+        words.iter().map(String::as_str).collect::<Vec<_>>(),
+        ["admin", "elseadmin", "endadmin", "money", "unlessadmin"]
+    );
 }
 
 /// Livewire's SupportNavigate registers `data-navigate-track="reload"` for Vite's script and

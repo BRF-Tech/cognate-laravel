@@ -97,6 +97,8 @@ func RenderView(r *web.Request, name string, data Object) (string, error) {
 		return ""
 	}
 	m["endSlot"] = w.slot
+	// endView closes what startSlot opened as Laravel closes a view: ltrim(ob_get_clean()).
+	m["endView"] = func() SafeHTML { return SafeHTML(strings.TrimLeft(w.close(), " \t\n\r\x00\x0b")) }
 	// component renders an anonymous component's view with the slot just written: it sees its own
 	// data, not the variables of the view around it.
 	m["component"] = func(path string, pairs ...any) (SafeHTML, error) {
@@ -407,6 +409,7 @@ func funcs(r *web.Request) template.FuncMap {
 	m["e"] = func(v any) string { return E(plain(v)) }
 	m["nl2br"] = func(v any) string { return nl2br(Str(plain(v))) }
 	m["limit"] = func(v any, limit int, end string) (string, error) { return viewLimit(Str(plain(v)), limit, end) }
+	m["fonts"] = func() (SafeHTML, error) { return "", viteFonts(r) }
 	m["vite"] = func(entries any) (SafeHTML, error) { return viteTags(r, entries, nil, false) }
 	m["viteFlat"] = func(entries any) (SafeHTML, error) { return viteTags(r, entries, nil, true) }
 	m["viteNavigate"] = func(entries any) (SafeHTML, error) {

@@ -3560,6 +3560,13 @@ rules, with the views it includes and extends:
   echoes them, `app()->getLocale()` and `config('app.locale')` → `php_locale()`. The handler
   passes the request's locale in the view data (`cognate::locale`, a key no template variable can
   name); see [Localization](#localization).
+- An `@word` is a directive where the installed Laravel's compiler has a method for it (read from
+  the app's `vendor/`) or the app or a package registered it (`laravel.blade_directives` of
+  php-facts, or the app's own `Blade::directive()` and `Blade::if()` calls); any other, such as
+  `@media`, is text, as in PHP. A registered directive is `not_yet`. `@fonts` prints nothing while
+  the build has no font manifest, and the request answers 501 where it has one.
+- Every view's output is left-trimmed (`PhpEngine::evaluatePath`): a page, an included view, a
+  component and `links()`.
 - Whitespace is Blade's: a directive drops the newline after it (PHP drops the newline after
   `?>`), an echo keeps it.
 

@@ -61,6 +61,9 @@ final class FactsCommand
     /** @var array{unguarded: bool, prevents_silent_discards: bool}|null the booted app's mass assignment switches */
     private ?array $massAssignment = null;
 
+    /** @var list<string>|null */
+    private ?array $bladeDirectives = null;
+
     /** @var array{global: list<string>, groups: object, aliases: object}|null */
     private ?array $httpMiddleware = null;
 
@@ -606,7 +609,7 @@ final class FactsCommand
         if (is_array($routes)) {
             $this->routes = $routes;
 
-            $info = ['status' => 'ok', 'routes' => count($routes), 'router' => $this->routerFacts(), 'providers' => $this->providerFacts(), 'events' => $this->eventFacts(), 'mass_assignment' => $this->massAssignmentFacts(), 'http_middleware' => $this->httpMiddlewareFacts()];
+            $info = ['status' => 'ok', 'routes' => count($routes), 'router' => $this->routerFacts(), 'providers' => $this->providerFacts(), 'events' => $this->eventFacts(), 'mass_assignment' => $this->massAssignmentFacts(), 'blade_directives' => $this->bladeDirectiveFacts(), 'http_middleware' => $this->httpMiddlewareFacts()];
             if ($info['http_middleware'] === 'failed') {
                 $info['status'] = 'partial';
             }
@@ -753,6 +756,24 @@ final class FactsCommand
         $this->massAssignment = ['unguarded' => $facts->unguarded, 'prevents_silent_discards' => $facts->prevents_silent_discards];
 
         return 'read';
+    }
+
+    /**
+     * The Blade directives the booted app and its packages registered (blade-directives.php). A
+     * failure is a warning: the generator then reads the app's own code for them.
+     */
+    private function bladeDirectiveFacts(): int|string
+    {
+        $result = $this->shell->run($this->copy->script(__DIR__.'/blade-directives.php'), $this->appDir, $this->childEnv(), 600);
+        $names = self::decodeJson($result['stdout'], '[');
+        if (! is_array($names)) {
+            $this->error('route:list', "reading the app's Blade directives failed (exit ".$result['exit'].'): '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6), 'warning');
+
+            return 'failed';
+        }
+        $this->bladeDirectives = array_values(array_filter($names, 'is_string'));
+
+        return count($this->bladeDirectives);
     }
 
     /**
@@ -1078,6 +1099,7 @@ final class FactsCommand
                 'providers' => $this->providers,
                 'events' => $this->events,
                 'mass_assignment' => $this->massAssignment,
+                'blade_directives' => $this->bladeDirectives,
                 'http_middleware' => $this->httpMiddleware,
             ], static fn (mixed $v): bool => $v !== null),
             'lazy_loading' => $this->lazyLoading,
