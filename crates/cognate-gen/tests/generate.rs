@@ -9845,6 +9845,10 @@ fn force_fill_writes_a_number_as_wide_as_its_column() {
         handler.contains("cognate_v1 = Some(crate::php::to_i32(4_i64)?);"),
         "{handler}"
     );
+    // Nothing is written, `updated_at` neither, when no value changed.
+    let body = handler.split("pub async fn deck_update(").nth(1).unwrap();
+    let write = body.split("laravel::model::update!").next().unwrap();
+    assert!(write.contains("if cognate_v0 != row.hits"), "{write}");
 }
 
 /// cellar-app: a validated array given to a model and a model's delete() do what PHP does, or the

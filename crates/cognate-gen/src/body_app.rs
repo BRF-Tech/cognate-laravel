@@ -7200,6 +7200,82 @@ impl T<'_, '_> {
         }))
     }
 
+    /// `$model->forceFill([...])->saveQuietly()`: `update([...])` past `$fillable` and without the
+    /// model's events. PHP writes nothing, `updated_at` included, when no value changed.
+    pub(super) fn quiet_fill(
+        &mut self,
+        line: u32,
+        var: &str,
+        m: &ir::Model,
+        items: &[php::ArrayItem],
+    ) -> Option<Option<Vec<S>>> {
+        if self.pending.contains_key(var) {
+            self.app_gap(
+                line,
+                "forceFill() of a model with attributes set and not saved",
+                format!("`${var}`: PHP's `saveQuietly()` writes those too"),
+            );
+            return Some(None);
+        }
+        if !m.fields.iter().any(|f| f.name == "id") {
+            self.app_gap(
+                line,
+                "forceFill() of a model without an `id` key",
+                format!("`{}`", m.name),
+            );
+            return Some(None);
+        }
+        let mut sets = Vec::new();
+        for item in items {
+            let Some(Expr::Str(key)) = &item.key else {
+                self.app_gap(line, "forceFill() with a computed key", String::new());
+                return Some(None);
+            };
+            // PHP's change check compares the decrypted values; not modelled yet.
+            if let Some((kind, label)) = self.secure_cast_of(m, key)
+                && kind != crate::models::SecureCast::Hashed
+            {
+                self.secure_gap(line, "forceFill()", m, key, &label);
+                return Some(None);
+            }
+            let Some((name, value)) = self.column_value(line, m, key, &item.value) else {
+                return Some(None);
+            };
+            let field = m.fields.iter().find(|x| x.name == name)?.clone();
+            let why = match self.compare_of(m, &field) {
+                Ok(c) if Self::compared_write(&value, c) => {
+                    sets.push((name, value, c));
+                    continue;
+                }
+                Ok(_) => format!(
+                    "`{}::{name}` ({:?}): written in another type than its column's",
+                    m.name, field.ty
+                ),
+                Err(why) => why,
+            };
+            self.app_gap(
+                line,
+                "forceFill() of a value whose change check isn't generated",
+                why,
+            );
+            return Some(None);
+        }
+        if sets.is_empty() {
+            return Some(Some(Vec::new()));
+        }
+        let touch = (m.stamps("updated_at") && !sets.iter().any(|(f, _, _)| f == "updated_at"))
+            .then(|| self.now_for(m, "updated_at"));
+        Some(Some(vec![S::App(Box::new(AppS::Fill {
+            var: var.to_owned(),
+            model: m.name.clone(),
+            sets,
+            touch,
+            on_updated: Vec::new(),
+            changes: None,
+            sent: Vec::new(),
+        }))]))
+    }
+
     /// A value written to a column: (field, the value in the column's Rust type).
     pub(super) fn column_value(
         &mut self,

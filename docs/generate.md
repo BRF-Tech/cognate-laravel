@@ -927,8 +927,8 @@ routes) isn't translated: those routes are forwarded whole and PHP runs it there
 - `Model::on('connection')->where(..)->first()` and `Model::on('connection')->find($key)`: the
   query runs on that connection (`laravel::db::using_connection`);
 - `$model->field === null` / `!== null` on a nullable column of any type;
-- `$model->forceFill([...])->saveQuietly()` (`update!(..).quietly()`; a plain `save()` fires the
-  model's events, whose observers aren't translated, so it stays a gap);
+- `$model->forceFill([...])->saveQuietly()`: written only when a value changed, `updated_at` with it
+  (a plain `save()` fires the model's events, so it stays a gap there);
 - `$request->attributes->set('name', $value)` (typed request attributes,
   `crate::http::middleware::{set_attribute, attribute}`);
 - `$request->input('key')`: the text PHP reads after its global `TrimStrings` and
@@ -2194,7 +2194,9 @@ The translator covers:
 - string concatenation and interpolation, comparisons and arithmetic on matching scalar types,
   `(string)`/`(int)` casts of scalars, `Str::uuid()`;
 - route parameters (`string $id`, `int $id`) and route model binding (`Note $note` →
-  `find_or_fail` on the parameter, which answers 404 like PHP's binding), on the column PHP's
+  `find_or_fail` on the parameter, which answers 404 like PHP's binding; one known difference: for
+  a path like `/notes/abc` on an integer key PostgreSQL refuses PHP's query and PHP answers 500,
+  the generated app answers 404), on the column PHP's
   binding queries as php-facts' `bindings` record it: the key, a route's field
   (`{post:slug}`) or the model's `getRouteKeyName()` when it returns a literal column, which must
   be a text column the model maps (the path's text is compared with it). A binding php-facts

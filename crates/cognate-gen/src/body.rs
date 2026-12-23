@@ -3607,6 +3607,9 @@ impl<'c, 'a> T<'c, 'a> {
         {
             return Some(None);
         }
+        if let Some(m) = self.ctx.app.and_then(|a| a.model(&model)) {
+            return self.quiet_fill(line, var, m, items);
+        }
         let columns = self.ctx.fields.get(&model).cloned().unwrap_or_default();
         let mut fields = Vec::new();
         for item in items {
