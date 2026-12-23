@@ -4471,8 +4471,8 @@ differential test covers behaviour, on the same requests.
   `ValidatesAttributes::validateDate`, `Validation/Concerns/ValidatesAttributes.php:593-610`), and
   Eloquent's `asDateTime` passes what isn't `Y-m-d` or the connection's date format to
   `Date::parse` (`Database/Eloquent/Concerns/HasAttributes.php:1562-1606`); nothing in the app
-  narrows the format. laravel-rust 0.1.5 has no `strtotime()` grammar: its `date` rule takes
-  `YYYY-MM-DD` only (`laravel-rust-http` `src/validation/dates.rs:11-23`, `:141-151`). The route
+  narrows the format. The generated `date` rule has no `strtotime()` grammar either: it reads
+  `Y-m-d`, `Y-m-d H:i[:s]` and ISO 8601, and answers 501 for any other text. The route
   stays translated with a run-time gap: the forms the generated code reads (`Y-m-d`,
   `Y-m-d H:i(:s(.u))`, `T` or a space, `Z` or an offset) are written as PHP writes them, any other
   text answers 501. No recorded request sends the field. Closing it means porting

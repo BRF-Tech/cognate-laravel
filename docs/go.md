@@ -600,8 +600,7 @@ The constructs the target doesn't render yet:
 - **Values:** some Carbon operations and date format letters, building an exception value other than
   one of the app's with literal arguments, some PHP runtime operations (the rendered ones are in
   `templates/php/values.go` and `templates/php/coll.go`).
-- **Views and inputs:** views that call model methods or `@vite`; uploaded files in inputs; the
-  `filled` rule.
+- **Views and inputs:** views that call model methods; uploaded files in inputs.
 - **Services:** `app($class)` with a computed name; a runtime function the printer has no Go for (the
   report names it).
 

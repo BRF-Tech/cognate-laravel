@@ -17,6 +17,8 @@ pub struct Triggers {
     pub lazy_loading: usize,
 }
 
+/// By the layer alone: a file of a `deterministic` layer can still hold what the generator answers
+/// 501 for, such as a form request with `prepareForValidation()`.
 fn layer_default(layer: &str) -> &'static str {
     match layer {
         "filament_resource"
