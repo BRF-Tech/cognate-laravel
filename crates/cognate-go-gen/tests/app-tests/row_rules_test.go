@@ -19,7 +19,11 @@ import (
 // arrayInUnique counts the cases of `unique` with an array for a value, a 501.
 const arrayInUnique = 18 * 11
 
-func checkRowRules(t *testing.T, column int, url string, driver db.Driver) {
+// missingColumn counts the cases of a column the table doesn't have. PHP's SQLite reads its quoted
+// name as text; the app answers a 501. PostgreSQL refuses the query on both sides.
+const missingColumn = 32
+
+func checkRowRules(t *testing.T, column int, url string, driver db.Driver, want501 int) {
 	t.Helper()
 	text, err := os.ReadFile("../../../cognate-gen/tests/fixtures/row-rules.json")
 	if err != nil {
@@ -78,13 +82,13 @@ func checkRowRules(t *testing.T, column int, url string, driver db.Driver) {
 			t.Errorf("%s of %s: %v (%v), PHP %v", rule, c[1], got, err, want)
 		}
 	}
-	if stops != arrayInUnique {
-		t.Errorf("%d cases answer 501, want %d", stops, arrayInUnique)
+	if stops != want501 {
+		t.Errorf("%d cases answer 501, want %d", stops, want501)
 	}
 }
 
 func TestRowRulesOnSQLite(t *testing.T) {
-	checkRowRules(t, 2, "sqlite::memory:", sqlite.Driver)
+	checkRowRules(t, 2, "sqlite::memory:", sqlite.Driver, arrayInUnique+missingColumn)
 }
 
 func TestRowRulesOnPostgreSQL(t *testing.T) {
@@ -95,5 +99,5 @@ func TestRowRulesOnPostgreSQL(t *testing.T) {
 	if !explicitDatabase(url) {
 		t.Fatal("COGNATE_TEST_PG_URL must be a PostgreSQL URL with an explicit host and database")
 	}
-	checkRowRules(t, 3, url, postgres.Driver)
+	checkRowRules(t, 3, url, postgres.Driver, arrayInUnique)
 }
