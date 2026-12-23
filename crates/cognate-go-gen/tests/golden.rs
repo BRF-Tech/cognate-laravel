@@ -4120,7 +4120,7 @@ const OVERRIDE_PATHS: &[(&str, &str, &str, &[&str])] = &[
     ("ShroudController", "attrs", "501", &["attributesToArray()"]),
     ("ShroudController", "encoded", "501", &["json_encode()"]),
     ("ShroudController", "responded", "501", &["getHidden()"]),
-    ("ShroudController", "paged", "501", &["paginate()"]),
+    ("ShroudController", "paged", "501", &["getHidden()"]),
     ("ShroudController", "resource", "501", &["new JsonResource"]),
     (
         "ShroudController",
