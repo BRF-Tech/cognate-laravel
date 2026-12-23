@@ -20,12 +20,12 @@ mod json_float {
 
 use std::collections::BTreeMap;
 
-use json_float::{PhpJsonFloats, json_is_finite};
+use json_float::{PhpJsonText, json_is_finite};
 
 /// `v` as a JSON answer writes it.
 fn answer<T: serde::Serialize>(v: &T) -> String {
     let mut out = Vec::new();
-    let mut writer = serde_json::Serializer::with_formatter(&mut out, PhpJsonFloats);
+    let mut writer = serde_json::Serializer::with_formatter(&mut out, PhpJsonText);
     v.serialize(&mut writer).unwrap();
     String::from_utf8(out).unwrap()
 }
@@ -136,12 +136,11 @@ fn a_nan_or_inf_anywhere_is_found() {
 }
 
 /// Without a float, the bytes are serde_json's own writer's (`serde_json::to_vec`, laravel-rust's
-/// `Json`): a slash, text that isn't ASCII, a control character, nested arrays, integers.
+/// `Json`), a slash and text that isn't ASCII aside: a control character, nested arrays, integers.
 #[test]
 fn every_other_byte_is_serde_jsons() {
     let value = serde_json::json!({
-        "path": "a/b\\c",
-        "name": "Ünïcødé ✓ 漢字 😀",
+        "path": "a\\b",
         "ctl": "tab\there\u{1}\u{1f}\n\"q\"",
         "nested": [[1, -2, [3]], [], {}, [{ "k": null }]],
         "int": 9_007_199_254_740_993_i64,
@@ -151,5 +150,19 @@ fn every_other_byte_is_serde_jsons() {
     assert_eq!(
         answer(&value).into_bytes(),
         serde_json::to_vec(&value).unwrap()
+    );
+}
+
+/// `json_encode` without flags writes `/` as `\/` and a character outside ASCII as `\uXXXX`
+/// (UTF-16), in keys too, and leaves DEL, `<`, `>`, `&` and `'` alone.
+#[test]
+fn text_is_written_as_json_encode_writes_it() {
+    let value = serde_json::json!({ "q/r": "\u{131}\u{1f600}/\"\\\n\u{1f}\u{7f}<b>&'", "\u{e9}": [""] });
+    let mut out = Vec::new();
+    let mut writer = serde_json::Serializer::with_formatter(&mut out, PhpJsonText);
+    serde::Serialize::serialize(&value, &mut writer).unwrap();
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "{\"q\\/r\":\"\\u0131\\ud83d\\ude00\\/\\\"\\\\\\n\\u001f\u{7f}<b>&'\",\"\\u00e9\":[\"\"]}"
     );
 }

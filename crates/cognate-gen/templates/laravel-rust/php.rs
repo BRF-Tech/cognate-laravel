@@ -1650,8 +1650,8 @@ pub fn check_json_gap() -> laravel::Result<()> {
 }
 
 /// A JSON answer (`response()->json()`, an array or a model a route returns): laravel-rust's
-/// `Json` with the floats Laravel's `JsonResponse` writes (`json_encode`, [`PhpJsonFloats`]).
-/// Every other byte is the same as laravel-rust's `Json`'s.
+/// `Json` with the text Laravel's `JsonResponse` writes (`json_encode` with no flags): its
+/// floats, `/` and characters outside ASCII ([`PhpJsonText`]).
 pub struct Json<T>(pub T);
 
 impl Json<Value> {
@@ -1687,7 +1687,7 @@ pub fn check_json_depth(value: &Value) -> laravel::Result<()> {
 impl<T: serde::Serialize> laravel::http::IntoResponse for Json<T> {
     fn into_response(self) -> laravel::http::Response {
         let mut body = Vec::new();
-        let mut writer = serde_json::Serializer::with_formatter(&mut body, PhpJsonFloats);
+        let mut writer = serde_json::Serializer::with_formatter(&mut body, PhpJsonText);
         match serde::Serialize::serialize(&self.0, &mut writer) {
             Ok(()) => laravel::http::IntoResponse::into_response((
                 [(

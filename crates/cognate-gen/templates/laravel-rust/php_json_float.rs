@@ -1,16 +1,41 @@
 
 // ---------------------------------------------------------------------------------------------
-// JSON answers' floats
+// JSON answers' text
 // ---------------------------------------------------------------------------------------------
 
 /// The writer of a JSON answer ([`Json`]): serde_json's compact writer, the one
 /// `serde_json::to_vec` (laravel-rust's `Json`) uses, with PHP's text for a float, as
 /// `json_encode` writes it with `serialize_precision=-1` ([`float_repr`]: `12.0` is `12`,
-/// `1.0E+17` is `1.0e+17`). Every other byte is serde_json's. serde_json writes `null` for a NAN
-/// or an INF without asking the writer: [`json_is_finite`] finds them first.
-pub struct PhpJsonFloats;
+/// `1.0E+17` is `1.0e+17`), and with `/` as `\\/` and a character outside ASCII as `\\uXXXX`
+/// (UTF-16), which `json_encode` writes without flags. Every other byte is serde_json's.
+/// serde_json writes `null` for a NAN or an INF without asking the writer: [`json_is_finite`]
+/// finds them first.
+pub struct PhpJsonText;
 
-impl serde_json::ser::Formatter for PhpJsonFloats {
+impl serde_json::ser::Formatter for PhpJsonText {
+    fn write_string_fragment<W: ?Sized + std::io::Write>(
+        &mut self,
+        writer: &mut W,
+        fragment: &str,
+    ) -> std::io::Result<()> {
+        let mut plain = 0;
+        for (at, c) in fragment.char_indices() {
+            if c != '/' && c.is_ascii() {
+                continue;
+            }
+            writer.write_all(&fragment.as_bytes()[plain..at])?;
+            plain = at + c.len_utf8();
+            if c == '/' {
+                writer.write_all(b"\\/")?;
+            } else {
+                for unit in c.encode_utf16(&mut [0_u16; 2]) {
+                    write!(writer, "\\u{unit:04x}")?;
+                }
+            }
+        }
+        writer.write_all(&fragment.as_bytes()[plain..])
+    }
+
     fn write_f64<W: ?Sized + std::io::Write>(
         &mut self,
         writer: &mut W,

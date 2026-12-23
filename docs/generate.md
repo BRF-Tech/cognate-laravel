@@ -1385,6 +1385,8 @@ same rules into a tree the target prints as `should_render_json`, which decides 
 A route returning a scalar sends PHP's text as HTML. For example, returning `0.1 + 0.2`
 writes `0.3`. Passing the same value to `response()->json()` writes `0.30000000000000004`.
 The first uses PHP's 14 significant digits. A JSON response uses `serialize_precision=-1`.
+A JSON response's text is `json_encode`'s without flags on both targets: `/` as `\/`, a character
+outside ASCII as `\uXXXX`. `response()->json()` with encoding options answers 501.
 Laravel binds a floating-point SQL parameter using the same text as the scalar response.
 For a typed double the Rust target parses that text before binding it.
 
