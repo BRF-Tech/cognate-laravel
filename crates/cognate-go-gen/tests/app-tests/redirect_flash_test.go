@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"strconv"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -69,12 +70,31 @@ func TestRedirectFlash(t *testing.T) {
 		if err := json.Unmarshal(got, &session); err != nil {
 			t.Fatal(err)
 		}
-		if res.StatusCode != c.Status || res.Header.Get("Location") != c.Location || !reflect.DeepEqual(session, c.Session) {
+		if res.StatusCode != c.Status || res.Header.Get("Location") != c.Location || !reflect.DeepEqual(phpArray(session), phpArray(c.Session)) {
 			want, _ := json.Marshal(c.Session)
 			t.Errorf("%s after %q, referer %q\n got  %d %s %s\n want %d %s %s", c.Path, c.Before, c.Referer,
 				res.StatusCode, res.Header.Get("Location"), got, c.Status, c.Location, want)
 		}
 	}
+}
+
+// phpArray has a JSON list as the object of its indexes: both are one PHP array.
+func phpArray(v any) any {
+	out := map[string]any{}
+	switch v := v.(type) {
+	case []any:
+		for i, item := range v {
+			out[strconv.Itoa(i)] = phpArray(item)
+		}
+	case map[string]any:
+		for k, item := range v {
+			out[k] = phpArray(item)
+		}
+	default:
+		return v
+	}
+
+	return out
 }
 
 // sessionProbe copies what a handler left in the session to kept.

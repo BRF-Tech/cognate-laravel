@@ -541,4 +541,3 @@ func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 	// Its cache headers come from RouteClaim (PageCacheControl, PrepareCacheHeaders).
 	return HTMLResponse(page, status), true
 }
-

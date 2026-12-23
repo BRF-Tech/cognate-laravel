@@ -57,7 +57,11 @@ foreach ([
 ] as [$path, $referer, $before]) {
     $app->make('session')->forgetDrivers();
     $session = $app->make('session')->driver();
-    $app->forgetInstance('session.store');
+    // Each case is a process of its own, as PHP runs a request: these keep the session they first saw.
+    foreach (['session.store', 'redirect', Illuminate\Contracts\Routing\ResponseFactory::class] as $kept) {
+        $app->forgetInstance($kept);
+    }
+    Illuminate\Support\Facades\Facade::clearResolvedInstances();
     $cookies = [];
     foreach (array_filter([$before, $path]) as $uri) {
         $request = Illuminate\Http\Request::create($uri, 'GET', cookies: $cookies, server: ['HTTP_ACCEPT' => 'text/html']);

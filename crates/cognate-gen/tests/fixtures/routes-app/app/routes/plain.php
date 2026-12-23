@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\AnchorController;
 use App\Http\Controllers\DefaultsController;
-use App\Http\Controllers\FlashController;
 use App\Http\Controllers\HookController;
 use App\Http\Controllers\KiteController;
 use App\Http\Controllers\MapController;
@@ -77,7 +76,7 @@ Route::middleware('api')->group(function () {
 });
 
 // Redirects that read and write the session.
-Route::middleware('web')->controller(FlashController::class)->group(function (): void {
+Route::middleware('web')->controller(\App\Http\Controllers\FlashController::class)->group(function (): void {
     Route::get('flash/done', 'done')->name('flash.done');
     Route::get('flash/named/{who}', 'named');
     Route::get('flash/helper', 'helper');

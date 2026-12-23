@@ -8,6 +8,26 @@ fn app() -> laravel::Application {
     crate::routes_app(&[])
 }
 
+/// A JSON list as the object of its indexes: both are one PHP array.
+fn php_array(v: &Value) -> Value {
+    match v {
+        Value::Array(items) => Value::Object(
+            items
+                .iter()
+                .enumerate()
+                .map(|(i, item)| (i.to_string(), php_array(item)))
+                .collect(),
+        ),
+        Value::Object(fields) => Value::Object(
+            fields
+                .iter()
+                .map(|(k, item)| (k.clone(), php_array(item)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
 #[laravel::test(app = app)]
 async fn redirects_and_their_flash_answer_as_php(app: laravel::Application) {
     let cases: Vec<Value> =
@@ -61,7 +81,7 @@ async fn redirects_and_their_flash_answer_as_php(app: laravel::Application) {
         let want = &case["session"];
         if u64::from(status) != case["status"].as_u64().unwrap()
             || location.as_deref() != case["location"].as_str()
-            || &Value::Object(kept.clone()) != want
+            || php_array(&Value::Object(kept.clone())) != php_array(want)
         {
             wrong.push(format!(
                 "{} after {}, referer {}\n  got  {status} {location:?} {}\n  want {} {} {want}",
