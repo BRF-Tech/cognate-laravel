@@ -2322,11 +2322,27 @@ func YardControllerBerths(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/ports/{id}/eager`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level expression (body_app): AppE::Coll
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerEager(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\YardController::eager(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Port]().With("berths"), cognate_go2, cognate_go2, "App\\Models\\Port")
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoadedOne(&cognate_go3, "berths")
+	port := cognate_go3
+	_ = port
+	count := int64(len(port.Berths))
+	_ = count
+	return php.JSONResponse(php.Object{{Key: "count", Value: count}, {Key: "port", Value: port}}, 200)
 }
 
 // YardControllerHelped is PHP's `App\Http\Controllers\YardController@helped` (app/Http/Controllers/YardController.php:563).
@@ -2482,10 +2498,30 @@ func YardControllerPlain(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/ports/{id}/touched`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level expression (body_app): AppE::Coll
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:552` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func YardControllerTouched(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\YardController::touched(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Port](), cognate_go2, cognate_go2, "App\\Models\\Port")
+	if err != nil {
+		return web.Fail(err)
+	}
+	port := cognate_go3
+	_ = port
+	cognate_go4, err := php.Get(r, model.Query[models.Berth]().Where("port_id", "=", port.ID).WhereNotNull("port_id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	count := int64(len(cognate_go4))
+	_ = count
 	return php.NotTranslated()
 }
 

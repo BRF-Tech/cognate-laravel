@@ -23,8 +23,8 @@
   "summary": {
     "units": 225,
     "by_status": {
-      "generated": 200,
-      "partial": 25
+      "generated": 207,
+      "partial": 18
     },
     "by_kind": {
       "config": {
@@ -37,8 +37,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 84,
-        "partial": 12
+        "generated": 86,
+        "partial": 10
       },
       "input": {
         "generated": 16
@@ -53,8 +53,8 @@
         "generated": 9
       },
       "route": {
-        "generated": 85,
-        "partial": 12
+        "generated": 90,
+        "partial": 7
       },
       "service": {
         "generated": 1
@@ -64,14 +64,11 @@
   "routes": {
     "total": 97,
     "registered": 97,
-    "complete": 85,
+    "complete": 90,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 1,
       "not translated yet: laravel-go: a route dispatcher": 3,
-      "not translated yet: laravel-go: a view the target didn't convert": 3,
-      "not translated yet: laravel-go: an app-level expression (body_app)": 1,
       "not translated yet: read of a model PHP soft-deletes that may show deleted rows": 1,
       "not translated yet: route parameter of an unsupported type": 1,
       "not translated yet: route parameters that don't equal the route's by position": 2
@@ -80,9 +77,9 @@
   },
   "coverage": {
     "methods_total": 96,
-    "methods_translated": 87,
+    "methods_translated": 92,
     "expressions_total": 795,
-    "expressions_translated": 697
+    "expressions_translated": 756
   },
   "lang": {
     "locales": [
@@ -635,14 +632,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD ledger-barges/{barge}/loaded",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "source": "app/Http/Controllers/LedgerController.php:62",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET ledger-barges/{barge}/loaded",
         "php": "App\\Http\\Controllers\\LedgerController@loaded"
       }
@@ -650,19 +644,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD ledger-barges/{barge}/when",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level expression (body_app)",
-          "location": "app/Http/Controllers/LedgerController.php:76",
-          "evidence": "AppE::Coll"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "source": "app/Http/Controllers/LedgerController.php:76",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET ledger-barges/{barge}/when",
         "php": "App\\Http\\Controllers\\LedgerController@when"
       }
@@ -670,19 +656,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD ledger-counted",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/LedgerController.php:110",
-          "evidence": "ledger.counted"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "source": "app/Http/Controllers/LedgerController.php:110",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET ledger-counted",
         "php": "App\\Http\\Controllers\\LedgerController@counted"
       }
@@ -690,19 +668,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD ledger-crews",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/LedgerController.php:83",
-          "evidence": "ledger.crews"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "source": "app/Http/Controllers/LedgerController.php:83",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET ledger-crews",
         "php": "App\\Http\\Controllers\\LedgerController@crews"
       }
@@ -710,19 +680,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD ledger-crews/short",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/LedgerController.php:90",
-          "evidence": "ledger.short"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "source": "app/Http/Controllers/LedgerController.php:90",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET ledger-crews/short",
         "php": "App\\Http\\Controllers\\LedgerController@short"
       }
@@ -2198,21 +2160,15 @@
           "construct": "compact()",
           "location": "app/Http/Controllers/LedgerController.php:114",
           "evidence": "`compact('barges')`: builds an array from variable names given as strings"
-        },
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/LedgerController.php:110",
-          "evidence": "ledger.counted"
         }
       ],
       "file": "handlers/ledger_controller.go",
       "source": "app/Http/Controllers/LedgerController.php:110",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0,
+        "expressions_translated": 12,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -2225,21 +2181,15 @@
           "construct": "compact()",
           "location": "app/Http/Controllers/LedgerController.php:87",
           "evidence": "`compact('crews')`: builds an array from variable names given as strings"
-        },
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/LedgerController.php:83",
-          "evidence": "ledger.crews"
         }
       ],
       "file": "handlers/ledger_controller.go",
       "source": "app/Http/Controllers/LedgerController.php:83",
       "details": {
         "expressions": 11,
-        "expressions_translated": 0,
+        "expressions_translated": 11,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -2309,16 +2259,7 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@loaded",
       "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/LedgerController.php:66 (its first gap), 501 from there; nothing before it writes"
-      ],
       "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "view reads a model attribute that isn't a field or a generated relation",
-          "location": "app/Http/Controllers/LedgerController.php:66",
-          "evidence": "`$barge->moorings` in resources/views/ledger/loaded.blade.php"
-        },
         {
           "class": "dynamic",
           "construct": "compact()",
@@ -2329,12 +2270,10 @@
       "file": "handlers/ledger_controller.go",
       "source": "app/Http/Controllers/LedgerController.php:62",
       "details": {
-        "cut": "app/Http/Controllers/LedgerController.php:66",
-        "cut_reason": "gap",
         "expressions": 16,
-        "expressions_translated": 12,
+        "expressions_translated": 16,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -2361,22 +2300,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@short",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/LedgerController.php:90",
-          "evidence": "ledger.short"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/ledger_controller.go",
       "source": "app/Http/Controllers/LedgerController.php:90",
       "details": {
         "expressions": 11,
-        "expressions_translated": 0,
+        "expressions_translated": 11,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -2408,22 +2339,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@when",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level expression (body_app)",
-          "location": "app/Http/Controllers/LedgerController.php:76",
-          "evidence": "AppE::Coll"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/ledger_controller.go",
       "source": "app/Http/Controllers/LedgerController.php:76",
       "details": {
         "expressions": 21,
-        "expressions_translated": 0,
+        "expressions_translated": 21,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -3256,21 +3179,9 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: a view the target didn't convert",
-      "count": 6,
-      "first": "app/Http/Controllers/LedgerController.php:110"
-    },
-    {
-      "class": "not_yet",
       "construct": "laravel-go: a route dispatcher",
       "count": 3,
       "first": null
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: an app-level expression (body_app)",
-      "count": 2,
-      "first": "app/Http/Controllers/LedgerController.php:76"
     },
     {
       "class": "not_yet",
@@ -3301,12 +3212,6 @@
       "construct": "route parameter of an unsupported type",
       "count": 1,
       "first": "app/Http/Controllers/BargeController.php:47"
-    },
-    {
-      "class": "not_yet",
-      "construct": "view reads a model attribute that isn't a field or a generated relation",
-      "count": 1,
-      "first": "app/Http/Controllers/LedgerController.php:66"
     }
   ],
   "bridge": {

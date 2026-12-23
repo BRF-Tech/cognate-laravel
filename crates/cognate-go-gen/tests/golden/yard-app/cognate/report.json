@@ -26,10 +26,10 @@
   "summary": {
     "units": 322,
     "by_status": {
-      "generated": 175,
+      "generated": 177,
       "kept-in-PHP": 1,
       "needs_decision": 2,
-      "partial": 144
+      "partial": 142
     },
     "by_kind": {
       "error_pages": {
@@ -42,8 +42,8 @@
         "generated": 4
       },
       "handler": {
-        "generated": 77,
-        "partial": 69
+        "generated": 78,
+        "partial": 68
       },
       "input": {
         "needs_decision": 2
@@ -57,19 +57,19 @@
         "partial": 5
       },
       "route": {
-        "generated": 77,
-        "partial": 69
+        "generated": 78,
+        "partial": 68
       }
     }
   },
   "routes": {
     "total": 146,
     "registered": 146,
-    "complete": 77,
+    "complete": 78,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 35,
+      "guard prefix": 36,
       "not translated yet: ->toArray()": 1,
       "not translated yet: Eloquent `Pail::forceCreate()`": 1,
       "not translated yet: JSON of a many-to-many relation's models": 3,
@@ -77,7 +77,6 @@
       "not translated yet: JSON of a model with a time column without a date cast": 1,
       "not translated yet: Vat::create()": 2,
       "not translated yet: a returned model that may be new": 2,
-      "not translated yet: laravel-go: an app-level expression (body_app)": 2,
       "not translated yet: laravel-go: loading a relation of this kind": 1,
       "not translated yet: laravel-go: the PHP runtime operation `cloned` (AppE::Php)": 1,
       "not translated yet: laravel-go: with() of a relation of this kind": 1,
@@ -91,9 +90,9 @@
   },
   "coverage": {
     "methods_total": 148,
-    "methods_translated": 79,
+    "methods_translated": 80,
     "expressions_total": 2284,
-    "expressions_translated": 1258
+    "expressions_translated": 1285
   },
   "units": [
     {
@@ -572,18 +571,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/ports/{id}/eager",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level expression (body_app)",
-          "location": "app/Http/Controllers/YardController.php:555",
-          "evidence": "AppE::Coll"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/ports/{id}/eager",
         "php": "App\\Http\\Controllers\\YardController@eager"
       }
@@ -677,14 +668,6 @@
       "status": "partial",
       "reasons": [
         "handler body is a 501 stub (see its handler unit)"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level expression (body_app)",
-          "location": "app/Http/Controllers/YardController.php:547",
-          "evidence": "AppE::Coll"
-        }
       ],
       "file": "routes/api.go",
       "details": {
@@ -2688,22 +2671,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@eager",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level expression (body_app)",
-          "location": "app/Http/Controllers/YardController.php:555",
-          "evidence": "AppE::Coll"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/yard_controller.go",
       "source": "app/Http/Controllers/YardController.php:555",
       "details": {
         "expressions": 18,
-        "expressions_translated": 0,
+        "expressions_translated": 18,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -4812,8 +4787,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@touched",
       "status": "partial",
       "reasons": [
-        "The handler returns 501 before running any checks in the body.",
-        "The analysis stopped at app/Http/Controllers/YardController.php:552. No part of this body runs."
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:552 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -4821,12 +4795,6 @@
           "construct": "JSON of a model with a relation PHP loaded on it",
           "location": "app/Http/Controllers/YardController.php:552",
           "evidence": "`Port::berths`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it"
-        },
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level expression (body_app)",
-          "location": "app/Http/Controllers/YardController.php:547",
-          "evidence": "AppE::Coll"
         }
       ],
       "file": "handlers/yard_controller.go",
@@ -4835,7 +4803,7 @@
         "cut": "app/Http/Controllers/YardController.php:552",
         "cut_reason": "gap",
         "expressions": 16,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
         "methods_translated": 0
       }
@@ -5505,12 +5473,6 @@
       "construct": "JSON of a model with a time column without a date cast",
       "count": 4,
       "first": "app/Http/Controllers/YardController.php:754"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: an app-level expression (body_app)",
-      "count": 4,
-      "first": "app/Http/Controllers/YardController.php:555"
     },
     {
       "class": "not_yet",

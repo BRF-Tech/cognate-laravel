@@ -6,6 +6,7 @@ package phprt
 import (
 	"bytes"
 	"encoding/hex"
+	"strconv"
 	"strings"
 
 	"app/php"
@@ -294,12 +295,27 @@ func Bin2hex(s string) string {
 }
 
 // JsonEncode is the service's json_encode call. PHP returns false on failure
-// unless JSON_THROW_ON_ERROR requests a catchable JsonException.
+// unless JSON_THROW_ON_ERROR requests a catchable JsonException. A flag php.JSONEncode doesn't
+// follow stops it.
 func JsonEncode(v Value, flags int64) Value {
 	const jsonPartialOutputOnError = 512
 	const jsonThrowOnError = 4_194_304
+	const followed = php.JSONBlade | php.JSONForceObject | php.JSONUnescapedSlashes | php.JSONPrettyPrint |
+		php.JSONUnescapedUnicode | php.JSONPreserveZeroFraction | php.JSONUnescapedLineTerms |
+		jsonPartialOutputOnError | jsonThrowOnError
+	if other := flags &^ followed; other != 0 {
+		stop("json_encode() with the flags " + strconv.FormatInt(other, 10) + " isn't translated")
+	}
 	data := ToJSON(v)
-	if msg := php.JSONEncodeError(data); msg != "" && flags&jsonPartialOutputOnError == 0 {
+	if msg := php.JSONEncodeError(data); msg != "" {
+		if flags&jsonPartialOutputOnError != 0 {
+			// PHP writes 0 for the number; the rest of what it writes isn't followed.
+			if msg != "Inf and NaN cannot be JSON encoded" {
+				stop("json_encode() of a part of a value isn't translated: " + msg)
+			}
+
+			return php.JSONEncode(data, int(flags))
+		}
 		if flags&jsonThrowOnError != 0 {
 			Throw("JsonException", msg)
 		}

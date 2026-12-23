@@ -2040,6 +2040,7 @@ pub const JSON_HEX_TAG: i64 = 1;
 pub const JSON_HEX_AMP: i64 = 2;
 pub const JSON_HEX_APOS: i64 = 4;
 pub const JSON_HEX_QUOT: i64 = 8;
+pub const JSON_FORCE_OBJECT: i64 = 16;
 pub const JSON_UNESCAPED_SLASHES: i64 = 64;
 pub const JSON_PRETTY_PRINT: i64 = 128;
 pub const JSON_UNESCAPED_UNICODE: i64 = 256;
@@ -2053,16 +2054,16 @@ pub const JSON_JS: i64 = JSON_BLADE | JSON_UNESCAPED_UNICODE;
 
 /// PHP's `json_encode($value, $flags)` for the flags above (ext/json `json_encoder.c`,
 /// `php_json_escape_string` and `php_json_encode_double`): a string's `"` `\` `/` and control
-/// characters escaped (lower-case hex), `<` `>` `&` `'` `"` as `<` `>` `&` `'`
-/// `"` under the `JSON_HEX_*` flags, characters past ASCII as `\uXXXX` (UTF-16) unless
+/// characters escaped (lower-case hex), `<` `>` `&` `'` `"` as `\u003C` `\u003E` `\u0026` `\u0027`
+/// `\u0022` under the `JSON_HEX_*` flags, characters past ASCII as `\uXXXX` (UTF-16) unless
 /// `JSON_UNESCAPED_UNICODE` (U+2028 and U+2029 stay escaped without
 /// `JSON_UNESCAPED_LINE_TERMINATORS`); floats as [`float_repr`] writes them, `.0` added to one
 /// without a `.` under `JSON_PRESERVE_ZERO_FRACTION`. A Rust string is valid UTF-8, so
 /// `JSON_INVALID_UTF8_*` change nothing. `JSON_PRETTY_PRINT` puts each element of a non-empty
 /// array or object on its own line, indented four spaces a level, with a space after a key's `:`
 /// (`php_json_pretty_print_char` and `php_json_pretty_print_indent`); an empty one stays `[]` or
-/// `{}`. Other flags (`JSON_FORCE_OBJECT`, `JSON_NUMERIC_CHECK`) aren't followed: the generator
-/// never passes them.
+/// `{}`. `JSON_FORCE_OBJECT` writes a list as an object of its indexes. Other flags
+/// (`JSON_NUMERIC_CHECK`) aren't followed: the generator never passes them.
 pub fn php_json_encode_flags(v: &Value, flags: i64) -> String {
     let mut out = String::new();
     json_encode_value(v, flags, 0, &mut out);
@@ -2097,18 +2098,23 @@ fn json_encode_value(v: &Value, flags: i64, depth: usize, out: &mut String) {
         },
         Value::String(s) => json_encode_text(s, flags, out),
         Value::Array(items) => {
-            out.push('[');
+            let object = flags & JSON_FORCE_OBJECT != 0;
+            out.push(if object { '{' } else { '[' });
             for (i, x) in items.iter().enumerate() {
                 if i > 0 {
                     out.push(',');
                 }
                 json_pretty_line(flags, depth + 1, out);
+                if object {
+                    json_encode_text(&i.to_string(), flags, out);
+                    out.push_str(if flags & JSON_PRETTY_PRINT != 0 { ": " } else { ":" });
+                }
                 json_encode_value(x, flags, depth + 1, out);
             }
             if !items.is_empty() {
                 json_pretty_line(flags, depth, out);
             }
-            out.push(']');
+            out.push(if object { '}' } else { ']' });
         }
         Value::Object(map) => {
             out.push('{');
@@ -2171,14 +2177,24 @@ fn json_encode_text(s: &str, flags: i64, out: &mut String) {
 /// string as its JSON between single quotes, `[]` and `{}` as they are, another array as
 /// `JSON.parse('..')` of its JSON encoded again (`:140`), a number, a boolean or null as its JSON;
 /// every `json_encode` with [`JSON_JS`] (the first one also `JSON_INVALID_UTF8_SUBSTITUTE`,
-/// `:121`, which changes nothing for Rust text).
-pub fn js_from(v: &Value) -> String {
-    let json = php_json_encode_flags(v, JSON_JS);
+/// `:121`, which changes nothing for Rust text). Laravel 12 escapes text other than ASCII, so
+/// `None` when the text depends on it and the app's `major` isn't known.
+pub fn js_from(v: &Value, major: Option<u64>) -> Option<String> {
+    let plain = js_from_with(v, JSON_JS);
+    if major == Some(13) {
+        return Some(plain);
+    }
+    let escaped = js_from_with(v, JSON_BLADE);
+    (major == Some(12) || escaped == plain).then_some(escaped)
+}
+
+fn js_from_with(v: &Value, flags: i64) -> String {
+    let json = php_json_encode_flags(v, flags);
     match v {
         Value::String(_) => format!("'{}'", &json[1..json.len() - 1]),
         _ if json == "[]" || json == "{}" => json,
         Value::Array(_) | Value::Object(_) => {
-            let again = php_json_encode_flags(&Value::String(json), JSON_JS);
+            let again = php_json_encode_flags(&Value::String(json), flags);
             format!("JSON.parse('{}')", &again[1..again.len() - 1])
         }
         _ => json,
@@ -3211,7 +3227,7 @@ mod tests {
             JSON_PRESERVE_ZERO_FRACTION,
         ];
         for (value, expected) in &cases {
-            assert_eq!(js_from(value), expected[0], "Js::from({value})");
+            assert_eq!(js_from(value, Some(13)).unwrap(), expected[0], "Js::from({value})");
             for (i, f) in all.iter().enumerate() {
                 assert_eq!(php_json_encode_flags(value, *f), expected[i + 1], "json_encode({value}, {f})");
             }
