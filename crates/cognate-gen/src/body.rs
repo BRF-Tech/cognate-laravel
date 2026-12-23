@@ -1392,6 +1392,8 @@ struct T<'c, 'a> {
     /// What each `return` of a function gives, and the variables returned.
     returns_held: Vec<Option<created::Held>>,
     returns_recent: Vec<created::Recent>,
+    /// The order of the relations loaded on what each `return` gives (`T::load_order`).
+    returns_order: Vec<Option<Vec<String>>>,
     /// The variables whose array a model's write takes, and the arrays they hold (`body_mass.rs`).
     mass_vars: std::collections::BTreeSet<String>,
     /// The variables whose model the body shows (`mass::shown`).
@@ -1493,6 +1495,9 @@ struct T<'c, 'a> {
     /// Variables holding models a query with `with()` gave, and the relation paths it loaded
     /// (`a`, `a.b`): reads of those relations read the loaded value (v0.11, `body_app.rs`).
     loaded: BTreeMap<String, std::collections::BTreeSet<String>>,
+    /// The relation paths loaded on a variable's model or models, in the order PHP loaded them
+    /// (`body_loads.rs`). `None`: it depends on the branch that ran.
+    load_order: BTreeMap<String, Option<Vec<String>>>,
     /// A route handler's PHP statements: what a returned resource's model holds is followed
     /// through them (`body_resource.rs`).
     php_body: Option<Vec<Stmt>>,
@@ -3158,6 +3163,7 @@ impl<'c, 'a> T<'c, 'a> {
             shown: std::cell::RefCell::new(std::collections::BTreeSet::new()),
             returns_held: Vec::new(),
             returns_recent: Vec::new(),
+            returns_order: Vec::new(),
             mass_vars: std::collections::BTreeSet::new(),
             shown_models: std::collections::BTreeSet::new(),
             shows_write: true,
@@ -3210,6 +3216,7 @@ impl<'c, 'a> T<'c, 'a> {
             row_counts: std::collections::BTreeMap::new(),
             php_loaded: Vec::new(),
             load_statements: std::collections::BTreeSet::new(),
+            load_order: BTreeMap::new(),
             kept_tenant: false,
             changes_why: None,
             changes: changes::State::default(),
@@ -4752,6 +4759,12 @@ impl T<'_, '_> {
             }
         }
         let rels = self.ctx.relations.get(&m).cloned().unwrap_or_default();
+        // A nested path, or a relation its definition orders.
+        if wanted.iter().any(|n| !rels.contains_key(n))
+            && let Some(out) = self.load_paths(line, &o, &m, &wanted)
+        {
+            return out.map(|e| (e, Ty::Model(m)));
+        }
         let mut fields = Vec::new();
         for n in wanted {
             if n.contains('.') {
@@ -5311,7 +5324,7 @@ impl T<'_, '_> {
         };
         self.php_loaded.iter().any(|(v, scope, p)| {
             v == var
-                && self.scopes.contains(scope)
+                && (*scope == 0 || self.scopes.contains(scope))
                 && (p == path || p.starts_with(&format!("{path}.")))
         })
     }
@@ -6148,6 +6161,7 @@ impl T<'_, '_> {
     fn assigned(&mut self, name: &str, v: &E) {
         // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
         self.carry(name, v);
+        self.order_loads(name, v);
         self.hold(name, v);
         self.row_counts.remove(name);
         if let E::App(a) = v
@@ -6184,7 +6198,7 @@ impl T<'_, '_> {
             ));
         }
         if let Some(held) = self.held_json(&v, ty) {
-            return held;
+            return self.in_load_order(&v, ty, held);
         }
         // An enum case is comparable by value, but its native representation
         // cannot be written as PHP JSON. Its explicit backing value is scalar.
@@ -6233,7 +6247,10 @@ impl T<'_, '_> {
                 op: "opt_time_json",
                 args: vec![v],
             })),
-            _ => E::ToJson(Box::new(v)),
+            _ => {
+                let out = E::ToJson(Box::new(v.clone()));
+                self.in_load_order(&v, ty, out)
+            }
         }
     }
 

@@ -1784,9 +1784,10 @@ impl T<'_, '_> {
                 if let Expr::Var(v) = &**object {
                     self.load_statements.insert(v.clone());
                 }
-                if let (Expr::Var(v), Some(scope)) = (&**object, self.scopes.last().copied())
+                if let Expr::Var(v) = &**object
                     && !self.reassigned(v)
                 {
+                    let scope = self.scopes.last().copied().unwrap_or(0);
                     let names = args.iter().flat_map(|a| match &a.value {
                         Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
                         one => vec![one],
@@ -7491,7 +7492,7 @@ impl T<'_, '_> {
             return None;
         }
         // PHP registers what a branch loaded for the rest of the body only when it ran.
-        let top = self.scopes.len() == 1;
+        let top = self.scopes.is_empty();
         if !top && wanted.iter().any(|(_, f)| f.is_some()) {
             return None;
         }
@@ -7533,6 +7534,8 @@ impl T<'_, '_> {
                 let parts: Vec<&str> = p.split('.').collect();
                 loaded.extend((1..=parts.len()).map(|n| parts[..n].join(".")));
             }
+            let names: Vec<String> = wanted.iter().map(|(p, _)| p.clone()).collect();
+            self.loaded_here(var, &names, &paths);
         }
         Some(vec![S::Assign {
             name: var.to_owned(),

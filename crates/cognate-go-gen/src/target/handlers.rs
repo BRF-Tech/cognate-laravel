@@ -3658,6 +3658,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                     self.uses("app/php");
                     ("php.Ptr(r.IP())".to_owned(), Ty::Opt(Box::new(Ty::Str)))
                 }
+                // The Go models remember the order their relations were loaded in.
+                AppE::Php {
+                    op: "load_order",
+                    args,
+                } => self.expr(&args[0])?,
                 AppE::Php { op, args } => self.php_op(op, args)?,
                 // An exception as a value (Cognate's body_try.rs): `$e->getMessage()` of a caught
                 // one (php.ExceptionMessage: PHP's message, or fails closed for a Go error PHP

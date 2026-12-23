@@ -1820,6 +1820,40 @@ pub fn json_finite<T: ?Sized + serde::Serialize>(v: &T) -> laravel::Result<Value
         .map_err(|e| laravel::Error::new(laravel::http::StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
+/// A model's JSON, or a list's, with the relations after everything else in the order PHP loaded
+/// them (`Model::relationsToArray()`): `paths` are `with()`'s and `load()`'s, in that order.
+pub fn load_order(value: Value, paths: &[&str]) -> Value {
+    match value {
+        Value::Array(rows) => rows.into_iter().map(|row| load_order(row, paths)).collect(),
+        Value::Object(row) => {
+            let mut firsts: Vec<&str> = Vec::new();
+            for path in paths {
+                let first = path.split('.').next().unwrap_or_default();
+                if !firsts.contains(&first) {
+                    firsts.push(first);
+                }
+            }
+            let mut loaded: Vec<Option<(String, Value)>> = vec![None; firsts.len()];
+            let mut out = serde_json::Map::new();
+            for (key, value) in row {
+                let Some(at) = firsts.iter().position(|first| *first == key) else {
+                    out.insert(key, value);
+                    continue;
+                };
+                let under: Vec<&str> = paths
+                    .iter()
+                    .filter_map(|path| path.strip_prefix(firsts[at])?.strip_prefix('.'))
+                    .collect();
+                let value = if under.is_empty() { value } else { load_order(value, &under) };
+                loaded[at] = Some((key, value));
+            }
+            out.extend(loaded.into_iter().flatten());
+            Value::Object(out)
+        }
+        other => other,
+    }
+}
+
 /// A created model's JSON: the attributes PHP's model holds, `columns` in their order, without
 /// the row's other columns (`left`), then the relations loaded on it.
 pub fn json_held<T: ?Sized + serde::Serialize>(
@@ -2808,6 +2842,20 @@ mod json_gap_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `Model::relationsToArray()`: the relations as they were loaded, after the attributes and
+    /// the counts, a nested path's under its own relation.
+    #[test]
+    fn relations_are_in_the_order_they_were_loaded() {
+        let row = serde_json::json!({"id": 1, "anchors": [], "crews_count": 2,
+            "moorings": [{"id": 3, "barge": {"id": 1}, "chain": null}]});
+        let paths = ["moorings.chain", "moorings.barge", "anchors"];
+        assert_eq!(
+            load_order(serde_json::json!([row]), &paths).to_string(),
+            r#"[{"id":1,"crews_count":2,"moorings":[{"id":3,"chain":null,"barge":{"id":1}}],"anchors":[]}]"#
+        );
+        assert_eq!(load_order(Value::Null, &paths), Value::Null);
+    }
 
     #[test]
     fn database_parameters_use_the_double_read_from_phps_text() {
