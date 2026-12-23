@@ -5567,6 +5567,15 @@ impl T<'_, '_> {
         match (ty, &v) {
             (_, E::JsonObject(_) | E::JsonArray(_)) => v,
             (Ty::Json, _) => v,
+            // `Carbon::toJSON()` has six digits of the fraction, whatever they are.
+            (Ty::Time, _) => E::App(Box::new(AppE::Php {
+                op: "time_json",
+                args: vec![v],
+            })),
+            (Ty::Opt(t), _) if **t == Ty::Time => E::App(Box::new(AppE::Php {
+                op: "opt_time_json",
+                args: vec![v],
+            })),
             _ => E::ToJson(Box::new(v)),
         }
     }

@@ -4007,6 +4007,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 (format!("php.CarbonJSON({})", code(0)), Ty::Json)
             }
+            // The JSON writer has null for a nil time and Carbon's text for another.
+            ("opt_time_json", [Ty::Opt(_)]) => (code(0), Ty::Json),
             ("valid_all", [Ty::Input(_)]) => (format!("{}.Array()", code(0)), Ty::Json),
             ("null_json", []) => ("nil".to_owned(), Ty::Json),
             ("text_empty", [Ty::Str]) => {
