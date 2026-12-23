@@ -4801,6 +4801,16 @@ impl T<'_, '_> {
                                 }
                             }
                         }
+                        Ty::Page(_) => {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "a paginator in a view",
+                                format!("`${k}`"),
+                            );
+                            ok = false;
+                            self.page_view(&v)?
+                        }
                         _ => self.json(v, &ty),
                     };
                     data.push((k.clone(), v));
