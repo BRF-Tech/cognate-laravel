@@ -8869,6 +8869,44 @@ fn a_package_version_outside_the_checked_range_keeps_the_model() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Sanctum's `HasApiTokens` adds the token relation and methods to a model, no scope and no cast,
+/// so the model that uses it is generated as it was without it: at the checked versions only.
+#[test]
+fn a_model_with_sanctums_tokens_is_generated() {
+    let source = root().join("../../php/tests/fixtures/granary-app/app/Models/Member.php");
+    let source = std::fs::read_to_string(source).unwrap();
+    let at = source.rfind("extends Model").expect("Member extends Model");
+    let brace = at + source[at..].find('{').unwrap() + 1;
+    let tokens = format!(
+        "{}\n    use \\Laravel\\Sanctum\\HasApiTokens;\n{}",
+        &source[..brace],
+        &source[brace..]
+    );
+    let lock = |version: &str| {
+        serde_json::json!({"packages": [{"name": "laravel/sanctum", "version": version}]})
+            .to_string()
+    };
+    let generated: &[&str] = &[];
+    let newer: &[&str] = &["global scope", "laravel/sanctum", "4.6.0"];
+    let mut bad = Vec::new();
+    for (version, state, words) in [
+        ("v4.0.0", "generated", generated),
+        ("v4.5.0", "generated", generated),
+        ("v4.6.0", "kept", newer),
+    ] {
+        let out = granary_with(&[
+            ("app/Models/Member.php", &tokens),
+            ("composer.lock", &lock(version)),
+        ]);
+        bad.extend(model_rows(
+            &format!("granary-app with laravel/sanctum {version}"),
+            &out,
+            &[("Member", state, words)],
+        ));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// Writes every output (path, text) under `dir`.
 fn write_outputs(dir: &Path, out: &BTreeMap<String, String>) {
     for (path, text) in out {
