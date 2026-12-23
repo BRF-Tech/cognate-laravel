@@ -18,7 +18,10 @@ var All = []db.Migration{
 }
 
 func baseSchema(ctx context.Context) error {
-	for _, statement := range []string{} {
+	for _, statement := range []string{
+		"create table \"barges\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"chests\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
+	} {
 		if _, err := db.Exec(ctx, statement); err != nil {
 			return err
 		}

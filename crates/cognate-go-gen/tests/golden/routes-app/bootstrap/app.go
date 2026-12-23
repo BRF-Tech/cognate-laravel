@@ -34,6 +34,7 @@ func Options() laravel.Options {
 	php.ErrorViews["429"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["500"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["503"] = php.ErrorView{Before: "\n\n", After: "\n"}
+	php.SymfonyPage = true
 
 	return laravel.Options{
 		Routes:     laravel.Routes{Web: routes.Web, API: routes.API, APIPrefix: "/api", Bare: routes.Bare},
@@ -70,6 +71,8 @@ func configure(cfg *config.Config, env *config.Env) {
 	if _, set := env.Lookup("DB_STICKY"); !set && len(cfg.Database.ReadHosts) > 0 {
 		cfg.Database.Sticky = config.NeverSticky
 	}
+	// The services read env() as PHP does: the process environment, with .env's values.
+	_ = env.Export()
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	php.LaravelMajor = 13
 	// The diff harness copies a snapshot over the file between requests: no WAL file, and

@@ -26,12 +26,12 @@
   "summary": {
     "units": 26,
     "by_status": {
-      "generated": 9,
-      "partial": 17
+      "generated": 10,
+      "partial": 16
     },
     "by_kind": {
       "error_pages": {
-        "partial": 1
+        "generated": 1
       },
       "exceptions": {
         "generated": 1
@@ -500,19 +500,11 @@
     {
       "kind": "error_pages",
       "id": "error_pages",
-      "status": "partial",
+      "status": "generated",
       "reasons": [
         "Laravel's error views come from Laravel 13.45's copy, for the Laravel 13.46.0 php-facts records (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
         "The error page uses the last locale set by `App::setLocale` during the request, falling back to `config('app.locale')`.",
         "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Symfony's error page for a status without an `errors::` view",
-          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
-          "evidence": "The app has no `errors::4xx` or `errors::5xx` view. For statuses without a dedicated view (405, 422, 501, 502, ...), PHP uses `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`). The generated app keeps its framework's default page."
-        }
       ],
       "file": "php/errors.go",
       "details": {
@@ -554,12 +546,6 @@
       "construct": "update() of a value whose change check isn't generated",
       "count": 2,
       "first": "app/Http/Controllers/GlazeController.php:97"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Symfony's error page for a status without an `errors::` view",
-      "count": 1,
-      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
     }
   ],
   "bridge": {

@@ -3,4 +3,8 @@
 
 //! The app's models, one file each.
 
+mod barge;
+mod chest;
 
+pub use barge::Barge;
+pub use chest::Chest;

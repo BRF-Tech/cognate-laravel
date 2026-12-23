@@ -9,6 +9,22 @@
 
 use laravel::db::{self, Transaction};
 
-pub async fn migrate(_tx: &mut Transaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("barges", |table| {
+            table.id();
+            table.string("name");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("chests", |table| {
+            table.id();
+            table.string("name");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
     Ok(())
 }

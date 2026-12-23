@@ -36,6 +36,7 @@ func Options() laravel.Options {
 	php.ErrorViews["429"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["500"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["503"] = php.ErrorView{Before: "\n\n", After: "\n"}
+	php.SymfonyPage = true
 	php.HomeURL = "/home"
 
 	return laravel.Options{

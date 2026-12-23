@@ -151,9 +151,12 @@ fn router_errors_app() -> laravel::Application {
         .create()
 }
 
+/// The app answers a status without a view with Symfony's page (the report's `error_pages` unit).
+const SYMFONY_PAGE: bool = false;
+
 /// The app answers each request of the table as PHP does: status, `Allow`, `Content-Type`, the
-/// cache headers, and the JSON body byte for byte. Not here: an HTML `405`'s page (PHP renders
-/// Symfony's, which isn't generated); a body for `HEAD` (none goes out); the HTTP/1.0 requests (a
+/// cache headers, and the JSON body byte for byte. Not here: an HTML `405`'s `Content-Type`
+/// where the app hasn't PHP's page (`SYMFONY_PAGE`); a body for `HEAD` (none goes out); the HTTP/1.0 requests (a
 /// test request is HTTP/1.1; `crate::route_check`'s test has them); a path the bridge forwards to
 /// PHP; and `PATCH router-errors/items/new`, whose `Allow` in PHP has the methods of
 /// `router-errors/items/{item}` too, a route on another Laravel Rust pattern. A page the app
@@ -187,7 +190,7 @@ async fn the_router_answers_as_php(app: laravel::Application) {
         assert_eq!(response.header("cache-control").unwrap_or(""), cache_control, "{case}");
         assert_eq!(response.header("pragma").unwrap_or(""), pragma, "{case}");
         assert_eq!(response.header("expires").unwrap_or(""), expires, "{case}");
-        if accept == "json" || status != 405 {
+        if accept == "json" || status != 405 || SYMFONY_PAGE {
             assert_eq!(response.header("content-type").unwrap_or(""), content_type, "{case}");
         }
         if accept == "json" && method != "HEAD" {
