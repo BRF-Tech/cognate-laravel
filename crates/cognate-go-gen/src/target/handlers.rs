@@ -1269,7 +1269,20 @@ impl<'a, 'c> Gen<'a, 'c> {
                     format!("{f}: {ty:?}"),
                 );
             }
-            let held = self.hold(bare(code));
+            let code = bare(code);
+            let held = match m.fields.iter().find(|x| &x.name == f) {
+                Some(field) if code == "nil" => {
+                    // Go gives `nil` no type of its own.
+                    let held = self.temp();
+                    let (go, time) = super::models::field_type(&field.ty, field.nullable);
+                    if time {
+                        self.uses("time");
+                    }
+                    self.line(&format!("var {held} {go}"));
+                    held
+                }
+                _ => self.hold(code),
+            };
             let bound = self.float_param(held.clone(), &ty);
             values.push(format!("{}: {bound}", quote(&col)));
             written.push((f.clone(), col, nullable, held, ty));
@@ -1718,7 +1731,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         let (code, _) = self.field_value(m, field, value)?;
         let code = bare(code);
         match op {
-            "=" if time => {
+            // `nil` as it is: php.FromDB can't tell its type from it.
+            "=" if time && code != "nil" => {
                 self.uses("app/php");
                 self.line(&format!("{target}.{go} = php.FromDB({code})"));
             }
@@ -6345,7 +6359,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                             format!("{f}: {ty:?}"),
                         );
                     }
-                    let held = self.hold(bare(code));
+                    let code = bare(code);
+                    let held = if code == "nil" {
+                        // Go gives `nil` no type of its own.
+                        code
+                    } else {
+                        self.hold(code)
+                    };
                     let bound = self.float_param(held, &ty);
                     values.push(format!("{}: {bound}", quote(&model_column(m, f))));
                 }
