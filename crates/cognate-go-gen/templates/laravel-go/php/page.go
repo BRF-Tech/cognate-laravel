@@ -202,22 +202,42 @@ func pageLink(state any, there bool, page int64) (any, any) {
 	return PageURL(state, page), page
 }
 
-// pageLinks is $paginator->linkCollection().
-func pageLinks(state any) []any {
+// pageRanges is UrlWindow: the ranges of pages, dots between them.
+func pageRanges(state any) [][2]int64 {
 	page, last, sides := pageInt(state, "current_page"), pageInt(state, "last_page"), pageInt(state, "on_each_side")
-	// UrlWindow: the ranges of pages, dots between them.
 	window := sides + 4
-	var ranges [][2]int64
 	switch {
 	case last < sides*2+8:
-		ranges = [][2]int64{{1, last}}
+		return [][2]int64{{1, last}}
 	case page <= window:
-		ranges = [][2]int64{{1, window + sides}, {last - 1, last}}
+		return [][2]int64{{1, window + sides}, {last - 1, last}}
 	case page > last-window:
-		ranges = [][2]int64{{1, 2}, {last - (window + (sides - 1)), last}}
+		return [][2]int64{{1, 2}, {last - (window + (sides - 1)), last}}
 	default:
-		ranges = [][2]int64{{1, 2}, {page - sides, page + sides}, {last - 1, last}}
+		return [][2]int64{{1, 2}, {page - sides, page + sides}, {last - 1, last}}
 	}
+}
+
+// pageElements is $paginator->elements(): the URLs by page of each range, `...` between them.
+func pageElements(state any) []any {
+	var out []any
+	for i, r := range pageRanges(state) {
+		if i > 0 {
+			out = append(out, "...")
+		}
+		urls := Object{}
+		for n := r[0]; n <= r[1]; n++ {
+			urls = append(urls, Pair{Key: strconv.FormatInt(n, 10), Value: PageURL(state, n)})
+		}
+		out = append(out, urls)
+	}
+
+	return out
+}
+
+// pageLinks is $paginator->linkCollection().
+func pageLinks(state any) []any {
+	page, last := pageInt(state, "current_page"), pageInt(state, "last_page")
 	link := func(url, label, number any, active bool) Object {
 		return Object{
 			{Key: "url", Value: url},
@@ -228,7 +248,7 @@ func pageLinks(state any) []any {
 	}
 	at, number := pageLink(state, page > 1, page-1)
 	out := []any{link(at, pageValue(state, "previous"), number, false)}
-	for i, r := range ranges {
+	for i, r := range pageRanges(state) {
 		if i > 0 {
 			out = append(out, Object{
 				{Key: "url", Value: nil},
@@ -287,7 +307,8 @@ func PageArray(state, data any, count int) any {
 	}
 }
 
-// PageView is what a view has of the paginator: what it knows, with `items`, `from` and `to`.
+// PageView is what a view has of the paginator: what it knows, with `items` and what its methods
+// give (elements(): null for one without a count).
 func PageView(state, items any, count int) any {
 	known, _ := state.(Object)
 	out := slices.Clone(known)
@@ -299,6 +320,19 @@ func PageView(state, items any, count int) any {
 	out.Set("from", from)
 	out.Set("to", to)
 	out.Set("items", items)
+	page := pageInt(state, "current_page")
+	follows := pageFollows(state)
+	previous, _ := pageLink(state, page > 1, page-1)
+	next, _ := pageLink(state, follows, page+1)
+	var elements any
+	if pageValue(state, "total") != nil {
+		elements = pageElements(state)
+	}
+	out.Set("has_pages", page != 1 || follows)
+	out.Set("has_more_pages", follows)
+	out.Set("previous_url", previous)
+	out.Set("next_url", next)
+	out.Set("elements", elements)
 
 	return out
 }

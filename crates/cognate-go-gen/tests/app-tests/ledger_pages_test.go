@@ -32,6 +32,10 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		"INSERT INTO barge_port (barge_id, port_id) VALUES (7, 2), (7, 1)",
 		"INSERT INTO barges (id, name, created_at) VALUES (7, 'seal''ed', '2024-03-02 21:05:09'), (8, 'bare', '2024-03-02 21:05:09')",
 		"INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern & \"spare\"'), (3, 7, 'kedge')",
+		"CREATE TABLE crews (id INTEGER PRIMARY KEY AUTOINCREMENT, barge_id INTEGER NOT NULL, name VARCHAR NOT NULL, deleted_at DATETIME)",
+		"CREATE TABLE badges (id INTEGER PRIMARY KEY AUTOINCREMENT, crew_id INTEGER, giver_id INTEGER NOT NULL)",
+		"INSERT INTO crews (id, barge_id, name, deleted_at) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 31) SELECT i, 7 + i % 2, 'hand ' || i, CASE WHEN i IN (3, 31) THEN '2024-03-02 21:05:09' END FROM n",
+		"INSERT INTO badges (id, crew_id, giver_id) VALUES (1, 1, 1), (2, 3, 1), (3, NULL, 3)",
 	} {
 		if _, err := db.Exec(ctx, sql); err != nil {
 			t.Fatal(err)
@@ -62,8 +66,8 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 20 {
-		t.Fatalf("%d cases, want 20", len(cases))
+	if len(cases) != 31 {
+		t.Fatalf("%d cases, want 31", len(cases))
 	}
 	app := routesApp(t)
 	cookies := map[string]string{}
@@ -107,5 +111,13 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		if res.Code != c.Status || ours != php {
 			t.Errorf("%s %s: %d\n%s\nPHP: %d\n%s", c.Method, c.Path, res.Code, ours, c.Status, php)
 		}
+	}
+	// A related row PHP leaves out as deleted, on a key that can't be null: no answer.
+	req := httptest.NewRequest("GET", "http://localhost/ledger-givers", nil)
+	req.Header.Set("Accept", "text/html")
+	res := httptest.NewRecorder()
+	app.ServeHTTP(res, req)
+	if res.Code != 501 {
+		t.Errorf("ledger-givers: %d, want 501", res.Code)
 	}
 }

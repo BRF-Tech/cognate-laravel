@@ -18,6 +18,11 @@ class Barge extends Model
         return $this->hasMany(Anchor::class)->orderByDesc('name');
     }
 
+    public function crews()
+    {
+        return $this->hasMany(Crew::class);
+    }
+
     public function ports()
     {
         return $this->belongsToMany(Port::class);

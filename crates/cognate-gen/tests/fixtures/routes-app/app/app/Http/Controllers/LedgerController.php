@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Badge;
 use App\Models\Barge;
+use App\Models\Crew;
 use Illuminate\Http\Request;
 
 class LedgerController
@@ -77,5 +79,39 @@ class LedgerController
         $barge->load(['anchors' => fn ($q) => $q->where('id', '>', 1)->latest('id')]);
 
         return response()->json(['barge' => $barge, 'count' => $barge->anchors->count()]);
+    }
+
+    public function crews()
+    {
+        $crews = Crew::orderBy('id')->paginate(1)->withQueryString();
+
+        return view('ledger.crews', compact('crews'));
+    }
+
+    public function short()
+    {
+        return view('ledger.short', ['crews' => Crew::orderByDesc('id')->simplePaginate(10)]);
+    }
+
+    public function aboard(Barge $barge)
+    {
+        return view('ledger.aboard', compact('barge'));
+    }
+
+    public function badges()
+    {
+        return view('ledger.badges', ['badges' => Badge::orderBy('id')->get()]);
+    }
+
+    public function givers()
+    {
+        return view('ledger.givers', ['badges' => Badge::orderBy('id')->get()]);
+    }
+
+    public function counted()
+    {
+        $barges = Barge::withCount('crews')->orderBy('id')->paginate(5);
+
+        return view('ledger.counted', compact('barges'));
     }
 }
