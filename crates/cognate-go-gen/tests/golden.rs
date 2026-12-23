@@ -7701,13 +7701,19 @@ fn a_read_package_middleware_is_left_out_and_another_version_refused() {
     };
     for (fixture, web) in [("tx-app", false), ("bridge-app", true)] {
         let opts = options(fixture);
-        package_middleware::check(&opts.app_dir, &opts.php_facts, web, &target, &|app, facts| {
-            let mut opts = options(fixture);
-            (opts.app_dir, opts.php_facts) = (app, facts);
-            let (facts, db) = cognate_gen::load(&opts).expect("load");
-            let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
-            cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
-        });
+        package_middleware::check(
+            &opts.app_dir,
+            &opts.php_facts,
+            web,
+            &target,
+            &|app, facts| {
+                let mut opts = options(fixture);
+                (opts.app_dir, opts.php_facts) = (app, facts);
+                let (facts, db) = cognate_gen::load(&opts).expect("load");
+                let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+                cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+            },
+        );
     }
 }
 

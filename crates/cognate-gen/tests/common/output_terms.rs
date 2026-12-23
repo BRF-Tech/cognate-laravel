@@ -295,7 +295,9 @@ fn messages_no_fixture_reaches_name_only_their_own_target() {
         let texts = match literals(&fs::read_to_string(&path).unwrap()) {
             Ok(texts) => texts,
             Err((line, what)) => {
-                hits.push(format!("{name}:{line}: {what} that starts here doesn't end"));
+                hits.push(format!(
+                    "{name}:{line}: {what} that starts here doesn't end"
+                ));
                 continue;
             }
         };
@@ -369,8 +371,14 @@ fn every_kind_of_literal_ends_where_rust_ends_it() {
         ("b\"a\\\"b\" + x", "a\"b"),
         ("br#\"a\"b\"# + x", "a\"b"),
         ("c\"a\" + cr\"b\"", "a|b"),
-        ("[b'\"', b'\\'', b'\\\\', '\"', '\\u{22}', '\u{e9}'] \"a\"", "a"),
-        ("fn f<'a>(r#type: &'a str) { 'l: loop { break 'l \"a\" } }", "a"),
+        (
+            "[b'\"', b'\\'', b'\\\\', '\"', '\\u{22}', '\u{e9}'] \"a\"",
+            "a",
+        ),
+        (
+            "fn f<'a>(r#type: &'a str) { 'l: loop { break 'l \"a\" } }",
+            "a",
+        ),
         ("/* \"x /* \"y */ ' z */ \"a\"", "a"),
         ("// \"x\n\"a\"", "a"),
         ("\"`a` // b /* c\"", "`a` // b /* c"),

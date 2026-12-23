@@ -182,7 +182,8 @@ pub fn check_defers(app: &Path, facts: &Path, generate: Generate<'_>) {
         let dir = tempfile::tempdir().unwrap();
         let to = dir.path().join("app");
         copy(app, &to);
-        let answer = "        return response()->json(['connection' => config('queue.default')]);\n";
+        let answer =
+            "        return response()->json(['connection' => config('queue.default')]);\n";
         replace(
             &to.join("app/Http/Controllers/OrderController.php"),
             answer,

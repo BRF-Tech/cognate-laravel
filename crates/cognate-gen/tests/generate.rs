@@ -164,14 +164,14 @@ mod model_writes;
 mod objects;
 #[path = "common/output_terms.rs"]
 mod output_terms;
-#[path = "common/policy_reach.rs"]
-mod policy_reach;
-#[path = "common/report_counts.rs"]
-mod report_counts;
 #[path = "common/package_middleware.rs"]
 mod package_middleware;
+#[path = "common/policy_reach.rs"]
+mod policy_reach;
 #[path = "common/queue_drivers.rs"]
 mod queue_drivers;
+#[path = "common/report_counts.rs"]
+mod report_counts;
 #[path = "common/route_middleware.rs"]
 mod route_middleware;
 #[path = "common/stub_reach.rs"]
@@ -11276,11 +11276,17 @@ fn a_read_package_middleware_is_left_out_and_another_version_refused() {
     };
     for (fixture, web) in [("tx-app", false), ("bridge-app", true)] {
         let opts = options(fixture);
-        package_middleware::check(&opts.app_dir, &opts.php_facts, web, &target, &|app, facts| {
-            let mut opts = options(fixture);
-            (opts.app_dir, opts.php_facts) = (app, facts);
-            cognate_gen::generate(&opts).unwrap()
-        });
+        package_middleware::check(
+            &opts.app_dir,
+            &opts.php_facts,
+            web,
+            &target,
+            &|app, facts| {
+                let mut opts = options(fixture);
+                (opts.app_dir, opts.php_facts) = (app, facts);
+                cognate_gen::generate(&opts).unwrap()
+            },
+        );
     }
 }
 
@@ -11342,13 +11348,20 @@ fn a_deferred_queue_the_environment_chooses_fails_closed() {
     let (got, queueing) = run(&[], None);
     assert_eq!(bill(&got).0, Status::Generated);
     for driver in ["deferred", "background", "failover"] {
-        assert!(queueing.contains(&arm(driver, driver)), "{driver}: {queueing}");
+        assert!(
+            queueing.contains(&arm(driver, driver)),
+            "{driver}: {queueing}"
+        );
     }
     // Laravel 11 adds none: PHP throws there.
     let (_, queueing) = run(&[], Some("11.57.2"));
     assert!(!queueing.contains("return Err(unsent("), "{queueing}");
     // The app's own connection, by its driver.
-    let own = [("config/queue.php", "'driver' => 'redis'", "'driver' => 'failover'")];
+    let own = [(
+        "config/queue.php",
+        "'driver' => 'redis'",
+        "'driver' => 'failover'",
+    )];
     let (got, queueing) = run(&own, None);
     assert_eq!(bill(&got).0, Status::Generated);
     assert!(queueing.contains(&arm("redis", "failover")), "{queueing}");
@@ -11361,7 +11374,10 @@ fn a_deferred_queue_the_environment_chooses_fails_closed() {
     let (got, _) = run(&default, None);
     let (status, gaps) = bill(&got);
     assert_eq!(status, Status::Partial);
-    for part in ["job on the queue driver `deferred`", "unless `QUEUE_CONNECTION`"] {
+    for part in [
+        "job on the queue driver `deferred`",
+        "unless `QUEUE_CONNECTION`",
+    ] {
         assert!(gaps.contains(part), "{gaps}");
     }
 }

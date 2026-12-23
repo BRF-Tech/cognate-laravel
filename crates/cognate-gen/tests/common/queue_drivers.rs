@@ -23,7 +23,10 @@ const CONSTRUCTOR: &str = "    public function __construct(public int $orderId) 
 const CLASS: &str = "class IssueInvoice implements ShouldQueue\n";
 
 /// What changes in tx-app (file, text, its replacement), and what the report then says.
-type Case = (&'static [(&'static str, &'static str, &'static str)], &'static str);
+type Case = (
+    &'static [(&'static str, &'static str, &'static str)],
+    &'static str,
+);
 
 const CASES: &[Case] = &[
     (
@@ -106,23 +109,43 @@ const CASES: &[Case] = &[
         "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
     (
-        &[(JOB, CONSTRUCTOR, "    public function __construct(public int $orderId)\n    {\n        $this->onQueue('billing');\n    }\n")],
+        &[(
+            JOB,
+            CONSTRUCTOR,
+            "    public function __construct(public int $orderId)\n    {\n        $this->onQueue('billing');\n    }\n",
+        )],
         "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
     (
-        &[(JOB, CONSTRUCTOR, "    public function __construct(public int $orderId)\n    {\n        $this->delay(60);\n    }\n")],
+        &[(
+            JOB,
+            CONSTRUCTOR,
+            "    public function __construct(public int $orderId)\n    {\n        $this->delay(60);\n    }\n",
+        )],
         "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
     (
-        &[(JOB, CONSTRUCTOR, "    public function __construct(public int $orderId)\n    {\n        $this->afterCommit = true;\n    }\n")],
+        &[(
+            JOB,
+            CONSTRUCTOR,
+            "    public function __construct(public int $orderId)\n    {\n        $this->afterCommit = true;\n    }\n",
+        )],
         "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
     (
-        &[(JOB, CONSTRUCTOR, "    public $delay = 60;\n\n    public function __construct(public int $orderId) {}\n")],
+        &[(
+            JOB,
+            CONSTRUCTOR,
+            "    public $delay = 60;\n\n    public function __construct(public int $orderId) {}\n",
+        )],
         "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
     (
-        &[(JOB, CONSTRUCTOR, "    public $queue = PHP_OS;\n\n    public function __construct(public int $orderId) {}\n")],
+        &[(
+            JOB,
+            CONSTRUCTOR,
+            "    public $queue = PHP_OS;\n\n    public function __construct(public int $orderId) {}\n",
+        )],
         "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
     (
@@ -142,20 +165,36 @@ const CASES: &[Case] = &[
         "dispatch of `IssueInvoice`",
     ),
     (
-        &[(JOB, CLASS, "class IssueInvoice implements ShouldQueue, \\Illuminate\\Contracts\\Queue\\ShouldBeUnique\n")],
+        &[(
+            JOB,
+            CLASS,
+            "class IssueInvoice implements ShouldQueue, \\Illuminate\\Contracts\\Queue\\ShouldBeUnique\n",
+        )],
         "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
     (
-        &[(JOB, CLASS, "class IssueInvoice implements ShouldQueue, \\Illuminate\\Contracts\\Queue\\ShouldBeUniqueUntilProcessing\n")],
+        &[(
+            JOB,
+            CLASS,
+            "class IssueInvoice implements ShouldQueue, \\Illuminate\\Contracts\\Queue\\ShouldBeUniqueUntilProcessing\n",
+        )],
         "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
     (
-        &[(JOB, CLASS, "class IssueInvoice implements ShouldQueue, \\Illuminate\\Contracts\\Queue\\ShouldBeEncrypted\n")],
+        &[(
+            JOB,
+            CLASS,
+            "class IssueInvoice implements ShouldQueue, \\Illuminate\\Contracts\\Queue\\ShouldBeEncrypted\n",
+        )],
         "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
     // `NotifyWarehouse` is a `ShouldQueueAfterCommit`.
     (
-        &[(JOB, CLASS, "class IssueInvoice extends NotifyWarehouse implements ShouldQueue\n")],
+        &[(
+            JOB,
+            CLASS,
+            "class IssueInvoice extends NotifyWarehouse implements ShouldQueue\n",
+        )],
         "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
 ];
