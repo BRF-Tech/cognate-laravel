@@ -340,6 +340,15 @@ const MODEL_CLASSES: &[ClassRow] = &[
         "",
     ),
     (
+        "Laravel\\Sanctum\\HasApiTokens",
+        "laravel/sanctum",
+        ">=4.0.0 <=4.5.0",
+        "trait",
+        "none",
+        "free",
+        "",
+    ),
+    (
         "Stancl\\Tenancy\\Database\\Models\\Tenant",
         "stancl/tenancy",
         ">=3.10.0 <=3.10.1",

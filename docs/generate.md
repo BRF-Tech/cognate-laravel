@@ -325,7 +325,8 @@ One `#[model]` struct per PHP model:
   (`encrypted`, `encrypted:*`, `hashed`, Eloquent's `AsEncrypted*` classes), which is then
   translated or answers 501 as a confirmed one. The source proves the
   cast set when the model extends Eloquent's `Model`, `Foundation\Auth\User` or `Pivot`
-  directly, uses only `SoftDeletes`, `HasFactory` and `Notifiable` (full names), declares
+  directly, uses only `SoftDeletes`, `HasFactory`, `Notifiable` and Sanctum's `HasApiTokens`
+  (4.0.0 to 4.5.0; full names), declares
   `casts()` and `$casts` as literal arrays, never calls `mergeCasts()` or writes
   `$this->casts`, overrides none of the methods that build the set (`getCasts()`,
   `getKeyType()`, `usesTimestamps()`, ...) and gives `$primaryKey`, `$keyType`, `$incrementing`,
