@@ -1430,6 +1430,8 @@ struct T<'c, 'a> {
     /// What `$model->load(..)` loaded in PHP: the variable, the block (`scopes`) and the relation
     /// path. The generated code loads it where it is read.
     php_loaded: Vec<(String, u32, String)>,
+    /// The variables such a statement loaded relations on: PHP's JSON of one shows them.
+    load_statements: std::collections::BTreeSet<String>,
     /// A middleware's `$next` ran in `keep_tenant`: after it, the tenant is the one the request
     /// initialized (v0.11).
     kept_tenant: bool,
@@ -3072,6 +3074,7 @@ impl<'c, 'a> T<'c, 'a> {
             created_raw: None,
             loaded: BTreeMap::new(),
             php_loaded: Vec::new(),
+            load_statements: std::collections::BTreeSet::new(),
             kept_tenant: false,
             changes_why: None,
             changes: changes::State::default(),
@@ -6034,6 +6037,14 @@ impl T<'_, '_> {
     fn json(&self, v: E, ty: &Ty) -> E {
         self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
+        if let E::Var(name, _) = &v
+            && self.load_statements.contains(name)
+        {
+            self.json_extras.borrow_mut().push((
+                "JSON of a model whose relations a load() statement loaded",
+                format!("`${name}`"),
+            ));
+        }
         // An enum case is comparable by value, but its native representation
         // cannot be written as PHP JSON. Its explicit backing value is scalar.
         if let Some(class) = ty.service_class() {

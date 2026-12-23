@@ -1607,6 +1607,9 @@ impl T<'_, '_> {
                     self.app_gap(line, "load() with a constraint", format!("`{method}()`"));
                     return Some(None);
                 }
+                if let Expr::Var(v) = &**object {
+                    self.load_statements.insert(v.clone());
+                }
                 if let (Expr::Var(v), Some(scope)) = (&**object, self.scopes.last().copied())
                     && !self.reassigned(v)
                 {
