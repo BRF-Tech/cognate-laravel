@@ -4152,7 +4152,11 @@ fn health_module(h: &Health) -> String {
         s,
         "pub async fn {}({}) -> laravel::Result<Response> {{\n    let started = std::time::Instant::now();{}\n    let mut page = String::new();",
         h.function,
-        if h.json { "request: laravel::http::Request" } else { "" },
+        if h.json {
+            "request: laravel::http::Request"
+        } else {
+            ""
+        },
         if h.json {
             "\n    if crate::errors::expects_json(&request) {\n        return Ok(crate::php::Json(serde_json::json!({\"status\": \"up\"})).into_response());\n    }"
         } else {
