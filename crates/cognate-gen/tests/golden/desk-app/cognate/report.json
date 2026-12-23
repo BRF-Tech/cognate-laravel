@@ -317,6 +317,36 @@
     },
     "unwired": {}
   },
+  "needs_php": [
+    {
+      "part": "handler:App\\Http\\Controllers\\DeskController@cover",
+      "why": "`$request->session()->put()`: through the bridge (POST /_cognate-bridge/session/write), sent with the response; keys `covering_for`, listed in cognate-bridge.session.keys"
+    },
+    {
+      "part": "handler:App\\Http\\Controllers\\DeskController@cover",
+      "why": "`$request->session()->put()`: through the bridge (POST /_cognate-bridge/session/write), sent with the response; keys `desk.shift` (`DeskController::SHIFT_KEY`), listed in cognate-bridge.session.keys"
+    },
+    {
+      "part": "handler:App\\Http\\Controllers\\DeskController@cover",
+      "why": "`$request->session()->regenerate()`: through the bridge (POST /_cognate-bridge/session/write), sent with the response"
+    },
+    {
+      "part": "handler:App\\Http\\Controllers\\DeskController@handBack",
+      "why": "`$request->session()->forget()`: through the bridge (POST /_cognate-bridge/session/write), sent with the response; keys `covering_for`, `desk.shift` (`DeskController::SHIFT_KEY`), listed in cognate-bridge.session.keys"
+    },
+    {
+      "part": "handler:App\\Http\\Controllers\\DeskController@handBack",
+      "why": "`Session::forget()`: through the bridge (POST /_cognate-bridge/session/write), sent with the response; keys `desk_0574e233acd2ffc8a1963d6efb7ef16110bae4b5` (`'desk_'.sha1(DeskController::class)`), listed in cognate-bridge.session.keys"
+    },
+    {
+      "part": "guard:agent",
+      "why": "users of this session guard log in to PHP"
+    },
+    {
+      "part": "tenancy",
+      "why": "PHP resolves the tenant"
+    }
+  ],
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",

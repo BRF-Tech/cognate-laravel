@@ -23,8 +23,8 @@
   "summary": {
     "units": 220,
     "by_status": {
-      "generated": 154,
-      "partial": 66
+      "generated": 158,
+      "partial": 62
     },
     "by_kind": {
       "error_pages": {
@@ -34,8 +34,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 66,
-        "partial": 32
+        "generated": 68,
+        "partial": 30
       },
       "migration": {
         "generated": 1
@@ -44,8 +44,8 @@
         "generated": 20
       },
       "route": {
-        "generated": 66,
-        "partial": 32
+        "generated": 68,
+        "partial": 30
       },
       "service": {
         "partial": 1
@@ -55,10 +55,10 @@
   "routes": {
     "total": 98,
     "registered": 98,
-    "complete": 66,
+    "complete": 68,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 18,
+      "guard prefix": 16,
       "not translated yet: Eloquent `Narrow::forceCreate()`": 1,
       "not translated yet: create() with a key that isn't fillable, whose value has to be computed": 1,
       "not translated yet: create() with a key whose mass assignment isn't known": 3,
@@ -72,9 +72,9 @@
   },
   "coverage": {
     "methods_total": 100,
-    "methods_translated": 67,
+    "methods_translated": 69,
     "expressions_total": 3078,
-    "expressions_translated": 2565
+    "expressions_translated": 2570
   },
   "units": [
     {
@@ -373,14 +373,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/fills/{code}/narrowArray",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/FillsController.php:382",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/fills/{code}/narrowArray",
         "php": "App\\Http\\Controllers\\FillsController@narrowArray"
       }
@@ -592,14 +589,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/fills/{code}/narrowUpdateArray",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/FillsController.php:395",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/fills/{code}/narrowUpdateArray",
         "php": "App\\Http\\Controllers\\FillsController@narrowUpdateArray"
       }
@@ -1658,27 +1652,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\FillsController@narrowArray",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/FillsController.php:385 (its first write), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "create() with a computed array",
-          "location": "app/Http/Controllers/FillsController.php:385",
-          "evidence": ""
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/fills_controller.rs",
       "source": "app/Http/Controllers/FillsController.php:382",
       "details": {
-        "cut": "app/Http/Controllers/FillsController.php:385",
-        "cut_reason": "write",
         "expressions": 33,
-        "expressions_translated": 31,
+        "expressions_translated": 33,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -1954,27 +1935,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\FillsController@narrowUpdateArray",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/FillsController.php:399 (its first write), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "update() with a computed array",
-          "location": "app/Http/Controllers/FillsController.php:399",
-          "evidence": ""
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/fills_controller.rs",
       "source": "app/Http/Controllers/FillsController.php:395",
       "details": {
-        "cut": "app/Http/Controllers/FillsController.php:399",
-        "cut_reason": "write",
         "expressions": 40,
-        "expressions_translated": 37,
+        "expressions_translated": 40,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -3443,12 +3411,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "create() with a computed array",
-      "count": 1,
-      "first": "app/Http/Controllers/FillsController.php:385"
-    },
-    {
-      "class": "not_yet",
       "construct": "create() with a key that isn't fillable, whose value has to be computed",
       "count": 1,
       "first": "app/Http/Controllers/FillsController.php:320"
@@ -3458,12 +3420,6 @@
       "construct": "firstOrCreate() whose find has a key that isn't fillable",
       "count": 1,
       "first": "app/Http/Controllers/FillsController.php:270"
-    },
-    {
-      "class": "not_yet",
-      "construct": "update() with a computed array",
-      "count": 1,
-      "first": "app/Http/Controllers/FillsController.php:399"
     },
     {
       "class": "not_yet",

@@ -41,7 +41,6 @@ pub async fn store() -> laravel::Result<Response> {
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - query on a relation of this kind at app/Http/Controllers/NoteController.php:65
 /// - ->…->delete() at app/Http/Controllers/NoteController.php:65
-/// - ->delete() at app/Http/Controllers/NoteController.php:66
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(note_key): Params<i64>) -> laravel::Result<Response> {
     let note = match Note::find(note_key).await? {

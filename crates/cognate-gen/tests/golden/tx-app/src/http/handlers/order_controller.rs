@@ -46,13 +46,10 @@ pub async fn token(request: laravel::http::Request) -> laravel::Result<Response>
 ///
 /// Routes: `POST api/orders/{number}/reopen`.
 ///
-/// cognate: body not translated (not translated yet: call of `Checkout::reopen()`, not translated).
-/// - call of `Checkout::reopen()`, not translated at app/Http/Controllers/OrderController.php:60: read of a column a create() wasn't given at app/Services/Checkout.php:33: `Order::revision`: null in PHP, the table's default here
-/// - undefined variable at app/Http/Controllers/OrderController.php:62: `$order`
-/// - undefined variable at app/Http/Controllers/OrderController.php:62: `$order`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn reopen() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\OrderController@reopen isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn reopen(Params(number): Params<String>) -> laravel::Result<Response> {
+    let order = crate::app_code::checkout_reopen(number.clone()).await?;
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(order.id))?), "revision": (crate::php::json_finite(&(order.revision))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\OrderController@store` (app/Http/Controllers/OrderController.php:17).

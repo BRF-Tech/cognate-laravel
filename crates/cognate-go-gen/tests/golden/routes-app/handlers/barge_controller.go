@@ -34,7 +34,7 @@ func BargeControllerRename(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = data
-	cognate_go2 := "barge=" + php.Str(barge.ID) + " name=" + data.Name
+	cognate_go2 := "barge=" + php.Str(barge.ID) + " name=" + php.InputExact[string](data, "name", false)
 	return php.HTMLResponse(cognate_go2, 200)
 }
 
@@ -71,7 +71,7 @@ func BargeControllerMove(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = data
-	cognate_go3 := "barge=" + php.Str(barge.ID) + " chest=" + php.Str(chest.ID) + " name=" + data.Name
+	cognate_go3 := "barge=" + php.Str(barge.ID) + " chest=" + php.Str(chest.ID) + " name=" + php.InputExact[string](data, "name", false)
 	return php.HTMLResponse(cognate_go3, 200)
 }
 
@@ -131,7 +131,7 @@ func BargeControllerSeal(r *web.Request, params []string) *web.Response {
 	}
 	data := cognate_go2
 	_ = data
-	cognate_go3 := "barge=" + php.Str(barge.ID) + " name=" + data.Name
+	cognate_go3 := "barge=" + php.Str(barge.ID) + " name=" + php.InputExact[string](data, "name", false)
 	return php.HTMLResponse(cognate_go3, 200)
 }
 
@@ -166,6 +166,6 @@ func BargeControllerWeigh(r *web.Request, params []string) *web.Response {
 	}
 	data := cognate_go3
 	_ = data
-	cognate_go4 := "barge=" + php.Str(barge.ID) + " tons=" + php.Str(tons) + " name=" + data.Name
+	cognate_go4 := "barge=" + php.Str(barge.ID) + " tons=" + php.Str(tons) + " name=" + php.InputExact[string](data, "name", false)
 	return php.HTMLResponse(cognate_go4, 200)
 }

@@ -16,6 +16,8 @@ pub mod changes;
 pub mod coll;
 #[path = "body_resolve.rs"]
 pub mod computed;
+#[path = "body_created.rs"]
+pub mod created;
 #[path = "body_deletes.rs"]
 pub mod deletes;
 #[path = "body_events.rs"]
@@ -26,8 +28,6 @@ pub mod hooks;
 pub mod http;
 #[path = "body_island.rs"]
 pub mod island;
-#[path = "body_created.rs"]
-pub mod created;
 #[path = "body_loads.rs"]
 pub mod loads;
 #[path = "body_loops.rs"]
@@ -3762,7 +3762,10 @@ impl T<'_, '_> {
     /// whole value, so the targets can run the statements after it in the tenant.
     fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
         let calls = self.tenant_calls;
-        let shows = std::mem::replace(&mut self.shows_write, mass::shows_write(s, &self.shown_models));
+        let shows = std::mem::replace(
+            &mut self.shows_write,
+            mass::shows_write(s, &self.shown_models),
+        );
         let out = self.stmt_rules(s);
         self.shows_write = shows;
         if let Some(out) = &out {

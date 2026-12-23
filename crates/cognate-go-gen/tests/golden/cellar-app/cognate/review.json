@@ -1,0 +1,2237 @@
+{
+  "format": "cognate.review/1",
+  "how": "Each entry is a question the generator can't answer from the code. Either approve its proposal (copy it into a cognate.decisions/1 file, with your name in `by`, and pass that file to --decisions), or change the PHP as `owner_fix` says and generate again. Until then the generated code refuses.",
+  "items": [
+    {
+      "unit": "input:MassCreateRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassCreateRowInput`? Reached by POST api/mass/create.",
+      "found": [
+        "`POST api/mass/create` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-1",
+        "unit": "input:MassCreateRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/create`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassDirectRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassDirectRowInput`? Reached by POST api/mass/direct.",
+      "found": [
+        "`POST api/mass/direct` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-2",
+        "unit": "input:MassDirectRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/direct`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassFillsaveRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassFillsaveRowInput`? Reached by POST api/mass/fillsave.",
+      "found": [
+        "`POST api/mass/fillsave` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-3",
+        "unit": "input:MassFillsaveRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/fillsave`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassFillthenRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassFillthenRowInput`? Reached by POST api/mass/fillthen.",
+      "found": [
+        "`POST api/mass/fillthen` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-4",
+        "unit": "input:MassFillthenRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/fillthen`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassFirstorRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassFirstorRowInput`? Reached by POST api/mass/firstor.",
+      "found": [
+        "`POST api/mass/firstor` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-5",
+        "unit": "input:MassFirstorRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/firstor`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassFirstorallRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassFirstorallRowInput`? Reached by POST api/mass/firstorall.",
+      "found": [
+        "`POST api/mass/firstorall` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-6",
+        "unit": "input:MassFirstorallRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/firstorall`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassGuardedRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassGuardedRowInput`? Reached by POST api/mass/guarded.",
+      "found": [
+        "`POST api/mass/guarded` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-7",
+        "unit": "input:MassGuardedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/guarded`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassHelperRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassHelperRowInput`? Reached by POST api/mass/helper.",
+      "found": [
+        "`POST api/mass/helper` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-8",
+        "unit": "input:MassHelperRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/helper`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassInlineRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassInlineRowInput`? Reached by POST api/mass/inline.",
+      "found": [
+        "`POST api/mass/inline` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-9",
+        "unit": "input:MassInlineRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/inline`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassInlinejsonRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassInlinejsonRowInput`? Reached by POST api/mass/inlinejson.",
+      "found": [
+        "`POST api/mass/inlinejson` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-10",
+        "unit": "input:MassInlinejsonRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/inlinejson`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassKindreadRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassKindreadRowInput`? Reached by POST api/mass/kindread.",
+      "found": [
+        "`POST api/mass/kindread` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-11",
+        "unit": "input:MassKindreadRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/kindread`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassLiteralRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassLiteralRowInput`? Reached by POST api/mass/literal.",
+      "found": [
+        "`POST api/mass/literal` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-12",
+        "unit": "input:MassLiteralRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/literal`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassMergeRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassMergeRowInput`? Reached by POST api/mass/merge.",
+      "found": [
+        "`POST api/mass/merge` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-13",
+        "unit": "input:MassMergeRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/merge`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassMergefillRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassMergefillRowInput`? Reached by POST api/mass/mergefill.",
+      "found": [
+        "`POST api/mass/mergefill` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-14",
+        "unit": "input:MassMergefillRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/mergefill`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassMergeunderRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassMergeunderRowInput`? Reached by POST api/mass/mergeunder.",
+      "found": [
+        "`POST api/mass/mergeunder` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-15",
+        "unit": "input:MassMergeunderRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/mergeunder`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassNeededRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassNeededRowInput`? Reached by POST api/mass/needed.",
+      "found": [
+        "`POST api/mass/needed` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-16",
+        "unit": "input:MassNeededRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/needed`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassNewfillRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassNewfillRowInput`? Reached by POST api/mass/newfill.",
+      "found": [
+        "`POST api/mass/newfill` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-17",
+        "unit": "input:MassNewfillRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/newfill`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassNewreturnedRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassNewreturnedRowInput`? Reached by POST api/mass/newreturned.",
+      "found": [
+        "`POST api/mass/newreturned` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-18",
+        "unit": "input:MassNewreturnedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/newreturned`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassNewsaveRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassNewsaveRowInput`? Reached by POST api/mass/newsave.",
+      "found": [
+        "`POST api/mass/newsave` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-19",
+        "unit": "input:MassNewsaveRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/newsave`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassNewsetRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassNewsetRowInput`? Reached by POST api/mass/newset.",
+      "found": [
+        "`POST api/mass/newset` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-20",
+        "unit": "input:MassNewsetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/newset`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassPlainrulesRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassPlainrulesRowInput`? Reached by POST api/mass/plainrules.",
+      "found": [
+        "`POST api/mass/plainrules` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-21",
+        "unit": "input:MassPlainrulesRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/plainrules`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassPlusRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassPlusRowInput`? Reached by POST api/mass/plus.",
+      "found": [
+        "`POST api/mass/plus` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-22",
+        "unit": "input:MassPlusRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/plus`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassPlusunderRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassPlusunderRowInput`? Reached by POST api/mass/plusunder.",
+      "found": [
+        "`POST api/mass/plusunder` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-23",
+        "unit": "input:MassPlusunderRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/plusunder`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassQuietRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassQuietRowInput`? Reached by POST api/mass/quiet.",
+      "found": [
+        "`POST api/mass/quiet` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-24",
+        "unit": "input:MassQuietRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/quiet`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassQuietidRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassQuietidRowInput`? Reached by POST api/mass/quietid.",
+      "found": [
+        "`POST api/mass/quietid` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-25",
+        "unit": "input:MassQuietidRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/quietid`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassQuietupdateRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassQuietupdateRowInput`? Reached by POST api/mass/quietupdate.",
+      "found": [
+        "`POST api/mass/quietupdate` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-26",
+        "unit": "input:MassQuietupdateRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/quietupdate`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassRelatedRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassRelatedRowInput`? Reached by POST api/mass/related.",
+      "found": [
+        "`POST api/mass/related` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-27",
+        "unit": "input:MassRelatedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/related`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassRelatedsetRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassRelatedsetRowInput`? Reached by POST api/mass/relatedset.",
+      "found": [
+        "`POST api/mass/relatedset` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-28",
+        "unit": "input:MassRelatedsetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/relatedset`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassRenamedRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassRenamedRowInput`? Reached by POST api/mass/renamed.",
+      "found": [
+        "`POST api/mass/renamed` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-29",
+        "unit": "input:MassRenamedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/renamed`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassReturnedRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassReturnedRowInput`? Reached by POST api/mass/returned.",
+      "found": [
+        "`POST api/mass/returned` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-30",
+        "unit": "input:MassReturnedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/returned`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassSetRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassSetRowInput`? Reached by POST api/mass/set.",
+      "found": [
+        "`POST api/mass/set` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-31",
+        "unit": "input:MassSetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/set`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassSetelseRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassSetelseRowInput`? Reached by POST api/mass/setelse.",
+      "found": [
+        "`POST api/mass/setelse` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-32",
+        "unit": "input:MassSetelseRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/setelse`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassSetifRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassSetifRowInput`? Reached by POST api/mass/setif.",
+      "found": [
+        "`POST api/mass/setif` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-33",
+        "unit": "input:MassSetifRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/setif`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassSetnewRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassSetnewRowInput`? Reached by POST api/mass/setnew.",
+      "found": [
+        "`POST api/mass/setnew` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-34",
+        "unit": "input:MassSetnewRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/setnew`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassSetreadRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassSetreadRowInput`? Reached by POST api/mass/setread.",
+      "found": [
+        "`POST api/mass/setread` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-35",
+        "unit": "input:MassSetreadRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/setread`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassSoftuniqueRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassSoftuniqueRowInput`? Reached by POST api/mass/softunique.",
+      "found": [
+        "`POST api/mass/softunique` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-36",
+        "unit": "input:MassSoftuniqueRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/softunique`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassSpreadRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassSpreadRowInput`? Reached by POST api/mass/spread.",
+      "found": [
+        "`POST api/mass/spread` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-37",
+        "unit": "input:MassSpreadRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/spread`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassStateRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassStateRowInput`? Reached by POST api/mass/state.",
+      "found": [
+        "`POST api/mass/state` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-38",
+        "unit": "input:MassStateRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/state`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassTransactionRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassTransactionRowInput`? Reached by POST api/mass/transaction.",
+      "found": [
+        "`POST api/mass/transaction` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-39",
+        "unit": "input:MassTransactionRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/transaction`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassTwiceRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassTwiceRowInput`? Reached by POST api/mass/twice.",
+      "found": [
+        "`POST api/mass/twice` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-40",
+        "unit": "input:MassTwiceRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/twice`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassTxinsideRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassTxinsideRowInput`? Reached by POST api/mass/txinside.",
+      "found": [
+        "`POST api/mass/txinside` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-41",
+        "unit": "input:MassTxinsideRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/txinside`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassTxreturnedRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassTxreturnedRowInput`? Reached by POST api/mass/txreturned.",
+      "found": [
+        "`POST api/mass/txreturned` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-42",
+        "unit": "input:MassTxreturnedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/txreturned`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassUnsetRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassUnsetRowInput`? Reached by POST api/mass/unset.",
+      "found": [
+        "`POST api/mass/unset` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-43",
+        "unit": "input:MassUnsetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/unset`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassUnsetifRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassUnsetifRowInput`? Reached by POST api/mass/unsetif.",
+      "found": [
+        "`POST api/mass/unsetif` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-44",
+        "unit": "input:MassUnsetifRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/unsetif`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassUpdateRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassUpdateRowInput`? Reached by POST api/mass/update.",
+      "found": [
+        "`POST api/mass/update` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-45",
+        "unit": "input:MassUpdateRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/update`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassUpdateinlineRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassUpdateinlineRowInput`? Reached by POST api/mass/updateinline.",
+      "found": [
+        "`POST api/mass/updateinline` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-46",
+        "unit": "input:MassUpdateinlineRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/updateinline`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassUpdatemergeRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassUpdatemergeRowInput`? Reached by POST api/mass/updatemerge.",
+      "found": [
+        "`POST api/mass/updatemerge` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-47",
+        "unit": "input:MassUpdatemergeRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/updatemerge`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassUpdateopenRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassUpdateopenRowInput`? Reached by POST api/mass/updateopen.",
+      "found": [
+        "`POST api/mass/updateopen` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-48",
+        "unit": "input:MassUpdateopenRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/updateopen`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassUpdatesetRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassUpdatesetRowInput`? Reached by POST api/mass/updateset.",
+      "found": [
+        "`POST api/mass/updateset` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-49",
+        "unit": "input:MassUpdatesetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/updateset`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassUpdateunsetRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassUpdateunsetRowInput`? Reached by POST api/mass/updateunset.",
+      "found": [
+        "`POST api/mass/updateunset` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-50",
+        "unit": "input:MassUpdateunsetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/updateunset`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassUpsertRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassUpsertRowInput`? Reached by POST api/mass/upsert.",
+      "found": [
+        "`POST api/mass/upsert` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-51",
+        "unit": "input:MassUpsertRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/upsert`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassUpsertallRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassUpsertallRowInput`? Reached by POST api/mass/upsertall.",
+      "found": [
+        "`POST api/mass/upsertall` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-52",
+        "unit": "input:MassUpsertallRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/upsertall`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassWholeRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassWholeRowInput`? Reached by POST api/mass/whole.",
+      "found": [
+        "`POST api/mass/whole` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-53",
+        "unit": "input:MassWholeRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/whole`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    }
+  ],
+  "decisions": {
+    "format": "cognate.decisions/1",
+    "decisions": [
+      {
+        "id": "R-1",
+        "unit": "input:MassCreateRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-2",
+        "unit": "input:MassDirectRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-3",
+        "unit": "input:MassFillsaveRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-4",
+        "unit": "input:MassFillthenRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-5",
+        "unit": "input:MassFirstorRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-6",
+        "unit": "input:MassFirstorallRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-7",
+        "unit": "input:MassGuardedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-8",
+        "unit": "input:MassHelperRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-9",
+        "unit": "input:MassInlineRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-10",
+        "unit": "input:MassInlinejsonRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-11",
+        "unit": "input:MassKindreadRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-12",
+        "unit": "input:MassLiteralRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-13",
+        "unit": "input:MassMergeRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-14",
+        "unit": "input:MassMergefillRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-15",
+        "unit": "input:MassMergeunderRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-16",
+        "unit": "input:MassNeededRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-17",
+        "unit": "input:MassNewfillRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-18",
+        "unit": "input:MassNewreturnedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-19",
+        "unit": "input:MassNewsaveRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-20",
+        "unit": "input:MassNewsetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-21",
+        "unit": "input:MassPlainrulesRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-22",
+        "unit": "input:MassPlusRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-23",
+        "unit": "input:MassPlusunderRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-24",
+        "unit": "input:MassQuietRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-25",
+        "unit": "input:MassQuietidRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-26",
+        "unit": "input:MassQuietupdateRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-27",
+        "unit": "input:MassRelatedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-28",
+        "unit": "input:MassRelatedsetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-29",
+        "unit": "input:MassRenamedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-30",
+        "unit": "input:MassReturnedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-31",
+        "unit": "input:MassSetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-32",
+        "unit": "input:MassSetelseRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-33",
+        "unit": "input:MassSetifRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-34",
+        "unit": "input:MassSetnewRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-35",
+        "unit": "input:MassSetreadRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-36",
+        "unit": "input:MassSoftuniqueRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-37",
+        "unit": "input:MassSpreadRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-38",
+        "unit": "input:MassStateRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-39",
+        "unit": "input:MassTransactionRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-40",
+        "unit": "input:MassTwiceRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-41",
+        "unit": "input:MassTxinsideRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-42",
+        "unit": "input:MassTxreturnedRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-43",
+        "unit": "input:MassUnsetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-44",
+        "unit": "input:MassUnsetifRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-45",
+        "unit": "input:MassUpdateRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-46",
+        "unit": "input:MassUpdateinlineRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-47",
+        "unit": "input:MassUpdatemergeRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-48",
+        "unit": "input:MassUpdateopenRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-49",
+        "unit": "input:MassUpdatesetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-50",
+        "unit": "input:MassUpdateunsetRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-51",
+        "unit": "input:MassUpsertRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-52",
+        "unit": "input:MassUpsertallRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-53",
+        "unit": "input:MassWholeRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      }
+    ]
+  }
+}

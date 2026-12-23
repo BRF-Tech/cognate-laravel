@@ -74,9 +74,8 @@
       "guard prefix": 3,
       "not translated yet: laravel-go: a call of an app function the target doesn't render": 2,
       "not translated yet: laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)": 2,
-      "not translated yet: laravel-go: a validated input the target didn't render": 1,
       "not translated yet: laravel-go: a view whose name is computed, among views the target didn't convert": 1,
-      "not translated yet: laravel-go: an app-level expression (body_app)": 1,
+      "not translated yet: laravel-go: an app-level expression (body_app)": 2,
       "not translated yet: laravel-go: an app-level statement (body_app)": 1,
       "not translated yet: write of a column the model doesn't map": 1
     },
@@ -434,9 +433,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a validated input the target didn't render",
+          "construct": "laravel-go: an app-level expression (body_app)",
           "location": "app/Http/Controllers/ShelfController.php:32",
-          "evidence": "ShelfStoreInput"
+          "evidence": "AppE::RawAttributes"
         }
       ],
       "file": "routes/api.go",
@@ -788,9 +787,9 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go: a validated input the target didn't render",
+          "construct": "laravel-go: an app-level expression (body_app)",
           "location": "app/Http/Controllers/ShelfController.php:32",
-          "evidence": "ShelfStoreInput"
+          "evidence": "AppE::RawAttributes"
         }
       ],
       "file": "handlers/shelf_controller.go",
@@ -835,12 +834,7 @@
           "class": "not_yet",
           "construct": "validation rule",
           "location": "app/Http/Controllers/ShelfController.php:34",
-          "evidence": "PHP's `date` rule for `opens_at` uses `strtotime()` and accepts formats beyond YYYY-MM-DD. The generator cannot reproduce the full set of accepted dates."
-        },
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a validated input",
-          "evidence": "rule Date on `opens_at`"
+          "evidence": "`opens_at`: `date` reads Y-m-d, Y-m-d H:i[:s] and ISO 8601; most other text PHP's `strtotime()` may read answers 501"
         }
       ],
       "file": "inputs/shelf_controller_inputs.go",
@@ -1196,27 +1190,21 @@
     },
     {
       "class": "not_yet",
+      "construct": "laravel-go: an app-level expression (body_app)",
+      "count": 4,
+      "first": "app/Http/Controllers/ShelfController.php:13"
+    },
+    {
+      "class": "not_yet",
       "construct": "cast not modelled on the column's type",
       "count": 2,
       "first": "app/Models/Badge.php"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: a validated input the target didn't render",
-      "count": 2,
-      "first": "app/Http/Controllers/ShelfController.php:32"
-    },
-    {
-      "class": "not_yet",
       "construct": "laravel-go: a view whose name is computed, among views the target didn't convert",
       "count": 2,
       "first": "app/Http/Controllers/GenreController.php:77"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: an app-level expression (body_app)",
-      "count": 2,
-      "first": "app/Http/Controllers/ShelfController.php:13"
     },
     {
       "class": "not_yet",
@@ -1247,12 +1235,6 @@
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: a validated input",
-      "count": 1,
-      "first": null
     },
     {
       "class": "not_yet",
@@ -1303,6 +1285,12 @@
     "wired": {},
     "unwired": {}
   },
+  "needs_php": [
+    {
+      "part": "guard:staff",
+      "why": "users of this session guard log in to PHP"
+    }
+  ],
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",
