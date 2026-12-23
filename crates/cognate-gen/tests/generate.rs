@@ -4572,7 +4572,7 @@ fn order_501_and_order_pinned(
             u["gaps"].as_array().is_some_and(|gaps| {
                 gaps.iter().any(|g| {
                     g["construct"].as_str()
-                        == Some("a route PHP orders differently from Laravel Rust's router")
+                        == Some("a route PHP orders differently from the generated app's router")
                 })
             })
         })

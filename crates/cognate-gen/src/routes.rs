@@ -2029,7 +2029,7 @@ fn order_pairs(
             match how {
                 OrderDiffers::LaterFirst => {
                     let why = format!(
-                        "PHP tries `{}` before `{}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: {cause}",
+                        "PHP tries `{}` before `{}`, which the generated app's router takes first on a path both match, and a dispatcher can't keep PHP's order there: {cause}",
                         px.label, py.label
                     );
                     not_here.entry(x).or_insert_with(|| why.clone());
@@ -2037,7 +2037,7 @@ fn order_pairs(
                 }
                 OrderDiffers::PassedOver => {
                     not_here.entry(y).or_insert_with(|| format!(
-                        "PHP passes over `{}` to `{}` on a path both match (another method, or a constraint that fails), where Laravel Rust's router takes the first, and a dispatcher can't run the second there: {cause}",
+                        "PHP passes over `{}` to `{}` on a path both match (another method, or a constraint that fails), where the generated app's router takes the first, and a dispatcher can't run the second there: {cause}",
                         px.label, py.label
                     ));
                 }
@@ -2067,7 +2067,7 @@ fn order_pairs(
                 Some(uri) => injected.push((y, Source::Blocked(b), uri)),
                 None => {
                     not_here.entry(y).or_insert_with(|| format!(
-                        "PHP tries `{}` before `{}`, which Laravel Rust's router takes first on a path both match, and the generated app doesn't register `{}`",
+                        "PHP tries `{}` before `{}`, which the generated app's router takes first on a path both match, and the generated app doesn't register `{}`",
                         blocker.label, py.label, blocker.label
                     ));
                 }
@@ -2756,7 +2756,7 @@ impl Builder {
                 break;
             };
             if uri.as_ref().is_ok_and(|u| !u.checks.is_empty()) {
-                return Some(Err("the route has a constraint on a parameter (`where()`), and the Rust app checks it after the route's middleware: PHP's `404` for a missing model comes before them".to_owned()));
+                return Some(Err("the route has a constraint on a parameter (`where()`), and the generated app checks it after the route's middleware: PHP's `404` for a missing model comes before them".to_owned()));
             }
             let body::E::Var(var, ty) = &**key else {
                 return Some(Err(format!(

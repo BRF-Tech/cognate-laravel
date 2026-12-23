@@ -223,7 +223,7 @@ fn route_order_notes(generated: &mut Generated, not_here: &[(String, String)]) {
             .or_default() += 1;
         u.gaps.push(report::Gap {
             class: report::GapClass::NoEquivalent,
-            construct: "a route PHP orders differently from Laravel Rust's router".to_owned(),
+            construct: "a route PHP orders differently from the generated app's router".to_owned(),
             location: None,
             evidence: why.clone(),
             bridge: None,
@@ -459,7 +459,7 @@ fn analyze_with_models(
                 construct: a.package.clone(),
                 location: Some(a.location.clone()),
                 how: format!(
-                    "`{}` through the bridge: the adapter `{}.{}` (cognate/bridge-adapters.json; `cargo cognate bridge adapters` writes the PHP class {}), called with crate::bridge::call{}",
+                    "`{}` through the bridge: the adapter `{}.{}` (cognate/bridge-adapters.json; `cargo cognate bridge adapters` writes the PHP class {}){}",
                     a.method
                         .chain
                         .iter()
@@ -1074,7 +1074,7 @@ pub fn write(generated: &Generated, app_dir: &Path, out: &Path) -> Result<Vec<Pa
             .unwrap_or(false);
         if non_empty && !out.join(MARKER).is_file() {
             return Err(Error::new(format!(
-                "{} isn't empty and wasn't written by `cargo cognate generate` (no {MARKER}); pick another --out",
+                "{} isn't empty and wasn't written by Cognate for Laravel (no {MARKER}); pick another --out",
                 out.display()
             )));
         }

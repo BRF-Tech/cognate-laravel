@@ -552,9 +552,9 @@ generated dispatcher checks PHP's `where()` constraints.
   first, for **the later route** where PHP passes over the earlier one (the earlier route answers
   the paths PHP gives it as PHP does). Where matchit takes the later route first, a dispatcher
   can't express different middleware (laravel-rust attaches middleware to the registered route),
-  an optional parameter, a wildcard, a constraint Rust can't read, or text after a parameter in
-  either route, a domain against none or another, or parameters at one position with different
-  text before them. Where PHP passes over the earlier route, it can't express the same, except
+  an optional parameter, a wildcard, a constraint the generator can't read, or text after a
+  parameter in either route, a domain against none or another, or parameters at one position with
+  different text before them. Where PHP passes over the earlier route, it can't express the same, except
   that the later route may have an optional parameter alone in its segment, and the two must have
   as many segments. An earlier route the app doesn't register (its URI can't be expressed) is a
   501 candidate on the paths it shares with a later one. The connector keeps exactly those routes
@@ -4052,6 +4052,11 @@ the framework release in `target.laravel_rust`. In `cognate.generate/2`, read
 
 When importing a schema 1 report, map the ID and preserve its original release string.
 For example, a Go report with `go.laravel.com v0.2.0` keeps that value after conversion.
+
+If a program reads the report: `construct` and the keys of `routes.stub_categories` are wording,
+not identifiers, and can change without a new `schema`. For example, `no Laravel Rust 0.1.4
+counterpart: X` is now `no counterpart in the target: X`. Match `id`, `kind`, `status` and
+`class` instead.
 
 ```text
 schema            "cognate.generate/2"
