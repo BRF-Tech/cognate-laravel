@@ -5315,8 +5315,9 @@ fn top(e: &E) -> String {
 
 /// Code without the parentheses around the whole of it (an argument, a statement's value):
 /// Rust warns about them (`unused_parens`), and generated code builds with warnings denied.
+/// The unit value, a variable that holds PHP's null, keeps its own.
 fn bare(s: String) -> String {
-    if s.starts_with('(') && s.ends_with(')') {
+    if s != "()" && s.starts_with('(') && s.ends_with(')') {
         // Only when the outer pair encloses the whole expression.
         let mut depth = 0i32;
         for (i, c) in s.char_indices() {
@@ -6773,5 +6774,16 @@ mod policy_tests {
         let text = written(vec![ability("update", &[], true)]);
         assert!(text.contains("\npub struct NotePolicy;\n"), "{text}");
         assert!(!text.contains("#[policy]"), "{text}");
+    }
+}
+
+#[cfg(test)]
+mod bare_tests {
+    #[test]
+    fn a_null_variable_keeps_its_value() {
+        let bare = |s: &str| super::bare(s.to_owned());
+        assert_eq!(super::top(&super::E::Null), "()");
+        assert_eq!(bare("(a + b)"), "a + b");
+        assert_eq!(bare("(a) + (b)"), "(a) + (b)");
     }
 }
