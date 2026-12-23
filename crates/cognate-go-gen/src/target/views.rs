@@ -289,8 +289,9 @@ impl Conv {
                 let Ex::Str(file) = parse_expr(file)? else {
                     return Err("`from` of a computed name".to_owned());
                 };
-                let path = template_path(&file)
-                    .ok_or_else(|| format!("`from` of {file} (a namespace the target doesn't embed)"))?;
+                let path = template_path(&file).ok_or_else(|| {
+                    format!("`from` of {file} (a namespace the target doesn't embed)")
+                })?;
                 self.needs.push(path.clone());
                 self.out
                     .push_str(&format!("{{{{/*cognate-go:component {path}*/}}}}"));

@@ -45,10 +45,9 @@ impl ViewEnum {
 /// Whether `class` is an enum of the app.
 fn is_enum(facts: &Facts, class: &str) -> bool {
     let class = class.trim_start_matches('\\');
-    facts.class(class).is_some_and(|(_, file)| {
-        file.class(class)
-            .is_some_and(|c| c.kind == ClassKind::Enum)
-    })
+    facts
+        .class(class)
+        .is_some_and(|(_, file)| file.class(class).is_some_and(|c| c.kind == ClassKind::Enum))
 }
 
 /// The enum `class` of the app, when it is backed and its cases are literals.
