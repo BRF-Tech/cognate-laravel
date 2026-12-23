@@ -21,6 +21,7 @@ const APP_KEY: &str = "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 const TOKEN: &str = "tttttttttttttttttttttttttttttttttttttttt";
 const NONCE: &str = "00112233445566778899aabbccddeeff";
 const OWN: &str = "http://localhost/notes/new";
+const LIST: &str = "http://localhost/notes/list";
 const OTHER: &str = "http://localhost/panel/notes";
 
 struct Php;
@@ -113,6 +114,14 @@ async fn a_refused_form_keeps_its_messages_or_goes_to_php(app: laravel::Applicat
             .join("; ")
     };
     let first = cookies(page.headers());
+    // Another tab: another page of this app after the form's.
+    let list = app
+        .request(Method::GET, "/notes/list")
+        .header("host", "localhost")
+        .header("accept", "text/html")
+        .header("cookie", first.clone())
+        .await;
+    assert_eq!(list.status().as_u16(), 200);
 
     let key = SigningKey::peer(APP_KEY, AUDIENCE_RUST).unwrap();
     let (directive, signature) = flash_reroute_directive(&key, NONCE).unwrap();
@@ -120,6 +129,7 @@ async fn a_refused_form_keeps_its_messages_or_goes_to_php(app: laravel::Applicat
         ("/notes", "title=short", Some(OTHER), Sent::Bare, 200),
         ("/notes", "title=too+long", Some(OWN), Sent::Bare, 302),
         ("/notes", "title=too+long", Some(OWN), Sent::Held, 302),
+        ("/notes", "title=too+long", Some(LIST), Sent::Bare, 302),
         ("/notes", "title=too+long", Some(OTHER), Sent::Bare, 501),
         ("/notes", "title=too+long", Some(OTHER), Sent::Held, 409),
         ("/notes", "title=too+long", Some(OTHER), Sent::Streamed, 501),
@@ -165,7 +175,7 @@ async fn a_refused_form_keeps_its_messages_or_goes_to_php(app: laravel::Applicat
             assert!(response.session("errors").is_none(), "{case}");
             continue;
         }
-        assert_eq!(header("location"), Some(OWN), "{case}");
+        assert_eq!(header("location"), referer, "{case}");
         let (field, message) = if path == "/notes" {
             ("title", "The title field must not be greater than 5 characters.")
         } else {

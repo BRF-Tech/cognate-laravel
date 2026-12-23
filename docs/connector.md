@@ -358,8 +358,10 @@ A form that fails validation goes back to its page with the messages and the old
 session. When a generated app owns the form's route but the page is PHP's, they belong in PHP's
 session, which the app can't write. It decides by the page (`Referer`):
 
-- **The last page the app itself served this browser** is its own: its own session carries the
-  messages to it.
+- **A page the app itself served this browser** is its own: its own session carries the messages to
+  it. The session keeps the last 20, so a second tab changes nothing. That the app has a route for
+  the page wouldn't be enough: the placement given to `table compile` may leave that route to PHP,
+  and the generated app doesn't know it.
 - **Any other page**: the app answers the same signed `reroute`, and PHP runs the request again,
   redirects and flashes natively. It does so only when the connector holds the body, and the
   request's first validation refused it on a route that validates before anything else (no write in

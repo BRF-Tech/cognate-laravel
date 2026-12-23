@@ -42,9 +42,10 @@
 //! the `500` above stays.
 //!
 //! A form PHP refuses (`Handler::invalid`) goes back to the page before it with its messages and
-//! its input in PHP's session, which this app can't write. When that page is the last one this app
-//! served the browser, laravel-rust's own session carries them to it. Any other page may be PHP's,
-//! which would show the form without a word: behind the connector the same request goes to PHP
+//! its input in PHP's session, which this app can't write. When this app served that page to the
+//! browser ([`Served`]), laravel-rust's own session carries them to it. Any other page may be PHP's,
+//! which would show the form without a word (a route this app has may still be PHP's, where the
+//! connector's placement says so): behind the connector the same request goes to PHP
 //! ([`reroute`]), which redirects with its own session, as long as nothing has been written yet
 //! ([`VALIDATES_FIRST`]) and the connector holds the body. Everything else answers `501`
 //! ([`invalid_form`]).
@@ -145,7 +146,11 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         xsrf: touched.xsrf,
     });
     let form = Form::of(&mut request, nonce);
+    let page = Served::of(&request);
     let mut response = next.run(request).await;
+    if let Some(page) = page.filter(|_| response.status().is_success()) {
+        page.remember();
+    }
     crate::php::check_json_gap()?;
     // Only a refused form leaves a flash here: a translated redirect that flashes needs PHP's
     // session, and answers `501` before this.
@@ -536,7 +541,7 @@ impl FirstRefusal {
 
 /// What `php_session` knows of a request before it runs, for a validation that refuses it.
 struct Form {
-    /// The page PHP sends the browser back to is the last one this app served it.
+    /// This app served the browser the page PHP sends it back to.
     own: bool,
     /// The connector's nonce, when PHP can answer the request after its first validation.
     nonce: Option<String>,
@@ -557,13 +562,13 @@ impl Form {
     fn of(request: &mut Request, nonce: Option<String>) -> Form {
         let first = FirstRefusal::default();
         request.extensions_mut().insert(first.clone());
-        let last = request
+        let pages: Option<String> = request
             .extension::<laravel::session::Session>()
-            .and_then(laravel::session::Session::previous_url);
+            .and_then(|session| session.get(Served::KEY));
         let referer = request.headers().get("referer").and_then(|v| v.to_str().ok());
         let held = replayable(request) && validates_first(request);
         Form {
-            own: same_page(referer, last.as_deref()),
+            own: Served::has(pages.as_deref().unwrap_or_default(), referer.unwrap_or_default()),
             nonce: nonce.filter(|_| held),
             first,
         }
@@ -583,14 +588,53 @@ fn invalid_form(own: bool, first: bool, nonce: Option<String>) -> InvalidForm {
     }
 }
 
-/// The form's page (`Referer`) is the last page this app's own session saw. One spelled another
-/// way counts as another page.
-fn same_page(referer: Option<&str>, last: Option<&str>) -> bool {
-    match (referer, last) {
-        (Some(referer), Some(last)) => {
-            !referer.is_empty() && referer.trim_end_matches('/') == last.trim_end_matches('/')
+/// A page this app serves the browser. The app's own session keeps the last of them, by a hash of
+/// the address the browser sends as the form's `Referer`; one spelled another way counts as another
+/// page, and so does one that is no longer kept.
+struct Served {
+    session: laravel::session::Session,
+    address: String,
+}
+
+impl Served {
+    const KEY: &str = "_cognate_pages";
+    const KEPT: usize = 20;
+
+    fn of(request: &Request) -> Option<Served> {
+        if *request.method() != Method::GET || request.ajax() || request.prefetch() {
+            return None;
         }
-        _ => false,
+        request.current_route()?;
+        let query = request.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
+        Some(Served {
+            session: request.extension::<laravel::session::Session>()?.clone(),
+            address: format!("{}{}{query}", request.origin(), request.path()),
+        })
+    }
+
+    fn remember(self) {
+        let pages: String = self.session.get(Self::KEY).unwrap_or_default();
+        self.session.put(Self::KEY, Self::with(&pages, &self.address));
+    }
+
+    /// `pages` with this one last.
+    fn with(pages: &str, address: &str) -> String {
+        let page = Self::hash(address);
+        let mut kept: Vec<&str> = pages.split_whitespace().filter(|p| *p != page).collect();
+        kept.push(&page);
+        kept[kept.len().saturating_sub(Self::KEPT)..].join(" ")
+    }
+
+    fn has(pages: &str, address: &str) -> bool {
+        !address.is_empty() && pages.split_whitespace().any(|p| p == Self::hash(address))
+    }
+
+    /// FNV-1a.
+    fn hash(address: &str) -> String {
+        let hash = address.trim_end_matches('/').bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, b| {
+            (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+        });
+        format!("{hash:016x}")
     }
 }
 
@@ -970,14 +1014,19 @@ mod php_session_tests {
     }
 
     #[test]
-    fn a_form_is_this_apps_when_its_page_is_the_last_one_it_served() {
-        let page = Some("https://shop.test/orders/new");
-        assert!(same_page(page, page));
-        assert!(same_page(Some("https://shop.test/"), Some("https://shop.test")));
-        assert!(!same_page(page, Some("https://shop.test/orders")));
-        assert!(!same_page(page, None));
-        assert!(!same_page(None, page));
-        assert!(!same_page(Some(""), Some("")));
+    fn a_form_is_this_apps_when_the_app_served_its_page() {
+        let (form, other) = ("https://shop.test/orders/new", "https://shop.test/orders");
+        let pages = Served::with(&Served::with("", form), other);
+        assert!(Served::has(&pages, form) && Served::has(&pages, other));
+        assert!(!Served::has(&pages, "https://shop.test/orders/new?a=1"));
+        assert!(!Served::has(&pages, ""));
+        assert!(!Served::has("", form));
+        assert!(Served::has(&Served::with("", "https://shop.test/"), "https://shop.test"));
+        // The page again is kept once, and only the last pages are kept.
+        assert_eq!(Served::with(&pages, form).split(' ').count(), 2);
+        let many = (0..Served::KEPT).fold(pages, |pages, i| Served::with(&pages, &format!("{other}/{i}")));
+        assert_eq!(many.split(' ').count(), Served::KEPT);
+        assert!(!Served::has(&many, form) && Served::has(&many, "https://shop.test/orders/0"));
     }
 
     #[test]

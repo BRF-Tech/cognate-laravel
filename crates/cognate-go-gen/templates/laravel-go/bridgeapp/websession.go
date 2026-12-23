@@ -42,7 +42,7 @@ type touchedKey struct{}
 // connector to send the request to PHP, which shows the flash.
 //
 // A form PHP refuses (php.InvalidForm) leaves its messages and input in PHP's session, which this
-// app can't write. The page this app served last gets them from its own session; for another page
+// app can't write. A page this app served the browser gets them from its own session; for another page
 // the connector sends the same request to PHP in the same way, as long as nothing has been written
 // yet; the rest answers 501.
 type PhpSession struct{}
@@ -72,6 +72,7 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	r = php.WithFirstValidation(r.WithContext(context.WithValue(r.Context(), touchedKey{}, touched)))
 	res := next(r)
+	php.RememberPage(r, res)
 	if touched.Config == nil {
 		return res
 	}

@@ -272,7 +272,7 @@ empty `409` with the reroute directive (`go/bridge.FlashRerouteDirective`), sign
 `laravel-go` peer key and bound to the connector's nonce. The connector sends the same request to
 PHP, which renders the page with its flash, byte for byte as PHP alone does; a nonce that isn't
 the connector's signs nothing (`500`). A form PHP refuses is the other direction: its messages
-belong in PHP's session unless this app served the form's page last (`php.InvalidForm`,
+belong in PHP's session unless this app served the browser the form's page (`php.InvalidForm`,
 `routes.ValidatesFirst`; [the rule](connector.md#a-form-the-generated-app-refuses)). Tests: `templates/php/php_test.go`
 (`TestOnlyAHeldRequestOnAFlashReaderBehindTheConnectorPeeks`, `TestAFlashNeverRendersSilently`,
 `TestAFlashReaderIsItsPHPRoute`), `tests/bridge-tests` (a refused form), go/bridge's `TestSessionTouch` and

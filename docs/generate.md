@@ -1225,8 +1225,8 @@ installs two middleware at the end of the `web` group in place of Laravel Rust's
   `$addHttpCookie` off); a `419` has only the session cookie, as in PHP. A route that leaves the
   middleware out (`->withoutMiddleware(..)`) gets neither the check nor `XSRF-TOKEN`.
 - **A form PHP refuses** leaves its messages and old input in PHP's session, which the Rust app
-  can't write. They stay in the Rust app's own session only when the page the browser goes back to
-  is the last one this app served it. For any other page `php_session` hands the request to PHP
+  can't write. They stay in the Rust app's own session only when this app served the browser the page
+  it goes back to. For any other page `php_session` hands the request to PHP
   behind the connector, if the route validates before anything else (`VALIDATES_FIRST`), and
   answers `501` where it can't ([the rule](connector.md#a-form-the-generated-app-refuses)).
 - **The cookies** are Symfony's: `expires` from the app's clock (`crate::clock`, the recorded

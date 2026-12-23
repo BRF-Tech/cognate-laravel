@@ -13,5 +13,6 @@ Route::get('/audit/orders/{order}', [OrderController::class, 'show'])
 Route::get('/staff', [OrderController::class, 'staff']);
 Route::get('/staff/leave', [OrderController::class, 'leave']);
 Route::get('/notes/new', [NoteController::class, 'form']);
+Route::get('/notes/list', [NoteController::class, 'list']);
 Route::post('/notes', [NoteController::class, 'store']);
 Route::post('/notes/stages', [NoteController::class, 'stages']);

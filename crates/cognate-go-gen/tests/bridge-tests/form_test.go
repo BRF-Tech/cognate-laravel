@@ -20,6 +20,7 @@ const (
 	appKey   = "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 	nonce    = "00112233445566778899aabbccddeeff"
 	ownPage  = "http://localhost/notes/new"
+	listPage = "http://localhost/notes/list"
 	phpsPage = "http://localhost/panel/notes"
 )
 
@@ -116,6 +117,10 @@ func TestARefusedFormKeepsItsMessagesOrGoesToPHP(t *testing.T) {
 		t.Fatalf("the form's page: %d", first.StatusCode)
 	}
 	cookies := first.Cookies()
+	// Another tab: another page of this app after the form's.
+	if list := send(httptest.NewRequest(http.MethodGet, listPage, nil), cookies); list.StatusCode != http.StatusOK {
+		t.Fatalf("the list: %d", list.StatusCode)
+	}
 	directive, signature, err := bridge.FlashRerouteDirective(appKey, bridge.AudienceGo, nonce)
 	if err != nil {
 		t.Fatal(err)
@@ -134,6 +139,7 @@ func TestARefusedFormKeepsItsMessagesOrGoesToPHP(t *testing.T) {
 		{"/notes", "title=short", phpsPage, bare, 200},
 		{"/notes", "title=too+long", ownPage, bare, 302},
 		{"/notes", "title=too+long", ownPage, held, 302},
+		{"/notes", "title=too+long", listPage, bare, 302},
 		{"/notes", "title=too+long", phpsPage, bare, 501},
 		{"/notes", "title=too+long", phpsPage, held, 409},
 		{"/notes", "title=too+long", phpsPage, streamed, 501},
@@ -178,7 +184,7 @@ func TestARefusedFormKeepsItsMessagesOrGoesToPHP(t *testing.T) {
 		if c.path == "/notes/stages" {
 			message = "The body field is required."
 		}
-		if res.Header.Get("Location") != ownPage || !strings.Contains(kept, message) {
+		if res.Header.Get("Location") != c.referer || !strings.Contains(kept, message) {
 			t.Errorf("%+v: to %q with %s", c, res.Header.Get("Location"), kept)
 		}
 		// The form's page has them, and the page after it doesn't.

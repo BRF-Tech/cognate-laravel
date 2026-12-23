@@ -21,9 +21,14 @@ class NoteController extends Controller
 
     public function stages(Request $request)
     {
-        $request->validate(['title' => 'required']);
-        $data = $request->validate(['body' => 'required']);
+        $first = $request->validate(['title' => 'required']);
+        $second = $request->validate(['body' => 'required']);
 
-        return ['body' => $data['body']];
+        return ['title' => $first['title'], 'body' => $second['body']];
+    }
+
+    public function list()
+    {
+        return ['notes' => 'none'];
     }
 }
