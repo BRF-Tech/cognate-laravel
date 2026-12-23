@@ -6,6 +6,9 @@
 package handlers
 
 import (
+	"context"
+
+	"app/inputs"
 	"app/models"
 	"app/php"
 	"go.laravel.com/db"
@@ -13,7 +16,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// YardControllerBasinMake is PHP's `App\Http\Controllers\YardController@basinMake` (app/Http/Controllers/YardController.php:35).
+// YardControllerBasinMake is PHP's `App\Http\Controllers\YardController@basinMake` (app/Http/Controllers/YardController.php:45).
 //
 // Routes: `POST api/basin/make`.
 //
@@ -41,7 +44,7 @@ func YardControllerBasinMake(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "id", Value: row.ID}, {Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
 }
 
-// YardControllerBasinRead is PHP's `App\Http\Controllers\YardController@basinRead` (app/Http/Controllers/YardController.php:28).
+// YardControllerBasinRead is PHP's `App\Http\Controllers\YardController@basinRead` (app/Http/Controllers/YardController.php:38).
 //
 // Routes: `GET|HEAD api/basin/{id}/read`.
 //
@@ -65,7 +68,7 @@ func YardControllerBasinRead(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
 }
 
-// YardControllerBasinSave is PHP's `App\Http\Controllers\YardController@basinSave` (app/Http/Controllers/YardController.php:42).
+// YardControllerBasinSave is PHP's `App\Http\Controllers\YardController@basinSave` (app/Http/Controllers/YardController.php:52).
 //
 // Routes: `POST api/basin/{id}/save`.
 //
@@ -105,7 +108,7 @@ func YardControllerBasinSave(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
 }
 
-// YardControllerBasinShow is PHP's `App\Http\Controllers\YardController@basinShow` (app/Http/Controllers/YardController.php:21).
+// YardControllerBasinShow is PHP's `App\Http\Controllers\YardController@basinShow` (app/Http/Controllers/YardController.php:31).
 //
 // Routes: `GET|HEAD api/basin/{id}/show`.
 //
@@ -129,7 +132,7 @@ func YardControllerBasinShow(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(row, 200)
 }
 
-// YardControllerBasinUpdate is PHP's `App\Http\Controllers\YardController@basinUpdate` (app/Http/Controllers/YardController.php:51).
+// YardControllerBasinUpdate is PHP's `App\Http\Controllers\YardController@basinUpdate` (app/Http/Controllers/YardController.php:61).
 //
 // Routes: `POST api/basin/{id}/update`.
 //
@@ -140,24 +143,24 @@ func YardControllerBasinUpdate(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerChestMake is PHP's `App\Http\Controllers\YardController@chestMake` (app/Http/Controllers/YardController.php:187).
+// YardControllerChestMake is PHP's `App\Http\Controllers\YardController@chestMake` (app/Http/Controllers/YardController.php:197).
 //
 // Routes: `POST api/chest/make`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
-// - write of a column the model doesn't map at app/Http/Controllers/YardController.php:189
-// - undefined variable at app/Http/Controllers/YardController.php:191
-// - undefined variable at app/Http/Controllers/YardController.php:191
+// - write of a column the model doesn't map at app/Http/Controllers/YardController.php:199
+// - undefined variable at app/Http/Controllers/YardController.php:201
+// - undefined variable at app/Http/Controllers/YardController.php:201
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func YardControllerChestMake(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerChestRead is PHP's `App\Http\Controllers\YardController@chestRead` (app/Http/Controllers/YardController.php:180).
+// YardControllerChestRead is PHP's `App\Http\Controllers\YardController@chestRead` (app/Http/Controllers/YardController.php:190).
 //
 // Routes: `GET|HEAD api/chest/{id}/read`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:184` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:194` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerChestRead(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -178,11 +181,11 @@ func YardControllerChestRead(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerChestSave is PHP's `App\Http\Controllers\YardController@chestSave` (app/Http/Controllers/YardController.php:194).
+// YardControllerChestSave is PHP's `App\Http\Controllers\YardController@chestSave` (app/Http/Controllers/YardController.php:204).
 //
 // Routes: `POST api/chest/{id}/save`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:197` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:207` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerChestSave(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -203,11 +206,11 @@ func YardControllerChestSave(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerChestShow is PHP's `App\Http\Controllers\YardController@chestShow` (app/Http/Controllers/YardController.php:173).
+// YardControllerChestShow is PHP's `App\Http\Controllers\YardController@chestShow` (app/Http/Controllers/YardController.php:183).
 //
 // Routes: `GET|HEAD api/chest/{id}/show`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:177` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:187` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerChestShow(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -228,11 +231,11 @@ func YardControllerChestShow(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerChestUpdate is PHP's `App\Http\Controllers\YardController@chestUpdate` (app/Http/Controllers/YardController.php:203).
+// YardControllerChestUpdate is PHP's `App\Http\Controllers\YardController@chestUpdate` (app/Http/Controllers/YardController.php:213).
 //
 // Routes: `POST api/chest/{id}/update`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:206` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:216` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerChestUpdate(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -253,7 +256,7 @@ func YardControllerChestUpdate(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerDeckMake is PHP's `App\Http\Controllers\YardController@deckMake` (app/Http/Controllers/YardController.php:263).
+// YardControllerDeckMake is PHP's `App\Http\Controllers\YardController@deckMake` (app/Http/Controllers/YardController.php:273).
 //
 // Routes: `POST api/deck/make`.
 //
@@ -281,7 +284,7 @@ func YardControllerDeckMake(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "id", Value: row.ID}, {Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
 }
 
-// YardControllerDeckRead is PHP's `App\Http\Controllers\YardController@deckRead` (app/Http/Controllers/YardController.php:256).
+// YardControllerDeckRead is PHP's `App\Http\Controllers\YardController@deckRead` (app/Http/Controllers/YardController.php:266).
 //
 // Routes: `GET|HEAD api/deck/{id}/read`.
 //
@@ -305,7 +308,7 @@ func YardControllerDeckRead(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
 }
 
-// YardControllerDeckSave is PHP's `App\Http\Controllers\YardController@deckSave` (app/Http/Controllers/YardController.php:270).
+// YardControllerDeckSave is PHP's `App\Http\Controllers\YardController@deckSave` (app/Http/Controllers/YardController.php:280).
 //
 // Routes: `POST api/deck/{id}/save`.
 //
@@ -345,7 +348,7 @@ func YardControllerDeckSave(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
 }
 
-// YardControllerDeckShow is PHP's `App\Http\Controllers\YardController@deckShow` (app/Http/Controllers/YardController.php:249).
+// YardControllerDeckShow is PHP's `App\Http\Controllers\YardController@deckShow` (app/Http/Controllers/YardController.php:259).
 //
 // Routes: `GET|HEAD api/deck/{id}/show`.
 //
@@ -369,7 +372,7 @@ func YardControllerDeckShow(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(row, 200)
 }
 
-// YardControllerDeckUpdate is PHP's `App\Http\Controllers\YardController@deckUpdate` (app/Http/Controllers/YardController.php:279).
+// YardControllerDeckUpdate is PHP's `App\Http\Controllers\YardController@deckUpdate` (app/Http/Controllers/YardController.php:289).
 //
 // Routes: `POST api/deck/{id}/update`.
 //
@@ -380,7 +383,41 @@ func YardControllerDeckUpdate(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerAgain is PHP's `App\Http\Controllers\YardController@again` (app/Http/Controllers/YardController.php:373).
+// YardControllerMade is PHP's `App\Http\Controllers\YardController@made` (app/Http/Controllers/YardController.php:399).
+//
+// Routes: `POST api/hits/made`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerMade(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.ToI32(int64(4))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := cognate_go1
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := php.Create[models.Basin](r, "basins", db.Values{"hits": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	cognate_go6, err := php.ToI32(int64(1))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go7 := cognate_go6
+	cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go9, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go8, "hits": php.Adding("hits", cognate_go7)})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go9
+	row.Hits += cognate_go7
+	return php.JSONResponse(php.Held(row, true, []string{"hits", "updated_at", "created_at", "id"}, []string{"tags", "freight"}), 200)
+}
+
+// YardControllerAgain is PHP's `App\Http\Controllers\YardController@again` (app/Http/Controllers/YardController.php:383).
 //
 // Routes: `POST api/hits/{id}/again`.
 //
@@ -421,11 +458,11 @@ func YardControllerAgain(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(row, 200)
 }
 
-// YardControllerDecrementEach is PHP's `App\Http\Controllers\YardController@decrementEach` (app/Http/Controllers/YardController.php:405).
+// YardControllerDecrementEach is PHP's `App\Http\Controllers\YardController@decrementEach` (app/Http/Controllers/YardController.php:508).
 //
 // Routes: `POST api/hits/{id}/decrementEach`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:408` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:511` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerDecrementEach(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -446,11 +483,11 @@ func YardControllerDecrementEach(r *web.Request, params []string) *web.Response 
 	return php.NotTranslated()
 }
 
-// YardControllerDecrementQuietly is PHP's `App\Http\Controllers\YardController@decrementQuietly` (app/Http/Controllers/YardController.php:397).
+// YardControllerDecrementQuietly is PHP's `App\Http\Controllers\YardController@decrementQuietly` (app/Http/Controllers/YardController.php:500).
 //
 // Routes: `POST api/hits/{id}/decrementQuietly`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:400` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:503` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerDecrementQuietly(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -471,7 +508,7 @@ func YardControllerDecrementQuietly(r *web.Request, params []string) *web.Respon
 	return php.NotTranslated()
 }
 
-// YardControllerDown is PHP's `App\Http\Controllers\YardController@down` (app/Http/Controllers/YardController.php:333).
+// YardControllerDown is PHP's `App\Http\Controllers\YardController@down` (app/Http/Controllers/YardController.php:343).
 //
 // Routes: `POST api/hits/{id}/down`.
 //
@@ -507,11 +544,11 @@ func YardControllerDown(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(row, 200)
 }
 
-// YardControllerEach is PHP's `App\Http\Controllers\YardController@each` (app/Http/Controllers/YardController.php:357).
+// YardControllerEach is PHP's `App\Http\Controllers\YardController@each` (app/Http/Controllers/YardController.php:367).
 //
 // Routes: `POST api/hits/{id}/each`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:360` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:370` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerEach(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -532,7 +569,7 @@ func YardControllerEach(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerEmpty is PHP's `App\Http\Controllers\YardController@empty` (app/Http/Controllers/YardController.php:341).
+// YardControllerEmpty is PHP's `App\Http\Controllers\YardController@empty` (app/Http/Controllers/YardController.php:351).
 //
 // Routes: `POST api/hits/{id}/empty`.
 //
@@ -568,11 +605,11 @@ func YardControllerEmpty(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(row, 200)
 }
 
-// YardControllerExtra is PHP's `App\Http\Controllers\YardController@extra` (app/Http/Controllers/YardController.php:349).
+// YardControllerExtra is PHP's `App\Http\Controllers\YardController@extra` (app/Http/Controllers/YardController.php:359).
 //
 // Routes: `POST api/hits/{id}/extra`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:352` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:362` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerExtra(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -593,11 +630,11 @@ func YardControllerExtra(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerIncrementQuietly is PHP's `App\Http\Controllers\YardController@incrementQuietly` (app/Http/Controllers/YardController.php:389).
+// YardControllerIncrementQuietly is PHP's `App\Http\Controllers\YardController@incrementQuietly` (app/Http/Controllers/YardController.php:492).
 //
 // Routes: `POST api/hits/{id}/incrementQuietly`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:392` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:495` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerIncrementQuietly(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -618,11 +655,11 @@ func YardControllerIncrementQuietly(r *web.Request, params []string) *web.Respon
 	return php.NotTranslated()
 }
 
-// YardControllerLess is PHP's `App\Http\Controllers\YardController@less` (app/Http/Controllers/YardController.php:413).
+// YardControllerLess is PHP's `App\Http\Controllers\YardController@less` (app/Http/Controllers/YardController.php:516).
 //
 // Routes: `POST api/hits/{id}/less`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:416` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:519` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerLess(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -643,7 +680,7 @@ func YardControllerLess(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerStamp is PHP's `App\Http\Controllers\YardController@stamp` (app/Http/Controllers/YardController.php:381).
+// YardControllerStamp is PHP's `App\Http\Controllers\YardController@stamp` (app/Http/Controllers/YardController.php:391).
 //
 // Routes: `POST api/hits/{id}/stamp`.
 //
@@ -679,7 +716,7 @@ func YardControllerStamp(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "at", Value: row.UpdatedAt}, {Key: "hits", Value: row.Hits}}, 200)
 }
 
-// YardControllerTwice is PHP's `App\Http\Controllers\YardController@twice` (app/Http/Controllers/YardController.php:365).
+// YardControllerTwice is PHP's `App\Http\Controllers\YardController@twice` (app/Http/Controllers/YardController.php:375).
 //
 // Routes: `POST api/hits/{id}/twice`.
 //
@@ -727,7 +764,7 @@ func YardControllerTwice(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(row, 200)
 }
 
-// YardControllerUp is PHP's `App\Http\Controllers\YardController@up` (app/Http/Controllers/YardController.php:325).
+// YardControllerUp is PHP's `App\Http\Controllers\YardController@up` (app/Http/Controllers/YardController.php:335).
 //
 // Routes: `POST api/hits/{id}/up`.
 //
@@ -763,20 +800,20 @@ func YardControllerUp(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(row, 200)
 }
 
-// YardControllerLockerMake is PHP's `App\Http\Controllers\YardController@lockerMake` (app/Http/Controllers/YardController.php:301).
+// YardControllerLockerMake is PHP's `App\Http\Controllers\YardController@lockerMake` (app/Http/Controllers/YardController.php:311).
 //
 // Routes: `POST api/locker/make`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: write of a value that isn't text into a JSON column without a cast).
-// - write of a value that isn't text into a JSON column without a cast at app/Http/Controllers/YardController.php:303
-// - undefined variable at app/Http/Controllers/YardController.php:305
-// - undefined variable at app/Http/Controllers/YardController.php:305
+// - write of a value that isn't text into a JSON column without a cast at app/Http/Controllers/YardController.php:313
+// - undefined variable at app/Http/Controllers/YardController.php:315
+// - undefined variable at app/Http/Controllers/YardController.php:315
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func YardControllerLockerMake(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerLockerRead is PHP's `App\Http\Controllers\YardController@lockerRead` (app/Http/Controllers/YardController.php:294).
+// YardControllerLockerRead is PHP's `App\Http\Controllers\YardController@lockerRead` (app/Http/Controllers/YardController.php:304).
 //
 // Routes: `GET|HEAD api/locker/{id}/read`.
 //
@@ -800,11 +837,11 @@ func YardControllerLockerRead(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "tags", Value: row.Tags}}, 200)
 }
 
-// YardControllerLockerSave is PHP's `App\Http\Controllers\YardController@lockerSave` (app/Http/Controllers/YardController.php:308).
+// YardControllerLockerSave is PHP's `App\Http\Controllers\YardController@lockerSave` (app/Http/Controllers/YardController.php:318).
 //
 // Routes: `POST api/locker/{id}/save`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:311` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:321` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerLockerSave(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -825,7 +862,7 @@ func YardControllerLockerSave(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerLockerShow is PHP's `App\Http\Controllers\YardController@lockerShow` (app/Http/Controllers/YardController.php:287).
+// YardControllerLockerShow is PHP's `App\Http\Controllers\YardController@lockerShow` (app/Http/Controllers/YardController.php:297).
 //
 // Routes: `GET|HEAD api/locker/{id}/show`.
 //
@@ -849,11 +886,11 @@ func YardControllerLockerShow(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(row, 200)
 }
 
-// YardControllerLockerUpdate is PHP's `App\Http\Controllers\YardController@lockerUpdate` (app/Http/Controllers/YardController.php:317).
+// YardControllerLockerUpdate is PHP's `App\Http\Controllers\YardController@lockerUpdate` (app/Http/Controllers/YardController.php:327).
 //
 // Routes: `POST api/locker/{id}/update`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:320` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:330` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerLockerUpdate(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -874,18 +911,1212 @@ func YardControllerLockerUpdate(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerFlags is PHP's `App\Http\Controllers\YardController@flags` (app/Http/Controllers/YardController.php:598).
+// YardControllerArray is PHP's `App\Http\Controllers\YardController@array` (app/Http/Controllers/YardController.php:477).
+//
+// Routes: `POST api/made/array`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: ->toArray()).
+// - ->toArray() at app/Http/Controllers/YardController.php:481
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerArray(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerBare is PHP's `App\Http\Controllers\YardController@bare` (app/Http/Controllers/YardController.php:407).
+//
+// Routes: `POST api/made/bare`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerBare(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.ToI32(int64(4))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := cognate_go1
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := php.Create[models.Basin](r, "basins", db.Values{"hits": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"hits", "updated_at", "created_at", "id"}, []string{"tags", "freight"}), 200)
+}
+
+// YardControllerEither is PHP's `App\Http\Controllers\YardController@either` (app/Http/Controllers/YardController.php:462).
+//
+// Routes: `POST api/made/either`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerEither(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.ToI32(int64(78))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := cognate_go1
+	cognate_go3, err := php.ToI32(int64(1))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go4 := php.Ptr(cognate_go3)
+	cognate_go5, cognate_go6, err := php.FirstOrCreate[models.Basin](r, "basins", db.Values{"hits": cognate_go2}, db.Values{"freight": cognate_go4, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go6
+	if !cognate_go6 && (!php.SameOpt(cognate_go4, cognate_go5.Freight)) {
+		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+		if _, err := model.Query[models.Basin]().Where("id", "=", cognate_go5.ID).Update(r, db.Values{"freight": cognate_go4, "updated_at": cognate_go7}); err != nil {
+			return web.Fail(err)
+		}
+		cognate_go5.Freight = cognate_go4
+		cognate_go5.UpdatedAt = php.FromDB(cognate_go7)
+	}
+	row := cognate_go5
+	_ = row
+	cognate_created_row := cognate_go6
+	_ = cognate_created_row
+	return php.JSONResponse(php.Held(row, cognate_created_row, []string{"hits", "freight", "updated_at", "created_at", "id"}, []string{"tags"}), 200)
+}
+
+// YardControllerFound is PHP's `App\Http\Controllers\YardController@found` (app/Http/Controllers/YardController.php:455).
+//
+// Routes: `POST api/made/found`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerFound(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.ToI32(int64(77))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := cognate_go1
+	cognate_go3, err := php.ToI32(int64(1))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go4 := php.Ptr(cognate_go3)
+	cognate_go5, cognate_go6, err := php.FirstOrCreate[models.Basin](r, "basins", db.Values{"hits": cognate_go2}, db.Values{"freight": cognate_go4, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go6
+	row := cognate_go5
+	_ = row
+	cognate_created_row := cognate_go6
+	_ = cognate_created_row
+	return php.JSONResponse(php.Held(row, cognate_created_row, []string{"hits", "freight", "updated_at", "created_at", "id"}, []string{"tags"}), 200)
+}
+
+// YardControllerFresh is PHP's `App\Http\Controllers\YardController@fresh` (app/Http/Controllers/YardController.php:440).
+//
+// Routes: `POST api/made/fresh`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerFresh(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.ToI32(int64(4))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := cognate_go1
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := php.Create[models.Basin](r, "basins", db.Values{"hits": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	cognate_go6, err := php.Find[models.Basin](db.Writer(r), (row).ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go6, 200)
+}
+
+// YardControllerRenew is PHP's `App\Http\Controllers\YardController@renew` (app/Http/Controllers/YardController.php:447).
+//
+// Routes: `POST api/made/renew`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerRenew(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.ToI32(int64(4))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := cognate_go1
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := php.Create[models.Basin](r, "basins", db.Values{"hits": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	cognate_go6, err := php.FirstOrFail(db.Writer(r), model.Query[models.Basin]().Where("id", "=", row.ID), "App\\Models\\Basin")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row = cognate_go6
+	return php.JSONResponse(row, 200)
+}
+
+// YardControllerSet is PHP's `App\Http\Controllers\YardController@set` (app/Http/Controllers/YardController.php:484).
+//
+// Routes: `POST api/made/set`.
+//
+// cognate-go: the Laravel Go target can't render this body yet:
+// - an app-level statement (body_app): AppS::Fill
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerSet(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerStraight is PHP's `App\Http\Controllers\YardController@straight` (app/Http/Controllers/YardController.php:414).
+//
+// Routes: `POST api/made/straight`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerStraight(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.ToI32(int64(4))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := cognate_go1
+	cognate_go3, err := php.JSONCastPtr(php.Object{{Key: "a", Value: int64(1)}}, "App\\Models\\Basin", "tags")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go4 := cognate_go3
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go7, err := php.Create[models.Basin](r, "basins", db.Values{"hits": cognate_go2, "tags": cognate_go4, "created_at": cognate_go5, "updated_at": cognate_go6}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go7.Tags = cognate_go4
+	return php.JSONResponse(php.Held(cognate_go7, true, []string{"hits", "tags", "updated_at", "created_at", "id"}, []string{"freight"}), 201)
+}
+
+// YardControllerTurned is PHP's `App\Http\Controllers\YardController@turned` (app/Http/Controllers/YardController.php:433).
+//
+// Routes: `POST api/made/turned`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerTurned(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "b9"
+	cognate_go2 := int64(1)
+	cognate_go3, err := php.Create[models.Berth](r, "berths", db.Values{"name": cognate_go1, "port_id": cognate_go2}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go3
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "port_id", "id"}, []string{}), 200)
+}
+
+// YardControllerWhole is PHP's `App\Http\Controllers\YardController@whole` (app/Http/Controllers/YardController.php:426).
+//
+// Routes: `POST api/made/whole`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerWhole(r *web.Request, params []string) *web.Response {
+	cognate_go1 := int64(1)
+	cognate_go2 := "b9"
+	cognate_go3, err := php.Create[models.Berth](r, "berths", db.Values{"port_id": cognate_go1, "name": cognate_go2}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go3
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"port_id", "name", "id"}, []string{}), 200)
+}
+
+// YardControllerWrapped is PHP's `App\Http\Controllers\YardController@wrapped` (app/Http/Controllers/YardController.php:419).
+//
+// Routes: `POST api/made/wrapped`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerWrapped(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.ToI32(int64(4))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := cognate_go1
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := php.Create[models.Basin](r, "basins", db.Values{"hits": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	return php.JSONResponse(php.Object{{Key: "row", Value: php.Held(row, true, []string{"hits", "updated_at", "created_at", "id"}, []string{"tags", "freight"})}}, 201)
+}
+
+// YardControllerUnder is PHP's `App\Http\Controllers\YardController@under` (app/Http/Controllers/YardController.php:469).
+//
+// Routes: `POST api/made/{id}/under`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerUnder(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\YardController::under(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Port](), cognate_go2, cognate_go2, "App\\Models\\Port")
+	if err != nil {
+		return web.Fail(err)
+	}
+	port := cognate_go3
+	_ = port
+	cognate_go4 := port.ID
+	cognate_go5 := "b8"
+	cognate_go6, err := php.Create[models.Berth](r, "berths", db.Values{"port_id": cognate_go4, "name": cognate_go5}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go6
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "port_id", "id"}, []string{}), 200)
+}
+
+// YardControllerCMake is PHP's `App\Http\Controllers\YardController@cMake` (app/Http/Controllers/YardController.php:778).
+//
+// Routes: `POST api/new/cMake`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerCMake(r *web.Request, params []string) *web.Response {
+	cognate_go1 := php.Ptr("b")
+	cognate_go2 := "a"
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := php.Create[models.Cup](r, "kegs", db.Values{"kind": cognate_go1, "name": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"kind", "name", "updated_at", "created_at", "id"}, []string{"qty"}), 200)
+}
+
+// YardControllerJMake is PHP's `App\Http\Controllers\YardController@jMake` (app/Http/Controllers/YardController.php:750).
+//
+// Routes: `POST api/new/jMake`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model the request created).
+// - JSON of a model the request created at app/Http/Controllers/YardController.php:754
+// - JSON of a model with a time column without a date cast at app/Http/Controllers/YardController.php:754
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerJMake(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerJOver is PHP's `App\Http\Controllers\YardController@jOver` (app/Http/Controllers/YardController.php:757).
+//
+// Routes: `POST api/new/jOver`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model the request created).
+// - JSON of a model the request created at app/Http/Controllers/YardController.php:761
+// - JSON of a model with a time column without a date cast at app/Http/Controllers/YardController.php:761
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerJOver(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKAgain is PHP's `App\Http\Controllers\YardController@kAgain` (app/Http/Controllers/YardController.php:901).
+//
+// Routes: `POST api/new/kAgain`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKAgain(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2, err := php.ToI32(int64(2))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := php.Ptr(cognate_go2)
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "qty": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go6
+	_ = row
+	cognate_go7 := "b"
+	cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go10, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go7, "created_at": cognate_go8, "updated_at": cognate_go9}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row = cognate_go10
+	return php.JSONResponse(php.Held(row, true, []string{"name", "updated_at", "created_at", "id"}, []string{"kind", "qty", "ok", "due", "opts", "state"}), 201)
+}
+
+// YardControllerKBack is PHP's `App\Http\Controllers\YardController@kBack` (app/Http/Controllers/YardController.php:839).
+//
+// Routes: `POST api/new/kBack`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKBack(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go4
+	_ = row
+	cognate_go5, err := php.FirstOrFail(db.Writer(r), model.Query[models.Keg]().Where("id", "=", row.ID), "App\\Models\\Keg")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go6 := row.PHPLoadedRelations(); len(cognate_go6) != 0 {
+		cognate_go7, err := php.Load(r, cognate_go5, cognate_go6...)
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go5 = cognate_go7
+	}
+	row = cognate_go5
+	return php.JSONResponse(row, 201)
+}
+
+// YardControllerKBranch is PHP's `App\Http\Controllers\YardController@kBranch` (app/Http/Controllers/YardController.php:1049).
+//
+// Routes: `POST api/new/kBranch`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model the request created).
+// - JSON of a model the request created at app/Http/Controllers/YardController.php:1056
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKBranch(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKBrewed is PHP's `App\Http\Controllers\YardController@kBrewed` (app/Http/Controllers/YardController.php:864).
+//
+// Routes: `POST api/new/kBrewed`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKBrewed(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := AppYardControllerBrew(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Held(cognate_go1, true, []string{"name", "qty", "updated_at", "created_at", "id"}, []string{"kind", "ok", "due", "opts", "state"}), 201)
+}
+
+// YardControllerKCast is PHP's `App\Http\Controllers\YardController@kCast` (app/Http/Controllers/YardController.php:722).
+//
+// Routes: `POST api/new/kCast`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKCast(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.JSONCastPtr(php.Object{{Key: "z", Value: int64(1)}, {Key: "a", Value: php.Object{{Key: "y", Value: float64(2.0)}, {Key: "b", Value: []any{}}}}}, "App\\Models\\Keg", "opts")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := cognate_go1
+	cognate_go3 := false
+	cognate_go4 := "a"
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go8, err := php.Create[models.Keg](r, "kegs", db.Values{"opts": cognate_go2, "ok": cognate_go3, "name": cognate_go4, "due": cognate_go5, "created_at": cognate_go6, "updated_at": cognate_go7}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8.Opts = cognate_go2
+	row := cognate_go8
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"opts", "ok", "name", "due", "updated_at", "created_at", "id"}, []string{"kind", "qty", "state"}), 200)
+}
+
+// YardControllerKDirect is PHP's `App\Http\Controllers\YardController@kDirect` (app/Http/Controllers/YardController.php:829).
+//
+// Routes: `POST api/new/kDirect`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKDirect(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "data", Value: php.Held(cognate_go4, true, []string{"name", "updated_at", "created_at", "id"}, []string{"kind", "qty", "ok", "due", "opts", "state"})}}, 201)
+}
+
+// YardControllerKEither is PHP's `App\Http\Controllers\YardController@kEither` (app/Http/Controllers/YardController.php:1059).
+//
+// Routes: `POST api/new/kEither`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model the request created).
+// - JSON of a model the request created at app/Http/Controllers/YardController.php:1067
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKEither(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKElse is PHP's `App\Http\Controllers\YardController@kElse` (app/Http/Controllers/YardController.php:869).
+//
+// Routes: `POST api/new/kElse`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: a returned model that may be new).
+// - a returned model that may be new at app/Http/Controllers/YardController.php:873
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKElse(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKElseIf is PHP's `App\Http\Controllers\YardController@kElseIf` (app/Http/Controllers/YardController.php:883).
+//
+// Routes: `POST api/new/kElseIf`.
+//
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:886` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
+func YardControllerKElseIf(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.First(r, model.Query[models.Keg]().Where("name", "=", "none"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	return php.NotTranslated()
+}
+
+// YardControllerKElseJson is PHP's `App\Http\Controllers\YardController@kElseJson` (app/Http/Controllers/YardController.php:876).
+//
+// Routes: `POST api/new/kElseJson`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model the request created).
+// - JSON of a model the request created at app/Http/Controllers/YardController.php:880
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKElseJson(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKElseSet is PHP's `App\Http\Controllers\YardController@kElseSet` (app/Http/Controllers/YardController.php:893).
+//
+// Routes: `POST api/new/kElseSet`.
+//
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:896` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
+func YardControllerKElseSet(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.First(r, model.Query[models.Keg]().Where("name", "=", "none"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	return php.NotTranslated()
+}
+
+// YardControllerKFirst is PHP's `App\Http\Controllers\YardController@kFirst` (app/Http/Controllers/YardController.php:859).
+//
+// Routes: `POST api/new/kFirst`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: a returned model that may be new).
+// - a returned model that may be new at app/Http/Controllers/YardController.php:861
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKFirst(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKFound is PHP's `App\Http\Controllers\YardController@kFound` (app/Http/Controllers/YardController.php:854).
+//
+// Routes: `POST api/new/kFound`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKFound(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Keg]().Where("name", "=", "old"), "App\\Models\\Keg")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
+}
+
+// YardControllerKFresh is PHP's `App\Http\Controllers\YardController@kFresh` (app/Http/Controllers/YardController.php:847).
+//
+// Routes: `POST api/new/kFresh`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKFresh(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go4
+	_ = row
+	cognate_go5, err := php.Find[models.Keg](db.Writer(r), (row).ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go5, 200)
+}
+
+// YardControllerKHidden is PHP's `App\Http\Controllers\YardController@kHidden` (app/Http/Controllers/YardController.php:729).
+//
+// Routes: `POST api/new/kHidden`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKHidden(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr("1234")
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "pin": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "pin", "updated_at", "created_at", "id"}, []string{"kind", "qty", "ok", "due", "opts", "state"}), 200)
+}
+
+// YardControllerKKind is PHP's `App\Http\Controllers\YardController@kKind` (app/Http/Controllers/YardController.php:1033).
+//
+// Routes: `POST api/new/kKind`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKKind(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go4
+	_ = row
+	return php.JSONResponse(php.Object{{Key: "id", Value: row.ID}, {Key: "kind", Value: row.Kind}}, 200)
+}
+
+// YardControllerKLoad is PHP's `App\Http\Controllers\YardController@kLoad` (app/Http/Controllers/YardController.php:966).
+//
+// Routes: `POST api/new/kLoad`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKLoad(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go4
+	_ = row
+	cognate_go5, err := php.Load(r, row, "taps")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Held(cognate_go5, true, []string{"name", "updated_at", "created_at", "id"}, []string{"kind", "qty", "ok", "due", "opts", "state"}), 200)
+}
+
+// YardControllerKLoaded is PHP's `App\Http\Controllers\YardController@kLoaded` (app/Http/Controllers/YardController.php:973).
+//
+// Routes: `POST api/new/kLoaded`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a relation PHP loaded on it).
+// - JSON of a model with a relation PHP loaded on it at app/Http/Controllers/YardController.php:978
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKLoaded(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKMade is PHP's `App\Http\Controllers\YardController@kMade` (app/Http/Controllers/YardController.php:1012).
+//
+// Routes: `POST api/new/kMade`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKMade(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := AppYardControllerBrew(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "qty", "updated_at", "created_at", "id"}, []string{"kind", "ok", "due", "opts", "state"}), 200)
+}
+
+// YardControllerKMapped is PHP's `App\Http\Controllers\YardController@kMapped` (app/Http/Controllers/YardController.php:959).
+//
+// Routes: `POST api/new/kMapped`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKMapped(r *web.Request, params []string) *web.Response {
+	cognate_go2, err := php.Get(r, model.Query[models.Keg]().Where("name", "=", "old"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_go1 []php.Entry
+	for cognate_go3, cognate_go4 := range cognate_go2 {
+		_ = cognate_go3
+		row := cognate_go4
+		_ = row
+		cognate_go5 := "b"
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go8, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go5, "created_at": cognate_go6, "updated_at": cognate_go7}, nil)
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go1 = append(cognate_go1, php.Entry{Key: int64(cognate_go3), Value: php.Held(cognate_go8, true, []string{"name", "updated_at", "created_at", "id"}, []string{"kind", "qty", "ok", "due", "opts", "state"})})
+	}
+	var rows any = php.KeyedArray(cognate_go1)
+	_ = rows
+	return php.JSONResponse(rows, 201)
+}
+
+// YardControllerKNull is PHP's `App\Http\Controllers\YardController@kNull` (app/Http/Controllers/YardController.php:743).
+//
+// Routes: `POST api/new/kNull`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKNull(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "kind": nil, "opts": nil, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go4.Opts = nil
+	row := cognate_go4
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "kind", "opts", "updated_at", "created_at", "id"}, []string{"qty", "ok", "due", "state"}), 200)
+}
+
+// YardControllerKOrder is PHP's `App\Http\Controllers\YardController@kOrder` (app/Http/Controllers/YardController.php:708).
+//
+// Routes: `POST api/new/kOrder`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKOrder(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.ToI32(int64(2))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := php.Ptr(cognate_go1)
+	cognate_go3 := "a"
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6, err := php.Create[models.Keg](r, "kegs", db.Values{"qty": cognate_go2, "name": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go6
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"qty", "name", "updated_at", "created_at", "id"}, []string{"kind", "ok", "due", "opts", "state"}), 200)
+}
+
+// YardControllerKOutside is PHP's `App\Http\Controllers\YardController@kOutside` (app/Http/Controllers/YardController.php:715).
+//
+// Routes: `POST api/new/kOutside`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKOutside(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2, err := php.ToI32(int64(2))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := php.Ptr(cognate_go2)
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "qty": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go6
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "qty", "updated_at", "created_at", "id"}, []string{"kind", "ok", "due", "opts", "state"}), 200)
+}
+
+// YardControllerKPassed is PHP's `App\Http\Controllers\YardController@kPassed` (app/Http/Controllers/YardController.php:1005).
+//
+// Routes: `POST api/new/kPassed`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model the request created).
+// - JSON of a model the request created at app/Http/Controllers/YardController.php:1009
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKPassed(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKPicked is PHP's `App\Http\Controllers\YardController@kPicked` (app/Http/Controllers/YardController.php:821).
+//
+// Routes: `POST api/new/kPicked`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKPicked(r *web.Request, params []string) *web.Response {
+	data, err := inputs.ValidateYardKPickedInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = data
+	cognate_go1 := data.Name
+	cognate_go2 := data.Kind
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "kind": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "kind", "updated_at", "created_at", "id"}, []string{"qty", "ok", "due", "opts", "state"}), 201)
+}
+
+// YardControllerKPlain is PHP's `App\Http\Controllers\YardController@kPlain` (app/Http/Controllers/YardController.php:701).
+//
+// Routes: `POST api/new/kPlain`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKPlain(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2, err := php.ToI32(int64(2))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := php.Ptr(cognate_go2)
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "qty": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go6
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "qty", "updated_at", "created_at", "id"}, []string{"kind", "ok", "due", "opts", "state"}), 200)
+}
+
+// YardControllerKResource is PHP's `App\Http\Controllers\YardController@kResource` (app/Http/Controllers/YardController.php:1019).
+//
+// Routes: `POST api/new/kResource`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: new KegResource).
+// - new KegResource at app/Http/Controllers/YardController.php:1023
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKResource(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKReturned is PHP's `App\Http\Controllers\YardController@kReturned` (app/Http/Controllers/YardController.php:834).
+//
+// Routes: `POST api/new/kReturned`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKReturned(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Held(cognate_go4, true, []string{"name", "updated_at", "created_at", "id"}, []string{"kind", "qty", "ok", "due", "opts", "state"}), 201)
+}
+
+// YardControllerKSeen is PHP's `App\Http\Controllers\YardController@kSeen` (app/Http/Controllers/YardController.php:981).
+//
+// Routes: `POST api/new/kSeen`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKSeen(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "old"
+	cognate_go2, err := php.ToI32(int64(5))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := php.Ptr(cognate_go2)
+	cognate_go4, cognate_go5, err := php.FirstOrCreate[models.Keg](r, "kegs", db.Values{"name": cognate_go1}, db.Values{"qty": cognate_go3, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go5
+	row := cognate_go4
+	_ = row
+	cognate_created_row := cognate_go5
+	_ = cognate_created_row
+	return php.JSONResponse(php.Held(row, cognate_created_row, []string{"name", "qty", "updated_at", "created_at", "id"}, []string{"kind", "ok", "due", "opts", "state"}), 200)
+}
+
+// YardControllerKSeenDirect is PHP's `App\Http\Controllers\YardController@kSeenDirect` (app/Http/Controllers/YardController.php:1000).
+//
+// Routes: `POST api/new/kSeenDirect`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKSeenDirect(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "old"
+	cognate_go2, err := php.ToI32(int64(5))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := php.Ptr(cognate_go2)
+	cognate_go4, cognate_go5, err := php.FirstOrCreate[models.Keg](r, "kegs", db.Values{"name": cognate_go1}, db.Values{"qty": cognate_go3, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go5
+	if !cognate_go5 && (!php.SameOpt(cognate_go3, cognate_go4.Qty)) {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		if _, err := model.Query[models.Keg]().Where("id", "=", cognate_go4.ID).Update(r, db.Values{"qty": cognate_go3, "updated_at": cognate_go6}); err != nil {
+			return web.Fail(err)
+		}
+		cognate_go4.Qty = cognate_go3
+		cognate_go4.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	return php.JSONResponse(php.Held(cognate_go4, cognate_go5, []string{"name", "qty", "updated_at", "created_at", "id"}, []string{"kind", "ok", "due", "opts", "state"}), 200)
+}
+
+// YardControllerKSetLater is PHP's `App\Http\Controllers\YardController@kSetLater` (app/Http/Controllers/YardController.php:1040).
+//
+// Routes: `POST api/new/kSetLater`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKSetLater(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go4
+	_ = row
+	cognate_go5 := row.Kind
+	_ = cognate_go5
+	row.Kind = php.Ptr("b")
+	if php.PtrChanged(row.Kind, cognate_go5) {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go7, err := model.Query[models.Keg]().Where("id", "=", row.ID).Update(r, db.Values{"kind": row.Kind, "updated_at": cognate_go6})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go7
+		row.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	return php.JSONResponse(php.Held(row, true, []string{"name", "updated_at", "created_at", "id", "kind"}, []string{"qty", "ok", "due", "opts", "state"}), 200)
+}
+
+// YardControllerKState is PHP's `App\Http\Controllers\YardController@kState` (app/Http/Controllers/YardController.php:1026).
+//
+// Routes: `POST api/new/kState`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: read of a column a create() wasn't given).
+// - read of a column a create() wasn't given at app/Http/Controllers/YardController.php:1030
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKState(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKText is PHP's `App\Http\Controllers\YardController@kText` (app/Http/Controllers/YardController.php:736).
+//
+// Routes: `POST api/new/kText`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: write of a value of another type than its column).
+// - write of a value of another type than its column at app/Http/Controllers/YardController.php:738
+// - undefined variable at app/Http/Controllers/YardController.php:740
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKText(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKTx is PHP's `App\Http\Controllers\YardController@kTx` (app/Http/Controllers/YardController.php:909).
+//
+// Routes: `POST api/new/kTx`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKTx(r *web.Request, params []string) *web.Response {
+	cognate_go5, err := php.TransactionValue(r, func(ctx context.Context) (models.Keg, error) {
+		r := r.WithContext(ctx)
+		_ = r
+		cognate_go1 := "a"
+		cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+		if err != nil {
+			return models.Keg{}, err
+		}
+		return cognate_go4, nil
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "updated_at", "created_at", "id"}, []string{"kind", "qty", "ok", "due", "opts", "state"}), 201)
+}
+
+// YardControllerKTxArrow is PHP's `App\Http\Controllers\YardController@kTxArrow` (app/Http/Controllers/YardController.php:930).
+//
+// Routes: `POST api/new/kTxArrow`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKTxArrow(r *web.Request, params []string) *web.Response {
+	cognate_go5, err := php.TransactionValue(r, func(ctx context.Context) (models.Keg, error) {
+		r := r.WithContext(ctx)
+		_ = r
+		cognate_go1 := "a"
+		cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+		if err != nil {
+			return models.Keg{}, err
+		}
+		return cognate_go4, nil
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "updated_at", "created_at", "id"}, []string{"kind", "qty", "ok", "due", "opts", "state"}), 201)
+}
+
+// YardControllerKTxEither is PHP's `App\Http\Controllers\YardController@kTxEither` (app/Http/Controllers/YardController.php:937).
+//
+// Routes: `POST api/new/kTxEither`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model the request created).
+// - JSON of a model the request created at app/Http/Controllers/YardController.php:947
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKTxEither(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerKTxMade is PHP's `App\Http\Controllers\YardController@kTxMade` (app/Http/Controllers/YardController.php:918).
+//
+// Routes: `POST api/new/kTxMade`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKTxMade(r *web.Request, params []string) *web.Response {
+	cognate_go11, err := php.TransactionValue(r, func(ctx context.Context) (models.Keg, error) {
+		r := r.WithContext(ctx)
+		_ = r
+		cognate_go1 := "a"
+		cognate_go2, err := php.ToI32(int64(2))
+		if err != nil {
+			return models.Keg{}, err
+		}
+		cognate_go3 := php.Ptr(cognate_go2)
+		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go6, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "qty": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
+		if err != nil {
+			return models.Keg{}, err
+		}
+		made := cognate_go6
+		_ = made
+		cognate_go7, err := php.ToI32(int64(1))
+		if err != nil {
+			return models.Keg{}, err
+		}
+		cognate_go8 := cognate_go7
+		cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go10, err := model.Query[models.Keg]().Where("id", "=", made.ID).Update(r, db.Values{"updated_at": cognate_go9, "qty": php.Adding("qty", cognate_go8)})
+		if err != nil {
+			return models.Keg{}, err
+		}
+		_ = cognate_go10
+		made.Qty = php.Ptr(php.Deref(made.Qty) + cognate_go8)
+		return made, nil
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go11
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "qty", "updated_at", "created_at", "id"}, []string{"kind", "ok", "due", "opts", "state"}), 201)
+}
+
+// YardControllerKTxModel is PHP's `App\Http\Controllers\YardController@kTxModel` (app/Http/Controllers/YardController.php:950).
+//
+// Routes: `POST api/new/kTxModel`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKTxModel(r *web.Request, params []string) *web.Response {
+	cognate_go5, err := php.TransactionValue(r, func(ctx context.Context) (models.Keg, error) {
+		r := r.WithContext(ctx)
+		_ = r
+		cognate_go1 := "a"
+		cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+		if err != nil {
+			return models.Keg{}, err
+		}
+		return cognate_go4, nil
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	return php.JSONResponse(php.Held(row, true, []string{"name", "updated_at", "created_at", "id"}, []string{"kind", "qty", "ok", "due", "opts", "state"}), 201)
+}
+
+// YardControllerKUnseen is PHP's `App\Http\Controllers\YardController@kUnseen` (app/Http/Controllers/YardController.php:988).
+//
+// Routes: `POST api/new/kUnseen`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKUnseen(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "none"
+	cognate_go2, err := php.ToI32(int64(5))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := php.Ptr(cognate_go2)
+	cognate_go4, cognate_go5, err := php.FirstOrCreate[models.Keg](r, "kegs", db.Values{"name": cognate_go1}, db.Values{"qty": cognate_go3, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go5
+	row := cognate_go4
+	_ = row
+	cognate_created_row := cognate_go5
+	_ = cognate_created_row
+	return php.JSONResponse(php.Held(row, cognate_created_row, []string{"name", "qty", "updated_at", "created_at", "id"}, []string{"kind", "ok", "due", "opts", "state"}), 200)
+}
+
+// YardControllerKUnseenDirect is PHP's `App\Http\Controllers\YardController@kUnseenDirect` (app/Http/Controllers/YardController.php:995).
+//
+// Routes: `POST api/new/kUnseenDirect`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func YardControllerKUnseenDirect(r *web.Request, params []string) *web.Response {
+	cognate_go1 := "none"
+	cognate_go2, err := php.ToI32(int64(5))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := php.Ptr(cognate_go2)
+	cognate_go4, cognate_go5, err := php.FirstOrCreate[models.Keg](r, "kegs", db.Values{"name": cognate_go1}, db.Values{"qty": cognate_go3, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go5
+	if !cognate_go5 && (!php.SameOpt(cognate_go3, cognate_go4.Qty)) {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		if _, err := model.Query[models.Keg]().Where("id", "=", cognate_go4.ID).Update(r, db.Values{"qty": cognate_go3, "updated_at": cognate_go6}); err != nil {
+			return web.Fail(err)
+		}
+		cognate_go4.Qty = cognate_go3
+		cognate_go4.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	return php.JSONResponse(php.Held(cognate_go4, cognate_go5, []string{"name", "qty", "updated_at", "created_at", "id"}, []string{"kind", "ok", "due", "opts", "state"}), 200)
+}
+
+// YardControllerKValid is PHP's `App\Http\Controllers\YardController@kValid` (app/Http/Controllers/YardController.php:813).
+//
+// Routes: `POST api/new/kValid`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: create() with a computed array).
+// - create() with a computed array at app/Http/Controllers/YardController.php:816
+// - undefined variable at app/Http/Controllers/YardController.php:818
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerKValid(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerOMake is PHP's `App\Http\Controllers\YardController@oMake` (app/Http/Controllers/YardController.php:792).
+//
+// Routes: `POST api/new/oMake`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model the request created).
+// - JSON of a model the request created at app/Http/Controllers/YardController.php:796
+// - JSON of a model with a time column without a date cast at app/Http/Controllers/YardController.php:796
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerOMake(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerPKey is PHP's `App\Http\Controllers\YardController@pKey` (app/Http/Controllers/YardController.php:771).
+//
+// Routes: `POST api/new/pKey`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: Eloquent `Pail::forceCreate()`).
+// - Eloquent `Pail::forceCreate()` at app/Http/Controllers/YardController.php:773
+// - undefined variable at app/Http/Controllers/YardController.php:775
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerPKey(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerPMake is PHP's `App\Http\Controllers\YardController@pMake` (app/Http/Controllers/YardController.php:764).
+//
+// Routes: `POST api/new/pMake`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a time column without a date cast).
+// - JSON of a model with a time column without a date cast at app/Http/Controllers/YardController.php:768
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerPMake(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerUMake is PHP's `App\Http\Controllers\YardController@uMake` (app/Http/Controllers/YardController.php:785).
+//
+// Routes: `POST api/new/uMake`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: write to a model with observers or model events).
+// - write to a model with observers or model events at app/Http/Controllers/YardController.php:787
+// - undefined variable at app/Http/Controllers/YardController.php:789
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerUMake(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerVKey is PHP's `App\Http\Controllers\YardController@vKey` (app/Http/Controllers/YardController.php:806).
+//
+// Routes: `POST api/new/vKey`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: Vat::create()).
+// - Vat::create() at app/Http/Controllers/YardController.php:808
+// - undefined variable at app/Http/Controllers/YardController.php:810
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerVKey(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerVMake is PHP's `App\Http\Controllers\YardController@vMake` (app/Http/Controllers/YardController.php:799).
+//
+// Routes: `POST api/new/vMake`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: Vat::create()).
+// - Vat::create() at app/Http/Controllers/YardController.php:801
+// - undefined variable at app/Http/Controllers/YardController.php:803
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func YardControllerVMake(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// YardControllerFlags is PHP's `App\Http\Controllers\YardController@flags` (app/Http/Controllers/YardController.php:1080).
 //
 // Routes: `GET|HEAD api/ports/flags`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: JSON of a many-to-many relation's models).
-// - JSON of a many-to-many relation's models at app/Http/Controllers/YardController.php:600
+// - JSON of a many-to-many relation's models at app/Http/Controllers/YardController.php:1082
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func YardControllerFlags(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerLooped is PHP's `App\Http\Controllers\YardController@looped` (app/Http/Controllers/YardController.php:468).
+// YardControllerLooped is PHP's `App\Http\Controllers\YardController@looped` (app/Http/Controllers/YardController.php:571).
 //
 // Routes: `GET|HEAD api/ports/looped`.
 //
@@ -896,18 +2127,18 @@ func YardControllerLooped(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerNamed is PHP's `App\Http\Controllers\YardController@named` (app/Http/Controllers/YardController.php:608).
+// YardControllerNamed is PHP's `App\Http\Controllers\YardController@named` (app/Http/Controllers/YardController.php:1090).
 //
 // Routes: `GET|HEAD api/ports/named`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: JSON of a many-to-many relation's models).
-// - JSON of a many-to-many relation's models at app/Http/Controllers/YardController.php:610
+// - JSON of a many-to-many relation's models at app/Http/Controllers/YardController.php:1092
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func YardControllerNamed(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerNames is PHP's `App\Http\Controllers\YardController@names` (app/Http/Controllers/YardController.php:628).
+// YardControllerNames is PHP's `App\Http\Controllers\YardController@names` (app/Http/Controllers/YardController.php:1110).
 //
 // Routes: `GET|HEAD api/ports/names`.
 //
@@ -918,22 +2149,22 @@ func YardControllerNames(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerRanked is PHP's `App\Http\Controllers\YardController@ranked` (app/Http/Controllers/YardController.php:603).
+// YardControllerRanked is PHP's `App\Http\Controllers\YardController@ranked` (app/Http/Controllers/YardController.php:1085).
 //
 // Routes: `GET|HEAD api/ports/ranked`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: JSON of a many-to-many relation's models).
-// - JSON of a many-to-many relation's models at app/Http/Controllers/YardController.php:605
+// - JSON of a many-to-many relation's models at app/Http/Controllers/YardController.php:1087
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func YardControllerRanked(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerBerths is PHP's `App\Http\Controllers\YardController@berths` (app/Http/Controllers/YardController.php:421).
+// YardControllerBerths is PHP's `App\Http\Controllers\YardController@berths` (app/Http/Controllers/YardController.php:524).
 //
 // Routes: `GET|HEAD api/ports/{id}/berths`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:426` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:529` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerBerths(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -954,7 +2185,7 @@ func YardControllerBerths(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerEager is PHP's `App\Http\Controllers\YardController@eager` (app/Http/Controllers/YardController.php:452).
+// YardControllerEager is PHP's `App\Http\Controllers\YardController@eager` (app/Http/Controllers/YardController.php:555).
 //
 // Routes: `GET|HEAD api/ports/{id}/eager`.
 //
@@ -965,11 +2196,11 @@ func YardControllerEager(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerHelped is PHP's `App\Http\Controllers\YardController@helped` (app/Http/Controllers/YardController.php:460).
+// YardControllerHelped is PHP's `App\Http\Controllers\YardController@helped` (app/Http/Controllers/YardController.php:563).
 //
 // Routes: `GET|HEAD api/ports/{id}/helped`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:463` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:566` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerHelped(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -990,7 +2221,7 @@ func YardControllerHelped(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerInlined is PHP's `App\Http\Controllers\YardController@inlined` (app/Http/Controllers/YardController.php:483).
+// YardControllerInlined is PHP's `App\Http\Controllers\YardController@inlined` (app/Http/Controllers/YardController.php:586).
 //
 // Routes: `GET|HEAD api/ports/{id}/inlined`.
 //
@@ -1018,11 +2249,11 @@ func YardControllerInlined(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "data", Value: cognate_go4}}, 200)
 }
 
-// YardControllerLazy is PHP's `App\Http\Controllers\YardController@lazy` (app/Http/Controllers/YardController.php:621).
+// YardControllerLazy is PHP's `App\Http\Controllers\YardController@lazy` (app/Http/Controllers/YardController.php:1103).
 //
 // Routes: `GET|HEAD api/ports/{id}/lazy`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:625` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:1107` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerLazy(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1043,11 +2274,11 @@ func YardControllerLazy(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerLoaded is PHP's `App\Http\Controllers\YardController@loaded` (app/Http/Controllers/YardController.php:613).
+// YardControllerLoaded is PHP's `App\Http\Controllers\YardController@loaded` (app/Http/Controllers/YardController.php:1095).
 //
 // Routes: `GET|HEAD api/ports/{id}/loaded`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:618` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:1100` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerLoaded(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1068,11 +2299,11 @@ func YardControllerLoaded(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerMissing is PHP's `App\Http\Controllers\YardController@missing` (app/Http/Controllers/YardController.php:429).
+// YardControllerMissing is PHP's `App\Http\Controllers\YardController@missing` (app/Http/Controllers/YardController.php:532).
 //
 // Routes: `GET|HEAD api/ports/{id}/missing`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:434` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:537` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerMissing(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1093,7 +2324,7 @@ func YardControllerMissing(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerPlain is PHP's `App\Http\Controllers\YardController@plain` (app/Http/Controllers/YardController.php:498).
+// YardControllerPlain is PHP's `App\Http\Controllers\YardController@plain` (app/Http/Controllers/YardController.php:601).
 //
 // Routes: `GET|HEAD api/ports/{id}/plain`.
 //
@@ -1117,7 +2348,7 @@ func YardControllerPlain(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "name", Value: port.Name}}, 200)
 }
 
-// YardControllerTouched is PHP's `App\Http\Controllers\YardController@touched` (app/Http/Controllers/YardController.php:444).
+// YardControllerTouched is PHP's `App\Http\Controllers\YardController@touched` (app/Http/Controllers/YardController.php:547).
 //
 // Routes: `GET|HEAD api/ports/{id}/touched`.
 //
@@ -1128,7 +2359,7 @@ func YardControllerTouched(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerUsed is PHP's `App\Http\Controllers\YardController@used` (app/Http/Controllers/YardController.php:490).
+// YardControllerUsed is PHP's `App\Http\Controllers\YardController@used` (app/Http/Controllers/YardController.php:593).
 //
 // Routes: `GET|HEAD api/ports/{id}/used`.
 //
@@ -1156,7 +2387,7 @@ func YardControllerUsed(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "name", Value: port.Name}, {Key: "berths", Value: cognate_go4}}, 200)
 }
 
-// YardControllerValued is PHP's `App\Http\Controllers\YardController@valued` (app/Http/Controllers/YardController.php:437).
+// YardControllerValued is PHP's `App\Http\Controllers\YardController@valued` (app/Http/Controllers/YardController.php:540).
 //
 // Routes: `GET|HEAD api/ports/{id}/valued`.
 //
@@ -1184,24 +2415,24 @@ func YardControllerValued(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(cognate_go4, 200)
 }
 
-// YardControllerRackMake is PHP's `App\Http\Controllers\YardController@rackMake` (app/Http/Controllers/YardController.php:111).
+// YardControllerRackMake is PHP's `App\Http\Controllers\YardController@rackMake` (app/Http/Controllers/YardController.php:121).
 //
 // Routes: `POST api/rack/make`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
-// - write of a column the model doesn't map at app/Http/Controllers/YardController.php:113
-// - undefined variable at app/Http/Controllers/YardController.php:115
-// - undefined variable at app/Http/Controllers/YardController.php:115
+// - write of a column the model doesn't map at app/Http/Controllers/YardController.php:123
+// - undefined variable at app/Http/Controllers/YardController.php:125
+// - undefined variable at app/Http/Controllers/YardController.php:125
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func YardControllerRackMake(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerRackRead is PHP's `App\Http\Controllers\YardController@rackRead` (app/Http/Controllers/YardController.php:104).
+// YardControllerRackRead is PHP's `App\Http\Controllers\YardController@rackRead` (app/Http/Controllers/YardController.php:114).
 //
 // Routes: `GET|HEAD api/rack/{id}/read`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:108` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:118` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerRackRead(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1222,11 +2453,11 @@ func YardControllerRackRead(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerRackSave is PHP's `App\Http\Controllers\YardController@rackSave` (app/Http/Controllers/YardController.php:118).
+// YardControllerRackSave is PHP's `App\Http\Controllers\YardController@rackSave` (app/Http/Controllers/YardController.php:128).
 //
 // Routes: `POST api/rack/{id}/save`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:121` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:131` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerRackSave(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1247,11 +2478,11 @@ func YardControllerRackSave(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerRackShow is PHP's `App\Http\Controllers\YardController@rackShow` (app/Http/Controllers/YardController.php:97).
+// YardControllerRackShow is PHP's `App\Http\Controllers\YardController@rackShow` (app/Http/Controllers/YardController.php:107).
 //
 // Routes: `GET|HEAD api/rack/{id}/show`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:101` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:111` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerRackShow(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1272,11 +2503,11 @@ func YardControllerRackShow(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerRackUpdate is PHP's `App\Http\Controllers\YardController@rackUpdate` (app/Http/Controllers/YardController.php:127).
+// YardControllerRackUpdate is PHP's `App\Http\Controllers\YardController@rackUpdate` (app/Http/Controllers/YardController.php:137).
 //
 // Routes: `POST api/rack/{id}/update`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:130` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:140` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerRackUpdate(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1297,24 +2528,24 @@ func YardControllerRackUpdate(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerShelfMake is PHP's `App\Http\Controllers\YardController@shelfMake` (app/Http/Controllers/YardController.php:73).
+// YardControllerShelfMake is PHP's `App\Http\Controllers\YardController@shelfMake` (app/Http/Controllers/YardController.php:83).
 //
 // Routes: `POST api/shelf/make`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
-// - write of a column the model doesn't map at app/Http/Controllers/YardController.php:75
-// - undefined variable at app/Http/Controllers/YardController.php:77
-// - undefined variable at app/Http/Controllers/YardController.php:77
+// - write of a column the model doesn't map at app/Http/Controllers/YardController.php:85
+// - undefined variable at app/Http/Controllers/YardController.php:87
+// - undefined variable at app/Http/Controllers/YardController.php:87
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func YardControllerShelfMake(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerShelfRead is PHP's `App\Http\Controllers\YardController@shelfRead` (app/Http/Controllers/YardController.php:66).
+// YardControllerShelfRead is PHP's `App\Http\Controllers\YardController@shelfRead` (app/Http/Controllers/YardController.php:76).
 //
 // Routes: `GET|HEAD api/shelf/{id}/read`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:70` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:80` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerShelfRead(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1335,11 +2566,11 @@ func YardControllerShelfRead(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerShelfSave is PHP's `App\Http\Controllers\YardController@shelfSave` (app/Http/Controllers/YardController.php:80).
+// YardControllerShelfSave is PHP's `App\Http\Controllers\YardController@shelfSave` (app/Http/Controllers/YardController.php:90).
 //
 // Routes: `POST api/shelf/{id}/save`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:83` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:93` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerShelfSave(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1360,11 +2591,11 @@ func YardControllerShelfSave(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerShelfShow is PHP's `App\Http\Controllers\YardController@shelfShow` (app/Http/Controllers/YardController.php:59).
+// YardControllerShelfShow is PHP's `App\Http\Controllers\YardController@shelfShow` (app/Http/Controllers/YardController.php:69).
 //
 // Routes: `GET|HEAD api/shelf/{id}/show`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:63` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:73` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerShelfShow(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1385,11 +2616,11 @@ func YardControllerShelfShow(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerShelfUpdate is PHP's `App\Http\Controllers\YardController@shelfUpdate` (app/Http/Controllers/YardController.php:89).
+// YardControllerShelfUpdate is PHP's `App\Http\Controllers\YardController@shelfUpdate` (app/Http/Controllers/YardController.php:99).
 //
 // Routes: `POST api/shelf/{id}/update`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:92` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:102` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerShelfUpdate(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1410,24 +2641,24 @@ func YardControllerShelfUpdate(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerSillMake is PHP's `App\Http\Controllers\YardController@sillMake` (app/Http/Controllers/YardController.php:225).
+// YardControllerSillMake is PHP's `App\Http\Controllers\YardController@sillMake` (app/Http/Controllers/YardController.php:235).
 //
 // Routes: `POST api/sill/make`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
-// - write of a column the model doesn't map at app/Http/Controllers/YardController.php:227
-// - undefined variable at app/Http/Controllers/YardController.php:229
-// - undefined variable at app/Http/Controllers/YardController.php:229
+// - write of a column the model doesn't map at app/Http/Controllers/YardController.php:237
+// - undefined variable at app/Http/Controllers/YardController.php:239
+// - undefined variable at app/Http/Controllers/YardController.php:239
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func YardControllerSillMake(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerSillRead is PHP's `App\Http\Controllers\YardController@sillRead` (app/Http/Controllers/YardController.php:218).
+// YardControllerSillRead is PHP's `App\Http\Controllers\YardController@sillRead` (app/Http/Controllers/YardController.php:228).
 //
 // Routes: `GET|HEAD api/sill/{id}/read`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:222` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:232` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerSillRead(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1448,11 +2679,11 @@ func YardControllerSillRead(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerSillSave is PHP's `App\Http\Controllers\YardController@sillSave` (app/Http/Controllers/YardController.php:232).
+// YardControllerSillSave is PHP's `App\Http\Controllers\YardController@sillSave` (app/Http/Controllers/YardController.php:242).
 //
 // Routes: `POST api/sill/{id}/save`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:235` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:245` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerSillSave(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1473,11 +2704,11 @@ func YardControllerSillSave(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerSillShow is PHP's `App\Http\Controllers\YardController@sillShow` (app/Http/Controllers/YardController.php:211).
+// YardControllerSillShow is PHP's `App\Http\Controllers\YardController@sillShow` (app/Http/Controllers/YardController.php:221).
 //
 // Routes: `GET|HEAD api/sill/{id}/show`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:215` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:225` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerSillShow(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1498,11 +2729,11 @@ func YardControllerSillShow(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerSillUpdate is PHP's `App\Http\Controllers\YardController@sillUpdate` (app/Http/Controllers/YardController.php:241).
+// YardControllerSillUpdate is PHP's `App\Http\Controllers\YardController@sillUpdate` (app/Http/Controllers/YardController.php:251).
 //
 // Routes: `POST api/sill/{id}/update`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:244` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:254` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerSillUpdate(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1523,30 +2754,22 @@ func YardControllerSillUpdate(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerSlabMake is PHP's `App\Http\Controllers\YardController@slabMake` (app/Http/Controllers/YardController.php:582).
+// YardControllerSlabMake is PHP's `App\Http\Controllers\YardController@slabMake` (app/Http/Controllers/YardController.php:685).
 //
 // Routes: `POST api/slabs/Make`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: read of a column a create() wasn't given).
+// - read of a column a create() wasn't given at app/Http/Controllers/YardController.php:689
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func YardControllerSlabMake(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "k5"
-	cognate_go2 := php.Ptr("m")
-	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5, err := php.Create[models.Slab](r, "tiles", db.Values{"key": cognate_go1, "label": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	row := cognate_go5
-	_ = row
-	return php.JSONResponse(php.Object{{Key: "id", Value: row.ID}, {Key: "load", Value: row.LoadColumn}}, 200)
+	return php.NotTranslated()
 }
 
-// YardControllerSlabFill is PHP's `App\Http\Controllers\YardController@slabFill` (app/Http/Controllers/YardController.php:589).
+// YardControllerSlabFill is PHP's `App\Http\Controllers\YardController@slabFill` (app/Http/Controllers/YardController.php:692).
 //
 // Routes: `POST api/slabs/{id}/Fill`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:592` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:695` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerSlabFill(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1567,7 +2790,7 @@ func YardControllerSlabFill(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerTileList is PHP's `App\Http\Controllers\YardController@tileList` (app/Http/Controllers/YardController.php:513).
+// YardControllerTileList is PHP's `App\Http\Controllers\YardController@tileList` (app/Http/Controllers/YardController.php:616).
 //
 // Routes: `GET|HEAD api/tiles/List`.
 //
@@ -1584,7 +2807,7 @@ func YardControllerTileList(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(cognate_go2, 200)
 }
 
-// YardControllerTileMake is PHP's `App\Http\Controllers\YardController@tileMake` (app/Http/Controllers/YardController.php:549).
+// YardControllerTileMake is PHP's `App\Http\Controllers\YardController@tileMake` (app/Http/Controllers/YardController.php:652).
 //
 // Routes: `POST api/tiles/Make`.
 //
@@ -1614,7 +2837,7 @@ func YardControllerTileMake(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "id", Value: row.ID}, {Key: "key", Value: row.KeyColumn}}, 200)
 }
 
-// YardControllerTilePluck is PHP's `App\Http\Controllers\YardController@tilePluck` (app/Http/Controllers/YardController.php:523).
+// YardControllerTilePluck is PHP's `App\Http\Controllers\YardController@tilePluck` (app/Http/Controllers/YardController.php:626).
 //
 // Routes: `GET|HEAD api/tiles/Pluck`.
 //
@@ -1627,7 +2850,7 @@ func YardControllerTilePluck(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(cognate_go1, 200)
 }
 
-// YardControllerTileSort is PHP's `App\Http\Controllers\YardController@tileSort` (app/Http/Controllers/YardController.php:518).
+// YardControllerTileSort is PHP's `App\Http\Controllers\YardController@tileSort` (app/Http/Controllers/YardController.php:621).
 //
 // Routes: `GET|HEAD api/tiles/Sort`.
 //
@@ -1644,11 +2867,11 @@ func YardControllerTileSort(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(cognate_go2, 200)
 }
 
-// YardControllerTileArray is PHP's `App\Http\Controllers\YardController@tileArray` (app/Http/Controllers/YardController.php:535).
+// YardControllerTileArray is PHP's `App\Http\Controllers\YardController@tileArray` (app/Http/Controllers/YardController.php:638).
 //
 // Routes: `GET|HEAD api/tiles/{id}/Array`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:539` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:642` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerTileArray(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1669,7 +2892,7 @@ func YardControllerTileArray(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerTileFill is PHP's `App\Http\Controllers\YardController@tileFill` (app/Http/Controllers/YardController.php:566).
+// YardControllerTileFill is PHP's `App\Http\Controllers\YardController@tileFill` (app/Http/Controllers/YardController.php:669).
 //
 // Routes: `POST api/tiles/{id}/Fill`.
 //
@@ -1680,11 +2903,11 @@ func YardControllerTileFill(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerTileOnly is PHP's `App\Http\Controllers\YardController@tileOnly` (app/Http/Controllers/YardController.php:542).
+// YardControllerTileOnly is PHP's `App\Http\Controllers\YardController@tileOnly` (app/Http/Controllers/YardController.php:645).
 //
 // Routes: `GET|HEAD api/tiles/{id}/Only`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:546` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:649` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerTileOnly(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1705,7 +2928,7 @@ func YardControllerTileOnly(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerTileRead is PHP's `App\Http\Controllers\YardController@tileRead` (app/Http/Controllers/YardController.php:528).
+// YardControllerTileRead is PHP's `App\Http\Controllers\YardController@tileRead` (app/Http/Controllers/YardController.php:631).
 //
 // Routes: `GET|HEAD api/tiles/{id}/Read`.
 //
@@ -1729,11 +2952,11 @@ func YardControllerTileRead(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "key", Value: row.KeyColumn}, {Key: "load", Value: row.LoadColumn}, {Key: "first", Value: row.FirstColumn}, {Key: "get", Value: row.GetColumn}}, 200)
 }
 
-// YardControllerTileSet is PHP's `App\Http\Controllers\YardController@tileSet` (app/Http/Controllers/YardController.php:556).
+// YardControllerTileSet is PHP's `App\Http\Controllers\YardController@tileSet` (app/Http/Controllers/YardController.php:659).
 //
 // Routes: `POST api/tiles/{id}/Set`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:559` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:662` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerTileSet(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1754,7 +2977,7 @@ func YardControllerTileSet(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerTileShow is PHP's `App\Http\Controllers\YardController@tileShow` (app/Http/Controllers/YardController.php:506).
+// YardControllerTileShow is PHP's `App\Http\Controllers\YardController@tileShow` (app/Http/Controllers/YardController.php:609).
 //
 // Routes: `GET|HEAD api/tiles/{id}/Show`.
 //
@@ -1778,7 +3001,7 @@ func YardControllerTileShow(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(row, 200)
 }
 
-// YardControllerTileUp is PHP's `App\Http\Controllers\YardController@tileUp` (app/Http/Controllers/YardController.php:574).
+// YardControllerTileUp is PHP's `App\Http\Controllers\YardController@tileUp` (app/Http/Controllers/YardController.php:677).
 //
 // Routes: `POST api/tiles/{id}/Up`.
 //
@@ -1814,24 +3037,24 @@ func YardControllerTileUp(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "load", Value: row.LoadColumn}}, 200)
 }
 
-// YardControllerTrayMake is PHP's `App\Http\Controllers\YardController@trayMake` (app/Http/Controllers/YardController.php:149).
+// YardControllerTrayMake is PHP's `App\Http\Controllers\YardController@trayMake` (app/Http/Controllers/YardController.php:159).
 //
 // Routes: `POST api/tray/make`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
-// - write of a column the model doesn't map at app/Http/Controllers/YardController.php:151
-// - undefined variable at app/Http/Controllers/YardController.php:153
-// - undefined variable at app/Http/Controllers/YardController.php:153
+// - write of a column the model doesn't map at app/Http/Controllers/YardController.php:161
+// - undefined variable at app/Http/Controllers/YardController.php:163
+// - undefined variable at app/Http/Controllers/YardController.php:163
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func YardControllerTrayMake(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerTrayRead is PHP's `App\Http\Controllers\YardController@trayRead` (app/Http/Controllers/YardController.php:142).
+// YardControllerTrayRead is PHP's `App\Http\Controllers\YardController@trayRead` (app/Http/Controllers/YardController.php:152).
 //
 // Routes: `GET|HEAD api/tray/{id}/read`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:146` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:156` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerTrayRead(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1852,11 +3075,11 @@ func YardControllerTrayRead(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerTraySave is PHP's `App\Http\Controllers\YardController@traySave` (app/Http/Controllers/YardController.php:156).
+// YardControllerTraySave is PHP's `App\Http\Controllers\YardController@traySave` (app/Http/Controllers/YardController.php:166).
 //
 // Routes: `POST api/tray/{id}/save`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:159` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:169` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerTraySave(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1877,11 +3100,11 @@ func YardControllerTraySave(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerTrayShow is PHP's `App\Http\Controllers\YardController@trayShow` (app/Http/Controllers/YardController.php:135).
+// YardControllerTrayShow is PHP's `App\Http\Controllers\YardController@trayShow` (app/Http/Controllers/YardController.php:145).
 //
 // Routes: `GET|HEAD api/tray/{id}/show`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:139` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:149` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerTrayShow(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -1902,11 +3125,11 @@ func YardControllerTrayShow(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// YardControllerTrayUpdate is PHP's `App\Http\Controllers\YardController@trayUpdate` (app/Http/Controllers/YardController.php:165).
+// YardControllerTrayUpdate is PHP's `App\Http\Controllers\YardController@trayUpdate` (app/Http/Controllers/YardController.php:175).
 //
 // Routes: `POST api/tray/{id}/update`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:168` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:178` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func YardControllerTrayUpdate(r *web.Request, params []string) *web.Response {
 	id_text := params[0]

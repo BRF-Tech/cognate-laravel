@@ -10,8 +10,26 @@
 use laravel::prelude::*;
 
 use crate::models::*;
+use crate::php::Json;
 
-/// PHP: `App\Http\Controllers\YardController::fill` (app/Http/Controllers/YardController.php:478).
+/// PHP: `App\Http\Controllers\YardController::answer` (app/Http/Controllers/YardController.php:1070).
+pub async fn yard_controller_answer(mut keg: Keg) -> laravel::Result<Response> {
+    return Ok(Json(crate::php::json_finite(&(keg.clone()))?).checked()?.into_response());
+}
+
+/// PHP: `App\Http\Controllers\YardController::brew` (app/Http/Controllers/YardController.php:1075).
+pub async fn yard_controller_brew() -> laravel::Result<Keg> {
+    return Ok(laravel::model::create!(Keg { name: "a".to_owned(), qty: Some(crate::php::to_i32(1_i64)?), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?);
+}
+
+/// PHP: `App\Http\Controllers\YardController::fill` (app/Http/Controllers/YardController.php:581).
 pub async fn yard_controller_fill(mut port: Port) -> laravel::Result<()> {
+    return Ok(());
+}
+
+/// PHP: `App\Observers\PotObserver::created` (app/Observers/PotObserver.php:9).
+pub async fn pot_observer_created(mut pot: &mut Pot) -> laravel::Result<()> {
+    let cognate_was_pot_kind = pot.kind.clone();
+    pot.kind = Some("late".to_owned());
     return Ok(());
 }

@@ -42,6 +42,8 @@ pub fn routes(route: &mut Router) {
     route.get("/deck/{id}/show", handlers::yard_controller::deck_show);
     // POST api/deck/{id}/update
     route.post("/deck/{id}/update", handlers::yard_controller::deck_update);
+    // POST api/hits/made
+    route.post("/hits/made", handlers::yard_controller::made);
     // POST api/hits/{id}/again
     route.post("/hits/{id}/again", handlers::yard_controller::again);
     // POST api/hits/{id}/decrementEach
@@ -76,6 +78,130 @@ pub fn routes(route: &mut Router) {
     route.get("/locker/{id}/show", handlers::yard_controller::locker_show);
     // POST api/locker/{id}/update
     route.post("/locker/{id}/update", handlers::yard_controller::locker_update);
+    // POST api/made/array
+    route.post("/made/array", handlers::yard_controller::array);
+    // POST api/made/bare
+    route.post("/made/bare", handlers::yard_controller::bare);
+    // POST api/made/either
+    route.post("/made/either", handlers::yard_controller::either);
+    // POST api/made/found
+    route.post("/made/found", handlers::yard_controller::found);
+    // POST api/made/fresh
+    route.post("/made/fresh", handlers::yard_controller::fresh);
+    // POST api/made/renew
+    route.post("/made/renew", handlers::yard_controller::renew);
+    // POST api/made/set
+    route.post("/made/set", handlers::yard_controller::set);
+    // POST api/made/straight
+    route.post("/made/straight", handlers::yard_controller::straight);
+    // POST api/made/turned
+    route.post("/made/turned", handlers::yard_controller::turned);
+    // POST api/made/whole
+    route.post("/made/whole", handlers::yard_controller::whole);
+    // POST api/made/wrapped
+    route.post("/made/wrapped", handlers::yard_controller::wrapped);
+    // POST api/made/{id}/under
+    route.post("/made/{id}/under", handlers::yard_controller::under);
+    // POST api/new/cMake
+    route.post("/new/cMake", handlers::yard_controller::c_make);
+    // POST api/new/jMake
+    route.post("/new/jMake", handlers::yard_controller::j_make);
+    // POST api/new/jOver
+    route.post("/new/jOver", handlers::yard_controller::j_over);
+    // POST api/new/kAgain
+    route.post("/new/kAgain", handlers::yard_controller::k_again);
+    // POST api/new/kBack
+    route.post("/new/kBack", handlers::yard_controller::k_back);
+    // POST api/new/kBranch
+    route.post("/new/kBranch", handlers::yard_controller::k_branch);
+    // POST api/new/kBrewed
+    route.post("/new/kBrewed", handlers::yard_controller::k_brewed);
+    // POST api/new/kCast
+    route.post("/new/kCast", handlers::yard_controller::k_cast);
+    // POST api/new/kDirect
+    route.post("/new/kDirect", handlers::yard_controller::k_direct);
+    // POST api/new/kEither
+    route.post("/new/kEither", handlers::yard_controller::k_either);
+    // POST api/new/kElse
+    route.post("/new/kElse", handlers::yard_controller::k_else);
+    // POST api/new/kElseIf
+    route.post("/new/kElseIf", handlers::yard_controller::k_else_if);
+    // POST api/new/kElseJson
+    route.post("/new/kElseJson", handlers::yard_controller::k_else_json);
+    // POST api/new/kElseSet
+    route.post("/new/kElseSet", handlers::yard_controller::k_else_set);
+    // POST api/new/kFirst
+    route.post("/new/kFirst", handlers::yard_controller::k_first);
+    // POST api/new/kFound
+    route.post("/new/kFound", handlers::yard_controller::k_found);
+    // POST api/new/kFresh
+    route.post("/new/kFresh", handlers::yard_controller::k_fresh);
+    // POST api/new/kHidden
+    route.post("/new/kHidden", handlers::yard_controller::k_hidden);
+    // POST api/new/kKind
+    route.post("/new/kKind", handlers::yard_controller::k_kind);
+    // POST api/new/kLoad
+    route.post("/new/kLoad", handlers::yard_controller::k_load);
+    // POST api/new/kLoaded
+    route.post("/new/kLoaded", handlers::yard_controller::k_loaded);
+    // POST api/new/kMade
+    route.post("/new/kMade", handlers::yard_controller::k_made);
+    // POST api/new/kMapped
+    route.post("/new/kMapped", handlers::yard_controller::k_mapped);
+    // POST api/new/kNull
+    route.post("/new/kNull", handlers::yard_controller::k_null);
+    // POST api/new/kOrder
+    route.post("/new/kOrder", handlers::yard_controller::k_order);
+    // POST api/new/kOutside
+    route.post("/new/kOutside", handlers::yard_controller::k_outside);
+    // POST api/new/kPassed
+    route.post("/new/kPassed", handlers::yard_controller::k_passed);
+    // POST api/new/kPicked
+    route.post("/new/kPicked", handlers::yard_controller::k_picked);
+    // POST api/new/kPlain
+    route.post("/new/kPlain", handlers::yard_controller::k_plain);
+    // POST api/new/kResource
+    route.post("/new/kResource", handlers::yard_controller::k_resource);
+    // POST api/new/kReturned
+    route.post("/new/kReturned", handlers::yard_controller::k_returned);
+    // POST api/new/kSeen
+    route.post("/new/kSeen", handlers::yard_controller::k_seen);
+    // POST api/new/kSeenDirect
+    route.post("/new/kSeenDirect", handlers::yard_controller::k_seen_direct);
+    // POST api/new/kSetLater
+    route.post("/new/kSetLater", handlers::yard_controller::k_set_later);
+    // POST api/new/kState
+    route.post("/new/kState", handlers::yard_controller::k_state);
+    // POST api/new/kText
+    route.post("/new/kText", handlers::yard_controller::k_text);
+    // POST api/new/kTx
+    route.post("/new/kTx", handlers::yard_controller::k_tx);
+    // POST api/new/kTxArrow
+    route.post("/new/kTxArrow", handlers::yard_controller::k_tx_arrow);
+    // POST api/new/kTxEither
+    route.post("/new/kTxEither", handlers::yard_controller::k_tx_either);
+    // POST api/new/kTxMade
+    route.post("/new/kTxMade", handlers::yard_controller::k_tx_made);
+    // POST api/new/kTxModel
+    route.post("/new/kTxModel", handlers::yard_controller::k_tx_model);
+    // POST api/new/kUnseen
+    route.post("/new/kUnseen", handlers::yard_controller::k_unseen);
+    // POST api/new/kUnseenDirect
+    route.post("/new/kUnseenDirect", handlers::yard_controller::k_unseen_direct);
+    // POST api/new/kValid
+    route.post("/new/kValid", handlers::yard_controller::k_valid);
+    // POST api/new/oMake
+    route.post("/new/oMake", handlers::yard_controller::o_make);
+    // POST api/new/pKey
+    route.post("/new/pKey", handlers::yard_controller::p_key);
+    // POST api/new/pMake
+    route.post("/new/pMake", handlers::yard_controller::p_make);
+    // POST api/new/uMake
+    route.post("/new/uMake", handlers::yard_controller::u_make);
+    // POST api/new/vKey
+    route.post("/new/vKey", handlers::yard_controller::v_key);
+    // POST api/new/vMake
+    route.post("/new/vMake", handlers::yard_controller::v_make);
     // GET|HEAD api/ports/flags
     route.get("/ports/flags", handlers::yard_controller::flags);
     // GET|HEAD api/ports/looped

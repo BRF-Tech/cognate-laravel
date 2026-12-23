@@ -26,13 +26,16 @@ func baseSchema(ctx context.Context) error {
 		"create table \"decks\" (\"id\" bigserial primary key not null, \"tags\" json, \"hits\" integer not null default 0, \"freight\" integer, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"flag_port\" (\"port_id\" bigint not null, \"flag_id\" bigint not null, \"rank\" integer not null default 0, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"flags\" (\"id\" bigserial primary key not null, \"name\" character varying(255) not null)",
+		"create table \"kegs\" (\"id\" bigserial primary key not null, \"name\" character varying(255) not null, \"kind\" character varying(255), \"qty\" integer, \"ok\" boolean not null default true, \"due\" timestamp(0) without time zone, \"opts\" jsonb, \"pin\" character varying(255), \"state\" character varying(255) not null default 'new'::character varying, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"lockers\" (\"id\" bigserial primary key not null, \"tags\" json, \"hits\" integer not null default 0, \"freight\" integer, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"ports\" (\"id\" bigserial primary key not null, \"name\" character varying(255) not null)",
 		"create table \"racks\" (\"id\" bigserial primary key not null, \"tags\" json, \"hits\" integer not null default 0, \"freight\" integer, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"shelves\" (\"id\" bigserial primary key not null, \"tags\" json, \"hits\" integer not null default 0, \"freight\" integer, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"sills\" (\"id\" bigserial primary key not null, \"tags\" json, \"hits\" integer not null default 0, \"freight\" integer, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
+		"create table \"taps\" (\"id\" bigserial primary key not null, \"keg_id\" bigint not null, \"name\" character varying(255) not null)",
 		"create table \"tiles\" (\"id\" bigserial primary key not null, \"key\" character varying(255) not null, \"load\" integer not null default 0, \"first\" character varying(255), \"get\" integer, \"label\" character varying(255), \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"trays\" (\"id\" bigserial primary key not null, \"tags\" json, \"hits\" integer not null default 0, \"freight\" integer, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
+		"create table \"vats\" (\"id\" uuid primary key not null, \"name\" character varying(255) not null, \"qty\" integer, \"state\" character varying(255) not null default 'new'::character varying, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 	} {
 		if _, err := db.Exec(ctx, statement); err != nil {
 			return err

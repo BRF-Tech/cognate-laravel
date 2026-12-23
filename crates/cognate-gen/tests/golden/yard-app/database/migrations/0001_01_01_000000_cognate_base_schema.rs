@@ -64,6 +64,21 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("kegs", |table| {
+            table.id();
+            table.string("name");
+            table.string("kind").nullable();
+            table.integer("qty").nullable();
+            table.boolean("ok").default(true);
+            table.timestamp("due").precision(0).nullable();
+            table.jsonb("opts").nullable();
+            table.string("pin").nullable();
+            table.string("state").default("new");
+            table.timestamp("created_at").precision(0).nullable();
+            table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.schema()
         .create("lockers", |table| {
             table.id();
             table.json("tags").nullable();
@@ -110,6 +125,13 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("taps", |table| {
+            table.id();
+            table.big_integer("keg_id");
+            table.string("name");
+        })
+        .await?;
+    tx.schema()
         .create("tiles", |table| {
             table.id();
             table.string("key");
@@ -127,6 +149,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.json("tags").nullable();
             table.integer("hits").default(0);
             table.integer("freight").nullable();
+            table.timestamp("created_at").precision(0).nullable();
+            table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("vats", |table| {
+            table.uuid("id").primary();
+            table.string("name");
+            table.integer("qty").nullable();
+            table.string("state").default("new");
             table.timestamp("created_at").precision(0).nullable();
             table.timestamp("updated_at").precision(0).nullable();
         })

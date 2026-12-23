@@ -5602,7 +5602,6 @@ impl T<'_, '_> {
         Some(E::Format(parts))
     }
 
-    /// A value as JSON for a response body.
     /// `$name = v`: what is known of the variable's model from here on.
     fn assigned(&mut self, name: &str, v: &E) {
         // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
@@ -5619,6 +5618,7 @@ impl T<'_, '_> {
         }
     }
 
+    /// A value as JSON for a response body.
     fn json(&self, v: E, ty: &Ty) -> E {
         self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);

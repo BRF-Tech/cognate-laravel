@@ -2,23 +2,17 @@
 
 namespace App\Providers;
 
+use App\Models\Pot;
+use App\Models\Urn;
+use App\Observers\PotObserver;
+use App\Observers\UrnObserver;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
-    public function register(): void
-    {
-        //
-    }
-
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        Urn::observe(UrnObserver::class);
+        Pot::observe(PotObserver::class);
     }
 }

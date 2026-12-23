@@ -14,7 +14,17 @@ use App\Models\Port;
 use App\Models\Berth;
 use App\Models\Tile;
 use App\Models\Slab;
+use App\Models\Keg;
+use App\Models\Jar;
+use App\Models\Pail;
+use App\Models\Cup;
+use App\Models\Urn;
+use App\Models\Pot;
+use App\Models\Vat;
+use App\Http\Resources\KegResource;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class YardController extends Controller
 {
@@ -386,6 +396,99 @@ class YardController extends Controller
         return response()->json(['at' => $row->updated_at, 'hits' => $row->hits]);
     }
 
+    public function made(): JsonResponse
+    {
+        $row = Basin::create(['hits' => 4]);
+        $row->increment('hits');
+
+        return response()->json($row);
+    }
+
+    public function bare(): JsonResponse
+    {
+        $row = Basin::create(['hits' => 4]);
+
+        return response()->json($row);
+    }
+
+    public function straight(): JsonResponse
+    {
+        return response()->json(Basin::create(['hits' => 4, 'tags' => ['a' => 1]]), 201);
+    }
+
+    public function wrapped(): JsonResponse
+    {
+        $row = Basin::create(['hits' => 4]);
+
+        return response()->json(['row' => $row], 201);
+    }
+
+    public function whole(): JsonResponse
+    {
+        $row = Berth::create(['port_id' => 1, 'name' => 'b9']);
+
+        return response()->json($row);
+    }
+
+    public function turned(): JsonResponse
+    {
+        $row = Berth::create(['name' => 'b9', 'port_id' => 1]);
+
+        return response()->json($row);
+    }
+
+    public function fresh(): JsonResponse
+    {
+        $row = Basin::create(['hits' => 4]);
+
+        return response()->json($row->fresh());
+    }
+
+    public function renew(): JsonResponse
+    {
+        $row = Basin::create(['hits' => 4]);
+        $row->refresh();
+
+        return response()->json($row);
+    }
+
+    public function found(): JsonResponse
+    {
+        $row = Basin::firstOrCreate(['hits' => 77], ['freight' => 1]);
+
+        return response()->json($row);
+    }
+
+    public function either(): JsonResponse
+    {
+        $row = Basin::updateOrCreate(['hits' => 78], ['freight' => 1]);
+
+        return response()->json($row);
+    }
+
+    public function under(int $id): JsonResponse
+    {
+        $port = Port::findOrFail($id);
+        $row = $port->berths()->create(['name' => 'b8']);
+
+        return response()->json($row);
+    }
+
+    public function array(): JsonResponse
+    {
+        $row = Basin::create(['hits' => 4]);
+
+        return response()->json($row->toArray());
+    }
+
+    public function set(): JsonResponse
+    {
+        $row = Basin::create(['hits' => 4]);
+        $row->update(['freight' => 3]);
+
+        return response()->json($row);
+    }
+
     public function incrementQuietly(int $id): JsonResponse
     {
         $row = Basin::findOrFail($id);
@@ -593,6 +696,385 @@ class YardController extends Controller
         $row->save();
 
         return response()->json(['key' => $row->key, 'load' => $row->load]);
+    }
+
+    public function kPlain(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a', 'qty' => 2]);
+
+        return response()->json($row);
+    }
+
+    public function kOrder(): JsonResponse
+    {
+        $row = Keg::create(['qty' => 2, 'name' => 'a']);
+
+        return response()->json($row);
+    }
+
+    public function kOutside(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a', 'state' => 'old', 'qty' => 2]);
+
+        return response()->json($row);
+    }
+
+    public function kCast(): JsonResponse
+    {
+        $row = Keg::create(['opts' => ['z' => 1, 'a' => ['y' => 2.0, 'b' => []]], 'ok' => false, 'name' => 'a', 'due' => now()]);
+
+        return response()->json($row);
+    }
+
+    public function kHidden(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a', 'pin' => '1234']);
+
+        return response()->json($row);
+    }
+
+    public function kText(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a', 'qty' => '7']);
+
+        return response()->json($row);
+    }
+
+    public function kNull(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a', 'kind' => null, 'opts' => null]);
+
+        return response()->json($row);
+    }
+
+    public function jMake(): JsonResponse
+    {
+        $row = Jar::create(['name' => 'a']);
+
+        return response()->json($row);
+    }
+
+    public function jOver(): JsonResponse
+    {
+        $row = Jar::create(['name' => 'a', 'qty' => 9]);
+
+        return response()->json($row);
+    }
+
+    public function pMake(): JsonResponse
+    {
+        $row = Pail::create(['name' => 'a']);
+
+        return response()->json($row);
+    }
+
+    public function pKey(): JsonResponse
+    {
+        $row = Pail::forceCreate(['id' => 900, 'name' => 'a']);
+
+        return response()->json($row);
+    }
+
+    public function cMake(): JsonResponse
+    {
+        $row = Cup::create(['kind' => 'b', 'name' => 'a']);
+
+        return response()->json($row);
+    }
+
+    public function uMake(): JsonResponse
+    {
+        $row = Urn::create(['name' => 'a']);
+
+        return response()->json($row);
+    }
+
+    public function oMake(): JsonResponse
+    {
+        $row = Pot::create(['name' => 'a']);
+
+        return response()->json($row);
+    }
+
+    public function vMake(): JsonResponse
+    {
+        $row = Vat::create(['name' => 'a', 'qty' => 1]);
+
+        return response()->json($row);
+    }
+
+    public function vKey(): JsonResponse
+    {
+        $row = Vat::create(['qty' => 1, 'id' => '0190c5a0-0000-7000-8000-000000000001', 'name' => 'a']);
+
+        return response()->json($row);
+    }
+
+    public function kValid(Request $request): JsonResponse
+    {
+        $data = $request->validate(['name' => 'required|string', 'kind' => 'nullable|string', 'qty' => 'sometimes|integer']);
+        $row = Keg::create($data);
+
+        return response()->json($row, 201);
+    }
+
+    public function kPicked(Request $request): JsonResponse
+    {
+        $data = $request->validate(['name' => 'required|string', 'kind' => 'nullable|string']);
+        $row = Keg::create(['name' => $data['name'], 'kind' => $data['kind'] ?? null]);
+
+        return response()->json($row, 201);
+    }
+
+    public function kDirect(): JsonResponse
+    {
+        return response()->json(['data' => Keg::create(['name' => 'a'])], 201);
+    }
+
+    public function kReturned(): Keg
+    {
+        return Keg::create(['name' => 'a']);
+    }
+
+    public function kBack(): Keg
+    {
+        $row = Keg::create(['name' => 'a']);
+        $row->refresh();
+
+        return $row;
+    }
+
+    public function kFresh(): Keg
+    {
+        $row = Keg::create(['name' => 'a']);
+
+        return $row->fresh();
+    }
+
+    public function kFound(): Keg
+    {
+        return Keg::where('name', 'old')->firstOrFail();
+    }
+
+    public function kFirst(): Keg
+    {
+        return Keg::firstOrCreate(['name' => 'old'], ['qty' => 5]);
+    }
+
+    public function kBrewed(): Keg
+    {
+        return $this->brew();
+    }
+
+    public function kElse(): Keg
+    {
+        $row = Keg::where('name', 'none')->first() ?? Keg::create(['name' => 'none']);
+
+        return $row;
+    }
+
+    public function kElseJson(): JsonResponse
+    {
+        $row = Keg::where('name', 'none')->first() ?? Keg::create(['name' => 'none']);
+
+        return response()->json($row);
+    }
+
+    public function kElseIf(): JsonResponse
+    {
+        $row = Keg::where('name', 'none')->first();
+        if (! $row) {
+            $row = Keg::create(['name' => 'none']);
+        }
+
+        return response()->json($row);
+    }
+
+    public function kElseSet(): JsonResponse
+    {
+        $row = Keg::where('name', 'none')->first();
+        $row ??= Keg::create(['name' => 'none']);
+
+        return response()->json($row);
+    }
+
+    public function kAgain(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a', 'qty' => 2]);
+        $row = Keg::create(['name' => 'b']);
+
+        return response()->json($row, 201);
+    }
+
+    public function kTx(): JsonResponse
+    {
+        $row = DB::transaction(function () {
+            return Keg::create(['name' => 'a']);
+        });
+
+        return response()->json($row, 201);
+    }
+
+    public function kTxMade(): JsonResponse
+    {
+        $row = DB::transaction(function () {
+            $made = Keg::create(['name' => 'a', 'qty' => 2]);
+            $made->increment('qty');
+
+            return $made;
+        });
+
+        return response()->json($row, 201);
+    }
+
+    public function kTxArrow(): JsonResponse
+    {
+        $row = DB::transaction(fn () => Keg::create(['name' => 'a']));
+
+        return response()->json($row, 201);
+    }
+
+    public function kTxEither(): JsonResponse
+    {
+        $row = DB::transaction(function () {
+            if (Keg::where('name', 'old')->exists()) {
+                return Keg::where('name', 'old')->firstOrFail();
+            }
+
+            return Keg::create(['name' => 'a']);
+        });
+
+        return response()->json($row, 201);
+    }
+
+    public function kTxModel(): Keg
+    {
+        $row = DB::transaction(function () {
+            return Keg::create(['name' => 'a']);
+        });
+
+        return $row;
+    }
+
+    public function kMapped(): JsonResponse
+    {
+        $rows = Keg::where('name', 'old')->get()->map(fn (Keg $row) => Keg::create(['name' => 'b']));
+
+        return response()->json($rows, 201);
+    }
+
+    public function kLoad(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a']);
+
+        return response()->json($row->load('taps'));
+    }
+
+    public function kLoaded(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a']);
+        $row->load('taps');
+
+        return response()->json($row);
+    }
+
+    public function kSeen(): JsonResponse
+    {
+        $row = Keg::firstOrCreate(['name' => 'old'], ['qty' => 5]);
+
+        return response()->json($row);
+    }
+
+    public function kUnseen(): JsonResponse
+    {
+        $row = Keg::firstOrCreate(['name' => 'none'], ['qty' => 5]);
+
+        return response()->json($row);
+    }
+
+    public function kUnseenDirect(): JsonResponse
+    {
+        return response()->json(Keg::updateOrCreate(['name' => 'none'], ['qty' => 5]));
+    }
+
+    public function kSeenDirect(): JsonResponse
+    {
+        return response()->json(Keg::updateOrCreate(['name' => 'old'], ['qty' => 5]));
+    }
+
+    public function kPassed(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a']);
+
+        return $this->answer($row);
+    }
+
+    public function kMade(): JsonResponse
+    {
+        $row = $this->brew();
+
+        return response()->json($row);
+    }
+
+    public function kResource(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a']);
+
+        return response()->json(new KegResource($row));
+    }
+
+    public function kState(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a']);
+
+        return response()->json(['id' => $row->id, 'state' => $row->state]);
+    }
+
+    public function kKind(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a']);
+
+        return response()->json(['id' => $row->id, 'kind' => $row->kind]);
+    }
+
+    public function kSetLater(): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a']);
+        $row->kind = 'b';
+        $row->save();
+
+        return response()->json($row);
+    }
+
+    public function kBranch(Request $request): JsonResponse
+    {
+        $row = Keg::create(['name' => 'a']);
+        if ($request->boolean('x')) {
+            $row->update(['kind' => 'b']);
+        }
+
+        return response()->json($row);
+    }
+
+    public function kEither(Request $request): JsonResponse
+    {
+        if ($request->boolean('x')) {
+            $row = Keg::create(['name' => 'a']);
+        } else {
+            $row = Keg::where('name', 'old')->firstOrFail();
+        }
+
+        return response()->json($row);
+    }
+
+    private function answer(Keg $keg): JsonResponse
+    {
+        return response()->json($keg);
+    }
+
+    private function brew(): Keg
+    {
+        return Keg::create(['name' => 'a', 'qty' => 1]);
     }
 
     public function flags(): JsonResponse

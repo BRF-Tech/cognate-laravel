@@ -37,16 +37,62 @@ const EXACT: &[&str] = &[
     "tilePluck",
     "tileMake",
     "tileUp",
+    // A model the request created: its JSON shows the attributes create() was given, then the
+    // timestamps and the key.
+    "made",
+    "bare",
+    "straight",
+    "wrapped",
+    "whole",
+    "turned",
+    "fresh",
+    "renew",
+    "found",
+    "either",
+    "under",
+    "kPlain",
+    "kOrder",
+    "kOutside",
+    "kCast",
+    "kHidden",
+    "kNull",
+    "cMake",
+    "kPicked",
+    "kDirect",
+    "kReturned",
+    "kLoad",
+    "kSeen",
+    "kUnseen",
+    "kUnseenDirect",
+    "kSeenDirect",
+    "kMade",
+    "kKind",
+    "kSetLater",
+    // A model returned as it is: 201 when the request created it.
+    "kBack",
+    "kFresh",
+    "kFound",
+    "kBrewed",
+    "kAgain",
+    // A transaction's value.
+    "kTx",
+    "kTxMade",
+    "kTxArrow",
+    "kTxModel",
+    "kMapped",
 ];
 
 /// Translated in full by the Laravel Rust target only: `update([...])` as a statement, `count()` of
 /// a loaded relation.
-const RUST_ONLY: &[&str] = &["basinUpdate", "deckUpdate", "tileFill", "eager"];
+const RUST_ONLY: &[&str] = &["basinUpdate", "deckUpdate", "tileFill", "eager", "set"];
 
 const LEFT_OUT: &str = "the model leaves";
 const UNCAST: &str = "write of a value that isn't text into a JSON column without a cast";
 const LOADED: &str = "JSON of a model with a relation PHP loaded on it";
 const PIVOT: &str = "JSON of a many-to-many relation's models";
+const CREATED: &str = "JSON of a model the request created";
+const MAYBE_NEW: &str = "a returned model that may be new";
+const NOT_GIVEN: &str = "read of a column a create() wasn't given";
 const OTHERS: &str = "increment() that writes other columns too";
 
 /// The cases that answer 501, and what a gap of theirs says.
@@ -69,6 +115,29 @@ const GAPS: &[(&str, &str)] = &[
     ("flags", PIVOT),
     ("ranked", PIVOT),
     ("named", PIVOT),
+    ("slabMake", NOT_GIVEN),
+    ("kState", NOT_GIVEN),
+    ("jMake", CREATED),
+    ("jOver", CREATED),
+    ("oMake", CREATED),
+    ("kPassed", CREATED),
+    ("kBranch", CREATED),
+    ("kEither", CREATED),
+    ("kElseJson", CREATED),
+    ("kElseIf", CREATED),
+    ("kElseSet", CREATED),
+    ("kTxEither", CREATED),
+    ("kFirst", MAYBE_NEW),
+    ("kElse", MAYBE_NEW),
+    ("kLoaded", LOADED),
+    ("kValid", "create() with a computed array"),
+    ("kText", "write of a value of another type than its column"),
+    ("kResource", "new KegResource"),
+    ("pMake", "a time column without a date cast"),
+    ("pKey", "forceCreate()"),
+    ("uMake", "a model with observers or model events"),
+    ("vMake", "a global scope"),
+    ("vKey", "a global scope"),
 ];
 
 /// The casts neither target models exactly: each case of the column answers 501.

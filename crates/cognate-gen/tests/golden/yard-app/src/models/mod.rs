@@ -6,34 +6,58 @@
 mod basin;
 mod berth;
 mod chest;
+mod cup;
 mod deck;
 mod flag;
+mod jar;
+mod keg;
 mod locker;
+mod pail;
 mod port;
+mod pot;
 mod rack;
 mod shelf;
 mod sill;
 mod slab;
+mod tap;
 mod tile;
 mod tray;
+mod urn;
 
 pub use basin::Basin;
 pub use berth::Berth;
 pub use chest::Chest;
+pub use cup::Cup;
 pub use deck::Deck;
 pub use flag::Flag;
+pub use jar::Jar;
+pub use keg::Keg;
 pub use locker::Locker;
+pub use pail::Pail;
 pub use port::Port;
+pub use pot::Pot;
 pub use rack::Rack;
 pub use shelf::Shelf;
 pub use sill::Sill;
 pub use slab::Slab;
+pub use tap::Tap;
 pub use tile::Tile;
 pub use tray::Tray;
+pub use urn::Urn;
 
 /// Refresh the row on its writer, then reload its relations with ordinary reads.
 pub(crate) async fn cognate_refresh_basin(model: &mut Basin) -> laravel::Result<()> {
     let row = match model.fresh().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Basin", Vec::new())) };
+    *model = row;
+    Ok(())
+}
+
+/// Refresh the row on its writer, then reload its relations with ordinary reads.
+pub(crate) async fn cognate_refresh_keg(model: &mut Keg) -> laravel::Result<()> {
+    let mut row = match model.fresh().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Keg", Vec::new())) };
+    if model.taps.is_loaded() {
+        row.load(Keg::taps).await?;
+    }
     *model = row;
     Ok(())
 }

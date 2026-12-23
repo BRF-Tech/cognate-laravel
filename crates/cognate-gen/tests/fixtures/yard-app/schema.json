@@ -293,6 +293,95 @@
     },
     {
       "schema": "public",
+      "name": "kegs",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('kegs_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "kind",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "qty",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "ok",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true",
+          "auto_increment": false
+        },
+        {
+          "name": "due",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "opts",
+          "type": "jsonb",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "pin",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "state",
+          "type": "character varying(255)",
+          "nullable": false,
+          "default": "'new'::character varying",
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "kegs_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
       "name": "lockers",
       "columns": [
         {
@@ -597,6 +686,45 @@
     },
     {
       "schema": "public",
+      "name": "taps",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('taps_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "keg_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "taps_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
       "name": "tiles",
       "columns": [
         {
@@ -714,6 +842,63 @@
       "indexes": [
         {
           "name": "trays_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "vats",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "qty",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "state",
+          "type": "character varying(255)",
+          "nullable": false,
+          "default": "'new'::character varying",
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "vats_pkey",
           "columns": [
             "id"
           ],

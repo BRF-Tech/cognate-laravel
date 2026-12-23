@@ -22,6 +22,30 @@ return new class extends Migration
             $table->foreignId('port_id');
             $table->string('name');
         });
+        Schema::create('kegs', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('kind')->nullable();
+            $table->integer('qty')->nullable();
+            $table->boolean('ok')->default(true);
+            $table->timestamp('due')->nullable();
+            $table->jsonb('opts')->nullable();
+            $table->string('pin')->nullable();
+            $table->string('state')->default('new');
+            $table->timestamps();
+        });
+        Schema::create('taps', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('keg_id');
+            $table->string('name');
+        });
+        Schema::create('vats', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('name');
+            $table->integer('qty')->nullable();
+            $table->string('state')->default('new');
+            $table->timestamps();
+        });
         Schema::create('tiles', function (Blueprint $table) {
             $table->id();
             $table->string('key');

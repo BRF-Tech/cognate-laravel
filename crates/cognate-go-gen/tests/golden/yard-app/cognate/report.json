@@ -12,22 +12,24 @@
     "app": "app",
     "php_facts": {
       "schema": "cognate.php-facts/1",
-      "generated_at": "2026-12-23T13:38:16Z"
+      "generated_at": "2026-12-23T14:58:35Z"
     },
     "database": {
       "driver": "pgsql",
       "schemas": [
         "public"
       ],
-      "tables": 14,
+      "tables": 17,
       "views": 0
     }
   },
   "summary": {
-    "units": 183,
+    "units": 322,
     "by_status": {
-      "generated": 71,
-      "partial": 112
+      "generated": 157,
+      "kept-in-PHP": 1,
+      "needs_decision": 2,
+      "partial": 162
     },
     "by_kind": {
       "error_pages": {
@@ -37,47 +39,63 @@
         "generated": 1
       },
       "function": {
-        "generated": 1
+        "generated": 4
       },
       "handler": {
-        "generated": 30,
-        "partial": 53
+        "generated": 68,
+        "partial": 78
+      },
+      "input": {
+        "needs_decision": 2
       },
       "migration": {
         "generated": 1
       },
       "model": {
-        "generated": 8,
+        "generated": 15,
+        "kept-in-PHP": 1,
         "partial": 5
       },
       "route": {
-        "generated": 30,
-        "partial": 53
+        "generated": 68,
+        "partial": 78
       }
     }
   },
   "routes": {
-    "total": 83,
-    "registered": 83,
-    "complete": 30,
+    "total": 146,
+    "registered": 146,
+    "complete": 68,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 37,
+      "guard prefix": 39,
+      "not translated yet: ->toArray()": 1,
+      "not translated yet: Eloquent `Pail::forceCreate()`": 1,
       "not translated yet: JSON of a many-to-many relation's models": 3,
+      "not translated yet: JSON of a model the request created": 8,
+      "not translated yet: JSON of a model with a relation PHP loaded on it": 1,
+      "not translated yet: JSON of a model with a time column without a date cast": 1,
+      "not translated yet: Vat::create()": 2,
+      "not translated yet: a returned model that may be new": 2,
+      "not translated yet: create() with a computed array": 1,
       "not translated yet: laravel-go: an app-level expression (body_app)": 2,
-      "not translated yet: laravel-go: an app-level statement (body_app)": 3,
+      "not translated yet: laravel-go: an app-level statement (body_app)": 4,
       "not translated yet: laravel-go: the PHP runtime operation `cloned` (AppE::Php)": 1,
       "not translated yet: laravel-go: with() of a relation of this kind": 1,
+      "not translated yet: new KegResource": 1,
+      "not translated yet: read of a column a create() wasn't given": 2,
       "not translated yet: write of a column the model doesn't map": 5,
-      "not translated yet: write of a value that isn't text into a JSON column without a cast": 1
+      "not translated yet: write of a value of another type than its column": 1,
+      "not translated yet: write of a value that isn't text into a JSON column without a cast": 1,
+      "not translated yet: write to a model with observers or model events": 1
     },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 82,
-    "methods_translated": 29,
-    "expressions_total": 1506,
-    "expressions_translated": 674
+    "methods_total": 148,
+    "methods_translated": 70,
+    "expressions_total": 2280,
+    "expressions_translated": 1147
   },
   "units": [
     {
@@ -123,6 +141,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Cup",
+      "status": "generated",
+      "file": "models/cup.go",
+      "source": "app/Models/Cup.php",
+      "details": {
+        "fields": 11,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Deck",
       "status": "generated",
       "file": "models/deck.go",
@@ -145,12 +174,45 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Jar",
+      "status": "generated",
+      "file": "models/jar.go",
+      "source": "app/Models/Jar.php",
+      "details": {
+        "fields": 11,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Keg",
+      "status": "generated",
+      "file": "models/keg.go",
+      "source": "app/Models/Keg.php",
+      "details": {
+        "fields": 11,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Locker",
       "status": "generated",
       "file": "models/locker.go",
       "source": "app/Models/Locker.php",
       "details": {
         "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Pail",
+      "status": "generated",
+      "file": "models/pail.go",
+      "source": "app/Models/Pail.php",
+      "details": {
+        "fields": 11,
         "relations": 0
       }
     },
@@ -163,6 +225,17 @@
       "details": {
         "fields": 2,
         "relations": 4
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Pot",
+      "status": "generated",
+      "file": "models/pot.go",
+      "source": "app/Models/Pot.php",
+      "details": {
+        "fields": 11,
+        "relations": 0
       }
     },
     {
@@ -235,6 +308,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Tap",
+      "status": "generated",
+      "file": "models/tap.go",
+      "source": "app/Models/Tap.php",
+      "details": {
+        "fields": 3,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Tile",
       "status": "generated",
       "file": "models/tile.go",
@@ -264,6 +348,26 @@
       }
     },
     {
+      "kind": "model",
+      "id": "model:App\\Models\\Urn",
+      "status": "generated",
+      "file": "models/urn.go",
+      "source": "app/Models/Urn.php",
+      "details": {
+        "fields": 11,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Vat",
+      "status": "kept-in-PHP",
+      "reasons": [
+        "a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\Concerns\\HasUuids`: its source isn't in the app, and no checked package class matches it"
+      ],
+      "source": "app/Models/Vat.php"
+    },
+    {
       "kind": "migration",
       "id": "migration:base",
       "status": "generated",
@@ -272,7 +376,7 @@
       ],
       "file": "database/migrations/migrations.go",
       "details": {
-        "tables": 13,
+        "tables": 16,
         "views": 0
       }
     },
@@ -395,7 +499,7 @@
         {
           "class": "not_yet",
           "construct": "laravel-go: the PHP runtime operation `cloned` (AppE::Php)",
-          "location": "app/Http/Controllers/YardController.php:468",
+          "location": "app/Http/Controllers/YardController.php:571",
           "evidence": "[Models(\"Port\")]"
         }
       ],
@@ -431,7 +535,7 @@
         {
           "class": "not_yet",
           "construct": "laravel-go: with() of a relation of this kind",
-          "location": "app/Http/Controllers/YardController.php:628",
+          "location": "app/Http/Controllers/YardController.php:1110",
           "evidence": "App\\Models\\Port::flags"
         }
       ],
@@ -478,7 +582,7 @@
         {
           "class": "not_yet",
           "construct": "laravel-go: an app-level expression (body_app)",
-          "location": "app/Http/Controllers/YardController.php:452",
+          "location": "app/Http/Controllers/YardController.php:555",
           "evidence": "AppE::Coll"
         }
       ],
@@ -578,7 +682,7 @@
         {
           "class": "not_yet",
           "construct": "laravel-go: an app-level expression (body_app)",
-          "location": "app/Http/Controllers/YardController.php:444",
+          "location": "app/Http/Controllers/YardController.php:547",
           "evidence": "AppE::Coll"
         }
       ],
@@ -848,7 +952,7 @@
         {
           "class": "not_yet",
           "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/YardController.php:51",
+          "location": "app/Http/Controllers/YardController.php:61",
           "evidence": "AppS::Fill"
         }
       ],
@@ -931,7 +1035,7 @@
         {
           "class": "not_yet",
           "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/YardController.php:279",
+          "location": "app/Http/Controllers/YardController.php:289",
           "evidence": "AppS::Fill"
         }
       ],
@@ -940,6 +1044,17 @@
         "body": "stub",
         "diff_key": "POST api/deck/{id}/update",
         "php": "App\\Http\\Controllers\\YardController@deckUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/hits/made",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/hits/made",
+        "php": "App\\Http\\Controllers\\YardController@made"
       }
     },
     {
@@ -1136,6 +1251,765 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/made/array",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/made/array",
+        "php": "App\\Http\\Controllers\\YardController@array"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/made/bare",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/made/bare",
+        "php": "App\\Http\\Controllers\\YardController@bare"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/made/either",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/made/either",
+        "php": "App\\Http\\Controllers\\YardController@either"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/made/found",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/made/found",
+        "php": "App\\Http\\Controllers\\YardController@found"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/made/fresh",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/made/fresh",
+        "php": "App\\Http\\Controllers\\YardController@fresh"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/made/renew",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/made/renew",
+        "php": "App\\Http\\Controllers\\YardController@renew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/made/set",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/YardController.php:484",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/made/set",
+        "php": "App\\Http\\Controllers\\YardController@set"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/made/straight",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/made/straight",
+        "php": "App\\Http\\Controllers\\YardController@straight"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/made/turned",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/made/turned",
+        "php": "App\\Http\\Controllers\\YardController@turned"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/made/whole",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/made/whole",
+        "php": "App\\Http\\Controllers\\YardController@whole"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/made/wrapped",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/made/wrapped",
+        "php": "App\\Http\\Controllers\\YardController@wrapped"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/made/{id}/under",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/made/{id}/under",
+        "php": "App\\Http\\Controllers\\YardController@under"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/cMake",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/cMake",
+        "php": "App\\Http\\Controllers\\YardController@cMake"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/jMake",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/jMake",
+        "php": "App\\Http\\Controllers\\YardController@jMake"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/jOver",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/jOver",
+        "php": "App\\Http\\Controllers\\YardController@jOver"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kAgain",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kAgain",
+        "php": "App\\Http\\Controllers\\YardController@kAgain"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kBack",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kBack",
+        "php": "App\\Http\\Controllers\\YardController@kBack"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kBranch",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kBranch",
+        "php": "App\\Http\\Controllers\\YardController@kBranch"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kBrewed",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kBrewed",
+        "php": "App\\Http\\Controllers\\YardController@kBrewed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kCast",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kCast",
+        "php": "App\\Http\\Controllers\\YardController@kCast"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kDirect",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kDirect",
+        "php": "App\\Http\\Controllers\\YardController@kDirect"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kEither",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kEither",
+        "php": "App\\Http\\Controllers\\YardController@kEither"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kElse",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kElse",
+        "php": "App\\Http\\Controllers\\YardController@kElse"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kElseIf",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kElseIf",
+        "php": "App\\Http\\Controllers\\YardController@kElseIf"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kElseJson",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kElseJson",
+        "php": "App\\Http\\Controllers\\YardController@kElseJson"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kElseSet",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kElseSet",
+        "php": "App\\Http\\Controllers\\YardController@kElseSet"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kFirst",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kFirst",
+        "php": "App\\Http\\Controllers\\YardController@kFirst"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kFound",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kFound",
+        "php": "App\\Http\\Controllers\\YardController@kFound"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kFresh",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kFresh",
+        "php": "App\\Http\\Controllers\\YardController@kFresh"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kHidden",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kHidden",
+        "php": "App\\Http\\Controllers\\YardController@kHidden"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kKind",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kKind",
+        "php": "App\\Http\\Controllers\\YardController@kKind"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kLoad",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kLoad",
+        "php": "App\\Http\\Controllers\\YardController@kLoad"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kLoaded",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kLoaded",
+        "php": "App\\Http\\Controllers\\YardController@kLoaded"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kMade",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kMade",
+        "php": "App\\Http\\Controllers\\YardController@kMade"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kMapped",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kMapped",
+        "php": "App\\Http\\Controllers\\YardController@kMapped"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kNull",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kNull",
+        "php": "App\\Http\\Controllers\\YardController@kNull"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kOrder",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kOrder",
+        "php": "App\\Http\\Controllers\\YardController@kOrder"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kOutside",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kOutside",
+        "php": "App\\Http\\Controllers\\YardController@kOutside"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kPassed",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kPassed",
+        "php": "App\\Http\\Controllers\\YardController@kPassed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kPicked",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kPicked",
+        "php": "App\\Http\\Controllers\\YardController@kPicked"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kPlain",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kPlain",
+        "php": "App\\Http\\Controllers\\YardController@kPlain"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kResource",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kResource",
+        "php": "App\\Http\\Controllers\\YardController@kResource"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kReturned",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kReturned",
+        "php": "App\\Http\\Controllers\\YardController@kReturned"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kSeen",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kSeen",
+        "php": "App\\Http\\Controllers\\YardController@kSeen"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kSeenDirect",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kSeenDirect",
+        "php": "App\\Http\\Controllers\\YardController@kSeenDirect"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kSetLater",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kSetLater",
+        "php": "App\\Http\\Controllers\\YardController@kSetLater"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kState",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kState",
+        "php": "App\\Http\\Controllers\\YardController@kState"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kText",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kText",
+        "php": "App\\Http\\Controllers\\YardController@kText"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kTx",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kTx",
+        "php": "App\\Http\\Controllers\\YardController@kTx"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kTxArrow",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kTxArrow",
+        "php": "App\\Http\\Controllers\\YardController@kTxArrow"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kTxEither",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kTxEither",
+        "php": "App\\Http\\Controllers\\YardController@kTxEither"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kTxMade",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kTxMade",
+        "php": "App\\Http\\Controllers\\YardController@kTxMade"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kTxModel",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kTxModel",
+        "php": "App\\Http\\Controllers\\YardController@kTxModel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kUnseen",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kUnseen",
+        "php": "App\\Http\\Controllers\\YardController@kUnseen"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kUnseenDirect",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/new/kUnseenDirect",
+        "php": "App\\Http\\Controllers\\YardController@kUnseenDirect"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/kValid",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/kValid",
+        "php": "App\\Http\\Controllers\\YardController@kValid"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/oMake",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/oMake",
+        "php": "App\\Http\\Controllers\\YardController@oMake"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/pKey",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/pKey",
+        "php": "App\\Http\\Controllers\\YardController@pKey"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/pMake",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/pMake",
+        "php": "App\\Http\\Controllers\\YardController@pMake"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/uMake",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/uMake",
+        "php": "App\\Http\\Controllers\\YardController@uMake"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/vKey",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/vKey",
+        "php": "App\\Http\\Controllers\\YardController@vKey"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/new/vMake",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/new/vMake",
+        "php": "App\\Http\\Controllers\\YardController@vMake"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/rack/make",
       "status": "partial",
       "reasons": [
@@ -1263,10 +2137,13 @@
     {
       "kind": "route",
       "id": "route:POST api/slabs/Make",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/slabs/Make",
         "php": "App\\Http\\Controllers\\YardController@slabMake"
       }
@@ -1304,7 +2181,7 @@
         {
           "class": "not_yet",
           "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/YardController.php:566",
+          "location": "app/Http/Controllers/YardController.php:669",
           "evidence": "AppS::Fill"
         }
       ],
@@ -1399,7 +2276,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@again",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:373",
+      "source": "app/Http/Controllers/YardController.php:383",
       "details": {
         "expressions": 12,
         "expressions_translated": 12,
@@ -1409,10 +2286,47 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@array",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: ->toArray()"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "->toArray()",
+          "location": "app/Http/Controllers/YardController.php:481",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:477",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@bare",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:407",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@basinMake",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:35",
+      "source": "app/Http/Controllers/YardController.php:45",
       "details": {
         "expressions": 43,
         "expressions_translated": 43,
@@ -1425,7 +2339,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@basinRead",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:28",
+      "source": "app/Http/Controllers/YardController.php:38",
       "details": {
         "expressions": 10,
         "expressions_translated": 10,
@@ -1438,7 +2352,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@basinSave",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:42",
+      "source": "app/Http/Controllers/YardController.php:52",
       "details": {
         "expressions": 42,
         "expressions_translated": 42,
@@ -1451,7 +2365,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@basinShow",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:21",
+      "source": "app/Http/Controllers/YardController.php:31",
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
@@ -1467,12 +2381,12 @@
         {
           "class": "not_yet",
           "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/YardController.php:51",
+          "location": "app/Http/Controllers/YardController.php:61",
           "evidence": "AppS::Fill"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:51",
+      "source": "app/Http/Controllers/YardController.php:61",
       "details": {
         "expressions": 21,
         "expressions_translated": 0,
@@ -1485,25 +2399,38 @@
       "id": "handler:App\\Http\\Controllers\\YardController@berths",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:426 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:529 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model with a relation PHP loaded on it",
-          "location": "app/Http/Controllers/YardController.php:426",
+          "location": "app/Http/Controllers/YardController.php:529",
           "evidence": "`Port::berths`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:421",
+      "source": "app/Http/Controllers/YardController.php:524",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:426",
+        "cut": "app/Http/Controllers/YardController.php:529",
         "cut_reason": "gap",
         "expressions": 10,
         "expressions_translated": 7,
         "methods": 1,
         "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@cMake",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:778",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1517,24 +2444,24 @@
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:189",
+          "location": "app/Http/Controllers/YardController.php:199",
           "evidence": "`Chest::tags`: the model leaves it out (its cast `collection` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:191",
+          "location": "app/Http/Controllers/YardController.php:201",
           "evidence": "`$row`"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:191",
+          "location": "app/Http/Controllers/YardController.php:201",
           "evidence": "`$row`"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:187",
+      "source": "app/Http/Controllers/YardController.php:197",
       "details": {
         "expressions": 43,
         "expressions_translated": 0,
@@ -1547,20 +2474,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@chestRead",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:184 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:194 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:184",
+          "location": "app/Http/Controllers/YardController.php:194",
           "evidence": "`chests.tags` (its cast `collection` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:180",
+      "source": "app/Http/Controllers/YardController.php:190",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:184",
+        "cut": "app/Http/Controllers/YardController.php:194",
         "cut_reason": "gap",
         "expressions": 10,
         "expressions_translated": 4,
@@ -1573,26 +2500,26 @@
       "id": "handler:App\\Http\\Controllers\\YardController@chestSave",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:197 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:207 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:197",
+          "location": "app/Http/Controllers/YardController.php:207",
           "evidence": "`Chest::tags`: the model leaves it out (its cast `collection` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:200",
+          "location": "app/Http/Controllers/YardController.php:210",
           "evidence": "`chests.tags` (its cast `collection` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:194",
+      "source": "app/Http/Controllers/YardController.php:204",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:197",
+        "cut": "app/Http/Controllers/YardController.php:207",
         "cut_reason": "gap",
         "expressions": 42,
         "expressions_translated": 6,
@@ -1605,20 +2532,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@chestShow",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:177 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:187 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model with a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:177",
+          "location": "app/Http/Controllers/YardController.php:187",
           "evidence": "`chests.tags` (its cast `collection` isn't modelled exactly on a `json` column): PHP's JSON of the model can show it, and the generated model doesn't hold it"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:173",
+      "source": "app/Http/Controllers/YardController.php:183",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:177",
+        "cut": "app/Http/Controllers/YardController.php:187",
         "cut_reason": "gap",
         "expressions": 7,
         "expressions_translated": 4,
@@ -1631,32 +2558,32 @@
       "id": "handler:App\\Http\\Controllers\\YardController@chestUpdate",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:206 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:216 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:206",
+          "location": "app/Http/Controllers/YardController.php:216",
           "evidence": "`Chest::tags`: the model leaves it out (its cast `collection` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "->update()",
-          "location": "app/Http/Controllers/YardController.php:206",
+          "location": "app/Http/Controllers/YardController.php:216",
           "evidence": ""
         },
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:208",
+          "location": "app/Http/Controllers/YardController.php:218",
           "evidence": "`chests.tags` (its cast `collection` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:203",
+      "source": "app/Http/Controllers/YardController.php:213",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:206",
+        "cut": "app/Http/Controllers/YardController.php:216",
         "cut_reason": "write",
         "expressions": 21,
         "expressions_translated": 4,
@@ -1669,7 +2596,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@deckMake",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:263",
+      "source": "app/Http/Controllers/YardController.php:273",
       "details": {
         "expressions": 43,
         "expressions_translated": 43,
@@ -1682,7 +2609,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@deckRead",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:256",
+      "source": "app/Http/Controllers/YardController.php:266",
       "details": {
         "expressions": 10,
         "expressions_translated": 10,
@@ -1695,7 +2622,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@deckSave",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:270",
+      "source": "app/Http/Controllers/YardController.php:280",
       "details": {
         "expressions": 42,
         "expressions_translated": 42,
@@ -1708,7 +2635,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@deckShow",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:249",
+      "source": "app/Http/Controllers/YardController.php:259",
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
@@ -1724,12 +2651,12 @@
         {
           "class": "not_yet",
           "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/YardController.php:279",
+          "location": "app/Http/Controllers/YardController.php:289",
           "evidence": "AppS::Fill"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:279",
+      "source": "app/Http/Controllers/YardController.php:289",
       "details": {
         "expressions": 21,
         "expressions_translated": 0,
@@ -1742,20 +2669,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@decrementEach",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:408 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:511 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "->decrementEach()",
-          "location": "app/Http/Controllers/YardController.php:408",
+          "location": "app/Http/Controllers/YardController.php:511",
           "evidence": ""
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:405",
+      "source": "app/Http/Controllers/YardController.php:508",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:408",
+        "cut": "app/Http/Controllers/YardController.php:511",
         "cut_reason": "write",
         "expressions": 12,
         "expressions_translated": 7,
@@ -1768,20 +2695,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@decrementQuietly",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:400 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:503 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "->decrementQuietly()",
-          "location": "app/Http/Controllers/YardController.php:400",
+          "location": "app/Http/Controllers/YardController.php:503",
           "evidence": ""
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:397",
+      "source": "app/Http/Controllers/YardController.php:500",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:400",
+        "cut": "app/Http/Controllers/YardController.php:503",
         "cut_reason": "gap",
         "expressions": 10,
         "expressions_translated": 7,
@@ -1794,7 +2721,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@down",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:333",
+      "source": "app/Http/Controllers/YardController.php:343",
       "details": {
         "expressions": 11,
         "expressions_translated": 11,
@@ -1807,20 +2734,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@each",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:360 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:370 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "->incrementEach()",
-          "location": "app/Http/Controllers/YardController.php:360",
+          "location": "app/Http/Controllers/YardController.php:370",
           "evidence": ""
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:357",
+      "source": "app/Http/Controllers/YardController.php:367",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:360",
+        "cut": "app/Http/Controllers/YardController.php:370",
         "cut_reason": "write",
         "expressions": 14,
         "expressions_translated": 7,
@@ -1836,12 +2763,12 @@
         {
           "class": "not_yet",
           "construct": "laravel-go: an app-level expression (body_app)",
-          "location": "app/Http/Controllers/YardController.php:452",
+          "location": "app/Http/Controllers/YardController.php:555",
           "evidence": "AppE::Coll"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:452",
+      "source": "app/Http/Controllers/YardController.php:555",
       "details": {
         "expressions": 18,
         "expressions_translated": 0,
@@ -1851,10 +2778,23 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@either",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:462",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@empty",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:341",
+      "source": "app/Http/Controllers/YardController.php:351",
       "details": {
         "expressions": 11,
         "expressions_translated": 11,
@@ -1867,20 +2807,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@extra",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:352 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:362 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "increment() that writes other columns too",
-          "location": "app/Http/Controllers/YardController.php:352",
+          "location": "app/Http/Controllers/YardController.php:362",
           "evidence": "`increment(..)`'s third argument"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:349",
+      "source": "app/Http/Controllers/YardController.php:359",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:352",
+        "cut": "app/Http/Controllers/YardController.php:362",
         "cut_reason": "write",
         "expressions": 14,
         "expressions_translated": 7,
@@ -1899,12 +2839,12 @@
         {
           "class": "not_yet",
           "construct": "JSON of a many-to-many relation's models",
-          "location": "app/Http/Controllers/YardController.php:600",
+          "location": "app/Http/Controllers/YardController.php:1082",
           "evidence": "`Port::flags`: PHP shows each of them with its `pivot`, which the generated model doesn't read"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:598",
+      "source": "app/Http/Controllers/YardController.php:1080",
       "details": {
         "expressions": 7,
         "expressions_translated": 0,
@@ -1914,23 +2854,49 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@found",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:455",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@fresh",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:440",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@helped",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:463 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:566 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model with a relation PHP loaded on it",
-          "location": "app/Http/Controllers/YardController.php:465",
+          "location": "app/Http/Controllers/YardController.php:568",
           "evidence": "`Port::berths`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:460",
+      "source": "app/Http/Controllers/YardController.php:563",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:463",
+        "cut": "app/Http/Controllers/YardController.php:566",
         "cut_reason": "write",
         "expressions": 10,
         "expressions_translated": 7,
@@ -1943,20 +2909,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@incrementQuietly",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:392 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:495 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "->incrementQuietly()",
-          "location": "app/Http/Controllers/YardController.php:392",
+          "location": "app/Http/Controllers/YardController.php:495",
           "evidence": ""
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:389",
+      "source": "app/Http/Controllers/YardController.php:492",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:392",
+        "cut": "app/Http/Controllers/YardController.php:495",
         "cut_reason": "gap",
         "expressions": 10,
         "expressions_translated": 7,
@@ -1969,7 +2935,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@inlined",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:483",
+      "source": "app/Http/Controllers/YardController.php:586",
       "details": {
         "expressions": 11,
         "expressions_translated": 11,
@@ -1979,23 +2945,792 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@jMake",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model the request created"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model the request created",
+          "location": "app/Http/Controllers/YardController.php:754",
+          "evidence": "`Jar`: the model's `$attributes` defaults come before the given ones"
+        },
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a time column without a date cast",
+          "location": "app/Http/Controllers/YardController.php:754",
+          "evidence": "`kegs.due` (no date cast): PHP shows the text as stored, and the generated model holds a point in time"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:750",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@jOver",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model the request created"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model the request created",
+          "location": "app/Http/Controllers/YardController.php:761",
+          "evidence": "`Jar`: the model's `$attributes` defaults come before the given ones"
+        },
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a time column without a date cast",
+          "location": "app/Http/Controllers/YardController.php:761",
+          "evidence": "`kegs.due` (no date cast): PHP shows the text as stored, and the generated model holds a point in time"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:757",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kAgain",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:901",
+      "details": {
+        "expressions": 18,
+        "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kBack",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:839",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kBranch",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model the request created"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model the request created",
+          "location": "app/Http/Controllers/YardController.php:1056",
+          "evidence": "`Keg`: `kind` is set in a branch"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:1049",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kBrewed",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:864",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kCast",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:722",
+      "details": {
+        "expressions": 23,
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kDirect",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:829",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kEither",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model the request created"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model the request created",
+          "location": "app/Http/Controllers/YardController.php:1067",
+          "evidence": "`Keg`: the variable is set in two branches"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:1059",
+      "details": {
+        "expressions": 18,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kElse",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: a returned model that may be new"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "a returned model that may be new",
+          "location": "app/Http/Controllers/YardController.php:873",
+          "evidence": "PHP answers 201 with a model the request created and 200 with a row it found"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:869",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kElseIf",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:886 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model the request created",
+          "location": "app/Http/Controllers/YardController.php:890",
+          "evidence": "`Keg`: the variable is set in two branches"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:883",
+      "details": {
+        "cut": "app/Http/Controllers/YardController.php:886",
+        "cut_reason": "write",
+        "expressions": 17,
+        "expressions_translated": 14,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kElseJson",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model the request created"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model the request created",
+          "location": "app/Http/Controllers/YardController.php:880",
+          "evidence": "`Keg`: created in one case only"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:876",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kElseSet",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:896 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "??= that changes the variable's type",
+          "location": "app/Http/Controllers/YardController.php:896",
+          "evidence": "`$row`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model the request created",
+          "location": "app/Http/Controllers/YardController.php:898",
+          "evidence": "`Keg`: created in one case only"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:893",
+      "details": {
+        "cut": "app/Http/Controllers/YardController.php:896",
+        "cut_reason": "write",
+        "expressions": 15,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kFirst",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: a returned model that may be new"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "a returned model that may be new",
+          "location": "app/Http/Controllers/YardController.php:861",
+          "evidence": "PHP answers 201 with a model the request created and 200 with a row it found"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:859",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kFound",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:854",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kFresh",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:847",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kHidden",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:729",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kKind",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:1033",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kLoad",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:966",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kLoaded",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model with a relation PHP loaded on it"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a relation PHP loaded on it",
+          "location": "app/Http/Controllers/YardController.php:978",
+          "evidence": "`Keg::taps`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:973",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kMade",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:1012",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kMapped",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:959",
+      "details": {
+        "expressions": 16,
+        "expressions_translated": 16,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kNull",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:743",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kOrder",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:708",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kOutside",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:715",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kPassed",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model the request created"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model the request created",
+          "location": "app/Http/Controllers/YardController.php:1009",
+          "evidence": "`Keg`: `App\\Http\\Controllers\\YardController::answer` makes it JSON"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:1005",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kPicked",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:821",
+      "details": {
+        "expressions": 27,
+        "expressions_translated": 27,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kPlain",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:701",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kResource",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: new KegResource"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "new KegResource",
+          "location": "app/Http/Controllers/YardController.php:1023",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:1019",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kReturned",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:834",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kSeen",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:981",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kSeenDirect",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:1000",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kSetLater",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:1040",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kState",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column a create() wasn't given"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column a create() wasn't given",
+          "location": "app/Http/Controllers/YardController.php:1030",
+          "evidence": "`Keg::state`: null in PHP, the table's default here"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:1026",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kText",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a value of another type than its column"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a value of another type than its column",
+          "location": "app/Http/Controllers/YardController.php:738",
+          "evidence": "`Keg::qty`: Str into Int"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/YardController.php:740",
+          "evidence": "`$row`"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:736",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kTx",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:909",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kTxArrow",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:930",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kTxEither",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model the request created"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model the request created",
+          "location": "app/Http/Controllers/YardController.php:947",
+          "evidence": "`Keg`: the closure returns it on one path only"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:937",
+      "details": {
+        "expressions": 20,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kTxMade",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:918",
+      "details": {
+        "expressions": 20,
+        "expressions_translated": 20,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kTxModel",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:950",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kUnseen",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:988",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kUnseenDirect",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:995",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@kValid",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: create() with a computed array"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "create() with a computed array",
+          "location": "app/Http/Controllers/YardController.php:816",
+          "evidence": ""
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/YardController.php:818",
+          "evidence": "`$row`"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:813",
+      "details": {
+        "expressions": 19,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@lazy",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:625 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:1107 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "read of a relation of this kind",
-          "location": "app/Http/Controllers/YardController.php:625",
+          "location": "app/Http/Controllers/YardController.php:1107",
           "evidence": "`Port->flags` (BelongsToMany)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:621",
+      "source": "app/Http/Controllers/YardController.php:1103",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:625",
+        "cut": "app/Http/Controllers/YardController.php:1107",
         "cut_reason": "gap",
         "expressions": 8,
         "expressions_translated": 4,
@@ -2008,20 +3743,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@less",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:416 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:519 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "increment() that writes other columns too",
-          "location": "app/Http/Controllers/YardController.php:416",
+          "location": "app/Http/Controllers/YardController.php:519",
           "evidence": "`decrement(..)`'s third argument"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:413",
+      "source": "app/Http/Controllers/YardController.php:516",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:416",
+        "cut": "app/Http/Controllers/YardController.php:519",
         "cut_reason": "write",
         "expressions": 14,
         "expressions_translated": 7,
@@ -2034,20 +3769,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@loaded",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:618 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:1100 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model with a relation PHP loaded on it",
-          "location": "app/Http/Controllers/YardController.php:618",
+          "location": "app/Http/Controllers/YardController.php:1100",
           "evidence": "`Port::flags`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:613",
+      "source": "app/Http/Controllers/YardController.php:1095",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:618",
+        "cut": "app/Http/Controllers/YardController.php:1100",
         "cut_reason": "gap",
         "expressions": 10,
         "expressions_translated": 7,
@@ -2066,24 +3801,24 @@
         {
           "class": "not_yet",
           "construct": "write of a value that isn't text into a JSON column without a cast",
-          "location": "app/Http/Controllers/YardController.php:303",
+          "location": "app/Http/Controllers/YardController.php:313",
           "evidence": "`Locker::tags`"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:305",
+          "location": "app/Http/Controllers/YardController.php:315",
           "evidence": "`$row`"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:305",
+          "location": "app/Http/Controllers/YardController.php:315",
           "evidence": "`$row`"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:301",
+      "source": "app/Http/Controllers/YardController.php:311",
       "details": {
         "expressions": 43,
         "expressions_translated": 0,
@@ -2096,7 +3831,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@lockerRead",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:294",
+      "source": "app/Http/Controllers/YardController.php:304",
       "details": {
         "expressions": 10,
         "expressions_translated": 10,
@@ -2109,20 +3844,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@lockerSave",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:311 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:321 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a value that isn't text into a JSON column without a cast",
-          "location": "app/Http/Controllers/YardController.php:311",
+          "location": "app/Http/Controllers/YardController.php:321",
           "evidence": "`Locker::tags`"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:308",
+      "source": "app/Http/Controllers/YardController.php:318",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:311",
+        "cut": "app/Http/Controllers/YardController.php:321",
         "cut_reason": "gap",
         "expressions": 42,
         "expressions_translated": 12,
@@ -2135,7 +3870,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@lockerShow",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:287",
+      "source": "app/Http/Controllers/YardController.php:297",
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
@@ -2148,26 +3883,26 @@
       "id": "handler:App\\Http\\Controllers\\YardController@lockerUpdate",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:320 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:330 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a value that isn't text into a JSON column without a cast",
-          "location": "app/Http/Controllers/YardController.php:320",
+          "location": "app/Http/Controllers/YardController.php:330",
           "evidence": "`Locker::tags`"
         },
         {
           "class": "not_yet",
           "construct": "->update()",
-          "location": "app/Http/Controllers/YardController.php:320",
+          "location": "app/Http/Controllers/YardController.php:330",
           "evidence": ""
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:317",
+      "source": "app/Http/Controllers/YardController.php:327",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:320",
+        "cut": "app/Http/Controllers/YardController.php:330",
         "cut_reason": "write",
         "expressions": 21,
         "expressions_translated": 10,
@@ -2181,26 +3916,26 @@
       "status": "partial",
       "reasons": [
         "The handler returns 501 before running any checks in the body.",
-        "The analysis stopped at app/Http/Controllers/YardController.php:475. No part of this body runs."
+        "The analysis stopped at app/Http/Controllers/YardController.php:578. No part of this body runs."
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model with a relation PHP loaded on it",
-          "location": "app/Http/Controllers/YardController.php:475",
+          "location": "app/Http/Controllers/YardController.php:578",
           "evidence": "`Port::berths`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it"
         },
         {
           "class": "not_yet",
           "construct": "laravel-go: the PHP runtime operation `cloned` (AppE::Php)",
-          "location": "app/Http/Controllers/YardController.php:468",
+          "location": "app/Http/Controllers/YardController.php:571",
           "evidence": "[Models(\"Port\")]"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:468",
+      "source": "app/Http/Controllers/YardController.php:571",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:475",
+        "cut": "app/Http/Controllers/YardController.php:578",
         "cut_reason": "gap",
         "expressions": 13,
         "expressions_translated": 0,
@@ -2210,23 +3945,36 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@made",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:399",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@missing",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:434 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:537 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model with a relation PHP loaded on it",
-          "location": "app/Http/Controllers/YardController.php:434",
+          "location": "app/Http/Controllers/YardController.php:537",
           "evidence": "`Port::berths`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:429",
+      "source": "app/Http/Controllers/YardController.php:532",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:434",
+        "cut": "app/Http/Controllers/YardController.php:537",
         "cut_reason": "gap",
         "expressions": 12,
         "expressions_translated": 7,
@@ -2245,12 +3993,12 @@
         {
           "class": "not_yet",
           "construct": "JSON of a many-to-many relation's models",
-          "location": "app/Http/Controllers/YardController.php:610",
+          "location": "app/Http/Controllers/YardController.php:1092",
           "evidence": "`Port::named`: PHP shows each of them with its `pivot`, which the generated model doesn't read"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:608",
+      "source": "app/Http/Controllers/YardController.php:1090",
       "details": {
         "expressions": 7,
         "expressions_translated": 0,
@@ -2264,28 +4012,112 @@
       "status": "partial",
       "reasons": [
         "The handler returns 501 before running any checks in the body.",
-        "The analysis stopped at app/Http/Controllers/YardController.php:632. No part of this body runs."
+        "The analysis stopped at app/Http/Controllers/YardController.php:1114. No part of this body runs."
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "read of a relation of this kind",
-          "location": "app/Http/Controllers/YardController.php:633",
+          "location": "app/Http/Controllers/YardController.php:1115",
           "evidence": "`Port->flags` (BelongsToMany)"
         },
         {
           "class": "not_yet",
           "construct": "laravel-go: with() of a relation of this kind",
-          "location": "app/Http/Controllers/YardController.php:628",
+          "location": "app/Http/Controllers/YardController.php:1110",
           "evidence": "App\\Models\\Port::flags"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:628",
+      "source": "app/Http/Controllers/YardController.php:1110",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:632",
+        "cut": "app/Http/Controllers/YardController.php:1114",
         "cut_reason": "gap",
         "expressions": 23,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@oMake",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model the request created"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model the request created",
+          "location": "app/Http/Controllers/YardController.php:796",
+          "evidence": "`Pot`: `App\\Observers\\PotObserver::created` writes it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a time column without a date cast",
+          "location": "app/Http/Controllers/YardController.php:796",
+          "evidence": "`kegs.due` (no date cast): PHP shows the text as stored, and the generated model holds a point in time"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:792",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@pKey",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: Eloquent `Pail::forceCreate()`"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Eloquent `Pail::forceCreate()`",
+          "location": "app/Http/Controllers/YardController.php:773",
+          "evidence": "this query builder method isn't translated yet"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/YardController.php:775",
+          "evidence": "`$row`"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:771",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@pMake",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model with a time column without a date cast"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a time column without a date cast",
+          "location": "app/Http/Controllers/YardController.php:768",
+          "evidence": "`kegs.due` (no date cast), `kegs.created_at` (no date cast), `kegs.updated_at` (no date cast): PHP shows the text as stored, and the generated model holds a point in time"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:764",
+      "details": {
+        "expressions": 9,
         "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
@@ -2296,7 +4128,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@plain",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:498",
+      "source": "app/Http/Controllers/YardController.php:601",
       "details": {
         "expressions": 13,
         "expressions_translated": 13,
@@ -2315,24 +4147,24 @@
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:113",
+          "location": "app/Http/Controllers/YardController.php:123",
           "evidence": "`Rack::tags`: the model leaves it out (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:115",
+          "location": "app/Http/Controllers/YardController.php:125",
           "evidence": "`$row`"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:115",
+          "location": "app/Http/Controllers/YardController.php:125",
           "evidence": "`$row`"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:111",
+      "source": "app/Http/Controllers/YardController.php:121",
       "details": {
         "expressions": 43,
         "expressions_translated": 0,
@@ -2345,20 +4177,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@rackRead",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:108 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:118 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:108",
+          "location": "app/Http/Controllers/YardController.php:118",
           "evidence": "`racks.tags` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:104",
+      "source": "app/Http/Controllers/YardController.php:114",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:108",
+        "cut": "app/Http/Controllers/YardController.php:118",
         "cut_reason": "gap",
         "expressions": 10,
         "expressions_translated": 4,
@@ -2371,26 +4203,26 @@
       "id": "handler:App\\Http\\Controllers\\YardController@rackSave",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:121 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:131 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:121",
+          "location": "app/Http/Controllers/YardController.php:131",
           "evidence": "`Rack::tags`: the model leaves it out (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:124",
+          "location": "app/Http/Controllers/YardController.php:134",
           "evidence": "`racks.tags` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:118",
+      "source": "app/Http/Controllers/YardController.php:128",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:121",
+        "cut": "app/Http/Controllers/YardController.php:131",
         "cut_reason": "gap",
         "expressions": 42,
         "expressions_translated": 6,
@@ -2403,20 +4235,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@rackShow",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:101 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:111 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model with a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:101",
+          "location": "app/Http/Controllers/YardController.php:111",
           "evidence": "`racks.tags` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject` isn't modelled exactly on a `json` column): PHP's JSON of the model can show it, and the generated model doesn't hold it"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:97",
+      "source": "app/Http/Controllers/YardController.php:107",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:101",
+        "cut": "app/Http/Controllers/YardController.php:111",
         "cut_reason": "gap",
         "expressions": 7,
         "expressions_translated": 4,
@@ -2429,32 +4261,32 @@
       "id": "handler:App\\Http\\Controllers\\YardController@rackUpdate",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:130 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:140 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:130",
+          "location": "app/Http/Controllers/YardController.php:140",
           "evidence": "`Rack::tags`: the model leaves it out (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "->update()",
-          "location": "app/Http/Controllers/YardController.php:130",
+          "location": "app/Http/Controllers/YardController.php:140",
           "evidence": ""
         },
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:132",
+          "location": "app/Http/Controllers/YardController.php:142",
           "evidence": "`racks.tags` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:127",
+      "source": "app/Http/Controllers/YardController.php:137",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:130",
+        "cut": "app/Http/Controllers/YardController.php:140",
         "cut_reason": "write",
         "expressions": 21,
         "expressions_translated": 4,
@@ -2473,14 +4305,48 @@
         {
           "class": "not_yet",
           "construct": "JSON of a many-to-many relation's models",
-          "location": "app/Http/Controllers/YardController.php:605",
+          "location": "app/Http/Controllers/YardController.php:1087",
           "evidence": "`Port::ranked`: PHP shows each of them with its `pivot`, which the generated model doesn't read"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:603",
+      "source": "app/Http/Controllers/YardController.php:1085",
       "details": {
         "expressions": 7,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@renew",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:447",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@set",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/YardController.php:484",
+          "evidence": "AppS::Fill"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:484",
+      "details": {
+        "expressions": 14,
         "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
@@ -2497,24 +4363,24 @@
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:75",
+          "location": "app/Http/Controllers/YardController.php:85",
           "evidence": "`Shelf::tags`: the model leaves it out (its cast `object` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:77",
+          "location": "app/Http/Controllers/YardController.php:87",
           "evidence": "`$row`"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:77",
+          "location": "app/Http/Controllers/YardController.php:87",
           "evidence": "`$row`"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:73",
+      "source": "app/Http/Controllers/YardController.php:83",
       "details": {
         "expressions": 43,
         "expressions_translated": 0,
@@ -2527,20 +4393,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@shelfRead",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:70 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:80 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:70",
+          "location": "app/Http/Controllers/YardController.php:80",
           "evidence": "`shelves.tags` (its cast `object` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:66",
+      "source": "app/Http/Controllers/YardController.php:76",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:70",
+        "cut": "app/Http/Controllers/YardController.php:80",
         "cut_reason": "gap",
         "expressions": 10,
         "expressions_translated": 4,
@@ -2553,26 +4419,26 @@
       "id": "handler:App\\Http\\Controllers\\YardController@shelfSave",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:83 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:93 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:83",
+          "location": "app/Http/Controllers/YardController.php:93",
           "evidence": "`Shelf::tags`: the model leaves it out (its cast `object` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:86",
+          "location": "app/Http/Controllers/YardController.php:96",
           "evidence": "`shelves.tags` (its cast `object` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:80",
+      "source": "app/Http/Controllers/YardController.php:90",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:83",
+        "cut": "app/Http/Controllers/YardController.php:93",
         "cut_reason": "gap",
         "expressions": 42,
         "expressions_translated": 6,
@@ -2585,20 +4451,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@shelfShow",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:63 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:73 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model with a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:63",
+          "location": "app/Http/Controllers/YardController.php:73",
           "evidence": "`shelves.tags` (its cast `object` isn't modelled exactly on a `json` column): PHP's JSON of the model can show it, and the generated model doesn't hold it"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:59",
+      "source": "app/Http/Controllers/YardController.php:69",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:63",
+        "cut": "app/Http/Controllers/YardController.php:73",
         "cut_reason": "gap",
         "expressions": 7,
         "expressions_translated": 4,
@@ -2611,32 +4477,32 @@
       "id": "handler:App\\Http\\Controllers\\YardController@shelfUpdate",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:92 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:102 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:92",
+          "location": "app/Http/Controllers/YardController.php:102",
           "evidence": "`Shelf::tags`: the model leaves it out (its cast `object` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "->update()",
-          "location": "app/Http/Controllers/YardController.php:92",
+          "location": "app/Http/Controllers/YardController.php:102",
           "evidence": ""
         },
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:94",
+          "location": "app/Http/Controllers/YardController.php:104",
           "evidence": "`shelves.tags` (its cast `object` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:89",
+      "source": "app/Http/Controllers/YardController.php:99",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:92",
+        "cut": "app/Http/Controllers/YardController.php:102",
         "cut_reason": "write",
         "expressions": 21,
         "expressions_translated": 4,
@@ -2655,24 +4521,24 @@
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:227",
+          "location": "app/Http/Controllers/YardController.php:237",
           "evidence": "`Sill::tags`: the model leaves it out (its cast `json:unicode` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:229",
+          "location": "app/Http/Controllers/YardController.php:239",
           "evidence": "`$row`"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:229",
+          "location": "app/Http/Controllers/YardController.php:239",
           "evidence": "`$row`"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:225",
+      "source": "app/Http/Controllers/YardController.php:235",
       "details": {
         "expressions": 43,
         "expressions_translated": 0,
@@ -2685,20 +4551,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@sillRead",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:222 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:232 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:222",
+          "location": "app/Http/Controllers/YardController.php:232",
           "evidence": "`sills.tags` (its cast `json:unicode` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:218",
+      "source": "app/Http/Controllers/YardController.php:228",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:222",
+        "cut": "app/Http/Controllers/YardController.php:232",
         "cut_reason": "gap",
         "expressions": 10,
         "expressions_translated": 4,
@@ -2711,26 +4577,26 @@
       "id": "handler:App\\Http\\Controllers\\YardController@sillSave",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:235 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:245 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:235",
+          "location": "app/Http/Controllers/YardController.php:245",
           "evidence": "`Sill::tags`: the model leaves it out (its cast `json:unicode` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:238",
+          "location": "app/Http/Controllers/YardController.php:248",
           "evidence": "`sills.tags` (its cast `json:unicode` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:232",
+      "source": "app/Http/Controllers/YardController.php:242",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:235",
+        "cut": "app/Http/Controllers/YardController.php:245",
         "cut_reason": "gap",
         "expressions": 42,
         "expressions_translated": 6,
@@ -2743,20 +4609,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@sillShow",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:215 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:225 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model with a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:215",
+          "location": "app/Http/Controllers/YardController.php:225",
           "evidence": "`sills.tags` (its cast `json:unicode` isn't modelled exactly on a `json` column): PHP's JSON of the model can show it, and the generated model doesn't hold it"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:211",
+      "source": "app/Http/Controllers/YardController.php:221",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:215",
+        "cut": "app/Http/Controllers/YardController.php:225",
         "cut_reason": "gap",
         "expressions": 7,
         "expressions_translated": 4,
@@ -2769,32 +4635,32 @@
       "id": "handler:App\\Http\\Controllers\\YardController@sillUpdate",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:244 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:254 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:244",
+          "location": "app/Http/Controllers/YardController.php:254",
           "evidence": "`Sill::tags`: the model leaves it out (its cast `json:unicode` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "->update()",
-          "location": "app/Http/Controllers/YardController.php:244",
+          "location": "app/Http/Controllers/YardController.php:254",
           "evidence": ""
         },
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:246",
+          "location": "app/Http/Controllers/YardController.php:256",
           "evidence": "`sills.tags` (its cast `json:unicode` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:241",
+      "source": "app/Http/Controllers/YardController.php:251",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:244",
+        "cut": "app/Http/Controllers/YardController.php:254",
         "cut_reason": "write",
         "expressions": 21,
         "expressions_translated": 4,
@@ -2807,20 +4673,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@slabFill",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:592 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:695 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "->fill()",
-          "location": "app/Http/Controllers/YardController.php:592",
+          "location": "app/Http/Controllers/YardController.php:695",
           "evidence": ""
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:589",
+      "source": "app/Http/Controllers/YardController.php:692",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:592",
+        "cut": "app/Http/Controllers/YardController.php:695",
         "cut_reason": "write",
         "expressions": 22,
         "expressions_translated": 15,
@@ -2831,14 +4697,25 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@slabMake",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column a create() wasn't given"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column a create() wasn't given",
+          "location": "app/Http/Controllers/YardController.php:689",
+          "evidence": "`Slab::load`: null in PHP, the table's default here"
+        }
+      ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:582",
+      "source": "app/Http/Controllers/YardController.php:685",
       "details": {
         "expressions": 19,
-        "expressions_translated": 19,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -2846,7 +4723,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@stamp",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:381",
+      "source": "app/Http/Controllers/YardController.php:391",
       "details": {
         "expressions": 16,
         "expressions_translated": 16,
@@ -2856,23 +4733,36 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@straight",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:414",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@tileArray",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:539 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:642 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "->toArray()",
-          "location": "app/Http/Controllers/YardController.php:539",
+          "location": "app/Http/Controllers/YardController.php:642",
           "evidence": ""
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:535",
+      "source": "app/Http/Controllers/YardController.php:638",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:539",
+        "cut": "app/Http/Controllers/YardController.php:642",
         "cut_reason": "gap",
         "expressions": 8,
         "expressions_translated": 4,
@@ -2888,12 +4778,12 @@
         {
           "class": "not_yet",
           "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/YardController.php:566",
+          "location": "app/Http/Controllers/YardController.php:669",
           "evidence": "AppS::Fill"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:566",
+      "source": "app/Http/Controllers/YardController.php:669",
       "details": {
         "expressions": 14,
         "expressions_translated": 0,
@@ -2906,7 +4796,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@tileList",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:513",
+      "source": "app/Http/Controllers/YardController.php:616",
       "details": {
         "expressions": 12,
         "expressions_translated": 12,
@@ -2919,7 +4809,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@tileMake",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:549",
+      "source": "app/Http/Controllers/YardController.php:652",
       "details": {
         "expressions": 23,
         "expressions_translated": 23,
@@ -2932,20 +4822,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@tileOnly",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:546 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:649 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "->only()",
-          "location": "app/Http/Controllers/YardController.php:546",
+          "location": "app/Http/Controllers/YardController.php:649",
           "evidence": ""
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:542",
+      "source": "app/Http/Controllers/YardController.php:645",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:546",
+        "cut": "app/Http/Controllers/YardController.php:649",
         "cut_reason": "gap",
         "expressions": 11,
         "expressions_translated": 4,
@@ -2958,7 +4848,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@tilePluck",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:523",
+      "source": "app/Http/Controllers/YardController.php:626",
       "details": {
         "expressions": 6,
         "expressions_translated": 6,
@@ -2971,7 +4861,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@tileRead",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:528",
+      "source": "app/Http/Controllers/YardController.php:631",
       "details": {
         "expressions": 19,
         "expressions_translated": 19,
@@ -2984,26 +4874,26 @@
       "id": "handler:App\\Http\\Controllers\\YardController@tileSet",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:559 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:662 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:559",
+          "location": "app/Http/Controllers/YardController.php:662",
           "evidence": "`Tile::key`"
         },
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:560",
+          "location": "app/Http/Controllers/YardController.php:663",
           "evidence": "`Tile::load`"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:556",
+      "source": "app/Http/Controllers/YardController.php:659",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:559",
+        "cut": "app/Http/Controllers/YardController.php:662",
         "cut_reason": "gap",
         "expressions": 17,
         "expressions_translated": 9,
@@ -3016,7 +4906,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@tileShow",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:506",
+      "source": "app/Http/Controllers/YardController.php:609",
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
@@ -3029,7 +4919,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@tileSort",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:518",
+      "source": "app/Http/Controllers/YardController.php:621",
       "details": {
         "expressions": 11,
         "expressions_translated": 11,
@@ -3042,7 +4932,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@tileUp",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:574",
+      "source": "app/Http/Controllers/YardController.php:677",
       "details": {
         "expressions": 13,
         "expressions_translated": 13,
@@ -3056,26 +4946,26 @@
       "status": "partial",
       "reasons": [
         "The handler returns 501 before running any checks in the body.",
-        "The analysis stopped at app/Http/Controllers/YardController.php:449. No part of this body runs."
+        "The analysis stopped at app/Http/Controllers/YardController.php:552. No part of this body runs."
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model with a relation PHP loaded on it",
-          "location": "app/Http/Controllers/YardController.php:449",
+          "location": "app/Http/Controllers/YardController.php:552",
           "evidence": "`Port::berths`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it"
         },
         {
           "class": "not_yet",
           "construct": "laravel-go: an app-level expression (body_app)",
-          "location": "app/Http/Controllers/YardController.php:444",
+          "location": "app/Http/Controllers/YardController.php:547",
           "evidence": "AppE::Coll"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:444",
+      "source": "app/Http/Controllers/YardController.php:547",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:449",
+        "cut": "app/Http/Controllers/YardController.php:552",
         "cut_reason": "gap",
         "expressions": 16,
         "expressions_translated": 0,
@@ -3094,24 +4984,24 @@
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:151",
+          "location": "app/Http/Controllers/YardController.php:161",
           "evidence": "`Tray::tags`: the model leaves it out (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:153",
+          "location": "app/Http/Controllers/YardController.php:163",
           "evidence": "`$row`"
         },
         {
           "class": "not_yet",
           "construct": "undefined variable",
-          "location": "app/Http/Controllers/YardController.php:153",
+          "location": "app/Http/Controllers/YardController.php:163",
           "evidence": "`$row`"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:149",
+      "source": "app/Http/Controllers/YardController.php:159",
       "details": {
         "expressions": 43,
         "expressions_translated": 0,
@@ -3124,20 +5014,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@trayRead",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:146 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:156 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:146",
+          "location": "app/Http/Controllers/YardController.php:156",
           "evidence": "`trays.tags` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:142",
+      "source": "app/Http/Controllers/YardController.php:152",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:146",
+        "cut": "app/Http/Controllers/YardController.php:156",
         "cut_reason": "gap",
         "expressions": 10,
         "expressions_translated": 4,
@@ -3150,26 +5040,26 @@
       "id": "handler:App\\Http\\Controllers\\YardController@traySave",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:159 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:169 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:159",
+          "location": "app/Http/Controllers/YardController.php:169",
           "evidence": "`Tray::tags`: the model leaves it out (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:162",
+          "location": "app/Http/Controllers/YardController.php:172",
           "evidence": "`trays.tags` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:156",
+      "source": "app/Http/Controllers/YardController.php:166",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:159",
+        "cut": "app/Http/Controllers/YardController.php:169",
         "cut_reason": "gap",
         "expressions": 42,
         "expressions_translated": 6,
@@ -3182,20 +5072,20 @@
       "id": "handler:App\\Http\\Controllers\\YardController@trayShow",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:139 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:149 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model with a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:139",
+          "location": "app/Http/Controllers/YardController.php:149",
           "evidence": "`trays.tags` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection` isn't modelled exactly on a `json` column): PHP's JSON of the model can show it, and the generated model doesn't hold it"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:135",
+      "source": "app/Http/Controllers/YardController.php:145",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:139",
+        "cut": "app/Http/Controllers/YardController.php:149",
         "cut_reason": "gap",
         "expressions": 7,
         "expressions_translated": 4,
@@ -3208,32 +5098,32 @@
       "id": "handler:App\\Http\\Controllers\\YardController@trayUpdate",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:168 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/YardController.php:178 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "write of a column the model doesn't map",
-          "location": "app/Http/Controllers/YardController.php:168",
+          "location": "app/Http/Controllers/YardController.php:178",
           "evidence": "`Tray::tags`: the model leaves it out (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection` isn't modelled exactly on a `json` column)"
         },
         {
           "class": "not_yet",
           "construct": "->update()",
-          "location": "app/Http/Controllers/YardController.php:168",
+          "location": "app/Http/Controllers/YardController.php:178",
           "evidence": ""
         },
         {
           "class": "not_yet",
           "construct": "read of a column the model leaves out",
-          "location": "app/Http/Controllers/YardController.php:170",
+          "location": "app/Http/Controllers/YardController.php:180",
           "evidence": "`trays.tags` (its cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection` isn't modelled exactly on a `json` column)"
         }
       ],
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:165",
+      "source": "app/Http/Controllers/YardController.php:175",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:168",
+        "cut": "app/Http/Controllers/YardController.php:178",
         "cut_reason": "write",
         "expressions": 21,
         "expressions_translated": 4,
@@ -3243,10 +5133,23 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@turned",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:433",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@twice",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:365",
+      "source": "app/Http/Controllers/YardController.php:375",
       "details": {
         "expressions": 13,
         "expressions_translated": 13,
@@ -3256,10 +5159,53 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@uMake",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write to a model with observers or model events"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write to a model with observers or model events",
+          "location": "app/Http/Controllers/YardController.php:787",
+          "evidence": "`UrnObserver::creating()` runs before the write, which can change or stop it; not translated yet"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/YardController.php:789",
+          "evidence": "`$row`"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:785",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@under",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:469",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@up",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:325",
+      "source": "app/Http/Controllers/YardController.php:335",
       "details": {
         "expressions": 10,
         "expressions_translated": 10,
@@ -3272,7 +5218,7 @@
       "id": "handler:App\\Http\\Controllers\\YardController@used",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:490",
+      "source": "app/Http/Controllers/YardController.php:593",
       "details": {
         "expressions": 16,
         "expressions_translated": 16,
@@ -3282,13 +5228,99 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@vKey",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: Vat::create()"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Vat::create()",
+          "location": "app/Http/Controllers/YardController.php:808",
+          "evidence": "`App\\Models\\Vat`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\Concerns\\HasUuids`: its source isn't in the app, and no checked package class matches it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/YardController.php:810",
+          "evidence": "`$row`"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:806",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@vMake",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: Vat::create()"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Vat::create()",
+          "location": "app/Http/Controllers/YardController.php:801",
+          "evidence": "`App\\Models\\Vat`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\Concerns\\HasUuids`: its source isn't in the app, and no checked package class matches it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/YardController.php:803",
+          "evidence": "`$row`"
+        }
+      ],
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:799",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@valued",
       "status": "generated",
       "file": "handlers/yard_controller.go",
-      "source": "app/Http/Controllers/YardController.php:437",
+      "source": "app/Http/Controllers/YardController.php:540",
       "details": {
         "expressions": 9,
         "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@whole",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:426",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\YardController@wrapped",
+      "status": "generated",
+      "file": "handlers/yard_controller.go",
+      "source": "app/Http/Controllers/YardController.php:419",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
         "methods": 1,
         "methods_translated": 1
       }
@@ -3322,6 +5354,32 @@
       }
     },
     {
+      "kind": "input",
+      "id": "input:YardKPickedInput",
+      "status": "needs_decision",
+      "reasons": [
+        "authorization not derivable: no authentication middleware on the route; the method may check access itself"
+      ],
+      "file": "inputs/yard_controller_inputs.go",
+      "source": "app/Http/Controllers/YardController.php:823",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:YardKValidInput",
+      "status": "needs_decision",
+      "reasons": [
+        "authorization not derivable: no authentication middleware on the route; the method may check access itself"
+      ],
+      "file": "inputs/yard_controller_inputs.go",
+      "source": "app/Http/Controllers/YardController.php:815",
+      "details": {
+        "fields": 3
+      }
+    },
+    {
       "kind": "exceptions",
       "id": "exceptions:bootstrap/app.php",
       "status": "generated",
@@ -3336,16 +5394,58 @@
     },
     {
       "kind": "function",
+      "id": "function:App\\Http\\Controllers\\YardController::answer",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Http/Controllers/YardController.php:1070",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "yard_controller_answer"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\YardController::brew",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Http/Controllers/YardController.php:1075",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "yard_controller_brew"
+      }
+    },
+    {
+      "kind": "function",
       "id": "function:App\\Http\\Controllers\\YardController::fill",
       "status": "generated",
       "file": "handlers/app_code.go",
-      "source": "app/Http/Controllers/YardController.php:478",
+      "source": "app/Http/Controllers/YardController.php:581",
       "details": {
         "expressions": 3,
         "expressions_translated": 3,
         "methods": 1,
         "methods_translated": 1,
         "rust": "yard_controller_fill"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Observers\\PotObserver::created",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Observers/PotObserver.php:9",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "pot_observer_created"
       }
     },
     {
@@ -3392,49 +5492,146 @@
       }
     }
   ],
-  "needs_decision": [],
+  "needs_decision": [
+    {
+      "unit": "input:YardKPickedInput",
+      "question": "Who may submit `YardKPickedInput` (App\\Http\\Controllers\\YardController@kPicked)? Reached by POST api/new/kPicked.",
+      "options": [
+        "anyone",
+        "authenticated",
+        "authorize (a policy or a custom check)"
+      ],
+      "emitted": "`authorize` returns false: every request is refused with 403 until a human decides",
+      "hint": "no authentication middleware on the route; the method may check access itself",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/YardController.php",
+          "sha256": "1bff6a73f663316f6ee041f734a623c436aafcdbb2ccc62aed7828caade7a9a5"
+        }
+      }
+    },
+    {
+      "unit": "input:YardKValidInput",
+      "question": "Who may submit `YardKValidInput` (App\\Http\\Controllers\\YardController@kValid)? Reached by POST api/new/kValid.",
+      "options": [
+        "anyone",
+        "authenticated",
+        "authorize (a policy or a custom check)"
+      ],
+      "emitted": "`authorize` returns false: every request is refused with 403 until a human decides",
+      "hint": "no authentication middleware on the route; the method may check access itself",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/YardController.php",
+          "sha256": "1bff6a73f663316f6ee041f734a623c436aafcdbb2ccc62aed7828caade7a9a5"
+        }
+      }
+    }
+  ],
+  "review": [
+    {
+      "unit": "input:YardKPickedInput",
+      "kind": "authorization",
+      "question": "Who may submit `YardKPickedInput`? Reached by POST api/new/kPicked.",
+      "found": [
+        "`POST api/new/kPicked` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-1",
+        "unit": "input:YardKPickedInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/YardController.php",
+            "sha256": "1bff6a73f663316f6ee041f734a623c436aafcdbb2ccc62aed7828caade7a9a5"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/new/kPicked`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:YardKValidInput",
+      "kind": "authorization",
+      "question": "Who may submit `YardKValidInput`? Reached by POST api/new/kValid.",
+      "found": [
+        "`POST api/new/kValid` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-2",
+        "unit": "input:YardKValidInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/YardController.php",
+            "sha256": "1bff6a73f663316f6ee041f734a623c436aafcdbb2ccc62aed7828caade7a9a5"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/new/kValid`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    }
+  ],
   "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "undefined variable",
+      "count": 18,
+      "first": "app/Http/Controllers/YardController.php:201"
+    },
     {
       "class": "not_yet",
       "construct": "write of a column the model doesn't map",
       "count": 17,
-      "first": "app/Http/Controllers/YardController.php:189"
+      "first": "app/Http/Controllers/YardController.php:199"
     },
     {
       "class": "not_yet",
       "construct": "read of a column the model leaves out",
       "count": 15,
-      "first": "app/Http/Controllers/YardController.php:184"
+      "first": "app/Http/Controllers/YardController.php:194"
     },
     {
       "class": "not_yet",
-      "construct": "undefined variable",
-      "count": 12,
-      "first": "app/Http/Controllers/YardController.php:191"
+      "construct": "JSON of a model the request created",
+      "count": 10,
+      "first": "app/Http/Controllers/YardController.php:754"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go: an app-level statement (body_app)",
+      "count": 8,
+      "first": "app/Http/Controllers/YardController.php:61"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model with a relation PHP loaded on it",
+      "count": 7,
+      "first": "app/Http/Controllers/YardController.php:529"
     },
     {
       "class": "not_yet",
       "construct": "->update()",
       "count": 6,
-      "first": "app/Http/Controllers/YardController.php:206"
-    },
-    {
-      "class": "not_yet",
-      "construct": "JSON of a model with a relation PHP loaded on it",
-      "count": 6,
-      "first": "app/Http/Controllers/YardController.php:426"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: an app-level statement (body_app)",
-      "count": 6,
-      "first": "app/Http/Controllers/YardController.php:51"
+      "first": "app/Http/Controllers/YardController.php:216"
     },
     {
       "class": "not_yet",
       "construct": "JSON of a model with a column the model leaves out",
       "count": 5,
-      "first": "app/Http/Controllers/YardController.php:177"
+      "first": "app/Http/Controllers/YardController.php:187"
     },
     {
       "class": "not_yet",
@@ -3444,93 +5641,153 @@
     },
     {
       "class": "not_yet",
+      "construct": "JSON of a model with a time column without a date cast",
+      "count": 4,
+      "first": "app/Http/Controllers/YardController.php:754"
+    },
+    {
+      "class": "not_yet",
       "construct": "laravel-go: an app-level expression (body_app)",
       "count": 4,
-      "first": "app/Http/Controllers/YardController.php:452"
+      "first": "app/Http/Controllers/YardController.php:555"
     },
     {
       "class": "not_yet",
       "construct": "JSON of a many-to-many relation's models",
       "count": 3,
-      "first": "app/Http/Controllers/YardController.php:600"
+      "first": "app/Http/Controllers/YardController.php:1082"
     },
     {
       "class": "not_yet",
       "construct": "write of a value that isn't text into a JSON column without a cast",
       "count": 3,
-      "first": "app/Http/Controllers/YardController.php:303"
+      "first": "app/Http/Controllers/YardController.php:313"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->toArray()",
+      "count": 2,
+      "first": "app/Http/Controllers/YardController.php:481"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Vat::create()",
+      "count": 2,
+      "first": "app/Http/Controllers/YardController.php:808"
+    },
+    {
+      "class": "not_yet",
+      "construct": "a returned model that may be new",
+      "count": 2,
+      "first": "app/Http/Controllers/YardController.php:873"
     },
     {
       "class": "not_yet",
       "construct": "increment() that writes other columns too",
       "count": 2,
-      "first": "app/Http/Controllers/YardController.php:352"
+      "first": "app/Http/Controllers/YardController.php:362"
     },
     {
       "class": "not_yet",
       "construct": "laravel-go: the PHP runtime operation `cloned` (AppE::Php)",
       "count": 2,
-      "first": "app/Http/Controllers/YardController.php:468"
+      "first": "app/Http/Controllers/YardController.php:571"
     },
     {
       "class": "not_yet",
       "construct": "laravel-go: with() of a relation of this kind",
       "count": 2,
-      "first": "app/Http/Controllers/YardController.php:628"
+      "first": "app/Http/Controllers/YardController.php:1110"
+    },
+    {
+      "class": "not_yet",
+      "construct": "read of a column a create() wasn't given",
+      "count": 2,
+      "first": "app/Http/Controllers/YardController.php:1030"
     },
     {
       "class": "not_yet",
       "construct": "read of a relation of this kind",
       "count": 2,
-      "first": "app/Http/Controllers/YardController.php:625"
+      "first": "app/Http/Controllers/YardController.php:1107"
     },
     {
       "class": "not_yet",
       "construct": "->decrementEach()",
       "count": 1,
-      "first": "app/Http/Controllers/YardController.php:408"
+      "first": "app/Http/Controllers/YardController.php:511"
     },
     {
       "class": "not_yet",
       "construct": "->decrementQuietly()",
       "count": 1,
-      "first": "app/Http/Controllers/YardController.php:400"
+      "first": "app/Http/Controllers/YardController.php:503"
     },
     {
       "class": "not_yet",
       "construct": "->fill()",
       "count": 1,
-      "first": "app/Http/Controllers/YardController.php:592"
+      "first": "app/Http/Controllers/YardController.php:695"
     },
     {
       "class": "not_yet",
       "construct": "->incrementEach()",
       "count": 1,
-      "first": "app/Http/Controllers/YardController.php:360"
+      "first": "app/Http/Controllers/YardController.php:370"
     },
     {
       "class": "not_yet",
       "construct": "->incrementQuietly()",
       "count": 1,
-      "first": "app/Http/Controllers/YardController.php:392"
+      "first": "app/Http/Controllers/YardController.php:495"
     },
     {
       "class": "not_yet",
       "construct": "->only()",
       "count": 1,
-      "first": "app/Http/Controllers/YardController.php:546"
+      "first": "app/Http/Controllers/YardController.php:649"
     },
     {
       "class": "not_yet",
-      "construct": "->toArray()",
+      "construct": "??= that changes the variable's type",
       "count": 1,
-      "first": "app/Http/Controllers/YardController.php:539"
+      "first": "app/Http/Controllers/YardController.php:896"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Eloquent `Pail::forceCreate()`",
+      "count": 1,
+      "first": "app/Http/Controllers/YardController.php:773"
     },
     {
       "class": "not_yet",
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "create() with a computed array",
+      "count": 1,
+      "first": "app/Http/Controllers/YardController.php:816"
+    },
+    {
+      "class": "not_yet",
+      "construct": "new KegResource",
+      "count": 1,
+      "first": "app/Http/Controllers/YardController.php:1023"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a value of another type than its column",
+      "count": 1,
+      "first": "app/Http/Controllers/YardController.php:738"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write to a model with observers or model events",
+      "count": 1,
+      "first": "app/Http/Controllers/YardController.php:787"
     }
   ],
   "bridge": {
