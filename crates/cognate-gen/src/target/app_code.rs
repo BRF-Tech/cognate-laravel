@@ -760,6 +760,7 @@ pub fn app_expr(e: &AppE) -> String {
                 _ => format!("{user}.is_some()"),
             }
         }
+        AppE::Login(l) => super::login::expr_of(l),
         AppE::QueryParam(key) => {
             format!(
                 "crate::http::middleware::query_text(&request, {})",

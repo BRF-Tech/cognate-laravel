@@ -59,6 +59,8 @@ pub struct Output {
     pub adapters: Vec<body::adapters::AdapterUse>,
     /// PHP session guards translated bodies ask about through the bridge (`Auth::guard('x')`).
     pub php_guards: Vec<String>,
+    /// A translated handler reads the user of the app's own guard, or logs in or out.
+    pub own_login: bool,
     /// Attributes translated bodies read on those guards' users.
     pub guard_attributes: Vec<String>,
     /// A translated function reads the request it runs in (`src/request_context.rs`).
@@ -76,6 +78,22 @@ pub struct Output {
     pub session_writes: Vec<(String, body::session::SessionWrite)>,
     /// A translated handler or function calls `tenancy()->end()` (`crate::bridge::end_tenant`).
     pub ends_tenant: bool,
+}
+
+impl Output {
+    /// Whether the generated app needs the PHP app and answers its `web` routes with PHP's session
+    /// (`ir::BridgeWiring::is_used`). `queue_tenant`: jobs run in the tenant they were sent in.
+    pub(crate) fn shares_php_session(&self, queue_tenant: bool) -> bool {
+        !self.routes.web.is_empty()
+            && (queue_tenant
+                || self.tenant_bodies
+                || self.ends_tenant
+                || self.middleware.iter().any(|m| m.uses.tenant)
+                || !self.forward.is_empty()
+                || !self.adapters.is_empty()
+                || !self.php_guards.is_empty()
+                || !self.session_writes.is_empty())
+    }
 }
 
 /// Translates the jobs, commands and policies with the handlers' app-level rules.
@@ -131,6 +149,12 @@ struct Builder {
     done: BTreeMap<String, (String, String, bool)>,
     /// The translated services, for handler bodies that call them.
     services: Option<crate::services::Catalog>,
+    /// The user model of the app's session guard and its key.
+    user_model: Option<(String, String)>,
+    /// Why a handler can't ask that guard, or log in and out of it.
+    no_login: Option<String>,
+    /// Why the framework's login can't answer as PHP's does (`body::login::unlike_php`).
+    login_refused: Option<String>,
     /// The handlers' writes to the PHP session (`session_write`), by handler unit.
     session_writes: Vec<(String, body::session::SessionWrite)>,
     /// A translated handler calls `tenancy()->end()`.
@@ -164,6 +188,7 @@ pub fn analyze(
         &[],
         None,
         false,
+        false,
         classes,
     )
 }
@@ -181,6 +206,7 @@ pub(crate) fn analyze_with_tables(
     query_only: &[ir::Model],
     driver: Option<ir::Driver>,
     sqlite_date_json: bool,
+    php_session: bool,
     classes: &ClassesFn<'_>,
 ) -> Output {
     let mut b = Builder {
@@ -215,6 +241,19 @@ pub(crate) fn analyze_with_tables(
         }
     });
     let no_guard: Option<String> = body::adapters::no_session_by_default(facts).or(no_user);
+    b.user_model = models.iter().find(|m| m.authenticatable).map(|m| {
+        let key = m.fields.iter().find(|f| f.key);
+        (
+            m.name.clone(),
+            key.map_or_else(|| "id".to_owned(), |f| f.column.clone().unwrap_or_else(|| f.name.clone())),
+        )
+    });
+    b.no_login = no_guard.clone().or_else(|| {
+        php_session.then(|| {
+            "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one".to_owned()
+        })
+    });
+    b.login_refused = body::login::unlike_php(facts);
     let mut redirect_routes: Vec<ir::RedirectRoute> = Vec::new();
     let mut redirect_names: BTreeSet<String> = BTreeSet::new();
 
@@ -529,18 +568,14 @@ pub(crate) fn analyze_with_tables(
         if !refused
             && r.unapplied.is_empty()
             && global_stubbed.is_empty()
-            && (global_refs.is_empty() || crate::health::page(facts).is_ok())
-            && r.action == "Closure"
+            && (global_refs.is_empty() || crate::health::page(facts, false).is_ok())
             && r.middleware.is_empty()
             && r.methods.iter().any(|m| m == "GET")
-            && r.path
-                .as_deref()
-                .is_none_or(|p| p.contains("Illuminate/Foundation/Configuration"))
-            && r.uri.trim_matches('/') == "up"
+            && is_health_route(facts, r)
         {
             let uri = format!("/{}", r.uri.trim_matches('/'));
             b.summary.registered += 1;
-            match crate::health::page(facts) {
+            match crate::health::page(facts, r.action == HEALTH_CHECK) {
                 Ok(page) => {
                     b.summary.complete += 1;
                     routes.plain.push(ir::Route {
@@ -554,7 +589,11 @@ pub(crate) fn analyze_with_tables(
                             module: "health".to_owned(),
                             function: page.function.clone(),
                         },
-                        php_action: format!("Closure ({})", r.path.clone().unwrap_or_default()),
+                        php_action: if r.action == HEALTH_CHECK {
+                            r.action.clone()
+                        } else {
+                            format!("Closure ({})", r.path.clone().unwrap_or_default())
+                        },
                         order: r.order,
                     });
                     b.units.push(
@@ -1132,6 +1171,7 @@ pub(crate) fn analyze_with_tables(
         redirects: redirect_routes,
         adapters: app.adapters.uses.borrow().clone(),
         php_guards: app.php_guards.borrow().iter().cloned().collect(),
+        own_login: app.own_login.get(),
         guard_attributes: app.guard_attributes.borrow().iter().cloned().collect(),
         request_context: app.request_context.get(),
         records: app.records.borrow().values().cloned().collect(),
@@ -1289,10 +1329,114 @@ fn literal_route_key(facts: &Facts, at: &str) -> Option<String> {
     }
 }
 
+/// The controller of Laravel 13's health route (`withRouting(health: '/up')`). Earlier versions
+/// register a closure of `ApplicationBuilder`.
+const HEALTH_CHECK: &str = "Illuminate\\Foundation\\Http\\HealthCheck";
+
+/// Sanctum's `GET /sanctum/csrf-cookie`: an empty 204, whose `XSRF-TOKEN` cookie the `web` group
+/// sets as on any other route. The route's URI and middleware come from php-facts, so the
+/// `sanctum.prefix` setting is already in them.
+const CSRF_COOKIE: &str = "Laravel\\Sanctum\\Http\\Controllers\\CsrfCookieController@show";
+
+/// The controller of `Route::view()`.
+const VIEW_CONTROLLER: &str = "Illuminate\\Routing\\ViewController";
+
+/// Whether this is Laravel's health route, and the generated page can stand for it. A
+/// `DiagnosingHealth` listener decides what the `HealthCheck` controller answers, so PHP keeps
+/// that route.
+fn is_health_route(facts: &Facts, r: &PhpRoute) -> bool {
+    if r.action == HEALTH_CHECK {
+        return !r.uri.contains('{') && crate::health::page(facts, true).is_ok();
+    }
+    r.action == "Closure"
+        && r.path
+            .as_deref()
+            .is_none_or(|p| p.contains("Illuminate/Foundation/Configuration"))
+        && r.uri.trim_matches('/') == "up"
+}
+
+/// A framework or package controller whose whole answer is known, written as the PHP closure
+/// that gives it: the body rules translate it as they do the app's own. With the file (and
+/// line) it stands for.
+fn known_controller(facts: &Facts, r: &PhpRoute) -> Option<(String, php::FunctionLike)> {
+    let (at, code) = if r.action == CSRF_COOKIE {
+        (
+            "vendor/laravel/sanctum/src/Http/Controllers/CsrfCookieController.php".to_owned(),
+            "function () { return response()->noContent(); }".to_owned(),
+        )
+    } else if r.action == VIEW_CONTROLLER && !r.uri.contains('{') && r.domain.is_none() {
+        let (at, name) = view_source(facts, r)?;
+        (at, format!("function () {{ return view('{name}'); }}"))
+    } else {
+        return None;
+    };
+    let file = php::parse(format!("<?php\n$f = {code};\n").as_bytes());
+    let closure = file.closures().first().map(|c| (*c).clone())?;
+    Some((at, closure))
+}
+
+/// Where the one `Route::view()` call behind the route is, and its view, when the call gives the
+/// view no data, status or headers. php-facts record a route's `data` only as "an array", so
+/// what it holds is read here. A call this doesn't find leaves the route as it was.
+fn view_source(facts: &Facts, r: &PhpRoute) -> Option<(String, String)> {
+    let default = |key: &str| {
+        let list = r.defaults.as_deref()?;
+        list.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    };
+    let name = default("view")?.as_str()?;
+    if default("status")?.as_u64() != Some(200)
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._-/:".contains(c))
+    {
+        return None;
+    }
+    let uri = r.uri.trim_matches('/');
+    let mut calls = 0;
+    let mut found = Vec::new();
+    for f in route_files(facts) {
+        // A file that can't be read may hold the call, with its data.
+        let file = facts.parse(&f)?;
+        for s in &file.statements {
+            php::visit_stmt(s, &mut |e| {
+                let (Expr::StaticCall { method, args, .. }
+                | Expr::MethodCall { method, args, .. }) = e
+                else {
+                    return;
+                };
+                // `->defaults('data', [..])` after the call changes what the view gets.
+                if method == "defaults" {
+                    calls += 2;
+                }
+                if method != "view"
+                    || !matches!(Expr::positional(args, 1), Some(Expr::Str(v)) if v == name)
+                {
+                    return;
+                }
+                calls += 1;
+                if args.len() == 2
+                    && let Some(Expr::Str(from)) = Expr::positional(args, 0)
+                    && (uri == from.trim_matches('/')
+                        || uri.ends_with(&format!("/{}", from.trim_matches('/'))))
+                {
+                    found.push(format!("{f}:{}", s.line()));
+                }
+            });
+        }
+    }
+    match found.as_slice() {
+        [at] if calls == 1 => Some((at.clone(), name.to_owned())),
+        _ => None,
+    }
+}
+
 /// The package that owns a route, when the route is the package's own code (a controller, a
 /// Filament page, a Livewire component, a closure in `vendor/`), with the evidence. Laravel's
 /// own routes (`laravel/framework`) aren't a package: they have Laravel Rust counterparts.
 fn forwarded_package(facts: &Facts, r: &PhpRoute) -> Option<(String, String)> {
+    if r.action == CSRF_COOKIE && !r.uri.contains('{') {
+        return None;
+    }
     if r.action == "Closure" {
         let path = r.path.as_deref()?;
         let file = path.rsplit_once(':').map_or(path, |(f, _)| f);
@@ -3126,6 +3270,52 @@ impl Builder {
     }
 
     #[allow(clippy::too_many_arguments)]
+    /// The app's session guard on every route of `r`'s action.
+    fn guard_of(&self, facts: &Facts, r: &PhpRoute) -> body::login::Guard {
+        let mut guard = body::login::Guard {
+            required: true,
+            refused: self.login_refused.clone(),
+            own_authorize: r.action.split_once('@').is_some_and(|(class, _)| {
+                std::iter::once(class.to_owned())
+                    .chain(facts.ancestors(class))
+                    .any(|c| {
+                        facts.class(&c).is_some_and(|(_, p)| {
+                            p.class(&c).is_some_and(|c| c.method("authorize").is_some())
+                        })
+                    })
+            }),
+            ..Default::default()
+        };
+        let mut why = self.no_login.clone();
+        for x in &facts.routes {
+            if x.action != r.action || (r.action == "Closure" && x.path != r.path) {
+                continue;
+            }
+            if !is_web(&x.middleware) {
+                why.get_or_insert_with(|| {
+                    format!("`{}` has no session to find a user in", x.label())
+                });
+            }
+            let auth = |m: &&String| {
+                let name = m.split(':').next().unwrap_or(m);
+                name == "auth" || name.ends_with("\\Authenticate")
+            };
+            for m in x.middleware.iter().filter(auth) {
+                if !matches!(map_middleware(m), Some(MiddlewareRef::Authenticate)) {
+                    why.get_or_insert_with(|| {
+                        format!("`{}` runs `{m}`, whose guard gives the user", x.label())
+                    });
+                }
+            }
+            guard.required &= x.middleware.iter().any(|m| auth(&m));
+        }
+        match why {
+            Some(why) => guard.why = why,
+            None => guard.model = self.user_model.as_ref().map(|(name, _)| name.clone()),
+        }
+        guard
+    }
+
     fn handler(
         &mut self,
         facts: &Facts,
@@ -3211,8 +3401,9 @@ impl Builder {
         let mut body = None;
         let mut counts = Counts::default();
 
+        let known = known_controller(facts, r);
         let package = package_of(facts, &class);
-        if let Some((package, why)) = package {
+        if let Some((package, why)) = package.clone().filter(|_| known.is_none()) {
             gaps.push(Gap {
                 class: GapClass::ThirdParty,
                 construct: package.clone(),
@@ -3224,7 +3415,9 @@ impl Builder {
             gaps.push(gap);
         } else {
             // Find the PHP function.
-            let found: Option<(String, php::FunctionLike)> = if class == "Closure" {
+            let found: Option<(String, php::FunctionLike)> = if let Some(known) = known.clone() {
+                Some(known)
+            } else if class == "Closure" {
                 match r.path.as_deref().and_then(|p| p.rsplit_once(':')) {
                     Some((file, line))
                         if !file.starts_with("vendor/") && !file.starts_with('/') =>
@@ -3284,8 +3477,16 @@ impl Builder {
                 })
             };
             match found {
-                Some((file, f)) => {
-                    source = Some(format!("{file}:{}", f.line));
+                Some((file, mut f)) => {
+                    let mut guard = self.guard_of(facts, r);
+                    let key = self.user_model.as_ref().map_or("id", |(_, key)| key);
+                    body::login::open(&mut f, &mut guard, key);
+                    app.guard.replace(guard);
+                    // A known controller's file already names its line.
+                    source = Some(match &known {
+                        Some(_) => file.clone(),
+                        None => format!("{file}:{}", f.line),
+                    });
                     // Inputs for every validate() in the body.
                     let calls = inputs::validate_calls(&f.body);
                     let routes = reach.get(&r.action).cloned().unwrap_or_default();
@@ -3423,6 +3624,7 @@ impl Builder {
                         &binds,
                     );
                     app.adapters.scope.replace(None);
+                    app.guard.take();
                     // `session_write`: the keys each kept write proves, for the PHP side's allow
                     // list and the report.
                     if let Body::Translated(t) = &b {
@@ -3441,7 +3643,21 @@ impl Builder {
                         app.adapters.uses.borrow_mut().truncate(calls_before);
                     }
                     counts = c;
-                    body = Some(b);
+                    let in_full = matches!(&b, Body::Translated(t) if t.cut.is_none());
+                    body = match (known, package) {
+                        // Not translated in full: the package's route, as it was.
+                        (Some(_), Some((construct, why))) if !in_full => {
+                            gaps.push(Gap {
+                                class: GapClass::ThirdParty,
+                                construct,
+                                location: None,
+                                evidence: why,
+                                bridge: None,
+                            });
+                            None
+                        }
+                        _ => Some(b),
+                    };
                 }
                 None if gaps.is_empty() => gaps.push(Gap {
                     class: GapClass::NotYet,
@@ -3894,9 +4110,8 @@ struct RedirectSource {
     at: Option<String>,
 }
 
-/// `Route::redirect('/a', '/b', 301)` and `Route::permanentRedirect(...)` in the app's route
-/// files.
-fn redirect_sources(facts: &Facts) -> Vec<RedirectSource> {
+/// The app's route files, its modules' included.
+fn route_files(facts: &Facts) -> Vec<String> {
     let mut files = facts.php_files_in("routes");
     if let Ok(entries) = std::fs::read_dir(facts.app_dir.join("Modules")) {
         let mut mods: Vec<_> = entries
@@ -3908,8 +4123,14 @@ fn redirect_sources(facts: &Facts) -> Vec<RedirectSource> {
             files.extend(facts.php_files_in(&format!("Modules/{m}/routes")));
         }
     }
+    files
+}
+
+/// `Route::redirect('/a', '/b', 301)` and `Route::permanentRedirect(...)` in the app's route
+/// files.
+fn redirect_sources(facts: &Facts) -> Vec<RedirectSource> {
     let mut out = Vec::new();
-    for f in files {
+    for f in route_files(facts) {
         let Some(file) = facts.parse(&f) else {
             continue;
         };

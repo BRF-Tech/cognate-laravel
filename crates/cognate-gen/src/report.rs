@@ -362,6 +362,10 @@ pub struct Report {
     pub gaps: Vec<GapCount>,
     /// The (b) gaps by bridge strategy.
     pub bridge: BridgeSummary,
+    /// The parts the generated app answers through the PHP app. It runs on its own, with its
+    /// own session, only when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub needs_php: Vec<NeedsPhp>,
     /// What isn't generated at all yet.
     pub deferred: Vec<Deferred>,
     /// Differences of the generated app's responses from PHP's that are there by design; the
@@ -481,6 +485,44 @@ pub struct BridgeSummary {
     pub wired: BTreeMap<String, usize>,
     /// Strategy -> number of (b) gaps left unwired.
     pub unwired: BTreeMap<String, usize>,
+}
+
+/// One reason the generated app needs the PHP app running (`Report::needs_php`).
+#[derive(Debug, Clone, Serialize)]
+pub struct NeedsPhp {
+    /// The unit's id (`route:GET|HEAD admin`), or what the app uses.
+    pub part: String,
+    pub why: String,
+}
+
+impl NeedsPhp {
+    /// The routes and handlers wired to the bridge, then what the whole app uses it for.
+    pub fn of(bridge: &crate::ir::BridgeWiring, units: &[Unit]) -> Vec<NeedsPhp> {
+        let mut parts: Vec<NeedsPhp> = units
+            .iter()
+            .filter(|u| matches!(u.kind, Kind::Route | Kind::Handler))
+            .flat_map(|u| {
+                u.bridged.iter().map(|b| NeedsPhp {
+                    part: u.id.clone(),
+                    why: format!("`{}`: {}", b.construct, b.how),
+                })
+            })
+            .collect();
+        parts.sort_by(|a, b| (&a.part, &a.why).cmp(&(&b.part, &b.why)));
+        for guard in &bridge.guards {
+            parts.push(NeedsPhp {
+                part: format!("guard:{guard}"),
+                why: "users of this session guard log in to PHP".to_owned(),
+            });
+        }
+        if bridge.tenant || bridge.end_tenant {
+            parts.push(NeedsPhp {
+                part: "tenancy".to_owned(),
+                why: "PHP resolves the tenant".to_owned(),
+            });
+        }
+        parts
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -287,6 +287,16 @@
             "evidence": "trait at :7, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
         },
         {
+            "class": "Laravel\\Sanctum\\HasApiTokens",
+            "package": "laravel/sanctum",
+            "range": ">=4.0.0 <=4.5.0",
+            "role": "trait",
+            "cast": "none",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :8 (4.0.0), :11 (4.0.8, 4.2.0); the token relation, the token methods and one property, no boot or initialize hook, cast or scope; read at each of the 23 tags from v4.0.0 to v4.5.0"
+        },
+        {
             "class": "Stancl\\Tenancy\\Database\\Models\\Tenant",
             "package": "stancl/tenancy",
             "range": ">=3.10.0 <=3.10.1",

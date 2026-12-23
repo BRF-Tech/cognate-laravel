@@ -156,6 +156,10 @@ use std::path::{Path, PathBuf};
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "common/framework_routes.rs"]
+mod framework_routes;
+#[path = "common/login.rs"]
+mod login;
 #[path = "common/model_events.rs"]
 mod model_events;
 #[path = "common/model_writes.rs"]
@@ -8864,6 +8868,44 @@ fn a_package_version_outside_the_checked_range_keeps_the_model() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Sanctum's `HasApiTokens` adds the token relation and methods to a model, no scope and no cast,
+/// so the model that uses it is generated as it was without it: at the checked versions only.
+#[test]
+fn a_model_with_sanctums_tokens_is_generated() {
+    let source = root().join("../../php/tests/fixtures/granary-app/app/Models/Member.php");
+    let source = std::fs::read_to_string(source).unwrap();
+    let at = source.rfind("extends Model").expect("Member extends Model");
+    let brace = at + source[at..].find('{').unwrap() + 1;
+    let tokens = format!(
+        "{}\n    use \\Laravel\\Sanctum\\HasApiTokens;\n{}",
+        &source[..brace],
+        &source[brace..]
+    );
+    let lock = |version: &str| {
+        serde_json::json!({"packages": [{"name": "laravel/sanctum", "version": version}]})
+            .to_string()
+    };
+    let generated: &[&str] = &[];
+    let newer: &[&str] = &["global scope", "laravel/sanctum", "4.6.0"];
+    let mut bad = Vec::new();
+    for (version, state, words) in [
+        ("v4.0.0", "generated", generated),
+        ("v4.5.0", "generated", generated),
+        ("v4.6.0", "kept", newer),
+    ] {
+        let out = granary_with(&[
+            ("app/Models/Member.php", &tokens),
+            ("composer.lock", &lock(version)),
+        ]);
+        bad.extend(model_rows(
+            &format!("granary-app with laravel/sanctum {version}"),
+            &out,
+            &[("Member", state, words)],
+        ));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// Writes every output (path, text) under `dir`.
 fn write_outputs(dir: &Path, out: &BTreeMap<String, String>) {
     for (path, text) in out {
@@ -11370,6 +11412,32 @@ fn a_broken_file_outside_the_running_app_changes_nothing() {
     let (expected, got) = (files(&expected), files(&generated));
     let difference = unparsed_files::first_difference(&expected, &got);
     assert!(difference.is_none(), "{difference:?}");
+}
+
+/// The framework's and Sanctum's own routes leave the app without a bridge where the generated app
+/// answers them, and go to PHP where it can't prove the answer.
+#[test]
+fn the_routes_laravel_registers_need_no_php_app() {
+    let opts = options("tx-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    framework_routes::check(&generate, &opts.app_dir, &opts.php_facts, "src/bridge.rs");
+}
+
+/// The logged-in user, `Auth::attempt()`, `login()` and `logout()` are the framework's own where the
+/// app keeps the session, and named in the report where they can't be.
+#[test]
+fn a_handler_reads_the_user_and_logs_in_and_out() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    login::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

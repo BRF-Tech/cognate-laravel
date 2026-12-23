@@ -64,6 +64,12 @@ pub struct AppCtx<'a> {
     pub config_keys: RefCell<std::collections::BTreeSet<String>>,
     /// Package calls wired through the bridge (`adapter_call`), for the manifest and the report.
     pub adapters: super::adapters::Adapters,
+    /// The app's own session guard, as the handler being translated sees it (`body_login.rs`).
+    pub guard: RefCell<super::login::Guard>,
+    /// Where the app or a package changes how the gate answers (`body_gate.rs`), once asked.
+    pub gate_hooks: std::cell::OnceCell<Option<String>>,
+    /// A translated handler reads the user of the app's own guard, or logs in or out.
+    pub own_login: std::cell::Cell<bool>,
     /// Session guards bodies ask the PHP app about (`Auth::guard('name')`), for the PHP side's
     /// `cognate-bridge.auth.guards`.
     pub php_guards: RefCell<BTreeSet<String>>,
@@ -178,6 +184,9 @@ impl<'a> AppCtx<'a> {
             ignored: RefCell::new(BTreeMap::new()),
             config_keys: RefCell::new(BTreeSet::new()),
             adapters: super::adapters::Adapters::default(),
+            guard: RefCell::new(super::login::Guard::default()),
+            gate_hooks: std::cell::OnceCell::new(),
+            own_login: std::cell::Cell::new(false),
             php_guards: RefCell::new(BTreeSet::new()),
             queue: RefCell::new(None),
             queue_tenancy: super::tx::queue_tenancy(facts),
@@ -726,6 +735,8 @@ pub enum AppE {
     /// logs users in to: the bridge asks PHP with the browser's cookies (`PhpUser` for that
     /// guard). `ask` is `check`, `guest` or `id`.
     PhpGuard { guard: String, ask: &'static str },
+    /// The app's own login: its user, `Auth::attempt()`, `login()`, `logout()` (`body_login.rs`).
+    Login(super::login::LoginE),
     /// A collection method (`body_coll.rs`).
     ModelColl(Box<super::coll::CollOp>),
     /// `Auth::guard($guard)->user()`: the PHP app's user on that session guard, through the
