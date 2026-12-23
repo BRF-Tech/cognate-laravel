@@ -297,6 +297,11 @@ pub(crate) fn analyze_with_tables(
             "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one".to_owned()
         })
     });
+    // The target framework's guard reads the login from its own session. Where the pages use PHP's,
+    // PHP logs the visitors in, and every one of them would be a guest here.
+    let shared_login = php_session.then(|| {
+        "the app's pages use PHP's session (cognate/report.json, `session`), which holds the login: the app's own guard would take a logged-in visitor for a guest".to_owned()
+    });
     b.login_refused = body::login::unlike_php(facts);
     let mut redirect_routes: Vec<ir::RedirectRoute> = Vec::new();
     let mut redirect_names: BTreeSet<String> = BTreeSet::new();
@@ -715,7 +720,11 @@ pub(crate) fn analyze_with_tables(
                 bind_at.get_or_insert(middleware.len());
             }
             let mapped = map_middleware(m);
-            // A guard middleware without a session guard to run it on: a 501 stub.
+            // A guard middleware without a session guard to run it on, or whose login is in PHP's
+            // session: a 501 stub. Without a session PHP's guard finds nobody either.
+            let no_guard = no_guard
+                .as_ref()
+                .or_else(|| shared_login.as_ref().filter(|_| starts_session(r)));
             if let (
                 Some(
                     MiddlewareRef::Authenticate
@@ -723,7 +732,7 @@ pub(crate) fn analyze_with_tables(
                     | MiddlewareRef::RequireVerifiedEmail,
                 ),
                 Some(why),
-            ) = (&mapped, &no_guard)
+            ) = (&mapped, no_guard)
             {
                 let module_fn = b.guardless_stub(m, why);
                 stubbed.push((m.clone(), why.clone(), GapClass::NotYet));
@@ -2656,6 +2665,18 @@ fn map_middleware(m: &str) -> Option<MiddlewareRef> {
         }
         _ => None,
     }
+}
+
+/// Whether a route's middleware asks the session guard who is logged in.
+pub(crate) fn asks_login(r: &ir::Route) -> bool {
+    r.middleware.iter().any(|m| {
+        matches!(
+            m,
+            MiddlewareRef::Authenticate
+                | MiddlewareRef::RedirectIfAuthenticated
+                | MiddlewareRef::RequireVerifiedEmail
+        )
+    })
 }
 
 /// Whether a middleware is Laravel's rate limiter: `throttle:60,1`, `throttle:api`, or the

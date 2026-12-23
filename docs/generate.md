@@ -773,10 +773,12 @@ a client would get its `429` at other times and with another `Retry-After`. Sinc
 HTTP kernel lists a limiter in the group, gets a `501` on every route of the group, and the report
 names the limiter on each of them. Behind the connector, PHP answers these routes.
 
-Sessions aren't shared between the two apps (see [compat.md](compat.md#sessions) and
-[bridge.md](bridge.md)), so `Authenticate` in the Rust app sees a user logged in to PHP as a
-guest until the session question is wired through the bridge's `PhpUser`. Routes a package owns
-don't have this problem: they go to PHP whole, with the browser's cookies.
+**Who is logged in, in an app that uses PHP's session.** When `session` in the report is `php`, PHP
+logs the visitors in, and the target framework's guard, which reads its own session, would take each
+of them for a guest. So a route with a session that runs `auth`, `guest` or `verified`, and a handler
+that reads the user, answer `501` there, and the report names each one. Behind the connector PHP
+answers these routes. An app with a session of its own logs its visitors in itself
+([below](#the-logged-in-user-authattempt-login-and-logout)).
 
 ### Redirect routes
 

@@ -373,8 +373,9 @@ fn analyze_with_models(
     };
     let mut r = analyze_routes(false);
     // Whether the web routes keep PHP's session is known once the bodies are translated; then a
-    // redirect that needs the session, and the framework's own login (`body_login.rs`), are gaps.
-    if (r.redirect_session || r.own_login)
+    // redirect that needs the session, the framework's own login (`body_login.rs`) and a route that
+    // asks who is logged in are gaps.
+    if (r.redirect_session || r.own_login || r.routes.web.iter().any(routes::asks_login))
         && !r.routes.web.is_empty()
         && r.wiring(&facts).shares_session()
     {

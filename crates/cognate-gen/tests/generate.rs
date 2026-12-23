@@ -2426,6 +2426,51 @@ fn a_view_comparing_a_date_with_another_value_is_a_gap() {
     }
 }
 
+/// A page of an app that uses PHP's session can't ask the app's own guard who is logged in: `auth`
+/// and `guest` answer 501 there, and only there.
+#[test]
+fn a_login_in_php_s_session_is_not_asked_of_the_app_s_own_guard() {
+    let fixture = "translate-app";
+    let gaps = |package: bool| {
+        let mut facts: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(options(fixture).php_facts).unwrap())
+                .unwrap();
+        let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+        // The page of a package, with a session, is what makes this app use PHP's.
+        routes.retain(|r| package || !r["uri"].as_str().unwrap().starts_with("livewire"));
+        for (uri, name, class) in [
+            ("posts/stats", "auth", "Authenticate"),
+            ("len/{word}", "guest", "RedirectIfAuthenticated"),
+        ] {
+            let route = routes.iter_mut().find(|r| r["uri"] == uri).unwrap();
+            route["middleware"].as_array_mut().unwrap().push(name.into());
+            route["middleware_expanded"]
+                .as_array_mut()
+                .unwrap()
+                .push(format!("Illuminate\\Auth\\Middleware\\{class}").into());
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, facts.to_string()).unwrap();
+        let mut opts = options(fixture);
+        opts.php_facts = path;
+        let report = cognate_gen::generate(&opts).expect("generate").report;
+        let refused: Vec<String> = report
+            .routes
+            .route_gaps
+            .iter()
+            .filter(|g| g.gap.contains("which holds the login"))
+            .map(|g| g.route.clone())
+            .collect();
+        (report.session, refused)
+    };
+    let (session, mut refused) = gaps(true);
+    refused.sort();
+    assert_eq!(session, Some("php"));
+    assert_eq!(refused, ["GET|HEAD len/{word}", "GET|HEAD posts/stats"]);
+    assert_eq!(gaps(false), (Some("own"), Vec::new()));
+}
+
 /// Laravel's error pages for an app without `vendor/` are the copy of the major php-facts
 /// records: Laravel 13.45's views for 13, the same with Laravel 12.76's `minimal.blade.php` for 12
 /// (Laravel 12's pages differ from 13's in its classes: php/tests/fixtures/router-errors.json's
