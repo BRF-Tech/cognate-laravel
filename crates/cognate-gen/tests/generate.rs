@@ -2498,6 +2498,32 @@ fn a_login_in_php_s_session_is_not_asked_of_the_app_s_own_guard() {
     assert_eq!(gaps(false), (Some("own"), Vec::new()));
 }
 
+/// `Js::from()` writes text as the app's Laravel major does; when php-facts records no version, or
+/// a range, the generated view answers 501 where the majors differ.
+#[test]
+fn js_from_follows_the_recorded_laravel_major() {
+    let base: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(options("routes-app").php_facts).unwrap())
+            .unwrap();
+    for (version, major) in [
+        (Some("13.45.0"), "Some(13)"),
+        (Some("v12.76.0"), "Some(12)"),
+        (Some("^12.0|^13.0"), "None"),
+        (None, "None"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut facts = base.clone();
+        facts["generator"]["laravel"] = version.into();
+        let mut opts = options("routes-app");
+        opts.php_facts = dir.path().join("php-facts.json");
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let views = file_of(&generated, "src/views.rs").expect("src/views.rs");
+        let want = format!("const LARAVEL_MAJOR: Option<u64> = {major};");
+        assert!(views.contains(&want), "{version:?}: no {want}");
+    }
+}
+
 /// Laravel's error pages for an app without `vendor/` are the copy of the major php-facts
 /// records: Laravel 13.45's views for 13, the same with Laravel 12.76's `minimal.blade.php` for 12
 /// (Laravel 12's pages differ from 13's in its classes: php/tests/fixtures/router-errors.json's

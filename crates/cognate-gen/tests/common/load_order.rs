@@ -12,7 +12,7 @@ use crate::route_middleware::copy;
 
 const CLASS: &str = "App\\Http\\Controllers\\FleetController";
 const VARIES: Option<&str> = Some("in an order that varies");
-const ONE: &str = "private function shown(Barge $of)\n{\nreturn response()->json(['barge' => $of]);\n}";
+const ONE: &str = "private function shown(Barge $of): JsonResponse\n{\nreturn response()->json(['barge' => $of]);\n}";
 
 /// What it is, a method beside the handler, the handler's body, and the gap of one that isn't
 /// translated.
@@ -67,7 +67,7 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         std::fs::write(
             to.join("app/Http/Controllers/FleetController.php"),
             format!(
-                "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\Barge;\n\nclass FleetController\n{{\n    public function show(Barge $barge)\n    {{\n{body}\n    }}\n{beside}\n}}\n"
+                "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\Barge;\nuse Illuminate\\Http\\JsonResponse;\n\nclass FleetController\n{{\n    public function show(Barge $barge)\n    {{\n{body}\n    }}\n{beside}\n}}\n"
             ),
         )
         .unwrap();

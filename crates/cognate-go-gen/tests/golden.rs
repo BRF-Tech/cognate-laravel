@@ -1800,6 +1800,19 @@ fn the_go_csrf_check_follows_the_recorded_laravel_major() {
             .map(|f| f.contents.clone())
             .expect("bootstrap/app.go")
     };
+    // Js::from() and isJson() read the major; a range or no version sets none.
+    for (version, line) in [
+        (Some("13.45.0"), Some("\tphp.LaravelMajor = 13\n")),
+        (Some("v12.76.0"), Some("\tphp.LaravelMajor = 12\n")),
+        (Some("^12.0|^13.0"), None),
+        (None, None),
+    ] {
+        let app = app_go(version);
+        match line {
+            Some(line) => assert!(app.contains(line), "{version:?}: {app}"),
+            None => assert!(!app.contains("php.LaravelMajor"), "{version:?}: {app}"),
+        }
+    }
     let app = app_go(Some("13.45.0"));
     assert!(
         app.contains("bridgeapp.PreventRequestForgery{OriginCheck: true}"),
