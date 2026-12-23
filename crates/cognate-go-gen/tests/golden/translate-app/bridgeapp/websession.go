@@ -71,6 +71,9 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(php.HTTP(http.StatusInternalServerError, "Server Error"))
 	}
 	r = php.WithFirstValidation(r.WithContext(context.WithValue(r.Context(), touchedKey{}, touched)))
+	if touched.Config != nil {
+		r = php.WithPageToken(r, touched.Token)
+	}
 	res := next(r)
 	php.RememberPage(r, res)
 	if touched.Config == nil {

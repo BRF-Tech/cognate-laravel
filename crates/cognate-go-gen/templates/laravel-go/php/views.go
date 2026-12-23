@@ -28,6 +28,14 @@ import (
 // errors/), set by the generated bootstrap from the embedded files.
 var Views fs.FS
 
+type pageTokenKey struct{}
+
+// WithPageToken gives the request's views the CSRF token of PHP's session, which csrf_token() and
+// @csrf print where the PHP app's session is the one its forms are checked against.
+func WithPageToken(r *web.Request, token string) *web.Request {
+	return r.WithContext(context.WithValue(r.Context(), pageTokenKey{}, token))
+}
+
 // Undefined is what a template reads for a key the data doesn't have:
 // it prints as "" and is false, and `is defined` tells it apart from null.
 type Undefined struct{}
@@ -297,7 +305,13 @@ func routeEncode(s string) string {
 // funcs are the functions the converted views call, for one request.
 func funcs(r *web.Request) template.FuncMap {
 	token := func() string {
-		if r != nil && r.HasSession() {
+		if r == nil {
+			return ""
+		}
+		if token, ok := r.Value(pageTokenKey{}).(string); ok {
+			return token
+		}
+		if r.HasSession() {
 			return r.Session().Token()
 		}
 		return ""

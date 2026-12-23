@@ -7,8 +7,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"app/bootstrap"
+	apphp "app/php"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	laravel "go.laravel.com"
@@ -73,10 +75,16 @@ func TestARefusedFormKeepsItsMessagesOrGoesToPHP(t *testing.T) {
 	// The messages in this app's own session, as the last response left them.
 	var kept string
 	opt := bootstrap.Options()
+	// What csrf_token() and @csrf print in a view of the request.
+	printed := ""
 	stacks := opt.Middleware
 	opt.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
 		stacks(m, cfg)
 		m.Web.Append(web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+			var err error
+			if printed, err = apphp.RenderView(r, "token", apphp.Object{}); err != nil {
+				t.Error(err)
+			}
 			res := next(r)
 			kept = ""
 			if bags := r.Session().ErrorBags(); len(bags) > 0 {
@@ -90,6 +98,9 @@ func TestARefusedFormKeepsItsMessagesOrGoesToPHP(t *testing.T) {
 			return res
 		}))
 	}
+	views := apphp.Views
+	t.Cleanup(func() { apphp.Views = views })
+	apphp.Views = fstest.MapFS{"views/token.tmpl": {Data: []byte("{{csrf_token}} {{csrf_field}}")}}
 	app, err := laravel.New(opt)
 	if err != nil {
 		t.Fatal(err)
@@ -120,6 +131,10 @@ func TestARefusedFormKeepsItsMessagesOrGoesToPHP(t *testing.T) {
 	first := page(nil)
 	if first.StatusCode != http.StatusOK {
 		t.Fatalf("the form's page: %d", first.StatusCode)
+	}
+	// Every form a page has is checked against PHP's session, by this app and by PHP.
+	if want := token + ` <input type="hidden" name="_token" value="` + token + `" autocomplete="off">`; printed != want {
+		t.Errorf("the views print %q, want %q", printed, want)
 	}
 	cookies := first.Cookies()
 	// Another tab: another page of this app after the form's.
