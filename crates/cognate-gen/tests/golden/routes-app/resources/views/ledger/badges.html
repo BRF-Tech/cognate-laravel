@@ -1,0 +1,2 @@
+{% for badge in (badges)|php_values %}<p>{% if (badge.crew)|php_truthy %}{{ (badge.crew.name)|php }}{% else %} nobody {% endif %}</p>
+{% endfor %}

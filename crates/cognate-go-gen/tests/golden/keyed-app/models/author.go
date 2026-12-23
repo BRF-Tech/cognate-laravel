@@ -16,6 +16,7 @@ type Author struct {
 	Name             string     `db:"name"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
+	Posts            []Post     `model:"has_many,foreign_key=author_id,local_key=id"`
 	cognate_goLoaded []string
 }
 
@@ -33,6 +34,11 @@ func (m *Author) PHPLoaded(relations ...string) {
 	}
 }
 
+// PHPLoadedRelations returns the top-level relation names to load again on refresh.
+func (m *Author) PHPLoadedRelations() []string {
+	return slices.Clone(m.cognate_goLoaded)
+}
+
 // PHPArray is Eloquent's toArray(): the attributes without `$hidden`, then the loaded
 // relations.
 func (m Author) PHPArray() php.Object {
@@ -41,6 +47,12 @@ func (m Author) PHPArray() php.Object {
 	out = append(out, php.Pair{Key: "name", Value: m.Name})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
+	for _, name := range m.cognate_goLoaded {
+		switch name {
+		case "posts":
+			out = append(out, php.Pair{Key: "posts", Value: php.List(m.Posts)})
+		}
+	}
 
 	return out
 }

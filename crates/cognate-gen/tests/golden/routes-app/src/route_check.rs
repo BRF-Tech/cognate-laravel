@@ -175,6 +175,9 @@ fn cache_headers(facts: &RequestFacts, checked: bool, response: &mut Response) {
             facts.secure,
             &facts.user_agent,
         );
+        let status = response.status().as_u16();
+        crate::php::php_empty_headers(status, response.headers_mut());
+        crate::php::php_cookie_expiry(crate::clock::now().as_second(), response.headers_mut());
     }
 }
 
@@ -828,6 +831,34 @@ pub(crate) mod router_errors_tests {
 
 /// This app's routes: (methods, URI, domain, what answers).
 pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
+    (&["GET", "HEAD"], "/flash/back", None, Owner::Route("GET|HEAD flash/back")),
+    (&["GET", "HEAD"], "/flash/done", None, Owner::Route("GET|HEAD flash/done")),
+    (&["GET", "HEAD"], "/flash/facade", None, Owner::Route("GET|HEAD flash/facade")),
+    (&["GET", "HEAD"], "/flash/helper", None, Owner::Route("GET|HEAD flash/helper")),
+    (&["GET", "HEAD"], "/flash/input", None, Owner::Route("GET|HEAD flash/input")),
+    (&["GET", "HEAD"], "/flash/intended", None, Owner::Route("GET|HEAD flash/intended")),
+    (&["GET", "HEAD"], "/flash/message", None, Owner::Route("GET|HEAD flash/message")),
+    (&["GET", "HEAD"], "/flash/named/{who}", None, Owner::Route("GET|HEAD flash/named/{who}")),
+    (&["GET", "HEAD"], "/flash/plain-back", None, Owner::Route("GET|HEAD flash/plain-back")),
+    (&["GET", "HEAD"], "/flash/refuse", None, Owner::Route("GET|HEAD flash/refuse")),
+    (&["GET", "HEAD"], "/flash/store", None, Owner::Route("GET|HEAD flash/store")),
+    (&["POST"], "/ledger", None, Owner::Route("POST ledger")),
+    (&["GET", "HEAD"], "/ledger-anchors", None, Owner::Route("GET|HEAD ledger-anchors")),
+    (&["GET", "HEAD"], "/ledger-assets", None, Owner::Route("GET|HEAD ledger-assets")),
+    (&["GET", "HEAD"], "/ledger-badges", None, Owner::Route("GET|HEAD ledger-badges")),
+    (&["GET", "HEAD"], "/ledger-barges/{barge}", None, Owner::Route("GET|HEAD ledger-barges/{barge}")),
+    (&["GET", "HEAD"], "/ledger-barges/{barge}/anchors", None, Owner::Route("GET|HEAD ledger-barges/{barge}/anchors")),
+    (&["GET", "HEAD"], "/ledger-barges/{barge}/crews", None, Owner::Route("GET|HEAD ledger-barges/{barge}/crews")),
+    (&["GET", "HEAD"], "/ledger-barges/{barge}/json", None, Owner::Route("GET|HEAD ledger-barges/{barge}/json")),
+    (&["GET", "HEAD"], "/ledger-barges/{barge}/loaded", None, Owner::Route("GET|HEAD ledger-barges/{barge}/loaded")),
+    (&["GET", "HEAD"], "/ledger-barges/{barge}/when", None, Owner::Route("GET|HEAD ledger-barges/{barge}/when")),
+    (&["GET", "HEAD"], "/ledger-counted", None, Owner::Route("GET|HEAD ledger-counted")),
+    (&["GET", "HEAD"], "/ledger-crews", None, Owner::Route("GET|HEAD ledger-crews")),
+    (&["GET", "HEAD"], "/ledger-crews/short", None, Owner::Route("GET|HEAD ledger-crews/short")),
+    (&["GET", "HEAD"], "/ledger-fleet", None, Owner::Route("GET|HEAD ledger-fleet")),
+    (&["GET", "HEAD"], "/ledger-form", None, Owner::Route("GET|HEAD ledger-form")),
+    (&["GET", "HEAD"], "/ledger-givers", None, Owner::Route("GET|HEAD ledger-givers")),
+    (&["GET", "HEAD"], "/ledger/{page}", None, Owner::Route("GET|HEAD ledger/{page}")),
     (&["PATCH"], "/api/barges/{barge}", None, Owner::Route("PATCH api/barges/{barge}")),
     (&["PATCH"], "/api/barges/{barge}/chests/{chest}", None, Owner::Route("PATCH api/barges/{barge}/chests/{chest}")),
     (&["PATCH"], "/api/barges/{barge}/load", None, Owner::Route("PATCH api/barges/{barge}/load")),

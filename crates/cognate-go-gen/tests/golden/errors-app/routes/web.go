@@ -662,6 +662,8 @@ func Web(route *routing.Router, _ *config.Config) {
 	route.Get("/scoped/trashlets/first", php.Params(handlers.TrashletControllerFirst))
 	// POST scoped/trashlets/first-or-create (App\Http\Controllers\TrashletController@firstOrCreate)
 	route.Post("/scoped/trashlets/first-or-create", php.Params(handlers.TrashletControllerFirstOrCreate))
+	// GET|HEAD scoped/trashlets/holdlet-page/{holdlet} (App\Http\Controllers\TrashletController@relationPage)
+	route.Get("/scoped/trashlets/holdlet-page/{holdlet}", php.Params(handlers.TrashletControllerRelationPage, "holdlet"))
 	// GET|HEAD scoped/trashlets/holdlet-query/{holdlet} (App\Http\Controllers\TrashletController@relationQuery)
 	route.Get("/scoped/trashlets/holdlet-query/{holdlet}", php.Params(handlers.TrashletControllerRelationQuery, "holdlet"))
 	// GET|HEAD scoped/trashlets/holdlet/{id} (App\Http\Controllers\TrashletController@relation)

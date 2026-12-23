@@ -60,6 +60,7 @@
     "total": 0,
     "registered": 0,
     "complete": 0,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {},
     "route_gaps": []

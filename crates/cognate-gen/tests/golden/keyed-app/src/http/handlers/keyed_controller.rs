@@ -15,8 +15,8 @@ use crate::php::Json;
 ///
 /// Routes: `GET|HEAD api/archived/{post}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:76: `App\Models\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
+/// cognate: body not translated (not translated yet: route model binding with soft-deleted models).
+/// - route model binding with soft-deleted models at app/Http/Controllers/KeyedController.php:76: `{post}` (App\Models\Post): `withTrashed()`
 /// - property read on a non-model at app/Http/Controllers/KeyedController.php:78: `->title`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn archived() -> laravel::Result<Response> {
@@ -27,8 +27,8 @@ pub async fn archived() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/authors/{author}/entries/{post}`, `GET|HEAD api/authors/{author}/posts/{post:slug}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:71: `App\Models\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
+/// cognate: body not translated (not translated yet: scoped route model binding).
+/// - scoped route model binding at app/Http/Controllers/KeyedController.php:71: `{post}` (App\Models\Post): PHP resolves it through the parent model's relation
 /// - property read on a non-model at app/Http/Controllers/KeyedController.php:73: `->title`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn author_post() -> laravel::Result<Response> {
@@ -77,12 +77,17 @@ pub async fn crest(Params(crest_key): Params<String>) -> laravel::Result<Respons
 ///
 /// Routes: `GET|HEAD api/drafts/{post?}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:21: `App\Models\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->title at app/Http/Controllers/KeyedController.php:23
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn draft() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@draft isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn draft(Params(post_key): Params<Option<String>>) -> laravel::Result<Response> {
+    let Some(post_key) = post_key else {
+        // cognate: not translated here: the request without the route parameter: a model bound to an optional route parameter
+        return Err(crate::php::not_translated("the request without the route parameter isn't translated here: a model bound to an optional route parameter"));
+    };
+    let post = match Post::query().filter(Post::slug.eq(post_key.clone())).filter(Post::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key.clone()))),
+    };
+    Ok(Json(serde_json::json!({ "title": (crate::php::json_finite(&(post.title.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@note` (app/Http/Controllers/KeyedController.php:66).
@@ -98,32 +103,34 @@ pub async fn note(Params(note): Params<String>) -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/notes/{post:slug}`, `GET|HEAD api/posts/{post:slug}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:16: `App\Models\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - property read on a non-model at app/Http/Controllers/KeyedController.php:18: `->id`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn post() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@post isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn post(Params(post_key): Params<String>) -> laravel::Result<Response> {
+    let post = match Post::query().filter(Post::slug.eq(post_key.clone())).filter(Post::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key.clone()))),
+    };
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(post.id))?), "title": (crate::php::json_finite(&(post.title.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@byId` (app/Http/Controllers/KeyedController.php:26).
 ///
 /// Routes: `GET|HEAD api/posts-by-id/{post}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:26: `App\Models\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - property read on a non-model at app/Http/Controllers/KeyedController.php:28: `->slug`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn by_id() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@byId isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn by_id(Params(post_key): Params<i64>) -> laravel::Result<Response> {
+    let post = match Post::query().filter(Post::id.eq(post_key)).filter(Post::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key))),
+    };
+    Ok(Json(serde_json::json!({ "slug": (crate::php::json_finite(&(post.slug.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@raw` (app/Http/Controllers/KeyedController.php:81).
 ///
 /// Routes: `GET|HEAD api/raw/{post}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:81: `App\Models\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
+/// cognate: body not translated (not translated yet: route model binding on a route without `SubstituteBindings`).
+/// - route model binding on a route without `SubstituteBindings` at app/Http/Controllers/KeyedController.php:81: `GET|HEAD api/raw/{post}` doesn't run `SubstituteBindings`: PHP's handler gets no bound model
 /// - property read on a non-model at app/Http/Controllers/KeyedController.php:83: `->exists`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn raw() -> laravel::Result<Response> {

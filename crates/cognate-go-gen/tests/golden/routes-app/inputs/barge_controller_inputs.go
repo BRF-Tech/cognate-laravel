@@ -43,6 +43,22 @@ var bargeMoveInputRules = php.RuleSet{
 	},
 }
 
+// BargeLoadInput is from `$request->validate([...])` in `App\Http\Controllers\BargeController@load` (app/Http/Requests/BargeLoadRequest.php:14).
+//
+// Who may submit it: `App\Http\Requests\BargeLoadRequest::authorize()` answers (app/Http/Requests/BargeLoadRequest.php:9), and the handler asks it before these rules run.
+type BargeLoadInput = php.Validated
+
+// ValidateBargeLoadInput validates the request's input as PHP's validate() does.
+func ValidateBargeLoadInput(r *web.Request) (BargeLoadInput, error) {
+	return bargeLoadInputRules.Validate(r)
+}
+
+var bargeLoadInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "name", Rules: []string{"required", "string"}},
+	},
+}
+
 // BargeRigInput is from `$request->validate([...])` in `App\Http\Controllers\BargeController@rig` (app/Http/Controllers/BargeController.php:49).
 //
 // Who may submit it: anyone (decision `D-8`, an explicit answer, never a default).

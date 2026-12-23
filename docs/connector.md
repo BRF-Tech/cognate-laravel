@@ -146,6 +146,14 @@ A placement file (`{"format": "cognate.placement/1", "routes": {"<route id>": "p
 can give such a route to the target explicitly or move a route back to PHP; it can never give a
 target a route the target didn't register.
 
+**A visitor's session has one owner.** An app with a session of its own (`session` in its report is
+`own`) owns every route that starts one, or none: when PHP answers a single one of them, PHP gets
+them all, and the routes without a session stay where they were. Split, a login on one side would be a
+guest on the other, a flashed message would never show, and a form's token would be refused. A
+placement that asks for the split is an error. An app that uses PHP's session through the bridge
+(`php`) has no such limit. A report that doesn't name the session comes from an older generator:
+the table asks to generate the app again when the routes would be split.
+
 **Throttled routes stay PHP's.** A generated app answers `501` on a throttled route, because its
 framework's limiter doesn't count requests as PHP's does ([generate.md](generate.md#routes)).
 A route whose resolved middleware (php-facts' `middleware_expanded`) names
@@ -327,7 +335,8 @@ X-Cognate-Directive-Signature: hex HMAC-SHA256(the answering app's key,
   `cognate-bridge/v1/peer/laravel-rust`; PHP's the bridge key), so a browser can't forge one. The
   connector strips any copy a client sends.
 - **Kinds.** `reroute` (to `php`, reason `flash_pending`), answered with an empty `409` before
-  the app's handler ran, by a generated Rust or Go app (the shared vectors list each audience's:
+  the app's handler ran, or once its first validation refused a form and nothing had been written
+  ([below](#a-form-the-generated-app-refuses)), by a generated Rust or Go app (the shared vectors list each audience's:
   `signing.directive.flash_reroute`, with nonces that sign nothing). Unknown kinds are ignored and logged: no routing change is the safe
   default. A badly signed directive is a `502`.
 
@@ -350,6 +359,23 @@ exists and is always right. When a request can't be replayed (its body was too l
 the generated app answers its loud `500` instead of a directive: fail closed, on the rare path of
 a large upload posted while a flash is pending. Two tabs behave as in PHP: whichever session
 request comes first consumes the flash.
+
+### A form the generated app refuses
+
+A form that fails validation goes back to its page with the messages and the old input in the
+session. When a generated app owns the form's route but the page is PHP's, they belong in PHP's
+session, which the app can't write. It decides by the page (`Referer`):
+
+- **A page the app itself served this browser** is its own: its own session carries the messages to
+  it. The session keeps the last 20, so a second tab changes nothing. That the app has a route for
+  the page wouldn't be enough: the placement given to `table compile` may leave that route to PHP,
+  and the generated app doesn't know it.
+- **Any other page**: the app answers the same signed `reroute`, and PHP runs the request again,
+  redirects and flashes natively. It does so only when the connector holds the body, and the
+  request's first validation refused it on a route that validates before anything else (no write in
+  the handler or in the route's middleware before it), so nothing happens twice.
+- **Everything else** (no connector, a body it doesn't hold, a later validation or a
+  `ValidationException` the app throws itself) answers `501`.
 
 The touch stays on every `web` request a generated app serves. It is `StartSession`: it keeps
 PHP's session alive, gives PHP's CSRF token to the converted views, keeps PHP's previous URL, and

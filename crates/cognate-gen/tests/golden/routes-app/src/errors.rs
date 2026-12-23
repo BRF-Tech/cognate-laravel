@@ -1467,6 +1467,10 @@ pub fn respond(response: Response, error: &laravel::Error, request: &Request) ->
     if let Some(json) = error_json(&e, &response, request) {
         return crate::route_check::miss_cache_headers(error, request, false, json);
     }
+    // A form that isn't valid (`Handler::invalid`): the redirect back, with PHP's page.
+    if e.is(VALIDATION_EXCEPTION[0]) && response.status().is_redirection() {
+        return crate::php::redirect_with_page(response);
+    }
     let page = page_headers(&e, request, page(&e, response, request));
     crate::route_check::miss_cache_headers(error, request, true, page)
 }
@@ -1697,6 +1701,7 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
     // `None`: PHP has the view, but it isn't converted (the report's `error_pages` unit).
     let (before, after) = (*frame)?;
     let data = serde_json::json!({
+        "cognate::locale": crate::lang::locale(request).as_str(),
         "errors": {},
         "exception": { "message": e.message, "status": status },
     });

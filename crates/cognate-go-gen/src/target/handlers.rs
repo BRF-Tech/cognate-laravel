@@ -2008,6 +2008,19 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.out.push('\n');
     }
 
+    /// The closure that adds `calls` to a query of `model`, laid out as gofmt does: on one line
+    /// where its signature and its statement fit in 100 bytes.
+    fn query_closure(&self, model: &str, calls: &str) -> String {
+        let head = format!("func(q *model.Builder[models.{model}]) *model.Builder[models.{model}]");
+        let body = format!("return q{calls}");
+        if head.len() + body.len() <= 100 && !body.contains('\n') {
+            return format!("{head} {{ {body} }}");
+        }
+        let tabs = "\t".repeat(self.depth);
+        let body = body.replace('\n', "\n\t");
+        format!("{head} {{\n{tabs}\t{body}\n{tabs}}}")
+    }
+
     fn temp(&mut self) -> String {
         self.tmp += 1;
         format!("cognate_go{}", self.tmp)
@@ -3307,8 +3320,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                     self.model(target)?;
                     self.uses("go.laravel.com/model");
                     self.uses("app/models");
+                    let kept = self.query_closure(target, ".WhereNull(\"deleted_at\")");
                     self.line(&format!(
-                        "if err := model.LoadWhere(r, &{t}, {}, func(q *model.Builder[models.{target}]) *model.Builder[models.{target}] {{ return q.WhereNull(\"deleted_at\") }}); err != nil {{",
+                        "if err := model.LoadWhere(r, &{t}, {}, {kept}); err != nil {{",
                         quote(path)
                     ));
                     self.depth += 1;
@@ -3644,6 +3658,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                     self.uses("app/php");
                     ("php.Ptr(r.IP())".to_owned(), Ty::Opt(Box::new(Ty::Str)))
                 }
+                // The Go models remember the order their relations were loaded in.
+                AppE::Php {
+                    op: "load_order",
+                    args,
+                } => self.expr(&args[0])?,
                 AppE::Php { op, args } => self.php_op(op, args)?,
                 // An exception as a value (Cognate's body_try.rs): `$e->getMessage()` of a caught
                 // one (php.ExceptionMessage: PHP's message, or fails closed for a Go error PHP
@@ -3829,6 +3848,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     (format!("{t}.{go_field}"), ty)
                 }
                 AppE::ModelColl(op) => self.coll(op)?,
+                AppE::Coll(c) => self.coll_size(c)?,
                 AppE::Related {
                     of,
                     of_optional,
@@ -4725,10 +4745,10 @@ impl<'a, 'c> Gen<'a, 'c> {
             self.uses("go.laravel.com/model");
             self.uses("app/models");
             let call = if many { "LoadManyWhere" } else { "LoadWhere" };
+            let added = self.query_closure(&q.model, &chain);
             held = self.fallible(format!(
-                "php.{call}(r, {held}, {}, func(q *model.Builder[models.{1}]) *model.Builder[models.{1}] {{ return q{chain} }})",
-                quote(&steps.join(".")),
-                q.model
+                "php.{call}(r, {held}, {}, {added})",
+                quote(&steps.join("."))
             ));
         }
         let whole = |p: &LoadPath| clauses.iter().any(|(c, _)| c == p);
@@ -4912,6 +4932,25 @@ impl<'a, 'c> Gen<'a, 'c> {
             other => {
                 return unsupported("a value of this type in an array", format!("{other:?}"));
             }
+        })
+    }
+
+    /// `count()`, `isEmpty()` and `isNotEmpty()` of a list of models.
+    fn coll_size(&mut self, c: &cognate_gen::body::loops::CollE) -> R<(String, Ty)> {
+        use cognate_gen::body::loops::CollE;
+        let (CollE::Count(list) | CollE::IsEmpty(list) | CollE::IsNotEmpty(list)) = c;
+        let (code, ty) = self.expr(list)?;
+        if !matches!(ty, Ty::Models(_)) {
+            return unsupported(
+                "the size of a collection that isn't a list of models",
+                format!("{ty:?}"),
+            );
+        }
+        let code = bare(code);
+        Ok(match c {
+            CollE::Count(_) => (format!("int64(len({code}))"), Ty::Int),
+            CollE::IsEmpty(_) => (format!("(len({code}) == 0)"), Ty::Bool),
+            CollE::IsNotEmpty(_) => (format!("(len({code}) != 0)"), Ty::Bool),
         })
     }
 
@@ -6037,10 +6076,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                     "WhereNotIn"
                 };
                 if or {
-                    format!(
-                        ".OrWhereGroup(func(q *model.Builder[models.{0}]) *model.Builder[models.{0}] {{ return q.{method}({qcol}, {list}) }})",
-                        m.name
-                    )
+                    let either = self.query_closure(&m.name, &format!(".{method}({qcol}, {list})"));
+                    format!(".OrWhereGroup({either})")
                 } else {
                     format!(".{method}({qcol}, {list})")
                 }
@@ -6077,7 +6114,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             b.push_str(&c);
         }
         for group in &q.groups {
-            let mut inner = String::from("q");
+            let mut inner = String::new();
             for (i, (f, op, v)) in group.iter().enumerate() {
                 let c = self.clause(m, f, op, v, i > 0)?;
                 inner.push_str(&c);
@@ -6085,10 +6122,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             if group.is_empty() {
                 continue;
             }
-            let _ = write!(
-                b,
-                ".WhereGroup(func(q *model.Builder[models.{model}]) *model.Builder[models.{model}] {{ return {inner} }})"
-            );
+            let _ = write!(b, ".WhereGroup({})", self.query_closure(model, &inner));
         }
         for (f, desc) in &q.order {
             let col = quote(&model_column(m, f));
@@ -6185,11 +6219,8 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             for (path, target) in soft {
                 self.model(target)?;
-                let _ = write!(
-                    b,
-                    ".WithWhere({}, func(q *model.Builder[models.{target}]) *model.Builder[models.{target}] {{ return q.WhereNull(\"deleted_at\") }})",
-                    quote(path)
-                );
+                let kept = self.query_closure(target, ".WhereNull(\"deleted_at\")");
+                let _ = write!(b, ".WithWhere({}, {kept})", quote(path));
             }
         }
         if q.end.gives_models() {
@@ -6203,8 +6234,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let _ = match soft {
                     Some(target) => write!(
                         b,
-                        ".WithCountWhere({}, func(q *model.Builder[models.{target}]) *model.Builder[models.{target}] {{ return q.WhereNull(\"deleted_at\") }})",
-                        quote(field)
+                        ".WithCountWhere({}, {})",
+                        quote(field),
+                        self.query_closure(target, ".WhereNull(\"deleted_at\")")
                     ),
                     None => write!(b, ".WithCount({})", quote(field)),
                 };

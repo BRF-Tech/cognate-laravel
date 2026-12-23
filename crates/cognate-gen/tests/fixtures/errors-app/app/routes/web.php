@@ -256,6 +256,7 @@ Route::get('/scoped/trashlets/find/{id}', [\App\Http\Controllers\TrashletControl
 Route::get('/scoped/trashlets/first', [\App\Http\Controllers\TrashletController::class, 'first']);
 Route::post('/scoped/trashlets/first-or-create', [\App\Http\Controllers\TrashletController::class, 'firstOrCreate']);
 Route::get('/scoped/trashlets/holdlet-query/{holdlet}', [\App\Http\Controllers\TrashletController::class, 'relationQuery']);
+Route::get('/scoped/trashlets/holdlet-page/{holdlet}', [\App\Http\Controllers\TrashletController::class, 'relationPage']);
 Route::get('/scoped/trashlets/holdlet/{id}', [\App\Http\Controllers\TrashletController::class, 'relation']);
 Route::get('/scoped/trashlets/holdlets-with', [\App\Http\Controllers\TrashletController::class, 'relationWith']);
 Route::get('/scoped/trashlets/only-trashed', [\App\Http\Controllers\TrashletController::class, 'onlyTrashed']);

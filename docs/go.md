@@ -271,9 +271,12 @@ touch only to peek (`peek_flash`): a pending flash stays in PHP's session, and t
 empty `409` with the reroute directive (`go/bridge.FlashRerouteDirective`), signed with the app's
 `laravel-go` peer key and bound to the connector's nonce. The connector sends the same request to
 PHP, which renders the page with its flash, byte for byte as PHP alone does; a nonce that isn't
-the connector's signs nothing (`500`). Tests: `templates/php/php_test.go`
+the connector's signs nothing (`500`). A form PHP refuses is the other direction: its messages
+belong in PHP's session unless this app served the browser the form's page (`php.InvalidForm`,
+`routes.ValidatesFirst`; [the rule](connector.md#a-form-the-generated-app-refuses)). A form this app
+serves has the token of PHP's session (`php.WithPageToken`), so either app accepts it. Tests: `templates/php/php_test.go`
 (`TestOnlyAHeldRequestOnAFlashReaderBehindTheConnectorPeeks`, `TestAFlashNeverRendersSilently`,
-`TestAFlashReaderIsItsPHPRoute`), go/bridge's `TestSessionTouch` and
+`TestAFlashReaderIsItsPHPRoute`), `tests/bridge-tests` (a refused form, and the token its page has), go/bridge's `TestSessionTouch` and
 `TestFlashRerouteDirectiveMatchesTheVectors`.
 
 ## What Laravel Go doesn't have
@@ -597,8 +600,7 @@ The constructs the target doesn't render yet:
 - **Values:** some Carbon operations and date format letters, building an exception value other than
   one of the app's with literal arguments, some PHP runtime operations (the rendered ones are in
   `templates/php/values.go` and `templates/php/coll.go`).
-- **Views and inputs:** views that call model methods or `@vite`; uploaded files in inputs; the
-  `filled` rule.
+- **Views and inputs:** views that call model methods; uploaded files in inputs.
 - **Services:** `app($class)` with a computed name; a runtime function the printer has no Go for (the
   report names it).
 

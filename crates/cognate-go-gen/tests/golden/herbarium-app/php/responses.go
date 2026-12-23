@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/web"
 )
@@ -131,6 +132,46 @@ func View(r *web.Request, name string, data Object) *web.Response {
 // gets "private, must-revalidate").
 func PageCacheControl(h http.Header) {
 	PrepareCacheHeaders(h, false, false, "")
+}
+
+// PrepareEmpty is Response::prepare of an answer without a body, 204 or 304, whatever the handler
+// gave it (response()->json(null, 204)): no Content-Type and no Content-Length.
+func PrepareEmpty(h http.Header, status int) {
+	if status == http.StatusNoContent || status == http.StatusNotModified {
+		h.Del("Content-Type")
+		h.Del("Content-Length")
+	}
+}
+
+// CookieExpiry gives a cookie with Max-Age alone, as Laravel Go's are (the session's, XSRF-TOKEN),
+// the `expires` Symfony's Cookie::__toString writes beside it: now plus Max-Age, or a year and a
+// second ago for a cookie being deleted.
+func CookieExpiry(h http.Header, now time.Time) {
+	for i, cookie := range h["Set-Cookie"] {
+		pair, rest, ok := strings.Cut(cookie, ";")
+		if !ok {
+			continue
+		}
+		age, dated := "", false
+		for part := range strings.SplitSeq(rest, ";") {
+			name, value, _ := strings.Cut(strings.TrimSpace(part), "=")
+			switch strings.ToLower(name) {
+			case "expires":
+				dated = true
+			case "max-age":
+				age = value
+			}
+		}
+		seconds, err := strconv.Atoi(age)
+		if dated || err != nil {
+			continue
+		}
+		if seconds <= 0 {
+			seconds = -31536001
+		}
+		at := now.Add(time.Duration(seconds) * time.Second).UTC()
+		h["Set-Cookie"][i] = pair + "; expires=" + at.Format(http.TimeFormat) + ";" + rest
+	}
 }
 
 // PrepareCacheHeaders gives a response the cache headers every PHP response carries: Symfony

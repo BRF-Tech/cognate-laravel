@@ -157,7 +157,8 @@ fn every_other_byte_is_serde_jsons() {
 /// (UTF-16), in keys too, and leaves DEL, `<`, `>`, `&` and `'` alone.
 #[test]
 fn text_is_written_as_json_encode_writes_it() {
-    let value = serde_json::json!({ "q/r": "\u{131}\u{1f600}/\"\\\n\u{1f}\u{7f}<b>&'", "\u{e9}": [""] });
+    let value =
+        serde_json::json!({ "q/r": "\u{131}\u{1f600}/\"\\\n\u{1f}\u{7f}<b>&'", "\u{e9}": [""] });
     let mut out = Vec::new();
     let mut writer = serde_json::Serializer::with_formatter(&mut out, PhpJsonText);
     serde::Serialize::serialize(&value, &mut writer).unwrap();

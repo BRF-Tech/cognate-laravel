@@ -16,15 +16,15 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 5,
+      "tables": 10,
       "views": 0
     }
   },
   "summary": {
-    "units": 183,
+    "units": 225,
     "by_status": {
-      "generated": 173,
-      "partial": 10
+      "generated": 208,
+      "partial": 17
     },
     "by_kind": {
       "config": {
@@ -37,21 +37,24 @@
         "generated": 1
       },
       "handler": {
-        "generated": 75,
-        "partial": 4
+        "generated": 86,
+        "partial": 10
       },
       "input": {
-        "generated": 14
+        "generated": 16
+      },
+      "lang": {
+        "generated": 2
       },
       "migration": {
         "generated": 1
       },
       "model": {
-        "generated": 5
+        "generated": 9
       },
       "route": {
-        "generated": 74,
-        "partial": 6
+        "generated": 90,
+        "partial": 7
       },
       "service": {
         "generated": 1
@@ -59,12 +62,14 @@
     }
   },
   "routes": {
-    "total": 80,
-    "registered": 80,
-    "complete": 74,
+    "total": 97,
+    "registered": 97,
+    "complete": 90,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "not translated yet: form request parameter": 1,
+      "guard prefix": 1,
+      "not translated yet: read of a model PHP soft-deletes that may show deleted rows": 1,
       "not translated yet: route parameter of an unsupported type": 1,
       "not translated yet: route parameters that don't equal the route's by position": 2,
       "route order": 2
@@ -72,12 +77,45 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 79,
-    "methods_translated": 75,
-    "expressions_total": 610,
-    "expressions_translated": 567
+    "methods_total": 96,
+    "methods_translated": 91,
+    "expressions_total": 795,
+    "expressions_translated": 752
+  },
+  "lang": {
+    "locales": [
+      "en"
+    ],
+    "groups": 1,
+    "lines": 2,
+    "json_lines": 0,
+    "locale": "env('APP_LOCALE', 'en')",
+    "fallback_locale": "env('APP_FALLBACK_LOCALE', 'en')",
+    "uses": 9
   },
   "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Anchor",
+      "status": "generated",
+      "file": "src/models/anchor.rs",
+      "source": "app/Models/Anchor.php",
+      "details": {
+        "fields": 3,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Badge",
+      "status": "generated",
+      "file": "src/models/badge.rs",
+      "source": "app/Models/Badge.php",
+      "details": {
+        "fields": 3,
+        "relations": 2
+      }
+    },
     {
       "kind": "model",
       "id": "model:App\\Models\\Barge",
@@ -86,7 +124,7 @@
       "source": "app/Models/Barge.php",
       "details": {
         "fields": 4,
-        "relations": 0
+        "relations": 4
       }
     },
     {
@@ -108,6 +146,31 @@
       "source": "app/Models/Chest.php",
       "details": {
         "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Crew",
+      "status": "generated",
+      "reasons": [
+        "PHP applies `SoftDeletes` to this model. The generated queries leave out the rows whose `deleted_at` is set; do the same in the ones you write."
+      ],
+      "file": "src/models/crew.rs",
+      "source": "app/Models/Crew.php",
+      "details": {
+        "fields": 4,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Port",
+      "status": "generated",
+      "file": "src/models/port.rs",
+      "source": "app/Models/Port.php",
+      "details": {
+        "fields": 2,
         "relations": 0
       }
     },
@@ -139,7 +202,7 @@
       "status": "generated",
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 5,
+        "tables": 10,
         "views": 0
       }
     },
@@ -474,6 +537,204 @@
         "body": "translated",
         "diff_key": "GET flash/store",
         "php": "App\\Http\\Controllers\\FlashController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-anchors",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:47",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-anchors",
+        "php": "App\\Http\\Controllers\\LedgerController@anchors"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-assets",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:57",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-assets",
+        "php": "App\\Http\\Controllers\\LedgerController@assets"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-badges",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:100",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-badges",
+        "php": "App\\Http\\Controllers\\LedgerController@badges"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-barges/{barge}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:20",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-barges/{barge}",
+        "php": "App\\Http\\Controllers\\LedgerController@barge"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-barges/{barge}/anchors",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:52",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-barges/{barge}/anchors",
+        "php": "App\\Http\\Controllers\\LedgerController@moored"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-barges/{barge}/crews",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:95",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-barges/{barge}/crews",
+        "php": "App\\Http\\Controllers\\LedgerController@aboard"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-barges/{barge}/json",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:69",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-barges/{barge}/json",
+        "php": "App\\Http\\Controllers\\LedgerController@json"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-barges/{barge}/loaded",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:62",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET ledger-barges/{barge}/loaded",
+        "php": "App\\Http\\Controllers\\LedgerController@loaded"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-barges/{barge}/when",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:76",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-barges/{barge}/when",
+        "php": "App\\Http\\Controllers\\LedgerController@when"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-counted",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:110",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-counted",
+        "php": "App\\Http\\Controllers\\LedgerController@counted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-crews",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:83",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-crews",
+        "php": "App\\Http\\Controllers\\LedgerController@crews"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-crews/short",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:90",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-crews/short",
+        "php": "App\\Http\\Controllers\\LedgerController@short"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-fleet",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:42",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-fleet",
+        "php": "App\\Http\\Controllers\\LedgerController@fleet"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-form",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:25",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger-form",
+        "php": "App\\Http\\Controllers\\LedgerController@form"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger-givers",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:105",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET ledger-givers",
+        "php": "App\\Http\\Controllers\\LedgerController@givers"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ledger/{page}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ledger/{page}",
+        "php": "App\\Http\\Controllers\\LedgerController@show"
       }
     },
     {
@@ -858,11 +1119,11 @@
       "id": "route:GET|HEAD route-methods/sums/{sum}",
       "status": "generated",
       "file": "src/routes/plain.rs",
-      "source": "routes/plain.php:53",
+      "source": "routes/plain.php:54",
       "details": {
         "body": "translated",
         "diff_key": "GET route-methods/sums/{sum}",
-        "php": "Closure (routes/plain.php:53)"
+        "php": "Closure (routes/plain.php:54)"
       }
     },
     {
@@ -929,14 +1190,11 @@
     {
       "kind": "route",
       "id": "route:PATCH api/barges/{barge}/load",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/BargeController.php:54",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "PATCH api/barges/{barge}/load",
         "php": "App\\Http\\Controllers\\BargeController@load"
       }
@@ -1014,6 +1272,18 @@
         "body": "translated",
         "diff_key": "POST api/shelves",
         "php": "App\\Http\\Controllers\\ShelfController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST ledger",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LedgerController.php:32",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST ledger",
+        "php": "App\\Http\\Controllers\\LedgerController@store"
       }
     },
     {
@@ -1177,31 +1447,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\BargeController@load",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: form request parameter"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "form request parameter",
-          "location": "app/Http/Controllers/BargeController.php:54",
-          "evidence": "`App\\Http\\Requests\\BargeLoadRequest $request`: `App\\Http\\Requests\\BargeLoadRequest` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated yet"
-        },
-        {
-          "class": "not_yet",
-          "construct": "$request->validated()",
-          "location": "app/Http/Controllers/BargeController.php:56",
-          "evidence": ""
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/barge_controller.rs",
       "source": "app/Http/Controllers/BargeController.php:54",
       "details": {
-        "expressions": 11,
-        "expressions_translated": 0,
+        "expressions": 26,
+        "expressions_translated": 26,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -1808,6 +2061,297 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@aboard",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "dynamic",
+          "construct": "compact()",
+          "location": "app/Http/Controllers/LedgerController.php:97",
+          "evidence": "`compact('barge')`: builds an array from variable names given as strings"
+        }
+      ],
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:95",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@anchors",
+      "status": "generated",
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:47",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@assets",
+      "status": "generated",
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:57",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@badges",
+      "status": "generated",
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:100",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@barge",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "dynamic",
+          "construct": "compact()",
+          "location": "app/Http/Controllers/LedgerController.php:22",
+          "evidence": "`compact('barge')`: builds an array from variable names given as strings"
+        }
+      ],
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:20",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@counted",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "dynamic",
+          "construct": "compact()",
+          "location": "app/Http/Controllers/LedgerController.php:114",
+          "evidence": "`compact('barges')`: builds an array from variable names given as strings"
+        }
+      ],
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:110",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@crews",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "dynamic",
+          "construct": "compact()",
+          "location": "app/Http/Controllers/LedgerController.php:87",
+          "evidence": "`compact('crews')`: builds an array from variable names given as strings"
+        }
+      ],
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:83",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@fleet",
+      "status": "generated",
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:42",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@form",
+      "status": "generated",
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:25",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@givers",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a model PHP soft-deletes that may show deleted rows"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a model PHP soft-deletes that may show deleted rows",
+          "location": "app/Http/Controllers/LedgerController.php:107",
+          "evidence": "`Crew` (`Badge::giver`)"
+        }
+      ],
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:105",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@json",
+      "status": "generated",
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:69",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@loaded",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LedgerController.php:66 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "view reads a model attribute that isn't a field or a generated relation",
+          "location": "app/Http/Controllers/LedgerController.php:66",
+          "evidence": "`$barge->moorings` in resources/views/ledger/loaded.blade.php"
+        },
+        {
+          "class": "dynamic",
+          "construct": "compact()",
+          "location": "app/Http/Controllers/LedgerController.php:66",
+          "evidence": "`compact('barge')`: builds an array from variable names given as strings"
+        }
+      ],
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:62",
+      "details": {
+        "cut": "app/Http/Controllers/LedgerController.php:66",
+        "cut_reason": "gap",
+        "expressions": 16,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@moored",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "dynamic",
+          "construct": "compact()",
+          "location": "app/Http/Controllers/LedgerController.php:54",
+          "evidence": "`compact('barge')`: builds an array from variable names given as strings"
+        }
+      ],
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:52",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@short",
+      "status": "generated",
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:90",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@show",
+      "status": "generated",
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:12",
+      "details": {
+        "expressions": 25,
+        "expressions_translated": 25,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@store",
+      "status": "generated",
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:32",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LedgerController@when",
+      "status": "generated",
+      "file": "src/http/handlers/ledger_controller.rs",
+      "source": "app/Http/Controllers/LedgerController.php:76",
+      "details": {
+        "expressions": 21,
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MapController@show",
       "status": "generated",
       "file": "src/http/handlers/map_controller.rs",
@@ -2220,15 +2764,28 @@
     },
     {
       "kind": "handler",
-      "id": "handler:Closure (routes/plain.php:53)",
+      "id": "handler:Closure (routes/plain.php:54)",
       "status": "generated",
       "file": "src/http/handlers/closures.rs",
-      "source": "routes/plain.php:53",
+      "source": "routes/plain.php:54",
       "details": {
         "expressions": 3,
         "expressions_translated": 3,
         "methods": 1,
         "methods_translated": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BargeLoadInput",
+      "status": "generated",
+      "reasons": [
+        "the app's `App\\Http\\Requests\\BargeLoadRequest::authorize()` answers (app/Http/Requests/BargeLoadRequest.php:9)"
+      ],
+      "file": "src/http/inputs/barge_controller_inputs.rs",
+      "source": "app/Http/Requests/BargeLoadRequest.php:14",
+      "details": {
+        "fields": 1
       }
     },
     {
@@ -2340,10 +2897,23 @@
       "id": "input:FlashStoreInput",
       "status": "generated",
       "reasons": [
-        "authorization from decision `D-15` (fixture at 2026-12-23): anyone"
+        "authorization from decision `D-9` (fixture at 2026-12-23): anyone"
       ],
       "file": "src/http/inputs/flash_controller_inputs.rs",
       "source": "app/Http/Controllers/FlashController.php:63",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LedgerStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-15` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "src/http/inputs/ledger_controller_inputs.rs",
+      "source": "app/Http/Controllers/LedgerController.php:34",
       "details": {
         "fields": 2
       }
@@ -2414,6 +2984,30 @@
       }
     },
     {
+      "kind": "lang",
+      "id": "lang:en/pagination",
+      "status": "generated",
+      "file": "src/lang/lines.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Translation/lang/en/pagination.php",
+      "details": {
+        "lines": 2,
+        "sources": [
+          "vendor/laravel/framework/src/Illuminate/Translation/lang/en/pagination.php"
+        ]
+      }
+    },
+    {
+      "kind": "lang",
+      "id": "lang:settings",
+      "status": "generated",
+      "file": "src/lang/mod.rs",
+      "source": "config/app.php",
+      "details": {
+        "fallback_locale": "env('APP_FALLBACK_LOCALE', 'en')",
+        "locale": "env('APP_LOCALE', 'en')"
+      }
+    },
+    {
       "kind": "service",
       "id": "service:App\\Enums\\Rig",
       "status": "generated",
@@ -2442,8 +3036,7 @@
       "status": "generated",
       "reasons": [
         "Laravel's error views come from Laravel 13.45's copy, for the Laravel 13.45.0 php-facts records (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
-        "The error page uses the last locale set by `App::setLocale` during the request, falling back to `config('app.locale')`.",
-        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+        "The error page uses the last locale set by `App::setLocale` during the request, falling back to `config('app.locale')`."
       ],
       "file": "src/errors.rs",
       "details": {
@@ -2532,6 +3125,13 @@
     },
     {
       "unit": "input:FlashStoreInput",
+      "decision": "D-9",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:LedgerStoreInput",
       "decision": "D-15",
       "answer": "anyone",
       "by": "fixture",
@@ -2609,6 +3209,12 @@
   ],
   "gaps": [
     {
+      "class": "dynamic",
+      "construct": "compact()",
+      "count": 6,
+      "first": "app/Http/Controllers/LedgerController.php:97"
+    },
+    {
       "class": "no_equivalent",
       "construct": "a route PHP orders differently from the generated app's router",
       "count": 2,
@@ -2622,27 +3228,27 @@
     },
     {
       "class": "not_yet",
-      "construct": "$request->validated()",
-      "count": 1,
-      "first": "app/Http/Controllers/BargeController.php:56"
-    },
-    {
-      "class": "not_yet",
-      "construct": "form request parameter",
-      "count": 1,
-      "first": "app/Http/Controllers/BargeController.php:54"
-    },
-    {
-      "class": "not_yet",
       "construct": "property read on a non-model",
       "count": 1,
       "first": "app/Http/Controllers/BargeController.php:51"
     },
     {
       "class": "not_yet",
+      "construct": "read of a model PHP soft-deletes that may show deleted rows",
+      "count": 1,
+      "first": "app/Http/Controllers/LedgerController.php:107"
+    },
+    {
+      "class": "not_yet",
       "construct": "route parameter of an unsupported type",
       "count": 1,
       "first": "app/Http/Controllers/BargeController.php:47"
+    },
+    {
+      "class": "not_yet",
+      "construct": "view reads a model attribute that isn't a field or a generated relation",
+      "count": 1,
+      "first": "app/Http/Controllers/LedgerController.php:66"
     }
   ],
   "bridge": {
@@ -2651,6 +3257,7 @@
     "wired": {},
     "unwired": {}
   },
+  "session": "own",
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",
@@ -2667,7 +3274,8 @@
     "decision `D-12` (fixture at 2026-12-23) lets anyone submit `input:ChestStoreInput`: an explicit human answer, never a default",
     "decision `D-13` (fixture at 2026-12-23) lets anyone submit `input:ChestUpdateInput`: an explicit human answer, never a default",
     "decision `D-14` (fixture at 2026-12-23) lets anyone submit `input:ChestMoveInput`: an explicit human answer, never a default",
-    "decision `D-15` (fixture at 2026-12-23) lets anyone submit `input:FlashStoreInput`: an explicit human answer, never a default",
+    "decision `D-9` (fixture at 2026-12-23) lets anyone submit `input:FlashStoreInput`: an explicit human answer, never a default",
+    "decision `D-15` (fixture at 2026-12-23) lets anyone submit `input:LedgerStoreInput`: an explicit human answer, never a default",
     "decision `D-1` (fixture at 2026-12-10) lets anyone submit `input:RaftShowInput`: an explicit human answer, never a default",
     "decision `D-10` (fixture at 2026-12-23) lets anyone submit `input:ShelfStoreInput`: an explicit human answer, never a default",
     "decision `D-11` (fixture at 2026-12-23) lets anyone submit `input:ShelfRenameInput`: an explicit human answer, never a default",

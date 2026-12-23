@@ -1820,6 +1820,40 @@ pub fn json_finite<T: ?Sized + serde::Serialize>(v: &T) -> laravel::Result<Value
         .map_err(|e| laravel::Error::new(laravel::http::StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
+/// A model's JSON, or a list's, with the relations after everything else in the order PHP loaded
+/// them (`Model::relationsToArray()`): `paths` are `with()`'s and `load()`'s, in that order.
+pub fn load_order(value: Value, paths: &[&str]) -> Value {
+    match value {
+        Value::Array(rows) => rows.into_iter().map(|row| load_order(row, paths)).collect(),
+        Value::Object(row) => {
+            let mut firsts: Vec<&str> = Vec::new();
+            for path in paths {
+                let first = path.split('.').next().unwrap_or_default();
+                if !firsts.contains(&first) {
+                    firsts.push(first);
+                }
+            }
+            let mut loaded: Vec<Option<(String, Value)>> = vec![None; firsts.len()];
+            let mut out = serde_json::Map::new();
+            for (key, value) in row {
+                let Some(at) = firsts.iter().position(|first| *first == key) else {
+                    out.insert(key, value);
+                    continue;
+                };
+                let under: Vec<&str> = paths
+                    .iter()
+                    .filter_map(|path| path.strip_prefix(firsts[at])?.strip_prefix('.'))
+                    .collect();
+                let value = if under.is_empty() { value } else { load_order(value, &under) };
+                loaded[at] = Some((key, value));
+            }
+            out.extend(loaded.into_iter().flatten());
+            Value::Object(out)
+        }
+        other => other,
+    }
+}
+
 /// A created model's JSON: the attributes PHP's model holds, `columns` in their order, without
 /// the row's other columns (`left`), then the relations loaded on it.
 pub fn json_held<T: ?Sized + serde::Serialize>(
@@ -2003,6 +2037,7 @@ pub const JSON_HEX_TAG: i64 = 1;
 pub const JSON_HEX_AMP: i64 = 2;
 pub const JSON_HEX_APOS: i64 = 4;
 pub const JSON_HEX_QUOT: i64 = 8;
+pub const JSON_FORCE_OBJECT: i64 = 16;
 pub const JSON_UNESCAPED_SLASHES: i64 = 64;
 pub const JSON_PRETTY_PRINT: i64 = 128;
 pub const JSON_UNESCAPED_UNICODE: i64 = 256;
@@ -2016,16 +2051,16 @@ pub const JSON_JS: i64 = JSON_BLADE | JSON_UNESCAPED_UNICODE;
 
 /// PHP's `json_encode($value, $flags)` for the flags above (ext/json `json_encoder.c`,
 /// `php_json_escape_string` and `php_json_encode_double`): a string's `"` `\` `/` and control
-/// characters escaped (lower-case hex), `<` `>` `&` `'` `"` as `<` `>` `&` `'`
-/// `"` under the `JSON_HEX_*` flags, characters past ASCII as `\uXXXX` (UTF-16) unless
+/// characters escaped (lower-case hex), `<` `>` `&` `'` `"` as `\u003C` `\u003E` `\u0026` `\u0027`
+/// `\u0022` under the `JSON_HEX_*` flags, characters past ASCII as `\uXXXX` (UTF-16) unless
 /// `JSON_UNESCAPED_UNICODE` (U+2028 and U+2029 stay escaped without
 /// `JSON_UNESCAPED_LINE_TERMINATORS`); floats as [`float_repr`] writes them, `.0` added to one
 /// without a `.` under `JSON_PRESERVE_ZERO_FRACTION`. A Rust string is valid UTF-8, so
 /// `JSON_INVALID_UTF8_*` change nothing. `JSON_PRETTY_PRINT` puts each element of a non-empty
 /// array or object on its own line, indented four spaces a level, with a space after a key's `:`
 /// (`php_json_pretty_print_char` and `php_json_pretty_print_indent`); an empty one stays `[]` or
-/// `{}`. Other flags (`JSON_FORCE_OBJECT`, `JSON_NUMERIC_CHECK`) aren't followed: the generator
-/// never passes them.
+/// `{}`. `JSON_FORCE_OBJECT` writes a list as an object of its indexes. Other flags
+/// (`JSON_NUMERIC_CHECK`) aren't followed: the generator never passes them.
 pub fn php_json_encode_flags(v: &Value, flags: i64) -> String {
     let mut out = String::new();
     json_encode_value(v, flags, 0, &mut out);
@@ -2060,18 +2095,23 @@ fn json_encode_value(v: &Value, flags: i64, depth: usize, out: &mut String) {
         },
         Value::String(s) => json_encode_text(s, flags, out),
         Value::Array(items) => {
-            out.push('[');
+            let object = flags & JSON_FORCE_OBJECT != 0;
+            out.push(if object { '{' } else { '[' });
             for (i, x) in items.iter().enumerate() {
                 if i > 0 {
                     out.push(',');
                 }
                 json_pretty_line(flags, depth + 1, out);
+                if object {
+                    json_encode_text(&i.to_string(), flags, out);
+                    out.push_str(if flags & JSON_PRETTY_PRINT != 0 { ": " } else { ":" });
+                }
                 json_encode_value(x, flags, depth + 1, out);
             }
             if !items.is_empty() {
                 json_pretty_line(flags, depth, out);
             }
-            out.push(']');
+            out.push(if object { '}' } else { ']' });
         }
         Value::Object(map) => {
             out.push('{');
@@ -2134,14 +2174,24 @@ fn json_encode_text(s: &str, flags: i64, out: &mut String) {
 /// string as its JSON between single quotes, `[]` and `{}` as they are, another array as
 /// `JSON.parse('..')` of its JSON encoded again (`:140`), a number, a boolean or null as its JSON;
 /// every `json_encode` with [`JSON_JS`] (the first one also `JSON_INVALID_UTF8_SUBSTITUTE`,
-/// `:121`, which changes nothing for Rust text).
-pub fn js_from(v: &Value) -> String {
-    let json = php_json_encode_flags(v, JSON_JS);
+/// `:121`, which changes nothing for Rust text). Laravel 12 escapes text other than ASCII, so
+/// `None` when the text depends on it and the app's `major` isn't known.
+pub fn js_from(v: &Value, major: Option<u64>) -> Option<String> {
+    let plain = js_from_with(v, JSON_JS);
+    if major == Some(13) {
+        return Some(plain);
+    }
+    let escaped = js_from_with(v, JSON_BLADE);
+    (major == Some(12) || escaped == plain).then_some(escaped)
+}
+
+fn js_from_with(v: &Value, flags: i64) -> String {
+    let json = php_json_encode_flags(v, flags);
     match v {
         Value::String(_) => format!("'{}'", &json[1..json.len() - 1]),
         _ if json == "[]" || json == "{}" => json,
         Value::Array(_) | Value::Object(_) => {
-            let again = php_json_encode_flags(&Value::String(json), JSON_JS);
+            let again = php_json_encode_flags(&Value::String(json), flags);
             format!("JSON.parse('{}')", &again[1..again.len() - 1])
         }
         _ => json,
@@ -2809,6 +2859,20 @@ mod json_gap_tests {
 mod tests {
     use super::*;
 
+    /// `Model::relationsToArray()`: the relations as they were loaded, after the attributes and
+    /// the counts, a nested path's under its own relation.
+    #[test]
+    fn relations_are_in_the_order_they_were_loaded() {
+        let row = serde_json::json!({"id": 1, "anchors": [], "crews_count": 2,
+            "moorings": [{"id": 3, "barge": {"id": 1}, "chain": null}]});
+        let paths = ["moorings.chain", "moorings.barge", "anchors"];
+        assert_eq!(
+            load_order(serde_json::json!([row]), &paths).to_string(),
+            r#"[{"id":1,"crews_count":2,"moorings":[{"id":3,"chain":null,"barge":{"id":1}}],"anchors":[]}]"#
+        );
+        assert_eq!(load_order(Value::Null, &paths), Value::Null);
+    }
+
     #[test]
     fn database_parameters_use_the_double_read_from_phps_text() {
         // The bound column in float-writes.json, including signed zero and the extremes.
@@ -3160,7 +3224,7 @@ mod tests {
             JSON_PRESERVE_ZERO_FRACTION,
         ];
         for (value, expected) in &cases {
-            assert_eq!(js_from(value), expected[0], "Js::from({value})");
+            assert_eq!(js_from(value, Some(13)).unwrap(), expected[0], "Js::from({value})");
             for (i, f) in all.iter().enumerate() {
                 assert_eq!(php_json_encode_flags(value, *f), expected[i + 1], "json_encode({value}, {f})");
             }

@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::app::{AppE, QEnd, eager_paths};
+use super::app::{AppE, LoadPath, QEnd, eager_paths};
 use super::{E, T, Ty};
 use crate::ir::RelationKind;
 use crate::names;
@@ -17,6 +17,7 @@ use crate::php::{self, Expr, Stmt};
 
 pub(super) const LOADED_JSON: &str = "JSON of a model with a relation PHP loaded on it";
 pub(super) const PIVOT_JSON: &str = "JSON of a many-to-many relation's models";
+const ORDER_JSON: &str = "JSON of a model whose relations are loaded in an order that varies";
 
 /// Variable (its generated name) -> the relations, or other properties, PHP reads or loads on it.
 pub(super) type Touched = BTreeMap<String, BTreeSet<String>>;
@@ -36,6 +37,10 @@ pub struct Loads {
     pub recent: super::created::Recent,
     /// Whether it returns one of its parameters.
     pub returns_param: bool,
+    /// The relations it loads on what it returns, in that order; `None`: it differs by path.
+    pub order: Option<Vec<String>>,
+    /// The variables whose models it makes JSON, its parameters among them.
+    pub order_shown: BTreeSet<String>,
 }
 
 /// The relation a `load()` path starts with: `author.team:id` is `author`.
@@ -215,6 +220,19 @@ impl T<'_, '_> {
             }
             E::App(a) => match &**a {
                 AppE::Create { .. } | AppE::Fresh { .. } => Some(BTreeSet::new()),
+                AppE::ViewLoad { value, paths, .. } => {
+                    let mut out = self.carried_by(value)?;
+                    for path in paths {
+                        let mut at = Vec::new();
+                        for (model, field) in path {
+                            let m = self.app()?.model(model)?;
+                            let r = m.relations.iter().find(|r| &r.field == field)?;
+                            at.push(r.php_name.clone());
+                            out.insert(at.join("."));
+                        }
+                    }
+                    Some(out)
+                }
                 AppE::Query(q) if q.with.is_empty() && !matches!(q.end, QEnd::Pluck(_)) => {
                     Some(BTreeSet::new())
                 }
@@ -354,6 +372,18 @@ impl T<'_, '_> {
         out
     }
 
+    /// Forgets what [`relations_shown`](Self::relations_shown) found since `at`: the JSON is a
+    /// view's data, and the view reads only columns of it.
+    pub(super) fn only_columns_read(&self, at: usize) {
+        let mut extras = self.json_extras.borrow_mut();
+        let since = extras.split_off(at);
+        extras.extend(
+            since
+                .into_iter()
+                .filter(|(what, _)| ![LOADED_JSON, PIVOT_JSON, ORDER_JSON].contains(what)),
+        );
+    }
+
     /// The many-to-many relations along eager paths of a model.
     fn pivots_on(&self, name: &str, paths: &BTreeSet<String>) -> Vec<String> {
         let mut out = Vec::new();
@@ -401,6 +431,12 @@ impl T<'_, '_> {
 
     /// A model a loop or a closure takes from a collection carries what the collection does.
     pub(super) fn carry_item(&mut self, item: &str, list: &Expr) {
+        if let Some(order) = var(list).and_then(|v| self.load_order.get(&v).cloned()) {
+            self.set_order(names::ident(item), order);
+        }
+        if let Some(from) = var(list) {
+            self.order_from.insert(names::ident(item), from);
+        }
         let paths = var(list).and_then(|v| self.carried.get(&v).cloned().flatten());
         self.may_carry(names::ident(item), paths);
     }
@@ -411,6 +447,271 @@ impl T<'_, '_> {
             self.may_carry(names::ident(name), Some(BTreeSet::new()));
         }
     }
+
+    /// `$var->load(..)` as a statement of the body's own block: the relations are on the model
+    /// from here on.
+    pub(super) fn loaded_here(&mut self, var: &str, names: &[String], paths: &[LoadPath]) {
+        let var = names::ident(var);
+        if let Some(Some(on)) = self.carried.get_mut(&var) {
+            on.extend(names.iter().flat_map(|p| [head(p), p.clone()]));
+        }
+        let on = self
+            .load_order
+            .entry(var)
+            .or_insert_with(|| Some(Vec::new()));
+        if let Some(on) = on {
+            on.extend(paths.iter().map(dotted));
+        }
+    }
+
+    /// `$model->load(..)` as a value, of a nested path or a relation its definition orders.
+    /// `None`: a path that isn't one of generated relations a query of their own can load.
+    /// `Some(None)`: a gap.
+    pub(super) fn load_paths(
+        &mut self,
+        line: u32,
+        value: &E,
+        model: &str,
+        wanted: &[String],
+    ) -> Option<Option<E>> {
+        let mut paths = Vec::new();
+        for p in wanted {
+            let steps = self.relation_steps(model, p)?;
+            for (m, field) in &steps {
+                let r = self
+                    .app()?
+                    .model(m)?
+                    .relations
+                    .iter()
+                    .find(|r| &r.field == field)?;
+                if !matches!(
+                    r.kind,
+                    RelationKind::HasMany | RelationKind::HasOne | RelationKind::BelongsTo
+                ) {
+                    return None;
+                }
+            }
+            paths.push(steps);
+        }
+        // `load()` reads a relation again, and this one only where it isn't loaded.
+        let before = self.load_order(value)?;
+        let again = |p: &LoadPath| {
+            let first = p.first().map(|(_, f)| f.as_str());
+            before.iter().any(|b| b.split('.').next() == first)
+        };
+        if paths.iter().any(again) {
+            return None;
+        }
+        let Some(clauses) = self.relation_orders(line, &paths) else {
+            return Some(None);
+        };
+        Some(Some(E::App(Box::new(AppE::ViewLoad {
+            value: Box::new(value.clone()),
+            many: false,
+            paths,
+            clauses,
+        }))))
+    }
+
+    /// The relation paths loaded on `v`, in PHP's order. `None`: it depends on the path taken.
+    pub(super) fn load_order(&self, v: &E) -> Option<Vec<String>> {
+        let both = |a: &E, b: &E| {
+            let (a, b) = (self.load_order(a)?, self.load_order(b)?);
+            // A null, or a value of its own, beside the model.
+            match (a.is_empty(), b.is_empty()) {
+                (true, _) => Some(b),
+                (_, true) => Some(a),
+                _ => (a == b).then_some(a),
+            }
+        };
+        match v {
+            E::Var(name, _) => self
+                .load_order
+                .get(&names::ident(name))
+                .cloned()
+                .unwrap_or_else(|| Some(Vec::new())),
+            E::Load {
+                value, relations, ..
+            } => {
+                let mut out = self.load_order(value)?;
+                out.extend(relations.iter().cloned());
+                Some(out)
+            }
+            E::Some(x) | E::OnConnection(_, x) => self.load_order(x),
+            E::IfElse(_, a, b) | E::UnwrapOr(a, b) | E::Elvis(a, b, _) => both(a, b),
+            E::App(a) => match &**a {
+                AppE::Query(q) => Some(q.with_rust.iter().map(dotted).collect()),
+                AppE::ViewLoad { value, paths, .. } => {
+                    let mut out = self.load_order(value)?;
+                    out.extend(paths.iter().map(dotted));
+                    Some(out)
+                }
+                AppE::Loaded { of, field, .. } => {
+                    let of = self.load_order(of)?;
+                    let under = format!("{field}.");
+                    let under = |p: &String| p.strip_prefix(&under).map(str::to_owned);
+                    Some(of.iter().filter_map(under).collect())
+                }
+                AppE::RefMut { var, .. } => self.load_order(&E::Var(var.clone(), Ty::Null)),
+                AppE::Call { function, args, .. } => {
+                    let Some(loads) = self.app().and_then(|a| a.loads_of(function)) else {
+                        return Some(Vec::new());
+                    };
+                    let given = |x: &E| self.load_order(x).is_none_or(|o| !o.is_empty());
+                    if loads.returns_param && args.iter().any(given) {
+                        return None;
+                    }
+                    loads.order
+                }
+                _ => Some(Vec::new()),
+            },
+            _ => Some(Vec::new()),
+        }
+    }
+
+    /// `$name = v`: the order of the relations on it from here on.
+    pub(super) fn order_loads(&mut self, name: &str, v: &E) {
+        let order = self.load_order(v);
+        let name = names::ident(name);
+        if let Some(from) = owner(v)
+            && from != name
+        {
+            self.order_from.insert(name.clone(), from);
+        }
+        self.set_order(name, order);
+    }
+
+    /// The models of `$var` are made JSON: so are those of the variable they come from.
+    fn show_order(&self, var: String) {
+        let mut shown = self.order_shown.borrow_mut();
+        let mut at = Some(var);
+        while let Some(var) = at.filter(|v| !shown.contains(v)) {
+            at = self.order_from.get(&var).cloned();
+            shown.insert(var);
+        }
+    }
+
+    /// A model passed to one of the app's functions that makes it JSON. The function is
+    /// translated once and doesn't know what its callers loaded: its JSON has the relations as
+    /// the class declares them.
+    pub(super) fn order_passed(&self, param: &super::app::FnParam, f: &super::app::AppFn, v: &E) {
+        let name = names::ident(&param.name);
+        if !f.loads.order_shown.contains(&name) {
+            return;
+        }
+        // This body's own parameter, perhaps: its callers are told.
+        if let Some(var) = owner(v) {
+            self.show_order(var);
+        }
+        let (Ty::Model(model) | Ty::OptModel(model) | Ty::Models(model)) = &param.ty else {
+            return;
+        };
+        let known = self.load_order(v).is_some_and(|paths| {
+            let given: Vec<&str> = paths.iter().map(String::as_str).collect();
+            let loads_more = || {
+                let m = self.app().and_then(|a| a.model(model));
+                let on = f.loads.params.get(&name);
+                m.zip(on)
+                    .is_some_and(|(m, on)| m.relations.iter().any(|r| on.contains(&r.php_name)))
+            };
+            given.is_empty() || (self.as_declared(model, &given) && !loads_more())
+        });
+        if !known {
+            self.order_gap(model, format!("`{model}`: `{}` makes it JSON", f.key));
+        }
+    }
+
+    fn order_gap(&self, model: &str, why: String) {
+        let m = self.app().and_then(|a| a.model(model));
+        if m.is_some_and(|m| m.relations.len() > 1) {
+            self.json_extras.borrow_mut().push((ORDER_JSON, why));
+        }
+    }
+
+    fn set_order(&mut self, name: String, order: Option<Vec<String>>) {
+        let branch = !self.scopes.is_empty();
+        let on = self.load_order.entry(name).or_insert_with(|| order.clone());
+        if *on != order {
+            // Only one of the branches runs.
+            *on = if branch { None } else { order };
+        }
+    }
+
+    /// The JSON `out` of `v` with the relations in the order PHP loaded them
+    /// (`Model::relationsToArray()`). The Rust model writes them as its class declares them.
+    pub(super) fn in_load_order(&self, v: &E, ty: &Ty, out: E) -> E {
+        let (Ty::Model(model) | Ty::OptModel(model) | Ty::Models(model)) = ty else {
+            return out;
+        };
+        if let Some(var) = owner(v) {
+            self.show_order(var);
+        }
+        let Some(paths) = self.load_order(v) else {
+            self.order_gap(model, format!("`{model}`"));
+            return out;
+        };
+        let given: Vec<&str> = paths.iter().map(String::as_str).collect();
+        if self.as_declared(model, &given) {
+            return out;
+        }
+        E::App(Box::new(AppE::Php {
+            op: LOAD_ORDER,
+            args: vec![out, E::Str(paths.join(","))],
+        }))
+    }
+
+    /// Whether paths loaded on `model` are in the order its class declares their relations.
+    fn as_declared(&self, model: &str, paths: &[&str]) -> bool {
+        let Some(m) = self.app().and_then(|a| a.model(model)) else {
+            return true;
+        };
+        let mut firsts: Vec<&str> = Vec::new();
+        for p in paths {
+            let first = p.split('.').next().unwrap_or_default();
+            if !firsts.contains(&first) {
+                firsts.push(first);
+            }
+        }
+        let at: Vec<Option<usize>> = firsts
+            .iter()
+            .map(|f| m.relations.iter().position(|r| r.field == *f))
+            .collect();
+        at.windows(2).all(|w| w[0] < w[1])
+            && firsts.iter().zip(&at).all(|(first, at)| {
+                let under: Vec<&str> = paths
+                    .iter()
+                    .filter_map(|p| p.strip_prefix(first)?.strip_prefix('.'))
+                    .collect();
+                under.is_empty()
+                    || at.is_none_or(|n| self.as_declared(&m.relations[n].target, &under))
+            })
+    }
+}
+
+/// `AppE::Php`'s operator that puts a model's relations in the order they were loaded: the JSON
+/// and the paths, comma-separated. laravel-go's models remember the order themselves.
+const LOAD_ORDER: &str = "load_order";
+
+/// The variable a model comes from: the model itself, or what it is a relation of.
+fn owner(v: &E) -> Option<String> {
+    match v {
+        E::Var(name, _) => Some(names::ident(name)),
+        E::Load { value, .. } => owner(value),
+        E::Some(x) | E::OnConnection(_, x) => owner(x),
+        E::App(a) => match &**a {
+            AppE::ViewLoad { value, .. } => owner(value),
+            AppE::Loaded { of, .. } => owner(of),
+            AppE::RefMut { var, .. } => Some(names::ident(var)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A relation path by its fields.
+fn dotted(path: &LoadPath) -> String {
+    let fields: Vec<&str> = path.iter().map(|(_, f)| f.as_str()).collect();
+    fields.join(".")
 }
 
 impl super::app::AppCtx<'_> {

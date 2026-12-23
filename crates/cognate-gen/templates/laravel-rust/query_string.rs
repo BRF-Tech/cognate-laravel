@@ -76,11 +76,6 @@ fn url_decode(text: &str) -> Vec<u8> {
     decode(text, true)
 }
 
-/// PHP's `rawurldecode`: `%XX` a byte, `+` itself.
-fn raw_url_decode(text: &str) -> Vec<u8> {
-    decode(text, false)
-}
-
 fn decode(text: &str, plus: bool) -> Vec<u8> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());

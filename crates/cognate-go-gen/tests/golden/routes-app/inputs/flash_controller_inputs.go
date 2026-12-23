@@ -13,7 +13,7 @@ import (
 
 // FlashStoreInput is from `$request->validate([...])` in `App\Http\Controllers\FlashController@store` (app/Http/Controllers/FlashController.php:63).
 //
-// Who may submit it: anyone (decision `D-15`, an explicit answer, never a default).
+// Who may submit it: anyone (decision `D-9`, an explicit answer, never a default).
 type FlashStoreInput = php.Validated
 
 // ValidateFlashStoreInput validates the request's input as PHP's validate() does.

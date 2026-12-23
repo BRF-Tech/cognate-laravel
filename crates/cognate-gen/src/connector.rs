@@ -1032,7 +1032,7 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
             regex: compiled.regex,
             host_regex: compiled.host_regex,
             approx,
-            session: crate::routes::is_web(&r.middleware),
+            session: crate::routes::starts_session(r),
             owner,
             why,
         });
@@ -1048,6 +1048,11 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
             &order_pinned,
         )?;
     }
+    one_session(
+        &mut routes,
+        inputs.report["session"].as_str(),
+        inputs.target,
+    )?;
 
     let mut prefixes = Vec::new();
     for p in inputs.forward {
@@ -1084,6 +1089,48 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
         routes,
         unmatched: PHP,
     })
+}
+
+/// Gives every route with a session one owner, when the target app keeps a session of its own.
+///
+/// A visitor has one session. Split between two, a login on one side is a guest on the other, a
+/// message flashed for a page of the other side never shows, and a logout ends half of it. So the
+/// target gets these routes only when it answers all of them; an app that keeps PHP's session
+/// through the bridge has no such limit.
+///
+/// # Errors
+///
+/// A report that doesn't say whose session the app uses, when the routes would be split, and a
+/// placement that asks for the split.
+fn one_session(routes: &mut [Route], session: Option<&str>, target: &str) -> Result<()> {
+    if session == Some("php") || !routes.iter().any(|r| r.session && r.owner == target) {
+        return Ok(());
+    }
+    let Some(kept) = routes
+        .iter()
+        .find(|r| r.session && r.owner != target)
+        .map(|r| r.id.clone())
+    else {
+        return Ok(());
+    };
+    if session != Some("own") {
+        return Err(Error::new(format!(
+            "the report doesn't say whose session the {target} app uses, and PHP answers `{kept}`: generate the app again"
+        )));
+    }
+    for r in routes.iter_mut().filter(|r| r.session && r.owner == target) {
+        if r.why.iter().any(|w| *w == format!("placed in {target}")) {
+            return Err(Error::new(format!(
+                "the placement gives `{}` to {target}, which keeps a session of its own, but PHP answers `{kept}`: a visitor would have two sessions",
+                r.id
+            )));
+        }
+        r.owner = PHP.to_owned();
+        r.why.push(format!(
+            "the {target} app keeps a session of its own, and PHP answers `{kept}`: a visitor would have two sessions"
+        ));
+    }
+    Ok(())
 }
 
 /// What the facts say of a route's rate limiting.
@@ -1401,6 +1448,7 @@ mod tests {
     fn report(units: &[(&str, &str, &str)]) -> Value {
         serde_json::json!({
             "schema": crate::report::SCHEMA,
+            "session": "php",
             "units": units.iter().map(|(label, status, body)| serde_json::json!({
                 "id": format!("route:{label}"), "status": status, "details": {"body": body},
             })).collect::<Vec<_>>(),
@@ -1765,6 +1813,120 @@ mod tests {
             let err = run(Some(&placement)).unwrap_err().to_string();
             assert!(err.contains(why), "{id} -> {owner}: {err}");
         }
+    }
+
+    /// A visitor's session has one owner where the target app keeps its own: a login, a flashed
+    /// message or a form's token of one side isn't there on the other.
+    #[test]
+    fn an_app_with_a_session_of_its_own_gets_every_route_with_one_or_none() {
+        let routes = vec![
+            route("GET|HEAD login", 0, &["web"]),
+            route("POST login", 1, &["web"]),
+            route("GET|HEAD account", 2, &["web", "auth"]),
+            route("GET|HEAD api/notes", 3, &["api"]),
+            route("GET|HEAD api/tags", 4, &["api"]),
+        ];
+        let units = |account: &'static str, tags: &'static str| {
+            [
+                ("GET|HEAD login", "generated", "translated"),
+                ("POST login", "generated", "translated"),
+                ("GET|HEAD account", account, "translated"),
+                ("GET|HEAD api/notes", "generated", "translated"),
+                ("GET|HEAD api/tags", tags, "translated"),
+            ]
+        };
+        let run =
+            |units: &[(&str, &str, &str)], session: Option<&str>, placement: Option<&Value>| {
+                let mut report = report(units);
+                report["session"] = session.map_or(Value::Null, Value::from);
+                table(&Inputs {
+                    routes: &routes,
+                    report: &report,
+                    target: "rust",
+                    forward: &[],
+                    placement,
+                })
+            };
+        let all_php = [
+            ("GET|HEAD login", PHP),
+            ("POST login", PHP),
+            ("GET|HEAD account", PHP),
+            ("GET|HEAD api/notes", "rust"),
+            ("GET|HEAD api/tags", "rust"),
+        ];
+
+        // One page isn't generated: PHP keeps every page with a session, and the API doesn't move.
+        let split = units("partial", "generated");
+        let t = run(&split, Some("own"), None).unwrap();
+        assert_eq!(owners(&t), all_php);
+        assert!(
+            t.routes[0].why[0].contains("PHP answers `GET|HEAD account`"),
+            "{:?}",
+            t.routes[0].why
+        );
+        // With PHP's session the pages may be split.
+        let t = run(&split, Some("php"), None).unwrap();
+        assert_eq!(owners(&t)[0], ("GET|HEAD login", "rust"));
+        assert_eq!(owners(&t)[2], ("GET|HEAD account", PHP));
+
+        // Every page is generated: the app gets them all, whatever PHP keeps of the API.
+        let whole = units("generated", "partial");
+        let t = run(&whole, Some("own"), None).unwrap();
+        assert_eq!(
+            owners(&t)[..4].iter().filter(|(_, o)| *o == "rust").count(),
+            4
+        );
+        assert_eq!(owners(&t)[4], ("GET|HEAD api/tags", PHP));
+        // A placement that leaves one of them in PHP takes the others there, too.
+        let one =
+            serde_json::json!({"format": PLACEMENT_FORMAT, "routes": {"GET|HEAD account": "php"}});
+        let t = run(&whole, Some("own"), Some(&one)).unwrap();
+        assert_eq!(owners(&t)[..3], all_php[..3]);
+        // One that asks for the split is an error.
+        let asks = serde_json::json!({"format": PLACEMENT_FORMAT, "routes": {
+            "GET|HEAD account": "php", "POST login": "rust",
+        }});
+        let error = run(&whole, Some("own"), Some(&asks))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("two sessions"), "{error}");
+
+        // A report from before it named the session: only a split needs to know.
+        assert!(run(&whole, None, None).is_ok());
+        let error = run(&split, None, None).unwrap_err().to_string();
+        assert!(error.contains("generate the app again"), "{error}");
+    }
+
+    #[test]
+    fn a_session_is_read_from_the_resolved_middleware_and_assumed_without_it() {
+        use crate::routes::starts_session;
+        let start = "Illuminate\\Session\\Middleware\\StartSession";
+        assert!(starts_session(&route("GET|HEAD a", 0, &["web"])));
+        assert!(starts_session(&route("GET|HEAD a", 0, &[start])));
+        assert!(starts_session(&route(
+            "GET|HEAD a",
+            0,
+            &["App\\Http\\Middleware\\StartSession"]
+        )));
+        assert!(starts_session(&route(
+            "GET|HEAD a",
+            0,
+            &["Laravel\\Sanctum\\Http\\Middleware\\EnsureFrontendRequestsAreStateful"]
+        )));
+        assert!(!starts_session(&route(
+            "GET|HEAD a",
+            0,
+            &["api", "Illuminate\\Auth\\Middleware\\Authenticate"]
+        )));
+        assert!(!starts_session(&route("GET|HEAD a", 0, &[])));
+        // Older facts: a group or an alias may hold it, a class and `api` don't.
+        let old = |middleware: &[&str]| {
+            let mut r = route("GET|HEAD a", 0, middleware);
+            r.middleware_expanded = None;
+            starts_session(&r)
+        };
+        assert!(old(&["panel"]) && old(&["web"]) && old(&[start]));
+        assert!(!old(&["api", "App\\Http\\Middleware\\Audit"]) && !old(&[]));
     }
 
     #[test]

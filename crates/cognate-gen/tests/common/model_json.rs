@@ -28,6 +28,7 @@ const EXACT: &[&str] = &[
     "valued",
     "berths",
     "missing",
+    "eager",
     "inlined",
     "used",
     "plain",
@@ -63,6 +64,7 @@ const EXACT: &[&str] = &[
     "kDirect",
     "kReturned",
     "kLoad",
+    "kLoaded",
     "kSeen",
     "kUnseen",
     "kUnseenDirect",
@@ -89,9 +91,6 @@ const EXACT: &[&str] = &[
     "set",
     "kValid",
 ];
-
-/// Translated in full by the Laravel Rust target only: `count()` of a loaded relation.
-const RUST_ONLY: &[&str] = &["eager"];
 
 const LEFT_OUT: &str = "the model leaves";
 const UNCAST: &str = "write of a value that isn't text into a JSON column without a cast";
@@ -134,7 +133,6 @@ const GAPS: &[(&str, &str)] = &[
     ("kTxEither", CREATED),
     ("kFirst", MAYBE_NEW),
     ("kElse", MAYBE_NEW),
-    ("kLoaded", LOADED),
     ("kText", "write of a value of another type than its column"),
     ("kResource", NOT_GIVEN),
     ("pMake", "a time column without a date cast"),
@@ -179,9 +177,6 @@ pub fn check(target: &str, report: &Value) -> Vec<String> {
     };
     for case in EXACT {
         unit(case, None);
-    }
-    for case in RUST_ONLY {
-        unit(case, (target == "go").then_some("laravel-go:"));
     }
     for (case, words) in GAPS {
         unit(case, Some(words));

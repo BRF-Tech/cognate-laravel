@@ -26,10 +26,9 @@
   "summary": {
     "units": 272,
     "by_status": {
-      "generated": 126,
-      "kept-in-PHP": 1,
+      "generated": 187,
       "needs_decision": 53,
-      "partial": 92
+      "partial": 32
     },
     "by_kind": {
       "error_pages": {
@@ -42,8 +41,8 @@
         "partial": 1
       },
       "handler": {
-        "generated": 61,
-        "partial": 44
+        "generated": 90,
+        "partial": 15
       },
       "input": {
         "needs_decision": 53
@@ -52,100 +51,72 @@
         "generated": 1
       },
       "model": {
-        "generated": 2,
-        "kept-in-PHP": 1,
-        "partial": 2
+        "generated": 5
       },
       "route": {
-        "generated": 61,
-        "partial": 44
+        "generated": 90,
+        "partial": 15
       }
     }
   },
   "routes": {
     "total": 105,
     "registered": 105,
-    "complete": 61,
+    "complete": 90,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 10,
+      "guard prefix": 6,
       "not translated yet: $request->merge()": 1,
-      "not translated yet: ->…->get()": 2,
-      "not translated yet: Cask::all()": 1,
-      "not translated yet: Cask::count()": 1,
-      "not translated yet: Cask::create()": 1,
-      "not translated yet: Cask::find()": 1,
-      "not translated yet: Cask::firstOrCreate()": 1,
-      "not translated yet: Cask::onlyTrashed()->findOrFail()": 2,
-      "not translated yet: Cask::orderBy()->get()": 1,
-      "not translated yet: Cask::where()->delete()": 1,
-      "not translated yet: Cask::where()->first()": 1,
-      "not translated yet: Cask::where()->forceDelete()": 1,
-      "not translated yet: Cask::where()->get()": 1,
-      "not translated yet: Cask::where()->restore()": 1,
-      "not translated yet: Cask::where()->update()": 1,
-      "not translated yet: Cask::withTrashed()->findOrFail()": 3,
       "not translated yet: call of `MassController::store()`, not translated": 1,
       "not translated yet: create() with a computed array": 2,
       "not translated yet: destroy() of anything but one key": 1,
-      "not translated yet: route parameter of an unsupported type": 5,
-      "not translated yet: validate() whose rules weren't translated": 1,
-      "not translated yet: with() of a relation to a model PHP keeps": 2
+      "not translated yet: firstOrCreate() on a filtered query": 1,
+      "not translated yet: validate() whose rules weren't translated": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 104,
-    "methods_translated": 61,
-    "expressions_total": 1792,
-    "expressions_translated": 1419
+    "methods_translated": 90,
+    "expressions_total": 1794,
+    "expressions_translated": 1647
   },
   "units": [
     {
       "kind": "model",
       "id": "model:App\\Models\\Cask",
-      "status": "kept-in-PHP",
+      "status": "generated",
       "reasons": [
-        "a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
+        "PHP applies `SoftDeletes` to this model. The generated queries leave out the rows whose `deleted_at` is set; do the same in the ones you write."
       ],
-      "source": "app/Models/Cask.php"
+      "file": "src/models/cask.rs",
+      "source": "app/Models/Cask.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
     },
     {
       "kind": "model",
       "id": "model:App\\Models\\Crew",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "relation to a model that wasn't generated",
-          "location": "app/Models/Crew.php",
-          "evidence": "`Crew::casks()` -> `App\\Models\\Cask`"
-        }
-      ],
+      "status": "generated",
       "file": "src/models/crew.rs",
       "source": "app/Models/Crew.php",
       "details": {
         "fields": 4,
-        "relations": 1
+        "relations": 2
       }
     },
     {
       "kind": "model",
       "id": "model:App\\Models\\Keg",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "relation to a model that wasn't generated",
-          "location": "app/Models/Keg.php",
-          "evidence": "`Keg::cask()` -> `App\\Models\\Cask`"
-        }
-      ],
+      "status": "generated",
       "file": "src/models/keg.rs",
       "source": "app/Models/Keg.php",
       "details": {
         "fields": 12,
-        "relations": 0
+        "relations": 1
       }
     },
     {
@@ -816,13 +787,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softall",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softall",
         "php": "App\\Http\\Controllers\\MassController@softallRow"
       }
@@ -830,13 +798,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softback",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softback",
         "php": "App\\Http\\Controllers\\MassController@softbackRow"
       }
@@ -844,13 +809,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softbackany",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softbackany",
         "php": "App\\Http\\Controllers\\MassController@softbackanyRow"
       }
@@ -858,13 +820,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softbackmiss",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softbackmiss",
         "php": "App\\Http\\Controllers\\MassController@softbackmissRow"
       }
@@ -872,13 +831,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softboth",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softboth",
         "php": "App\\Http\\Controllers\\MassController@softbothRow"
       }
@@ -886,13 +842,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softcount",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softcount",
         "php": "App\\Http\\Controllers\\MassController@softcountRow"
       }
@@ -900,13 +853,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softfind",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softfind",
         "php": "App\\Http\\Controllers\\MassController@softfindRow"
       }
@@ -928,13 +878,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softforced",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softforced",
         "php": "App\\Http\\Controllers\\MassController@softforcedRow"
       }
@@ -942,13 +889,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softfresh/{cask}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softfresh/{cask}",
         "php": "App\\Http\\Controllers\\MassController@softfreshRow"
       }
@@ -956,13 +900,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softgone/{cask}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softgone/{cask}",
         "php": "App\\Http\\Controllers\\MassController@softgoneRow"
       }
@@ -970,13 +911,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softgoneshown/{cask}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softgoneshown/{cask}",
         "php": "App\\Http\\Controllers\\MassController@softgoneshownRow"
       }
@@ -984,13 +922,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softgroup",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softgroup",
         "php": "App\\Http\\Controllers\\MassController@softgroupRow"
       }
@@ -998,13 +933,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softlist",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softlist",
         "php": "App\\Http\\Controllers\\MassController@softlistRow"
       }
@@ -1012,13 +944,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softload",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softload",
         "php": "App\\Http\\Controllers\\MassController@softloadRow"
       }
@@ -1026,13 +955,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softmade",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softmade",
         "php": "App\\Http\\Controllers\\MassController@softmadeRow"
       }
@@ -1040,13 +966,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softparent",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softparent",
         "php": "App\\Http\\Controllers\\MassController@softparentRow"
       }
@@ -1054,13 +977,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softparentw",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softparentw",
         "php": "App\\Http\\Controllers\\MassController@softparentwRow"
       }
@@ -1068,13 +988,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softquery",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softquery",
         "php": "App\\Http\\Controllers\\MassController@softqueryRow"
       }
@@ -1082,13 +999,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softquerybk",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softquerybk",
         "php": "App\\Http\\Controllers\\MassController@softquerybkRow"
       }
@@ -1096,13 +1010,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softqueryfc",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softqueryfc",
         "php": "App\\Http\\Controllers\\MassController@softqueryfcRow"
       }
@@ -1110,13 +1021,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softrel",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softrel",
         "php": "App\\Http\\Controllers\\MassController@softrelRow"
       }
@@ -1124,13 +1032,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softrelq",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softrelq",
         "php": "App\\Http\\Controllers\\MassController@softrelqRow"
       }
@@ -1138,13 +1043,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softsave/{cask}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softsave/{cask}",
         "php": "App\\Http\\Controllers\\MassController@softsaveRow"
       }
@@ -1152,13 +1054,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softshown/{cask}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softshown/{cask}",
         "php": "App\\Http\\Controllers\\MassController@softshownRow"
       }
@@ -1166,13 +1065,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softtrash",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softtrash",
         "php": "App\\Http\\Controllers\\MassController@softtrashRow"
       }
@@ -1180,13 +1076,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softtrashed",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softtrashed",
         "php": "App\\Http\\Controllers\\MassController@softtrashedRow"
       }
@@ -1208,13 +1101,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softupdate",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softupdate",
         "php": "App\\Http\\Controllers\\MassController@softupdateRow"
       }
@@ -1222,13 +1112,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softwhere",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softwhere",
         "php": "App\\Http\\Controllers\\MassController@softwhereRow"
       }
@@ -1236,13 +1123,10 @@
     {
       "kind": "route",
       "id": "route:POST api/mass/softwith",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/mass/softwith",
         "php": "App\\Http\\Controllers\\MassController@softwithRow"
       }
@@ -2293,205 +2177,92 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softallRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::all()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::all()",
-          "location": "app/Http/Controllers/MassController.php:690",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:688",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0,
+        "expressions_translated": 3,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softbackRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::onlyTrashed()->findOrFail()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::onlyTrashed()->findOrFail()",
-          "location": "app/Http/Controllers/MassController.php:661",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "->restore()",
-          "location": "app/Http/Controllers/MassController.php:662",
-          "evidence": ""
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/MassController.php:664",
-          "evidence": "`$cask`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:659",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0,
+        "expressions_translated": 10,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softbackanyRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::withTrashed()->findOrFail()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::withTrashed()->findOrFail()",
-          "location": "app/Http/Controllers/MassController.php:677",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "->restore()",
-          "location": "app/Http/Controllers/MassController.php:678",
-          "evidence": ""
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/MassController.php:680",
-          "evidence": "`$cask`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:675",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0,
+        "expressions_translated": 10,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softbackmissRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::onlyTrashed()->findOrFail()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::onlyTrashed()->findOrFail()",
-          "location": "app/Http/Controllers/MassController.php:669",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "->restore()",
-          "location": "app/Http/Controllers/MassController.php:670",
-          "evidence": ""
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/MassController.php:672",
-          "evidence": "`$cask`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:667",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0,
+        "expressions_translated": 10,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softbothRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: ->…->get()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "->…->get()",
-          "location": "app/Http/Controllers/MassController.php:705",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:703",
       "details": {
         "expressions": 6,
-        "expressions_translated": 0,
+        "expressions_translated": 6,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softcountRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::count()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::count()",
-          "location": "app/Http/Controllers/MassController.php:715",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:713",
       "details": {
         "expressions": 5,
-        "expressions_translated": 0,
+        "expressions_translated": 5,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softfindRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::find()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::find()",
-          "location": "app/Http/Controllers/MassController.php:685",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:683",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -2499,14 +2270,14 @@
       "id": "handler:App\\Http\\Controllers\\MassController@softfirstRow",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: Cask::firstOrCreate()"
+        "501 stub: not translated yet: firstOrCreate() on a filtered query"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "Cask::firstOrCreate()",
+          "construct": "firstOrCreate() on a filtered query",
           "location": "app/Http/Controllers/MassController.php:804",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
+          "evidence": "PHP's find takes the query's clauses and its create doesn't"
         },
         {
           "class": "not_yet",
@@ -2533,519 +2304,248 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softforcedRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::withTrashed()->findOrFail()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::withTrashed()->findOrFail()",
-          "location": "app/Http/Controllers/MassController.php:653",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "->forceDelete()",
-          "location": "app/Http/Controllers/MassController.php:654",
-          "evidence": ""
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:651",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0,
+        "expressions_translated": 12,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softfreshRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: route parameter of an unsupported type"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "route parameter of an unsupported type",
-          "location": "app/Http/Controllers/MassController.php:816",
-          "evidence": "`App\\Models\\Cask $cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "->delete()",
-          "location": "app/Http/Controllers/MassController.php:818",
-          "evidence": ""
-        },
-        {
-          "class": "not_yet",
-          "construct": "->fresh()",
-          "location": "app/Http/Controllers/MassController.php:820",
-          "evidence": ""
-        },
-        {
-          "class": "not_yet",
-          "construct": "->fresh()",
-          "location": "app/Http/Controllers/MassController.php:820",
-          "evidence": ""
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:816",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softgoneRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: route parameter of an unsupported type"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "route parameter of an unsupported type",
-          "location": "app/Http/Controllers/MassController.php:637",
-          "evidence": "`App\\Models\\Cask $cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "->delete()",
-          "location": "app/Http/Controllers/MassController.php:639",
-          "evidence": ""
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:637",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0,
+        "expressions_translated": 7,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softgoneshownRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: route parameter of an unsupported type"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "route parameter of an unsupported type",
-          "location": "app/Http/Controllers/MassController.php:644",
-          "evidence": "`App\\Models\\Cask $cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "->delete()",
-          "location": "app/Http/Controllers/MassController.php:646",
-          "evidence": ""
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:644",
       "details": {
         "expressions": 5,
-        "expressions_translated": 0,
+        "expressions_translated": 5,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softgroupRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::where()->get()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::where()->get()",
-          "location": "app/Http/Controllers/MassController.php:720",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:718",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0,
+        "expressions_translated": 12,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softlistRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::orderBy()->get()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::orderBy()->get()",
-          "location": "app/Http/Controllers/MassController.php:695",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:693",
       "details": {
         "expressions": 5,
-        "expressions_translated": 0,
+        "expressions_translated": 5,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softloadRow",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/MassController.php:787 (its first gap), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "load() of a relation that wasn't generated",
-          "location": "app/Http/Controllers/MassController.php:787",
-          "evidence": "`Crew::casks`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:783",
       "details": {
-        "cut": "app/Http/Controllers/MassController.php:787",
-        "cut_reason": "gap",
         "expressions": 9,
-        "expressions_translated": 4,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softmadeRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::create()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::create()",
-          "location": "app/Http/Controllers/MassController.php:761",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:759",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0,
+        "expressions_translated": 7,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softparentRow",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/MassController.php:794 (its first gap), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "read of a relation to a model PHP keeps",
-          "location": "app/Http/Controllers/MassController.php:794",
-          "evidence": "`Keg::cask()` -> `App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:790",
       "details": {
-        "cut": "app/Http/Controllers/MassController.php:794",
-        "cut_reason": "gap",
         "expressions": 10,
-        "expressions_translated": 4,
+        "expressions_translated": 10,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softparentwRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: with() of a relation to a model PHP keeps"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "with() of a relation to a model PHP keeps",
-          "location": "app/Http/Controllers/MassController.php:799",
-          "evidence": "`Keg::cask()` -> `App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:797",
       "details": {
         "expressions": 5,
-        "expressions_translated": 0,
+        "expressions_translated": 5,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softqueryRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::where()->delete()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::where()->delete()",
-          "location": "app/Http/Controllers/MassController.php:725",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:723",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softquerybkRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::where()->restore()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::where()->restore()",
-          "location": "app/Http/Controllers/MassController.php:732",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:730",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softqueryfcRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::where()->forceDelete()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::where()->forceDelete()",
-          "location": "app/Http/Controllers/MassController.php:739",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:737",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softrelRow",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/MassController.php:768 (its first gap), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "read of a relation to a model PHP keeps",
-          "location": "app/Http/Controllers/MassController.php:768",
-          "evidence": "`Crew::casks()` -> `App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:764",
       "details": {
-        "cut": "app/Http/Controllers/MassController.php:768",
-        "cut_reason": "gap",
         "expressions": 8,
-        "expressions_translated": 4,
+        "expressions_translated": 8,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softrelqRow",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/MassController.php:775 (its first gap), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "query on a relation to a model PHP keeps",
-          "location": "app/Http/Controllers/MassController.php:775",
-          "evidence": "`Crew::casks()` -> `App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:771",
       "details": {
-        "cut": "app/Http/Controllers/MassController.php:775",
-        "cut_reason": "gap",
         "expressions": 16,
-        "expressions_translated": 4,
+        "expressions_translated": 16,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softsaveRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: route parameter of an unsupported type"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "route parameter of an unsupported type",
-          "location": "app/Http/Controllers/MassController.php:751",
-          "evidence": "`App\\Models\\Cask $cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "assignment to a property or array element",
-          "location": "app/Http/Controllers/MassController.php:753",
-          "evidence": "only `$var = ...` is translated so far"
-        },
-        {
-          "class": "not_yet",
-          "construct": "->save()",
-          "location": "app/Http/Controllers/MassController.php:754",
-          "evidence": ""
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:751",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softshownRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: route parameter of an unsupported type"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "route parameter of an unsupported type",
-          "location": "app/Http/Controllers/MassController.php:632",
-          "evidence": "`App\\Models\\Cask $cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:632",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0,
+        "expressions_translated": 3,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softtrashRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: ->…->get()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "->…->get()",
-          "location": "app/Http/Controllers/MassController.php:700",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:698",
       "details": {
         "expressions": 6,
-        "expressions_translated": 0,
+        "expressions_translated": 6,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softtrashedRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::withTrashed()->findOrFail()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::withTrashed()->findOrFail()",
-          "location": "app/Http/Controllers/MassController.php:811",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "->trashed()",
-          "location": "app/Http/Controllers/MassController.php:813",
-          "evidence": ""
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:809",
       "details": {
         "expressions": 11,
-        "expressions_translated": 0,
+        "expressions_translated": 11,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -3061,18 +2561,12 @@
           "construct": "$request->merge()",
           "location": "app/Http/Controllers/MassController.php:825",
           "evidence": ""
-        },
-        {
-          "class": "not_yet",
-          "construct": "$request->validate()",
-          "location": "app/Http/Controllers/MassController.php:826",
-          "evidence": ""
         }
       ],
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:823",
       "details": {
-        "expressions": 15,
+        "expressions": 17,
         "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
@@ -3081,73 +2575,40 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softupdateRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::where()->update()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::where()->update()",
-          "location": "app/Http/Controllers/MassController.php:746",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:744",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0,
+        "expressions_translated": 12,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softwhereRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Cask::where()->first()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Cask::where()->first()",
-          "location": "app/Http/Controllers/MassController.php:710",
-          "evidence": "`App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:708",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0,
+        "expressions_translated": 13,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MassController@softwithRow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: with() of a relation to a model PHP keeps"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "with() of a relation to a model PHP keeps",
-          "location": "app/Http/Controllers/MassController.php:780",
-          "evidence": "`Crew::casks()` -> `App\\Models\\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/mass_controller.rs",
       "source": "app/Http/Controllers/MassController.php:778",
       "details": {
         "expressions": 5,
-        "expressions_translated": 0,
+        "expressions_translated": 5,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -6618,7 +6079,7 @@
     {
       "class": "not_yet",
       "construct": "undefined variable",
-      "count": 11,
+      "count": 8,
       "first": "app/Http/Controllers/MassController.php:376"
     },
     {
@@ -6629,171 +6090,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "route parameter of an unsupported type",
-      "count": 5,
-      "first": "app/Http/Controllers/MassController.php:816"
-    },
-    {
-      "class": "not_yet",
-      "construct": "->delete()",
-      "count": 3,
-      "first": "app/Http/Controllers/MassController.php:818"
-    },
-    {
-      "class": "not_yet",
-      "construct": "->restore()",
-      "count": 3,
-      "first": "app/Http/Controllers/MassController.php:662"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::withTrashed()->findOrFail()",
-      "count": 3,
-      "first": "app/Http/Controllers/MassController.php:677"
-    },
-    {
-      "class": "not_yet",
-      "construct": "->fresh()",
-      "count": 2,
-      "first": "app/Http/Controllers/MassController.php:820"
-    },
-    {
-      "class": "not_yet",
-      "construct": "->…->get()",
-      "count": 2,
-      "first": "app/Http/Controllers/MassController.php:705"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::onlyTrashed()->findOrFail()",
-      "count": 2,
-      "first": "app/Http/Controllers/MassController.php:661"
-    },
-    {
-      "class": "not_yet",
-      "construct": "read of a relation to a model PHP keeps",
-      "count": 2,
-      "first": "app/Http/Controllers/MassController.php:794"
-    },
-    {
-      "class": "not_yet",
-      "construct": "relation to a model that wasn't generated",
-      "count": 2,
-      "first": "app/Models/Crew.php"
-    },
-    {
-      "class": "not_yet",
       "construct": "text written to a date column in a form only strtotime() reads",
       "count": 2,
       "first": "app/Http/Controllers/MassController.php:84"
     },
     {
       "class": "not_yet",
-      "construct": "with() of a relation to a model PHP keeps",
-      "count": 2,
-      "first": "app/Http/Controllers/MassController.php:799"
-    },
-    {
-      "class": "not_yet",
       "construct": "$request->merge()",
       "count": 1,
       "first": "app/Http/Controllers/MassController.php:825"
-    },
-    {
-      "class": "not_yet",
-      "construct": "$request->validate()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:826"
-    },
-    {
-      "class": "not_yet",
-      "construct": "->forceDelete()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:654"
-    },
-    {
-      "class": "not_yet",
-      "construct": "->save()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:754"
-    },
-    {
-      "class": "not_yet",
-      "construct": "->trashed()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:813"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::all()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:690"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::count()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:715"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::create()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:761"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::find()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:685"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::firstOrCreate()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:804"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::orderBy()->get()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:695"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::where()->delete()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:725"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::where()->first()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:710"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::where()->forceDelete()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:739"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::where()->get()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:720"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::where()->restore()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:732"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Cask::where()->update()",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:746"
     },
     {
       "class": "not_yet",
@@ -6815,12 +6120,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "assignment to a property or array element",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:753"
-    },
-    {
-      "class": "not_yet",
       "construct": "call of `MassController::store()`, not translated",
       "count": 1,
       "first": "app/Http/Controllers/MassController.php:382"
@@ -6833,21 +6132,15 @@
     },
     {
       "class": "not_yet",
+      "construct": "firstOrCreate() on a filtered query",
+      "count": 1,
+      "first": "app/Http/Controllers/MassController.php:804"
+    },
+    {
+      "class": "not_yet",
       "construct": "firstOrCreate() with values the request may leave out",
       "count": 1,
       "first": "app/Http/Controllers/MassController.php:352"
-    },
-    {
-      "class": "not_yet",
-      "construct": "load() of a relation that wasn't generated",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:787"
-    },
-    {
-      "class": "not_yet",
-      "construct": "query on a relation to a model PHP keeps",
-      "count": 1,
-      "first": "app/Http/Controllers/MassController.php:775"
     },
     {
       "class": "not_yet",

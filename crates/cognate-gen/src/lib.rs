@@ -369,12 +369,28 @@ fn analyze_with_models(
     };
     let mut r = analyze_routes(false);
     // Whether the web routes keep PHP's session is known once the bodies are translated; then a
-    // redirect that needs the session, and the framework's own login (`body_login.rs`), are gaps.
-    if (r.redirect_session || r.own_login)
+    // redirect that needs the session, the framework's own login (`body_login.rs`) and a route that
+    // asks who is logged in are gaps.
+    if (r.redirect_session || r.own_login || r.routes.web.iter().any(routes::asks_login))
         && !r.routes.web.is_empty()
-        && r.wiring(&facts).is_used()
+        && r.wiring(&facts).shares_session()
     {
+        // Why the app needs PHP is what the first pass found: with PHP's session a page that reads
+        // the logged-in user is a gap of its own, which would hide it.
+        let first: BTreeMap<String, Vec<report::Bridged>> = r
+            .units
+            .into_iter()
+            .filter(|u| u.status == Status::Forwarded)
+            .map(|u| (u.id, u.bridged))
+            .collect();
         r = analyze_routes(true);
+        for u in &mut r.units {
+            if u.status == Status::Forwarded
+                && let Some(bridged) = first.get(&u.id)
+            {
+                u.bridged.clone_from(bridged);
+            }
+        }
     }
     // Add the required table descriptors only after the model and relation
     // analysis. In particular, a polymorphic relation must never see them.
@@ -531,7 +547,7 @@ fn analyze_with_models(
     // The `web` group's CSRF middleware, as the app configures it. It matters where the
     // generated app answers the group's requests with PHP's session: a bridge app.
     let csrf_settings = csrf_config(&facts, &r.routes);
-    let php_session = bridge.is_used() && !r.routes.web.is_empty();
+    let php_session = bridge.shares_session() && !r.routes.web.is_empty();
     bridge_package_config(&mut units, &bridge);
     let mut coverage = r.coverage;
     for f in &r.app_fns {
@@ -734,6 +750,7 @@ fn analyze_with_models(
         csrf: csrf_settings,
         http: facts.http_settings.clone(),
         flash_readers: r.flash_readers.clone(),
+        validates_first: r.validates_first.clone(),
     };
     // The calls that round a float, when the app's PHP versions round some differently.
     app.guards = guards::read(&facts, &app, &units);
@@ -793,6 +810,7 @@ fn analyze_with_models(
         routes: r.summary,
         coverage,
         lang: lang_summary,
+        session: (!app.routes.web.is_empty()).then_some(if php_session { "php" } else { "own" }),
         needs_php: report::NeedsPhp::of(&app.bridge, &units),
         units,
         needs_decision: r.decisions,
@@ -1207,7 +1225,11 @@ pub fn summary(report: &Report) -> String {
     if report.needs_php.is_empty() {
         s.push_str("needs the PHP app: no, the generated app runs on its own\n");
     } else {
-        s.push_str("needs the PHP app: yes, and web routes use its session. The app runs on its own once these are changed or removed:\n");
+        s.push_str("needs the PHP app: yes");
+        if report.session == Some("php") {
+            s.push_str(", and web routes use its session");
+        }
+        s.push_str(". The app runs on its own once these are changed or removed:\n");
         for n in &report.needs_php {
             let _ = writeln!(s, "  {}: {}", n.part, n.why);
         }

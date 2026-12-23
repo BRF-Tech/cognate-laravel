@@ -47,12 +47,17 @@ pub async fn move_(Params((barge_key, chest_key)): Params<(i64, i64)>, mut reque
 ///
 /// Routes: `PATCH api/barges/{barge}/load`.
 ///
-/// cognate: body not translated (not translated yet: form request parameter).
-/// - form request parameter at app/Http/Controllers/BargeController.php:54: `App\Http\Requests\BargeLoadRequest $request`: `App\Http\Requests\BargeLoadRequest` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated yet
-/// - $request->validated() at app/Http/Controllers/BargeController.php:56
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn load() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\BargeController@load isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn load(Params(barge_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let barge = match Barge::find(barge_key).await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+    };
+    if !(crate::http::middleware::input_text(&mut request, "crew").await? != Some("none".to_owned())) {
+        return Err(crate::errors::Exception::http(403, "This action is unauthorized.".to_owned()));
+    }
+    let validated = crate::http::rules::validate::<crate::http::inputs::barge_controller_inputs::BargeLoadInput>(&mut request, &[]).await?;
+    Ok(laravel::view::Html::raw(format!("barge={} name={}", barge.id, crate::http::rules::text("name", validated.index("name")?)?)).into_response())
 }
 
 /// PHP: `App\Http\Controllers\BargeController@rig` (app/Http/Controllers/BargeController.php:47).
@@ -80,7 +85,7 @@ pub async fn seal(Params(barge_key): Params<i64>, mut request: laravel::http::Re
     if barge.name.clone() == "sealed".to_owned() {
         return Err(crate::errors::Exception::http(409, "already sealed".to_owned()));
     }
-    if !crate::php::filter_bool(crate::http::middleware::input_text(&mut request, "open").await?) {
+    if !crate::php::filter_bool(crate::http::middleware::input_scalar(&mut request, "open").await?) {
         return Err(crate::errors::Exception::http(400, "not open".to_owned()));
     }
     let data = crate::http::rules::validate::<crate::http::inputs::barge_controller_inputs::BargeSealInput>(&mut request, &[]).await?;

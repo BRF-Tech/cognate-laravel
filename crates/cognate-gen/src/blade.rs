@@ -415,6 +415,9 @@ const BLANK: [char; 6] = [' ', '\t', '\n', '\r', '\0', '\x0B'];
 
 /// The view data key of the logged-in user, which no template variable can name.
 pub const VIEW_USER: &str = "cognate::user";
+/// What a view reads of [`VIEW_USER`] when it takes the user whole (`{{ auth()->user() }}`), not
+/// a property of it.
+pub const WHOLE_USER: &str = "";
 
 pub fn is_directive(name: &str) -> bool {
     DIRECTIVES.contains(&name) || PACKAGE_DIRECTIVES.contains(&name)
@@ -1824,8 +1827,13 @@ impl Conv<'_> {
                     self.result.reads.insert((v.clone(), name.clone()));
                 }
                 self.result.props.insert(name.clone());
+                let whole = (VIEW_USER.to_owned(), WHOLE_USER.to_owned());
+                let whole_before = self.result.reads.contains(&whole);
                 let o = self.jinja(object)?;
                 if o == "php_user()" {
+                    if !whole_before {
+                        self.result.reads.remove(&whole);
+                    }
                     self.result
                         .reads
                         .insert((VIEW_USER.to_owned(), name.clone()));
@@ -2176,7 +2184,16 @@ impl Conv<'_> {
             "guest" => "(php_user() is none)",
             _ => return None,
         };
-        self.needs_user().then(|| out.to_owned())
+        if !self.needs_user() {
+            return None;
+        }
+        if method == "user" {
+            // A property read of it takes this back.
+            self.result
+                .reads
+                .insert((VIEW_USER.to_owned(), WHOLE_USER.to_owned()));
+        }
+        Some(out.to_owned())
     }
 
     /// The handler passes the user; an error page has none to read it from.
@@ -3081,6 +3098,34 @@ mod tests {
     }
 
     #[test]
+    fn a_property_of_the_user_isnt_the_whole_user() {
+        let whole = (VIEW_USER.to_owned(), WHOLE_USER.to_owned());
+        for (page, is) in [
+            ("@auth\n{{ auth()->user()->name }}\n@endauth", false),
+            ("{{ auth()->user() }}", true),
+            ("{{ auth()->user()['tags'] }}", true),
+            ("{{ auth()->user() }}{{ auth()->user()->name }}", true),
+            ("{{ auth()->user()->name }}{{ auth()->user() }}", true),
+        ] {
+            let c = convert(page);
+            assert!(c.uses_user, "{page}");
+            assert_eq!(c.reads.contains(&whole), is, "{page}");
+        }
+        // Handed on, what is read of it isn't known here: it is whole, or the page a gap.
+        for page in [
+            "@include('card', ['user' => auth()->user()])",
+            "<x-card :user=\"auth()->user()\" />",
+            "@foreach ([auth()->user()] as $user)\n{{ $user->name }}\n@endforeach",
+            "@php($user = auth()->user())\n{{ $user->name }}",
+            "{{ json_encode(auth()->user()) }}",
+            "{{ badge(auth()->user()) }}",
+        ] {
+            let c = convert(page);
+            assert!(c.reads.contains(&whole) || !c.gaps.is_empty(), "{page}");
+        }
+    }
+
+    #[test]
     fn csrf_keeps_php_whitespace() {
         let c = convert("    <form>\n        @csrf\n        <label>\n");
         assert_eq!(
@@ -3252,7 +3297,10 @@ mod tests {
         for (body, optional) in [
             ("@props([])@isset($side){{ $side }}@endisset", true),
             ("@props([]){{ $side ?? '' }}", true),
-            ("@props([])@isset($side)<i>a</i>@else{{ $side }}@endisset", false),
+            (
+                "@props([])@isset($side)<i>a</i>@else{{ $side }}@endisset",
+                false,
+            ),
             ("@props([])@isset($side)<i>a</i>@endisset{{ $side }}", false),
         ] {
             let c = convert_component(body, "components.card", &BTreeMap::new(), &find);

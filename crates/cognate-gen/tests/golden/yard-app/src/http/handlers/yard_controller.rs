@@ -853,11 +853,11 @@ pub async fn k_load() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/new/kLoaded`.
 ///
-/// cognate: body not translated (not translated yet: JSON of a model with a relation PHP loaded on it).
-/// - JSON of a model with a relation PHP loaded on it at app/Http/Controllers/YardController.php:978: `Keg::taps`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn k_loaded() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\YardController@kLoaded isn't translated (see cognate/report.json)"))
+    let mut row = laravel::model::create!(Keg { name: "a".to_owned(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    row = { let mut cognate_of = row.clone(); cognate_of.load_missing(Keg::taps).await?; cognate_of };
+    Ok(Json(crate::php::json_finite(&(crate::php::json_held(&(row.clone()), &["name", "updated_at", "created_at", "id"], &["kind", "qty", "ok", "due", "opts", "state"])?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\YardController@kMade` (app/Http/Controllers/YardController.php:1012).
@@ -1215,7 +1215,9 @@ pub async fn flags() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn looped() -> laravel::Result<Response> {
     let ports = Port::query().order_by(Port::id).get().await?;
-    for port in ports.clone().clone() {
+    #[allow(unused_assignments)]
+    for mut port in ports.clone().clone() {
+        port = { let mut cognate_of = port.clone(); cognate_of.load_missing(Port::berths).await?; cognate_of };
     }
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/YardController.php:578, isn't translated (see cognate/report.json)"));
 }
@@ -1369,7 +1371,8 @@ pub async fn missing(Params(id_text): Params<String>) -> laravel::Result<Respons
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn plain(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\YardController::plain(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    let port = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Port::query().filter(Port::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Port", cognate_find_ids)) } };
+    let mut port = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Port::query().filter(Port::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Port", cognate_find_ids)) } };
+    port = { let mut cognate_of = port.clone(); cognate_of.load_missing(Port::berths).await?; cognate_of };
     Ok(Json(serde_json::json!({ "name": (crate::php::json_finite(&(port.name.clone()))?) })).checked()?.into_response())
 }
 
@@ -1395,8 +1398,9 @@ pub async fn touched(Params(id_text): Params<String>) -> laravel::Result<Respons
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn used(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\YardController::used(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    let port = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Port::query().filter(Port::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Port", cognate_find_ids)) } };
-    Ok(Json(serde_json::json!({ "name": (crate::php::json_finite(&(port.name.clone()))?), "berths": (crate::php::json_finite(&(Berth::query().filter(Berth::port_id.eq(port.id)).get().await?))?) })).checked()?.into_response())
+    let mut port = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Port::query().filter(Port::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Port", cognate_find_ids)) } };
+    port = { let mut cognate_of = port.clone(); cognate_of.load_missing(Port::berths).await?; cognate_of };
+    Ok(Json(serde_json::json!({ "name": (crate::php::json_finite(&(port.name.clone()))?), "berths": (crate::php::json_finite(&({ let cognate_of = port.clone(); cognate_of.berths.to_vec() }))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\YardController@valued` (app/Http/Controllers/YardController.php:540).

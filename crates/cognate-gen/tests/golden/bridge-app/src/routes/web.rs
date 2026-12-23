@@ -15,6 +15,14 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD audit/orders/{order}
     route.get("/audit/orders/{order}", handlers::order_controller::show)
         .middleware(middleware::ensure_role::EnsureRole(&["auditor", "lenient"]));
+    // POST notes
+    route.post("/notes", handlers::note_controller::store);
+    // GET|HEAD notes/list
+    route.get("/notes/list", handlers::note_controller::list);
+    // GET|HEAD notes/new
+    route.get("/notes/new", handlers::note_controller::form);
+    // POST notes/stages
+    route.post("/notes/stages", handlers::note_controller::stages);
     // GET|HEAD orders/{order}
     route.get("/orders/{order}", handlers::order_controller::show)
         .middleware(middleware::ensure_role::EnsureRole(&["manager"]))

@@ -16,6 +16,8 @@ pub mod changes;
 pub mod coll;
 #[path = "body_resolve.rs"]
 pub mod computed;
+#[path = "body_counts.rs"]
+pub(crate) mod counts;
 #[path = "body_created.rs"]
 pub mod created;
 #[path = "body_deletes.rs"]
@@ -30,10 +32,10 @@ pub mod hooks;
 pub mod http;
 #[path = "body_island.rs"]
 pub mod island;
-#[path = "body_login.rs"]
-pub mod login;
 #[path = "body_loads.rs"]
 pub mod loads;
+#[path = "body_login.rs"]
+pub mod login;
 #[path = "body_loops.rs"]
 pub mod loops;
 #[path = "body_mass.rs"]
@@ -50,8 +52,6 @@ pub mod resource;
 pub mod seed;
 #[path = "body_session.rs"]
 pub mod session;
-#[path = "body_counts.rs"]
-pub(crate) mod counts;
 #[path = "body_soft.rs"]
 pub mod soft;
 #[path = "body_try.rs"]
@@ -1389,9 +1389,15 @@ struct T<'c, 'a> {
     set_in: BTreeMap<String, u32>,
     /// The variables made JSON that this body didn't create: its parameters' callers may have.
     shown: std::cell::RefCell<std::collections::BTreeSet<String>>,
+    /// The variables whose models are made JSON, for the order of the relations on them.
+    order_shown: std::cell::RefCell<std::collections::BTreeSet<String>>,
+    /// Variable -> the variable its model, or the model's owner, comes from.
+    order_from: BTreeMap<String, String>,
     /// What each `return` of a function gives, and the variables returned.
     returns_held: Vec<Option<created::Held>>,
     returns_recent: Vec<created::Recent>,
+    /// The order of the relations loaded on what each `return` gives (`T::load_order`).
+    returns_order: Vec<Option<Vec<String>>>,
     /// The variables whose array a model's write takes, and the arrays they hold (`body_mass.rs`).
     mass_vars: std::collections::BTreeSet<String>,
     /// The variables whose model the body shows (`mass::shown`).
@@ -1493,6 +1499,9 @@ struct T<'c, 'a> {
     /// Variables holding models a query with `with()` gave, and the relation paths it loaded
     /// (`a`, `a.b`): reads of those relations read the loaded value (v0.11, `body_app.rs`).
     loaded: BTreeMap<String, std::collections::BTreeSet<String>>,
+    /// The relation paths loaded on a variable's model or models, in the order PHP loaded them
+    /// (`body_loads.rs`). `None`: it depends on the branch that ran.
+    load_order: BTreeMap<String, Option<Vec<String>>>,
     /// A route handler's PHP statements: what a returned resource's model holds is followed
     /// through them (`body_resource.rs`).
     php_body: Option<Vec<Stmt>>,
@@ -2006,10 +2015,7 @@ pub fn translate(
                         .unwrap_or_default(),
                     key: Box::new(E::Var(format!("{name}_key"), key_ty.clone())),
                     column: bind_columns.get(name).cloned(),
-                    soft: ctx
-                        .app
-                        .and_then(|a| a.model(model))
-                        .is_some_and(|m| m.soft),
+                    soft: ctx.app.and_then(|a| a.model(model)).is_some_and(|m| m.soft),
                 },
                 mutable: false,
             });
@@ -2109,6 +2115,9 @@ pub fn translate(
         }
     }
     stmts.append(&mut int_lets);
+    if ok && t.gaps.is_empty() {
+        first_gap = t.renewed_token(&stmts).map(|line| (line, 0, 0));
+    }
     let counts = t.counts;
     // The body needs the request itself, or the handler coerces an `int` parameter (PHP does
     // that at the call, before the body's validate() runs; a `Valid<T>` would validate first):
@@ -2177,6 +2186,10 @@ pub fn translate(
     if ok && t.gaps.is_empty() {
         if !stmts.iter().any(|s| matches!(s, S::Return(_))) && !ends_in_return(&stmts) {
             stmts.push(S::Return(E::NoContent));
+        }
+        // PHP never runs what follows a statement that ends every path.
+        if let Some(at) = stmts.iter().position(|s| leaves(std::slice::from_ref(s))) {
+            stmts.truncate(at + 1);
         }
         login::guard_param(&mut params, &stmts, ctx.app);
         // A called function stops at its guard prefix: so does this handler, where it does.
@@ -3156,8 +3169,11 @@ impl<'c, 'a> T<'c, 'a> {
             created: BTreeMap::new(),
             set_in: BTreeMap::new(),
             shown: std::cell::RefCell::new(std::collections::BTreeSet::new()),
+            order_shown: std::cell::RefCell::new(std::collections::BTreeSet::new()),
+            order_from: BTreeMap::new(),
             returns_held: Vec::new(),
             returns_recent: Vec::new(),
+            returns_order: Vec::new(),
             mass_vars: std::collections::BTreeSet::new(),
             shown_models: std::collections::BTreeSet::new(),
             shows_write: true,
@@ -3210,6 +3226,7 @@ impl<'c, 'a> T<'c, 'a> {
             row_counts: std::collections::BTreeMap::new(),
             php_loaded: Vec::new(),
             load_statements: std::collections::BTreeSet::new(),
+            load_order: BTreeMap::new(),
             kept_tenant: false,
             changes_why: None,
             changes: changes::State::default(),
@@ -4752,6 +4769,12 @@ impl T<'_, '_> {
             }
         }
         let rels = self.ctx.relations.get(&m).cloned().unwrap_or_default();
+        // A nested path, or a relation its definition orders.
+        if wanted.iter().any(|n| !rels.contains_key(n))
+            && let Some(out) = self.load_paths(line, &o, &m, &wanted)
+        {
+            return out.map(|e| (e, Ty::Model(m)));
+        }
         let mut fields = Vec::new();
         for n in wanted {
             if n.contains('.') {
@@ -4991,8 +5014,7 @@ impl T<'_, '_> {
                         continue;
                     };
                     data_tys.push(ty.clone());
-                    let uncounted =
-                        matches!(&i.value, Expr::Var(v) if self.uncounted.contains(v));
+                    let uncounted = matches!(&i.value, Expr::Var(v) if self.uncounted.contains(v));
                     passed.push((k.clone(), matches!(ty, Ty::Page(_)), uncounted));
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
@@ -5026,6 +5048,10 @@ impl T<'_, '_> {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
                                     || self.counts_on(&i.value, prop)
+                                    || loaded.contains(prop)
+                                    // `deep` loads every relation the view reads, one whose
+                                    // definition orders it too.
+                                    || !deep.is_empty() && self.relation_reach(m, prop)
                                 {
                                     continue;
                                 }
@@ -5311,7 +5337,7 @@ impl T<'_, '_> {
         };
         self.php_loaded.iter().any(|(v, scope, p)| {
             v == var
-                && self.scopes.contains(scope)
+                && (*scope == 0 || self.scopes.contains(scope))
                 && (p == path || p.starts_with(&format!("{path}.")))
         })
     }
@@ -5467,7 +5493,11 @@ impl T<'_, '_> {
         let fields = model
             .and_then(|m| self.ctx.fields.get(m).cloned())
             .unwrap_or_default();
-        for (var, prop) in reads {
+        let whole = (
+            crate::blade::VIEW_USER.to_owned(),
+            crate::blade::WHOLE_USER.to_owned(),
+        );
+        for (var, prop) in reads.iter().filter(|r| **r != whole) {
             if var == crate::blade::VIEW_USER
                 && !fields.iter().any(|(f, _, _)| *f == names::ident(prop))
             {
@@ -5480,7 +5510,12 @@ impl T<'_, '_> {
                 return None;
             }
         }
-        Some((self.json(v, &ty), ty))
+        let at = self.json_extras.borrow().len();
+        let json = self.json(v, &ty);
+        if !reads.contains(&whole) {
+            self.only_columns_read(at);
+        }
+        Some((json, ty))
     }
 
     /// The view reads a property (`->name`, `['name']`, anywhere in it) named like a column that
@@ -5806,6 +5841,10 @@ impl T<'_, '_> {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
                                     || self.counts_on(&i.value, prop)
+                                    || loaded.contains(prop)
+                                    // `deep` loads every relation the view reads, one whose
+                                    // definition orders it too.
+                                    || !deep.is_empty() && self.relation_reach(m, prop)
                                 {
                                     continue;
                                 }
@@ -6139,6 +6178,7 @@ impl T<'_, '_> {
     fn assigned(&mut self, name: &str, v: &E) {
         // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
         self.carry(name, v);
+        self.order_loads(name, v);
         self.hold(name, v);
         self.row_counts.remove(name);
         if let E::App(a) = v
@@ -6175,7 +6215,7 @@ impl T<'_, '_> {
             ));
         }
         if let Some(held) = self.held_json(&v, ty) {
-            return held;
+            return self.in_load_order(&v, ty, held);
         }
         // An enum case is comparable by value, but its native representation
         // cannot be written as PHP JSON. Its explicit backing value is scalar.
@@ -6212,6 +6252,30 @@ impl T<'_, '_> {
                 args: vec![raw, self.json((**d).clone(), ty)],
             }));
         }
+        // `$request->input('a') ?? $request->input('b')` too.
+        if let E::App(x) = &v
+            && let AppE::Php {
+                op: "or_else",
+                args,
+            } = &**x
+            && let [l, r] = args.as_slice()
+            && let Some(raw) = l.input_raw(true)
+        {
+            return E::App(Box::new(AppE::Php {
+                op: "json_or",
+                args: vec![raw, self.json(r.clone(), ty)],
+            }));
+        }
+        // `$request->input('key') ?: $d` answers the value as the request sent it too: 7, not "7".
+        if let E::Elvis(l, d, _) = &v
+            && let Some(raw) = l.input_raw(false)
+        {
+            return E::IfElse(
+                Box::new(E::JsonTruthy(Box::new(raw.clone()))),
+                Box::new(raw),
+                Box::new(self.json((**d).clone(), ty)),
+            );
+        }
         match (ty, &v) {
             (_, E::JsonObject(_) | E::JsonArray(_)) => v,
             (Ty::Json, _) => v,
@@ -6224,7 +6288,10 @@ impl T<'_, '_> {
                 op: "opt_time_json",
                 args: vec![v],
             })),
-            _ => E::ToJson(Box::new(v)),
+            _ => {
+                let out = E::ToJson(Box::new(v.clone()));
+                self.in_load_order(&v, ty, out)
+            }
         }
     }
 
@@ -6486,6 +6553,20 @@ impl T<'_, '_> {
         let (a, at) = self.expr(line, cond)?;
         let (b, bt) = self.expr(line, otherwise)?;
         let text = |t: &Ty| matches!(t, Ty::Str) || matches!(t, Ty::Opt(x) if **x == Ty::Str);
+        // `$request->input('key') ?: 5`: the value as the request sent it, or the default.
+        if !(text(&at) && text(&bt))
+            && matches!(at, Ty::Opt(_))
+            && let Some(raw) = a.input_raw(true)
+        {
+            return Some((
+                E::IfElse(
+                    Box::new(E::JsonTruthy(Box::new(raw.clone()))),
+                    Box::new(raw),
+                    Box::new(self.to_json(b, &bt)),
+                ),
+                Ty::Json,
+            ));
+        }
         if !text(&at) || !text(&bt) {
             self.gap(
                 line,
@@ -7059,6 +7140,16 @@ impl T<'_, '_> {
                         },
                         Ty::OptModel(model),
                     ))
+                }
+                // The query carries `SoftDeletingScope`'s condition.
+                ("all", 0)
+                    if self
+                        .ctx
+                        .app
+                        .and_then(|a| a.model(&model))
+                        .is_some_and(|m| m.soft) =>
+                {
+                    self.expr(line, &soft::every_row(class))
                 }
                 ("all", 0) => Some((
                     E::All {

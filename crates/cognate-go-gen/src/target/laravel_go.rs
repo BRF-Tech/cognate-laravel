@@ -1234,10 +1234,11 @@ fn uses_bridge(app: &App) -> bool {
 }
 
 /// Whether the generated app keeps PHP's session on its web routes (bridgeapp/websession.go):
-/// an app with the bridge and web routes, or with session writes, whose PHP side is the
-/// session's owner (session/touch on every web request, as PHP's StartSession).
+/// an app with web routes, or with session writes, whose visitors' session is PHP's too
+/// (`BridgeWiring::shares_session`; session/touch on every web request, as PHP's StartSession).
 fn php_sessions(app: &App) -> bool {
-    uses_bridge(app) && (!app.routes.web.is_empty() || !app.bridge.session_keys.is_empty())
+    (app.bridge.shares_session() || tenancy(app))
+        && (!app.routes.web.is_empty() || !app.bridge.session_keys.is_empty())
 }
 
 /// The web group's `bridgeapp.PreventRequestForgery` as the app configures it (ir::CsrfConfig).
@@ -1588,8 +1589,26 @@ fn flash_routes(app: &App) -> String {
     let mut s = format!(
         "{HEADER}\npackage routes\n\nimport \"app/php\"\n\n// FlashReaders is this app's web routes that may show PHP's flash (php.ReadsFlash), each with\n// why: a route is one unless the generator proves its page doesn't read the flash.\n"
     );
+    let first: BTreeSet<String> = app
+        .routes
+        .web
+        .iter()
+        .filter(|r| {
+            app.validates_first
+                .iter()
+                .any(|f| f.methods == r.methods && f.uri == r.uri && f.domain == r.domain)
+        })
+        .map(|r| route_php_id(app, r))
+        .filter(|id| !id.is_empty())
+        .collect();
+    let first = first.iter().map(|id| quote(id)).collect::<Vec<_>>();
+    let first = format!(
+        "\n// ValidatesFirst is this app's web routes that validate the request before anything else: when\n// that refuses it, nothing has been written yet, and PHP can answer it instead.\nvar ValidatesFirst = []string{{{}}}\n",
+        first.join(", ")
+    );
     if readers.is_empty() {
         s.push_str("var FlashReaders = []php.FlashReader{}\n");
+        s.push_str(&first);
         return s;
     }
     s.push_str("var FlashReaders = []php.FlashReader{\n");
@@ -1602,6 +1621,7 @@ fn flash_routes(app: &App) -> String {
         );
     }
     s.push_str("}\n");
+    s.push_str(&first);
     s
 }
 
@@ -2544,6 +2564,7 @@ fn bootstrap(
     s.push_str("\tphp.CognateRoutes = routes.Cognate\n");
     if php_sessions(app) {
         s.push_str("\tphp.FlashReaders = routes.FlashReaders\n");
+        s.push_str("\tphp.ValidatesFirst = routes.ValidatesFirst\n");
     } else if !app.routes.web.is_empty() {
         s.push_str("\tphp.OwnSession = true\n");
     }

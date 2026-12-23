@@ -280,6 +280,13 @@ impl<'a> AppCtx<'a> {
         self.models.get(name)
     }
 
+    /// The body of the function `rust` (its generated name), if it is translated.
+    pub(super) fn body_of(&self, rust: &str) -> Option<Vec<S>> {
+        let fns = self.fns.borrow();
+        let f = fns.values().find(|f| f.rust == rust)?;
+        f.body.as_ref().ok().cloned()
+    }
+
     /// The function `rust` (its generated name), what it loads.
     pub(super) fn loads_of(&self, rust: &str) -> Option<super::loads::Loads> {
         self.fns
@@ -844,10 +851,7 @@ pub enum AppE {
     /// `$request->safe()->only([...])` and `except([...])`: the validated input `of`, and the rule
     /// keys of it that are left, in the order PHP gives them (those the request hasn't got are
     /// left out).
-    ValidatedPick {
-        of: Box<E>,
-        keys: Vec<String>,
-    },
+    ValidatedPick { of: Box<E>, keys: Vec<String> },
     /// No value yet of a variable of this optional type.
     NoneOf(Ty),
     /// An object the container gives a body: a container singleton the app's service providers
@@ -1158,11 +1162,7 @@ impl QEnd {
     pub fn gives_models(&self) -> bool {
         matches!(
             self,
-            QEnd::Get
-                | QEnd::Page(..)
-                | QEnd::First
-                | QEnd::FirstOrFail
-                | QEnd::Find(..)
+            QEnd::Get | QEnd::Page(..) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
         )
     }
 }
@@ -1784,9 +1784,10 @@ impl T<'_, '_> {
                 if let Expr::Var(v) = &**object {
                     self.load_statements.insert(v.clone());
                 }
-                if let (Expr::Var(v), Some(scope)) = (&**object, self.scopes.last().copied())
+                if let Expr::Var(v) = &**object
                     && !self.reassigned(v)
                 {
+                    let scope = self.scopes.last().copied().unwrap_or(0);
                     let names = args.iter().flat_map(|a| match &a.value {
                         Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
                         one => vec![one],
@@ -2311,7 +2312,10 @@ impl T<'_, '_> {
         let rules = self.app()?.input_keys.borrow().get(name).cloned()?;
         let named: Vec<&str> = args[1..].iter().filter_map(|a| a.value.as_str()).collect();
         let under = |key: &str, of: &str| {
-            key == of || key.strip_prefix(of).is_some_and(|rest| rest.starts_with('.'))
+            key == of
+                || key
+                    .strip_prefix(of)
+                    .is_some_and(|rest| rest.starts_with('.'))
         };
         let left: Vec<String> = if only {
             named
@@ -2972,6 +2976,9 @@ impl T<'_, '_> {
                     E::Binary(*op, Box::new(lv), Box::new(rv), t),
                     Ty::Bool,
                 )))
+            }
+            Expr::Call(name, args) if name == "now" && args.is_empty() => {
+                Some(Some((E::Now, Ty::Time)))
             }
             _ => None,
         }
@@ -4217,6 +4224,21 @@ impl T<'_, '_> {
     }
 
     fn unwrap_or(&mut self, line: u32, lv: E, lt: Ty, rv: E, rt: Ty) -> Option<(E, Ty)> {
+        // `$request->input('key') ?? 5`: the value as the request sent it, or the default.
+        if let Ty::Opt(inner) = &lt
+            && !matches!(&rt, Ty::Null | Ty::Opt(_))
+            && **inner != rt
+            && let Some(raw) = lv.input_raw(true)
+        {
+            let d = self.to_json(rv, &rt);
+            return Some((
+                E::App(Box::new(AppE::Php {
+                    op: "json_or",
+                    args: vec![raw, d],
+                })),
+                Ty::Json,
+            ));
+        }
         match (&lt, &rt) {
             (Ty::Json, _) => {
                 let d = self.to_json(rv, &rt);
@@ -4706,7 +4728,10 @@ impl T<'_, '_> {
             match cur {
                 Expr::MethodCall { object, method, .. }
                     if n == 0
-                        && matches!(method.as_str(), "delete" | "update" | "forceDelete" | "restore")
+                        && matches!(
+                            method.as_str(),
+                            "delete" | "update" | "forceDelete" | "restore"
+                        )
                         && matches!(
                             &**object,
                             Expr::MethodCall { .. } | Expr::StaticCall { .. }
@@ -5203,12 +5228,14 @@ impl T<'_, '_> {
                         model: m.clone(),
                     }));
                     self.held_passed(p, &f, &passed);
+                    self.order_passed(p, &f, &passed);
                     out.push(passed);
                 }
                 Some(a) => {
                     let (v, ty) = self.expr(line, &a.value)?;
                     self.passed(&p.name, &f.loads, &a.value);
                     self.held_passed(p, &f, &v);
+                    self.order_passed(p, &f, &v);
                     let v = self.coerce(line, v, &ty, &p.ty)?;
                     out.push(v);
                 }
@@ -7320,11 +7347,7 @@ impl T<'_, '_> {
 
     /// The orders of the relations on `paths`, as their definitions give them, for
     /// [`AppE::ViewLoad`]. `None` with a gap for one on a column the model doesn't map.
-    pub(super) fn relation_orders(
-        &mut self,
-        line: u32,
-        paths: &[LoadPath],
-    ) -> Option<LoadClauses> {
+    pub(super) fn relation_orders(&mut self, line: u32, paths: &[LoadPath]) -> Option<LoadClauses> {
         let mut out = LoadClauses::new();
         for path in paths {
             for n in 1..=path.len() {
@@ -7364,7 +7387,11 @@ impl T<'_, '_> {
         );
         let (Some(m), true) = (target, known) else {
             let at = format!("`{}::{}`", step.0, rel.php_name);
-            self.app_gap(line, "load() with a constraint on a relation of this kind", at);
+            self.app_gap(
+                line,
+                "load() with a constraint on a relation of this kind",
+                at,
+            );
             return None;
         };
         // A related row that is deleted is null in PHP: the field has to be optional.
@@ -7484,11 +7511,15 @@ impl T<'_, '_> {
                 before.contains(p) || self.php_loaded.iter().any(|(v, _, q)| v == var && q == p)
             })
         {
-            self.app_gap(line, "load() of a relation loaded before", format!("`${var}`"));
+            self.app_gap(
+                line,
+                "load() of a relation loaded before",
+                format!("`${var}`"),
+            );
             return None;
         }
         // PHP registers what a branch loaded for the rest of the body only when it ran.
-        let top = self.scopes.len() == 1;
+        let top = self.scopes.is_empty();
         if !top && wanted.iter().any(|(_, f)| f.is_some()) {
             return None;
         }
@@ -7530,6 +7561,8 @@ impl T<'_, '_> {
                 let parts: Vec<&str> = p.split('.').collect();
                 loaded.extend((1..=parts.len()).map(|n| parts[..n].join(".")));
             }
+            let names: Vec<String> = wanted.iter().map(|(p, _)| p.clone()).collect();
+            self.loaded_here(var, &names, &paths);
         }
         Some(vec![S::Assign {
             name: var.to_owned(),
@@ -7548,9 +7581,11 @@ impl T<'_, '_> {
         self.relation_reach(model, path)
             && self.relation_steps(model, path).is_some_and(|steps| {
                 steps.iter().all(|(m, field)| {
-                    self.app()
-                        .and_then(|a| a.model(m))
-                        .is_some_and(|m| m.relations.iter().any(|r| r.field == *field && r.order.is_empty()))
+                    self.app().and_then(|a| a.model(m)).is_some_and(|m| {
+                        m.relations
+                            .iter()
+                            .any(|r| r.field == *field && r.order.is_empty())
+                    })
                 })
             })
     }
@@ -8773,7 +8808,8 @@ impl T<'_, '_> {
                 }
             };
             if let Some(op) = op {
-                q.filters.push((super::soft::DELETED_AT.to_owned(), op, E::Null));
+                q.filters
+                    .push((super::soft::DELETED_AT.to_owned(), op, E::Null));
             }
             links.retain(|l| !trashed(l));
         }

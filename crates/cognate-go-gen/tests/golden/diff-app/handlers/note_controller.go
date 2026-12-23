@@ -34,7 +34,8 @@ func NoteControllerIndex(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/notes`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: call of `NoteController::create()`, not translated).
+// cognate-go: body not translated by Cognate (not translated yet: the logged-in user).
+// - the logged-in user at app/Http/Controllers/NoteController.php:47
 // - call of `NoteController::create()`, not translated at app/Http/Controllers/NoteController.php:47
 // - ->…->header() at app/Http/Controllers/NoteController.php:49
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -117,7 +118,7 @@ func NoteControllerUpdate(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/notes/{note}/attachments`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/NoteController.php:73` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/NoteController.php:74` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func NoteControllerAttach(r *web.Request, params []string) *web.Response {
 	note_key, ok := php.ParamInt(params[0])
@@ -131,6 +132,11 @@ func NoteControllerAttach(r *web.Request, params []string) *web.Response {
 	}
 	note := cognate_go1
 	_ = note
+	_cognate_valid0, err := inputs.ValidateNoteAttachInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = _cognate_valid0
 	return php.NotTranslated()
 }
 

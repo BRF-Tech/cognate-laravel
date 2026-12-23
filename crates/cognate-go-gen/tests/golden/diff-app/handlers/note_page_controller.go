@@ -6,8 +6,10 @@
 package handlers
 
 import (
+	"app/inputs"
 	"app/models"
 	"app/php"
+	"go.laravel.com/auth"
 	"go.laravel.com/web"
 )
 
@@ -15,12 +17,22 @@ import (
 //
 // Routes: `POST notes`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: call of `NoteController::create()`, not translated).
-// - call of `NoteController::create()`, not translated at app/Http/Controllers/NotePageController.php:21
-// - undefined variable at app/Http/Controllers/NotePageController.php:23
-// - undefined variable at app/Http/Controllers/NotePageController.php:23
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/NotePageController.php:21` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func NotePageControllerStore(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := inputs.ValidateNotePageStoreInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data := cognate_go1
+	_ = data
+	cognate_go2 := auth.User[models.User](r)
+	cognate_go3, err := php.MustSome(cognate_go2, "user")
+	if err != nil {
+		return web.Fail(err)
+	}
+	auth_user := cognate_go3
+	_ = auth_user
 	return php.NotTranslated()
 }
 

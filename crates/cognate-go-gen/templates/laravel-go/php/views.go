@@ -28,6 +28,14 @@ import (
 // errors/), set by the generated bootstrap from the embedded files.
 var Views fs.FS
 
+type pageTokenKey struct{}
+
+// WithPageToken gives the request's views the CSRF token of PHP's session, which csrf_token() and
+// @csrf print where the PHP app's session is the one its forms are checked against.
+func WithPageToken(r *web.Request, token string) *web.Request {
+	return r.WithContext(context.WithValue(r.Context(), pageTokenKey{}, token))
+}
+
 // Undefined is what a template reads for a key the data doesn't have:
 // it prints as "" and is false, and `is defined` tells it apart from null.
 type Undefined struct{}
@@ -299,7 +307,13 @@ func routeEncode(s string) string {
 // funcs are the functions the converted views call, for one request.
 func funcs(r *web.Request) template.FuncMap {
 	token := func() string {
-		if r != nil && r.HasSession() {
+		if r == nil {
+			return ""
+		}
+		if token, ok := r.Value(pageTokenKey{}).(string); ok {
+			return token
+		}
+		if r.HasSession() {
 			return r.Session().Token()
 		}
 		return ""
@@ -725,9 +739,22 @@ func viewJSON(v any, flags int) (string, error) {
 }
 
 // viewJS is Js::from($v)->toHtml(): text between single quotes, an array as the text
-// JSON.parse() reads, anything else as its JSON.
+// JSON.parse() reads, anything else as its JSON. Laravel 13 writes other than ASCII text as it is
+// (JSON_UNESCAPED_UNICODE in Js::REQUIRED_FLAGS), Laravel 12 escapes it.
 func viewJS(v any) (string, error) {
-	const flags = JSONBlade | JSONUnescapedUnicode
+	plain, err := viewJSOf(v, JSONBlade|JSONUnescapedUnicode)
+	if err != nil || LaravelMajor == 13 {
+		return plain, err
+	}
+	escaped, err := viewJSOf(v, JSONBlade)
+	if err != nil || LaravelMajor == 12 || escaped == plain {
+		return escaped, err
+	}
+
+	return "", NotTranslatedHere("Js::from() of text other than ASCII without the app's Laravel version")
+}
+
+func viewJSOf(v any, flags int) (string, error) {
 	text, err := viewJSON(v, flags)
 	if err != nil || text == "[]" || text == "{}" {
 		return text, err

@@ -9,8 +9,10 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/model"
 
 	"app/bootstrap"
+	"app/models"
 )
 
 // TestTheAppStarts builds the app as main does and serves one request to a path no route
@@ -29,4 +31,57 @@ func TestTheAppStarts(t *testing.T) {
 	if res.Code != http.StatusNotFound {
 		t.Fatalf("GET /cognate-go-boot-check: %d, want 404\n%s", res.Code, res.Body)
 	}
+}
+
+// TestTheModelsAreRead has Laravel Go read each model's fields and tags, as its first query
+// does: it panics on a tag it doesn't know.
+func TestTheModelsAreRead(t *testing.T) {
+	model.Query[models.AccessKey]()
+	model.Query[models.Beacon]()
+	model.Query[models.Bevor]()
+	model.Query[models.Bracer]()
+	model.Query[models.Cloak]()
+	model.Query[models.Coffer]()
+	model.Query[models.Coif]()
+	model.Query[models.Couter]()
+	model.Query[models.Cowl]()
+	model.Query[models.Drape]()
+	model.Query[models.Driftlog]()
+	model.Query[models.Fathomdeck]()
+	model.Query[models.Fathomlet]()
+	model.Query[models.Ferrule]()
+	model.Query[models.Gambeson]()
+	model.Query[models.Gauge]()
+	model.Query[models.Gorget]()
+	model.Query[models.Hood]()
+	model.Query[models.Jupon]()
+	model.Query[models.Kelpbed]()
+	model.Query[models.KeyIndex]()
+	model.Query[models.Mantle]()
+	model.Query[models.Mask]()
+	model.Query[models.Meter]()
+	model.Query[models.Note]()
+	model.Query[models.Pennant]()
+	model.Query[models.Pennon]()
+	model.Query[models.Plumb]()
+	model.Query[models.Prism]()
+	model.Query[models.Rack]()
+	model.Query[models.Reef]()
+	model.Query[models.Safe]()
+	model.Query[models.Sash]()
+	model.Query[models.Scabbard]()
+	model.Query[models.Shelf]()
+	model.Query[models.Shoal]()
+	model.Query[models.Shroud]()
+	model.Query[models.Sketch]()
+	model.Query[models.Sword]()
+	model.Query[models.Tabard]()
+	model.Query[models.Tassel]()
+	model.Query[models.Tasset]()
+	model.Query[models.Tenant]()
+	model.Query[models.Tidemark]()
+	model.Query[models.Vambrace]()
+	model.Query[models.Vane]()
+	model.Query[models.Veil]()
+	model.Query[models.Visor]()
 }

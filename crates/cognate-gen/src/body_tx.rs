@@ -1889,10 +1889,9 @@ impl WriteKind {
             WriteKind::Increment => (&["updating"], &["updated"]),
             WriteKind::Delete => (&["deleting"], &["deleted"]),
             WriteKind::SoftDelete => (&["deleting"], &["trashed", "deleted"]),
-            WriteKind::ForceDelete => (
-                &["forceDeleting", "deleting"],
-                &["deleted", "forceDeleted"],
-            ),
+            WriteKind::ForceDelete => {
+                (&["forceDeleting", "deleting"], &["deleted", "forceDeleted"])
+            }
             WriteKind::Restore => (&["restoring"], &["restored"]),
         }
     }

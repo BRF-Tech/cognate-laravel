@@ -605,8 +605,15 @@ to PHP as before.
 
 **Whether the app needs PHP.** `needs_php` in `cognate/report.json`, printed after the coverage,
 lists every route, handler, guard and tenant the generated app answers through the PHP app. With
-an empty list it runs on its own, with its own session. With any entry, the `web` routes use PHP's
-session and need the PHP app running. Changing or removing the listed parts makes it independent.
+an empty list it runs on its own. With any entry it needs the PHP app running. Changing or removing
+the listed parts makes it independent.
+
+**Whose session it uses.** `session` in the same report is `php` or `own`, and is left out of an app
+without `web` routes. The `web` routes use PHP's session where PHP answers a forwarded page that has
+one, logs in the users of another guard, resolves the tenant or reads a key the app writes. A call of
+a package and a forwarded route without a session leave the app its own. Behind the connector an app
+with its own session answers every route that has one, or none
+([connector.md](connector.md#compilation)).
 
 **Middleware** with a Laravel Rust counterpart is mapped: `auth` (default guard) →
 `Authenticate`, `guest` → `RedirectIfAuthenticated`, `verified` → `RequireVerifiedEmail`,
@@ -766,10 +773,12 @@ a client would get its `429` at other times and with another `Retry-After`. Sinc
 HTTP kernel lists a limiter in the group, gets a `501` on every route of the group, and the report
 names the limiter on each of them. Behind the connector, PHP answers these routes.
 
-Sessions aren't shared between the two apps (see [compat.md](compat.md#sessions) and
-[bridge.md](bridge.md)), so `Authenticate` in the Rust app sees a user logged in to PHP as a
-guest until the session question is wired through the bridge's `PhpUser`. Routes a package owns
-don't have this problem: they go to PHP whole, with the browser's cookies.
+**Who is logged in, in an app that uses PHP's session.** When `session` in the report is `php`, PHP
+logs the visitors in, and the target framework's guard, which reads its own session, would take each
+of them for a guest. So a route with a session that runs `auth`, `guest` or `verified`, and a handler
+that reads the user, answer `501` there, and the report names each one. Behind the connector PHP
+answers these routes. An app with a session of its own logs its visitors in itself
+([below](#the-logged-in-user-authattempt-login-and-logout)).
 
 ### Redirect routes
 
@@ -936,7 +945,10 @@ routes) isn't translated: those routes are forwarded whole and PHP runs it there
   null when missing or empty; 501 for `false`, a list or an object, which PHP keeps as they are).
   The body is read and put back for the rest of the request
   (`crate::http::middleware::input_text`). `$a ?: $b` is lazy, so the body is only read when PHP
-  reads it;
+  reads it. An answer has the value as it was sent, `7` or `true` as well as text, with a
+  default of any type after `??` or `?:`. In a handler `$request->key` and `$request['key']` read
+  the same, unless the app takes a file in that field, the route has a parameter of that name or the
+  handler changes the input: those answer 501;
 - `$this->service->method(...)` on a constructor-injected app class that the services generator
   translated ([below](#application-services)): the service is constructed with `new()` and called
   with text, integers, floats and booleans; its `php_rt::Value` result is a JSON value, as PHP's
@@ -1103,7 +1115,7 @@ password and an unknown email give the same answer, after the same work.
 
 These answer `501`, and the report says why:
 
-- an app that still needs the PHP app and has `web` routes: it shares PHP's session, and a login of its own would
+- an app whose `web` routes use PHP's session (`session` in the report is `php`): a login of its own would
   be a second one. The report's `needs_php` lists what to change;
 - a route without a session, or behind another guard (`auth:sanctum`);
 - credentials other than an email and a password. A condition such as `'active' => 1` is never dropped;
@@ -1272,6 +1284,11 @@ installs two middleware at the end of the `web` group in place of Laravel Rust's
   passed gets `XSRF-TOKEN` (not with `originOnly`, nor when the app's class turns
   `$addHttpCookie` off); a `419` has only the session cookie, as in PHP. A route that leaves the
   middleware out (`->withoutMiddleware(..)`) gets neither the check nor `XSRF-TOKEN`.
+- **A form PHP refuses** leaves its messages and old input in PHP's session, which the Rust app
+  can't write. They stay in the Rust app's own session only when this app served the browser the page
+  it goes back to. For any other page `php_session` hands the request to PHP
+  behind the connector, if the route validates before anything else (`VALIDATES_FIRST`), and
+  answers `501` where it can't ([the rule](connector.md#a-form-the-generated-app-refuses)).
 - **The cookies** are Symfony's: `expires` from the app's clock (`crate::clock`, the recorded
   time in a replay, as PHP's frozen Carbon) plus `session.lifetime`, `Max-Age` against the real
   time, the path, domain, `samesite` and `partitioned` from `config('session')`, `secure` from
@@ -2063,7 +2080,9 @@ that writes the PHP app's session (`$request->session()->..`, `session()->..`, `
   handler) and sent once, with PHP's order, when the handler has its outcome, as PHP's
   `StartSession` saves the session once after the action (also when the action threw: the
   routing pipeline renders the exception first). The body's database writes and transactions
-  run before it, as in PHP. When PHP's session got another ID (`regenerate()`, `migrate()`, a
+  run before it, as in PHP. A handler that calls `regenerate()` and renders a view with a CSRF token
+  (`@csrf`, `csrf_token()`) answers `501`: PHP prints the new token, which the app doesn't have yet.
+  When PHP's session got another ID (`regenerate()`, `migrate()`, a
   new session that a `put` started), the answer carries PHP's session cookie, which the response
   sets; the `web` group's `EncryptCookies` encrypts it as PHP's does (the same `APP_KEY`,
   [compat.md](compat.md#cookies)). An outcome that is an error can't carry it: the session is
@@ -2870,7 +2889,10 @@ URLs keep PHP's form, and `withQueryString()` adds the request's other query val
 
 These answer 501: `cursorPaginate()`, `appends()`, `fragment()`, `withPath()`, `through()`, the
 other arguments of `paginate()`, a page of a many-to-many relation or of a limited or locked query,
-a model with a `$perPage` of its own, and a paginator in a view.
+and a model with a `$perPage` of its own.
+
+In a view, a page is looped over and `links()` prints Laravel's own Tailwind view. An app that
+publishes a pagination view of its own or calls `Paginator::useBootstrap()` gets a 501 there.
 
 **Measured.** 33 requests against Laravel 13.46.0 and 12.78.0
 (`crates/cognate-gen/tests/fixtures/api-pages.php`): status and JSON body on both targets.
@@ -3511,7 +3533,9 @@ rules, with the views it includes and extends:
   (`Illuminate/Support/Js.php:73-97`, `:133-144`): a string as its JSON between single quotes,
   `[]` and `{}` as they are, another array as `JSON.parse('..')` of its JSON encoded again, a
   number, boolean or null as its JSON; every encoding with `REQUIRED_FLAGS` (`JSON_HEX_TAG |
-  JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE`, `:26-32`). `{{ }}` doesn't
+  JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE`, `:26-32`; Laravel 12's
+  has no `JSON_UNESCAPED_UNICODE`, so the app's version in php-facts decides, and without one text
+  other than ASCII answers 501). `{{ }}` doesn't
   escape it: Blade's `e()` prints an `Htmlable` as its `toHtml()`. Inside another expression
   (`'a'.Js::from($x)`) it is text and is escaped, as in PHP. A second argument (flags) is a gap.
 - `@php($x = ..)` and `@php ... @endphp` whose statements are assignments to variables →
@@ -3570,9 +3594,14 @@ rules, with the views it includes and extends:
 - Whitespace is Blade's: a directive drops the newline after it (PHP drops the newline after
   `?>`), an echo keeps it.
 
-What isn't converted is a gap of the handler that renders the view, with the view's file and
-line: Livewire and Filament directives `third_party`, Blade components (`<x-...>`), the block form
-`@lang ... @endlang` and other directives `not_yet`.
+An anonymous component (`resources/views/components`) becomes a template of its own: its `@props`
+with their defaults, the attributes a tag passes for them, the default slot and named slots. A class
+component, `<x-dynamic-component>`, a component that reads `$attributes` and one of a package are
+gaps of the handler that renders the view.
+
+What isn't converted is a gap of that handler too, with the view's file and line: Livewire and
+Filament directives `third_party`, the block form `@lang ... @endlang` and other directives
+`not_yet`.
 
 ## Localization
 
@@ -4125,7 +4154,9 @@ same nodes.
   `array_fill`, `array_merge`, ...), numbers (`round`, `intdiv`, `min`/`max`, `abs`, ...),
   `hash`/`hash_hmac` (SHA-256), `hash_equals`, `base64_*`, `bin2hex`, `hexdec`, `json_encode`,
   `json_decode(.., true)`, `mt_srand`/`mt_rand`, `random_int`/`random_bytes`, `config()`,
-  `time()` and `Carbon::now()->getTimestamp()`.
+  `time()` and `Carbon::now()->getTimestamp()`. `json_encode()` follows `JSON_HEX_*`,
+  `JSON_FORCE_OBJECT`, `JSON_PRETTY_PRINT`, `JSON_PRESERVE_ZERO_FRACTION`, `JSON_UNESCAPED_*` and
+  `JSON_THROW_ON_ERROR`; a constant of another flag is a gap, and a number that sets one answers 501.
 - A parameter the body assigns is a `mut` binding; `$a ?? $b` evaluates `$b` only when `$a` is
   null (a `match`, so `$b` may throw).
 - A method is translated in full or not at all. One that isn't returns `Cognate\NotTranslated`
@@ -4448,7 +4479,7 @@ diff_coverage?    { recorded, replayed, only[]?, complete { routes, verified_by_
 
 ## Not generated yet
 
-Feature tests (`#[laravel::test]`), form requests, event listeners, notifications and mail are
+Feature tests (`#[laravel::test]`), event listeners, notifications and mail are
 counted in `deferred` (from the audit) and planned. Translating a feature test needs
 what the differential test already replays (the request, the acting user, the database state),
 plus Pest's and PHPUnit's assertion APIs mapped to Laravel Rust's test client; until then the
@@ -4464,8 +4495,8 @@ differential test covers behaviour, on the same requests.
   `ValidatesAttributes::validateDate`, `Validation/Concerns/ValidatesAttributes.php:593-610`), and
   Eloquent's `asDateTime` passes what isn't `Y-m-d` or the connection's date format to
   `Date::parse` (`Database/Eloquent/Concerns/HasAttributes.php:1562-1606`); nothing in the app
-  narrows the format. laravel-rust 0.1.5 has no `strtotime()` grammar: its `date` rule takes
-  `YYYY-MM-DD` only (`laravel-rust-http` `src/validation/dates.rs:11-23`, `:141-151`). The route
+  narrows the format. The generated `date` rule has no `strtotime()` grammar either: it reads
+  `Y-m-d`, `Y-m-d H:i[:s]` and ISO 8601, and answers 501 for any other text. The route
   stays translated with a run-time gap: the forms the generated code reads (`Y-m-d`,
   `Y-m-d H:i(:s(.u))`, `T` or a space, `Z` or an offset) are written as PHP writes them, any other
   text answers 501. No recorded request sends the field. Closing it means porting
@@ -4571,7 +4602,8 @@ differential test covers behaviour, on the same requests.
 
 The [Rust application tests](../crates/cognate-gen/tests/app-tests) and
 [Go application tests](../crates/cognate-go-gen/tests/app-tests) send HTTP requests
-to the generated `routes-app`. They check unmatched API paths and `in` and `not_in`
+to the generated `routes-app`, and `bridge_form.rs` and the
+[Go bridge tests](../crates/cognate-go-gen/tests/bridge-tests) to `bridge-app`. They check unmatched API paths and `in` and `not_in`
 rules against the [API responses](../crates/cognate-gen/tests/fixtures/api-not-found.json)
 and [validation responses](../crates/cognate-gen/tests/fixtures/in-rule.json) from
 Laravel 12 and 13. A request for a missing row with an input the rules refuse gets the row's `404`,

@@ -476,8 +476,15 @@ fn php_json(value: &Value, flags: i64) -> Result<Value, Error> {
 
 /// `@js($x)` and `Js::from($x)`: Laravel's `Js::from($x)->toHtml()` (`crate::php::js_from`).
 fn php_js(value: Value) -> Result<Value, Error> {
-    Ok(Value::from(crate::php::js_from(&json_of(&value)?)))
+    const WHY: &str = "Js::from() of text other than ASCII without the app's Laravel version isn't translated";
+    crate::php::js_from(&json_of(&value)?, LARAVEL_MAJOR).map(Value::from).ok_or_else(|| {
+        crate::php::stop_request(WHY);
+        raise(WHY.to_owned())
+    })
 }
+
+/// The app's Laravel major (php-facts); `None` when the facts don't name it.
+const LARAVEL_MAJOR: Option<u64> = None;
 
 /// `foreach ($x as $k => $v)` over a list or a map: (key, value) pairs.
 fn php_items(value: Value) -> Result<Value, Error> {

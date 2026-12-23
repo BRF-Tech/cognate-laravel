@@ -32,6 +32,8 @@ pub struct ViewEntry {
     /// Where the view or a view it uses reads PHP's flash (php-session-csrf, `flash.rs`):
     /// `resources/views/sky.blade.php:12: old('target')`.
     pub flash: Vec<String>,
+    /// The view or a view it uses prints the session's CSRF token.
+    pub prints_token: bool,
     /// The view or a view it uses reads who is logged in.
     pub uses_user: bool,
     /// What they leave to the handler (`blade::Converted::asks`).
@@ -362,6 +364,7 @@ impl<'f> Views<'f> {
         // What each view reads of the handler's variables that isn't a paginator to it.
         let mut others: Vec<(String, BTreeSet<String>)> = Vec::new();
         let mut flash = Vec::new();
+        let mut prints_token = false;
         // Each view with the variables the views around it set (a call on one of them isn't on
         // the handler's value) and the Blade files around it.
         let mut todo = vec![(name.to_owned(), BTreeSet::new(), Vec::new())];
@@ -386,6 +389,8 @@ impl<'f> Views<'f> {
                     compares.extend(c.compares.iter().cloned());
                     uses_locale |= c.uses_locale;
                     uses_user |= c.uses_user;
+                    prints_token |=
+                        c.template.contains("csrf_token()") || c.template.contains("csrf_field()");
                     cases.extend(c.cases.iter().cloned());
                     let theirs = |v: &&String| !set.contains(*v);
                     pages.extend(c.pages.iter().filter(theirs).cloned());
@@ -485,6 +490,7 @@ impl<'f> Views<'f> {
             calls,
             uses_vite,
             flash,
+            prints_token,
             uses_user,
             asks,
             cases,

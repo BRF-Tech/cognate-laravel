@@ -47,7 +47,7 @@ CI runs [common packages](docs/bridge.md#the-package-matrix) from Rust end to en
 
 ## 2. Convert
 
-> **Most routes of most ordinary apps answer `501` today.** In one sample blog app with 52 routes, about one route in ten was translated in full. We are working on the common patterns in [the table below](#what-works-and-what-answers-501). [Connect](#1-connect) doesn't depend on any of this.
+> **Many routes of ordinary apps still answer `501` today.** In one sample blog app with 52 routes, 34 gave PHP's answer on Laravel Rust and 30 on Laravel Go. We are working on the common patterns in [the table below](#what-works-and-what-answers-501). [Connect](#1-connect) doesn't depend on any of this.
 
 1. **Collect facts.** `cognate-facts` reads types, routes and models from a copy of the PHP app.
 2. **Audit.** `cargo cognate audit` reports what needs care and how each Composer package maps.
@@ -69,19 +69,22 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | Routes, middleware, inline `validate()`, handlers | Translated by rules; other constructs answer 501 | Fewer constructs than Rust |
 | Validation rules | The common rules run as Laravel runs them: on the value as it was sent, in the rules' order, with its English messages. Any other rule answers 501 | The same |
 | Laravel's own routes (`/up`, `sanctum/csrf-cookie`, `Route::view()`) | Yes; forwarded to PHP where the app listens to the health event or the route's settings can't be read | The same |
-| Form requests | 501 | 501 |
+| Form requests (`store(StorePostRequest $request)`) | Yes, for a class with `rules()`, `messages()`, `attributes()` and a one-line `authorize()`; `prepareForValidation()`, `withValidator()`, `after()` and computed rules answer 501 | The same |
 | Models and relations | Yes; some relations in JSON answer 501 | Fewer: only belongs-to, has-one and has-many relations load |
-| Models with `SoftDeletes`, or a package trait other than Sanctum's `HasApiTokens` | 501 where the model is used | 501 where the model is used |
+| `SoftDeletes` | Yes: queries, relations and route binding leave the deleted rows out, and `delete()`, `restore()`, `forceDelete()`, `withTrashed()` and `onlyTrashed()` work; `destroy()`, `pluck()`, `firstOrCreate()` and `updateOrCreate()` on such a model answer 501 | The same |
+| Models with a package trait other than Sanctum's `HasApiTokens` | 501 where the model is used | 501 where the model is used |
+| `withCount('comments')` | Yes; a condition, an alias or `orderBy('comments_count')` answers 501 | The same; many-to-many relations answer 501 |
 | `create([...])`, `update([...])` with the keys written out | Yes; some cases answer 501 | Yes; more cases answer 501 |
 | `create($data)`, `update($data)`, `fill($data)` with a whole array | Yes, for the array `$request->validate([...])` returned, changed or not; 501 for any other array | The same |
 | `$model->delete()`, `destroy($id)` | Yes; 501 when an observer listens to `deleting`, or its `deleted` can't be translated | The same |
-| `paginate()`, `simplePaginate()` in JSON answers | Yes; `cursorPaginate()`, `appends()` and a page in a view answer 501 | The same |
+| `paginate()`, `simplePaginate()` in JSON answers | Yes; `cursorPaginate()` and `appends()` answer 501 | The same |
+| `{{ $posts->links() }}` and a page in a view | Translated for Laravel's own Tailwind view; not compared with PHP yet | The same |
 | API resources (`new PostResource($post)`, `PostResource::collection($posts)`, `whenLoaded()`) | Yes, for a class with one `toArray()` that returns an array; `when()`, `mergeWhen()` and `ResourceCollection` classes answer 501 | The same |
 | `redirect()`, `back()`, `to_route()` with `with()`, `withErrors()`, `withInput()`, `onlyInput()` | Yes, in the generated app's own session; 501 where the app keeps PHP's session through the bridge | The same |
 | Service classes, Blade views, language files | Translated by rules; other constructs answer 501 | Fewer constructs than Rust |
-| Blade components (`<x-...>`), component layouts too | 501 | 501 |
+| Blade components (`<x-...>`), component layouts too | Yes, for anonymous components with attributes and a default slot; class components, `<x-dynamic-component>` and `$attributes` answer 501 | The same |
 | Jobs and console commands | Translated by rules | Not yet |
-| Gates and policies (`can:`, `Gate::authorize()`, `$this->authorize()`) | 501 | 501 |
+| Policies (`Gate::authorize()`, `$user->can()`, `@can`) | Yes, for the policy Laravel finds by the model's name; `before()`, any other gate and the `can:` middleware answer 501 | The same |
 | Laravel's HTTP client | Yes | Not yet |
 | Package calls inside a handler | Some, through the bridge | Not yet |
 | Package routes (Filament, Livewire, Horizon) | Forwarded to PHP | Forwarded to PHP |

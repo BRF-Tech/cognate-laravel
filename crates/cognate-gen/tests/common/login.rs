@@ -60,7 +60,9 @@ fn cases() -> Vec<Case> {
         case(
             "the user's own password, then a logout",
             auth,
-            format!("$request->validate(['password' => ['required', 'current_password']]);\n$user = $request->user();\n$name = $user->name;\nAuth::logout();\n{LEAVE}"),
+            format!(
+                "$request->validate(['password' => ['required', 'current_password']]);\n$user = $request->user();\n$name = $user->name;\nAuth::logout();\n{LEAVE}"
+            ),
             None,
         ),
         case(
@@ -151,6 +153,21 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
     for case in cases() {
         run(generate, app, &facts, &case, None);
     }
+    for (what, page, why) in [
+        (
+            "a page with the user's name",
+            "@auth\n{{ auth()->user()->name }}\n@endauth\n",
+            None,
+        ),
+        (
+            "a page that prints the user whole",
+            "{{ auth()->user() }}\n",
+            Some("`User::starred`"),
+        ),
+    ] {
+        let case = case(what, &["web"], "return view('door');", why);
+        run_with(generate, app, &starred(&facts), &case, None, Some(page));
+    }
     let shares = "shares its session";
     let package = route(
         "sanctum/token",
@@ -164,6 +181,27 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
     }
 }
 
+/// The facts of `User` with a many-to-many relation (`STARRED`), which PHP's JSON shows with a
+/// `pivot`.
+fn starred(facts: &Value) -> Value {
+    let mut facts = facts.clone();
+    let user = facts["laravel"]["models"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|m| m["class"] == "App\\Models\\User")
+        .unwrap();
+    user["raw"]["relations"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "name": "starred", "type": "BelongsToMany", "related": "App\\Models\\Note"
+        }));
+    facts
+}
+
+const STARRED: &str = "\n    const LOADS = 'starred';\n\n    public function starred()\n    {\n        return $this->belongsToMany(Note::class, 'notes', 'user_id', 'id');\n    }\n}\n";
+
 fn run(
     generate: &dyn Fn(&Path, &Path) -> Generated,
     app: &Path,
@@ -171,10 +209,30 @@ fn run(
     case: &Case,
     also: Option<&Value>,
 ) {
+    run_with(generate, app, facts, case, also, None);
+}
+
+/// With a `page`: the view `door`, in an app whose user has `STARRED`.
+fn run_with(
+    generate: &dyn Fn(&Path, &Path) -> Generated,
+    app: &Path,
+    facts: &Value,
+    case: &Case,
+    also: Option<&Value>,
+    page: Option<&str>,
+) {
     let what = case.what;
     let dir = tempfile::tempdir().unwrap();
     let to = dir.path().join("app");
     copy(app, &to);
+    if let Some(page) = page {
+        std::fs::create_dir_all(to.join("resources/views")).unwrap();
+        std::fs::write(to.join("resources/views/door.blade.php"), page).unwrap();
+        let file = to.join("app/Models/User.php");
+        let text = std::fs::read_to_string(&file).unwrap();
+        let end = text.rfind('}').unwrap();
+        std::fs::write(&file, format!("{}{STARRED}", &text[..end])).unwrap();
+    }
     std::fs::write(
         to.join("app/Http/Controllers/DoorController.php"),
         format!(

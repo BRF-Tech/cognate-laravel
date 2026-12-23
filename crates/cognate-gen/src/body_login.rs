@@ -240,6 +240,18 @@ fn session_method(e: &Expr) -> Option<&str> {
 /// Reads the guard's user once: the handler with that read in place of its questions to the guard.
 /// The error is why it stays as PHP wrote it.
 pub fn open(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
+    name_user(f, guard, key);
+    if guard.model.is_none() {
+        // A `current_password` rule needs the user just as well: without one, the read it is
+        // given names the reason.
+        let read = Expr::Call(READ.to_owned(), Vec::new());
+        for s in &mut f.body {
+            php::rewrite_stmt(s, &mut |e| crate::inputs::give_password(e, &read));
+        }
+    }
+}
+
+fn name_user(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
     let first_change = f.body.iter().position(|s| any(s, changes));
     guard.changes = first_change.is_some();
     if guard.changes

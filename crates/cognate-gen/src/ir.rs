@@ -111,6 +111,8 @@ pub struct App {
     pub http: HttpSettings,
     /// The `web` routes that may show PHP's flash (php-session-csrf, fail closed: `flash.rs`).
     pub flash_readers: Vec<FlashReader>,
+    /// The `web` routes that validate the request before anything else.
+    pub validates_first: Vec<ValidatesFirst>,
 }
 
 impl App {
@@ -123,6 +125,7 @@ impl App {
         app.routes.plain = self.rust_order.plain.clone();
         app.dispatchers = self.rust_order.dispatchers.clone();
         app.flash_readers = self.rust_order.flash_readers.clone();
+        app.validates_first = self.rust_order.validates_first.clone();
         app
     }
 }
@@ -420,6 +423,20 @@ impl BridgeWiring {
             || !self.session_keys.is_empty()
             || self.end_tenant
     }
+
+    /// Whether the app's `web` routes keep PHP's session. A visitor has one session: where the PHP
+    /// app answers some of the pages, asks for the login or reads a key, both sides use PHP's. A
+    /// call of a package and a forwarded route without a session leave the app its own.
+    ///
+    /// A tenant counts: PHP may keep each tenant's sessions apart, and the app's own wouldn't be.
+    pub fn shares_session(&self) -> bool {
+        self.forward.iter().any(|f| f.session)
+            || self.tenant
+            || self.queue_tenant
+            || !self.guards.is_empty()
+            || !self.session_keys.is_empty()
+            || self.end_tenant
+    }
 }
 
 /// One `http_forward` prefix: every path at or below it goes to the PHP app whole.
@@ -431,6 +448,8 @@ pub struct ForwardPrefix {
     pub packages: Vec<String>,
     /// How many PHP routes it carries.
     pub routes: usize,
+    /// A route under it starts a session, or php-facts doesn't say.
+    pub session: bool,
 }
 
 /// A local disk Laravel serves (`'serve' => true`): `GET {uri}/{path}` (`ServeFile`) and
@@ -998,6 +1017,18 @@ pub struct RustOrder {
     pub not_here: Vec<(String, String)>,
     /// [`App::flash_readers`] for this registration.
     pub flash_readers: Vec<FlashReader>,
+    /// [`App::validates_first`] for this registration.
+    pub validates_first: Vec<ValidatesFirst>,
+}
+
+/// A `web` route whose handler validates the request before it does anything else, behind
+/// middleware that writes nothing: when its first validation refuses the request, nothing has been
+/// written yet, and PHP can answer the same request instead (`flash.rs`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatesFirst {
+    pub methods: Vec<String>,
+    pub uri: String,
+    pub domain: Option<String>,
 }
 
 /// A `web` route the Rust app answers that may show what PHP flashed for the request (php-session-csrf,

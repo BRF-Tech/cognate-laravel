@@ -15,13 +15,16 @@ use crate::http::inputs::note_page_controller_inputs::*;
 ///
 /// Routes: `POST notes`.
 ///
-/// cognate: body not translated (not translated yet: call of `NoteController::create()`, not translated).
-/// - call of `NoteController::create()`, not translated at app/Http/Controllers/NotePageController.php:21: trim() with these argument types at app/Http/Controllers/NoteController.php:91
-/// - undefined variable at app/Http/Controllers/NotePageController.php:23: `$note`
-/// - undefined variable at app/Http/Controllers/NotePageController.php:23: `$note`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn store() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\NotePageController@store isn't translated (see cognate/report.json)"))
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/NotePageController.php:21` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - call of `NoteController::create()`, not translated at app/Http/Controllers/NotePageController.php:21
+/// - undefined variable at app/Http/Controllers/NotePageController.php:23
+/// - undefined variable at app/Http/Controllers/NotePageController.php:23
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let data = crate::http::rules::validate::<crate::http::inputs::note_page_controller_inputs::NotePageStoreInput>(&mut request, &[]).await?;
+    let auth_user = crate::php::must_some(request.user::<crate::models::User>().await?, "user".to_owned())?;
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NotePageController.php:21, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\NotePageController@create` (app/Http/Controllers/NotePageController.php:13).

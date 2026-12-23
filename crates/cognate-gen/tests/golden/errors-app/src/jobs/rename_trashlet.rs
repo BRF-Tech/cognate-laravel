@@ -18,15 +18,19 @@ pub struct RenameTrashlet {
 
 #[job(name = "App\\Jobs\\RenameTrashlet")]
 impl RenameTrashlet {
-    /// cognate: `handle()` not translated:
-    /// - Trashlet::query()->find() at app/Jobs/RenameTrashlet.php:24: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-    /// - undefined variable at app/Jobs/RenameTrashlet.php:25: `$trashlet`
-    /// - undefined variable at app/Jobs/RenameTrashlet.php:25: `$trashlet`
-    /// - assignment to a property or array element at app/Jobs/RenameTrashlet.php:29: only `$var = ...` is translated so far
-    /// - ->save() at app/Jobs/RenameTrashlet.php:30
-    /// Until it is, the job fails (and is retried), it never passes silently.
+    /// cognate: translated by rules from `handle()`.
     async fn handle(self) -> laravel::Result<()> {
-        let _ = self;
-        Err(crate::php::not_translated("App\\Jobs\\RenameTrashlet::handle() isn't translated (see cognate/report.json)"))
+        let trashlet = Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::id.eq(self.trashlet_id)).first().await?;
+        let Some(mut trashlet) = trashlet.clone() else {
+            return Ok(());
+        };
+        let cognate_was_trashlet_code = trashlet.code.clone();
+        trashlet.code = "renamed".to_owned();
+        if trashlet.code != cognate_was_trashlet_code {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)) { code: trashlet.code.clone(), updated_at: cognate_now.clone() }).await?;
+            trashlet.updated_at = cognate_now;
+        }
+        Ok(())
     }
 }

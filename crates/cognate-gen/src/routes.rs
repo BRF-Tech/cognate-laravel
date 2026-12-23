@@ -21,6 +21,7 @@ pub struct Output {
     pub routes: ir::Routes,
     /// The `web` routes that may show PHP's flash (php-session-csrf, `flash.rs`).
     pub flash_readers: Vec<ir::FlashReader>,
+    pub validates_first: Vec<ir::ValidatesFirst>,
     pub dispatchers: Vec<ir::Dispatcher>,
     /// The Laravel Rust target's registration in PHP's order across patterns.
     pub rust_order: ir::RustOrder,
@@ -137,6 +138,27 @@ pub fn is_web(middleware: &[String]) -> bool {
     middleware
         .iter()
         .any(|m| m == "web" || WEB_MEMBERS.contains(&m.as_str()))
+}
+
+/// Whether PHP starts a session for a route, Sanctum's for a page of the app's own included. Without the resolved middleware (`middleware_expanded`)
+/// a group or an alias this doesn't know may hold `StartSession`: it counts as one that does.
+pub fn starts_session(r: &PhpRoute) -> bool {
+    match &r.middleware_expanded {
+        Some(expanded) => expanded.iter().any(|m| {
+            let class = m.split_once(':').map_or(m.as_str(), |(class, _)| class);
+            m == "web"
+                || matches!(
+                    class.rsplit('\\').next(),
+                    Some("StartSession" | "EnsureFrontendRequestsAreStateful")
+                )
+        }),
+        None => {
+            is_web(&r.middleware)
+                || r.middleware
+                    .iter()
+                    .any(|m| !m.contains('\\') && m != "api" && m != "Closure")
+        }
+    }
 }
 
 /// Middleware both groups run (route model binding happens in the handler in Laravel Rust).
@@ -275,6 +297,11 @@ pub(crate) fn analyze_with_tables(
         php_session.then(|| {
             "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one".to_owned()
         })
+    });
+    // The target framework's guard reads the login from its own session. Where the pages use PHP's,
+    // PHP logs the visitors in, and every one of them would be a guest here.
+    let shared_login = php_session.then(|| {
+        "the app's pages use PHP's session (cognate/report.json, `session`), which holds the login: the app's own guard would take a logged-in visitor for a guest".to_owned()
     });
     b.login_refused = body::login::unlike_php(facts);
     let mut redirect_routes: Vec<ir::RedirectRoute> = Vec::new();
@@ -694,7 +721,11 @@ pub(crate) fn analyze_with_tables(
                 bind_at.get_or_insert(middleware.len());
             }
             let mapped = map_middleware(m);
-            // A guard middleware without a session guard to run it on: a 501 stub.
+            // A guard middleware without a session guard to run it on, or whose login is in PHP's
+            // session: a 501 stub. Without a session PHP's guard finds nobody either.
+            let no_guard = no_guard
+                .as_ref()
+                .or_else(|| shared_login.as_ref().filter(|_| starts_session(r)));
             if let (
                 Some(
                     MiddlewareRef::Authenticate
@@ -702,7 +733,7 @@ pub(crate) fn analyze_with_tables(
                     | MiddlewareRef::RequireVerifiedEmail,
                 ),
                 Some(why),
-            ) = (&mapped, &no_guard)
+            ) = (&mapped, no_guard)
             {
                 let module_fn = b.guardless_stub(m, why);
                 stubbed.push((m.clone(), why.clone(), GapClass::NotYet));
@@ -884,7 +915,10 @@ pub(crate) fn analyze_with_tables(
                     Bridge::HttpForward,
                     g.construct.clone(),
                     g.location.clone(),
-                    format!("the route is forwarded to the PHP app on `{prefix}` (exact path)"),
+                    format!(
+                        "the route is forwarded to the PHP app on `{prefix}` (exact path): {}",
+                        g.evidence
+                    ),
                 );
             }
             b.units.push(unit);
@@ -892,6 +926,7 @@ pub(crate) fn analyze_with_tables(
                 prefix,
                 packages: packages.into_iter().collect(),
                 routes: 1,
+                session: starts_session(r),
             });
             continue;
         }
@@ -1168,6 +1203,9 @@ pub(crate) fn analyze_with_tables(
         },
         &views,
     );
+    let validates_first = crate::flash::validates_first(facts, &routes, &handlers, &middleware);
+    rust_order.validates_first =
+        crate::flash::validates_first(facts, &order_routes, &handlers, &middleware);
     let view_files = views.files();
     Output {
         routes,
@@ -1178,6 +1216,7 @@ pub(crate) fn analyze_with_tables(
         middleware,
         handlers,
         flash_readers,
+        validates_first,
         inputs: b
             .inputs
             .into_values()
@@ -1570,6 +1609,9 @@ fn forward_prefixes(
             continue;
         };
         prefix_of.insert(label.clone(), top.clone());
+        let session = routes
+            .iter()
+            .any(|r| r.label() == *label && starts_session(r));
         let package = owners
             .get(label)
             .map(|(p, _)| p.clone())
@@ -1577,6 +1619,7 @@ fn forward_prefixes(
         match out.iter_mut().find(|f| &f.prefix == top) {
             Some(f) => {
                 f.routes += 1;
+                f.session |= session;
                 if !f.packages.contains(&package) {
                     f.packages.push(package);
                     f.packages.sort();
@@ -1586,6 +1629,7 @@ fn forward_prefixes(
                 prefix: top.clone(),
                 packages: vec![package],
                 routes: 1,
+                session,
             }),
         }
     }
@@ -2631,6 +2675,18 @@ fn map_middleware(m: &str) -> Option<MiddlewareRef> {
     }
 }
 
+/// Whether a route's middleware asks the session guard who is logged in.
+pub(crate) fn asks_login(r: &ir::Route) -> bool {
+    r.middleware.iter().any(|m| {
+        matches!(
+            m,
+            MiddlewareRef::Authenticate
+                | MiddlewareRef::RedirectIfAuthenticated
+                | MiddlewareRef::RequireVerifiedEmail
+        )
+    })
+}
+
 /// Whether a middleware is Laravel's rate limiter: `throttle:60,1`, `throttle:api`, or the
 /// `ThrottleRequests` / `ThrottleRequestsWithRedis` class, with or without parameters.
 pub(crate) fn is_throttle(m: &str) -> bool {
@@ -3523,6 +3579,7 @@ impl Builder {
                     body::login::open(&mut f, &mut guard, key);
                     inputs::name_validated(&mut f.body);
                     form_request::read_fields(&mut f, uri_params);
+                    form_request::read_input(&mut f, uri_params);
                     app.guard.replace(guard);
                     // Inputs for every validate() in the body.
                     let calls = inputs::validate_calls(&f.body);
@@ -3533,10 +3590,12 @@ impl Builder {
                         // it, and the translated body asks it.
                         let form = form.as_ref().filter(|_| i == 0);
                         let auth = match (inputs::authorization(&routes), form) {
-                            (Authorization::Undecided { .. }, Some(o)) => Authorization::FormRequest {
-                                class: o.class.clone(),
-                                authorize: o.authorize.clone(),
-                            },
+                            (Authorization::Undecided { .. }, Some(o)) => {
+                                Authorization::FormRequest {
+                                    class: o.class.clone(),
+                                    authorize: o.authorize.clone(),
+                                }
+                            }
                             (auth, _) => auth,
                         };
                         let input_module = format!("{module}_inputs");
@@ -3692,12 +3751,20 @@ impl Builder {
                     let in_full = matches!(&b, Body::Translated(t) if t.cut.is_none());
                     body = match (known, package) {
                         // Not translated in full: the package's route, as it was.
+                        // The report says what stopped the translation.
                         (Some(_), Some((construct, why))) if !in_full => {
+                            let stopped = match &b {
+                                Body::Translated(t) => t.cut.as_ref().map(|c| &c.gaps),
+                                Body::Stub(s) => Some(&s.gaps),
+                            };
+                            let because = stopped.and_then(|g| g.first()).map(|g| {
+                                format!("; not translated here: {} {}", g.construct, g.evidence)
+                            });
                             gaps.push(Gap {
                                 class: GapClass::ThirdParty,
                                 construct,
                                 location: None,
-                                evidence: why,
+                                evidence: why + because.as_deref().unwrap_or_default().trim_end(),
                                 bridge: None,
                             });
                             None

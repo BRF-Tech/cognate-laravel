@@ -1,0 +1,2 @@
+{% macro x_ledger_row(name, count, lastOne) %}{% set slot = php_slot(caller()) %}{% set count = (count if (count is defined and count is not none) else 1) %}{% set lastOne = (lastOne if (lastOne is defined and lastOne is not none) else false) %}<li {% if (lastOne)|php_truthy %} class="last" {% endif %}>{{ (name)|php_echo }}: {{ (count)|php_echo }}<u>{{ (slot)|php_echo }}</u></li>
+{% endmacro %}

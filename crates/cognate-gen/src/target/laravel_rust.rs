@@ -263,7 +263,10 @@ impl Target for LaravelRust {
         if php_input {
             add("src/http/php_input.rs", php_input_rs(app));
             if !app.inputs.is_empty() {
-                add("src/http/rules.rs", rules_rs(app));
+                add(
+                    "src/http/rules.rs",
+                    super::bridge::first_refusal(app, &rules_rs(app)),
+                );
             }
         }
         if let Some(login) = login {
@@ -395,9 +398,10 @@ impl Target for LaravelRust {
                 let tests = views
                     .find("\n#[cfg(test)]\nmod tests")
                     .unwrap_or(views.len());
+                let major = format!("LARAVEL_MAJOR: Option<u64> = {:?};", app.laravel_major);
                 format!(
                     "{}\n{}{}",
-                    &views[..tests],
+                    views[..tests].replacen("LARAVEL_MAJOR: Option<u64> = None;", &major, 1),
                     include_str!("../../templates/laravel-rust/view_compare.rs"),
                     &views[tests..]
                 )
@@ -2709,27 +2713,29 @@ fn middleware_translated(m: &MiddlewareStub, stmts: &[S]) -> String {
     s
 }
 
+/// Whether a block gives the variable `name` another value.
+fn assigns(stmts: &[S], name: &str) -> bool {
+    stmts.iter().any(|s| match s {
+        S::Assign { name: n, .. } => n == name,
+        S::If {
+            branches,
+            otherwise,
+        } => {
+            branches.iter().any(|(_, b)| assigns(b, name))
+                || otherwise.as_deref().is_some_and(|o| assigns(o, name))
+        }
+        S::LetSome { otherwise, .. } => assigns(otherwise, name),
+        S::InTenant { body, .. } | S::ForEach { body, .. } => assigns(body, name),
+        _ => false,
+    })
+}
+
 /// A translated middleware with parameters: a struct that holds the text a route gives
 /// (`Class:admin,strict` → `Struct(&["admin", "strict"])`), bound to `handle()`'s parameters by
 /// position. A parameter the route doesn't give takes its PHP default; without one, PHP's
 /// `ArgumentCountError` is a `500`. Text past the last parameter is ignored, as PHP ignores extra
 /// arguments.
 fn middleware_with_params(mut s: String, m: &MiddlewareStub, stmts: &[S]) -> String {
-    fn assigns(stmts: &[S], name: &str) -> bool {
-        stmts.iter().any(|s| match s {
-            S::Assign { name: n, .. } => n == name,
-            S::If {
-                branches,
-                otherwise,
-            } => {
-                branches.iter().any(|(_, b)| assigns(b, name))
-                    || otherwise.as_deref().is_some_and(|o| assigns(o, name))
-            }
-            S::LetSome { otherwise, .. } => assigns(otherwise, name),
-            S::InTenant { body, .. } | S::ForEach { body, .. } => assigns(body, name),
-            _ => false,
-        })
-    }
     let name = names::type_name(names::basename(&m.php_class));
     let _ = writeln!(
         s,
@@ -3319,6 +3325,11 @@ fn handler_module(app: &App, m: &HandlerModule) -> String {
             Body::Translated(t) => match &t.cut {
                 None => {
                     s.push_str("///\n/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.\n");
+                    // A body that always refuses (a form request's `authorize()` that returns
+                    // false) reads nothing of the request.
+                    if matches!(t.stmts.as_slice(), [S::Abort(_) | S::AbortWith(..)]) {
+                        s.push_str("#[allow(unused_variables, unused_mut)]\n");
+                    }
                     s.push_str(&translated(h, t));
                 }
                 Some(cut) => {
@@ -5049,7 +5060,19 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
             let _ = writeln!(s, "{ind}}}");
         }
         S::ForEach { var, iter, body } => {
-            let _ = writeln!(s, "{ind}for {} in {} {{", names::ident(var), expr(iter));
+            let mutable = if assigns(body, var) {
+                // PHP may set the variable and not read it again.
+                let _ = writeln!(s, "{ind}#[allow(unused_assignments)]");
+                "mut "
+            } else {
+                ""
+            };
+            let _ = writeln!(
+                s,
+                "{ind}for {mutable}{} in {} {{",
+                names::ident(var),
+                expr(iter)
+            );
             for b in body {
                 stmt(s, b, depth + 1);
             }

@@ -278,6 +278,7 @@ impl T<'_, '_> {
                 .map(|(h, _)| h.clone()),
             E::Load { value, .. } => self.held_by(value),
             E::App(a) => match &**a {
+                AppE::ViewLoad { value, .. } => self.held_by(value),
                 AppE::Create { held, .. } => held.clone(),
                 AppE::Upsert(u) => u.held.clone(),
                 AppE::Call { function, args, .. } => {
@@ -329,6 +330,7 @@ impl T<'_, '_> {
                 .unwrap_or_default(),
             E::Load { value, .. } => self.recent_of(value),
             E::App(a) => match &**a {
+                AppE::ViewLoad { value, .. } => self.recent_of(value),
                 AppE::Create { .. } => Recent::Yes,
                 AppE::Upsert(_) => Recent::Maybe,
                 AppE::RefMut { var, .. } => self
@@ -699,6 +701,7 @@ impl T<'_, '_> {
         }
         self.returns_held.push(held);
         self.returns_recent.push(self.recent_of(v));
+        self.returns_order.push(self.load_order(v));
         if let E::Var(x, _) = v {
             self.returns_vars.insert(names::ident(x));
         }
@@ -721,6 +724,12 @@ impl T<'_, '_> {
             .reduce(Recent::or)
             .unwrap_or_default();
         loads.created = one_held(&self.returns_held, "function");
+        loads.order_shown = self.order_shown.borrow().clone();
+        loads.order = match self.returns_order.as_slice() {
+            [] => Some(Vec::new()),
+            [first, rest @ ..] if rest.iter().all(|o| o == first) => first.clone(),
+            _ => None,
+        };
     }
 }
 
