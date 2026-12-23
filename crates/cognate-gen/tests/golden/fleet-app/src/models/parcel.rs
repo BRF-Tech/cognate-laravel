@@ -14,7 +14,7 @@ pub struct Parcel {
     pub label: String,
     pub grams: i64,
     pub depot_id: Option<i64>,
-    pub meta: Option<serde_json::Value>,
+    pub meta: Option<crate::php::PhpJson>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 

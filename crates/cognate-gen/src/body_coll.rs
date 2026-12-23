@@ -179,6 +179,9 @@ impl T<'_, '_> {
             Some(Expr::Closure(f)) => f.params.first().map(|p| p.name.clone()),
             _ => None,
         };
+        if let Some(var) = &item_var {
+            self.carry_item(var, object);
+        }
         let saved_loaded = self.loaded.clone();
         if let (Some(paths), Some(var)) = (item_loaded, item_var) {
             self.loaded.insert(var, paths);
@@ -645,6 +648,8 @@ impl T<'_, '_> {
         let outer = self.tx.replace(super::tx::TxScope {
             declared: declared.clone(),
             returns: Vec::new(),
+            held: Vec::new(),
+            recent: Vec::new(),
             in_tx,
             run: false,
         });
@@ -677,6 +682,10 @@ impl T<'_, '_> {
                 }
             }
         };
+        if matches!(ret, Ty::Model(_) | Ty::OptModel(_)) && scope.held.iter().any(Option::is_some) {
+            gap(self, "it gives models the body creates".to_owned());
+            return None;
+        }
         let falls_through = !super::leaves(&body);
         if falls_through {
             // PHP's callback gives null when it ends without a `return`: only a JSON value

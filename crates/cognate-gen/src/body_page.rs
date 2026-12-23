@@ -268,10 +268,7 @@ impl T<'_, '_> {
             next: Box::new(next),
         }));
         let rows = E::App(rows);
-        self.loaded.remove(name);
-        if let Some(paths) = super::app::eager_paths(&rows) {
-            self.loaded.insert(name.to_owned(), paths);
-        }
+        self.assigned(name, &rows);
         self.vars.insert(name.to_owned(), Ty::Page(model));
         self.vars.insert(state.clone(), Ty::Json);
         Some(vec![

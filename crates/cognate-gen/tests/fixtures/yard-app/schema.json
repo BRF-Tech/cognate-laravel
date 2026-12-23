@@ -1,0 +1,913 @@
+{
+  "schema": "cognate.db-schema/1",
+  "driver": "pgsql",
+  "schemas": [
+    "public"
+  ],
+  "tables": [
+    {
+      "schema": "public",
+      "name": "basins",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('basins_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "hits",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "auto_increment": false
+        },
+        {
+          "name": "freight",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "basins_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "berths",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('berths_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "port_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "berths_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "chests",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('chests_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "hits",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "auto_increment": false
+        },
+        {
+          "name": "freight",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "chests_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "decks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('decks_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "hits",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "auto_increment": false
+        },
+        {
+          "name": "freight",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "decks_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "flag_port",
+      "columns": [
+        {
+          "name": "port_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "flag_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "rank",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "flags",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('flags_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "flags_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "kegs",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('kegs_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "kind",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "qty",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "ok",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true",
+          "auto_increment": false
+        },
+        {
+          "name": "due",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "opts",
+          "type": "jsonb",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "pin",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "state",
+          "type": "character varying(255)",
+          "nullable": false,
+          "default": "'new'::character varying",
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "kegs_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "lockers",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('lockers_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "hits",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "auto_increment": false
+        },
+        {
+          "name": "freight",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "lockers_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "migrations",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "default": "nextval('migrations_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "migration",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "batch",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "migrations_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "ports",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('ports_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ports_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "racks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('racks_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "hits",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "auto_increment": false
+        },
+        {
+          "name": "freight",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "racks_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "shelves",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('shelves_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "hits",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "auto_increment": false
+        },
+        {
+          "name": "freight",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "shelves_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "sills",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('sills_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "hits",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "auto_increment": false
+        },
+        {
+          "name": "freight",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "sills_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "taps",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('taps_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "keg_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "taps_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "tiles",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('tiles_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "key",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "load",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "auto_increment": false
+        },
+        {
+          "name": "first",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "get",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "tiles_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "trays",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('trays_id_seq'::regclass)",
+          "auto_increment": true
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "hits",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "auto_increment": false
+        },
+        {
+          "name": "freight",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "trays_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "vats",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "qty",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "state",
+          "type": "character varying(255)",
+          "nullable": false,
+          "default": "'new'::character varying",
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "vats_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    }
+  ],
+  "views": []
+}

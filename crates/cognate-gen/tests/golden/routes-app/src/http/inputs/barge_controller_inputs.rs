@@ -6,102 +6,129 @@
 #![allow(dead_code)]
 
 
+use crate::http::rules::{Input, Rule, Rules};
+
 /// From `$request->validate([...])` in `App\Http\Controllers\BargeController@rename` (app/Http/Controllers/BargeController.php:15).
 ///
 /// cognate: decision `D-4` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 #[validate(anyone)]
 pub struct BargeRenameInput {
-    #[validate(required)]
-    pub name: String,
+    pub name: Option<serde_json::Value>,
 }
 
-impl BargeRenameInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["name"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = true;
+impl Input for BargeRenameInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }
 
 /// From `$request->validate([...])` in `App\Http\Controllers\BargeController@move` (app/Http/Controllers/BargeController.php:22).
 ///
 /// cognate: decision `D-5` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 #[validate(anyone)]
 pub struct BargeMoveInput {
-    #[validate(required)]
-    pub name: String,
+    pub name: Option<serde_json::Value>,
 }
 
-impl BargeMoveInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["name"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = true;
+impl Input for BargeMoveInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }
 
 /// From `$request->validate([...])` in `App\Http\Controllers\BargeController@rig` (app/Http/Controllers/BargeController.php:49).
 ///
 /// cognate: decision `D-8` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 #[validate(anyone)]
 pub struct BargeRigInput {
-    #[validate(required)]
-    pub name: String,
+    pub name: Option<serde_json::Value>,
 }
 
-impl BargeRigInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["name"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = true;
+impl Input for BargeRigInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }
 
 /// From `$request->validate([...])` in `App\Http\Controllers\BargeController@seal` (app/Http/Controllers/BargeController.php:42).
 ///
 /// cognate: decision `D-7` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 #[validate(anyone)]
 pub struct BargeSealInput {
-    #[validate(required)]
-    pub name: String,
+    pub name: Option<serde_json::Value>,
 }
 
-impl BargeSealInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["name"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = true;
+impl Input for BargeSealInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }
 
 /// From `$request->validate([...])` in `App\Http\Controllers\BargeController@weigh` (app/Http/Controllers/BargeController.php:29).
 ///
 /// cognate: decision `D-6` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 #[validate(anyone)]
 pub struct BargeWeighInput {
-    #[validate(required)]
-    pub name: String,
+    pub name: Option<serde_json::Value>,
 }
 
-impl BargeWeighInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["name"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = true;
+impl Input for BargeWeighInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }

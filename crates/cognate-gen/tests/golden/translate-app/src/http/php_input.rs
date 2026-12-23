@@ -206,6 +206,16 @@ fn query_values(request: &Request) -> laravel::Result<Map<String, Value>> {
     }
 }
 
+/// A multipart form, the only body with uploaded files.
+pub fn multipart(request: &Request) -> bool {
+    rust_kind(request.header(header::CONTENT_TYPE)) == RustKind::Multipart
+}
+
+/// Whether laravel-rust's own input has the query's keys, once validating merged them.
+pub fn merges_query(request: &Request) -> bool {
+    has_form(request) || json_object(request) || request.uri().query().is_none_or(str::is_empty)
+}
+
 fn has_form(request: &Request) -> bool {
     matches!(rust_kind(request.header(header::CONTENT_TYPE)), RustKind::Form | RustKind::Multipart)
 }
@@ -361,55 +371,13 @@ fn json_object(request: &Request) -> bool {
         && request.content().is_some_and(|body| body.trim_ascii_start().starts_with(b"{"))
 }
 
-/// What [`before_validate`] asks of an input's rules.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct RuleKeys {
-    /// A rule key is a number or starts with `*`.
-    pub odd: bool,
-    /// The keys with a `lowercase` rule, and those with an `uppercase` one.
-    pub lowercase: &'static [&'static str],
-    pub uppercase: &'static [&'static str],
-}
-
-impl From<bool> for RuleKeys {
-    fn from(odd: bool) -> Self {
-        Self {
-            odd,
-            ..Self::default()
-        }
-    }
-}
-
-/// Before `$request->validate([...])`: the body read, and `501` where laravel-rust's validation
-/// would answer otherwise than PHP's:
-///
-/// - a rule key is all digits or starts with `*` and the JSON body is a non-empty list or a scalar
-///   (PHP's input then has keys `0`, `1`, ..; laravel-rust's none);
-/// - a `lowercase` or `uppercase` rule of a value that isn't text (PHP compares `mb_strtolower()`'s
-///   text with the value by `===`, laravel-rust with the value's text), or of a text PHP 8.3 to 8.6
-///   don't all map alike (`crate::php_case`).
-pub async fn before_validate(request: &mut Request, rules: impl Into<RuleKeys>) -> laravel::Result<()> {
-    let rules = rules.into();
+/// Before `$request->validate([...])` (src/http/rules.rs): the body read and the query merged into
+/// it, and `501` for a JSON body that is a non-empty list or a scalar when a rule key is a number or
+/// starts with `*` (`odd`): PHP's input then has keys `0`, `1`, ..; laravel-rust's none.
+pub async fn before_validate(request: &mut Request, odd: bool) -> laravel::Result<()> {
     here(request)?;
     request.load_input().await?;
-    if !rules.lowercase.is_empty() || !rules.uppercase.is_empty() {
-        let tree = request.parse::<Map<String, Value>>()?;
-        let settled: [(&[&str], fn(&str) -> bool); 2] = [
-            (rules.lowercase, crate::php_case::lower_settled),
-            (rules.uppercase, crate::php_case::upper_settled),
-        ];
-        for (keys, settled) in settled {
-            for value in keys.iter().filter_map(|key| tree.get(*key)) {
-                match value {
-                    Value::Null => {}
-                    Value::String(text) if settled(text) => {}
-                    Value::String(_) => return Err(not_here(request, crate::php_case::GAP)),
-                    _ => return Err(not_here(request, "a value that isn't text under a `lowercase` or `uppercase` rule")),
-                }
-            }
-        }
-    }
-    if rules.odd && request.extension::<NonObjectJson>().is_some() {
+    if odd && request.extension::<NonObjectJson>().is_some() {
         return Err(not_here(
             request,
             "a JSON body that is a list or a scalar, validated with a rule key that is a number or starts with `*`",
@@ -424,55 +392,6 @@ pub async fn before_validate(request: &mut Request, rules: impl Into<RuleKeys>) 
         }
     }
     Ok(())
-}
-
-/// Keep authorization and rule selection on the original request. Only
-/// generated text validators with request-independent rules can validate
-/// a query when the framework has no body input object to transform.
-pub async fn validate<T>(
-    request: &mut Request,
-    rules: impl Into<RuleKeys>,
-    keys: &[&str],
-    query_text: bool,
-) -> laravel::Result<T>
-where
-    T: serde::de::DeserializeOwned + laravel::validation::ValidatesRequest + Send,
-{
-    before_validate(request, rules).await?;
-    let query = (!has_form(request) && !json_object(request) && !keys.is_empty() && request.uri().query().is_some())
-        .then(|| query_values(request));
-    if query_text && let Some(Ok(query)) = &query && keys.iter().any(|key| query.contains_key(*key)) {
-        if !T::authorize(request).await? {
-            return Err(laravel::abort_with(403, "This action is unauthorized."));
-        }
-        let mut value: T = serde_json::from_value(Value::Object(query.clone()))
-            .map_err(|_| not_here(request, "query fields that do not decode as plain text"))?;
-        value.transform();
-        let rules = value.rules(request, T::declared_rules()).await?;
-        match rules.validate(query).await {
-            // Standalone validation cannot flash old input for a browser redirect.
-            Err(laravel::validation::ValidationError::Invalid(_)) if !request.wants_json() => {
-                return Err(not_here(request, "a validation redirect with old query input"));
-            }
-            result => result?,
-        }
-        return Ok(value);
-    }
-
-    // Even on an unsupported query, honor authorization failures first.
-    let result = match request.validate::<T>().await {
-        Err(laravel::validation::ValidationError::Failed(error)) => return Err(error),
-        result => result,
-    };
-    if let Some(query) = query {
-        let query = query?;
-        if let Some(key) = keys.iter().copied().find(|key| query.contains_key(*key)) {
-            return Err(not_here(request, &format!(
-                "validation cannot read query field `{key}` without a body input object"
-            )));
-        }
-    }
-    Ok(result?)
 }
 
 /// PHP's `$request->input()`: add the transformed query when there was no form merge.
@@ -830,39 +749,6 @@ mod tests {
         });
     }
 
-    /// A `lowercase` or `uppercase` rule of a value PHP's `===` refuses and laravel-rust's text
-    /// comparison takes (a number, a boolean), of an array (PHP throws), or of a text the PHP
-    /// versions map differently answers `501`; any other text, `null` and a missing key go on.
-    #[test]
-    fn a_case_rule_this_code_doesnt_follow_is_a_guard() {
-        let rules = RuleKeys {
-            odd: false,
-            lowercase: &["low"],
-            uppercase: &["up"],
-        };
-        run(async {
-            for (body, stops) in [
-                ("{}", false),
-                (r#"{"low":"abc","up":"ABC"}"#, false),
-                (r#"{"low":"ABC","up":"straße"}"#, false),
-                (r#"{"low":null,"other":1}"#, false),
-                ("{\"low\":\"\u{19B}\",\"up\":\"\u{A7DC}\"}", false),
-                ("{\"low\":\"\u{A7DC}\"}", true),
-                ("{\"up\":\"\u{19B}\"}", true),
-                (r#"{"low":1}"#, true),
-                (r#"{"up":true}"#, true),
-                (r#"{"up":["A"]}"#, true),
-            ] {
-                let mut request = request("POST", "/x", Some("application/json"), body.as_bytes());
-                let answer = before_validate(&mut request, rules).await;
-                assert_eq!(answer.is_err(), stops, "{body}");
-                if let Err(error) = answer {
-                    crate::errors::guard_tests::assert_guard(body, &error);
-                }
-            }
-        });
-    }
-
     /// The bytes go on as they came: the raw body, the JSON body and the query read the same as
     /// on the request without the check, and `Content-Length` / `Transfer-Encoding` stay.
     #[test]
@@ -932,190 +818,6 @@ mod tests {
                 crate::errors::guard_tests::assert_guard("a PUT without a Content-Type", &error);
             }
         });
-    }
-
-    // PHP counterparts: an authorized request validates name as required|string|in:A,B,
-    // or display-name as nullable|string. Return only the submitted value.
-    #[laravel::input]
-    struct RequiredName {
-        #[validate(required, one_of(["A", "B"]))]
-        name: String,
-    }
-
-    #[laravel::input]
-    struct OptionalName {
-        #[serde(rename = "display-name")]
-        display_name: Option<String>,
-    }
-
-    #[derive(Clone)]
-    struct AuthorizationProbe {
-        calls: std::sync::Arc<std::sync::atomic::AtomicUsize>,
-        rule_calls: std::sync::Arc<std::sync::atomic::AtomicUsize>,
-        uri: String,
-        method: Method,
-    }
-
-    fn permitted(request: &Request) -> bool {
-        let probe = request.extension::<AuthorizationProbe>().expect("original request");
-        assert_eq!(request.uri().to_string(), probe.uri);
-        assert_eq!(request.method(), &probe.method);
-        probe.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        request.header("x-allowed") == Some("yes")
-    }
-
-    impl laravel::validation::ValidatesRequest for RequiredName {
-        async fn authorize(request: &Request) -> laravel::Result<bool> {
-            Ok(permitted(request))
-        }
-
-        async fn rules(
-            &self,
-            request: &Request,
-            rules: laravel::validation::Rules,
-        ) -> laravel::Result<laravel::validation::Rules> {
-            let probe = request.extension::<AuthorizationProbe>().expect("original request");
-            assert_eq!(request.uri().to_string(), probe.uri);
-            assert_eq!(request.method(), &probe.method);
-            assert_eq!(request.header("x-allowed"), Some("yes"));
-            probe.rule_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            if request.header("x-reject") == Some("rules") {
-                return Err(laravel::abort_with(403, "Rejected by rule selection."));
-            }
-            Ok(rules)
-        }
-    }
-
-    impl laravel::validation::ValidatesRequest for OptionalName {
-        async fn authorize(request: &Request) -> laravel::Result<bool> {
-            Ok(permitted(request))
-        }
-    }
-
-    async fn validate_name(mut request: Request) -> laravel::Result<Response> {
-        let probe = AuthorizationProbe {
-            calls: Default::default(),
-            rule_calls: Default::default(),
-            uri: request.uri().to_string(),
-            method: request.method().clone(),
-        };
-        request.extensions_mut().insert(probe.clone());
-        let result = if request.path() == "/optional" {
-            validate::<OptionalName>(&mut request, false, &["display-name"], true)
-                .await
-                .map(|v| v.display_name.unwrap_or_default())
-        } else {
-            let query_text = request.path() != "/unsupported";
-            validate::<RequiredName>(&mut request, false, &["name"], query_text).await.map(|v| v.name)
-        };
-        assert_eq!(probe.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
-        let checks = probe.rule_calls.load(std::sync::atomic::Ordering::SeqCst);
-        if request.path() == "/check" && result.is_ok() {
-            assert_eq!(checks, 1);
-        }
-        if request.header("x-allowed") != Some("yes") {
-            assert_eq!(checks, 0);
-        }
-        if let Err(error) = &result
-            && error.status().as_u16() == 501
-        {
-            crate::errors::guard_tests::assert_guard("a missing query field in validation", error);
-        }
-        Ok(Response::new(result?))
-    }
-
-    fn validation_app() -> laravel::Application {
-        laravel::Application::configure()
-            .with_middleware(|middleware, _| {
-                middleware.prepend(merge_input);
-            })
-            .with_routing(|routing, _| {
-                routing.routes(|route| {
-                    route.get("/check", validate_name);
-                    route.post("/check", validate_name);
-                    route.get("/unsupported", validate_name);
-                    route.get("/optional", validate_name);
-                });
-            })
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .with_envs([("SESSION_DRIVER", "memory"), ("CACHE_STORE", "memory"), ("QUEUE_CONNECTION", "sync")])
-            .create()
-    }
-
-    #[laravel::test(app = validation_app)]
-    async fn query_validation_propagates_rule_selection_errors(app: laravel::Application) {
-        use laravel::testing::MakesHttpRequests;
-
-        let response = app.request(Method::GET, "/check?name=A")
-            .header("accept", "application/json")
-            .header("x-allowed", "yes")
-            .header("x-reject", "rules")
-            .body("")
-            .await;
-        response.assert_status(403);
-    }
-
-    #[laravel::test(app = validation_app)]
-    async fn validation_reads_query_without_a_body_object(app: laravel::Application) {
-        use laravel::testing::MakesHttpRequests;
-
-        let mut observed = Vec::new();
-        let json = Some("application/json");
-        for (method, path, kind, body) in [
-            (Method::GET, "/check?name=A", None, ""),
-            (Method::POST, "/check?name=A", Some("text/plain"), "name=B"),
-            (Method::POST, "/check?name=A", json, ""),
-            (Method::POST, "/check?name=A", json, "[]"),
-            (Method::POST, "/check?name=A", json, "null"),
-            (Method::POST, "/check?name=A", json, r#"["B"]"#),
-            (Method::POST, "/check?name=A", json, r#""B""#),
-            (Method::GET, "/optional?display-name=A", None, ""),
-        ] {
-            let mut request = app.request(method, path).header("accept", "application/json").header("x-allowed", "yes");
-            if let Some(kind) = kind {
-                request = request.header("content-type", kind);
-            }
-            let response = request.body(body).await;
-            let status = response.status().as_u16();
-            let text = if status == 200 { response.text() } else { String::new() };
-            observed.push((status, text));
-        }
-        assert_eq!(observed, vec![(200, "A".to_owned()); 8]);
-    }
-
-    #[laravel::test(app = validation_app)]
-    async fn validation_keeps_body_priority_and_authorization(app: laravel::Application) {
-        use laravel::testing::MakesHttpRequests;
-
-        let json = Some("application/json");
-        let form = Some("application/x-www-form-urlencoded");
-        for (method, path, kind, body, allowed, status, value) in [
-            (Method::POST, "/check?name=A", json, "{}", "yes", 200_u16, "A"),
-            (Method::POST, "/check?name=A", json, r#"{"name":"B"}"#, "yes", 200, "B"),
-            (Method::POST, "/check?name=A", json, r#"{"name":null}"#, "yes", 422, ""),
-            (Method::POST, "/check?name=A", form, "name=B", "yes", 200, "B"),
-            (Method::POST, "/check?name=A", form, "other=B", "yes", 200, "A"),
-            (Method::GET, "/check", None, "", "yes", 422, ""),
-            (Method::GET, "/check?name=C", None, "", "yes", 422, ""),
-            (Method::GET, "/unsupported?name=A", None, "", "yes", 501, ""),
-            (Method::GET, "/unsupported?name=A", None, "", "no", 403, ""),
-            (Method::GET, "/check?other=C", None, "", "yes", 422, ""),
-            (Method::GET, "/optional?other=C", None, "", "yes", 200, ""),
-            (Method::GET, "/check?name=A", None, "", "no", 403, ""),
-            (Method::GET, "/optional?display-name=A", None, "", "no", 403, ""),
-            (Method::POST, "/check?name=A", Some("text/plain"), "name=B", "no", 403, ""),
-            (Method::POST, "/check?name=A", json, r#"{"name":"B"}"#, "no", 403, ""),
-        ] {
-            let mut request = app.request(method, path).header("accept", "application/json").header("x-allowed", allowed);
-            if let Some(kind) = kind {
-                request = request.header("content-type", kind);
-            }
-            let response = request.body(body).await;
-            response.assert_status(status);
-            if status == 200 {
-                assert_eq!(response.text(), value, "{path} {kind:?}");
-            }
-        }
     }
 
     /// laravel-rust runs a middleware's future on any thread: every future here is `Send`.

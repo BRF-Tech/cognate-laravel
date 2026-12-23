@@ -194,6 +194,10 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/case_test.go"),
     ),
     (
+        "php/validate_test.go",
+        include_str!("../../templates/laravel-go/php/validate_test.go"),
+    ),
+    (
         "php/request.go",
         include_str!("../../templates/laravel-go/php/request.go"),
     ),
@@ -218,6 +222,26 @@ const RUNTIME: &[(&str, &str)] = &[
     (
         "php/validate.go",
         include_str!("../../templates/laravel-go/php/validate.go"),
+    ),
+    (
+        "php/validate_rules.go",
+        include_str!("../../templates/laravel-go/php/validate_rules.go"),
+    ),
+    (
+        "php/validate_regex.go",
+        include_str!("../../templates/laravel-go/php/validate_regex.go"),
+    ),
+    (
+        "php/validate_dates.go",
+        include_str!("../../templates/laravel-go/php/validate_dates.go"),
+    ),
+    (
+        "php/validate_nested.go",
+        include_str!("../../templates/laravel-go/php/validate_nested.go"),
+    ),
+    (
+        "php/validate_database.go",
+        include_str!("../../templates/laravel-go/php/validate_database.go"),
     ),
     (
         "php/models.go",
@@ -2339,8 +2363,12 @@ fn health_go(h: &cognate_gen::ir::Health) -> String {
     use cognate_gen::ir::HealthPart;
     let name = handlers::function_name("health", &h.function);
     let mut s = format!(
-        "{HEADER}\npackage handlers\n\nimport (\n\t\"math\"\n\t\"strings\"\n\t\"time\"\n\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/web\"\n\n\t\"app/php\"\n)\n\n// {name} is Laravel's health page (`/up`), as PHP renders it\n// (Illuminate/Foundation/resources/health-up.blade.php).\nfunc {name}(r *web.Request, _ []string) *web.Response {{\n\tstarted := time.Now()\n\tvar b strings.Builder\n"
+        "{HEADER}\npackage handlers\n\nimport (\n\t\"math\"\n\t\"strings\"\n\t\"time\"\n\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/web\"\n\n\t\"app/php\"\n)\n\n// {name} is Laravel's health page (`/up`), as PHP renders it\n// (Illuminate/Foundation/resources/health-up.blade.php).\nfunc {name}(r *web.Request, _ []string) *web.Response {{\n\tstarted := time.Now()\n"
     );
+    if h.json {
+        s.push_str("\tif php.ExpectsJSON(r) {\n\t\treturn php.JSONResponse(map[string]any{\"status\": \"up\"}, 200)\n\t}\n");
+    }
+    s.push_str("\tvar b strings.Builder\n");
     for p in &h.parts {
         match p {
             HealthPart::Text(t) => {
@@ -2594,6 +2622,14 @@ fn bootstrap(
     // PHP's isJson() by the app's Laravel major (php/input.go IsJSON); unknown without it.
     if let Some(major) = app.laravel_major {
         let _ = writeln!(s, "\tphp.LaravelMajor = {major}");
+    }
+    if !app.http.trim_except.is_empty() {
+        let keys: Vec<String> = app.http.trim_except.iter().map(|k| quote(k)).collect();
+        let _ = writeln!(
+            s,
+            "\tphp.TrimExcept = append(php.TrimExcept, {})",
+            keys.join(", ")
+        );
     }
     if sqlite_init {
         s.push_str("\t// The diff harness copies a snapshot over the file between requests: no WAL file, and\n\t// one connection that rereads it. Laravel Go's SQLite driver turns WAL\n\t// on (db/sqlite/sqlite.go:67).\n\tcfg.Database.Init = append(cfg.Database.Init, \"PRAGMA journal_mode = DELETE\")\n\tcfg.Database.MaxConnections = 1\n");

@@ -14,7 +14,7 @@ pub struct Station {
     pub slug: String,
     pub label: String,
     pub elevation_m: i64,
-    pub settings: serde_json::Value,
+    pub settings: crate::php::PhpJson,
     pub calibrated: bool,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,

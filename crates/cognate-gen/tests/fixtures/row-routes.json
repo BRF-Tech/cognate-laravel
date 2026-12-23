@@ -1,0 +1,156 @@
+[
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":\"elm\",\"barge_id\":1}",
+        "status": 200,
+        "body": "{\"name\":\"elm\",\"barge_id\":1}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":\"elm\",\"barge_id\":\"7\",\"rig\":\"sloop\",\"barges\":[1,\"7\"]}",
+        "status": 200,
+        "body": "{\"name\":\"elm\",\"barge_id\":\"7\",\"rig\":\"sloop\",\"barges\":[1,\"7\"]}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":\"tin\",\"barge_id\":1}",
+        "status": 422,
+        "body": "{\"message\":\"The name has already been taken.\",\"errors\":{\"name\":[\"The name has already been taken.\"]}}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":\" tin \",\"barge_id\":9,\"rig\":\"brig\"}",
+        "status": 422,
+        "body": "{\"message\":\"The name has already been taken. (and 2 more errors)\",\"errors\":{\"name\":[\"The name has already been taken.\"],\"barge_id\":[\"The selected barge id is invalid.\"],\"rig\":[\"The selected rig is invalid.\"]}}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":\"Tin\",\"barge_id\":null,\"rig\":null}",
+        "status": 422,
+        "body": "{\"message\":\"The barge id field is required.\",\"errors\":{\"barge_id\":[\"The barge id field is required.\"]}}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":7,\"barge_id\":\"x\",\"rig\":[\"sloop\"]}",
+        "status": 422,
+        "body": "{\"message\":\"The name field must be a string. (and 2 more errors)\",\"errors\":{\"name\":[\"The name field must be a string.\"],\"barge_id\":[\"The barge id field must be an integer.\"],\"rig\":[\"The selected rig is invalid.\"]}}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":\"elm\",\"barge_id\":1,\"barges\":[]}",
+        "status": 200,
+        "body": "{\"name\":\"elm\",\"barge_id\":1,\"barges\":[]}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":\"elm\",\"barge_id\":1,\"barges\":[1,9,\"x\",7]}",
+        "status": 422,
+        "body": "{\"message\":\"The selected barges.1 is invalid. (and 1 more error)\",\"errors\":{\"barges.1\":[\"The selected barges.1 is invalid.\"],\"barges.2\":[\"The barges.2 field must be an integer.\"]}}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":\"elm\",\"barge_id\":1,\"barges\":\"1\"}",
+        "status": 422,
+        "body": "{\"message\":\"The barges field must be an array.\",\"errors\":{\"barges\":[\"The barges field must be an array.\"]}}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":\"elm\",\"barge_id\":1,\"barges\":{\"a\":1,\"b\":9}}",
+        "status": 422,
+        "body": "{\"message\":\"The selected barges.b is invalid.\",\"errors\":{\"barges.b\":[\"The selected barges.b is invalid.\"]}}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":\"elm\",\"barge_id\":1,\"barges\":[[1],7]}",
+        "status": 422,
+        "body": "{\"message\":\"The barges.0 field must be an integer.\",\"errors\":{\"barges.0\":[\"The barges.0 field must be an integer.\"]}}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{\"name\":\"elm\",\"barge_id\":1,\"barges\":[null,7]}",
+        "status": 422,
+        "body": "{\"message\":\"The barges.0 field must be an integer.\",\"errors\":{\"barges.0\":[\"The barges.0 field must be an integer.\"]}}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/chests",
+        "sent": "{}",
+        "status": 422,
+        "body": "{\"message\":\"The name field is required. (and 1 more error)\",\"errors\":{\"name\":[\"The name field is required.\"],\"barge_id\":[\"The barge id field is required.\"]}}"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/chests/1",
+        "sent": "{\"name\":\"tin\"}",
+        "status": 200,
+        "body": "chest=1 name=tin"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/chests/1",
+        "sent": "{\"name\":\"oak\"}",
+        "status": 422,
+        "body": "{\"message\":\"The name has already been taken.\",\"errors\":{\"name\":[\"The name has already been taken.\"]}}"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/chests/1",
+        "sent": "{\"name\":\"elm\"}",
+        "status": 200,
+        "body": "chest=1 name=elm"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/chests/2",
+        "sent": "{\"name\":\"tin\"}",
+        "status": 422,
+        "body": "{\"message\":\"The name has already been taken.\",\"errors\":{\"name\":[\"The name has already been taken.\"]}}"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/chests/9",
+        "sent": "{\"name\":\"tin\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Chest] 9\"\n}"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/chests/1/move",
+        "sent": "{\"name\":\"tin\",\"barge\":7}",
+        "status": 200,
+        "body": "chest=1 name=tin"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/chests/2/move",
+        "sent": "{\"name\":\"tin\",\"barge\":7}",
+        "status": 422,
+        "body": "{\"message\":\"The name has already been taken.\",\"errors\":{\"name\":[\"The name has already been taken.\"]}}"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/chests/1/move",
+        "sent": "{\"name\":\"elm\",\"barge\":\"8\"}",
+        "status": 422,
+        "body": "{\"message\":\"The selected barge is invalid.\",\"errors\":{\"barge\":[\"The selected barge is invalid.\"]}}"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/chests/9/move",
+        "sent": "{\"name\":\"elm\",\"barge\":7}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Chest] 9\"\n}"
+    }
+]

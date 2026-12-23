@@ -1321,6 +1321,95 @@
         ],
         "explicit_bindings": [],
         "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/chests",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ChestController@store",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ChestController.php:14",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 66,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "PUT",
+        "uri": "api/chests/{chest}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ChestController@update",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ChestController.php:27",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 67,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "chest",
+            "variable": "chest",
+            "class": "App\\Models\\Chest",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "PUT",
+        "uri": "api/chests/{chest}/move",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ChestController@move",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ChestController.php:36",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 68,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "chest",
+            "variable": "chest",
+            "class": "App\\Models\\Chest",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       }
     ],
     "models": [

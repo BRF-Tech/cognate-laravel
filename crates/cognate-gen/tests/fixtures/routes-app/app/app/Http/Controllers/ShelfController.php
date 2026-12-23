@@ -31,7 +31,7 @@ class ShelfController
 
     public function full(Shelf $shelf)
     {
-        return new ShelfResource($shelf->load('room', 'books.shelf'));
+        return new ShelfResource($shelf->load('room', 'books'));
     }
 
     public function loaded(Shelf $shelf)

@@ -1,0 +1,9 @@
+{
+    "name": "cognate/cellar-fixture",
+    "description": "A validated array given to a model's writes and what delete() does, one route per case. Never installed.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}
