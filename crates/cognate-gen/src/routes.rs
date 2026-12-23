@@ -878,7 +878,8 @@ pub(crate) fn analyze_with_tables(
                 .reason(format!(
                     "the body only calls package APIs that read the browser's request ({}); an adapter call runs without that request, so the route goes to PHP whole on its exact path",
                     gaps.iter().map(|g| format!("`{}`", g.construct)).collect::<Vec<_>>().join(", ")
-                ));
+                ))
+                .reason(gaps.iter().map(|g| g.evidence.as_str()).collect::<Vec<_>>().join("; "));
             for g in &gaps {
                 unit = unit.bridged(
                     Bridge::HttpForward,
@@ -3692,12 +3693,20 @@ impl Builder {
                     let in_full = matches!(&b, Body::Translated(t) if t.cut.is_none());
                     body = match (known, package) {
                         // Not translated in full: the package's route, as it was.
+                        // The report says what stopped the translation.
                         (Some(_), Some((construct, why))) if !in_full => {
+                            let stopped = match &b {
+                                Body::Translated(t) => t.cut.as_ref().map(|c| &c.gaps),
+                                Body::Stub(s) => Some(&s.gaps),
+                            };
+                            let because = stopped.and_then(|g| g.first()).map(|g| {
+                                format!("; not translated here: {} {}", g.construct, g.evidence)
+                            });
                             gaps.push(Gap {
                                 class: GapClass::ThirdParty,
                                 construct,
                                 location: None,
-                                evidence: why,
+                                evidence: why + because.as_deref().unwrap_or_default().trim_end(),
                                 bridge: None,
                             });
                             None
