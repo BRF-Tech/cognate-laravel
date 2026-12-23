@@ -406,6 +406,7 @@ dependencies = [
  "base64",
  "hex",
  "hmac",
+ "http-body-util",
  "laravel-rust",
  "serde",
  "serde_json",

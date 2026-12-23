@@ -52,17 +52,15 @@ pub async fn index() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/v1/notes/{id}/archive`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/NoteController.php:21` (its first write); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - ->delete() at app/Http/Controllers/NoteController.php:21
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn archive(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\NoteController::archive(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let note = Note::query().filter(Note::id.eq(id)).first().await?;
     let Some(note) = note.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NoteController.php:21, isn't translated (see cognate/report.json)"));
+    let _ = i64::try_from(Note::query().filter(Note::id.eq(note.id)).delete().await?).unwrap_or(i64::MAX);
+    Ok(laravel::http::NoContent.into_response())
 }
 
 /// PHP: `App\Http\Controllers\NoteController@seen` (app/Http/Controllers/NoteController.php:27).

@@ -580,6 +580,38 @@ pub fn json_or(a: Value, b: Value) -> Value {
     if a.is_null() { b } else { a }
 }
 
+/// Whether an array has a key, null or not (`array_key_exists`).
+pub fn json_has(a: &Value, key: &str) -> bool {
+    a.get(key).is_some()
+}
+
+/// A value the request sent for a column that can't be null. A null one is the database's error
+/// in PHP.
+pub fn sent<T>(v: Option<T>) -> laravel::Result<T> {
+    v.ok_or_else(|| not_translated("null written to a column that isn't nullable"))
+}
+
+/// A model's JSON with the column `key` after the ones in `before` unless the array had it when the
+/// body set it (`there`): PHP's array then keeps its place.
+pub fn json_moved(mut row: Value, key: &str, before: &[&str], there: bool) -> Value {
+    if !there
+        && let Value::Object(map) = &mut row
+        && let Some(value) = map.shift_remove(key)
+    {
+        let at = map.keys().rposition(|k| before.contains(&k.as_str())).map_or(0, |i| i + 1);
+        map.shift_insert(at, key.to_owned(), value);
+    }
+    row
+}
+
+/// A model's JSON without the columns the request left out.
+pub fn json_sent(mut row: Value, sent: &[(&str, bool)]) -> Value {
+    if let Value::Object(map) = &mut row {
+        map.retain(|k, _| !sent.iter().any(|(c, there)| c == k && !there));
+    }
+    row
+}
+
 /// `$a ?? $b` on optional values.
 pub fn or_else<T>(a: Option<T>, b: Option<T>) -> Option<T> {
     a.or(b)

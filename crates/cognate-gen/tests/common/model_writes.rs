@@ -180,13 +180,13 @@ fn fired(case: &str) -> (&'static [&'static str], &'static [&'static str]) {
         (&[], &[])
     } else if is(&["Increment"]) {
         (&["updating"], &[])
-    } else if is(&["Update", "Save", "Set"]) {
+    } else if is(&["Update", "UpdateArray", "Save", "Set"]) {
         (&["saving", "updating"], &[])
     } else if is(&["Upserted"]) {
         (&["saving", "updating"], &["creating"])
     } else if is(&["New", "Inserted"]) {
         (&["saving", "creating"], &["updating"])
-    } else if is(&["Create", "Kept", "Local", "Keyed"]) {
+    } else if is(&["Create", "Array", "Kept", "Local", "Keyed"]) {
         (&["saving", "creating"], &[])
     } else {
         panic!("{case}: which events does its write fire?")

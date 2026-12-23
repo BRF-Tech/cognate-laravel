@@ -253,6 +253,29 @@ func OrElse[T any](a, b *T) *T {
 	return b
 }
 
+// JSONHas is `array_key_exists($key, $a)` on an array value.
+func JSONHas(a any, key string) bool {
+	o, ok := a.(Object)
+	if !ok {
+		return false
+	}
+	_, ok = o.Get(key)
+
+	return ok
+}
+
+// Sent is a value the request sent for a column that can't be null. A null one is the
+// database's error in PHP.
+func Sent[T any](v *T) (T, error) {
+	if v == nil {
+		var zero T
+
+		return zero, NotTranslatedHere("null written to a column that isn't nullable")
+	}
+
+	return *v, nil
+}
+
 // JSONOr is `$a ?? $b` on an array value.
 func JSONOr(a, b any) any {
 	if a == nil {

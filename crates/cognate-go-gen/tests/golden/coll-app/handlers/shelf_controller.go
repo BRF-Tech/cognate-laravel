@@ -94,7 +94,7 @@ func ShelfControllerIndex(r *web.Request, params []string) *web.Response {
 // Routes: `POST api/shelves`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - a validated input the target didn't render: ShelfStoreInput
+// - an app-level expression (body_app): AppE::RawAttributes
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ShelfControllerStore(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

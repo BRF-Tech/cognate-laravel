@@ -11,50 +11,63 @@ import (
 	"app/php"
 )
 
-// cognate-go: NoteAttachInput isn't rendered yet (the uploaded file `file`): the handlers that take it answer 501.
-
 // NoteStoreInput is from `$request->validate([...])` in `App\Http\Controllers\NoteController@store` (app/Http/Controllers/NoteController.php:46).
 //
 // Who may submit it: any logged-in user, from the route middleware (POST api/notes: auth).
-type NoteStoreInput struct {
-	Title string
-	Body  *string
-}
+type NoteStoreInput = php.Validated
 
 // ValidateNoteStoreInput validates the request's input as PHP's validate() does.
 func ValidateNoteStoreInput(r *web.Request) (NoteStoreInput, error) {
-	var in NoteStoreInput
 	if !php.LoggedIn(r) {
-		return in, php.HTTP(403, "This action is unauthorized.")
-	}
-	v := php.NewValidator(r)
-	if x, ok := v.Field("title", php.KindText, php.Required, false, php.MaxLength(100)).(string); ok {
-		in.Title = x
-	}
-	if x, ok := v.Field("body", php.KindText, php.Nullable, false).(string); ok {
-		in.Body = &x
+		return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
 	}
 
-	return in, v.Err()
+	return noteStoreInputRules.Validate(r)
+}
+
+var noteStoreInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "title", Rules: []string{"required", "string", "max:100"}},
+		{Key: "body", Rules: []string{"nullable", "string"}},
+	},
 }
 
 // NoteUpdateInput is from `$request->validate([...])` in `App\Http\Controllers\NoteController@update` (app/Http/Controllers/NoteController.php:56).
 //
 // Who may submit it: any logged-in user, from the route middleware (PATCH api/notes/{note}: auth).
-type NoteUpdateInput struct {
-	Title string
-}
+type NoteUpdateInput = php.Validated
 
 // ValidateNoteUpdateInput validates the request's input as PHP's validate() does.
 func ValidateNoteUpdateInput(r *web.Request) (NoteUpdateInput, error) {
-	var in NoteUpdateInput
 	if !php.LoggedIn(r) {
-		return in, php.HTTP(403, "This action is unauthorized.")
-	}
-	v := php.NewValidator(r)
-	if x, ok := v.Field("title", php.KindText, php.Required, false, php.MaxLength(100)).(string); ok {
-		in.Title = x
+		return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
 	}
 
-	return in, v.Err()
+	return noteUpdateInputRules.Validate(r)
+}
+
+var noteUpdateInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "title", Rules: []string{"required", "string", "max:100"}},
+	},
+}
+
+// NoteAttachInput is from `$request->validate([...])` in `App\Http\Controllers\NoteController@attach` (app/Http/Controllers/NoteController.php:73).
+//
+// Who may submit it: any logged-in user, from the route middleware (POST api/notes/{note}/attachments: auth).
+type NoteAttachInput = php.Validated
+
+// ValidateNoteAttachInput validates the request's input as PHP's validate() does.
+func ValidateNoteAttachInput(r *web.Request) (NoteAttachInput, error) {
+	if !php.LoggedIn(r) {
+		return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
+	}
+
+	return noteAttachInputRules.Validate(r)
+}
+
+var noteAttachInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "file", Rules: []string{"required", "file", "max:1024"}},
+	},
 }

@@ -60,11 +60,43 @@ func FillsControllerFencedGhost(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/fills/{code}/fencedUpdate`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FillsControllerFencedUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Fenced]().Where("label", "=", code), "App\\Models\\Fenced")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := php.Ptr("n")
+	cognate_go2["note"] = cognate_go5
+	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Fenced]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Note = cognate_go5
+		row.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Fenced]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Fenced]().Where("label", "=", code).Where("note", "=", "n"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go9, err := php.Count(r, model.Query[models.Fenced]().Where("label", "=", code).Where("rank", "=", int64(7)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go7}, {Key: "noted", Value: cognate_go8}, {Key: "ranked", Value: cognate_go9}}, 200)
 }
 
 // FillsControllerMarkedCreate is PHP's `App\Http\Controllers\FillsController@markedCreate` (app/Http/Controllers/FillsController.php:94).
@@ -103,25 +135,76 @@ func FillsControllerMarkedCreate(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET|HEAD api/fills/{code}/markedUpdate`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FillsControllerMarkedUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Marked]().Where("label", "=", code), "App\\Models\\Marked")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := php.Ptr("n")
+	cognate_go2["note"] = cognate_go5
+	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Marked]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Note = cognate_go5
+		row.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Marked]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Marked]().Where("label", "=", code).Where("note", "=", "n"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go9, err := php.Count(r, model.Query[models.Marked]().Where("label", "=", code).Where("rank", "=", int64(7)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go7}, {Key: "noted", Value: cognate_go8}, {Key: "ranked", Value: cognate_go9}}, 200)
 }
 
 // FillsControllerNarrowArray is PHP's `App\Http\Controllers\FillsController@narrowArray` (app/Http/Controllers/FillsController.php:382).
 //
 // Routes: `GET|HEAD api/fills/{code}/narrowArray`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/FillsController.php:385` (its first write); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FillsControllerNarrowArray(r *web.Request, params []string) *web.Response {
 	code := params[0]
 	_ = code
-	var values any = php.Object{{Key: "label", Value: code}, {Key: "rank", Value: int64(7)}}
-	_ = values
-	return php.NotTranslated()
+	cognate_set_1_label := code
+	_ = cognate_set_1_label
+	cognate_go1 := cognate_set_1_label
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Narrow](r, "narrows", db.Values{"label": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go4
+	cognate_go5, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go6, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code).Where("note", "=", "n"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code).Where("rank", "=", int64(7)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go5}, {Key: "noted", Value: cognate_go6}, {Key: "ranked", Value: cognate_go7}}, 200)
 }
 
 // FillsControllerNarrowComputed is PHP's `App\Http\Controllers\FillsController@narrowComputed` (app/Http/Controllers/FillsController.php:318).
@@ -340,11 +423,30 @@ func FillsControllerNarrowLocal(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/fills/{code}/narrowMass`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query that ends this way: QEnd::Update
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FillsControllerNarrowMass(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1 := php.Ptr(int64(7))
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3, err := model.Query[models.Narrow]().Where("label", "=", code).Update(r, db.Values{"rank": cognate_go1, "updated_at": cognate_go2})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go3
+	cognate_go4, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go5, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code).Where("note", "=", "n"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go6, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code).Where("rank", "=", int64(7)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go4}, {Key: "noted", Value: cognate_go5}, {Key: "ranked", Value: cognate_go6}}, 200)
 }
 
 // FillsControllerNarrowNew is PHP's `App\Http\Controllers\FillsController@narrowNew` (app/Http/Controllers/FillsController.php:206).
@@ -438,19 +540,50 @@ func FillsControllerNarrowSoughtUpdate(r *web.Request, params []string) *web.Res
 //
 // Routes: `GET|HEAD api/fills/{code}/narrowUpdate`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FillsControllerNarrowUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Narrow]().Where("label", "=", code), "App\\Models\\Narrow")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := php.Ptr("n")
+	cognate_go2["note"] = cognate_go5
+	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Narrow]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Note = cognate_go5
+		row.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code).Where("note", "=", "n"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go9, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code).Where("rank", "=", int64(7)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go7}, {Key: "noted", Value: cognate_go8}, {Key: "ranked", Value: cognate_go9}}, 200)
 }
 
 // FillsControllerNarrowUpdateArray is PHP's `App\Http\Controllers\FillsController@narrowUpdateArray` (app/Http/Controllers/FillsController.php:395).
 //
 // Routes: `GET|HEAD api/fills/{code}/narrowUpdateArray`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/FillsController.php:399` (its first write); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FillsControllerNarrowUpdateArray(r *web.Request, params []string) *web.Response {
 	code := params[0]
 	_ = code
@@ -460,9 +593,33 @@ func FillsControllerNarrowUpdateArray(r *web.Request, params []string) *web.Resp
 	}
 	row := cognate_go1
 	_ = row
-	var values any = php.Object{{Key: "note", Value: "n"}, {Key: "rank", Value: int64(7)}}
-	_ = values
-	return php.NotTranslated()
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := php.Ptr("n")
+	cognate_go2["note"] = cognate_go5
+	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Narrow]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Note = cognate_go5
+		row.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code).Where("note", "=", "n"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go9, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code).Where("rank", "=", int64(7)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go7}, {Key: "noted", Value: cognate_go8}, {Key: "ranked", Value: cognate_go9}}, 200)
 }
 
 // FillsControllerNarrowUpserted is PHP's `App\Http\Controllers\FillsController@narrowUpserted` (app/Http/Controllers/FillsController.php:256).
@@ -573,11 +730,47 @@ func FillsControllerOpenedCreate(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET|HEAD api/fills/{code}/openedUpdate`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FillsControllerOpenedUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Opened]().Where("label", "=", code), "App\\Models\\Opened")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := php.Ptr("n")
+	cognate_go2["note"] = cognate_go5
+	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	cognate_go7 := php.Ptr(int64(7))
+	cognate_go2["rank"] = cognate_go7
+	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go7, row.Rank)
+	if cognate_go3 {
+		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go8
+		if _, err := model.Query[models.Opened]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Note = cognate_go5
+		row.Rank = cognate_go7
+		row.UpdatedAt = php.FromDB(cognate_go8)
+	}
+	cognate_go9, err := php.Count(r, model.Query[models.Opened]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go10, err := php.Count(r, model.Query[models.Opened]().Where("label", "=", code).Where("note", "=", "n"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go11, err := php.Count(r, model.Query[models.Opened]().Where("label", "=", code).Where("rank", "=", int64(7)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go9}, {Key: "noted", Value: cognate_go10}, {Key: "ranked", Value: cognate_go11}}, 200)
 }
 
 // FillsControllerShutCreate is PHP's `App\Http\Controllers\FillsController@shutCreate` (app/Http/Controllers/FillsController.php:69).
@@ -645,11 +838,43 @@ func FillsControllerWalledCreate(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET|HEAD api/fills/{code}/walledUpdate`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FillsControllerWalledUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Walled]().Where("label", "=", code), "App\\Models\\Walled")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := php.Ptr("n")
+	cognate_go2["note"] = cognate_go5
+	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Walled]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Note = cognate_go5
+		row.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Walled]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Walled]().Where("label", "=", code).Where("note", "=", "n"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go9, err := php.Count(r, model.Query[models.Walled]().Where("label", "=", code).Where("rank", "=", int64(7)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go7}, {Key: "noted", Value: cognate_go8}, {Key: "ranked", Value: cognate_go9}}, 200)
 }
 
 // FillsControllerWidenedCreate is PHP's `App\Http\Controllers\FillsController@widenedCreate` (app/Http/Controllers/FillsController.php:169).
