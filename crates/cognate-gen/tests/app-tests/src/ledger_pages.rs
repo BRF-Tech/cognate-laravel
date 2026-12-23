@@ -47,7 +47,7 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
         "INSERT INTO ports (id, name) VALUES (1, 'Oslo'), (2, 'Bergen')",
         "INSERT INTO barge_port (barge_id, port_id) VALUES (7, 2), (7, 1)",
         "INSERT INTO barges (id, name, created_at) VALUES (7, 'seal''ed', '2024-03-02 21:05:09'), (8, 'bare', '2024-03-02 21:05:09')",
-        "INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern & \"spare\"')",
+        "INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern & \"spare\"'), (3, 7, 'kedge')",
     ] {
         db::default_connection()?
             .query(AssertSqlSafe(sql.to_owned()))
@@ -56,7 +56,7 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
     }
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/ledger-pages.json")).unwrap();
-    assert_eq!(cases.len(), 17);
+    assert_eq!(cases.len(), 20);
     let mut cookies: BTreeMap<String, String> = BTreeMap::new();
     let mut wrong = Vec::new();
     let public = laravel::config().app.public_path("");

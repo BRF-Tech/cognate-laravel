@@ -31,7 +31,7 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		"INSERT INTO ports (id, name) VALUES (1, 'Oslo'), (2, 'Bergen')",
 		"INSERT INTO barge_port (barge_id, port_id) VALUES (7, 2), (7, 1)",
 		"INSERT INTO barges (id, name, created_at) VALUES (7, 'seal''ed', '2024-03-02 21:05:09'), (8, 'bare', '2024-03-02 21:05:09')",
-		"INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern & \"spare\"')",
+		"INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern & \"spare\"'), (3, 7, 'kedge')",
 	} {
 		if _, err := db.Exec(ctx, sql); err != nil {
 			t.Fatal(err)
@@ -62,8 +62,8 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 17 {
-		t.Fatalf("%d cases, want 17", len(cases))
+	if len(cases) != 20 {
+		t.Fatalf("%d cases, want 20", len(cases))
 	}
 	app := routesApp(t)
 	cookies := map[string]string{}

@@ -1108,6 +1108,102 @@
         "middleware_expanded": null,
         "explicit_bindings": [],
         "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-barges/{barge}/loaded",
+        "name": "ledger.barge.loaded",
+        "action": "App\\Http\\Controllers\\LedgerController@loaded",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:61",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 60,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-barges/{barge}/json",
+        "name": "ledger.barge.json",
+        "action": "App\\Http\\Controllers\\LedgerController@json",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:68",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 61,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-barges/{barge}/when",
+        "name": "ledger.barge.when",
+        "action": "App\\Http\\Controllers\\LedgerController@when",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:75",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 62,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       }
     ],
     "models": [
@@ -1225,6 +1321,11 @@
           "relations": [
             {
               "name": "anchors",
+              "type": "HasMany",
+              "related": "App\\Models\\Anchor"
+            },
+            {
+              "name": "moorings",
               "type": "HasMany",
               "related": "App\\Models\\Anchor"
             },

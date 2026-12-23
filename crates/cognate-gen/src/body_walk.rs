@@ -635,7 +635,6 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             many: _,
             paths: _,
             clauses,
-            again: _,
         } => {
             each_call(value, f);
             for (_, q) in clauses {

@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd};
+use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, LoadPath, QEnd};
 use cognate_gen::body::login::{LoginE, Via};
 use cognate_gen::body::upsert::{Cmp, Upsert};
 use cognate_gen::body::walk;
@@ -3757,8 +3757,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     many,
                     paths,
                     clauses,
-                    again,
-                } => self.view_load(value, *many, paths, clauses, *again)?,
+                } => self.view_load(value, *many, paths, clauses)?,
                 AppE::Fresh { model, of } => self.fresh(model, of)?,
                 other => {
                     return unsupported(
@@ -4348,9 +4347,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         &mut self,
         value: &E,
         many: bool,
-        paths: &[Vec<(String, String)>],
-        clauses: &[(Vec<(String, String)>, AppQuery)],
-        again: bool,
+        paths: &[LoadPath],
+        clauses: &[(LoadPath, AppQuery)],
     ) -> R<(String, Ty)> {
         let (v, ty) = self.expr(value)?;
         if !matches!((&ty, many), (Ty::Model(_), false) | (Ty::Models(_), true)) {
@@ -4400,7 +4398,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 q.model
             ));
         }
-        let whole = |p: &Vec<(String, String)>| clauses.iter().any(|(c, _)| c == p);
+        let whole = |p: &LoadPath| clauses.iter().any(|(c, _)| c == p);
         let plain: Vec<&str> = paths
             .iter()
             .zip(&names)
@@ -4410,11 +4408,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         let t = if plain.is_empty() {
             held
         } else {
-            let call = match (many, again) {
-                (true, _) => "LoadManyMissing",
-                (false, true) => "Load",
-                (false, false) => "LoadMissing",
-            };
+            let call = if many { "LoadManyMissing" } else { "LoadMissing" };
             self.fallible(format!("php.{call}(r, {held}, {})", plain.join(", ")))
         };
         for l in mark_lines(&t, if many { "rows" } else { "val" }, &marks, &steps) {
@@ -4444,7 +4438,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 format!("{}::{field}", source.class),
             );
         };
-        if !super::models::loadable(rel) || many != (rel.kind == RelationKind::HasMany) {
+        if !super::models::viewable(rel) || many != (rel.kind == RelationKind::HasMany) {
             return unsupported(
                 "reading a loaded relation of this kind",
                 format!("{}::{field}", source.class),

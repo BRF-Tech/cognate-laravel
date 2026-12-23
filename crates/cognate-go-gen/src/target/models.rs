@@ -18,20 +18,25 @@ use crate::golang::{self, quote};
 
 use super::handlers::model_field;
 
-/// Whether the Go target loads a relation (`php.Load`): belongs-to, has-one and has-many
-/// with the keys PHP joins on, unordered. Morphs and many-to-many aren't rendered yet.
+/// Whether the Go target loads a relation by its name (`php.Load`): belongs-to, has-one and
+/// has-many with the keys PHP joins on, unordered.
 pub(super) fn loadable(r: &Relation) -> bool {
+    keyed(r) && r.order.is_empty()
+}
+
+/// A belongs-to, has-one or has-many relation with the keys PHP joins on.
+fn keyed(r: &Relation) -> bool {
     matches!(
         r.kind,
         RelationKind::BelongsTo | RelationKind::HasOne | RelationKind::HasMany
     ) && r.keys.is_some()
-        && r.order.is_empty()
 }
 
-/// Whether a view can read a relation: what `php.Load` loads, and many-to-many. Those never
-/// reach JSON here: PHP's shows a `pivot` with each related model.
+/// Whether the model has a field for a relation: those with their keys, in their definition's
+/// order when they are loaded with it, and many-to-many, which never reaches JSON here (PHP's
+/// shows a `pivot` with each related model). Morphs aren't rendered yet.
 pub(super) fn viewable(r: &Relation) -> bool {
-    loadable(r) || r.kind == RelationKind::BelongsToMany && r.order.is_empty()
+    keyed(r) || r.kind == RelationKind::BelongsToMany && r.order.is_empty()
 }
 
 /// A many-to-many relation's join table, and its columns of this model's key and the related one.
@@ -233,7 +238,7 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
             ]);
             continue;
         }
-        if !loadable(r) {
+        if !viewable(r) {
             continue;
         }
         let Some((a, b)) = &r.keys else { continue };
@@ -275,7 +280,7 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
         if !viewable(r) {
             let _ = write!(
                 doc,
-                "\n\ncognate-go: PHP's `{}()` ({:?}) isn't a field yet: the Laravel Go target loads belongs-to, has-one, has-many and many-to-many relations without an order.",
+                "\n\ncognate-go: PHP's `{}()` ({:?}) isn't a field yet: the Laravel Go target loads belongs-to, has-one, has-many and many-to-many relations.",
                 r.php_name, r.kind
             );
         }

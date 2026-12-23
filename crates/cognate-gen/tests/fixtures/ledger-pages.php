@@ -64,6 +64,7 @@ DB::table('barges')->insert([['id' => 8, 'name' => 'bare', 'created_at' => '2024
 DB::table('anchors')->insert([
     ['id' => 1, 'barge_id' => 7, 'name' => 'bow'],
     ['id' => 2, 'barge_id' => 7, 'name' => 'stern & "spare"'],
+    ['id' => 3, 'barge_id' => 7, 'name' => 'kedge'],
 ]);
 
 // The fixture's own route lines, from the comment on.
@@ -99,6 +100,9 @@ foreach ([
     ['GET', '/ledger-form', ''],
     ['POST', '/ledger', 'name=tin&kind=out'],
     ['GET', '/ledger-form', ''],
+    ['GET', '/ledger-barges/7/loaded', ''],
+    ['GET', '/ledger-barges/7/json', ''],
+    ['GET', '/ledger-barges/7/when', ''],
     ['GET', '/ledger-assets', '', []],
     ['GET', '/ledger-assets', '', ['hot' => "http://[::1]:5173\n", 'build/manifest.json' => $manifest]],
     ['GET', '/ledger-assets', '', ['build/manifest.json' => $manifest]],

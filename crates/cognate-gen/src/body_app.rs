@@ -904,11 +904,9 @@ pub enum AppE {
         value: Box<E>,
         many: bool,
         /// Each relation path as its steps: the model and the relation's field.
-        paths: Vec<Vec<(String, String)>>,
+        paths: Vec<LoadPath>,
         /// The relations among them whose query has an order or a condition, as such a query.
-        clauses: Vec<(Vec<(String, String)>, AppQuery)>,
-        /// Whether a relation that is loaded already is loaded again, as PHP's `load()` does.
-        again: bool,
+        clauses: LoadClauses,
     },
     /// `Model::create([...])`, `$parent->rel()->create([...])`.
     Create {
@@ -989,6 +987,12 @@ pub struct AppQuery {
     /// prints the key as given (`setModel($class, $key)`: `"09"` stays `"09"`).
     pub find_key: Option<(E, Ty)>,
 }
+
+/// A relation path as its steps: the model and the relation's field.
+pub type LoadPath = Vec<(String, String)>;
+
+/// Relations by their path, each with its query's conditions and order.
+pub type LoadClauses = Vec<(LoadPath, AppQuery)>;
 
 /// The calls a closure `fn ($q) => $q->a()->b()` chains on its parameter, in order.
 fn closure_links(f: &php::FunctionLike) -> Option<Vec<(&str, &[php::Arg])>> {
@@ -1653,8 +1657,9 @@ impl T<'_, '_> {
                         Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
                         one => vec![one],
                     });
-                    let names: Vec<String> =
-                        names.filter_map(|n| n.as_str().map(str::to_owned)).collect();
+                    let names: Vec<String> = names
+                        .filter_map(|n| n.as_str().map(str::to_owned))
+                        .collect();
                     self.php_loaded
                         .extend(names.into_iter().map(|n| (v.clone(), scope, n)));
                 }
@@ -7033,9 +7038,9 @@ impl T<'_, '_> {
     pub(super) fn relation_orders(
         &mut self,
         line: u32,
-        paths: &[Vec<(String, String)>],
-    ) -> Option<Vec<(Vec<(String, String)>, AppQuery)>> {
-        let mut out: Vec<(Vec<(String, String)>, AppQuery)> = Vec::new();
+        paths: &[LoadPath],
+    ) -> Option<LoadClauses> {
+        let mut out = LoadClauses::new();
         for path in paths {
             for n in 1..=path.len() {
                 if out.iter().any(|(p, _)| p == &path[..n]) {
@@ -7059,8 +7064,8 @@ impl T<'_, '_> {
     ) -> Option<Option<AppQuery>> {
         let (rel, target) = {
             let app = self.app()?;
-            let rel = app.model(&step.0)?.relations.iter();
-            let rel = rel.clone().find(|r| r.field == step.1)?.clone();
+            let mut rels = app.model(&step.0)?.relations.iter();
+            let rel = rels.find(|r| r.field == step.1)?.clone();
             let target = app.model(&rel.target).cloned();
             (rel, target)
         };
@@ -7188,6 +7193,15 @@ impl T<'_, '_> {
                 _ => return None,
             }
         }
+        // A second load of a relation reads what was written since the first.
+        let before = self.loaded.get(var).cloned().unwrap_or_default();
+        if method == "load"
+            && wanted.iter().any(|(p, _)| {
+                before.contains(p) || self.php_loaded.iter().any(|(v, _, q)| v == var && q == p)
+            })
+        {
+            return None;
+        }
         // PHP registers what a branch loaded for the rest of the body only when it ran.
         let top = self.scopes.len() == 1;
         if !top && wanted.iter().any(|(_, f)| f.is_some()) {
@@ -7197,8 +7211,8 @@ impl T<'_, '_> {
         for (p, _) in &wanted {
             let steps = self.relation_steps(&model, p)?;
             for (m, field) in &steps {
-                let r = self.app()?.model(m)?.relations.iter();
-                let r = r.clone().find(|r| &r.field == field)?;
+                let mut rels = self.app()?.model(m)?.relations.iter();
+                let r = rels.find(|r| &r.field == field)?;
                 if !matches!(
                     r.kind,
                     RelationKind::HasMany | RelationKind::HasOne | RelationKind::BelongsTo
@@ -7221,6 +7235,10 @@ impl T<'_, '_> {
                 clauses.push((path, q));
             }
         }
+        let scope = self.scopes.last().copied().unwrap_or_default();
+        for (p, _) in &wanted {
+            self.php_loaded.push((var.to_owned(), scope, p.clone()));
+        }
         if top {
             let loaded = self.loaded.entry(var.to_owned()).or_default();
             for (p, _) in &wanted {
@@ -7235,7 +7253,6 @@ impl T<'_, '_> {
                 many: false,
                 paths,
                 clauses,
-                again: method == "load",
             })),
         }])
     }

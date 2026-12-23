@@ -5,6 +5,7 @@
 use std::fmt::Write as _;
 
 use super::{HEADER, expr, json, not_translated, own_stmts, rust_ty, stmt, top};
+use crate::body::app::LoadPath;
 use crate::body::{AppE, AppFn, AppQuery, AppS, ColTy, E, FIND_KEY, QEnd, Ty};
 use crate::ir::{App, FieldType, RelationKind};
 use crate::names::{self, string_literal as lit};
@@ -1102,9 +1103,7 @@ pub fn app_expr(e: &AppE) -> String {
             many,
             paths,
             clauses,
-            again,
         } => {
-            let load = if *again { "load" } else { "load_missing" };
             // What the conditions compare with, bound before the closures that use it.
             let mut bound = String::new();
             let mut held = clauses.clone();
@@ -1123,7 +1122,7 @@ pub fn app_expr(e: &AppE) -> String {
                 ""
             };
             format!(
-                "{{ {list}{bound}let mut cognate_of = {}; cognate_of.{load}({}).await?; cognate_of }}",
+                "{{ {list}{bound}let mut cognate_of = {}; cognate_of.load_missing({}).await?; cognate_of }}",
                 expr(value),
                 eager_tree_with(paths, &held, &[])
             )
@@ -1358,8 +1357,8 @@ fn eager_tree(paths: &[Vec<(String, String)>]) -> String {
 
 /// [`eager_tree`] of the paths after `before`, with the clauses each relation's query has.
 fn eager_tree_with(
-    paths: &[Vec<(String, String)>],
-    with: &[(Vec<(String, String)>, AppQuery)],
+    paths: &[LoadPath],
+    with: &[(LoadPath, AppQuery)],
     before: &[(String, String)],
 ) -> String {
     let mut firsts: Vec<(String, String)> = Vec::new();

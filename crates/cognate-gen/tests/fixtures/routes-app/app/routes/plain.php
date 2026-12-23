@@ -86,4 +86,7 @@ Route::middleware('web')->group(function () {
     Route::get('ledger-anchors', [LedgerController::class, 'anchors'])->name('ledger.anchors');
     Route::get('ledger-barges/{barge}/anchors', [LedgerController::class, 'moored'])->name('ledger.barge.anchors');
     Route::get('ledger-assets', [LedgerController::class, 'assets'])->name('ledger.assets');
+    Route::get('ledger-barges/{barge}/loaded', [LedgerController::class, 'loaded'])->name('ledger.barge.loaded');
+    Route::get('ledger-barges/{barge}/json', [LedgerController::class, 'json'])->name('ledger.barge.json');
+    Route::get('ledger-barges/{barge}/when', [LedgerController::class, 'when'])->name('ledger.barge.when');
 });
