@@ -2218,6 +2218,166 @@
         },
         "defaults": [],
         "order": 96
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/books",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookIntakeController@store",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookIntakeController.php:12",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 97,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/books/plain",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookIntakeController@plain",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookIntakeController.php:19",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 98,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/books/branch",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookIntakeController@branch",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookIntakeController.php:26",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 99,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/books/bound",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookIntakeController@bound",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookIntakeController.php:36",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 100,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/books/given",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookIntakeController@given",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookIntakeController.php:43",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 101,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/books/page",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookIntakeController@page",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookIntakeController.php:50",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 102,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "PATCH",
+        "uri": "api/books/{book}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookIntakeController@change",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookIntakeController.php:57",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 103,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "book",
+            "variable": "book",
+            "class": "App\\Models\\Book",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       }
     ],
     "models": [
@@ -2637,6 +2797,30 @@
               "hidden": false,
               "appended": null,
               "cast": null
+            },
+            {
+              "name": "copies",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "1",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "stock",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": "'in'",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "App\\Enums\\Stock"
             },
             {
               "name": "created_at",

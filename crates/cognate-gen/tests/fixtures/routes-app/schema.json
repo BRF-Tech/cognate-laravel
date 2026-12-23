@@ -156,6 +156,18 @@
           "nullable": false
         },
         {
+          "name": "copies",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "stock",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'in'"
+        },
+        {
           "name": "created_at",
           "type": "datetime",
           "nullable": true

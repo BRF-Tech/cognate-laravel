@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 $root = getcwd();
 require $root.'/vendor/autoload.php';
-foreach (['Models/Room', 'Models/Shelf', 'Models/Book', 'Http/Resources/RoomResource', 'Http/Resources/ShelfResource', 'Http/Resources/BookResource', 'Http/Controllers/BookPageController'] as $class) {
+foreach (['Enums/Stock', 'Models/Room', 'Models/Shelf', 'Models/Book', 'Http/Resources/RoomResource', 'Http/Resources/ShelfResource', 'Http/Resources/BookResource', 'Http/Controllers/BookPageController'] as $class) {
     require __DIR__.'/routes-app/app/app/'.$class.'.php';
 }
 

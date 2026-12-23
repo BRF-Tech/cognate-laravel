@@ -10,7 +10,7 @@
 
 use std::collections::BTreeSet;
 
-use super::app::{AppE, AppS, column_of_name};
+use super::app::{AppE, AppS, column_of, column_of_name};
 use super::{E, S, T, Ty};
 use crate::ir::{self, FieldType};
 use crate::names;
@@ -619,6 +619,39 @@ impl T<'_, '_> {
                 ),
             ));
         }
+    }
+
+    /// A model given to a view: the columns it reads, by any name it reads in it, and all of them
+    /// where it calls one of the model's methods (`called`).
+    pub(super) fn held_shown(&self, of: &E, props: &BTreeSet<String>, called: bool) {
+        let Some(held) = self.held_by(of) else {
+            return;
+        };
+        let Some(m) = self.app().and_then(|a| a.model(&held.model)) else {
+            return;
+        };
+        for column in m.fields.iter().map(column_of) {
+            if called || props.contains(column) {
+                self.held_read(&held, column);
+            }
+        }
+    }
+
+    /// Whether PHP's `$x->column` is null as the create that made `$x` wasn't given the column,
+    /// whatever the table's default put in the row.
+    pub(super) fn held_null(&self, of: &E, column: &str) -> bool {
+        let Some(held) = self.held_by(of) else {
+            return false;
+        };
+        let is_column = self
+            .app()
+            .and_then(|a| a.model(&held.model))
+            .is_some_and(|m| m.fields.iter().any(|f| column_of(f) == column));
+        is_column
+            && held.why.is_none()
+            && !held.found
+            && !held.columns.is_empty()
+            && !held.columns.iter().any(|c| c == column)
     }
 
     /// `$x->column`, `of` the translated `$x`.
