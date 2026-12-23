@@ -1512,7 +1512,19 @@ impl<'a, 'c> Gen<'a, 'c> {
                         format!("{f}: {ty:?}"),
                     );
                 }
-                let held = self.hold(bare(code));
+                let code = bare(code);
+                let held = if code == "nil" {
+                    // Go gives `nil` no type of its own.
+                    let held = self.temp();
+                    let (go, time) = super::models::field_type(&field.ty, field.nullable);
+                    if time {
+                        self.uses("time");
+                    }
+                    self.line(&format!("var {held} {go}"));
+                    held
+                } else {
+                    self.hold(code)
+                };
                 let differs = change_check(field, &ty, *cmp, &held, &go_field)?;
                 let bound = self.float_param(held.clone(), &ty);
                 self.line(&format!("{values}[{}] = {bound}", quote(&model_column(m, f))));

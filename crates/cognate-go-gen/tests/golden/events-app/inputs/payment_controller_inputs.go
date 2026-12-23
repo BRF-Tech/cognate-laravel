@@ -14,14 +14,11 @@ import (
 // PaymentPayInput is from `$request->validate([...])` in `App\Http\Controllers\PaymentController@pay` (app/Http/Controllers/PaymentController.php:19).
 //
 // cognate-go: who may submit it isn't settled for the Laravel Go target (needs_decision): it refuses every request (fails closed).
-type PaymentPayInput struct {
-	Amount int64
-}
+type PaymentPayInput = php.Validated
 
 // ValidatePaymentPayInput validates the request's input as PHP's validate() does.
 func ValidatePaymentPayInput(r *web.Request) (PaymentPayInput, error) {
-	var in PaymentPayInput
 	_ = r
 
-	return in, php.HTTP(403, "This action is unauthorized.")
+	return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
 }

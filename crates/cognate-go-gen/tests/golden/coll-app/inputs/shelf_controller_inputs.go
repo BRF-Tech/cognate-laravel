@@ -5,4 +5,22 @@
 
 package inputs
 
-// cognate-go: ShelfStoreInput isn't rendered yet (rule Date on `opens_at`): the handlers that take it answer 501.
+import (
+	"go.laravel.com/web"
+
+	"app/php"
+)
+
+// ShelfStoreInput is from `$request->validate([...])` in `App\Http\Controllers\ShelfController@store` (app/Http/Controllers/ShelfController.php:34).
+//
+// cognate-go: who may submit it isn't settled for the Laravel Go target (needs_decision): it refuses every request (fails closed).
+//
+// cognate-go: rule not translated by Cognate: `opens_at`: `date` reads Y-m-d, Y-m-d H:i[:s] and ISO 8601; most other text PHP's `strtotime()` may read answers 501
+type ShelfStoreInput = php.Validated
+
+// ValidateShelfStoreInput validates the request's input as PHP's validate() does.
+func ValidateShelfStoreInput(r *web.Request) (ShelfStoreInput, error) {
+	_ = r
+
+	return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
+}

@@ -11,30 +11,37 @@ import (
 	"app/php"
 )
 
-// cognate-go: SkiffAttachInput isn't rendered yet (the uploaded file `doc`): the handlers that take it answer 501.
-
 // SkiffStoreInput is from `$request->validate([...])` in `App\Http\Controllers\SkiffController@store` (app/Http/Controllers/SkiffController.php:11).
 //
 // Who may submit it: anyone (decision `D-2`, an explicit answer, never a default).
-type SkiffStoreInput struct {
-	Name string
-	Rig  *string
-	Hull *string
-}
+type SkiffStoreInput = php.Validated
 
 // ValidateSkiffStoreInput validates the request's input as PHP's validate() does.
 func ValidateSkiffStoreInput(r *web.Request) (SkiffStoreInput, error) {
-	var in SkiffStoreInput
-	v := php.NewValidator(r)
-	if x, ok := v.Field("name", php.KindText, php.Required, false).(string); ok {
-		in.Name = x
-	}
-	if x, ok := v.Field("rig", php.KindText, php.Nullable, false, php.OneOf("sloop", "ketch")).(string); ok {
-		in.Rig = &x
-	}
-	if x, ok := v.Field("hull", php.KindText, php.Nullable, false, php.NotOneOf("steel", "iron")).(string); ok {
-		in.Hull = &x
-	}
+	return skiffStoreInputRules.Validate(r)
+}
 
-	return in, v.Err()
+var skiffStoreInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "name", Rules: []string{"required", "string"}},
+		{Key: "rig", Rules: []string{"nullable", "in:sloop,ketch"}},
+		{Key: "hull", Rules: []string{"nullable", "not_in:steel,iron"}},
+	},
+}
+
+// SkiffAttachInput is from `$request->validate([...])` in `App\Http\Controllers\SkiffController@attach` (app/Http/Controllers/SkiffController.php:18).
+//
+// Who may submit it: anyone (decision `D-3`, an explicit answer, never a default).
+type SkiffAttachInput = php.Validated
+
+// ValidateSkiffAttachInput validates the request's input as PHP's validate() does.
+func ValidateSkiffAttachInput(r *web.Request) (SkiffAttachInput, error) {
+	return skiffAttachInputRules.Validate(r)
+}
+
+var skiffAttachInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "name", Rules: []string{"required", "string"}},
+		{Key: "doc", Rules: []string{"required", "file"}},
+	},
 }

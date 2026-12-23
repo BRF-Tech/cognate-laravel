@@ -79,6 +79,34 @@ func Held(model Arrayable, created bool, columns, left []string) Object {
 	return out
 }
 
+// HeldMoved is a model's JSON with the column key after the ones in before unless the array had it
+// when the body set it (there): PHP's array then keeps its place.
+func HeldMoved(row Object, key string, before []string, there bool) Object {
+	at := slices.IndexFunc(row, func(p Pair) bool { return p.Key == key })
+	if there || at < 0 {
+		return row
+	}
+	moved := row[at]
+	row = slices.Delete(row, at, at+1)
+	to := 0
+	for i, p := range row {
+		if slices.Contains(before, p.Key) {
+			to = i + 1
+		}
+	}
+
+	return slices.Insert(row, to, moved)
+}
+
+// HeldSent is a model's JSON without the columns the request left out.
+func HeldSent(row Object, sent map[string]bool) Object {
+	return slices.DeleteFunc(row, func(p Pair) bool {
+		there, ok := sent[p.Key]
+
+		return ok && !there
+	})
+}
+
 // JSONColumn is a JSON column as Eloquent's `array` cast reads it (fromJson(): null for an empty
 // text, else json_decode($raw, true), which is null for text it refuses): PHP's array, a list when
 // its keys are 0..n-1 in order, so `{}` is `[]`. A number past float64's range is null here

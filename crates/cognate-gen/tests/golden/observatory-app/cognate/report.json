@@ -596,6 +596,20 @@
     },
     "unwired": {}
   },
+  "needs_php": [
+    {
+      "part": "handler:App\\Http\\Controllers\\SkyController@leave",
+      "why": "`$request->session()->forget()`: through the bridge (POST /_cognate-bridge/session/write), sent with the response; keys `observer`, listed in cognate-bridge.session.keys"
+    },
+    {
+      "part": "handler:App\\Http\\Controllers\\SkyController@leave",
+      "why": "`$request->session()->regenerate()`: through the bridge (POST /_cognate-bridge/session/write), sent with the response"
+    },
+    {
+      "part": "handler:App\\Http\\Controllers\\SkyController@remember",
+      "why": "`$request->session()->put()`: through the bridge (POST /_cognate-bridge/session/write), sent with the response; keys `observer`, listed in cognate-bridge.session.keys"
+    }
+  ],
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",

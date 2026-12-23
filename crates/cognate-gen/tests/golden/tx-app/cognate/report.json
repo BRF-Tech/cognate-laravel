@@ -23,8 +23,8 @@
   "summary": {
     "units": 35,
     "by_status": {
-      "generated": 26,
-      "partial": 9
+      "generated": 29,
+      "partial": 6
     },
     "by_kind": {
       "config": {
@@ -37,12 +37,12 @@
         "generated": 1
       },
       "function": {
-        "generated": 2,
-        "partial": 2
+        "generated": 3,
+        "partial": 1
       },
       "handler": {
-        "generated": 9,
-        "partial": 2
+        "generated": 10,
+        "partial": 1
       },
       "job": {
         "generated": 2
@@ -54,8 +54,8 @@
         "generated": 2
       },
       "route": {
-        "generated": 9,
-        "partial": 2
+        "generated": 10,
+        "partial": 1
       },
       "service": {
         "partial": 1
@@ -65,18 +65,16 @@
   "routes": {
     "total": 11,
     "registered": 11,
-    "complete": 9,
+    "complete": 10,
     "body_only": 0,
-    "stub_categories": {
-      "not translated yet: call of `Checkout::reopen()`, not translated": 1
-    },
+    "stub_categories": {},
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 21,
-    "methods_translated": 16,
-    "expressions_total": 364,
-    "expressions_translated": 280
+    "methods_translated": 18,
+    "expressions_total": 368,
+    "expressions_translated": 315
   },
   "units": [
     {
@@ -183,14 +181,11 @@
     {
       "kind": "route",
       "id": "route:POST api/orders/{number}/reopen",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/OrderController.php:58",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/orders/{number}/reopen",
         "php": "App\\Http\\Controllers\\OrderController@reopen"
       }
@@ -339,37 +334,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\OrderController@reopen",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: call of `Checkout::reopen()`, not translated"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "call of `Checkout::reopen()`, not translated",
-          "location": "app/Http/Controllers/OrderController.php:60",
-          "evidence": "read of a column a create() wasn't given at app/Services/Checkout.php:33: `Order::revision`: null in PHP, the table's default here"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/OrderController.php:62",
-          "evidence": "`$order`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/OrderController.php:62",
-          "evidence": "`$order`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/order_controller.rs",
       "source": "app/Http/Controllers/OrderController.php:58",
       "details": {
         "expressions": 15,
-        "expressions_translated": 0,
+        "expressions_translated": 15,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -491,7 +463,7 @@
       "file": "src/services/services.rs",
       "source": "app/Services/Checkout.php:11",
       "details": {
-        "expressions": 51,
+        "expressions": 53,
         "expressions_translated": 0,
         "methods": 4,
         "methods_translated": 1
@@ -563,25 +535,14 @@
     {
       "kind": "function",
       "id": "function:App\\Services\\Checkout::reopen",
-      "status": "partial",
-      "reasons": [
-        "not translated: the calls of it are gaps"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "read of a column a create() wasn't given",
-          "location": "app/Services/Checkout.php:33",
-          "evidence": "`Order::revision`: null in PHP, the table's default here"
-        }
-      ],
+      "status": "generated",
       "file": "src/app_code.rs",
       "source": "app/Services/Checkout.php:30",
       "details": {
-        "expressions": 18,
-        "expressions_translated": 0,
+        "expressions": 20,
+        "expressions_translated": 20,
         "methods": 1,
-        "methods_translated": 0,
+        "methods_translated": 1,
         "rust": "checkout_reopen"
       }
     },
@@ -645,27 +606,9 @@
     },
     {
       "class": "not_yet",
-      "construct": "undefined variable",
-      "count": 2,
-      "first": "app/Http/Controllers/OrderController.php:62"
-    },
-    {
-      "class": "not_yet",
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
-    },
-    {
-      "class": "not_yet",
-      "construct": "call of `Checkout::reopen()`, not translated",
-      "count": 1,
-      "first": "app/Http/Controllers/OrderController.php:60"
-    },
-    {
-      "class": "not_yet",
-      "construct": "read of a column a create() wasn't given",
-      "count": 1,
-      "first": "app/Services/Checkout.php:33"
     }
   ],
   "bridge": {

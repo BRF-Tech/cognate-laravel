@@ -1618,14 +1618,38 @@ fn the_go_runtimes_cast_vectors_are_the_kits() {
     }
 }
 
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        let path = entry.path();
+        let target = to.join(entry.file_name());
+        if path.is_dir() {
+            copy_dir(&path, &target);
+        } else {
+            std::fs::copy(&path, &target).unwrap();
+        }
+    }
+}
+
 /// `--all-gaps` goes past a failed statement inside a closure too: tx-app's
-/// OrderController@confirm runs a `DB::transaction()` callback whose two statements (the order's
-/// write and the job dispatched after it) both have a gap. Without the flag the report names the
-/// first; with it, both, the first one first.
+/// OrderController@confirm runs a `DB::transaction()` callback. In a copy of the app its two
+/// statements (a variable that starts as null, which the Go target doesn't render yet, and the
+/// job dispatched after it) both have a gap. Without the flag the report names the first; with
+/// it, both, the first one first.
 #[test]
 fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("tx-app");
+    let app = dir.path().join("app");
+    copy_dir(&opts.app_dir, &app);
+    let orders = app.join("app/Http/Controllers/OrderController.php");
+    let text = std::fs::read_to_string(&orders).unwrap();
+    let write = "            $order->update(['status' => 'confirmed']);\n";
+    assert!(text.contains(write), "{text}");
+    std::fs::write(&orders, text.replace(write, "            $none = null;\n")).unwrap();
+    opts.app_dir = app;
     let gaps = |all_gaps: bool| -> Vec<String> {
-        let out = outputs_with("tx-app", all_gaps);
+        let out = outputs_of(&opts, all_gaps);
         let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
         report["units"]
             .as_array()
@@ -1652,22 +1676,10 @@ fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
 /// after `reopen`'s own gaps.
 #[test]
 fn all_gaps_lists_calls_of_functions_dropped_in_the_same_round() {
-    fn copy(from: &Path, to: &Path) {
-        std::fs::create_dir_all(to).unwrap();
-        for entry in std::fs::read_dir(from).unwrap().flatten() {
-            let path = entry.path();
-            let target = to.join(entry.file_name());
-            if path.is_dir() {
-                copy(&path, &target);
-            } else {
-                std::fs::copy(&path, &target).unwrap();
-            }
-        }
-    }
     let dir = tempfile::tempdir().unwrap();
     let mut opts = options("tx-app");
     let app = dir.path().join("app");
-    copy(&opts.app_dir, &app);
+    copy_dir(&opts.app_dir, &app);
     let checkout = app.join("app/Services/Checkout.php");
     let text = std::fs::read_to_string(&checkout).unwrap();
     let call = "        if (! $order->wasRecentlyCreated) {\n            $this->bump($order);";
@@ -2122,8 +2134,7 @@ fn a_left_out_hidden_column_stays_out_of_json_after_a_hidden_column_query() {
 /// `save()`, by `update()` and by `updateOrCreate()` (php/tests/fixtures/date-changes.json,
 /// PHP's answers). (method, what the Go target writes, the word): `exact`, translated in full
 /// with the change check the word names; `text`, the same with text parsed at run time (its
-/// runtime gap only); `501`, a 501 whose report names the word. `update()` with a change check
-/// is `AppS::Fill`, which the Go target doesn't render yet.
+/// runtime gap only); `501`, a 501 whose report names the word.
 /// The `Chronset` rows are a model model:show reported no attributes for whose cast set isn't
 /// provable (`ystamp`'s cast comes from a trait's casts()): the model leaves out every column and
 /// each write answers 501 naming that. The `wstamp` rows are a column model:show lists without
@@ -2132,18 +2143,18 @@ fn a_left_out_hidden_column_stays_out_of_json_after_a_hidden_column_query() {
 /// exactly: left out, 501 naming the cast.
 const DATE_CHANGE_PATHS: &[(&str, &str, &str)] = &[
     ("saveJstamp", "exact", "php.OptTimeChanged("),
-    ("updateJstamp", "501", "AppS::Fill"),
+    ("updateJstamp", "exact", "php.OptHeldTimeChanged("),
     ("upsertJstamp", "exact", "php.OptHeldTimeChanged("),
     ("saveKstamp", "exact", "php.TimeChanged("),
-    ("updateKstamp", "501", "AppS::Fill"),
+    ("updateKstamp", "exact", "php.HeldTimeChanged("),
     ("upsertKstamp", "exact", "php.HeldTimeChanged("),
     ("saveCreatedAt", "exact", "php.OptTimeChanged("),
-    ("updateCreatedAt", "501", "AppS::Fill"),
+    ("updateCreatedAt", "exact", "php.OptHeldTimeChanged("),
     ("upsertCreatedAt", "exact", "php.OptHeldTimeChanged("),
-    ("updateJstampNull", "501", "AppS::Fill"),
-    ("updateLabelJstamp", "501", "AppS::Fill"),
+    ("updateJstampNull", "exact", "php.OptHeldTimeChanged("),
+    ("updateLabelJstamp", "exact", "php.OptHeldTimeChanged("),
     ("saveJstampText", "text", "php.OptTimeChanged("),
-    ("updateJstampText", "501", "AppS::Fill"),
+    ("updateJstampText", "text", "php.OptHeldTimeChanged("),
     ("saveWstamp", "501", "without a cast"),
     ("updateWstamp", "501", "without a cast"),
     ("upsertWstamp", "501", "without a cast"),
@@ -4918,9 +4929,8 @@ const VIEW_LEFT_OUT_PATHS: &[(&str, &str, &str, &[&str])] = &[
 ];
 
 /// tenant-app's writes of `Scabbard`, which leaves out `sword_id`, with keys that aren't literal
-/// (the request's input, validated input): each answers 501. The same writes with literal keys:
-/// `create()` is exact; a model's `update()` is `AppS::Fill`, which the Go target doesn't render
-/// yet.
+/// (the request's input): each answers 501. The same writes with literal keys or validated input
+/// are exact.
 const DYNAMIC_WRITE_PATHS: &[(&str, &str, &str, &[&str])] = &[
     (
         "ScabbardController",
@@ -4928,19 +4938,19 @@ const DYNAMIC_WRITE_PATHS: &[(&str, &str, &str, &[&str])] = &[
         "501",
         &["create() with a computed array"],
     ),
-    (
-        "ScabbardController",
-        "validatedStore",
-        "501",
-        &["create() with a computed array"],
-    ),
+    ("ScabbardController", "validatedStore", "exact", &[]),
     (
         "ScabbardController",
         "rename",
         "501",
         &["update() with a computed array"],
     ),
-    ("ScabbardController", "fill", "501", &["->fill()"]),
+    (
+        "ScabbardController",
+        "fill",
+        "501",
+        &["update() with a computed array"],
+    ),
     (
         "ScabbardController",
         "keep",
@@ -4966,7 +4976,7 @@ const DYNAMIC_WRITE_PATHS: &[(&str, &str, &str, &[&str])] = &[
         &["update() on a query with a computed array"],
     ),
     ("ScabbardController", "storeLabel", "exact", &[]),
-    ("ScabbardController", "relabel", "501", &["AppS::Fill"]),
+    ("ScabbardController", "relabel", "exact", &[]),
 ];
 
 /// diff-app with its schema read without `users.remember_token`.
@@ -6179,7 +6189,11 @@ fn go_report_distinguishes_runtime_checks_from_whole_stubs() {
                 "saveJstampText",
                 Some("php.OptDateFromText("),
             );
-            check("ChronletController", "updateJstampText", None);
+            check(
+                "ChronletController",
+                "updateJstampText",
+                Some("php.OptDateFromText("),
+            );
             check("HeirletController", "createAt", None);
             // A guard prefix the target can't render: the handler doesn't reach it.
             let id = r"handler:App\Http\Controllers\HeirletController@freshNote";
@@ -6417,7 +6431,7 @@ fn a_write_that_touches_parents_is_a_gap() {
 }
 
 /// `create()`, `update()` and the like keep the keys the model fills and drop the others, as PHP
-/// does; an array the code builds has no keys to filter yet, so its write isn't translated.
+/// does, in an array the code builds too.
 #[test]
 fn a_write_fills_what_the_model_fills() {
     let bad = model_writes("fills");

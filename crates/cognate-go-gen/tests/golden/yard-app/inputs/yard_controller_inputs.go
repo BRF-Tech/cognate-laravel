@@ -14,32 +14,23 @@ import (
 // YardKPickedInput is from `$request->validate([...])` in `App\Http\Controllers\YardController@kPicked` (app/Http/Controllers/YardController.php:823).
 //
 // cognate-go: who may submit it isn't settled for the Laravel Go target (needs_decision): it refuses every request (fails closed).
-type YardKPickedInput struct {
-	Name string
-	Kind *string
-}
+type YardKPickedInput = php.Validated
 
 // ValidateYardKPickedInput validates the request's input as PHP's validate() does.
 func ValidateYardKPickedInput(r *web.Request) (YardKPickedInput, error) {
-	var in YardKPickedInput
 	_ = r
 
-	return in, php.HTTP(403, "This action is unauthorized.")
+	return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
 }
 
 // YardKValidInput is from `$request->validate([...])` in `App\Http\Controllers\YardController@kValid` (app/Http/Controllers/YardController.php:815).
 //
 // cognate-go: who may submit it isn't settled for the Laravel Go target (needs_decision): it refuses every request (fails closed).
-type YardKValidInput struct {
-	Name string
-	Kind *string
-	Qty  *int64
-}
+type YardKValidInput = php.Validated
 
 // ValidateYardKValidInput validates the request's input as PHP's validate() does.
 func ValidateYardKValidInput(r *web.Request) (YardKValidInput, error) {
-	var in YardKValidInput
 	_ = r
 
-	return in, php.HTTP(403, "This action is unauthorized.")
+	return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
 }

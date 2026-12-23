@@ -136,11 +136,42 @@ func YardControllerBasinShow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/basin/{id}/update`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerBasinUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\YardController::basinUpdate(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Basin](), cognate_go2, cognate_go2, "App\\Models\\Basin")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go3
+	_ = row
+	cognate_go4 := db.Values{}
+	cognate_go5 := false
+	cognate_go7, err := php.JSONCastPtr(php.Object{{Key: "z", Value: "q/r"}, {Key: "y", Value: float64(2.0)}, {Key: "x", Value: "ığ"}}, "App\\Models\\Basin", "tags")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8 := cognate_go7
+	cognate_go4["tags"] = cognate_go8
+	cognate_go5 = cognate_go5 || php.JSONChangedPtr(cognate_go8, row.Tags)
+	if cognate_go5 {
+		cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4["updated_at"] = cognate_go9
+		if _, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
+			return web.Fail(err)
+		}
+		row.Tags = cognate_go8
+		row.UpdatedAt = php.FromDB(cognate_go9)
+	}
+	return php.JSONResponse(php.Object{{Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
 }
 
 // YardControllerChestMake is PHP's `App\Http\Controllers\YardController@chestMake` (app/Http/Controllers/YardController.php:197).
@@ -376,11 +407,42 @@ func YardControllerDeckShow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/deck/{id}/update`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerDeckUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\YardController::deckUpdate(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Deck](), cognate_go2, cognate_go2, "App\\Models\\Deck")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go3
+	_ = row
+	cognate_go4 := db.Values{}
+	cognate_go5 := false
+	cognate_go7, err := php.JSONCastPtr(php.Object{{Key: "z", Value: "q/r"}, {Key: "y", Value: float64(2.0)}, {Key: "x", Value: "ığ"}}, "App\\Models\\Deck", "tags")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8 := cognate_go7
+	cognate_go4["tags"] = cognate_go8
+	cognate_go5 = cognate_go5 || php.JSONChangedPtr(cognate_go8, row.Tags)
+	if cognate_go5 {
+		cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4["updated_at"] = cognate_go9
+		if _, err := model.Query[models.Deck]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
+			return web.Fail(err)
+		}
+		row.Tags = cognate_go8
+		row.UpdatedAt = php.FromDB(cognate_go9)
+	}
+	return php.JSONResponse(php.Object{{Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
 }
 
 // YardControllerMade is PHP's `App\Http\Controllers\YardController@made` (app/Http/Controllers/YardController.php:399).
@@ -1065,11 +1127,40 @@ func YardControllerRenew(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/made/set`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerSet(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.ToI32(int64(4))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := cognate_go1
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := php.Create[models.Basin](r, "basins", db.Values{"hits": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go5
+	_ = row
+	cognate_go6 := db.Values{}
+	cognate_go7 := false
+	cognate_go9, err := php.ToI32(int64(3))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go10 := php.Ptr(cognate_go9)
+	cognate_go6["freight"] = cognate_go10
+	cognate_go7 = cognate_go7 || !php.SameOpt(cognate_go10, row.Freight)
+	if cognate_go7 {
+		cognate_go11 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go6["updated_at"] = cognate_go11
+		if _, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, cognate_go6); err != nil {
+			return web.Fail(err)
+		}
+		row.Freight = cognate_go10
+		row.UpdatedAt = php.FromDB(cognate_go11)
+	}
+	return php.JSONResponse(php.Held(row, true, []string{"hits", "updated_at", "created_at", "id", "freight"}, []string{"tags"}), 200)
 }
 
 // YardControllerStraight is PHP's `App\Http\Controllers\YardController@straight` (app/Http/Controllers/YardController.php:414).
@@ -1668,8 +1759,8 @@ func YardControllerKPicked(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = data
-	cognate_go1 := data.Name
-	cognate_go2 := data.Kind
+	cognate_go1 := php.InputExact[string](data, "name", false)
+	cognate_go2 := php.InputExactPtr[string](data, "kind", true)
 	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go5, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "kind": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
@@ -2026,12 +2117,36 @@ func YardControllerKUnseenDirect(r *web.Request, params []string) *web.Response 
 //
 // Routes: `POST api/new/kValid`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: create() with a computed array).
-// - create() with a computed array at app/Http/Controllers/YardController.php:816
-// - undefined variable at app/Http/Controllers/YardController.php:818
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerKValid(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	data, err := inputs.ValidateYardKValidInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = data
+	var cognate_sent_data any = data.Array()
+	_ = cognate_sent_data
+	cognate_go1 := php.InputExact[string](data, "name", false)
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4 := db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}
+	if php.JSONHas(cognate_sent_data, "kind") {
+		cognate_go4["kind"] = php.InputExactPtr[string](data, "kind", false)
+	}
+	if php.JSONHas(cognate_sent_data, "qty") {
+		cognate_go5, err := php.OptToI32(php.InputExactPtr[int64](data, "qty", false))
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go4["qty"] = cognate_go5
+	}
+	cognate_go6, err := php.Create[models.Keg](r, "kegs", cognate_go4, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go6
+	_ = row
+	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "updated_at", "created_at", "id"}, []string{"ok", "due", "opts", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty")}), 201)
 }
 
 // YardControllerOMake is PHP's `App\Http\Controllers\YardController@oMake` (app/Http/Controllers/YardController.php:792).
@@ -2769,8 +2884,7 @@ func YardControllerSlabMake(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/slabs/{id}/Fill`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:695` (its first write); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerSlabFill(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -2787,7 +2901,21 @@ func YardControllerSlabFill(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go3
 	_ = row
-	return php.NotTranslated()
+	cognate_go4 := db.Values{}
+	cognate_go5 := false
+	cognate_go7 := "k4"
+	cognate_go4["key"] = cognate_go7
+	cognate_go5 = cognate_go5 || cognate_go7 != row.KeyColumn
+	if cognate_go5 {
+		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4["updated_at"] = cognate_go8
+		if _, err := model.Query[models.Slab]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
+			return web.Fail(err)
+		}
+		row.KeyColumn = cognate_go7
+		row.UpdatedAt = php.FromDB(cognate_go8)
+	}
+	return php.JSONResponse(php.Object{{Key: "key", Value: row.KeyColumn}, {Key: "load", Value: row.LoadColumn}}, 200)
 }
 
 // YardControllerTileList is PHP's `App\Http\Controllers\YardController@tileList` (app/Http/Controllers/YardController.php:616).
@@ -2896,11 +3024,46 @@ func YardControllerTileArray(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/tiles/{id}/Fill`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerTileFill(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\YardController::tileFill(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Tile](), cognate_go2, cognate_go2, "App\\Models\\Tile")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go3
+	_ = row
+	cognate_go4 := db.Values{}
+	cognate_go5 := false
+	cognate_go7 := "k6"
+	cognate_go4["key"] = cognate_go7
+	cognate_go5 = cognate_go5 || cognate_go7 != row.KeyColumn
+	cognate_go9, err := php.ToI32(int64(5))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go10 := php.Ptr(cognate_go9)
+	cognate_go4["get"] = cognate_go10
+	cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go10, row.GetColumn)
+	if cognate_go5 {
+		cognate_go11 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4["updated_at"] = cognate_go11
+		if _, err := model.Query[models.Tile]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
+			return web.Fail(err)
+		}
+		row.KeyColumn = cognate_go7
+		row.GetColumn = cognate_go10
+		row.UpdatedAt = php.FromDB(cognate_go11)
+	}
+	return php.JSONResponse(row, 200)
 }
 
 // YardControllerTileOnly is PHP's `App\Http\Controllers\YardController@tileOnly` (app/Http/Controllers/YardController.php:645).

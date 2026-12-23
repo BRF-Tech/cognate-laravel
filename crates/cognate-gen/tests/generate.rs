@@ -1681,25 +1681,25 @@ fn inputs_take_their_authorization_from_middleware() {
 
 #[test]
 fn a_guard_prefix_stops_before_the_first_write() {
-    let out = outputs("tenant-app");
-    let notes = &out["src/http/handlers/note_controller.rs"];
-    let archive = &notes[notes.find("pub async fn archive").expect("archive")..];
-    // The guard is translated and answers like PHP (`abort_if(.., 404)`); the first write
-    // (`$note->delete()`) and everything after it isn't: the handler answers 501 from there, and
-    // nothing before the cut writes.
-    assert!(archive.contains("Exception::http(404"), "{archive}");
+    let out = outputs("diff-app");
+    let update = handler_fn(&out, "NoteController", "update").expect("update");
+    // The guards are translated and answer like PHP (the binding's 404, `validate()`'s 422); the
+    // first write (`$note->update()`) and everything after it isn't, as a later statement has a
+    // gap: the handler answers 501 from there, and nothing before the cut writes.
+    assert!(update.contains("model_not_found("), "{update}");
+    assert!(update.contains("NoteUpdateInput"), "{update}");
     assert!(
-        archive.contains("return Err(crate::php::not_translated(\"the rest of the body, from app/Http/Controllers/NoteController.php:"),
-        "{archive}"
+        update.contains("return Err(crate::php::not_translated(\"the rest of the body, from app/Http/Controllers/NoteController.php:"),
+        "{update}"
     );
-    assert!(!archive.contains("delete"), "{archive}");
-    assert!(!archive.contains("no_content"), "{archive}");
-    let generated = cognate_gen::generate(&options("tenant-app")).unwrap();
+    assert!(!update.contains("model::update!"), "{update}");
+    assert!(!update.contains("model::create!"), "{update}");
+    let generated = cognate_gen::generate(&options("diff-app")).unwrap();
     let unit = generated
         .report
         .units
         .iter()
-        .find(|u| u.id == "handler:App\\Http\\Controllers\\NoteController@archive")
+        .find(|u| u.id == "handler:App\\Http\\Controllers\\NoteController@update")
         .expect("unit");
     assert_eq!(
         unit.status,
@@ -1709,11 +1709,11 @@ fn a_guard_prefix_stops_before_the_first_write() {
     assert!(
         unit.reasons
             .iter()
-            .any(|r| r.contains("NoteController.php:21 (its first write)")),
+            .any(|r| r.contains("NoteController.php:57 (its first write)")),
         "{unit:#?}"
     );
     // A guard prefix is never a complete route: the differential test judges only its error
-    // paths, and the success path answers 501. The other four note routes are complete, so is
+    // paths, and the success path answers 501. tenant-app's five note routes are complete, so is
     // the access-key query by its `$hidden` digest (`AccessKeyController@byDigest`), each route
     // of the security-cast controller (`SafeController`) whose body is translated in full,
     // Sketch's three (a JSON column whose cast model:show doesn't report), the two JSONs of a
@@ -1729,13 +1729,14 @@ fn a_guard_prefix_stops_before_the_first_write() {
     // JSON 501), Sword's JSON (the relations keyed on columns their models leave out aren't
     // generated, its own columns are), Bracer's and Vambrace's JSONs (Laravel 13's
     // mass-assignment attributes), Couter's 2 reads of `label` (its left-out timestamps make only
-    // its writes 501), Scabbard's 2 writes with literal keys and Bevor's view that doesn't read
+    // its writes 501), Scabbard's 3 writes with literal keys or validated input and Bevor's view that doesn't read
     // its left-out `rating`, the read and the write of a column model:show didn't report whose
     // type the migrated database gives and whose cast the model's own literal `casts()` gives
     // (`ReefController`), and each route of `FathomletController` translated in full (the app's
     // PHP range decides which: `php_version_keyed_sites_follow_the_apps_declared_php_range`).
     // `plumb` and `fathom` count PlumbController's and FathomletController's routes as they are
     // generated.
+    let generated = cognate_gen::generate(&options("tenant-app")).unwrap();
     let generated_of = |controller: &str| {
         let prefix = format!("handler:App\\Http\\Controllers\\{controller}@");
         generated
@@ -1752,7 +1753,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
     let fathom = generated_of("FathomletController");
     assert_eq!(
         generated.report.routes.complete - fathom,
-        4 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 2 + 1 + 2
+        5 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 3 + 1 + 2
     );
 }
 
@@ -8140,7 +8141,7 @@ const VIEW_LEFT_OUT_PATHS: &[(&str, &str, &str, &[&str])] = &[
 ];
 
 /// tenant-app's writes of `Scabbard`, which leaves out `sword_id`, with keys that aren't literal
-/// (the request's input, validated input): each answers 501; the same writes with literal keys
+/// (the request's input): each answers 501; the same writes with literal keys or validated input
 /// are exact.
 const DYNAMIC_WRITE_PATHS: &[(&str, &str, &str, &[&str])] = &[
     (
@@ -8149,19 +8150,19 @@ const DYNAMIC_WRITE_PATHS: &[(&str, &str, &str, &[&str])] = &[
         "501",
         &["create() with a computed array"],
     ),
-    (
-        "ScabbardController",
-        "validatedStore",
-        "501",
-        &["create() with a computed array"],
-    ),
+    ("ScabbardController", "validatedStore", "exact", &[]),
     (
         "ScabbardController",
         "rename",
         "501",
         &["update() with a computed array"],
     ),
-    ("ScabbardController", "fill", "501", &["->fill()"]),
+    (
+        "ScabbardController",
+        "fill",
+        "501",
+        &["update() with a computed array"],
+    ),
     (
         "ScabbardController",
         "keep",
@@ -9852,7 +9853,7 @@ fn a_write_that_touches_parents_is_a_gap() {
 }
 
 /// `create()`, `update()` and the like keep the keys the model fills and drop the others, as PHP
-/// does; an array the code builds has no keys to filter yet, so its write isn't translated.
+/// does, in an array the code builds too.
 #[test]
 fn a_write_fills_what_the_model_fills() {
     let bad = model_writes("fills");
