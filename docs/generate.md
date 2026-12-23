@@ -933,7 +933,8 @@ routes) isn't translated: those routes are forwarded whole and PHP runs it there
   `crate::http::middleware::{set_attribute, attribute}`);
 - `$request->input('key')`: the text PHP reads after its global `TrimStrings` and
   `ConvertEmptyStringsToNull` (the JSON or form body's field before the query string's, trimmed,
-  null when missing or empty). The body is read and put back for the rest of the request
+  null when missing or empty; 501 for `false`, a list or an object, which PHP keeps as they are).
+  The body is read and put back for the rest of the request
   (`crate::http::middleware::input_text`). `$a ?: $b` is lazy, so the body is only read when PHP
   reads it;
 - `$this->service->method(...)` on a constructor-injected app class that the services generator

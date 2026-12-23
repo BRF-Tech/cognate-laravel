@@ -782,7 +782,7 @@ pub fn app_expr(e: &AppE) -> String {
         }
         AppE::QueryParam(key) => {
             format!(
-                "crate::http::middleware::query_text(&request, {})",
+                "crate::http::middleware::query_text(&request, {})?",
                 lit(key)
             )
         }
@@ -993,6 +993,19 @@ pub fn app_expr(e: &AppE) -> String {
             }
             out.push(')');
             out
+        }
+        // `$request->boolean('key')`: a list or an object is false, not an untranslated text.
+        AppE::Php {
+            op: "filter_bool",
+            args,
+        } if matches!(args.as_slice(), [E::Input(_)]) => {
+            let [E::Input(key)] = args.as_slice() else {
+                unreachable!("matched above")
+            };
+            format!(
+                "crate::php::filter_bool(crate::http::middleware::input_scalar(&mut request, {}).await?)",
+                lit(key)
+            )
         }
         AppE::Php {
             op: "json_has",

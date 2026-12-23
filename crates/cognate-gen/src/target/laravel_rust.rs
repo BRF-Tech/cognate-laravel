@@ -2374,17 +2374,42 @@ fn middleware_mod(app: &App) -> String {
 const MIDDLEWARE_INPUT: &str = r#"
 /// `$request->input($key)` as PHP reads it after its global `TrimStrings` and
 /// `ConvertEmptyStringsToNull`: [`input_value`], text trimmed, `None` when it is missing, empty
-/// or not a scalar.
+/// or null. `false`, a list or an object answers 501: PHP keeps it, and it must not pass for a
+/// null.
+#[allow(dead_code)]
 pub async fn input_text(
     request: &mut laravel::http::Request,
     key: &str,
 ) -> laravel::Result<Option<String>> {
-    Ok(match input_value(request, key).await? {
-        Some(serde_json::Value::String(s)) => Some(s),
-        Some(serde_json::Value::Number(n)) => Some(n.to_string()),
-        Some(serde_json::Value::Bool(true)) => Some("1".to_owned()),
+    match input_value(request, key).await? {
+        Some(
+            serde_json::Value::Bool(false)
+            | serde_json::Value::Array(_)
+            | serde_json::Value::Object(_),
+        ) => Err(crate::php::not_translated(format!(
+            "`false`, a list or an object sent as `{key}`, which the app reads as text"
+        ))),
+        value => Ok(scalar_text(value)),
+    }
+}
+
+/// [`input_text`] where PHP takes `false`, a list and an object as no text
+/// (`$request->boolean()`).
+#[allow(dead_code)]
+pub async fn input_scalar(
+    request: &mut laravel::http::Request,
+    key: &str,
+) -> laravel::Result<Option<String>> {
+    Ok(scalar_text(input_value(request, key).await?))
+}
+
+fn scalar_text(value: Option<serde_json::Value>) -> Option<String> {
+    match value? {
+        serde_json::Value::String(s) => Some(s),
+        serde_json::Value::Number(n) => Some(n.to_string()),
+        serde_json::Value::Bool(true) => Some("1".to_owned()),
         _ => None,
-    })
+    }
 }
 
 /// `$request->input($key)`'s value, `None` when the request doesn't have the key: PHP's
@@ -2536,19 +2561,29 @@ pub fn has_attribute(request: &laravel::http::Request, name: &str) -> bool {
 }
 
 /// `$request->query($key)` as PHP reads it after its global `TrimStrings` and
-/// `ConvertEmptyStringsToNull`: `None` when missing or empty.
-pub fn query_text(request: &laravel::http::Request, key: &str) -> Option<String> {
+/// `ConvertEmptyStringsToNull`: `None` when missing or empty. A list (`key[]=..`) answers 501.
+pub fn query_text(request: &laravel::http::Request, key: &str) -> laravel::Result<Option<String>> {
     let query = request.uri().query().unwrap_or("");
     let mut found = None;
+    let mut list = false;
     for pair in query.split('&') {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        if query_decode(k) == key {
+        let name = query_decode(k);
+        if name == key {
             found = Some(query_decode(v));
+            list = false;
+        } else if name.strip_prefix(key).is_some_and(|rest| rest.starts_with('[')) {
+            list = true;
         }
     }
-    found
+    if list {
+        return Err(crate::php::not_translated(format!(
+            "a list sent as `{key}`, which the app reads as text"
+        )));
+    }
+    Ok(found
         .map(|s| crate::php::trimmed(key, &s).to_owned())
-        .filter(|s| !s.is_empty())
+        .filter(|s| !s.is_empty()))
 }
 
 fn query_decode(s: &str) -> String {

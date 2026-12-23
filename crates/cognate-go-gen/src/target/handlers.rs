@@ -4150,9 +4150,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                 )
             }
             // `$request->boolean('key')` (Cognate's `filter_bool` of the input as text).
+            // A list or an object is false there, not an untranslated text.
             ("filter_bool", [Ty::Opt(v)]) if **v == Ty::Str => {
                 self.uses("app/php");
-                (format!("php.FilterBool({})", code(0)), Ty::Bool)
+                let text = code(0).replacen("php.InputText(", "php.InputScalar(", 1);
+                (format!("php.FilterBool({text})"), Ty::Bool)
             }
             // Text written to a date column: Eloquent's fromDateTime() (php.DateFromText); a
             // form only strtotime() reads answers 501 there (Cognate's runtime gap).
