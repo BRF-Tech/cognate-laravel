@@ -2814,11 +2814,13 @@ that must not repeat, such as creating an order, with a unique index.
 
 - **Inside a transaction** nothing is repeated. The query fails, the transaction rolls back and the
   request ends with a `500`, as in PHP.
-- **Starting a transaction** on a lost connection succeeds in PHP and in the Rust application,
-  which connect again and repeat the `BEGIN`. Laravel Go 0.5.0 doesn't repeat it. It checks a
-  connection that was idle for more than a second, so a request whose first query starts a
-  `DB::transaction()` can get a `500` when it takes a connection used within the last second and
-  closed since. The next request gets a new connection.
+- **Starting a transaction** on a lost connection succeeds as in PHP: the application connects
+  again and repeats the `BEGIN`, once. Nothing of the transaction has run at that point. Laravel Go
+  0.5.0 doesn't repeat it, so the generated Go code calls `php.Transaction` and
+  `php.TransactionValue` (`php/transaction.go`) instead of `db`'s. They don't repeat the callback,
+  a `COMMIT` or a savepoint, nor a `BEGIN` that failed for another reason. A PHP process has one
+  connection and a Go application a pool: when many requests arrive right after a database
+  restart, the second `BEGIN` can meet another closed connection, and that request gets a `500`.
 - **Reading rows one at a time** (`cursor()`) isn't repeated once the query runs in the Rust
   application. PHP repeats the query, but not after its first row.
 

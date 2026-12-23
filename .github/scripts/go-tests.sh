@@ -39,6 +39,7 @@ case "$name" in
       apptests:TestPostgresRequiresAnExplicitTarget
       apptests:TestValuesOnSQLite
       apptests:TestDefaultConnectionSticky
+      apptests:TestATransactionFailsWithoutAServer
       apptests:TestValuesInAndNotInAListAnswerAsPHP
       apptests:TestABodyThatStallsIsWaitedFor
       apptests:TestRoundAnswersAsPHP
