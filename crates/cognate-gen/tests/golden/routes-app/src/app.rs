@@ -31,15 +31,10 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
-        // config/cors.php.
-        .with_config(|config, _| {
-            let cors = &mut config.cors;
-            cors.paths = vec!["harbour/*".to_owned()];
-            cors.origins = laravel::config::cors::Allowed::only(["https://quay.example", "https://*.pier.example"]);
-            cors.methods = laravel::config::cors::Allowed::only(["GET", "POST"]);
-            cors.exposed_headers = vec![laravel::axum::http::HeaderName::from_static("x-tide")];
-            cors.max_age = Some(std::time::Duration::from_secs(600).into());
-            cors.credentials = true;
+        // PHP's CORS headers (src/cors.rs).
+        .with_middleware(|middleware, _| {
+            middleware.remove::<laravel::http::middleware::HandleCors>();
+            middleware.prepend(crate::cors::handle_cors);
         })
         // PHP answers whatever `Host` a request names.
         .with_middleware(|middleware, _| {

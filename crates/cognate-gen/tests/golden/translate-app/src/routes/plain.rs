@@ -14,17 +14,22 @@ use crate::http::{handlers, middleware};
 pub fn routes(route: &mut Router) {
     // GET|HEAD up
     route.get("/up", handlers::health::up)
-        .middleware(crate::route_check::route_check);
+        .middleware(crate::route_check::route_check)
+        .middleware(laravel::auth::Authenticate::via::<crate::http::middleware::NoSession>().optional());
     // GET|HEAD exports/{path} (name: storage.exports)
     route.get("/exports/{*path}", handlers::storage::serve_exports)
-        .middleware(crate::route_check::route_check);
+        .middleware(crate::route_check::route_check)
+        .middleware(laravel::auth::Authenticate::via::<crate::http::middleware::NoSession>().optional());
     // PUT exports/{path} (name: storage.exports.upload)
     route.put("/exports/{*path}", handlers::storage::receive_exports)
-        .middleware(crate::route_check::route_check);
+        .middleware(crate::route_check::route_check)
+        .middleware(laravel::auth::Authenticate::via::<crate::http::middleware::NoSession>().optional());
     // GET|HEAD storage/{path} (name: storage.local)
     route.get("/storage/{*path}", handlers::storage::serve_local)
-        .middleware(crate::route_check::route_check);
+        .middleware(crate::route_check::route_check)
+        .middleware(laravel::auth::Authenticate::via::<crate::http::middleware::NoSession>().optional());
     // PUT storage/{path} (name: storage.local.upload)
     route.put("/storage/{*path}", handlers::storage::receive_local)
-        .middleware(crate::route_check::route_check);
+        .middleware(crate::route_check::route_check)
+        .middleware(laravel::auth::Authenticate::via::<crate::http::middleware::NoSession>().optional());
 }

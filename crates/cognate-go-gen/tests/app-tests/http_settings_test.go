@@ -58,8 +58,11 @@ func TestCORSAnswersAsTheAppsConfigSays(t *testing.T) {
 			t.Errorf("preflight %s from %s allows %q, want %q", c.path, c.origin, got, want)
 		}
 		if c.allowed {
+			if res.Code != 204 {
+				t.Errorf("preflight %s returned %d, want 204", c.path, res.Code)
+			}
 			for name, value := range map[string]string{
-				"Access-Control-Allow-Methods":     "POST",
+				"Access-Control-Allow-Methods":     "GET, POST",
 				"Access-Control-Allow-Headers":     "x-berth",
 				"Access-Control-Allow-Credentials": "true",
 				"Access-Control-Max-Age":           "600",

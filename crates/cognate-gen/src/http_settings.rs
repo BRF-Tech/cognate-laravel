@@ -78,28 +78,28 @@ pub fn apply(facts: &mut Facts) {
         return;
     };
     let mut refused = Vec::new();
-    let settings = read(facts, &http.global, &http.settings, &mut refused);
+    let mut settings = read(facts, &http.global, &http.settings, &mut refused);
     // The generated app answers CORS and reads its proxies before any middleware of the app's own.
     let own = http.global_own();
     let first = |class: &str| {
         let mut before = http.global.iter().take_while(|m| *m != class);
         before.find(|m| own.contains(m)).cloned()
     };
-    let paths = match &settings.cors {
-        Cors::Off => None,
-        Cors::Default => Some(vec!["api/*".to_owned(), "sanctum/csrf-cookie".to_owned()]),
-        Cors::Set(cors) => Some(cors.paths.clone()),
-    };
-    if let Some(paths) = paths
+    if let Some(cors) = settings.cors.settings()
         && let Some(name) = first(HANDLE_CORS)
     {
+        let why = format!(
+            "PHP runs `{name}` before HandleCors, so an answer of its own has no CORS headers and a preflight request reaches it; the generated app runs CORS first"
+        );
+        settings.cors = Cors::Unknown {
+            paths: cors.paths.clone(),
+            why: why.clone(),
+        };
         refused.push((
-            Reach::Paths(paths),
+            Reach::Paths(cors.paths),
             Unapplied {
                 name: "middleware before CORS".to_owned(),
-                why: format!(
-                    "PHP runs `{name}` before HandleCors, so an answer of its own has no CORS headers and a preflight request reaches it; the generated app runs CORS first"
-                ),
+                why,
             },
         ));
     }
@@ -157,8 +157,15 @@ fn read(facts: &Facts, global: &[String], v: &Value, refused: &mut Refused) -> H
     match cors(facts, global, &calls, &v["cors"]) {
         Ok(cors) => out.cors = cors,
         Err((reach, why)) => {
-            // The routes it may cover answer 501; no other gets a header PHP wouldn't send.
-            out.cors = Cors::Off;
+            // The routes it may cover answer 501; no other gets a header PHP wouldn't send. A
+            // pattern that may match a whole URL says nothing about the path.
+            out.cors = Cors::Unknown {
+                paths: match &reach {
+                    Reach::Paths(paths) if paths.iter().all(|p| path_pattern(p)) => paths.clone(),
+                    _ => vec!["*".to_owned()],
+                },
+                why: why.clone(),
+            };
             refuse(reach, "CORS settings", why);
         }
     }
@@ -880,6 +887,14 @@ mod tests {
         )
     }
 
+    /// The paths of settings that couldn't be applied.
+    fn unknown(cors: &Cors) -> Option<Vec<&str>> {
+        match cors {
+            Cors::Unknown { paths, .. } => Some(paths.iter().map(String::as_str).collect()),
+            _ => None,
+        }
+    }
+
     #[test]
     fn a_default_app_is_the_default() {
         let (settings, refused) = app(&[], routes(), |_| ());
@@ -986,7 +1001,7 @@ mod tests {
             set(v);
             v["cors"]["config"]["allowed_origins"] = json!(["https://other.example"]);
         });
-        assert_eq!(settings.cors, Cors::Off);
+        assert_eq!(unknown(&settings.cors), Some(vec!["/api/*", "feed"]));
         assert_eq!(refused, one("api/ports", "CORS settings"));
     }
 
@@ -1010,10 +1025,11 @@ mod tests {
             v["cors"]["config"]["allowed_origins"] = json!([null]);
         };
         let (settings, refused) = app(&[(CORS_FILE, file)], routes(), set);
-        assert_eq!(settings.cors, Cors::Off);
+        assert_eq!(unknown(&settings.cors), Some(vec!["piers*"]));
         assert_eq!(refused, one("piers", "CORS settings"));
         let file = "<?php\nreturn ['paths' => explode(',', env('CORS_PATHS'))];";
-        let (_, refused) = app(&[(CORS_FILE, file)], routes(), |_| ());
+        let (settings, refused) = app(&[(CORS_FILE, file)], routes(), |_| ());
+        assert_eq!(unknown(&settings.cors), Some(vec!["*"]));
         assert_eq!(refused, all("CORS settings"));
     }
 
@@ -1234,7 +1250,8 @@ mod tests {
         let (settings, refused) = app(&[(CORS_FILE, cors)], routes(), |v| {
             v["cors"]["config"]["allowed_origins"] = json!(["https://quay.example"]);
         });
-        assert_eq!((settings.cors, refused), (Cors::Off, all("CORS settings")));
+        assert_eq!(unknown(&settings.cors), Some(vec!["*"]));
+        assert_eq!(refused, all("CORS settings"));
         let proxies =
             "<?php\nif (env('OPEN')) { return ['proxies' => null]; }\nreturn ['proxies' => '*'];";
         let (settings, refused) = app(&[(PROXIES_FILE, proxies)], routes(), |v| {
@@ -1340,8 +1357,8 @@ mod tests {
             let file = format!("<?php\nuse Illuminate\\Support\\Facades\\Config;\n{code}");
             let (settings, refused) = app(&[("routes/web.php", &file)], routes(), |_| ());
             assert_eq!(
-                (settings.cors, refused),
-                (Cors::Off, all("CORS settings")),
+                (unknown(&settings.cors), refused),
+                (Some(vec!["*"]), all("CORS settings")),
                 "{code}"
             );
         }
@@ -1371,7 +1388,7 @@ mod tests {
                 v["cors"]["config"]["paths"] = json!(["api/*"]);
                 v["cors"]["config"][key] = value;
             });
-            assert_eq!(settings.cors, Cors::Off, "{key}");
+            assert_eq!(unknown(&settings.cors), Some(vec!["api/*"]), "{key}");
             assert_eq!(refused, one("api/ports", "CORS settings"), "{key}");
         }
         // One a package puts there.
@@ -1379,8 +1396,11 @@ mod tests {
             v["cors"]["config"]["allowedOrigins"] = json!([]);
         });
         assert_eq!(
-            (settings.cors, refused),
-            (Cors::Off, one("api/ports", "CORS settings"))
+            (unknown(&settings.cors), refused),
+            (
+                Some(vec!["api/*", "sanctum/csrf-cookie"]),
+                one("api/ports", "CORS settings")
+            )
         );
     }
 }

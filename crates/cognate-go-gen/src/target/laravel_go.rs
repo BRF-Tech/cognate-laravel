@@ -236,6 +236,14 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/routing.go"),
     ),
     (
+        "php/cors.go",
+        include_str!("../../templates/laravel-go/php/cors.go"),
+    ),
+    (
+        "php/cors_test.go",
+        include_str!("../../templates/laravel-go/php/cors_test.go"),
+    ),
+    (
         "php/callbacks.go",
         include_str!("../../templates/laravel-go/php/callbacks.go"),
     ),
@@ -1699,40 +1707,45 @@ fn strings(list: &[String]) -> String {
     format!("[]string{{{}}}", list.join(", "))
 }
 
-/// `config/cors.php`, where it isn't Laravel's own.
+/// Laravel's CORS middleware in the place of Laravel Go's (php/cors.go).
 fn cors(cors: &Cors) -> String {
-    let set = match cors {
-        Cors::Default => return String::new(),
-        Cors::Off => {
-            return "\t// The PHP app sends no CORS headers here (see the report's routes).\n\tm.Global.Remove(middleware.HandleCORS{})\n".to_owned();
+    let remove = "\tm.Global.Remove(middleware.HandleCORS{})\n";
+    let mut fields = Vec::new();
+    match cors {
+        Cors::Off => return format!("\t// The PHP app sends no CORS headers.\n{remove}"),
+        Cors::Unknown { paths, why } => {
+            fields.push(("Paths", strings(paths)));
+            fields.push(("Unknown", quote(why)));
         }
-        Cors::Set(set) => set,
-    };
-    let mut fields = vec![("Paths", strings(&set.paths))];
-    for (field, allowed) in [
-        ("AllowedOrigins", &set.origins),
-        ("AllowedMethods", &set.methods),
-        ("AllowedHeaders", &set.headers),
-    ] {
-        if let Some(allowed) = allowed {
-            fields.push((field, strings(allowed)));
+        Cors::Default | Cors::Set(_) => {
+            let set = cors.settings().unwrap_or_default();
+            fields.push(("Paths", strings(&set.paths)));
+            for (field, allowed) in [
+                ("Origins", &set.origins),
+                ("Methods", &set.methods),
+                ("Headers", &set.headers),
+            ] {
+                if let Some(allowed) = allowed {
+                    fields.push((field, strings(allowed)));
+                }
+            }
+            if !set.exposed.is_empty() {
+                fields.push(("Exposed", strings(&set.exposed)));
+            }
+            if let Some(seconds) = set.max_age {
+                fields.push(("MaxAge", quote(&seconds.to_string())));
+            }
+            if set.credentials {
+                fields.push(("Credentials", "true".to_owned()));
+            }
         }
-    }
-    if !set.exposed.is_empty() {
-        fields.push(("ExposedHeaders", strings(&set.exposed)));
-    }
-    if let Some(seconds @ 1..) = set.max_age {
-        fields.push(("MaxAge", format!("{seconds} * time.Second")));
-    }
-    if set.credentials {
-        fields.push(("AllowCredentials", "true".to_owned()));
     }
     let fields: Vec<String> = fields
         .into_iter()
         .map(|(field, value)| format!("{field}: {value}"))
         .collect();
     format!(
-        "\t// config/cors.php.\n\tm.Global.Replace(middleware.HandleCORS{{{}}})\n",
+        "\t// PHP's CORS headers (php/cors.go).\n{remove}\tm.Global.Prepend(php.CORS{{{}}})\n",
         fields.join(", ")
     )
 }

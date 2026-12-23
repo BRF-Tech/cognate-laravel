@@ -848,7 +848,7 @@ async fn act_as(extensions: &mut laravel::axum::http::Extensions, id: &str) -> R
     let id: i64 = id.parse().map_err(|_| format!("act-as id {id} isn't an integer key"))?;
     match crate::models::User::find(id).await {
         Ok(Some(user)) => {
-            laravel_http::auth::RequestUser::insert(extensions, user);
+            laravel_http::auth::RequestUser::acting_as(extensions, user);
             Ok(())
         }
         Ok(None) => Err(format!("act-as user {id} not found in the database")),

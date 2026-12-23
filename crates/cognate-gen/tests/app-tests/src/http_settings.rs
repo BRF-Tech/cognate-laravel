@@ -7,7 +7,10 @@ fn production() -> laravel::Application {
     crate::routes_app(&[
         ("APP_ENV", "production"),
         ("APP_URL", "https://quay.example"),
-        ("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+        (
+            "APP_KEY",
+            "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        ),
     ])
 }
 
@@ -42,9 +45,14 @@ async fn cors_answers_as_the_apps_config_says(app: laravel::Application) {
             .header("access-control-request-headers", "x-berth")
             .await;
         let header = |name| preflight.header(name);
-        assert_eq!(header("access-control-allow-origin"), expected, "{path} {origin}");
+        assert_eq!(
+            header("access-control-allow-origin"),
+            expected,
+            "{path} {origin}"
+        );
         if allowed {
-            assert_eq!(header("access-control-allow-methods"), Some("GET,POST"));
+            assert_eq!(preflight.status().as_u16(), 204);
+            assert_eq!(header("access-control-allow-methods"), Some("GET, POST"));
             assert_eq!(header("access-control-allow-headers"), Some("x-berth"));
             assert_eq!(header("access-control-allow-credentials"), Some("true"));
             assert_eq!(header("access-control-max-age"), Some("600"));
@@ -54,9 +62,13 @@ async fn cors_answers_as_the_apps_config_says(app: laravel::Application) {
             .header("origin", origin)
             .await;
         let header = |name| response.header(name);
-        assert_eq!(header("access-control-allow-origin"), expected, "{path} {origin}");
+        assert_eq!(
+            header("access-control-allow-origin"),
+            expected,
+            "{path} {origin}"
+        );
         if allowed {
-            assert_eq!(header("access-control-expose-headers"), Some("x-tide"));
+            assert_eq!(header("access-control-expose-headers"), Some("X-Tide"));
         }
     }
 }

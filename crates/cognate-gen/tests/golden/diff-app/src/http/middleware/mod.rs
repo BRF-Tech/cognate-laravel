@@ -5,6 +5,19 @@
 //! or a stand-in that answers 501 until it is (a missing check must fail closed).
 
 
+/// The guard of the routes that start no session: PHP's session guard finds nobody logged in
+/// there, so `auth` refuses the request and everything else sees a guest.
+#[laravel::container::singleton]
+pub struct NoSession;
+
+impl laravel::auth::RequestGuard for NoSession {
+    type User = crate::models::User;
+
+    async fn user(&self, _: &mut laravel::http::Request) -> laravel::Result<Option<Self::User>> {
+        Ok(None)
+    }
+}
+
 /// `$request->header($name)`: the first value as PHP reads it (bytes as text), `None` when the
 /// header is missing.
 pub fn header(request: &laravel::http::Request, name: &str) -> Option<String> {

@@ -33,6 +33,11 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
+        // PHP's CORS headers (src/cors.rs).
+        .with_middleware(|middleware, _| {
+            middleware.remove::<laravel::http::middleware::HandleCors>();
+            middleware.prepend(crate::cors::handle_cors);
+        })
         // PHP answers whatever `Host` a request names.
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::TrustHosts>();
