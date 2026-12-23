@@ -92,15 +92,17 @@ jobs:
             boot::boot_csrf_laravel_12
             boot::boot_csrf_laravel_13
             http::php_input::tests::query_input_survives_a_body_without_an_object
-            http::php_input::tests::validation_reads_query_without_a_body_object
-            http::php_input::tests::validation_keeps_body_priority_and_authorization
-            http::php_input::tests::query_validation_propagates_rule_selection_errors
             http::php_input::tests::json_value_strings_must_decode
           )
-          for app in diff-app errors-app; do
-            bash .github/scripts/rust-tests.sh "${required[*]}" \
-              cargo test --locked --lib --manifest-path "$golden/$app/Cargo.toml"
-          done
+          # Only an app that validates a request has src/http/rules.rs.
+          rules=(
+            http::rules::tests::validation_reads_query_without_a_body_object
+            http::rules::tests::validation_keeps_body_priority_and_authorization
+          )
+          bash .github/scripts/rust-tests.sh "${required[*]} ${rules[*]}" \
+            cargo test --locked --lib --manifest-path "$golden/diff-app/Cargo.toml"
+          bash .github/scripts/rust-tests.sh "${required[*]}" \
+            cargo test --locked --lib --manifest-path "$golden/errors-app/Cargo.toml"
           bash .github/scripts/rust-tests.sh php_session::php_session_tests::php_session_token_sources \
             cargo test --locked --lib --manifest-path "$golden/bridge-app/Cargo.toml" php_session_token_sources
           bash .github/scripts/rust-tests.sh boot::the_routes_answer_as_php \
