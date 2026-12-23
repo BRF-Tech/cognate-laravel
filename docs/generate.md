@@ -2235,13 +2235,24 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   `on`, `yes` in any case, otherwise false). A later `validate()` runs at that statement.
   The handler passes the original request to
   [the generated validator](#validated-inputs) in `src/http/php_input.rs`.
-- **A parameter the container validates when it resolves it**: a form request of the app's (a
-  class extending `Illuminate\Foundation\Http\FormRequest`), or one implementing
-  `ValidatesWhenResolved`, in a handler's parameters or the controller's constructor, makes the
-  handler answer 501 (`form request parameter`): PHP's container runs its `authorize()` and
-  `rules()` (`FormRequestServiceProvider`) before the handler, which the generator doesn't
-  translate yet. So does an app class whose source the app hasn't got, or whose parents leave the
-  app at a class whose source it hasn't got: whether the container validates it isn't known.
+- **Form requests** (`src/form_request.rs`). A handler that takes a class extending
+  `Illuminate\Foundation\Http\FormRequest` is translated as the handler PHP runs: `authorize()`
+  first (PHP's 403 `This action is unauthorized.` where it says no), then `rules()` with the class's
+  `messages()` and `attributes()`, then the body. The route's models are found before both, and an
+  `int` parameter is read after them. `$this` in the class is the request, and
+  `$this->route('post')` the handler's bound `$post`. `$request->validated()`, `validated('key')`,
+  `safe()->only([..])`, `except([..])`, `all()` and `safe()->key` are the validated input.
+  `authorize()` is one `return` of a condition the generator translates, and the other three each
+  return one literal array; an app parent's methods count. Anything else in the class keeps the
+  handler at 501 (`form request parameter`), naming it: another method (`prepareForValidation()`,
+  `withValidator()`, `after()`, `failedValidation()`, one of the app's own), a property
+  (`$stopOnFirstFailure`, `$redirect`, `$errorBag`), a trait, an interface or an attribute, computed
+  rules, two form requests in one handler, one in a constructor, and an app that calls
+  `FormRequest::failOnUnknownFields()`.
+- **Another parameter the container validates when it resolves it**: a class implementing
+  `ValidatesWhenResolved` in a handler's parameters or the controller's constructor makes the
+  handler answer 501. So does an app class whose source the app hasn't got, or whose parents leave
+  the app at a class whose source it hasn't got: whether the container validates it isn't known.
 - **The app's own methods** (`src/app_code.rs`): `$this->helper(..)` on the controller or an app
   parent, `$this->service->method(..)` and a parameter the container resolves (`TokenIssuer
   $tokens`) when the services translator can't run the method (Eloquent, models in its

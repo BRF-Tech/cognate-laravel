@@ -76,7 +76,7 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 
 Some limits to know first:
 
-- Feature tests, form requests, event listeners, notifications and mail aren't generated.
+- Feature tests, event listeners, notifications and mail aren't generated.
 - Dynamic PHP, such as `eval` or a method name computed at run time, is mostly reported and not translated.
 - The generated app doesn't share PHP's session store. Without the bridge, a user logged in to PHP is a guest there.
 - Some answers differ in form: JSON columns are escaped differently in the database, some error pages aren't PHP's, and request body limits are the target framework's.
