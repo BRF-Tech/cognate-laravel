@@ -1172,7 +1172,7 @@ pub fn app_expr(e: &AppE) -> String {
             format!(
                 "{{ {list}let mut cognate_of = {}; cognate_of.load_missing({}).await?; cognate_of }}",
                 expr(value),
-                eager_tree(paths)
+                eager_tree(paths, "", &[])
             )
         }
         AppE::Create { model, fields, sent, .. } => {
