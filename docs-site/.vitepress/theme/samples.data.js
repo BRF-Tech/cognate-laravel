@@ -59,10 +59,15 @@ export default {
   async load() {
     const { markdown } = globalThis.VITEPRESS_CONFIG
     const md = await createMarkdownRenderer(repo, markdown, '/')
-    const table = read('README.md').match(/^\| \| Laravel Rust .*(?:\n\|.*)+/m)
+    const readme = read('README.md')
+    const table = readme.match(/^\| \| Laravel Rust .*(?:\n\|.*)+/m)
     if (!table) throw new Error('README.md: the coverage table is gone')
+    // The note that opens "2. Convert". Its links are README anchors: keep their text only.
+    const note = readme.match(/^## 2\. Convert\n\n> (.+)$/m)
+    if (!note) throw new Error('README.md: the note that opens "2. Convert" is gone')
     return {
       cognates,
+      convertNote: md.renderInline(note[1].replace(/\[([^\]]+)\]\(#[^)]*\)/g, '$1'), {}),
       coverage: md.render(table[0], {}),
       samples: samples.map(({ id, files, ...starts }) => ({
         id,
