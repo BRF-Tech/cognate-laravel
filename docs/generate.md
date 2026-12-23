@@ -2109,9 +2109,15 @@ them as Laravel's validator does:
   missing value (`required`, `present`, `filled`, `accepted`, ..) and Laravel's English messages.
   The second and third arguments of `validate()` (messages and attribute names) are read when they
   are literal arrays.
-- **What it doesn't follow answers `501`, and only when PHP would have run it**: a rule object, a
-  closure, a key with a dot or `*` that has something under it, an argument or a kind of value that
-  isn't covered. No rule is skipped. The report lists what can be told ahead of a request.
+- **Nested keys** (`address.city`, `tags.*`, `lines.*.name`) are opened on the request's own data, and
+  the validated array is put together as PHP does it.
+- `Rule::enum`, `Rule::in`, `Rule::notIn`, `Rule::exists` and `Rule::unique` are read as the rules they
+  stand for, `->ignore($model)` and `'unique:posts,slug,'.$post->id` included.
+- Text is trimmed first, as the `TrimStrings` middleware does it: the same characters, and not under
+  `password`, `password_confirmation`, `current_password` and the names the app adds.
+- **What it doesn't follow answers `501`, and only when PHP would have run it**: another rule object, a
+  closure, a key that starts with `*`, an argument or a kind of value that isn't covered. No rule is
+  skipped. The report lists what can be told ahead of a request.
 - `date` and the comparisons with a date read `Y-m-d`, `Y-m-d H:i`, `Y-m-d H:i:s` and ISO 8601
   text; other text that `strtotime()` may read answers `501`.
 - `exists` and `unique` ask the default connection, for a column of a model the app has.
