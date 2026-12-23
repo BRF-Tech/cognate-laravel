@@ -9,6 +9,7 @@ declare(strict_types=1);
  *
  *   APP_KEY=.. php <repo>/crates/cognate-gen/tests/fixtures/rules.php <rules.json> > <out>
  *
+ * `recorded` is when: a few texts name a time of that day (`now`, a zone's letter).
  * The tests run the generated validators of both targets on the same file.
  */
 use Illuminate\Http\Request;
@@ -48,4 +49,5 @@ foreach ($in['sets'] as $set) {
 $list = fn (array $rows): string => "[\n".implode(",\n", $rows)."\n]";
 $version = json_encode(app()->version().' on PHP '.PHP_VERSION);
 $bodies = array_map(fn (string $b): string => json_encode($b, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $in['bodies']);
-echo "{\n\"versions\": [{$version}],\n\"bodies\": {$list($bodies)},\n\"answers\": {$list(array_map(strval(...), array_keys($answers)))},\n\"sets\": {$list($sets)}\n}\n";
+$recorded = gmdate('Y-m-d\TH:i:s\Z');
+echo "{\n\"versions\": [{$version}],\n\"recorded\": \"{$recorded}\",\n\"bodies\": {$list($bodies)},\n\"answers\": {$list(array_map(strval(...), array_keys($answers)))},\n\"sets\": {$list($sets)}\n}\n";

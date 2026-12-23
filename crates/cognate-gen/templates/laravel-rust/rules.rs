@@ -120,11 +120,20 @@ pub fn input(tree: Map<String, Value>) -> Map<String, Value> {
         .collect()
 }
 
+/// The characters `Str::trim()` takes off: `\s`, `INVISIBLE_CHARACTERS` and PHP's own `trim()`'s.
+fn trims_off(c: char) -> bool {
+    c.is_whitespace()
+        || matches!(c,
+            '\0' | '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180e}'
+            | '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2065}' | '\u{206a}'..='\u{206f}' | '\u{2800}' | '\u{3164}'
+            | '\u{feff}' | '\u{ffa0}' | '\u{1d159}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0020}')
+}
+
 fn php_value(v: Value, trims: bool) -> Value {
     match v {
         Value::String(s) => {
             let t = if trims {
-                s.trim_matches(|c: char| c.is_whitespace() || matches!(c, '\u{feff}' | '\u{200b}' | '\u{200e}' | '\u{180e}'))
+                s.trim_matches(trims_off)
             } else {
                 s.as_str()
             };
@@ -507,6 +516,10 @@ impl Checker<'_> {
             "list" => value.is_array(),
             "max" | "min" | "size" | "between" => {
                 least(if name == "between" { 2 } else { 1 })?;
+                // Laravel 12 throws on an argument that is no number, and 13 refuses the value.
+                if args.iter().any(|a| parts(php_trim(a)).is_none()) {
+                    return Err(gap("this argument"));
+                }
                 let size = self.size(key, value, false)?;
                 let ask = |arg: &String| size.as_ref().and_then(|s| decimal_cmp(s, php_trim(arg)));
                 match name {
@@ -720,6 +733,10 @@ impl Checker<'_> {
                             },
                             some => some,
                         };
+                        // Laravel 12 takes no date for the first second of 1970, and 13 doesn't.
+                        if name == "date_equals" && matches!((first, second), (Some(0), None) | (None, Some(0))) {
+                            return Err(date_gap());
+                        }
                         // PHP compares null with a number as booleans.
                         let order = match (first, second) {
                             (Some(a), Some(b)) => a.cmp(&b),
