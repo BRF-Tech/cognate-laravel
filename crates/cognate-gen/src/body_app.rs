@@ -2973,6 +2973,9 @@ impl T<'_, '_> {
                     Ty::Bool,
                 )))
             }
+            Expr::Call(name, args) if name == "now" && args.is_empty() => {
+                Some(Some((E::Now, Ty::Time)))
+            }
             _ => None,
         }
     }
