@@ -4908,8 +4908,7 @@ const STAMP_GAP: &str = "write of a model whose timestamp column it leaves out";
 
 /// tenant-app's views of `Bevor`s, which leave out `rating` (model:show lists it hidden, with a
 /// `decimal:2` cast on `numeric(10,4)`), so their JSON doesn't need it: the view reading `->rating`
-/// inside a `@foreach` answers 501 naming the column. The one reading only `->label` is exact on
-/// the Rust target; the Go target doesn't convert it yet, and its row names that.
+/// inside a `@foreach` answers 501 naming the column. The one reading only `->label` is exact.
 const VIEW_LEFT_OUT_PATHS: &[(&str, &str, &str, &[&str])] = &[
     (
         "BevorController",
@@ -4920,12 +4919,7 @@ const VIEW_LEFT_OUT_PATHS: &[(&str, &str, &str, &[&str])] = &[
             "`bevors.rating`",
         ],
     ),
-    (
-        "BevorController",
-        "labels",
-        "501",
-        &["a view the target didn't convert"],
-    ),
+    ("BevorController", "labels", "exact", &[]),
 ];
 
 /// tenant-app's writes of `Scabbard`, which leaves out `sword_id`, with keys that aren't literal
