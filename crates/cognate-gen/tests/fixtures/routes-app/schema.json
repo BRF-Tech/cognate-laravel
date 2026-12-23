@@ -29,6 +29,24 @@
       "foreign_keys": []
     },
     {
+      "name": "barge_port",
+      "columns": [
+        {
+          "name": "barge_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "port_id",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "primary_key": [],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
       "name": "barges",
       "columns": [
         {
@@ -82,6 +100,27 @@
           "name": "updated_at",
           "type": "datetime",
           "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "ports",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
         }
       ],
       "primary_key": [

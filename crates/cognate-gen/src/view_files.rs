@@ -64,6 +64,8 @@ pub struct Views<'f> {
     calls: RefCell<Vec<ViewCall>>,
     /// Why the app's `@vite` can't be reproduced, if it can't (`vite_gap`).
     vite_gap: Option<String>,
+    /// Where the app forbids lazy loading (`Model::shouldBeStrict()`), if it does.
+    strict: Option<String>,
     /// Livewire's SupportNavigate adds `data-navigate-track="reload"` to Vite's tags
     /// (`livewire_navigate`).
     vite_navigate: bool,
@@ -100,8 +102,15 @@ impl<'f> Views<'f> {
             namespaces: crate::view_ns::namespaces(facts),
             calls: RefCell::new(Vec::new()),
             vite_gap: vite_gap(facts),
+            strict: app_calls(facts, "Model", &["preventLazyLoading", "shouldBeStrict"]),
             vite_navigate: livewire_navigate(&facts.app_dir),
         }
+    }
+
+    /// Where the app forbids lazy loading, if it does: PHP throws on a relation a view reads of a
+    /// row that came with others and wasn't loaded.
+    pub fn strict(&self) -> Option<&str> {
+        self.strict.as_deref()
     }
 
     /// The cases of the app's enum `class`, for a view.

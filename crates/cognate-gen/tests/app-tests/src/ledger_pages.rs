@@ -24,6 +24,10 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
     for sql in [
         "CREATE TABLE barges (id INTEGER PRIMARY KEY, name VARCHAR NOT NULL, created_at DATETIME, updated_at DATETIME)",
         "CREATE TABLE anchors (id INTEGER PRIMARY KEY, barge_id INTEGER NOT NULL, name VARCHAR NOT NULL)",
+        "CREATE TABLE ports (id INTEGER PRIMARY KEY, name VARCHAR NOT NULL)",
+        "CREATE TABLE barge_port (barge_id INTEGER NOT NULL, port_id INTEGER NOT NULL)",
+        "INSERT INTO ports (id, name) VALUES (1, 'Oslo'), (2, 'Bergen')",
+        "INSERT INTO barge_port (barge_id, port_id) VALUES (7, 2), (7, 1)",
         "INSERT INTO barges (id, name, created_at) VALUES (7, 'seal''ed', '2024-03-02 21:05:09'), (8, 'bare', '2024-03-02 21:05:09')",
         "INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern & \"spare\"')",
     ] {

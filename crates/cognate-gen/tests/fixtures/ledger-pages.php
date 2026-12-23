@@ -23,6 +23,7 @@ require $root.'/vendor/autoload.php';
 $fixture = __DIR__.'/routes-app/app/';
 require $fixture.'app/Models/Barge.php';
 require $fixture.'app/Models/Anchor.php';
+require $fixture.'app/Models/Port.php';
 require $fixture.'app/Http/Controllers/LedgerController.php';
 
 $app = require $root.'/bootstrap/app.php';
@@ -48,6 +49,16 @@ Schema::create('anchors', function ($t) {
     $t->integer('barge_id');
     $t->string('name');
 });
+Schema::create('ports', function ($t) {
+    $t->id();
+    $t->string('name');
+});
+Schema::create('barge_port', function ($t) {
+    $t->integer('barge_id');
+    $t->integer('port_id');
+});
+DB::table('ports')->insert([['id' => 1, 'name' => 'Oslo'], ['id' => 2, 'name' => 'Bergen']]);
+DB::table('barge_port')->insert([['barge_id' => 7, 'port_id' => 2], ['barge_id' => 7, 'port_id' => 1]]);
 DB::table('barges')->insert([['id' => 7, 'name' => "seal'ed", 'created_at' => '2024-03-02 21:05:09']]);
 DB::table('barges')->insert([['id' => 8, 'name' => 'bare', 'created_at' => '2024-03-02 21:05:09']]);
 DB::table('anchors')->insert([

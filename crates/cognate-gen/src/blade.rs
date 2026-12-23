@@ -2369,6 +2369,24 @@ impl Conv<'_> {
                 );
                 return None;
             }
+            // `file_exists(public_path('build/manifest.json'))`, as Laravel's welcome page asks.
+            "file_exists" => {
+                if let [a] = args
+                    && let Expr::Call(f, of) = &a.value
+                    && f == "public_path"
+                    && let [p] = of.as_slice()
+                    && p.name.is_none()
+                    && let Expr::Str(path) = &p.value
+                {
+                    return Some(format!("php_public_file({})", jinja_str(path)));
+                }
+                self.gap(
+                    GapClass::NotYet,
+                    "file_exists() of a computed path in a view",
+                    String::new(),
+                );
+                return None;
+            }
             "csrf_token" if args.is_empty() => return Some("csrf_token()".to_owned()),
             "csrf_field" if args.is_empty() => return Some("csrf_field()".to_owned()),
             "config" => {

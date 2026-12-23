@@ -1427,6 +1427,9 @@ struct T<'c, 'a> {
     /// Variables holding models a query with `with()` gave, and the relation paths it loaded
     /// (`a`, `a.b`): reads of those relations read the loaded value (v0.11, `body_app.rs`).
     loaded: BTreeMap<String, std::collections::BTreeSet<String>>,
+    /// What `$model->load(..)` loaded in PHP: the variable, the block (`scopes`) and the relation
+    /// path. The generated code loads it where it is read.
+    php_loaded: Vec<(String, u32, String)>,
     /// A middleware's `$next` ran in `keep_tenant`: after it, the tenant is the one the request
     /// initialized (v0.11).
     kept_tenant: bool,
@@ -3068,6 +3071,7 @@ impl<'c, 'a> T<'c, 'a> {
             observe_into: None,
             created_raw: None,
             loaded: BTreeMap::new(),
+            php_loaded: Vec::new(),
             kept_tenant: false,
             changes_why: None,
             changes: changes::State::default(),
@@ -5001,6 +5005,36 @@ impl T<'_, '_> {
         if let Some(loaded) = self.loaded_of(value) {
             wanted.retain(|p| !loaded.contains(p));
         }
+        if let Some(at) = self.ctx.views.and_then(|v| v.strict()) {
+            // PHP throws on a lazy load of a row that came with others.
+            for p in wanted.iter().filter(|p| !one || p.contains('.')) {
+                if !self.php_loads(value, p) {
+                    wrong.push((
+                        "view reads a relation that isn't loaded in an app that forbids lazy loading",
+                        format!("`${key}`: `{p}` in {source}; {at}"),
+                    ));
+                }
+            }
+        }
+        let mut linked = false;
+        for p in &wanted {
+            let steps = self.relation_steps(root, p).unwrap_or_default();
+            for (model, field) in &steps {
+                let Some(r) = app
+                    .model(model)
+                    .and_then(|m| m.relations.iter().find(|r| &r.field == field))
+                else {
+                    continue;
+                };
+                linked |= r.kind == crate::ir::RelationKind::BelongsToMany;
+                if !r.order.is_empty() && one && steps.len() == 1 {
+                    wrong.push((
+                        "view reads a relation defined with an order",
+                        format!("`${key}`: `{p}` in {source}"),
+                    ));
+                }
+            }
+        }
         if wrong.is_empty() && *ty == Ty::OptModel(root.clone()) && !wanted.is_empty() {
             wrong.push((
                 "view reads a relation of a model that may be null",
@@ -5013,13 +5047,26 @@ impl T<'_, '_> {
             }
             return None;
         }
-        if one && wanted.iter().all(|p| !p.contains('.')) {
+        if one && !linked && wanted.iter().all(|p| !p.contains('.')) {
             return Some(Vec::new());
         }
         let longest = wanted
             .iter()
             .filter(|p| !wanted.iter().any(|q| q.starts_with(&format!("{p}."))));
         longest.map(|p| self.relation_steps(root, p)).collect()
+    }
+
+    /// Whether the handler's `$model->load(..)` loaded `path` on the variable `value`, in a block
+    /// that is still open.
+    fn php_loads(&self, value: &Expr, path: &str) -> bool {
+        let Expr::Var(var) = value else {
+            return false;
+        };
+        self.php_loaded.iter().any(|(v, scope, p)| {
+            v == var
+                && self.scopes.contains(scope)
+                && (p == path || p.starts_with(&format!("{path}.")))
+        })
     }
 
     /// A relation read on a value whose origin the view doesn't show (a component's own

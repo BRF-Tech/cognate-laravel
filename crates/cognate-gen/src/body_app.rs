@@ -1588,10 +1588,37 @@ impl T<'_, '_> {
             }
             // `$model->load(..)` / `loadMissing(..)`: relation reads query where they stand, so
             // loading ahead changes nothing PHP would show.
-            Stmt::Expr(_, Expr::MethodCall { object, method, .. })
-                if matches!(method.as_str(), "load" | "loadMissing")
-                    && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
+            Stmt::Expr(
+                _,
+                Expr::MethodCall {
+                    object,
+                    method,
+                    args,
+                    ..
+                },
+            ) if matches!(method.as_str(), "load" | "loadMissing")
+                && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
             {
+                let constrained = |a: &php::Arg| match &a.value {
+                    Expr::Array(items) => items.iter().any(|i| i.key.is_some()),
+                    _ => false,
+                };
+                if args.iter().any(constrained) {
+                    self.app_gap(line, "load() with a constraint", format!("`{method}()`"));
+                    return Some(None);
+                }
+                if let (Expr::Var(v), Some(scope)) = (&**object, self.scopes.last().copied())
+                    && !self.reassigned(v)
+                {
+                    let names = args.iter().flat_map(|a| match &a.value {
+                        Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
+                        one => vec![one],
+                    });
+                    let names: Vec<String> =
+                        names.filter_map(|n| n.as_str().map(str::to_owned)).collect();
+                    self.php_loaded
+                        .extend(names.into_iter().map(|n| (v.clone(), scope, n)));
+                }
                 Some(Some(Vec::new()))
             }
             Stmt::Expr(_, e) => {

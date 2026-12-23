@@ -12,4 +12,9 @@ class Barge extends Model
     {
         return $this->hasMany(Anchor::class);
     }
+
+    public function ports()
+    {
+        return $this->belongsToMany(Port::class);
+    }
 }

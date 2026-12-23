@@ -4360,7 +4360,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     .relations
                     .iter()
                     .find(|x| &x.field == field)
-                    .filter(|x| super::models::loadable(x))
+                    .filter(|x| super::models::viewable(x))
                 else {
                     return unsupported(
                         "loading a relation of this kind",
