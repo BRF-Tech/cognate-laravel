@@ -3170,7 +3170,7 @@ impl T<'_, '_> {
             return Some(Some((
                 E::App(Box::new(AppE::Php {
                     op,
-                    args: vec![E::App(Box::new(AppE::InputValue(key))), d],
+                    args: vec![E::App(Box::new(AppE::InputValue(key.clone()))), d],
                 })),
                 ty,
             )));
