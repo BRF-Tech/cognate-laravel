@@ -16,7 +16,7 @@ import (
 )
 
 // The rules, as Illuminate/Validation/Concerns/ValidatesAttributes.php answers them (Laravel 13.46
-// and 12.78, crates/cognate-gen/tests/fixtures/rules.json).
+// and 12.78).
 
 // ruleNames are the rules run here, with the name their messages have.
 var ruleNames = map[string]string{
