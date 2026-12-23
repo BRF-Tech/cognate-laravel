@@ -14,6 +14,7 @@ use super::app::{AppE, AppQuery, AppS, DispatchArm, QEnd};
 use super::coll::CollOp;
 use super::console::ConsoleE;
 use super::http::{HttpE, HttpOpt, RetryOpt};
+use super::login::LoginE;
 use super::loops::{CollE, ForEachJson};
 use super::session::{SessionOp, SessionWrite};
 use super::try_::{CatchS, ExcE, TryS};
@@ -44,6 +45,8 @@ pub enum Visit<'a> {
     Reads(&'a str),
     /// The relations of a model an expression loads (`a.b`), without that condition either.
     Loads { model: &'a str, path: &'a str },
+    /// The body logs in or out of the app's own guard (`body_login.rs`).
+    Login,
 }
 
 /// A visitor of what the walk meets.
@@ -85,7 +88,7 @@ pub fn renders(stmts: &[S]) -> Renders {
             r.views.extend(views.iter().cloned());
             r.untranslated.extend(untranslated.iter().cloned());
         }
-        Visit::Service(_) | Visit::Reads(_) | Visit::Loads { .. } => {}
+            Visit::Service(_) | Visit::Reads(_) | Visit::Loads { .. } | Visit::Login => {}
     });
     r
 }
@@ -118,7 +121,8 @@ pub fn reached(app: &crate::ir::App, body: &[S], stops: &dyn Fn(&str) -> bool) -
             Visit::View(_)
             | Visit::ViewComputed { .. }
             | Visit::Reads(_)
-            | Visit::Loads { .. } => {}
+            | Visit::Loads { .. }
+            | Visit::Login => {}
         });
     }
     let mut next: Vec<String> = out.members.iter().cloned().collect();
@@ -527,6 +531,38 @@ fn each_call_in_view_calls(calls: &[ViewCallE], f: &mut OnCall<'_>) {
 fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
     match a {
         AppE::PhpGuard { guard: _, ask: _ } => {}
+        AppE::Login(l) => match l {
+            LoginE::User { via: _, model: _ } | LoginE::Session(_) => {}
+            LoginE::Attempt {
+                model: _,
+                login,
+                password,
+                remember,
+            } => {
+                f(Visit::Login);
+                each_call(login, f);
+                each_call(password, f);
+                each_call(remember, f);
+            }
+            LoginE::Login {
+                model: _,
+                user,
+                remember,
+            } => {
+                f(Visit::Login);
+                each_call(user, f);
+                each_call(remember, f);
+            }
+            LoginE::May {
+                user,
+                var: _,
+                allowed,
+            } => {
+                each_call(user, f);
+                each_call(allowed, f);
+            }
+            LoginE::Logout { model: _ } => f(Visit::Login),
+        },
         AppE::ModelColl(op) => each_call_in_coll(op, f),
         AppE::GuardUser {
             guard: _,

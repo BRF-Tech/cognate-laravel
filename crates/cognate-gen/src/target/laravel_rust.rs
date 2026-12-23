@@ -18,6 +18,8 @@ mod app_code;
 mod console;
 #[path = "errors.rs"]
 mod error_callbacks;
+#[path = "login.rs"]
+mod login;
 #[path = "services.rs"]
 pub mod services;
 #[path = "upsert.rs"]
@@ -235,12 +237,18 @@ impl Target for LaravelRust {
             ),
         );
         let php_input = carries_php_input(app);
+        let login = login::module(app);
         add(
             "src/http/mod.rs",
             format!(
-                "{HEADER}\n{}pub mod handlers;\npub mod inputs;\npub mod middleware;\n{}{}",
+                "{HEADER}\n{}pub mod handlers;\npub mod inputs;\n{}pub mod middleware;\n{}{}",
                 if carries_flash(app) {
                     "pub mod flash;\n"
+                } else {
+                    ""
+                },
+                if login.is_some() {
+                    "pub mod login;\n"
                 } else {
                     ""
                 },
@@ -257,6 +265,9 @@ impl Target for LaravelRust {
             if !app.inputs.is_empty() {
                 add("src/http/rules.rs", rules_rs(app));
             }
+        }
+        if let Some(login) = login {
+            add("src/http/login.rs", login);
         }
         if app.pages {
             add(
@@ -4244,6 +4255,8 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
                     HParam::Locale { .. } => {
                         args.push(format!("{}.clone()", crate::body::LOCALE_VAR))
                     }
+                    // A handler that logs in or out takes the request too.
+                    HParam::Guard { .. } => {}
                     HParam::Valid { .. } | HParam::Request { .. } => {
                         let _ = writeln!(
                             s,
@@ -4895,6 +4908,10 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
                     names::ident(var)
                 );
             }
+            HParam::Guard { model } => args.push(format!(
+                "{}: laravel::auth::Auth<{model}>",
+                crate::body::login::GUARD_VAR
+            )),
             HParam::Request { mutable } => args.push(format!(
                 "{}request: laravel::http::Request",
                 if *mutable { "mut " } else { "" }

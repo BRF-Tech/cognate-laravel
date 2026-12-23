@@ -61,6 +61,8 @@ pub struct Output {
     pub adapters: Vec<body::adapters::AdapterUse>,
     /// PHP session guards translated bodies ask about through the bridge (`Auth::guard('x')`).
     pub php_guards: Vec<String>,
+    /// A translated handler reads the user of the app's own guard, or logs in or out.
+    pub own_login: bool,
     /// Attributes translated bodies read on those guards' users.
     pub guard_attributes: Vec<String>,
     /// A translated function reads the request it runs in (`src/request_context.rs`).
@@ -166,6 +168,12 @@ struct Builder {
     done: BTreeMap<String, (String, String, bool)>,
     /// The translated services, for handler bodies that call them.
     services: Option<crate::services::Catalog>,
+    /// The user model of the app's session guard and its key.
+    user_model: Option<(String, String)>,
+    /// Why a handler can't ask that guard, or log in and out of it.
+    no_login: Option<String>,
+    /// Why the framework's login can't answer as PHP's does (`body::login::unlike_php`).
+    login_refused: Option<String>,
     /// The handlers' writes to the PHP session (`session_write`), by handler unit.
     session_writes: Vec<(String, body::session::SessionWrite)>,
     /// A translated handler calls `tenancy()->end()`.
@@ -252,6 +260,22 @@ pub(crate) fn analyze_with_tables(
         }
     });
     let no_guard: Option<String> = body::adapters::no_session_by_default(facts).or(no_user);
+    b.user_model = models.iter().find(|m| m.authenticatable).map(|m| {
+        let key = m.fields.iter().find(|f| f.key);
+        (
+            m.name.clone(),
+            key.map_or_else(
+                || "id".to_owned(),
+                |f| f.column.clone().unwrap_or_else(|| f.name.clone()),
+            ),
+        )
+    });
+    b.no_login = no_guard.clone().or_else(|| {
+        php_session.then(|| {
+            "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one".to_owned()
+        })
+    });
+    b.login_refused = body::login::unlike_php(facts);
     let mut redirect_routes: Vec<ir::RedirectRoute> = Vec::new();
     let mut redirect_names: BTreeSet<String> = BTreeSet::new();
 
@@ -524,14 +548,14 @@ pub(crate) fn analyze_with_tables(
         let mut unit_gaps: Vec<Gap> = Vec::new();
 
         if let Some((package, evidence)) = owners.get(&label) {
-            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Generated)
+            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Forwarded)
                 .source(r.path.clone())
                 .detail("diff_key", r.diff_key())
                 .detail("php", &r.action);
             match prefix_of.get(&label) {
                 Some(prefix) => {
                     b.summary.registered += 1;
-                    b.summary.complete += 1;
+                    b.summary.forwarded += 1;
                     unit = unit
                         .file("src/bridge.rs")
                         .detail("body", "forwarded")
@@ -843,8 +867,8 @@ pub(crate) fn analyze_with_tables(
             let prefix = format!("{exact}$");
             let packages: BTreeSet<String> = gaps.iter().map(package_of_gap).collect();
             b.summary.registered += 1;
-            b.summary.complete += 1;
-            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Generated)
+            b.summary.forwarded += 1;
+            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Forwarded)
                 .file("src/bridge.rs")
                 .source(r.path.clone())
                 .detail("diff_key", r.diff_key())
@@ -1071,8 +1095,12 @@ pub(crate) fn analyze_with_tables(
     for (unit_id, gap) in gaps {
         if let Some(u) = b.units.iter_mut().find(|u| u.id == unit_id) {
             u.gaps.push(gap);
-            if u.status == Status::Generated {
-                u.status = Status::Partial;
+            if u.status == Status::Forwarded {
+                b.summary.forwarded = b.summary.forwarded.saturating_sub(1);
+            }
+            let was = u.status;
+            u.status = was.with_gap();
+            if was == Status::Generated {
                 b.summary.complete = b.summary.complete.saturating_sub(1);
             }
         }
@@ -1170,6 +1198,7 @@ pub(crate) fn analyze_with_tables(
         redirects: redirect_routes,
         adapters: app.adapters.uses.borrow().clone(),
         php_guards: app.php_guards.borrow().iter().cloned().collect(),
+        own_login: app.own_login.get(),
         guard_attributes: app.guard_attributes.borrow().iter().cloned().collect(),
         request_context: app.request_context.get(),
         pages: app.pages.get(),
@@ -3270,6 +3299,52 @@ impl Builder {
     }
 
     #[allow(clippy::too_many_arguments)]
+    /// The app's session guard on every route of `r`'s action.
+    fn guard_of(&self, facts: &Facts, r: &PhpRoute) -> body::login::Guard {
+        let mut guard = body::login::Guard {
+            required: true,
+            refused: self.login_refused.clone(),
+            own_authorize: r.action.split_once('@').is_some_and(|(class, _)| {
+                std::iter::once(class.to_owned())
+                    .chain(facts.ancestors(class))
+                    .any(|c| {
+                        facts.class(&c).is_some_and(|(_, p)| {
+                            p.class(&c).is_some_and(|c| c.method("authorize").is_some())
+                        })
+                    })
+            }),
+            ..Default::default()
+        };
+        let mut why = self.no_login.clone();
+        for x in &facts.routes {
+            if x.action != r.action || (r.action == "Closure" && x.path != r.path) {
+                continue;
+            }
+            if !is_web(&x.middleware) {
+                why.get_or_insert_with(|| {
+                    format!("`{}` has no session to find a user in", x.label())
+                });
+            }
+            let auth = |m: &&String| {
+                let name = m.split(':').next().unwrap_or(m);
+                name == "auth" || name.ends_with("\\Authenticate")
+            };
+            for m in x.middleware.iter().filter(auth) {
+                if !matches!(map_middleware(m), Some(MiddlewareRef::Authenticate)) {
+                    why.get_or_insert_with(|| {
+                        format!("`{}` runs `{m}`, whose guard gives the user", x.label())
+                    });
+                }
+            }
+            guard.required &= x.middleware.iter().any(|m| auth(&m));
+        }
+        match why {
+            Some(why) => guard.why = why,
+            None => guard.model = self.user_model.as_ref().map(|(name, _)| name.clone()),
+        }
+        guard
+    }
+
     fn handler(
         &mut self,
         facts: &Facts,
@@ -3431,7 +3506,11 @@ impl Builder {
                 })
             };
             match found {
-                Some((file, f)) => {
+                Some((file, mut f)) => {
+                    let mut guard = self.guard_of(facts, r);
+                    let key = self.user_model.as_ref().map_or("id", |(_, key)| key);
+                    body::login::open(&mut f, &mut guard, key);
+                    app.guard.replace(guard);
                     // A known controller's file already names its line.
                     source = Some(match &known {
                         Some(_) => file.clone(),
@@ -3574,6 +3653,7 @@ impl Builder {
                         &binds,
                     );
                     app.adapters.scope.replace(None);
+                    app.guard.take();
                     // `session_write`: the keys each kept write proves, for the PHP side's allow
                     // list and the report.
                     if let Body::Translated(t) = &b {

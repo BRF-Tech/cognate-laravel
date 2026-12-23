@@ -999,9 +999,9 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
                 Some((status, body)) if status == "generated" && body != "forwarded" => {
                     (inputs.target.to_owned(), None)
                 }
-                Some((status, body)) if body == "forwarded" => (
+                Some((_, body)) if body == "forwarded" => (
                     PHP.to_owned(),
-                    Some(format!("the {} app forwards it ({status})", inputs.target)),
+                    Some(format!("the {} app forwards it", inputs.target)),
                 ),
                 Some((status, _)) => (
                     PHP.to_owned(),
@@ -1706,7 +1706,7 @@ mod tests {
         let report = report(&[
             ("GET|HEAD notes", "generated", "translated"),
             ("GET|HEAD notes/{note}", "partial", "stub"),
-            ("GET|HEAD admin/panel", "generated", "forwarded"),
+            ("GET|HEAD admin/panel", "forwarded", "forwarded"),
             ("GET|HEAD reports", "kept-in-PHP", ""),
             ("POST notes", "generated", "translated"),
             ("GET|HEAD api/stats", "generated", "translated"),

@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use cognate_gen::body::walk::reached;
-use cognate_gen::body::{Body, S};
+use cognate_gen::body::{Body, HParam, S};
 use cognate_gen::ir::{
     App, BridgeWiring, Cors, Driver, MiddlewareRef, MiddlewareStub, Route, RouteTarget,
 };
@@ -746,6 +746,17 @@ impl Target for LaravelGo {
                 );
             }
             add("handlers/route_redirects.go", s);
+        }
+        // `Auth::attempt()` and `logout()`: php/login.go, for a handler that logs in or out.
+        let logs_in = app.handlers.iter().flat_map(|m| &m.handlers).any(|h| {
+            matches!(&h.body, Body::Translated(t)
+                if t.params.iter().any(|p| matches!(p, HParam::Guard { .. })))
+        });
+        if logs_in {
+            add(
+                "php/login.go",
+                include_str!("../../templates/laravel-go/php/login.go").to_owned(),
+            );
         }
         // Laravel's served local disks: Cognate's `storage/{path}` routes name the handlers
         // `storage::serve_<disk>` and `storage::receive_<disk>` (handlers/storage.go).

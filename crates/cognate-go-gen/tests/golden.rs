@@ -14,6 +14,8 @@ use cognate_gen::{Options, SchemaSource};
 
 #[path = "../../cognate-gen/tests/common/framework_routes.rs"]
 mod framework_routes;
+#[path = "../../cognate-gen/tests/common/login.rs"]
+mod login;
 #[path = "../../cognate-gen/tests/common/model_events.rs"]
 mod model_events;
 #[path = "../../cognate-gen/tests/common/model_json.rs"]
@@ -7657,6 +7659,21 @@ fn the_routes_laravel_registers_need_no_php_app() {
         &opts.php_facts,
         "bridgeapp/bridge.go",
     );
+}
+
+/// The logged-in user, `Auth::attempt()`, `login()` and `logout()` are the framework's own where the
+/// app keeps the session, and named in the report where they can't be.
+#[test]
+fn a_handler_reads_the_user_and_logs_in_and_out() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    login::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

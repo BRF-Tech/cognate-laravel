@@ -211,9 +211,7 @@ fn route_order_notes(generated: &mut Generated, not_here: &[(String, String)]) {
         let Some(u) = report.units.iter_mut().find(|u| &u.id == unit_id) else {
             continue;
         };
-        if u.status == Status::Generated {
-            u.status = Status::Partial;
-        }
+        u.status = u.status.with_gap();
         // The route answers 501 as a whole.
         report::Report::whole_stub(u);
         *report
@@ -352,13 +350,13 @@ fn analyze_with_models(
     // Jobs, commands and policies are translated with the handlers' app-level rules (the app's
     // own methods, the translated services), after the handlers.
     let structs = &m.structs;
-    let analyze_routes = |fields: routes::Fields, relations: routes::Relations, php_session| {
+    let analyze_routes = |php_session: bool| {
         routes::analyze_with_tables(
             &facts,
             &m.structs,
             &m.kept,
-            fields,
-            relations,
+            fields.clone(),
+            relations.clone(),
             (!svc.modules.is_empty()).then_some(&svc.catalog),
             &decided,
             &m.models,
@@ -371,11 +369,14 @@ fn analyze_with_models(
             },
         )
     };
-    let mut r = analyze_routes(fields.clone(), relations.clone(), false);
-    // Whether the web routes keep PHP's session is known once the bodies are translated; a
-    // redirect that needs the session is a gap then.
-    if r.redirect_session && !r.routes.web.is_empty() && r.wiring(&facts).is_used() {
-        r = analyze_routes(fields, relations, true);
+    let mut r = analyze_routes(false);
+    // Whether the web routes keep PHP's session is known once the bodies are translated; then a
+    // redirect that needs the session, and the framework's own login (`body_login.rs`), are gaps.
+    if (r.redirect_session || r.own_login)
+        && !r.routes.web.is_empty()
+        && r.wiring(&facts).is_used()
+    {
+        r = analyze_routes(true);
     }
     // Add the required table descriptors only after the model and relation
     // analysis. In particular, a polymorphic relation must never see them.
@@ -1185,6 +1186,13 @@ pub fn summary(report: &Report) -> String {
         "routes: {} in route:list, {} registered, {} complete (body translated and every middleware mapped), {} with a translated body behind a stubbed middleware",
         r.total, r.registered, r.complete, r.body_only
     );
+    if r.forwarded > 0 {
+        let _ = writeln!(
+            s,
+            "forwarded to PHP: {} (PHP answers these routes; none is counted as complete)",
+            r.forwarded
+        );
+    }
     let c = &report.coverage;
     let _ = writeln!(
         s,

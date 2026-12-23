@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd, ROW_ONLY};
+use cognate_gen::body::login::{LoginE, Via};
 use cognate_gen::body::redirect::Flash;
 use cognate_gen::body::upsert::{Cmp, Upsert};
 use cognate_gen::body::walk;
@@ -2279,10 +2280,101 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.declare(var, Ty::Input(input.clone()));
                 Ok(())
             }
-            HParam::Request { .. } => Ok(()),
+            // Laravel Go's guard is the request's (`auth.Login(r, ..)`).
+            HParam::Request { .. } | HParam::Guard { .. } => Ok(()),
             // The request's locale lives in its context (php.Localized, php.Locale).
             HParam::Locale { .. } => Ok(()),
         }
+    }
+
+    /// The app's own session guard (Cognate's body_login.rs), with php/login.go.
+    fn login(&mut self, l: &LoginE) -> R<(String, Ty)> {
+        let nothing = || ("nil".to_owned(), Ty::Null);
+        match l {
+            LoginE::User {
+                via: Via::Session,
+                model,
+            } => {
+                self.model(model)?;
+                self.uses("app/models");
+                self.uses("go.laravel.com/auth");
+                let t = self.temp();
+                self.line(&format!("{t} := auth.User[models.{model}](r)"));
+                Ok((t, Ty::OptModel(model.clone())))
+            }
+            LoginE::Attempt {
+                model,
+                login,
+                password,
+                remember,
+            } => {
+                self.model(model)?;
+                self.uses("app/models");
+                self.uses("app/php");
+                let login = self.json_value(login)?;
+                let password = self.json_value(password)?;
+                let (remember, ty) = self.expr(remember)?;
+                let remember = self.as_bool(remember, &ty);
+                let t = self.fallible(format!(
+                    "php.Attempt[models.{model}](r, {login}, {password}, {})",
+                    bare(remember)
+                ));
+                Ok((t, Ty::Bool))
+            }
+            LoginE::Login {
+                model,
+                user,
+                remember,
+            } => {
+                self.model(model)?;
+                self.uses("go.laravel.com/auth");
+                let (user, _) = self.expr(user)?;
+                let (remember, ty) = self.expr(remember)?;
+                let remember = self.as_bool(remember, &ty);
+                let t = self.temp();
+                self.line(&format!("{t} := {}", bare(user)));
+                self.fails(&format!("auth.Login(r, &{t}, {})", bare(remember)));
+                Ok(nothing())
+            }
+            LoginE::May { user, var, allowed } => {
+                let (user, ty) = self.expr(user)?;
+                let Ty::OptModel(model) = ty else {
+                    return unsupported("a guest's question", format!("{ty:?}"));
+                };
+                let t = self.temp();
+                self.line(&format!("{t} := false"));
+                self.line(&format!("if {user} != nil {{"));
+                self.depth += 1;
+                self.line(&format!("{} := *{user}", local(var)));
+                self.declare(var, Ty::Model(model));
+                let (allowed, ty) = self.expr(allowed)?;
+                let allowed = self.as_bool(allowed, &ty);
+                self.line(&format!("{t} = {}", bare(allowed)));
+                self.depth -= 1;
+                self.line("}");
+                Ok((t, Ty::Bool))
+            }
+            LoginE::Logout { model } => {
+                self.model(model)?;
+                self.uses("app/models");
+                self.uses("app/php");
+                self.fails(&format!("php.Logout[models.{model}](r)"));
+                Ok(nothing())
+            }
+            LoginE::Session(op) => {
+                self.line(&format!("r.Session().{}()", pascal(op)));
+                Ok(nothing())
+            }
+        }
+    }
+
+    /// A call that gives only an error: the handler ends with it.
+    fn fails(&mut self, call: &str) {
+        self.line(&format!("if err := {call}; err != nil {{"));
+        self.depth += 1;
+        self.fail_line("err");
+        self.depth -= 1;
+        self.line("}");
     }
 
     fn stmts(&mut self, stmts: &[S]) -> R<()> {
@@ -3782,6 +3874,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     let (m, _) = self.upsert(u)?;
                     (m, Ty::Model(u.model.clone()))
                 }
+                AppE::Login(l) => self.login(l)?,
                 AppE::Create {
                     model,
                     fields,

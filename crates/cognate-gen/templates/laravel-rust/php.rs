@@ -2415,6 +2415,15 @@ pub async fn hashed_cast(value: &str) -> laravel::Result<laravel::hash::Password
 // Cache headers
 // ---------------------------------------------------------------------------------------------
 
+/// `Response::prepare` of an answer without a body, 204 or 304, whatever the handler gave it
+/// (`response()->json(null, 204)`): no `Content-Type` and no `Content-Length`.
+pub fn php_empty_headers(status: u16, headers: &mut laravel::http::HeaderMap) {
+    if matches!(status, 204 | 304) {
+        headers.remove(laravel::http::header::CONTENT_TYPE);
+        headers.remove(laravel::http::header::CONTENT_LENGTH);
+    }
+}
+
 /// The cache headers every PHP response carries: Symfony 7.4's `ResponseHeaderBag` gives each
 /// one a `Cache-Control` (`__construct`, `set`, `computeCacheControlValue`), and
 /// `Response::prepare` adds `Pragma: no-cache` and `Expires: -1` to an HTTP/1.0 request's
@@ -3325,6 +3334,17 @@ pub(crate) mod cache_control_tests {
         ("abort(404), HTML, HTTP/1.0", &[], "HTTP/1.0", false, "", true, 404, "no-cache, private", "no-cache", "-1"),
         ("abort(404), JSON, HTTP/1.0", &[], "HTTP/1.0", false, "", false, 404, "private, must-revalidate", "no-cache", "-1"),
     ];
+
+    #[test]
+    fn an_empty_answer_has_no_content_type() {
+        use laravel::http::header;
+        for (status, kept) in [(200, true), (201, true), (204, false), (304, false), (404, true)] {
+            let mut headers = laravel::http::HeaderMap::new();
+            headers.insert(header::CONTENT_TYPE, "application/json".parse().unwrap());
+            php_empty_headers(status, &mut headers);
+            assert_eq!(headers.contains_key(header::CONTENT_TYPE), kept, "{status}");
+        }
+    }
 
     /// Each case's headers from what the app set: [`php_cache_headers`] gives PHP's
     /// `Cache-Control`, `Pragma` and `Expires`, after [`page_cache_control`] for an error page.

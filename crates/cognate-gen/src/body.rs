@@ -22,12 +22,16 @@ pub mod created;
 pub mod deletes;
 #[path = "body_events.rs"]
 pub mod events;
+#[path = "body_gate.rs"]
+mod gate;
 #[path = "body_hooks.rs"]
 pub mod hooks;
 #[path = "body_http.rs"]
 pub mod http;
 #[path = "body_island.rs"]
 pub mod island;
+#[path = "body_login.rs"]
+pub mod login;
 #[path = "body_loads.rs"]
 pub mod loads;
 #[path = "body_loops.rs"]
@@ -197,6 +201,8 @@ const WRITE_METHODS: &[&str] = &[
     "flash",
     "regenerate",
     "invalidate",
+    "regeneratetoken",
+    "attempt",
     "login",
     "logout",
     "post",
@@ -306,6 +312,8 @@ pub enum HParam {
         input: String,
         module: String,
     },
+    /// The framework's login guard (`body_login.rs`), for a body that logs in or out.
+    Guard { model: String },
     /// The request itself (last argument): the body reads its attributes, its input, or
     /// validates it where PHP does. `mutable` unless the handler takes it only to validate its
     /// input after coercing its `int` parameters.
@@ -2102,6 +2110,7 @@ pub fn translate(
         if !stmts.iter().any(|s| matches!(s, S::Return(_))) && !ends_in_return(&stmts) {
             stmts.push(S::Return(E::NoContent));
         }
+        login::guard_param(&mut params, &stmts, ctx.app);
         // A called function stops at its guard prefix: so does this handler, where it does.
         let inherited = t.inherited_cut.clone();
         if t.uses_locale {
@@ -3964,6 +3973,12 @@ impl T<'_, '_> {
 
     fn stmt_inner(&mut self, s: &Stmt) -> Option<Vec<S>> {
         let line = s.line();
+        // The app's own login, and its session beside it (`body_login.rs`).
+        if let Stmt::Expr(_, e) = s
+            && let Some(out) = self.login_stmt(line, e)
+        {
+            return out;
+        }
         // A write to the PHP app's session: through the bridge, with the keys the code proves
         // (`session_write`, `body_session.rs`).
         if let Stmt::Expr(_, e) = s
@@ -5699,6 +5714,9 @@ impl T<'_, '_> {
     }
 
     fn expr_native(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        if let Some(out) = self.login_expr(line, e) {
+            return out;
+        }
         // The paths helpers, the `File` facade, a command's arguments (`body_worker.rs`) and
         // Laravel's `Http` client (`body_http.rs`).
         if let Some(out) = self.worker_expr(line, e) {

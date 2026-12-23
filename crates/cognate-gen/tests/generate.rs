@@ -158,6 +158,8 @@ use cognate_gen::{Options, SchemaSource};
 
 #[path = "common/framework_routes.rs"]
 mod framework_routes;
+#[path = "common/login.rs"]
+mod login;
 #[path = "common/model_events.rs"]
 mod model_events;
 #[path = "common/model_json.rs"]
@@ -923,7 +925,7 @@ fn the_translator_fixture_is_translated_in_full() {
     );
     // Both handlers render posts, whose tinyint column can store non-integer cells.
     assert_eq!(
-        generated.report.routes.complete + 2,
+        generated.report.routes.complete + generated.report.routes.forwarded + 2,
         generated.report.routes.total
     );
     for method in ["index", "show"] {
@@ -11510,6 +11512,19 @@ fn the_routes_laravel_registers_need_no_php_app() {
         cognate_gen::generate(&opts).unwrap()
     };
     framework_routes::check(&generate, &opts.app_dir, &opts.php_facts, "src/bridge.rs");
+}
+
+/// The logged-in user, `Auth::attempt()`, `login()` and `logout()` are the framework's own where the
+/// app keeps the session, and named in the report where they can't be.
+#[test]
+fn a_handler_reads_the_user_and_logs_in_and_out() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    login::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

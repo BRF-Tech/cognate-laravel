@@ -425,10 +425,9 @@ fn prefix(e: &Expr) -> Option<Prefix> {
 /// A listener of Laravel's cache events: the app's code that names them, a wildcard listener
 /// php-facts saw that matches one, or a package Laravel discovers whose code names them.
 fn listener(facts: &Facts) -> Option<(Option<String>, String)> {
-    for dir in ["app", "Modules", "routes", "bootstrap", "config", "src"] {
-        if let Some(at) = mentions(&facts.app_dir, dir, 6) {
-            return Some((None, at));
-        }
+    let names = |text: &str| text.lines().position(|l| l.contains(EVENTS_NS));
+    if let Some(at) = in_app(facts, &names) {
+        return Some((None, at));
     }
     if let Some(events) = &facts.events {
         for w in &events.wildcards {
@@ -442,6 +441,22 @@ fn listener(facts: &Facts) -> Option<(Option<String>, String)> {
             }
         }
     }
+    in_packages(facts, &names).map(|(package, at)| (Some(package), at))
+}
+
+/// Where a file's text holds what is looked for: the line, from 0.
+pub(crate) type Find<'f> = dyn Fn(&str) -> Option<usize> + 'f;
+
+/// The first place in the app's own code `find` finds, as `file:line`.
+pub(crate) fn in_app(facts: &Facts, find: &Find<'_>) -> Option<String> {
+    ["app", "Modules", "routes", "bootstrap", "config", "src"]
+        .iter()
+        .find_map(|dir| mentions(&facts.app_dir, dir, 6, find))
+}
+
+/// The first place `find` finds in a package whose providers Laravel discovers: the package and
+/// `file:line`.
+pub(crate) fn in_packages(facts: &Facts, find: &Find<'_>) -> Option<(String, String)> {
     let installed =
         std::fs::read_to_string(facts.app_dir.join("vendor/composer/installed.json")).ok()?;
     let doc: serde_json::Value = serde_json::from_str(&installed).ok()?;
@@ -458,15 +473,15 @@ fn listener(facts: &Facts) -> Option<(Option<String>, String)> {
             continue;
         }
         let dir = format!("vendor/{name}");
-        if let Some(at) = mentions(&facts.app_dir, &dir, 12) {
-            return Some((Some(name.to_owned()), at));
+        if let Some(at) = mentions(&facts.app_dir, &dir, 12, find) {
+            return Some((name.to_owned(), at));
         }
     }
     None
 }
 
-/// The first `.php` file under `root/rel` that names `Illuminate\Cache\Events`, as `file:line`.
-fn mentions(root: &Path, rel: &str, depth: usize) -> Option<String> {
+/// The first `.php` file under `root/rel` where `find` finds something, as `file:line`.
+fn mentions(root: &Path, rel: &str, depth: usize, find: &Find<'_>) -> Option<String> {
     let dir = root.join(rel);
     let mut entries: Vec<_> = std::fs::read_dir(&dir).ok()?.flatten().collect();
     entries.sort_by_key(std::fs::DirEntry::file_name);
@@ -481,13 +496,13 @@ fn mentions(root: &Path, rel: &str, depth: usize) -> Option<String> {
         if path.is_dir() {
             if depth > 0
                 && !skipped
-                && let Some(at) = mentions(root, &child, depth - 1)
+                && let Some(at) = mentions(root, &child, depth - 1, find)
             {
                 return Some(at);
             }
         } else if name.ends_with(".php")
             && let Ok(text) = std::fs::read_to_string(&path)
-            && let Some(i) = text.lines().position(|l| l.contains(EVENTS_NS))
+            && let Some(i) = find(&text)
         {
             return Some(format!("{child}:{}", i + 1));
         }
