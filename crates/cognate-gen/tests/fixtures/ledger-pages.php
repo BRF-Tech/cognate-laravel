@@ -22,6 +22,7 @@ $root = getcwd();
 require $root.'/vendor/autoload.php';
 $fixture = __DIR__.'/routes-app/app/';
 require $fixture.'app/Models/Barge.php';
+require $fixture.'app/Models/Anchor.php';
 require $fixture.'app/Http/Controllers/LedgerController.php';
 
 $app = require $root.'/bootstrap/app.php';
@@ -42,7 +43,17 @@ Schema::create('barges', function ($t) {
     $t->string('name');
     $t->timestamps();
 });
+Schema::create('anchors', function ($t) {
+    $t->id();
+    $t->integer('barge_id');
+    $t->string('name');
+});
 DB::table('barges')->insert([['id' => 7, 'name' => "seal'ed", 'created_at' => '2024-03-02 21:05:09']]);
+DB::table('barges')->insert([['id' => 8, 'name' => 'bare', 'created_at' => '2024-03-02 21:05:09']]);
+DB::table('anchors')->insert([
+    ['id' => 1, 'barge_id' => 7, 'name' => 'bow'],
+    ['id' => 2, 'barge_id' => 7, 'name' => 'stern & "spare"'],
+]);
 
 // The fixture's own route lines, from the comment on.
 $routes = file_get_contents($fixture.'routes/plain.php');
@@ -56,6 +67,9 @@ $cookies = [];
 foreach ([
     ['GET', '/ledger/7', ''],
     ['GET', '/ledger-barges/7', ''],
+    ['GET', '/ledger-fleet', ''],
+    ['GET', '/ledger-anchors', ''],
+    ['GET', '/ledger-barges/7/anchors', ''],
     ['GET', '/ledger-form?tab=a%3Cb+c', ''],
     ['POST', '/ledger', 'name=&kind=sideways'],
     ['GET', '/ledger-form', ''],

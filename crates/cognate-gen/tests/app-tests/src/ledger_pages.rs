@@ -1,5 +1,5 @@
-//! Views with anonymous components, slots, `route()` with parameters, `@error` and `old()`:
-//! `tests/fixtures/ledger-pages.json` is the pages Laravel answers for the fixture's controller
+//! Views with anonymous components, slots, `route()` with parameters, `@error` and `old()`, and with
+//! relations the handler didn't load: `tests/fixtures/ledger-pages.json` is the pages Laravel answers for the fixture's controller
 //! (ledger-pages.php writes it).
 
 use std::collections::BTreeMap;
@@ -23,7 +23,9 @@ fn app() -> laravel::Application {
 async fn pages_with_components_answer_as_php(app: laravel::Application) -> laravel::Result<()> {
     for sql in [
         "CREATE TABLE barges (id INTEGER PRIMARY KEY, name VARCHAR NOT NULL, created_at DATETIME, updated_at DATETIME)",
-        "INSERT INTO barges (id, name, created_at) VALUES (7, 'seal''ed', '2024-03-02 21:05:09')",
+        "CREATE TABLE anchors (id INTEGER PRIMARY KEY, barge_id INTEGER NOT NULL, name VARCHAR NOT NULL)",
+        "INSERT INTO barges (id, name, created_at) VALUES (7, 'seal''ed', '2024-03-02 21:05:09'), (8, 'bare', '2024-03-02 21:05:09')",
+        "INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern & \"spare\"')",
     ] {
         db::default_connection()?
             .query(AssertSqlSafe(sql.to_owned()))
@@ -32,7 +34,7 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
     }
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/ledger-pages.json")).unwrap();
-    assert_eq!(cases.len(), 10);
+    assert_eq!(cases.len(), 13);
     let mut cookies: BTreeMap<String, String> = BTreeMap::new();
     let mut wrong = Vec::new();
     for case in &cases {

@@ -37,4 +37,19 @@ class LedgerController
 
         return redirect('/ledger-form');
     }
+
+    public function fleet()
+    {
+        return view('ledger.fleet', ['barges' => Barge::orderBy('id')->get()]);
+    }
+
+    public function anchors()
+    {
+        return view('ledger.anchors', ['anchors' => \App\Models\Anchor::with('barge')->orderBy('id')->get()]);
+    }
+
+    public function moored(Barge $barge)
+    {
+        return view('ledger.moored', compact('barge'));
+    }
 }
