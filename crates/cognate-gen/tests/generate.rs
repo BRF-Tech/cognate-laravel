@@ -158,6 +158,8 @@ use cognate_gen::{Options, SchemaSource};
 
 #[path = "common/model_json.rs"]
 mod model_json;
+#[path = "common/model_rows.rs"]
+mod model_rows;
 #[path = "common/model_events.rs"]
 mod model_events;
 #[path = "common/model_writes.rs"]
@@ -214,6 +216,7 @@ const FIXTURES: &[&str] = &[
     "keyed-app",
     "writes-app",
     "yard-app",
+    "cellar-app",
 ];
 
 fn root() -> PathBuf {
@@ -273,6 +276,7 @@ fn options(fixture: &str) -> Options {
         ),
         "writes-app" => (fixtures.join("app"), "writes-fixture-rust"),
         "yard-app" => (fixtures.join("app"), "yard-fixture-rust"),
+        "cellar-app" => (fixtures.join("app"), "cellar-fixture-rust"),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
     Options {
@@ -9759,6 +9763,16 @@ fn a_model_s_json_is_php_s_or_a_named_501() {
             bad.push(format!("tile.rs: no {rename}\n{tile}"));
         }
     }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// cellar-app: a validated array given to a model and a model's delete() do what PHP does, or the
+/// handler answers 501 naming why (`common/model_rows.rs`).
+#[test]
+fn a_model_s_whole_writes_and_deletes_are_php_s_or_a_named_501() {
+    let out = outputs("cellar-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = model_rows::check("rust", &report);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 

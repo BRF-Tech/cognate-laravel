@@ -14,6 +14,8 @@ use cognate_gen::{Options, SchemaSource};
 
 #[path = "../../cognate-gen/tests/common/model_json.rs"]
 mod model_json;
+#[path = "../../cognate-gen/tests/common/model_rows.rs"]
+mod model_rows;
 #[path = "../../cognate-gen/tests/common/model_events.rs"]
 mod model_events;
 #[path = "../../cognate-gen/tests/common/model_writes.rs"]
@@ -63,6 +65,7 @@ const FIXTURES: &[&str] = &[
     "keyed-app",
     "writes-app",
     "yard-app",
+    "cellar-app",
 ];
 
 /// The fixtures whose app is a whole Laravel app under Cognate's `php/tests/fixtures/<name>`
@@ -6367,6 +6370,16 @@ fn a_model_s_json_is_php_s_or_a_named_501_on_go() {
     let out = outputs("yard-app");
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
     let bad = model_json::check("go", &report);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// cellar-app: a validated array given to a model and a model's delete() do what PHP does, or the
+/// handler answers 501 naming why (`common/model_rows.rs`).
+#[test]
+fn a_model_s_whole_writes_and_deletes_are_php_s_or_a_named_501_on_go() {
+    let out = outputs("cellar-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = model_rows::check("go", &report);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
