@@ -816,8 +816,7 @@ impl T<'_, '_> {
             _ => None,
         };
         let mut after_commit = prop_bool("afterCommit");
-        // What the class says is read below, when the chain names no connection.
-        let mut connection = None;
+        let mut connection = prop_str("connection");
         let mut queue = prop_str("queue");
         for (method, margs) in mods.iter().rev() {
             match (*method, *margs) {
@@ -854,20 +853,14 @@ impl T<'_, '_> {
         {
             after_commit = Some(after_commit != Some(false));
         }
-        if connection.is_none()
-            && !sync
-            && let Some(why) = unread_connection(app.facts, &class)
-        {
+        if let Some(why) = unread_options(app.facts, &class) {
             self.gap(
                 line,
                 GapClass::NotYet,
-                &format!("dispatch of `{base}`, whose queue connection isn't read"),
+                &format!("dispatch of `{base}`, whose queue options aren't read"),
                 why,
             );
             return Some(None);
-        }
-        if connection.is_none() {
-            connection = prop_str("connection");
         }
         if sync {
             // `Dispatcher::dispatchSync`: the job on the `sync` connection (`onConnection('sync')`).
@@ -1093,9 +1086,14 @@ fn unsent_gap(
     Some((gap, by_default))
 }
 
-/// Where a job's class, an app parent or an app trait of it chooses the connection in a way
-/// `dispatch_stmt` doesn't read: anything but a literal `$connection` of the class itself.
-fn unread_connection(facts: &crate::facts::Facts, class: &str) -> Option<String> {
+/// The properties of Laravel's `Queueable` that decide where, when and how a job runs.
+const OPTIONS: [&str; 5] = ["connection", "queue", "delay", "afterCommit", "middleware"];
+
+/// Where a job's class, an app parent or an app trait of it sets one of the `OPTIONS` in a way
+/// `dispatch_stmt` doesn't read: anything but a literal `$connection`, `$queue` or `$afterCommit`
+/// of the class itself. In a constructor that is any call on `$this`, since the method may set one.
+fn unread_options(facts: &crate::facts::Facts, class: &str) -> Option<String> {
+    const ATTRIBUTES: &str = "Illuminate\\Queue\\Attributes\\";
     let class = class.trim_start_matches('\\');
     let mut names = vec![class.to_owned()];
     names.extend(facts.ancestors(class));
@@ -1115,16 +1113,25 @@ fn unread_connection(facts: &crate::facts::Facts, class: &str) -> Option<String>
                 names.push(t.to_owned());
             }
         }
-        if let Some(a) = c.attributes.iter().find(|a| {
-            a.name.trim_start_matches('\\') == "Illuminate\\Queue\\Attributes\\Connection"
-        }) {
-            return Some(format!("`#[Connection]` at {file}:{}", a.line));
+        for a in &c.attributes {
+            let short = a.name.trim_start_matches('\\').strip_prefix(ATTRIBUTES);
+            if let Some(short @ ("Connection" | "Queue" | "Delay")) = short {
+                return Some(format!("`#[{short}]` at {file}:{}", a.line));
+            }
         }
-        if let Some(p) = c.property("connection") {
-            match &p.default {
-                None | Some(Expr::Null) => {}
-                Some(Expr::Str(_)) if name == class => {}
-                Some(_) => return Some(format!("`$connection` at {file}:{}", p.line)),
+        for option in OPTIONS {
+            let Some(p) = c.property(option) else {
+                continue;
+            };
+            let read = match (&p.default, option) {
+                (None | Some(Expr::Null), _) => true,
+                (Some(Expr::Array(items)), "middleware") => items.is_empty(),
+                (Some(Expr::Str(_)), "connection" | "queue")
+                | (Some(Expr::Bool(_)), "afterCommit") => name == class,
+                _ => false,
+            };
+            if !read {
+                return Some(format!("`${option}` at {file}:{}", p.line));
             }
         }
         let Some(ctor) = c.method("__construct") else {
@@ -1133,21 +1140,54 @@ fn unread_connection(facts: &crate::facts::Facts, class: &str) -> Option<String>
         let mut set = ctor
             .params
             .iter()
-            .any(|p| p.promoted.is_some() && p.name == "connection");
+            .any(|p| p.promoted.is_some() && OPTIONS.contains(&p.name.as_str()));
         for s in &ctor.body {
             php::visit_stmt(s, &mut |e| {
-                let (object, named) = match e {
-                    Expr::MethodCall { object, method, .. } => {
-                        (object, method.eq_ignore_ascii_case("onConnection"))
+                set |= match e {
+                    Expr::MethodCall { object, .. } => chain_of_this(object),
+                    Expr::Prop { object, name, .. } => {
+                        chain_of_this(object) && OPTIONS.contains(&name.as_str())
                     }
-                    Expr::Prop { object, name, .. } => (object, name == "connection"),
-                    _ => return,
+                    _ => false,
                 };
-                set |= named && chain_of_this(object);
             });
         }
         if set {
             return Some(format!("the constructor at {file}:{}", ctor.line));
+        }
+    }
+    None
+}
+
+/// Where the app's code calls `Queue::route()` or `Queue::forward()` (Laravel 13 `QueueRoutes`):
+/// they give jobs another connection or queue than the job and the config say.
+fn queue_routes(facts: &crate::facts::Facts) -> Option<String> {
+    for file in facts.app_php_files() {
+        let Some(parsed) = facts.parse(&file) else {
+            continue;
+        };
+        let methods = parsed
+            .classes
+            .iter()
+            .flat_map(|c| c.methods.iter())
+            .flat_map(|m| m.body.iter());
+        for s in parsed.statements.iter().chain(methods) {
+            let mut found = None;
+            php::visit_stmt(s, &mut |e| {
+                if let Expr::StaticCall { class, method, .. } = e
+                    && matches!(
+                        class.trim_start_matches('\\'),
+                        "Queue" | "Illuminate\\Support\\Facades\\Queue"
+                    )
+                    && (method.eq_ignore_ascii_case("route")
+                        || method.eq_ignore_ascii_case("forward"))
+                {
+                    found = Some(format!("`Queue::{method}()` at {file}:{}", s.line()));
+                }
+            });
+            if found.is_some() {
+                return found;
+            }
         }
     }
     None
@@ -1165,6 +1205,9 @@ fn chain_of_this(e: &Expr) -> bool {
 /// `config/queue.php` (or Laravel's own copy in `vendor/`): the default connection and each
 /// connection's driver and `after_commit`, with the connections Laravel adds (`MERGED`).
 pub fn queue_config(facts: &crate::facts::Facts) -> Result<QueueConfig, String> {
+    if let Some(at) = queue_routes(facts) {
+        return Err(format!("{at} sends jobs elsewhere, which isn't read"));
+    }
     for rel in [
         "config/queue.php",
         "vendor/laravel/framework/config/queue.php",

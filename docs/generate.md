@@ -3019,11 +3019,16 @@ failed. The driver decides, not the connection's name:
 - **`failover`** is refused whatever its list holds. Laravel's own goes from `database` to
   `deferred`.
 
-A job that chooses its connection where the generator doesn't read it is a gap too: in its
-constructor, in a `$connection` that isn't a literal or comes from a parent or trait of the app, or
-with `#[Connection]`. A dispatch that names a connection itself doesn't need it. `Queue::route()`
-and `Queue::forward()` in a provider (Laravel 13) aren't read: a job they send elsewhere goes to
-the default connection.
+A dispatch is a gap too when the generator doesn't read what decides where or when the job runs:
+
+- a constructor of the job that calls a method on `$this` (`onQueue()`, `delay()`, `afterCommit()`,
+  or one of the app's own) or sets `$connection`, `$queue`, `$delay`, `$afterCommit` or
+  `$middleware`;
+- one of those properties with a value, unless it is a literal `$connection`, `$queue` or
+  `$afterCommit` of the job's own class (an empty `$middleware` is none);
+- `#[Connection]`, `#[Queue]` or `#[Delay]`;
+- `Queue::route()` or `Queue::forward()` (Laravel 13) anywhere in the app's code, which makes every
+  dispatch a gap.
 
 The SQLite crates carry the rules' tests in `src/queueing.rs` (the `tx-app` fixture runs them in
 CI), on a pool of connections to a file of the test's own, without the test transaction

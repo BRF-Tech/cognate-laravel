@@ -1,7 +1,7 @@
 //! A job on the queue drivers `deferred`, `background` and `failover`
 //! (`body::tx::unsent_driver`): the handler that sends it isn't translated, whoever names the
-//! connection, and neither is one whose job names it where the generator doesn't read. Both
-//! targets' tests check copies of tx-app.
+//! connection, and neither is one whose job, or `Queue::route()`, sets its queue options where the
+//! generator doesn't read them. Both targets' tests check copies of tx-app.
 
 use std::path::{Path, PathBuf};
 
@@ -87,7 +87,7 @@ const CASES: &[Case] = &[
             CONSTRUCTOR,
             "    public function __construct(public int $orderId)\n    {\n        $this->onQueue('billing')->onConnection('deferred');\n    }\n",
         )],
-        "dispatch of `IssueInvoice`, whose queue connection isn't read",
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
     (
         &[(
@@ -95,7 +95,7 @@ const CASES: &[Case] = &[
             CONSTRUCTOR,
             "    private const LATER = 'deferred';\n\n    public $connection = self::LATER;\n\n    public function __construct(public int $orderId) {}\n",
         )],
-        "dispatch of `IssueInvoice`, whose queue connection isn't read",
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
     (
         &[(
@@ -103,7 +103,43 @@ const CASES: &[Case] = &[
             CLASS,
             "#[\\Illuminate\\Queue\\Attributes\\Connection('deferred')]\nclass IssueInvoice implements ShouldQueue\n",
         )],
-        "dispatch of `IssueInvoice`, whose queue connection isn't read",
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
+    ),
+    (
+        &[(JOB, CONSTRUCTOR, "    public function __construct(public int $orderId)\n    {\n        $this->onQueue('billing');\n    }\n")],
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
+    ),
+    (
+        &[(JOB, CONSTRUCTOR, "    public function __construct(public int $orderId)\n    {\n        $this->delay(60);\n    }\n")],
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
+    ),
+    (
+        &[(JOB, CONSTRUCTOR, "    public function __construct(public int $orderId)\n    {\n        $this->afterCommit = true;\n    }\n")],
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
+    ),
+    (
+        &[(JOB, CONSTRUCTOR, "    public $delay = 60;\n\n    public function __construct(public int $orderId) {}\n")],
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
+    ),
+    (
+        &[(JOB, CONSTRUCTOR, "    public $queue = PHP_OS;\n\n    public function __construct(public int $orderId) {}\n")],
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
+    ),
+    (
+        &[(
+            CONTROLLER,
+            "    public function queue(): JsonResponse\n    {\n",
+            "    public function queue(): JsonResponse\n    {\n        \\Illuminate\\Support\\Facades\\Queue::route(IssueInvoice::class, 'billing', 'deferred');\n",
+        )],
+        "dispatch of `IssueInvoice`",
+    ),
+    (
+        &[(
+            CONTROLLER,
+            "    public function queue(): JsonResponse\n    {\n",
+            "    public function queue(): JsonResponse\n    {\n        \\Illuminate\\Support\\Facades\\Queue::forward('billing', 'later');\n",
+        )],
+        "dispatch of `IssueInvoice`",
     ),
 ];
 
