@@ -40,6 +40,8 @@ pub struct Output {
     pub review: Vec<crate::report::Review>,
     /// A handler or one of the app's functions runs in a tenant (bridge `tenant_context`).
     pub tenant_bodies: bool,
+    /// A handler's redirect reads or writes the session (`body_redirect.rs`).
+    pub redirect_session: bool,
     /// The app's own methods handlers call, translated (`src/app_code.rs`).
     pub app_fns: Vec<body::AppFn>,
     /// Guarded models used solely as table descriptors by scalar queries.
@@ -84,18 +86,33 @@ pub struct Output {
 }
 
 impl Output {
-    /// Whether the generated app needs the PHP app and answers its `web` routes with PHP's session
-    /// (`ir::BridgeWiring::is_used`). `queue_tenant`: jobs run in the tenant they were sent in.
-    pub(crate) fn shares_php_session(&self, queue_tenant: bool) -> bool {
-        !self.routes.web.is_empty()
-            && (queue_tenant
-                || self.tenant_bodies
-                || self.ends_tenant
+    /// What the generated app needs of the bridge.
+    pub fn wiring(&self, facts: &Facts) -> ir::BridgeWiring {
+        // The PHP side's allow list: each key with where it is written.
+        let mut session_keys: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (_, w) in &self.session_writes {
+            for (key, _) in &w.keys {
+                let at = session_keys.entry(key.clone()).or_default();
+                if !at.contains(&w.location) {
+                    at.push(w.location.clone());
+                }
+            }
+        }
+        // stancl's `QueueTenancyBootstrapper`: jobs run in the tenant they were dispatched in, so the
+        // crate needs the bridge's tenant functions even when no translated middleware starts one.
+        let queue_tenant = body::tx::queue_tenancy(facts).is_some();
+        ir::BridgeWiring {
+            forward: self.forward.clone(),
+            tenant: self.tenant_bodies
                 || self.middleware.iter().any(|m| m.uses.tenant)
-                || !self.forward.is_empty()
-                || !self.adapters.is_empty()
-                || !self.php_guards.is_empty()
-                || !self.session_writes.is_empty())
+                || queue_tenant,
+            queue_tenant,
+            adapters: self.adapters.clone(),
+            guards: self.php_guards.clone(),
+            guard_attributes: self.guard_attributes.clone(),
+            session_keys: session_keys.into_iter().collect(),
+            end_tenant: self.ends_tenant,
+        }
     }
 }
 
@@ -309,6 +326,7 @@ pub(crate) fn analyze_with_tables(
     app.query_only = query_only;
     app.driver = driver;
     app.sqlite_date_json = sqlite_date_json;
+    app.php_session = php_session;
     *app.resolve_answers.borrow_mut() = answers
         .iter()
         .filter(|d| d.unit.starts_with("resolve:") || d.unit.starts_with("cache:"))
@@ -1185,6 +1203,7 @@ pub(crate) fn analyze_with_tables(
         guard_attributes: app.guard_attributes.borrow().iter().cloned().collect(),
         request_context: app.request_context.get(),
         pages: app.pages.get(),
+        redirect_session: app.redirect_session.get(),
         records: app.records.borrow().values().cloned().collect(),
         tenant_bodies: app.tenant_used.get(),
         classes,

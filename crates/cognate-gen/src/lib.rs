@@ -352,7 +352,7 @@ fn analyze_with_models(
     // Jobs, commands and policies are translated with the handlers' app-level rules (the app's
     // own methods, the translated services), after the handlers.
     let structs = &m.structs;
-    let analyze = |php_session: bool| {
+    let analyze_routes = |php_session: bool| {
         routes::analyze_with_tables(
             &facts,
             &m.structs,
@@ -371,11 +371,14 @@ fn analyze_with_models(
             },
         )
     };
-    let mut r = analyze(false);
-    // Whether the app needs the PHP app, and shares its session, is known only now: then no
-    // handler uses the framework's own login (`body_login.rs`).
-    if r.own_login && r.shares_php_session(body::tx::queue_tenancy(&facts).is_some()) {
-        r = analyze(true);
+    let mut r = analyze_routes(false);
+    // Whether the web routes keep PHP's session is known once the bodies are translated; then a
+    // redirect that needs the session, and the framework's own login (`body_login.rs`), are gaps.
+    if (r.redirect_session || r.own_login)
+        && !r.routes.web.is_empty()
+        && r.wiring(&facts).is_used()
+    {
+        r = analyze_routes(true);
     }
     // Add the required table descriptors only after the model and relation
     // analysis. In particular, a polymorphic relation must never see them.
@@ -460,6 +463,7 @@ fn analyze_with_models(
             ));
         }
     }
+    let bridge = r.wiring(&facts);
     units.extend(r.units);
     let disks = r.disks;
     // `adapter_call`: each wired package call is `bridged` on its handler's unit.
@@ -487,16 +491,9 @@ fn analyze_with_models(
             });
         }
     }
-    // `session_write`: each write to the PHP session is `bridged` on its handler's unit, and its
-    // keys go to the PHP side's allow list.
-    let mut session_keys: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // `session_write`: each write to the PHP session is `bridged` on its handler's unit; its keys
+    // go to the PHP side's allow list (`routes::Output::wiring`).
     for (unit, w) in &r.session_writes {
-        for (key, _) in &w.keys {
-            let at = session_keys.entry(key.clone()).or_default();
-            if !at.contains(&w.location) {
-                at.push(w.location.clone());
-            }
-        }
         if let Some(u) = units.iter_mut().find(|u| &u.id == unit) {
             let keys: Vec<String> = w
                 .keys
@@ -524,21 +521,9 @@ fn analyze_with_models(
             });
         }
     }
-    // stancl's `QueueTenancyBootstrapper`: jobs run in the tenant they were dispatched in, so the
-    // crate needs the bridge's tenant functions even when no translated middleware starts one.
-    let queue_tenant = body::tx::queue_tenancy(&facts).is_some();
-    let bridge = ir::BridgeWiring {
-        forward: r.forward,
-        tenant: r.tenant_bodies || r.middleware.iter().any(|m| m.uses.tenant) || queue_tenant,
-        queue_tenant,
-        adapters: r.adapters,
-        guards: r.php_guards,
-        guard_attributes: r.guard_attributes,
-        session_keys: session_keys.into_iter().collect(),
-        end_tenant: r.ends_tenant,
-    };
     let request_context = r.request_context;
     let pages = r.pages;
+    let redirect_session = r.redirect_session;
     let reads = |class| {
         let http = facts.http_middleware.as_ref();
         http.is_some_and(|http| http.reads(class))
@@ -738,6 +723,7 @@ fn analyze_with_models(
         queue: r.queue.clone(),
         request_context,
         pages,
+        redirect_session,
         filament_notifications,
         inertia_redirects,
         laravel_major: csrf::laravel_major(&facts),

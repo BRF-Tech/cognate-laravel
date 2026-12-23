@@ -1437,7 +1437,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 52,
+        "order": 69,
         "middleware_expanded": null,
         "explicit_bindings": [],
         "bindings": []
@@ -1456,7 +1456,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 53,
+        "order": 70,
         "middleware_expanded": null,
         "explicit_bindings": [],
         "bindings": [
@@ -1488,7 +1488,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 54,
+        "order": 71,
         "middleware_expanded": null,
         "explicit_bindings": [],
         "bindings": []
@@ -1507,7 +1507,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 55,
+        "order": 72,
         "middleware_expanded": null,
         "explicit_bindings": [],
         "bindings": []
@@ -1526,7 +1526,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 56,
+        "order": 73,
         "middleware_expanded": null,
         "explicit_bindings": [],
         "bindings": []
@@ -1545,7 +1545,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 57,
+        "order": 74,
         "middleware_expanded": null,
         "explicit_bindings": [],
         "bindings": []
@@ -1564,7 +1564,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 58,
+        "order": 75,
         "middleware_expanded": null,
         "explicit_bindings": [],
         "bindings": [
@@ -1581,6 +1581,270 @@
             "trashed": false
           }
         ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/done",
+        "name": "flash.done",
+        "action": "App\\Http\\Controllers\\FlashController@done",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:11",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 76
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/named/{who}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FlashController@named",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:16",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 77
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/helper",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FlashController@helper",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:21",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 78
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/facade",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FlashController@facade",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:26",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 79
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/back",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FlashController@back",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:31",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 80
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/plain-back",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FlashController@plainBack",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:36",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 81
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/input",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FlashController@input",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:46",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 82
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/refuse",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FlashController@refuse",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:51",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 83
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/message",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FlashController@message",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:56",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 84
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/store",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FlashController@store",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:61",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 85
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/intended",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FlashController@intended",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:41",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 86
       }
     ],
     "models": [

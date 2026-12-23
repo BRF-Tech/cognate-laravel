@@ -344,7 +344,16 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         E::Func(_, args) => each_call_in_list(args, f),
         E::JsonResponse { value, status: _ } => each_call(value, f),
         E::Text { value, status: _ } => each_call(value, f),
-        E::Redirect { to, status: _ } => each_call(to, f),
+        E::Redirect {
+            to,
+            status: _,
+            flash,
+        } => {
+            each_call(to, f);
+            for value in flash.iter().flat_map(super::redirect::Flash::values) {
+                each_call(value, f);
+            }
+        }
         E::NoContent => {}
         E::Some(x) => each_call(x, f),
         E::View {

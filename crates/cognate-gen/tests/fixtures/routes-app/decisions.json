@@ -184,7 +184,7 @@
       "note": "synthetic: a test fixture's answer for the chests routes (rules that ask for a row), so the route takes requests from anyone"
     },
     {
-      "id": "D-12",
+      "id": "D-15",
       "unit": "input:LedgerStoreInput",
       "answer": "anyone",
       "by": "fixture",
@@ -196,6 +196,20 @@
         }
       },
       "note": "synthetic: a test fixture's answer for the ledger pages (components, route() and validation errors in views), so the form takes requests from anyone"
+    },
+    {
+      "id": "D-9",
+      "unit": "input:FlashStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/FlashController.php",
+          "sha256": "73e38e930d0ad41f70502badde3177e7d0f3365f9e9e05aa11ae6dec8e689972"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for a page whose failed validation goes back with its input, so the route takes requests from anyone"
     }
   ]
 }
