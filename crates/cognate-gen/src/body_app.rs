@@ -4627,7 +4627,7 @@ fn unify(tys: &[Ty]) -> Option<Ty> {
 }
 
 /// The letters `crate::clock::php_format` writes like PHP.
-pub const PHP_DATE_LETTERS: &str = "djmnYyHGhgisAauvUPO";
+pub const PHP_DATE_LETTERS: &str = "djDlSmnMFYyHGhgisAauvUPO";
 
 /// Query builder methods this module translates.
 const APP_QUERY: &[&str] = &[

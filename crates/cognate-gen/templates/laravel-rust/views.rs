@@ -36,6 +36,12 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_function("php_errors", php_errors);
     environment.add_function("php_user", php_user);
     environment.add_function("php_route", php_route);
+    environment.add_function("php_e", |value: Value| php(value).map(|text| escape(&text)));
+    environment.add_function("php_nl2br", |value: Value| php(value).map(|text| nl2br(&text)));
+    environment.add_function("php_limit", php_limit);
+    environment.add_function("php_date", php_date);
+    environment.add_function("php_diff_for_humans", php_diff_for_humans);
+    environment.add_function("cognate_given", cognate_given);
     environment.add_function("cognate_call", cognate_call);
     // Laravel's `@vite`, in place of laravel-rust's `vite()` (registered after it, so this one
     // answers; generators v0.12).
@@ -43,6 +49,101 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_function("php_vite_navigate", |entries: Value| {
         vite_tags(&entries, &[("data-navigate-track", "reload")])
     });
+}
+
+/// What the view leaves to its handler (`request('search')`), which passes it.
+fn cognate_given(state: &State, key: &str) -> Result<Value, Error> {
+    state.lookup(&format!("cognate::{key}")).ok_or_else(|| {
+        Error::new(ErrorKind::InvalidOperation, "the view wasn't given what it asks its handler for")
+    })
+}
+
+/// `e($text)`: `htmlspecialchars($text, ENT_QUOTES)`.
+fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#039;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// PHP's `nl2br`: `<br />` before each line end (`\r\n` and `\n\r` are one).
+fn nl2br(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if matches!(c, '\r' | '\n') {
+            out.push_str("<br />");
+            out.push(c);
+            if let Some(next) = chars.next_if(|n| matches!(n, '\r' | '\n') && *n != c) {
+                out.push(next);
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `Str::limit($text, $limit, $end)`. PHP counts some characters as two wide (`mb_strwidth`), by a
+/// table that differs between its versions: text with one in reach of it stops the request.
+fn php_limit(text: Value, limit: usize, end: &str) -> Result<String, Error> {
+    let text = php(text)?;
+    if text.chars().any(|c| c >= '\u{1100}' && !('\u{1160}'..'\u{231A}').contains(&c)) {
+        crate::php::stop_request("Str::limit() of text with wide characters isn't translated");
+        return Err(raise("Str::limit() of text with wide characters".to_owned()));
+    }
+    if text.chars().count() <= limit {
+        return Ok(text);
+    }
+    let cut: String = text.chars().take(limit).collect();
+    Ok(cut.trim_end_matches([' ', '\n', '\r', '\t', '\x0b', '\0']).to_owned() + end)
+}
+
+/// The time a view calls `method` on. The view's data has a model's time as Eloquent serializes it
+/// (`2024-01-01T00:00:00.000000Z`); any other text stops the request.
+fn time_of(value: &Value, method: &str, nullsafe: bool) -> Result<Option<laravel::time::Timestamp>, Error> {
+    if matches!(value.kind(), ValueKind::Undefined | ValueKind::None) {
+        return if nullsafe {
+            Ok(None)
+        } else {
+            Err(raise(format!("Call to a member function {method}() on null")))
+        };
+    }
+    let time = value
+        .as_str()
+        .filter(|t| t.len() == 27 && t.ends_with('Z') && t.as_bytes()[10] == b'T')
+        .and_then(crate::clock::parse);
+    if time.is_none() {
+        crate::php::stop_request("a date method in a view on a value that isn't a time isn't translated");
+        return Err(raise(format!("{method}() on a value that isn't a time")));
+    }
+    Ok(time)
+}
+
+/// `$date->format($format)`.
+fn php_date(value: Value, format: &str, nullsafe: bool) -> Result<Value, Error> {
+    let time = time_of(&value, "format", nullsafe)?;
+    Ok(time.map_or(Value::from(()), |at| Value::from(crate::clock::php_format(at, format))))
+}
+
+/// `$date->diffForHumans()`: Carbon's English text; another locale stops the request.
+fn php_diff_for_humans(value: Value, locale: &str, nullsafe: bool) -> Result<Value, Error> {
+    let Some(at) = time_of(&value, "diffForHumans", nullsafe)? else {
+        return Ok(Value::from(()));
+    };
+    if locale != "en" {
+        crate::php::stop_request("diffForHumans() in a locale other than `en` isn't translated");
+        return Err(raise("diffForHumans() in another locale".to_owned()));
+    }
+    Ok(Value::from(crate::clock::diff_for_humans(at, crate::clock::now())))
 }
 
 /// `str_replace($search, $replace, $subject)` with text: an empty search changes nothing.

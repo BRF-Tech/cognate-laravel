@@ -25,7 +25,7 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 	ctx := conn.Context(t.Context())
 	for _, sql := range []string{
 		"CREATE TABLE barges (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR NOT NULL, created_at DATETIME, updated_at DATETIME)",
-		"INSERT INTO barges (id, name) VALUES (7, 'seal''ed')",
+		"INSERT INTO barges (id, name, created_at) VALUES (7, 'seal''ed', '2024-03-02 21:05:09')",
 	} {
 		if _, err := db.Exec(ctx, sql); err != nil {
 			t.Fatal(err)

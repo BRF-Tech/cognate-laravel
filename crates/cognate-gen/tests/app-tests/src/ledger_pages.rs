@@ -23,7 +23,7 @@ fn app() -> laravel::Application {
 async fn pages_with_components_answer_as_php(app: laravel::Application) -> laravel::Result<()> {
     for sql in [
         "CREATE TABLE barges (id INTEGER PRIMARY KEY, name VARCHAR NOT NULL, created_at DATETIME, updated_at DATETIME)",
-        "INSERT INTO barges (id, name) VALUES (7, 'seal''ed')",
+        "INSERT INTO barges (id, name, created_at) VALUES (7, 'seal''ed', '2024-03-02 21:05:09')",
     ] {
         db::default_connection()?
             .query(AssertSqlSafe(sql.to_owned()))

@@ -329,8 +329,48 @@ func CarbonDiffInMonths(this, date time.Time) (float64, error) {
 	return float64(sign) * whole, nil
 }
 
+// DiffForHumans is Carbon's $at->diffForHumans() at now, in English: the largest unit, cut.
+func DiffForHumans(at, now time.Time) string {
+	at, now = at.In(Zone), now.In(Zone)
+	from, to, when := at, now, "ago"
+	if at.After(now) {
+		from, to, when = now, at, "from now"
+	}
+	clock := func(t time.Time) int64 {
+		return int64(t.Hour()*3600+t.Minute()*60+t.Second())*1_000_000 + int64(t.Nanosecond()/1000)
+	}
+	earlier := clock(to) < clock(from)
+	months := int64(to.Year()*12+int(to.Month())) - int64(from.Year()*12+int(from.Month()))
+	if to.Day() < from.Day() || to.Day() == from.Day() && earlier {
+		months--
+	}
+	date := func(t time.Time) int64 {
+		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC).Unix() / 86400
+	}
+	days := date(to) - date(from)
+	if earlier {
+		days--
+	}
+	seconds := (to.UnixMicro() - from.UnixMicro()) / 1_000_000
+	count, unit := seconds, "second"
+	for _, one := range []struct {
+		count int64
+		unit  string
+	}{{months / 12, "year"}, {months, "month"}, {days / 7, "week"}, {days, "day"}, {seconds / 3600, "hour"}, {seconds / 60, "minute"}} {
+		if one.count > 0 {
+			count, unit = one.count, one.unit
+			break
+		}
+	}
+	if count != 1 {
+		unit += "s"
+	}
+
+	return fmt.Sprintf("%d %s %s", count, unit, when)
+}
+
 // CarbonFormat is $date->format($format) (PHP's date_format, ext/date/php_date.c) in Zone, for
-// the letters Cognate translates (d j m n Y y H G h g i s A a u v U P O); `\` takes the next
+// the letters Cognate translates (d j D l S m n M F Y y H G h g i s A a u v U P O); `\` takes the next
 // byte as it is, and at the end of the format PHP copies the terminating NUL. Any other byte
 // is copied.
 func CarbonFormat(t time.Time, format string) string {
@@ -376,6 +416,25 @@ func CarbonFormat(t time.Time, format string) string {
 			b.WriteString(pad(z.Day(), 2))
 		case 'j':
 			b.WriteString(strconv.Itoa(z.Day()))
+		case 'D':
+			b.WriteString(z.Weekday().String()[:3])
+		case 'l':
+			b.WriteString(z.Weekday().String())
+		case 'S':
+			switch z.Day() {
+			case 1, 21, 31:
+				b.WriteString("st")
+			case 2, 22:
+				b.WriteString("nd")
+			case 3, 23:
+				b.WriteString("rd")
+			default:
+				b.WriteString("th")
+			}
+		case 'M':
+			b.WriteString(z.Month().String()[:3])
+		case 'F':
+			b.WriteString(z.Month().String())
 		case 'm':
 			b.WriteString(pad(int(z.Month()), 2))
 		case 'n':

@@ -55,10 +55,43 @@ pub struct Converted {
     pub flash: Vec<(u32, String)>,
     /// It reads who is logged in (`@auth`, `auth()->user()`): the handler passes the user.
     pub uses_user: bool,
+    /// What it reads that only the handler can compute (`request('search')`): the handler passes
+    /// each under `cognate::<key>`.
+    pub asks: BTreeMap<String, AskedExpr>,
     /// The variables it reads that it doesn't set itself.
     pub free: BTreeSet<String>,
     /// An anonymous component's parameters: (name, whether a tag may leave it out).
     pub params: Vec<(String, bool)>,
+}
+
+/// An expression a view leaves to its handler.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AskedExpr(pub Expr);
+
+impl AskedExpr {
+    /// The view's variable it is about.
+    pub fn about(&self) -> Option<&str> {
+        match &self.0 {
+            Expr::StaticCall { args, .. } => args.iter().find_map(|a| match &a.value {
+                Expr::Var(v) => Some(v.as_str()),
+                _ => None,
+            }),
+            _ => None,
+        }
+    }
+
+    /// The expression with that variable as the handler has it.
+    pub fn with(&self, value: &Expr) -> Expr {
+        let mut e = self.0.clone();
+        if let Expr::StaticCall { args, .. } = &mut e {
+            for a in args {
+                if matches!(a.value, Expr::Var(_)) {
+                    a.value = value.clone();
+                }
+            }
+        }
+        e
+    }
 }
 
 /// The app's anonymous components: the converted component of a tag's name (`forms.input`), or why
@@ -967,6 +1000,19 @@ impl Conv<'_> {
                 self.stack.pop();
                 "{% endif %}".to_owned()
             }
+            // `@can('update', $post)`: `Gate::allows()`, which the handler asks.
+            "can" | "cannot" => {
+                self.stack.push(if name == "can" { "can" } else { "cannot" });
+                let not = if name == "can" { "" } else { "not " };
+                match self.can_call(&a) {
+                    Some(given) => format!("{{% if {not}{given} %}}"),
+                    None => "{% if false %}".to_owned(),
+                }
+            }
+            "endcan" | "endcannot" if self.stack.last() == Some(&&name[3..]) => {
+                self.stack.pop();
+                "{% endif %}".to_owned()
+            }
             "error" => match self.parse_expr(&a) {
                 Some(Expr::Str(field)) => {
                     self.stack.push("error");
@@ -1585,7 +1631,7 @@ impl Conv<'_> {
                 object,
                 method,
                 args,
-                ..
+                nullsafe,
             } => {
                 let described = crate::body::describe(e);
                 if self.mode.error_view
@@ -1639,11 +1685,34 @@ impl Conv<'_> {
                 {
                     return self.locale_call(method, args);
                 }
+                if matches!(&**object, Expr::Call(f, a) if f == "request" && a.is_empty())
+                    && matches!(method.as_str(), "input" | "query")
+                    && let Some(asked) = self.request_call(method, args)
+                {
+                    return Some(asked);
+                }
                 match (method.as_str(), args.len()) {
+                    ("diffForHumans", 0) => {
+                        self.result.uses_locale = true;
+                        let date = self.jinja(object)?;
+                        format!("php_diff_for_humans({date}, php_locale(), {nullsafe})")
+                    }
                     ("toIso8601String", 0) => format!("({})|php_iso8601", self.jinja(object)?),
                     ("format", 1) => match crate::php::Expr::positional(args, 0) {
                         Some(Expr::Str(f)) => {
-                            format!("({})|php_date({})", self.jinja(object)?, jinja_str(f))
+                            if let Some(c) = f.chars().find(|c| {
+                                c.is_ascii_alphabetic()
+                                    && !crate::body_app::PHP_DATE_LETTERS.contains(*c)
+                            }) {
+                                self.gap(
+                                    GapClass::NotYet,
+                                    "date format letter not translated yet",
+                                    format!("`{c}` in `{f}`"),
+                                );
+                                return None;
+                            }
+                            let date = self.jinja(object)?;
+                            format!("php_date({date}, {}, {nullsafe})", jinja_str(f))
                         }
                         _ => {
                             self.gap(
@@ -1692,6 +1761,29 @@ impl Conv<'_> {
             {
                 matches!(&args[0].value, Expr::Str(n) if self.routes.contains_key(n)).to_string()
             }
+            // `Str::limit($text, $limit, $end)`.
+            Expr::StaticCall {
+                class,
+                method,
+                args,
+            } if matches!(class.trim_start_matches('\\'), "Str" | "Illuminate\\Support\\Str")
+                && method == "limit"
+                && matches!(args.len(), 1..=3)
+                && args.iter().all(|a| a.name.is_none() && !a.spread)
+                && args.get(1).is_none_or(|a| matches!(a.value, Expr::Int(n) if n >= 0))
+                && args.get(2).is_none_or(|a| matches!(a.value, Expr::Str(_))) =>
+            {
+                let text = self.jinja(&args[0].value)?;
+                let limit = match args.get(1).map(|a| &a.value) {
+                    Some(Expr::Int(n)) => *n,
+                    _ => 100,
+                };
+                let end = match args.get(2).map(|a| &a.value) {
+                    Some(Expr::Str(end)) => end.as_str(),
+                    _ => "...",
+                };
+                format!("php_limit({text}, {limit}, {})", jinja_str(end))
+            }
             Expr::StaticCall { class, method, .. } => {
                 self.gap(
                     GapClass::NotYet,
@@ -1732,6 +1824,91 @@ impl Conv<'_> {
         }
         self.result.uses_user = true;
         true
+    }
+
+    /// `@can($ability, $model)`: the ability by name, and one of the handler's variables or a class.
+    fn can_call(&mut self, a: &str) -> Option<String> {
+        let parsed = self.parse_expr(&format!("cognate_can({a})"))?;
+        let why = match &parsed {
+            Expr::Call(_, args)
+                if matches!(args.len(), 1..=2)
+                    && args.iter().all(|a| a.name.is_none() && !a.spread) =>
+            {
+                match (&args[0].value, args.get(1).map(|a| &a.value)) {
+                    _ if self.mode.error_view => "in an error view",
+                    (Expr::Str(ability), None) => {
+                        return Some(self.ask_gate(format!("can.{ability}"), args));
+                    }
+                    (Expr::Str(ability), Some(Expr::ClassName(class))) => {
+                        return Some(self.ask_gate(format!("can.{ability}.{class}"), args));
+                    }
+                    (Expr::Str(_), Some(Expr::Var(v)))
+                        if self.mode.component
+                            || self.loop_vars.contains(v)
+                            || self.scoped.contains(v)
+                            || self.php_vars.contains(v) =>
+                    {
+                        "about a variable the view itself sets"
+                    }
+                    (Expr::Str(ability), Some(Expr::Var(v))) => {
+                        return Some(self.ask_gate(format!("can.{ability}.${v}"), args));
+                    }
+                    _ => "with these arguments",
+                }
+            }
+            _ => "with these arguments",
+        };
+        self.gap(
+            GapClass::NotYet,
+            &format!("@can {why}"),
+            format!("`@can({a})`"),
+        );
+        None
+    }
+
+    fn ask_gate(&mut self, key: String, args: &[php::Arg]) -> String {
+        let call = Expr::StaticCall {
+            class: "Illuminate\\Support\\Facades\\Gate".to_owned(),
+            method: "allows".to_owned(),
+            args: args.to_vec(),
+        };
+        self.ask(key, call)
+    }
+
+    /// What the handler computes for the view: `cognate_given(key)`.
+    fn ask(&mut self, key: String, e: Expr) -> String {
+        let given = format!("cognate_given({})", jinja_str(&key));
+        self.result.asks.insert(key, AskedExpr(e));
+        given
+    }
+
+    /// `request('search', $default)`, `request()->input('search')`: what the handler reads.
+    fn request_call(&mut self, method: &str, args: &[php::Arg]) -> Option<String> {
+        let literal = |a: &php::Arg| a.name.is_none() && !a.spread && is_literal(&a.value);
+        if self.mode.error_view || !args.iter().all(literal) {
+            return None;
+        }
+        let key = match args {
+            [php::Arg {
+                value: Expr::Str(name),
+                ..
+            }] => format!("{method}.{name}"),
+            [
+                php::Arg {
+                    value: Expr::Str(name),
+                    ..
+                },
+                default,
+            ] => format!("{method}.{name}.{:?}", default.value),
+            _ => return None,
+        };
+        let call = Expr::MethodCall {
+            object: Box::new(Expr::Call("request".to_owned(), Vec::new())),
+            method: method.to_owned(),
+            args: args.to_vec(),
+            nullsafe: false,
+        };
+        Some(self.ask(key, call))
     }
 
     fn session(&mut self, key: &str) -> String {
@@ -1845,6 +2022,17 @@ impl Conv<'_> {
                 );
                 return None;
             }
+            "request" => {
+                if let Some(asked) = self.request_call("input", args) {
+                    return Some(asked);
+                }
+                self.gap(
+                    GapClass::NotYet,
+                    "request() with these arguments in a view",
+                    String::new(),
+                );
+                return None;
+            }
             "csrf_token" if args.is_empty() => return Some("csrf_token()".to_owned()),
             "csrf_field" if args.is_empty() => return Some("csrf_field()".to_owned()),
             "config" => {
@@ -1875,7 +2063,8 @@ impl Conv<'_> {
             ("url" | "asset", [p]) => format!("url({p})"),
             ("count", [x]) => format!("({x})|length"),
             ("json_encode", [x]) => format!("({x})|php_json_plain"),
-            ("e", [x]) => format!("({x})|php"),
+            ("e", [x]) => format!("php_e({x})"),
+            ("nl2br", [x]) => format!("php_nl2br({x})"),
             ("old", [k]) => {
                 let line = self.line();
                 self.result.flash.push((line, format!("old({k})")));

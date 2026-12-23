@@ -448,6 +448,20 @@ impl Conv {
                         parts?.join(" ")
                     )
                 }
+                ("php_e" | "php_nl2br" | "cognate_given", 1)
+                | ("php_limit" | "php_date" | "php_diff_for_humans", 3) => {
+                    let parts: Result<Vec<String>, String> =
+                        args.iter().map(|a| self.emit(a)).collect();
+                    let name = match name.as_str() {
+                        "php_e" => "e",
+                        "php_nl2br" => "nl2br",
+                        "php_limit" => "limit",
+                        "php_date" => "date",
+                        "php_diff_for_humans" => "diffForHumans",
+                        _ => "given",
+                    };
+                    format!("({name} {})", parts?.join(" "))
+                }
                 ("php_trans", 1..=3) | ("php_trans_choice", 2..=4) => {
                     let f = if name == "php_trans" {
                         "trans"

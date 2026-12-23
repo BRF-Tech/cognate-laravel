@@ -4852,6 +4852,7 @@ impl T<'_, '_> {
                 None => ok = false,
             }
         }
+        ok &= self.view_asks(line, &entry.asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &entry.props) {
             ok = false;
         }
@@ -4881,6 +4882,47 @@ impl T<'_, '_> {
             calls,
             vite: entry.uses_vite,
         })
+    }
+
+    /// What a view leaves to its handler (`request('search')`), as its data; `false` with gaps when
+    /// the handler can't compute it either.
+    fn view_asks(
+        &mut self,
+        line: u32,
+        asks: &std::collections::BTreeMap<String, crate::blade::AskedExpr>,
+        given: Option<&Expr>,
+        data: &mut Vec<(String, E)>,
+    ) -> bool {
+        let mut ok = true;
+        for (key, asked) in asks {
+            let value = asked.about().map(|var| match given {
+                Some(Expr::Array(items)) => items
+                    .iter()
+                    .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == var))
+                    .map(|i| &i.value)
+                    .filter(|v| matches!(v, Expr::Var(_))),
+                _ => None,
+            });
+            let e = match value {
+                None => asked.0.clone(),
+                Some(Some(value)) => asked.with(value),
+                Some(None) => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "@can about a value that isn't one of the handler's variables",
+                        format!("`{key}`"),
+                    );
+                    ok = false;
+                    continue;
+                }
+            };
+            match self.expr(line, &e) {
+                Some((v, ty)) => data.push((format!("cognate::{key}"), self.json(v, &ty))),
+                None => ok = false,
+            }
+        }
+        ok
     }
 
     /// The logged-in user a view reads (`@auth`, `auth()->user()->name`), as its data.
@@ -5139,6 +5181,7 @@ impl T<'_, '_> {
         let mut compares = std::collections::BTreeSet::new();
         let mut uses_locale = false;
         let mut uses_user = false;
+        let mut asks = std::collections::BTreeMap::new();
         for c in &candidates {
             match views.load(c) {
                 Ok(entry) if entry.gaps.is_empty() => {
@@ -5147,6 +5190,7 @@ impl T<'_, '_> {
                     compares.extend(entry.compares.iter().cloned());
                     uses_locale |= entry.uses_locale;
                     uses_user |= entry.uses_user;
+                    asks.extend(entry.asks);
                     converted.push(c.clone());
                     entries.push((c.clone(), entry.calls, entry.uses_vite));
                 }
@@ -5268,6 +5312,7 @@ impl T<'_, '_> {
                 None => ok = false,
             }
         }
+        ok &= self.view_asks(line, &asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &props) {
             ok = false;
         }

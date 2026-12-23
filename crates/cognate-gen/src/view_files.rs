@@ -33,6 +33,8 @@ pub struct ViewEntry {
     pub flash: Vec<String>,
     /// The view or a view it uses reads who is logged in.
     pub uses_user: bool,
+    /// What they leave to the handler (`blade::Converted::asks`).
+    pub asks: BTreeMap<String, blade::AskedExpr>,
 }
 
 pub struct Views<'f> {
@@ -283,6 +285,7 @@ impl<'f> Views<'f> {
         let mut calls = Vec::new();
         let mut uses_vite = false;
         let mut uses_user = false;
+        let mut asks = BTreeMap::new();
         let mut flash = Vec::new();
         // Each view with the variables the views around it set (a call on one of them isn't on
         // the handler's value) and the Blade files around it.
@@ -308,6 +311,18 @@ impl<'f> Views<'f> {
                     compares.extend(c.compares.iter().cloned());
                     uses_locale |= c.uses_locale;
                     uses_user |= c.uses_user;
+                    for (key, asked) in &c.asks {
+                        if let Some(v) = asked.about().filter(|v| set.contains(*v)) {
+                            gaps.push(Gap {
+                                class: GapClass::NotYet,
+                                construct: "@can about a variable the view itself sets".to_owned(),
+                                location: Some(rel.clone()),
+                                evidence: format!("`${v}` is set by a view that includes this one"),
+                                bridge: None,
+                            });
+                        }
+                        asks.insert(key.clone(), asked.clone());
+                    }
                     for (line, what) in &c.flash {
                         flash.push(format!("{rel}:{line}: {what}"));
                     }
@@ -370,6 +385,7 @@ impl<'f> Views<'f> {
             uses_vite,
             flash,
             uses_user,
+            asks,
         })
     }
 

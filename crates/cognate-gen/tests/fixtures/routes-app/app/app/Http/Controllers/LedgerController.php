@@ -23,7 +23,9 @@ class LedgerController
 
     public function form()
     {
-        return view('ledger.form', ['kinds' => ['in', 'out']]);
+        $note = "One <line>\nand \"two\"\r\n\rthree  and more";
+
+        return view('ledger.form', ['kinds' => ['in', 'out'], 'note' => $note]);
     }
 
     public function store(Request $request)

@@ -641,6 +641,7 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "ChestMoveInput",
                     "ChestStoreInput",
                     "ChestUpdateInput",
+            "LedgerStoreInput",
                     "RaftShowInput",
                     "SkiffAttachInput",
                     "SkiffStoreInput"
@@ -795,6 +796,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:ChestMoveInput",
             "input:ChestStoreInput",
             "input:ChestUpdateInput",
+            "input:LedgerStoreInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
         ],

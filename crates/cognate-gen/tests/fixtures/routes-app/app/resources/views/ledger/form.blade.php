@@ -7,6 +7,9 @@
             @endforeach
         </ul>
     @endif
+    <p>{!! nl2br(e($note)) !!}</p>
+    <p>{{ Str::limit($note, 28) }}, {{ Str::limit($note, 5, '>') }}, {{ Str::limit($note) }}</p>
+    <p>{{ request('tab') }} {{ request('tab', 'no "tab"') }} {{ request()->query('tab') }}</p>
     <form method="POST" action="{{ route('ledger.store') }}">
         <input name="name" value="{{ old('name', 'none') }}">
         @error('name')

@@ -42,7 +42,7 @@ Schema::create('barges', function ($t) {
     $t->string('name');
     $t->timestamps();
 });
-DB::table('barges')->insert([['id' => 7, 'name' => "seal'ed"]]);
+DB::table('barges')->insert([['id' => 7, 'name' => "seal'ed", 'created_at' => '2024-03-02 21:05:09']]);
 
 // The fixture's own route lines, from the comment on.
 $routes = file_get_contents($fixture.'routes/plain.php');
@@ -56,7 +56,7 @@ $cookies = [];
 foreach ([
     ['GET', '/ledger/7', ''],
     ['GET', '/ledger-barges/7', ''],
-    ['GET', '/ledger-form', ''],
+    ['GET', '/ledger-form?tab=a%3Cb+c', ''],
     ['POST', '/ledger', 'name=&kind=sideways'],
     ['GET', '/ledger-form', ''],
     ['GET', '/ledger-form', ''],

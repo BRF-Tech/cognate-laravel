@@ -83,6 +83,12 @@ func RenderView(r *web.Request, name string, data Object) (string, error) {
 		}
 		return nil, NotTranslatedHere("a view that wasn't given the logged-in user")
 	}
+	m["given"] = func(key string) (any, error) {
+		if value, ok := data.Get("cognate::" + key); ok {
+			return plain(value), nil
+		}
+		return nil, NotTranslatedHere("a view that wasn't given what it asks its handler for")
+	}
 	m["startSlot"] = func() string {
 		w.open = append(w.open, &strings.Builder{})
 		return ""
@@ -373,6 +379,9 @@ func funcs(r *web.Request) template.FuncMap {
 		}
 		return nil
 	}
+	m["e"] = func(v any) string { return E(plain(v)) }
+	m["nl2br"] = func(v any) string { return nl2br(Str(plain(v))) }
+	m["limit"] = func(v any, limit int, end string) (string, error) { return viewLimit(Str(plain(v)), limit, end) }
 	m["list"] = func(items ...any) []any { return items }
 	m["dict"] = dict
 	m["iter"] = iter
@@ -381,6 +390,23 @@ func funcs(r *web.Request) template.FuncMap {
 		ctx = r.Context()
 	}
 	m["locale"] = func() string { return Locale(ctx) }
+	m["date"] = func(v any, format string, nullsafe bool) (any, error) {
+		at, err := viewTime(v, "format", nullsafe)
+		if at == nil {
+			return nil, err
+		}
+		return CarbonFormat(*at, format), nil
+	}
+	m["diffForHumans"] = func(v any, locale string, nullsafe bool) (any, error) {
+		at, err := viewTime(v, "diffForHumans", nullsafe)
+		if at == nil {
+			return nil, err
+		}
+		if locale != "en" {
+			return nil, NotTranslatedHere("diffForHumans() in a locale other than `en`")
+		}
+		return DiffForHumans(*at, Now(ctx)), nil
+	}
 	m["trans"] = func(key any, rest ...any) any {
 		replace, locale := langArgs(rest)
 		return Trans(ctx, Str(plain(key)), replace, locale)
@@ -406,6 +432,56 @@ func funcs(r *web.Request) template.FuncMap {
 	}
 
 	return m
+}
+
+// viewTime is the time a view calls method on; nil for a null that `?->` lets pass.
+func viewTime(v any, method string, nullsafe bool) (*time.Time, error) {
+	switch v := plain(v).(type) {
+	case time.Time:
+		return &v, nil
+	case nil:
+		if nullsafe {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("Call to a member function %s() on null", method)
+	}
+
+	return nil, NotTranslatedHere("a date method in a view on a value that isn't a time")
+}
+
+// nl2br is PHP's nl2br: `<br />` before each line end (`\r\n` and `\n\r` are one).
+func nl2br(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c != '\r' && c != '\n' {
+			b.WriteByte(c)
+			continue
+		}
+		b.WriteString("<br />")
+		b.WriteByte(s[i])
+		if i+1 < len(s) && (s[i+1] == '\r' || s[i+1] == '\n') && s[i+1] != s[i] {
+			i++
+			b.WriteByte(s[i])
+		}
+	}
+
+	return b.String()
+}
+
+// viewLimit is Str::limit(). PHP counts some characters as two wide (mb_strwidth), by a table that
+// differs between its versions: text with one in reach of it isn't translated.
+func viewLimit(s string, limit int, end string) (string, error) {
+	runes := []rune(s)
+	for _, c := range runes {
+		if c >= 0x1100 && (c < 0x1160 || c >= 0x231A) {
+			return "", NotTranslatedHere("Str::limit() of text with wide characters")
+		}
+	}
+	if len(runes) <= limit {
+		return s, nil
+	}
+
+	return strings.TrimRight(string(runes[:limit]), " \n\r\t\v\x00") + end, nil
 }
 
 // langArgs reads a view's translation arguments: the replacements, then the locale.
