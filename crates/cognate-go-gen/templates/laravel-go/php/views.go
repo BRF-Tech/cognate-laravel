@@ -408,6 +408,8 @@ func funcs(r *web.Request) template.FuncMap {
 	m["list"] = func(items ...any) []any { return items }
 	m["dict"] = dict
 	m["iter"] = iter
+	m["loops"] = viewLoops
+	m["even"] = func(n int64) bool { return n%2 == 0 }
 	ctx := context.Background()
 	if r != nil {
 		ctx = r.Context()
@@ -893,6 +895,23 @@ func viewItems(v any) []any {
 	}
 	for i, item := range iter(v) {
 		out = append(out, []any{int64(i), item})
+	}
+
+	return out
+}
+
+// viewLoops is a list's items, each after what jinja's `loop` is for it.
+func viewLoops(list []any) []any {
+	out := make([]any, 0, len(list))
+	for i, item := range list {
+		out = append(out, []any{Object{
+			{Key: "index", Value: int64(i + 1)},
+			{Key: "index0", Value: int64(i)},
+			{Key: "revindex0", Value: int64(len(list) - i - 1)},
+			{Key: "first", Value: i == 0},
+			{Key: "last", Value: i == len(list)-1},
+			{Key: "length", Value: int64(len(list))},
+		}, item})
 	}
 
 	return out

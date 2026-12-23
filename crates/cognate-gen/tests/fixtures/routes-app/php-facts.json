@@ -946,7 +946,14 @@
         },
         "defaults": [],
         "order": 52,
-        "middleware_expanded": null,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
         "explicit_bindings": [],
         "bindings": []
       },
@@ -959,13 +966,20 @@
         "middleware": [
           "web"
         ],
-        "path": "app/Http/Controllers/LedgerController.php:19",
+        "path": "app/Http/Controllers/LedgerController.php:18",
         "wheres": {
           "pin": "[0-9]+"
         },
         "defaults": [],
         "order": 53,
-        "middleware_expanded": null,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
         "explicit_bindings": [],
         "bindings": [
           {
@@ -991,13 +1005,20 @@
         "middleware": [
           "web"
         ],
-        "path": "app/Http/Controllers/LedgerController.php:24",
+        "path": "app/Http/Controllers/LedgerController.php:23",
         "wheres": {
           "pin": "[0-9]+"
         },
         "defaults": [],
         "order": 54,
-        "middleware_expanded": null,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
         "explicit_bindings": [],
         "bindings": []
       },
@@ -1010,13 +1031,20 @@
         "middleware": [
           "web"
         ],
-        "path": "app/Http/Controllers/LedgerController.php:29",
+        "path": "app/Http/Controllers/LedgerController.php:30",
         "wheres": {
           "pin": "[0-9]+"
         },
         "defaults": [],
         "order": 55,
-        "middleware_expanded": null,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
         "explicit_bindings": [],
         "bindings": []
       },
@@ -1029,13 +1057,20 @@
         "middleware": [
           "web"
         ],
-        "path": "app/Http/Controllers/LedgerController.php:41",
+        "path": "app/Http/Controllers/LedgerController.php:40",
         "wheres": {
           "pin": "[0-9]+"
         },
         "defaults": [],
         "order": 56,
-        "middleware_expanded": null,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
         "explicit_bindings": [],
         "bindings": []
       },
@@ -1048,13 +1083,20 @@
         "middleware": [
           "web"
         ],
-        "path": "app/Http/Controllers/LedgerController.php:46",
+        "path": "app/Http/Controllers/LedgerController.php:45",
         "wheres": {
           "pin": "[0-9]+"
         },
         "defaults": [],
         "order": 57,
-        "middleware_expanded": null,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
         "explicit_bindings": [],
         "bindings": []
       },
@@ -1067,13 +1109,20 @@
         "middleware": [
           "web"
         ],
-        "path": "app/Http/Controllers/LedgerController.php:51",
+        "path": "app/Http/Controllers/LedgerController.php:50",
         "wheres": {
           "pin": "[0-9]+"
         },
         "defaults": [],
         "order": 58,
-        "middleware_expanded": null,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
         "explicit_bindings": [],
         "bindings": [
           {

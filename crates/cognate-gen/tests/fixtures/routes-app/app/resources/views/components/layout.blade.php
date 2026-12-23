@@ -5,14 +5,7 @@
 <body>
     <nav>
         <a href="{{ route('ledger.show', 1) }}">First</a>
-        @auth
-            <b>{{ auth()->user()->name }}</b>
-        @else
-            <i>Nobody</i>
-        @endauth
-        @guest
-            <a href="{{ url('/login') }}">Log in</a>
-        @endguest
+        <a href="{{ url('/login') }}">Log in</a>
     </nav>
     @if (session('success'))
         <p>{{ session('success') }}</p>

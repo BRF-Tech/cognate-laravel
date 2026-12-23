@@ -27,6 +27,40 @@ pub fn validate_calls(body: &[php::Stmt]) -> Vec<ValidateCall> {
     out
 }
 
+/// A `$request->validate([...]);` whose result nothing takes, as one a variable of its own takes.
+pub fn name_validated(body: &mut [php::Stmt]) {
+    fn walk(body: &mut [php::Stmt], n: &mut usize) {
+        for s in body {
+            match s {
+                php::Stmt::If {
+                    branches,
+                    otherwise,
+                    ..
+                } => {
+                    for (_, b) in branches {
+                        walk(b, n);
+                    }
+                    if let Some(o) = otherwise {
+                        walk(o, n);
+                    }
+                }
+                php::Stmt::Expr(_, value) if matches!(value, Expr::MethodCall { object, method, .. } if method == "validate" && is_request(object)) =>
+                {
+                    let call = std::mem::replace(value, Expr::Null);
+                    *value = Expr::Assign {
+                        op: php::AssignOp::Assign,
+                        target: Box::new(Expr::Var(format!("_cognate_valid{n}"))),
+                        value: Box::new(call),
+                    };
+                    *n += 1;
+                }
+                _ => {}
+            }
+        }
+    }
+    walk(body, &mut 0);
+}
+
 /// The statements of a block, nested blocks flattened: a `validate()` inside an `if` is found at
 /// its own statement's line.
 fn collect_validate_calls(body: &[php::Stmt], out: &mut Vec<ValidateCall>) {
