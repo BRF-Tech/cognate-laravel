@@ -2502,6 +2502,7 @@ fn bootstrap(
 ) -> String {
     let user = session_user(app).ok().flatten();
     let mut imports: BTreeSet<String> = [
+        "fmt",
         "time",
         "net/url",
         "go.laravel.com",
@@ -2704,7 +2705,7 @@ fn bootstrap(
     );
     let _ = write!(
         s,
-        "// databaseURL is the URL of PHP's default connection (config/database.php's defaults).\nfunc databaseURL(env *config.Env) string {{\n\tif env.String(\"DB_CONNECTION\", {}) == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", env.String(\"DB_SSLMODE\", \"prefer\"))\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
+        "// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another\n// connection's name keeps the app from starting: it isn't taken for SQLite.\nfunc databaseURL(env *config.Env) string {{\n\tconnection := env.Value(\"DB_CONNECTION\", {}, func(name string) (string, error) {{\n\t\tif name == \"sqlite\" || name == \"pgsql\" {{\n\t\t\treturn name, nil\n\t\t}}\n\n\t\treturn \"\", fmt.Errorf(\"the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)\", name)\n\t}})\n\tif connection == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", env.String(\"DB_SSLMODE\", \"prefer\"))\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
         quote(default_connection)
     );
 

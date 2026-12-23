@@ -8,6 +8,10 @@
         </ul>
     @endif
     <p>{!! nl2br(e($note)) !!}</p>
+    <p>{!! request('tab') !!}|{!! '<b class="x" title=\'y\'>A &amp; B & C</b>' !!}|{{ '<b class="x" title=\'y\'>A &amp; B & C</b>' }}</p>
+    <p>{{ new \Illuminate\Support\HtmlString('<i>"R" & \'D\'</i>') }}|{{ new \Illuminate\Support\HtmlString(request('tab')) }}</p>
+    <p>@json($kinds) @json($note) @json(request('tab')) {{ json_encode($note) }}</p>
+    <p>{{ \Illuminate\Support\Js::from($kinds) }} @js($note) @js(request('tab'))</p>
     <p>{{ Str::limit($note, 28) }}, {{ Str::limit($note, 5, '>') }}, {{ Str::limit($note) }}</p>
     <p>{{ request('tab') }} {{ request('tab', 'no "tab"') }} {{ request()->query('tab') }}</p>
     <form method="POST" action="{{ route('ledger.store') }}">

@@ -352,6 +352,9 @@ func funcs(r *web.Request) template.FuncMap {
 		return SafeHTML(Str(v)), nil
 	}
 	m["arith"] = viewArith
+	m["json"] = func(v any) (string, error) { return viewJSON(v, JSONBlade) }
+	m["jsonPlain"] = func(v any) (string, error) { return viewJSON(v, 0) }
+	m["js"] = viewJS
 	m["out"] = out
 	m["phpEcho"] = func(v any) (SafeHTML, error) {
 		if html, ok := plain(v).(SafeHTML); ok {
@@ -702,6 +705,79 @@ func viewCompare(op string, a, b any) (bool, error) {
 	}
 
 	return false, NotTranslatedHere("the comparison " + op + " in a view")
+}
+
+// viewJSON is json_encode($v, $flags) in a view. A model's JSON depends on the relations PHP has
+// loaded by then, which the data doesn't tell: not translated.
+func viewJSON(v any, flags int) (string, error) {
+	v = plain(v)
+	if holdsModel(reflect.ValueOf(v)) {
+		return "", NotTranslatedHere("the JSON of a model or of HTML in a view")
+	}
+	if msg := JSONEncodeError(v); msg != "" {
+		return "", NotTranslatedHere("json_encode() in a view of a value it refuses: " + msg)
+	}
+
+	return JSONEncode(v, flags), nil
+}
+
+// viewJS is Js::from($v)->toHtml(): text between single quotes, an array as the text
+// JSON.parse() reads, anything else as its JSON.
+func viewJS(v any) (string, error) {
+	const flags = JSONBlade | JSONUnescapedUnicode
+	text, err := viewJSON(v, flags)
+	if err != nil || text == "[]" || text == "{}" {
+		return text, err
+	}
+	switch text[0] {
+	case '"':
+		return "'" + text[1:len(text)-1] + "'", nil
+	case '[', '{':
+		again := JSONEncode(text, flags)
+
+		return "JSON.parse('" + again[1:len(again)-1] + "')", nil
+	}
+
+	return text, nil
+}
+
+// holdsModel is whether v is or contains a model, or HTML that is an object in PHP.
+func holdsModel(v reflect.Value) bool {
+	if !v.IsValid() {
+		return false
+	}
+	if v.CanInterface() {
+		switch v.Interface().(type) {
+		case Arrayable, SafeHTML:
+			return true
+		case time.Time:
+			return false
+		}
+	}
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		return !v.IsNil() && holdsModel(v.Elem())
+	case reflect.Slice, reflect.Array:
+		for i := range v.Len() {
+			if holdsModel(v.Index(i)) {
+				return true
+			}
+		}
+	case reflect.Map:
+		for _, key := range v.MapKeys() {
+			if holdsModel(v.MapIndex(key)) {
+				return true
+			}
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if holdsModel(v.Field(i)) {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // viewArith is `$a + $b`, `$a - $b` and `$a * $b` of numbers in a view; any other value, and an
