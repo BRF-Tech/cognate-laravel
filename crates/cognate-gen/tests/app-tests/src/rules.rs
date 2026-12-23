@@ -20,7 +20,9 @@ fn app() -> laravel::Application {
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(a), Value::Number(b)) => {
-            a.as_i64() == b.as_i64() && a.as_f64() == b.as_f64()
+            // PHP writes 7.0 as `7`, and so does the app's JSON.
+            a.as_f64() == b.as_f64()
+                && (a.as_i64() == b.as_i64() || a.is_f64() || b.is_f64())
         }
         (Value::Array(a), Value::Array(b)) => {
             a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
@@ -83,7 +85,12 @@ async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
     for set in table["sets"].as_array().unwrap() {
         let mut fields: Vec<(&str, &[Rule])> = Vec::new();
         // PHP writes no rules as `[]`.
-        for (key, rules) in set["rules"].as_object().into_iter().flatten() {
+        let keyed: Vec<(String, &Value)> = match &set["rules"] {
+            Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), v)).collect(),
+            Value::Array(a) => (0..).zip(a).map(|(i, v): (usize, _)| (i.to_string(), v)).collect(),
+            _ => Vec::new(),
+        };
+        for (key, rules) in &keyed {
             let list: Vec<Rule> = match rules {
                 Value::String(s) => s.split('|').map(|r| Rule::Text(leak(r))).collect(),
                 rules => rules
