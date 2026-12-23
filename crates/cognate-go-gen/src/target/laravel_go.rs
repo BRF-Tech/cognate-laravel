@@ -2359,8 +2359,12 @@ fn health_go(h: &cognate_gen::ir::Health) -> String {
     use cognate_gen::ir::HealthPart;
     let name = handlers::function_name("health", &h.function);
     let mut s = format!(
-        "{HEADER}\npackage handlers\n\nimport (\n\t\"math\"\n\t\"strings\"\n\t\"time\"\n\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/web\"\n\n\t\"app/php\"\n)\n\n// {name} is Laravel's health page (`/up`), as PHP renders it\n// (Illuminate/Foundation/resources/health-up.blade.php).\nfunc {name}(r *web.Request, _ []string) *web.Response {{\n\tstarted := time.Now()\n\tvar b strings.Builder\n"
+        "{HEADER}\npackage handlers\n\nimport (\n\t\"math\"\n\t\"strings\"\n\t\"time\"\n\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/web\"\n\n\t\"app/php\"\n)\n\n// {name} is Laravel's health page (`/up`), as PHP renders it\n// (Illuminate/Foundation/resources/health-up.blade.php).\nfunc {name}(r *web.Request, _ []string) *web.Response {{\n\tstarted := time.Now()\n"
     );
+    if h.json {
+        s.push_str("\tif php.ExpectsJSON(r) {\n\t\treturn php.JSONResponse(map[string]any{\"status\": \"up\"}, 200)\n\t}\n");
+    }
+    s.push_str("\tvar b strings.Builder\n");
     for p in &h.parts {
         match p {
             HealthPart::Text(t) => {
