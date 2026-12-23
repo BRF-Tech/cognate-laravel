@@ -728,17 +728,12 @@ pub fn app_expr(e: &AppE) -> String {
                 lit(name)
             )
         }
-        // PHP's `validate()` reads `input()`: the body read (src/http/php_input.rs), then
-        // laravel-rust's validation on that tree.
-        AppE::Validated(path) => format!(
-            "crate::http::php_input::validate::<{path}>(&mut request, {path}::PHP_ODD_KEYS, {path}::PHP_KEYS, {path}::PHP_QUERY_TEXT).await?"
-        ),
-        AppE::ValidatedJson { path, keys } => {
-            let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
-            format!(
-                "{{\n        crate::http::php_input::validate::<{path}>(&mut request, {path}::PHP_ODD_KEYS, {path}::PHP_KEYS, {path}::PHP_QUERY_TEXT).await?;\n        crate::http::middleware::validated_json(&mut request, &[{}]).await?\n    }}",
-                keys.join(", ")
-            )
+        // PHP's `validate()` (src/http/rules.rs).
+        AppE::Validated(path) => {
+            format!("crate::http::rules::validate::<{path}>(&mut request).await?")
+        }
+        AppE::ValidatedJson { path, .. } => {
+            format!("crate::http::rules::validate::<{path}>(&mut request).await?.all()?")
         }
         AppE::PhpGuard { guard, ask } => {
             let user = format!(

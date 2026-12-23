@@ -12,7 +12,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::writes::Write;
-use super::{Counts, Ctx, E, Mode, S, T, Ty, field_ty};
+use super::{Counts, Ctx, E, InputRead, Mode, S, T, Ty, field_ty};
 use crate::ir::{self, FieldType, RelationKind};
 use crate::names;
 use crate::php::{self, BinOp, Expr, Stmt, UnOp};
@@ -2095,6 +2095,8 @@ impl T<'_, '_> {
     pub(super) fn to_json(&self, v: E, ty: &Ty) -> E {
         match ty {
             Ty::Json => v,
+            // As the request sent it.
+            _ if matches!(v, E::InputField(..)) => self.json(v, ty),
             // A nullable service value needs the same check as a direct
             // response before the generic optional writer erases its type.
             Ty::Opt(_) if ty.service_class().is_some() => self.json(v, ty),
@@ -3169,6 +3171,10 @@ impl T<'_, '_> {
             return None;
         };
         let (v, ty) = self.expr(line, x)?;
+        let (v, ty) = match v.input_raw(true) {
+            Some(raw) => (raw, Ty::Json),
+            None => (v, ty),
+        };
         let op = match ty {
             Ty::Json => "json_empty",
             Ty::Opt(ref i) if **i == Ty::Int => "opt_int_empty",
@@ -3191,6 +3197,10 @@ impl T<'_, '_> {
             return None;
         };
         let (v, ty) = self.expr(line, x)?;
+        let (v, ty) = match v.input_raw(false) {
+            Some(raw) => (raw, Ty::Json),
+            None => (v, ty),
+        };
         match ty {
             Ty::Int => Some(Some((v, Ty::Int))),
             Ty::Json => Some(Some((
@@ -3777,6 +3787,11 @@ impl T<'_, '_> {
             if let Ty::Input(_) = at {
                 // An input field that may be null.
                 let (lv, lt) = self.expr(line, l)?;
+                // A required one is there: the default is never read.
+                if !matches!(lt, Ty::Opt(_)) {
+                    return Some(Some((lv, lt)));
+                }
+                let lv = lv.input_as(InputRead::Exact, true);
                 let (rv, rt) = self.expr(line, r)?;
                 return Some(self.unwrap_or(line, lv, lt, rv, rt));
             }
@@ -7039,6 +7054,7 @@ impl T<'_, '_> {
             }
         };
         let (v, ty) = self.expr(line, value)?;
+        let v = v.for_column();
         // Text into a `date`-cast attribute (v0.12): PostgreSQL's `date` column keeps the day of
         // the `Y-m-d H:i:s` text Eloquent stores; on another driver the generated code fails
         // closed at run time (`crate::php::date_cast_from_text`). A model pinned to a
@@ -8345,7 +8361,7 @@ impl T<'_, '_> {
         };
         let filter_value = |t: &mut Self, f: &ir::Field, v: &Expr| -> Option<E> {
             let (x, xt) = t.expr(line, v)?;
-            to_column(t, f, x, &xt)
+            to_column(t, f, x.for_column(), &xt)
         };
         let guard = |q: &mut AppQuery, f: &ir::Field, v: E| -> E {
             match v {

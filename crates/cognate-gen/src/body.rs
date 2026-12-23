@@ -494,6 +494,30 @@ pub enum InputRead {
     Raw,
 }
 
+impl E {
+    /// A validated value (or one with a default) read as `read`, a missing key as null when
+    /// `or_null`; any other expression as it is.
+    pub(crate) fn input_as(self, read: InputRead, or_null: bool) -> E {
+        match self {
+            E::InputField(of, key, ty, InputRead::Exact, null) => {
+                E::InputField(of, key, ty, read, null || or_null)
+            }
+            E::UnwrapOr(v, d) => E::UnwrapOr(Box::new(v.input_as(read, or_null)), d),
+            other => other,
+        }
+    }
+
+    /// A value on its way to a column of its type.
+    pub(crate) fn for_column(self) -> E {
+        self.input_as(InputRead::Column, false)
+    }
+
+    /// PHP's value of a validated field (`Ty::Json`), if this reads one.
+    pub(crate) fn input_raw(&self, or_null: bool) -> Option<E> {
+        matches!(self, E::InputField(..)).then(|| self.clone().input_as(InputRead::Raw, or_null))
+    }
+}
+
 /// A value an island reads: a body variable or a node the body rules translated, bound to a
 /// variable of the island (`body_island.rs`).
 #[derive(Debug, Clone, PartialEq)]
@@ -688,7 +712,8 @@ pub enum E {
     /// A model field read: (object, field, field type).
     Field(Box<E>, String, Ty),
     /// An input field read: (object, field, type).
-    InputField(Box<E>, String, Ty, InputRead),
+    /// PHP's key, and whether a missing one is null (`??`) rather than PHP's error.
+    InputField(Box<E>, String, Ty, InputRead, bool),
     /// `Model::findOrFail(key)`: the model, or Eloquent's `ModelNotFoundException` for `class`
     /// with the key as given.
     FindOrFail {
@@ -1776,21 +1801,7 @@ pub fn translate(
     let coerces = !int_lets.is_empty();
     prelude.extend(int_lets);
     if let Some((_, _, input)) = input {
-        for field in &input.fields {
-            let base = match field.ty {
-                ir::InputType::Text => Ty::Str,
-                ir::InputType::Int => Ty::Int,
-                ir::InputType::Float => Ty::Float,
-                ir::InputType::Bool => Ty::Bool,
-                ir::InputType::List | ir::InputType::File => continue,
-            };
-            let ty = match field.presence {
-                ir::Presence::Required => base,
-                _ => Ty::Opt(Box::new(base)),
-            };
-            t.input_fields
-                .insert(field.key.clone().unwrap_or_else(|| field.name.clone()), ty);
-        }
+        t.input_fields.extend(input_types(input));
     }
 
     let prelude_len = prelude.len();
@@ -5466,6 +5477,18 @@ impl T<'_, '_> {
             };
             self.json_extras.borrow_mut().push(gap);
         }
+        // A validated value goes out as the request sent it.
+        if let Some(raw) = v.input_raw(false) {
+            return raw;
+        }
+        if let E::UnwrapOr(l, d) = &v
+            && let Some(raw) = l.input_raw(false)
+        {
+            return E::App(Box::new(AppE::Php {
+                op: "json_or",
+                args: vec![raw, self.json((**d).clone(), ty)],
+            }));
+        }
         match (ty, &v) {
             (_, E::JsonObject(_) | E::JsonArray(_)) => v,
             (Ty::Json, _) => v,
@@ -5847,7 +5870,7 @@ impl T<'_, '_> {
         } else {
             E::Find {
                 model: model.clone(),
-                key: Box::new(key),
+                key: Box::new(key.for_column()),
             }
         };
         Some((
@@ -6135,7 +6158,7 @@ impl T<'_, '_> {
             )),
             (Ty::Input(_), Expr::Str(k)) => match self.input_fields.get(k).cloned() {
                 Some(ty) => Some((
-                    E::InputField(Box::new(o), names::ident(k), ty.clone(), InputRead::Exact),
+                    E::InputField(Box::new(o), k.clone(), ty.clone(), InputRead::Exact, false),
                     ty,
                 )),
                 None => {
@@ -6238,6 +6261,15 @@ impl T<'_, '_> {
             return None;
         };
         let (v, ty) = self.expr(line, x)?;
+        if let Some(raw) = v.input_raw(false) {
+            return Some((
+                E::App(Box::new(AppE::Php {
+                    op: "json_int",
+                    args: vec![raw],
+                })),
+                Ty::Int,
+            ));
+        }
         if ty == Ty::Int {
             Some((v, Ty::Int))
         } else {
@@ -6268,7 +6300,7 @@ impl T<'_, '_> {
                         E::FindOrFail {
                             model: model.clone(),
                             class: class.clone(),
-                            key: Box::new(k),
+                            key: Box::new(k.for_column()),
                         },
                         Ty::Model(model),
                     ))
@@ -6278,7 +6310,7 @@ impl T<'_, '_> {
                     Some((
                         E::Find {
                             model: model.clone(),
-                            key: Box::new(k),
+                            key: Box::new(k.for_column()),
                         },
                         Ty::OptModel(model),
                     ))
@@ -6369,6 +6401,7 @@ impl T<'_, '_> {
             return None;
         };
         let (lv, lt) = self.expr(line, l)?;
+        let lv = lv.input_as(InputRead::Exact, true);
         let (rv, rt) = self.expr(line, r)?;
         match lt {
             Ty::Opt(inner) if *inner == rt => Some((E::UnwrapOr(Box::new(lv), Box::new(rv)), rt)),
@@ -6765,7 +6798,7 @@ impl T<'_, '_> {
                 ("where", 2) => {
                     let f = field(self, pos(0)?, true)?;
                     let (v, ty) = self.expr(line, pos(1)?)?;
-                    filters.push((f, "eq", float_binding(v, &ty)));
+                    filters.push((f, "eq", float_binding(v.for_column(), &ty)));
                 }
                 ("where", 3) => {
                     let f = field(self, pos(0)?, true)?;
@@ -6798,6 +6831,7 @@ impl T<'_, '_> {
                         }
                     };
                     let (v, ty) = self.expr(line, pos(2)?)?;
+                    let v = v.for_column();
                     filters.push((f, op, float_binding(v, &ty)));
                 }
                 ("orderBy", 1) => order.push((field(self, pos(0)?, true)?, false)),

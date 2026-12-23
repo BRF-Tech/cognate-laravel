@@ -135,10 +135,15 @@ pub fn input(
         let Some(Expr::Str(key)) = &item.key else {
             return Err("a rule key that isn't a string literal".to_owned());
         };
-        php_rules.fields.push(ir::PhpField {
+        let raw = ir::PhpField {
             key: key.clone(),
             rules: raw_rules(&item.value),
-        });
+        };
+        // A key given twice: its first place and its last rules, as in a PHP array.
+        match php_rules.fields.iter_mut().find(|f| f.key == *key) {
+            Some(first) => *first = raw,
+            None => php_rules.fields.push(raw),
+        }
         if key.contains('.') || key.contains('*') {
             untranslated.push(format!(
                 "`{key}`: nested and list rules (dot keys) aren't generated yet"

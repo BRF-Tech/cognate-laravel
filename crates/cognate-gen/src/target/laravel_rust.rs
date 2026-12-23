@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::{OutFile, Target};
-use crate::body::{Absent, Body, E, HParam, QueryEnd, S, Ty};
+use crate::body::{Absent, Body, E, HParam, InputRead, QueryEnd, S, Ty};
 use crate::ir::*;
 use crate::names::{self, raw_string_literal, string_literal as lit};
 use crate::php::BinOp;
@@ -234,15 +234,18 @@ impl Target for LaravelRust {
             "src/http/mod.rs",
             format!(
                 "{HEADER}\npub mod handlers;\npub mod inputs;\npub mod middleware;\n{}",
-                if php_input {
-                    "pub mod php_input;\n"
-                } else {
-                    ""
+                match (php_input, app.inputs.is_empty()) {
+                    (true, false) => "pub mod php_input;\npub mod rules;\n",
+                    (true, true) => "pub mod php_input;\n",
+                    _ => "",
                 }
             ),
         );
         if php_input {
             add("src/http/php_input.rs", php_input_rs(app));
+            if !app.inputs.is_empty() {
+                add("src/http/rules.rs", rules_rs(app));
+            }
         }
         add("src/http/handlers/mod.rs", handlers_mod(app));
         if !app.dispatchers.is_empty() {
@@ -371,7 +374,7 @@ impl Target for LaravelRust {
         }
         add("src/http/inputs/mod.rs", inputs_mod(app));
         for m in &app.inputs {
-            add(&format!("src/http/inputs/{}.rs", m.module), input_module(m));
+            add(&format!("src/http/inputs/{}.rs", m.module), input_module(m, validation_lines(app)));
         }
         let mut models = models_mod(app);
         app_code::refresh_helpers(&mut models, app, &out);
@@ -2803,93 +2806,6 @@ fn inputs_mod(app: &App) -> String {
     s
 }
 
-fn num(v: f64, int: bool) -> String {
-    if int && v.fract() == 0.0 {
-        format!("{}", v as i64)
-    } else {
-        format!("{v:?}")
-    }
-}
-
-fn strings(list: &[String]) -> String {
-    list.iter().map(|v| lit(v)).collect::<Vec<_>>().join(", ")
-}
-
-fn rule(r: &Rule, int: bool) -> String {
-    match r {
-        Rule::Required => "required".into(),
-        Rule::Present => "present".into(),
-        Rule::Filled => "filled".into(),
-        Rule::Bail => "bail".into(),
-        Rule::MinLength(n) => format!("min_length({n})"),
-        Rule::MaxLength(n) => format!("max_length({n})"),
-        Rule::MinValue(v) => format!("min_value({})", num(*v, int)),
-        Rule::MaxValue(v) => format!("max_value({})", num(*v, int)),
-        Rule::Between(a, b) => format!("between({}, {})", num(*a, int), num(*b, int)),
-        Rule::MinItems(n) => format!("min_items({n})"),
-        Rule::MaxItems(n) => format!("max_items({n})"),
-        Rule::MaxSizeKb(n) => format!("max_kilobytes({n})"),
-        Rule::OneOf(v) => format!("one_of([{}])", strings(v)),
-        Rule::NotOneOf(v) => format!("not_one_of([{}])", strings(v)),
-        Rule::Email => "email".into(),
-        Rule::Url => "url".into(),
-        Rule::Uuid => "uuid".into(),
-        Rule::Ulid => "ulid".into(),
-        Rule::Ip => "ip".into(),
-        Rule::Ipv4 => "ipv4".into(),
-        Rule::Ipv6 => "ipv6".into(),
-        Rule::Json => "json".into(),
-        Rule::Alpha => "alpha".into(),
-        Rule::AlphaNum => "alpha_num".into(),
-        Rule::AlphaDash => "alpha_dash".into(),
-        Rule::Ascii => "ascii".into(),
-        Rule::Lowercase => "lowercase".into(),
-        Rule::Uppercase => "uppercase".into(),
-        Rule::HexColor => "hex_color".into(),
-        Rule::MacAddress => "mac_address".into(),
-        Rule::Timezone => "timezone".into(),
-        Rule::Date => "date".into(),
-        Rule::DateFormat(f) => format!("date_format({})", lit(f)),
-        Rule::Regex(p) => format!("regex({})", raw_string_literal(p)),
-        Rule::NotRegex(p) => format!("not_regex({})", raw_string_literal(p)),
-        Rule::Confirmed => "confirmed".into(),
-        Rule::Same(f) => format!("same({f})"),
-        Rule::Different(f) => format!("different({f})"),
-        Rule::Accepted => "accepted".into(),
-        Rule::Declined => "declined".into(),
-        Rule::Digits(n) => format!("digits({n})"),
-        Rule::DigitsBetween(a, b) => format!("digits_between({a}, {b})"),
-        Rule::StartsWith(v) => format!("starts_with({})", strings(v)),
-        Rule::EndsWith(v) => format!("ends_with({})", strings(v)),
-        Rule::Gt(f) => format!("gt({f})"),
-        Rule::Gte(f) => format!("gte({f})"),
-        Rule::Lt(f) => format!("lt({f})"),
-        Rule::Lte(f) => format!("lte({f})"),
-        Rule::After(f) => format!("after({f})"),
-        Rule::AfterOrEqual(f) => format!("after_or_equal({f})"),
-        Rule::Before(f) => format!("before({f})"),
-        Rule::BeforeOrEqual(f) => format!("before_or_equal({f})"),
-        Rule::AfterToday => "after_today".into(),
-        Rule::TodayOrAfter => "today_or_after".into(),
-        Rule::BeforeToday => "before_today".into(),
-        Rule::TodayOrBefore => "today_or_before".into(),
-        Rule::Distinct => "distinct".into(),
-        Rule::Exists(t, c) => format!("exists({}, {})", lit(t), lit(c)),
-        Rule::Unique(t, c) => format!("unique({}, {})", lit(t), lit(c)),
-    }
-}
-
-fn input_type(t: &InputType) -> &'static str {
-    match t {
-        InputType::Text => "String",
-        InputType::Int => "i64",
-        InputType::Float => "f64",
-        InputType::Bool => "bool",
-        InputType::List => "Vec<serde_json::Value>",
-        InputType::File => "UploadedFile",
-    }
-}
-
 /// Whether the input says who may submit it with `#[validate(..)]` (no `authorize` function).
 fn attribute_auth(a: &Authorization) -> bool {
     match a {
@@ -2899,16 +2815,140 @@ fn attribute_auth(a: &Authorization) -> bool {
     }
 }
 
-fn input_module(m: &InputModule) -> String {
+/// The `Input` of a `validate()` call: PHP's rules, messages and names as the app wrote them.
+fn input_rules(input: &crate::ir::Input, lines: Option<&str>) -> String {
+    let texts = |list: &[(String, String)]| {
+        let items: Vec<String> = list
+            .iter()
+            .map(|(k, v)| format!("({}, {})", lit(k), lit(v)))
+            .collect();
+        items.join(", ")
+    };
+    let some = |text: Option<&str>| text.map_or("None".to_owned(), |t| format!("Some({})", lit(t)));
+    let mut s = format!(
+        "\nimpl Input for {} {{\n    const RULES: Rules<'static> = Rules {{\n        fields: &[\n",
+        input.name
+    );
+    for f in &input.rules.fields {
+        let rules: Vec<String> = f
+            .rules
+            .iter()
+            .map(|r| match r {
+                PhpRule::Text(t) => format!("Rule::Text({})", lit(t)),
+                PhpRule::Unread(t) => format!("Rule::Unread({})", lit(t)),
+            })
+            .collect();
+        let _ = writeln!(s, "            ({}, &[{}]),", lit(&f.key), rules.join(", "));
+    }
+    let _ = write!(
+        s,
+        "        ],\n        messages: &[{}],\n        attributes: &[{}],\n        unread: {},\n        lines: {},\n    }};\n",
+        texts(&input.rules.messages),
+        texts(&input.rules.attributes),
+        some(input.rules.unread.as_deref()),
+        some(lines)
+    );
+    let files: Vec<(String, &str)> = input
+        .fields
+        .iter()
+        .filter(|f| f.ty == InputType::File)
+        .map(|f| (lit(f.key.as_deref().unwrap_or(&f.name)), f.name.as_str()))
+        .collect();
+    if !files.is_empty() {
+        let keys: Vec<&str> = files.iter().map(|(k, _)| k.as_str()).collect();
+        let _ = write!(
+            s,
+            "    const FILES: &'static [&'static str] = &[{}];\n\n    fn files(&self) -> Vec<&'static str> {{\n        let mut out = Vec::new();\n",
+            keys.join(", ")
+        );
+        for (key, name) in &files {
+            let _ = writeln!(
+                s,
+                "        if self.{name}.is_some() {{\n            out.push({key});\n        }}"
+            );
+        }
+        s.push_str("        out\n    }\n");
+    }
+    s.push_str("}\n");
+    s
+}
+
+/// Why Laravel's own English validation lines aren't what the app answers, if so.
+fn validation_lines(app: &App) -> Option<&'static str> {
+    let lang = app.lang.as_ref()?;
+    let own = lang.groups.iter().any(|g| {
+        g.namespace == "*"
+            && g.group == "validation"
+            && g.sources.iter().any(|s| !s.starts_with("vendor/"))
+    }) || lang.json.iter().any(|(_, lines)| {
+        lines
+            .iter()
+            .any(|(k, _)| k.starts_with("validation.") || k.starts_with("(and :count more error"))
+    });
+    own.then_some("validation messages of the app's own language files")
+}
+
+/// `src/http/rules.rs`: PHP's validator (the template), its data, and the database's part when a
+/// rule asks for a row.
+fn rules_rs(app: &App) -> String {
+    let mut asked: Vec<(String, String)> = Vec::new();
+    for f in app
+        .inputs
+        .iter()
+        .flat_map(|m| &m.inputs)
+        .flat_map(|i| &i.rules.fields)
+    {
+        for r in &f.rules {
+            let PhpRule::Text(text) = r else { continue };
+            let Some((name, args)) = text.split_once(':') else {
+                continue;
+            };
+            if !matches!(name.trim(), "exists" | "unique") {
+                continue;
+            }
+            let mut args = args.split(',');
+            let table = args.next().unwrap_or_default().to_owned();
+            let column = args.next().filter(|c| *c != "NULL").unwrap_or(&f.key);
+            asked.push((table, column.to_owned()));
+        }
+    }
+    let database = if asked.is_empty() {
+        "\n/// No rule of the app asks for a row.\nasync fn row_exists(_table: &str, _column: &str, _value: &Value) -> laravel::Result<bool> {\n    Err(not_translated(\"a row in a validation rule\"))\n}\n".to_owned()
+    } else {
+        asked.sort();
+        asked.dedup();
+        let mut s = "\n/// The columns the app's `exists` and `unique` rules ask: whether each holds whole numbers.\nconst COLUMNS: &[(&str, &str, bool)] = &[\n".to_owned();
+        for (table, column) in &asked {
+            let field = app
+                .models
+                .iter()
+                .filter(|m| m.table == *table)
+                .flat_map(|m| &m.fields)
+                .find(|f| f.column.as_deref().unwrap_or(&f.name) == column);
+            let whole = match field.map(|f| &f.ty) {
+                Some(FieldType::I64 | FieldType::I32 | FieldType::I16) => true,
+                Some(FieldType::Text) => false,
+                _ => continue,
+            };
+            let _ = writeln!(s, "    ({}, {}, {whole}),", lit(table), lit(column));
+        }
+        s.push_str("];\n");
+        s + include_str!("../../templates/laravel-rust/rules_database.rs")
+    };
+    format!(
+        "{HEADER}{}{}{database}{}",
+        include_str!("../../templates/laravel-rust/rules.rs"),
+        include_str!("../../templates/laravel-rust/rules_data.rs"),
+        include_str!("../../templates/laravel-rust/rules_tests.rs"),
+    )
+}
+
+fn input_module(m: &InputModule, lines: Option<&str>) -> String {
     let mut s = format!(
         "{HEADER}\n//! Inputs validated by `{}`.\n\n#![allow(dead_code)]\n\n",
         m.php_class
     );
     let needs_impl = m.inputs.iter().any(|i| !attribute_auth(&i.auth));
-    let needs_sometimes = m
-        .inputs
-        .iter()
-        .any(|i| i.fields.iter().any(|f| f.presence == Presence::Sometimes));
     let needs_file = m
         .inputs
         .iter()
@@ -2919,22 +2959,10 @@ fn input_module(m: &InputModule) -> String {
     if needs_impl {
         s.push_str("use laravel::http::Request;\n");
     }
-    let mut v = Vec::new();
-    if needs_sometimes {
-        v.push("Sometimes");
-    }
     if needs_impl {
-        v.push("ValidatesRequest");
+        s.push_str("use laravel::validation::ValidatesRequest;\n");
     }
-    match v.as_slice() {
-        [] => {}
-        [one] => {
-            let _ = writeln!(s, "use laravel::validation::{one};");
-        }
-        many => {
-            let _ = writeln!(s, "use laravel::validation::{{{}}};", many.join(", "));
-        }
-    }
+    s.push_str("\nuse crate::http::rules::{Input, Rule, Rules};\n");
     for input in &m.inputs {
         let _ = writeln!(
             s,
@@ -3000,9 +3028,7 @@ fn input_module(m: &InputModule) -> String {
                 );
             }
         }
-        for u in &input.untranslated {
-            let _ = writeln!(s, "///\n/// cognate: rule not translated: {u}");
-        }
+        s.push_str("///\n/// The struct holds what a multipart form sends, for its files; the rules run in\n/// src/http/rules.rs.\n");
         s.push_str("#[laravel::input]\n");
         match &input.auth {
             Authorization::Authenticated { .. } => s.push_str("#[validate(authenticated)]\n"),
@@ -3016,74 +3042,23 @@ fn input_module(m: &InputModule) -> String {
         }
         let _ = writeln!(s, "pub struct {} {{", input.name);
         for f in &input.fields {
-            let int = f.ty == InputType::Int;
-            let mut rules: Vec<String> = f.rules.iter().map(|r| rule(r, int)).collect();
-            if f.presence == Presence::PresentNullable {
-                rules.retain(|r| r != "required");
-                rules.insert(0, "present".to_owned());
-            }
             if let Some(key) = &f.key {
                 let _ = writeln!(s, "    #[serde(rename = {})]", lit(key));
             }
-            if !rules.is_empty() {
-                let _ = writeln!(s, "    #[validate({})]", rules.join(", "));
-            }
-            let base = input_type(&f.ty);
-            let ty = match f.presence {
-                Presence::Required => base.to_owned(),
-                Presence::Nullable | Presence::PresentNullable => format!("Option<{base}>"),
-                Presence::Sometimes => format!("Sometimes<{base}>"),
+            let ty = if f.ty == InputType::File {
+                if let Some(Rule::MaxSizeKb(n)) =
+                    f.rules.iter().find(|r| matches!(r, Rule::MaxSizeKb(_)))
+                {
+                    let _ = writeln!(s, "    #[validate(max_kilobytes({n}))]");
+                }
+                "UploadedFile"
+            } else {
+                "serde_json::Value"
             };
-            let _ = writeln!(s, "    pub {}: {ty},", f.name);
+            let _ = writeln!(s, "    pub {}: Option<{ty}>,", f.name);
         }
         s.push_str("}\n");
-        // PHP's input has the keys `0`, `1`, .. for a JSON body that is a list or a scalar,
-        // laravel-rust's none: a rule key that is a number or starts with `*` reads them
-        // (src/http/php_input.rs `before_validate`).
-        let odd = input.fields.iter().any(|f| {
-            let key = f.key.as_deref().unwrap_or(&f.name);
-            !key.is_empty() && key.bytes().all(|b| b.is_ascii_digit())
-        }) || input.untranslated.iter().any(|u| u.starts_with("`*"));
-        // Untyped Rules::validate cannot execute a rule that reads request
-        // state. Limit the query path to plain text and literal choices.
-        let query_text = !odd
-            && input.untranslated.is_empty()
-            && input.fields.iter().all(|f| {
-                let key = f.key.as_deref().unwrap_or(&f.name);
-                f.ty == InputType::Text
-                    && matches!(f.presence, Presence::Required | Presence::Nullable)
-                    && !key.contains(['.', '*', '[', ']'])
-                    && f.rules.iter().all(|rule| {
-                        matches!(rule, Rule::Required | Rule::OneOf(_) | Rule::NotOneOf(_))
-                    })
-            });
-        let keys = input
-            .fields
-            .iter()
-            .map(|f| lit(f.key.as_deref().unwrap_or(&f.name)))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let keys_with = |rule: &Rule| {
-            let keys = input.fields.iter().filter(|f| f.rules.contains(rule));
-            keys.map(|f| lit(f.key.as_deref().unwrap_or(&f.name)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
-        let (lower, upper) = (keys_with(&Rule::Lowercase), keys_with(&Rule::Uppercase));
-        let rule_keys = if lower.is_empty() && upper.is_empty() {
-            format!(
-                "    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).\n    pub const PHP_ODD_KEYS: bool = {odd};"
-            )
-        } else {
-            format!(
-                "    /// What src/http/php_input.rs `before_validate` asks of the rules: whether a key is a\n    /// number or starts with `*`, and the keys with a `lowercase` or `uppercase` rule.\n    pub const PHP_ODD_KEYS: crate::http::php_input::RuleKeys = crate::http::php_input::RuleKeys {{\n        odd: {odd},\n        lowercase: &[{lower}],\n        uppercase: &[{upper}],\n    }};"
-            )
-        };
-        let _ = writeln!(
-            s,
-            "\nimpl {} {{\n{rule_keys}\n    /// The PHP field names consumed by this validator.\n    pub const PHP_KEYS: &'static [&'static str] = &[{keys}];\n    /// All fields are plain text with request-independent checks.\n    pub const PHP_QUERY_TEXT: bool = {query_text};\n}}",
-            input.name
-        );
+        s.push_str(&input_rules(input, lines));
         if let Authorization::Derived { middleware, .. } = &input.auth {
             let list: Vec<String> = middleware.iter().map(|m| lit(m)).collect();
             let _ = writeln!(
@@ -4709,7 +4684,7 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
                 args.push("mut request: laravel::http::Request".to_owned());
                 let _ = write!(
                     valid_prelude,
-                    "    let {} = crate::http::php_input::validate::<{input}>(\n        &mut request, {input}::PHP_ODD_KEYS, {input}::PHP_KEYS, {input}::PHP_QUERY_TEXT,\n    ).await?;\n",
+                    "    let {} = crate::http::rules::validate::<{input}>(&mut request).await?;\n",
                     names::ident(var)
                 );
             }
@@ -5497,16 +5472,28 @@ fn expr(e: &E) -> String {
                 format!("{base}.{f}.clone()")
             }
         }
-        E::InputField(o, f, ty, _) => {
+        E::InputField(o, key, ty, read, or_null) => {
             let base = match &**o {
                 E::Var(v, _) => names::ident(v),
                 other => format!("({})", expr(other)),
             };
-            if matches!(ty, Ty::Int | Ty::Float | Ty::Bool) {
-                format!("{base}.{f}")
-            } else {
-                format!("{base}.{f}.clone()")
-            }
+            let get = if *or_null { "value" } else { "index" };
+            let raw = format!("{base}.{get}({})?", lit(key));
+            let (opt, inner) = match ty {
+                Ty::Opt(inner) => ("opt_", &**inner),
+                ty => ("", ty),
+            };
+            let reader = match (inner, read) {
+                (_, InputRead::Raw) | (Ty::Json, _) => return raw,
+                (Ty::Int, InputRead::Column) => "column_int",
+                (Ty::Int, _) => "int",
+                (Ty::Float, InputRead::Column) => "column_float",
+                (Ty::Float, _) => "float",
+                (Ty::Bool, InputRead::Column) => "column_boolean",
+                (Ty::Bool, _) => "boolean",
+                _ => "text",
+            };
+            format!("crate::http::rules::{opt}{reader}({}, {raw})?", lit(key))
         }
         // `findOrFail($key)`: the key bound once as given, Eloquent's `ModelNotFoundException`
         // with its ids when no row has it (`crate::php::model_ids`).
