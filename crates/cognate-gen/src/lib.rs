@@ -792,6 +792,7 @@ fn analyze_with_models(
         routes: r.summary,
         coverage,
         lang: lang_summary,
+        needs_php: report::NeedsPhp::of(&app.bridge, &units),
         units,
         needs_decision: r.decisions,
         decided: r.decided,
@@ -1194,6 +1195,14 @@ pub fn summary(report: &Report) -> String {
             "  {} more bodies run in PHP: methods of classes only forwarded package code uses",
             c.methods_forwarded
         );
+    }
+    if report.needs_php.is_empty() {
+        s.push_str("needs the PHP app: no, the generated app runs on its own\n");
+    } else {
+        s.push_str("needs the PHP app: yes, and web routes use its session. The app runs on its own once these are changed or removed:\n");
+        for n in &report.needs_php {
+            let _ = writeln!(s, "  {}: {}", n.part, n.why);
+        }
     }
     if let Some(d) = &report.diff_coverage {
         let _ = writeln!(s, "{}", diff_coverage::summary_line(d));

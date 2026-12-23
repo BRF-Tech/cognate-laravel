@@ -1,0 +1,3112 @@
+{
+    "schema": "cognate.php-facts/1",
+    "generated_at": "2026-12-23T16:08:37Z",
+    "generator": {
+        "package": "brf-tech/cognate-laravel",
+        "version": "0.0.1",
+        "php": "8.4.28",
+        "phpstan": "2.4.1",
+        "larastan": "3.16.0",
+        "laravel": "13.49.0"
+    },
+    "app_root": "crates/cognate-gen/tests/fixtures/cellar-app/app",
+    "types": {
+        "summary": {
+            "functions": 0,
+            "params": 0,
+            "params_mixed": 0,
+            "returns": 0,
+            "returns_mixed": 0,
+            "properties": 0,
+            "properties_mixed": 0
+        },
+        "files": [],
+        "symbols": [],
+        "model_properties": [],
+        "models": []
+    },
+    "laravel": {
+        "routes": [
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/all",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@allRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 42,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/counted",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@countedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 68,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/create",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@createRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 0,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/crewgone",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@crewgoneRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 69,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/destroyed",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@destroyedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 65,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/destroyedmany",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@destroyedmanyRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 66,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/direct",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@directRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 4,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/fillsave",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@fillsaveRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 28,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/fillthen",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@fillthenRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 29,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/firstor",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@firstorRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 39,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/firstorall",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@firstorallRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 54,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/gone",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@goneRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 55,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/gonechain",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@gonechainRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 58,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/goneeach",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@goneeachRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 64,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/goneempty",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@goneemptyRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 56,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/gonefirst",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@gonefirstRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 59,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/goneforce",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@goneforceRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 62,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/goneif",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@goneifRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 61,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/gonemissing",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@gonemissingRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 60,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/goneshown",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@goneshownRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 57,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/gonetx",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@gonetxRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 63,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/guarded",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@guardedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 35,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/helper",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@helperRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 43,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/inline",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@inlineRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 6,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/inlinejson",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@inlinejsonRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 7,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/kindread",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@kindreadRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 38,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/literal",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@literalRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 20,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/merge",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@mergeRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 10,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/mergefill",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@mergefillRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 11,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/mergeunder",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@mergeunderRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 12,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/needed",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@neededRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 8,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/newfill",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@newfillRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 32,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/newreturned",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@newreturnedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 33,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/newsave",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@newsaveRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 30,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/newset",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@newsetRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 31,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/nocontent",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@nocontentRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 70,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/observed",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@observedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 71,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/only",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@onlyRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 41,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/plainrules",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@plainrulesRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 9,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/plus",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@plusRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 14,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/plusunder",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@plusunderRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 50,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/queried",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@queriedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 67,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/quiet",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@quietRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 1,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/quietid",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@quietidRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 2,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/quietupdate",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@quietupdateRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 3,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/related",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@relatedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 21,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/relatedset",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@relatedsetRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 22,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/renamed",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@renamedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 19,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/returned",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@returnedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 5,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/set",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@setRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 15,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/setelse",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@setelseRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 45,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/setif",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@setifRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 17,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/setnew",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@setnewRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 46,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/setread",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@setreadRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 16,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softall",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softallRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 80,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softback",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softbackRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 76,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softbackany",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softbackanyRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 78,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softbackmiss",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softbackmissRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 77,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softboth",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softbothRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 83,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softcount",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softcountRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 85,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softfind",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softfindRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 79,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softfirst",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softfirstRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 99,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softforced",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softforcedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 75,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softfresh/{cask}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softfreshRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 101,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "cask",
+                        "variable": "cask",
+                        "class": "App\\Models\\Cask",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softgone/{cask}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softgoneRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 73,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "cask",
+                        "variable": "cask",
+                        "class": "App\\Models\\Cask",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softgoneshown/{cask}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softgoneshownRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 74,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "cask",
+                        "variable": "cask",
+                        "class": "App\\Models\\Cask",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softgroup",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softgroupRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 86,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softlist",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softlistRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 81,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softload",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softloadRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 96,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softmade",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softmadeRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 92,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softparent",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softparentRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 97,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softparentw",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softparentwRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 98,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softquery",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softqueryRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 87,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softquerybk",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softquerybkRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 88,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softqueryfc",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softqueryfcRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 89,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softrel",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softrelRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 93,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softrelq",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softrelqRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 94,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softsave/{cask}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softsaveRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 91,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "cask",
+                        "variable": "cask",
+                        "class": "App\\Models\\Cask",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softshown/{cask}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softshownRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 72,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "cask",
+                        "variable": "cask",
+                        "class": "App\\Models\\Cask",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softtrash",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softtrashRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 82,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softtrashed",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softtrashedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 100,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softunique",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softuniqueRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 102,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softupdate",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softupdateRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 90,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softwhere",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softwhereRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 84,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/softwith",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@softwithRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 95,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/spread",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@spreadRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 13,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/state",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@stateRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 37,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/transaction",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@transactionRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 34,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/twice",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@twiceRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 36,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/txinside",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@txinsideRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 51,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/txreturned",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@txreturnedRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 52,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/unset",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@unsetRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 18,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/unsetif",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@unsetifRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 47,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/update",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@updateRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 23,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/updateinline",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@updateinlineRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 26,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/updatemerge",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@updatemergeRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 24,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/updateopen",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@updateopenRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 27,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/updateplain",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@updateplainRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 25,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/updateset",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@updatesetRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 48,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/updateunset",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@updateunsetRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 49,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/upsert",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@upsertRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 40,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/upsertall",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@upsertallRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 53,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/mass/whole",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MassController@wholeRow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 44,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "storage/{path}",
+                "name": "storage.local",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:113",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 103,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "PUT",
+                "uri": "storage/{path}",
+                "name": "storage.local.upload",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:121",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 104,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [],
+                "explicit_bindings": [],
+                "bindings": []
+            }
+        ],
+        "models": [
+            {
+                "class": "App\\Models\\Cask",
+                "raw": {
+                    "class": "App\\Models\\Cask",
+                    "database": "sqlite",
+                    "table": "casks",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "crew_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "deleted_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Crew",
+                "raw": {
+                    "class": "App\\Models\\Crew",
+                    "database": "sqlite",
+                    "table": "crews",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "kegs",
+                            "type": "HasMany",
+                            "related": "App\\Models\\Keg"
+                        },
+                        {
+                            "name": "casks",
+                            "type": "HasMany",
+                            "related": "App\\Models\\Cask"
+                        }
+                    ],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Keg",
+                "raw": {
+                    "class": "App\\Models\\Keg",
+                    "database": "sqlite",
+                    "table": "kegs",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "crew_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "kind",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "qty",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'3'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "ok",
+                            "type": "tinyint(1)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'1'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "boolean"
+                        },
+                        {
+                            "name": "due",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "pin",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": true,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "cask_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "state",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'new'",
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "cask",
+                            "type": "BelongsTo",
+                            "related": "App\\Models\\Cask"
+                        }
+                    ],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Open",
+                "raw": {
+                    "class": "App\\Models\\Open",
+                    "database": "sqlite",
+                    "table": "kegs",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "crew_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "kind",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "qty",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'3'",
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "ok",
+                            "type": "tinyint(1)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'1'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "boolean"
+                        },
+                        {
+                            "name": "due",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "pin",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "cask_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "state",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'new'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Tub",
+                "raw": {
+                    "class": "App\\Models\\Tub",
+                    "database": "sqlite",
+                    "table": "kegs",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "crew_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "kind",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "qty",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'3'",
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "ok",
+                            "type": "tinyint(1)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'1'",
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "boolean"
+                        },
+                        {
+                            "name": "due",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "pin",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "cask_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "state",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'new'",
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [
+                        {
+                            "event": "deleted",
+                            "observer": [
+                                "App\\Observers\\TubObserver@deleted"
+                            ]
+                        }
+                    ],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            }
+        ],
+        "providers": [
+            "App\\Providers\\AppServiceProvider"
+        ],
+        "events": {
+            "events": {},
+            "wildcards": []
+        },
+        "mass_assignment": {
+            "unguarded": false,
+            "prevents_silent_discards": false
+        },
+        "http_middleware": {
+            "global": [
+                "Illuminate\\Http\\Middleware\\ValidatePathEncoding",
+                "Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks",
+                "Illuminate\\Http\\Middleware\\TrustProxies",
+                "Illuminate\\Http\\Middleware\\HandleCors",
+                "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestsDuringMaintenance",
+                "Illuminate\\Http\\Middleware\\ValidatePostSize",
+                "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings",
+                "Illuminate\\Foundation\\Http\\Middleware\\ConvertEmptyStringsToNull"
+            ],
+            "groups": {
+                "web": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "api": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ]
+            },
+            "aliases": {
+                "auth": "Illuminate\\Auth\\Middleware\\Authenticate",
+                "auth.basic": "Illuminate\\Auth\\Middleware\\AuthenticateWithBasicAuth",
+                "auth.session": "Illuminate\\Session\\Middleware\\AuthenticateSession",
+                "cache.headers": "Illuminate\\Http\\Middleware\\SetCacheHeaders",
+                "can": "Illuminate\\Auth\\Middleware\\Authorize",
+                "guest": "Illuminate\\Auth\\Middleware\\RedirectIfAuthenticated",
+                "password.confirm": "Illuminate\\Auth\\Middleware\\RequirePassword",
+                "precognitive": "Illuminate\\Foundation\\Http\\Middleware\\HandlePrecognitiveRequests",
+                "signed": "Illuminate\\Routing\\Middleware\\ValidateSignature",
+                "throttle": "Illuminate\\Routing\\Middleware\\ThrottleRequests",
+                "verified": "Illuminate\\Auth\\Middleware\\EnsureEmailIsVerified"
+            },
+            "settings": {
+                "cors": {
+                    "config": {
+                        "paths": [
+                            "api/*",
+                            "sanctum/csrf-cookie"
+                        ],
+                        "allowed_methods": [
+                            "*"
+                        ],
+                        "allowed_origins": [
+                            "*"
+                        ],
+                        "allowed_origins_patterns": [],
+                        "allowed_headers": [
+                            "*"
+                        ],
+                        "exposed_headers": [],
+                        "max_age": 0,
+                        "supports_credentials": false
+                    },
+                    "skip": 0
+                },
+                "proxies": {
+                    "at": null,
+                    "headers": null,
+                    "config": null
+                },
+                "trim": {
+                    "except": [],
+                    "skip": 0
+                },
+                "empty_to_null": {
+                    "skip": 0
+                },
+                "cookies": {
+                    "clear": [],
+                    "serialize": false
+                },
+                "signature": {
+                    "except": []
+                },
+                "guests": "default",
+                "users": "default"
+            }
+        }
+    },
+    "lazy_loading": {
+        "recorded": false,
+        "violations": []
+    },
+    "errors": [],
+    "stages": {
+        "setup": {
+            "status": "ok",
+            "mode": "isolated",
+            "work_dir": "/tmp/cognate-facts/cellar-app",
+            "copied_files": 46,
+            "unchanged_files": 0,
+            "excluded_entries": 6,
+            "symlinks": 0,
+            "skipped_symlinks": [],
+            "env_from_example": true,
+            "env_keys": 54,
+            "env_values_blanked": 2,
+            "vendor": "installed",
+            "composer_require": [
+                "brf-tech/cognate-laravel:0.0.1",
+                "larastan/larastan:^3.0"
+            ],
+            "with_all_dependencies": [],
+            "dropped_repositories": [],
+            "seconds": 14.01
+        },
+        "phpstan": {
+            "status": "skipped"
+        },
+        "migrate": {
+            "status": "ok",
+            "seconds": 0.55
+        },
+        "route:list": {
+            "status": "ok",
+            "routes": 105,
+            "router": 105,
+            "providers": 1,
+            "events": 0,
+            "mass_assignment": "read",
+            "http_middleware": "read",
+            "seconds": 1.36
+        },
+        "model:show": {
+            "status": "ok",
+            "model_source": "scan",
+            "models": 5,
+            "ok": 5,
+            "database_override": 0,
+            "failed": 0,
+            "seconds": 0.6
+        },
+        "lazy_loading": {
+            "status": "skipped"
+        }
+    }
+}

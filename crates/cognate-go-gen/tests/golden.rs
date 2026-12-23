@@ -12,6 +12,12 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "../../cognate-gen/tests/common/model_json.rs"]
+mod model_json;
+#[path = "../../cognate-gen/tests/common/model_rows.rs"]
+mod model_rows;
+#[path = "../../cognate-gen/tests/common/framework_routes.rs"]
+mod framework_routes;
 #[path = "../../cognate-gen/tests/common/model_events.rs"]
 mod model_events;
 #[path = "../../cognate-gen/tests/common/model_writes.rs"]
@@ -60,6 +66,8 @@ const FIXTURES: &[&str] = &[
     "handles-app",
     "keyed-app",
     "writes-app",
+    "yard-app",
+    "cellar-app",
 ];
 
 /// The fixtures whose app is a whole Laravel app under Cognate's `php/tests/fixtures/<name>`
@@ -1923,31 +1931,25 @@ fn json_columns_and_nullsafe_chains_render() {
     }
 }
 
-/// A JSON column whose cast isn't `array` or `json` answers 501 on the Go target (coll-app's
-/// Locker: a `collection` cast, which reads a Collection): create() of a Locker, whose column is
-/// hidden (`LockerController@store`). Badge's `object` cast, which reads `{}` as an object where
-/// `array` reads a list, isn't modelled exactly on a JSON column on either target, so the model
-/// leaves the column out: a read of it (`@perks`) and a Badge as JSON, whose toArray() shows it
-/// (`@badge`), answer 501 naming the column and the cast.
+/// A JSON column whose cast isn't `array` or `json` isn't modelled exactly on either target, so
+/// the model leaves the column out (coll-app): create() of a Locker with one (a `collection` cast,
+/// which reads a Collection; the column is hidden, `LockerController@store`), and of Badge's
+/// (`object`, which reads `{}` as an object where `array` reads a list) a read (`@perks`) and the
+/// model as JSON, whose toArray() shows it (`@badge`), answer 501 naming the column and the cast.
 #[test]
 fn a_json_column_of_another_cast_answers_501() {
     let out = outputs("coll-app");
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
     let units = report["units"].as_array().unwrap();
-    let store = "handler:App\\Http\\Controllers\\LockerController@store";
-    let guarded = unit_gaps(units, store).iter().any(|g| {
-        g["construct"].as_str().is_some_and(|c| {
-            c.starts_with("laravel-go:") && c.contains("cast isn't `array` or `json`")
-        })
-    });
-    assert!(guarded, "{store}: {:?}", unit_gaps(units, store));
-    for id in [
-        "handler:App\\Http\\Controllers\\LockerController@perks",
-        "handler:App\\Http\\Controllers\\LockerController@badge",
+    for (id, column, cast) in [
+        ("store", "`Locker::contents`", "cast `collection`"),
+        ("perks", "`badges.perks`", "cast `object`"),
+        ("badge", "`badges.perks`", "cast `object`"),
     ] {
+        let id = &format!("handler:App\\Http\\Controllers\\LockerController@{id}");
         let named = unit_gaps(units, id).iter().any(|g| {
             let evidence = g["evidence"].as_str().unwrap_or("");
-            evidence.contains("`badges.perks`") && evidence.contains("cast `object`")
+            evidence.contains(column) && evidence.contains(cast)
         });
         assert!(named, "{id}: {:?}", unit_gaps(units, id));
     }
@@ -6363,6 +6365,26 @@ fn no_generated_go_route_reaches_a_policy_ability() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// yard-app: a model's JSON and its JSON columns are PHP's, or the handler answers 501 naming why
+/// (`common/model_json.rs`).
+#[test]
+fn a_model_s_json_is_php_s_or_a_named_501_on_go() {
+    let out = outputs("yard-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = model_json::check("go", &report);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// cellar-app: a validated array given to a model and a model's delete() do what PHP does, or the
+/// handler answers 501 naming why (`common/model_rows.rs`).
+#[test]
+fn a_model_s_whole_writes_and_deletes_are_php_s_or_a_named_501_on_go() {
+    let out = outputs("cellar-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = model_rows::check("go", &report);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// What is wrong with writes-app's routes of one group of cases (`common/model_writes.rs`), on
 /// both Laravel versions.
 fn model_writes(group: &str) -> Vec<String> {
@@ -7601,6 +7623,26 @@ fn a_broken_file_outside_the_running_app_changes_nothing() {
     opts.app_dir = unparsed_files::copy(&opts.app_dir, dir.path(), unparsed_files::write_unrelated);
     let difference = unparsed_files::first_difference(&expected, &outputs_of(&opts, false));
     assert!(difference.is_none(), "{difference:?}");
+}
+
+/// The framework's and Sanctum's own routes leave the app without a bridge where the generated app
+/// answers them, and go to PHP where it can't prove the answer.
+#[test]
+fn the_routes_laravel_registers_need_no_php_app() {
+    let opts = options("tx-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    framework_routes::check(
+        &generate,
+        &opts.app_dir,
+        &opts.php_facts,
+        "bridgeapp/bridge.go",
+    );
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

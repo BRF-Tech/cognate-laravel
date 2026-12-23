@@ -31,7 +31,7 @@ impl T<'_, '_> {
     ) -> Option<()> {
         if m.notes
             .iter()
-            .any(|n| n.contains("soft-deletes this model"))
+            .any(|n| n.contains("`SoftDeletes` to this model"))
         {
             self.gap(
                 line,

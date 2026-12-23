@@ -1,0 +1,95 @@
+{
+  "format": "cognate.review/1",
+  "how": "Each entry is a question the generator can't answer from the code. Either approve its proposal (copy it into a cognate.decisions/1 file, with your name in `by`, and pass that file to --decisions), or change the PHP as `owner_fix` says and generate again. Until then the generated code refuses.",
+  "items": [
+    {
+      "unit": "input:YardKPickedInput",
+      "kind": "authorization",
+      "question": "Who may submit `YardKPickedInput`? Reached by POST api/new/kPicked.",
+      "found": [
+        "`POST api/new/kPicked` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-1",
+        "unit": "input:YardKPickedInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/YardController.php",
+            "sha256": "1bff6a73f663316f6ee041f734a623c436aafcdbb2ccc62aed7828caade7a9a5"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/new/kPicked`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:YardKValidInput",
+      "kind": "authorization",
+      "question": "Who may submit `YardKValidInput`? Reached by POST api/new/kValid.",
+      "found": [
+        "`POST api/new/kValid` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-2",
+        "unit": "input:YardKValidInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/YardController.php",
+            "sha256": "1bff6a73f663316f6ee041f734a623c436aafcdbb2ccc62aed7828caade7a9a5"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/new/kValid`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    }
+  ],
+  "decisions": {
+    "format": "cognate.decisions/1",
+    "decisions": [
+      {
+        "id": "R-1",
+        "unit": "input:YardKPickedInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/YardController.php",
+            "sha256": "1bff6a73f663316f6ee041f734a623c436aafcdbb2ccc62aed7828caade7a9a5"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-2",
+        "unit": "input:YardKValidInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/YardController.php",
+            "sha256": "1bff6a73f663316f6ee041f734a623c436aafcdbb2ccc62aed7828caade7a9a5"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      }
+    ]
+  }
+}

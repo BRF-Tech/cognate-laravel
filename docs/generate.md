@@ -24,7 +24,7 @@ which routes can be judged that way.
 | `<APP_DIR>` | The PHP app. Only read: route files, controllers, models, jobs, commands, policies, Blade views, `config/*.php`, `composer.json`. `.env*` files are never opened. |
 | `--php-facts <FILE>` | `cognate.php-facts/1` from `php/bin/cognate-facts` ([php-facts.md](php-facts.md)): `route:list` with each route's `where()` constraints and router order, `model:show` for every model. Required. |
 | `--audit <FILE>` | `cognate.audit/1` from `cargo cognate audit` ([audit.md](audit.md)). Optional: it tells package code (Filament, Livewire, ...) from app code by layer, and package config files from app config files by package name. |
-| `--database <URL>` | The live schema. `sqlite:<path>` opens the file read-only. `pgsql:<database>` runs one catalog query through `psql`, with `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment (the password goes through `PGPASSWORD`, never the command line). |
+| `--database <URL>` | The live schema. `sqlite:<path>` opens the file read-only. `pgsql:<database>` runs one catalog query through `psql`, with `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment (the password goes through `PGPASSWORD`, never the command line). Any other URL stops the command: MySQL and MariaDB aren't supported yet, and are planned. |
 | `--pg-schema <NAME>` | A PostgreSQL schema to read, repeatable, in order. Default `public`. The first one is the default schema; give a tenant schema after it to type the tenant models. |
 | `--schema <FILE>` | A `cognate.db-schema/1` file instead of a database (every run writes one, see below). |
 | `--out <DIR>` | The crate's directory. Default `./cognate-generated`. A directory inside the app is refused; so is a non-empty directory that doesn't hold `cognate/report.json` from an earlier run. If a previous `cognate/bridge-adapters.json` or `cognate/php/cognate-bridge.php` would be left behind, generation stops before writing anything. Choose an empty `--out` or review and remove those files first. |
@@ -68,7 +68,7 @@ migrated: production, staging, or a test database built by the app's own migrati
                             route_redirects.rs: `Route::redirect()` routes; storage.rs: served disks
     http/middleware/        the app's own middleware: translated from handle(), or a stand-in
                             that answers 501; mod.rs: PHP's request accessors and attributes
-    http/inputs/            #[laravel::input] structs from inline validate() calls
+    http/inputs/            the rules of inline validate() calls
     jobs/                   one #[job] per queued job (app/Jobs)
     console/                one #[command] per console command (app/Console/Commands)
     policies/               one #[policy] per policy (app/Policies)
@@ -259,7 +259,7 @@ One `#[model]` struct per PHP model:
   a database default get `#[default]`; a single-column key other than `id` gets `#[key]`.
 - **Types**: PostgreSQL `bigint` → `i64`, `integer` → `i32`, `smallint` → `i16`, `boolean` →
   `bool`, `numeric` → `Decimal`, text types → `String`, `uuid` → `Uuid`, `json`/`jsonb` →
-  `serde_json::Value`, timestamps → `crate::clock::DbTime` (see [The clock](#the-clock)), `date`
+  `String`, or a JSON value under an `array` or `json` cast; timestamps → `crate::clock::DbTime` (see [The clock](#the-clock)), `date`
   → `Date`, `time` → `Time`, `bytea` → `Vec<u8>`, `inet` → `IpAddr`. SQLite by declared type.
   The types are the migrated database's, never read from the migrations' source. A column with
   no mapping (arrays, user-defined types) is left out and listed, and so is a column
@@ -307,25 +307,28 @@ One `#[model]` struct per PHP model:
   outside the app. On the model's own class, parents and traits, a call on `$this` counts too.
   A read or a write of a left-out column is a 501 naming why.
 - **Casts** from `model:show` refine the column type: `boolean` on a SQLite integer → `bool`,
-  `datetime` → `Timestamp`, `array`/`json` → `serde_json::Value`, `hashed` → `PasswordHash`
+  `datetime` → `Timestamp`, `array`/`json` → a JSON value (`crate::php::PhpJson`: read as PHP's
+  arrays are, an empty object as `[]`, and written with `json_encode()`'s bytes), `hashed` → `PasswordHash`
   (always `#[serde(skip)]`), a PHP string-backed enum → a generated Rust enum (`#[derive(Enum)]`,
   one variant per case, `#[serde(rename)]` to the stored value). A cast the generator doesn't
-  model exactly on the column's type (`object`, a date cast with a format, `json:unicode`, an
-  integer-backed enum, a custom cast class, `string` on an integer column, ...) leaves the
+  model exactly on the column's type (`object`, `collection`, Eloquent's `AsArrayObject` and
+  `AsCollection`, a date cast with a format, `json:unicode`, an integer-backed enum, a custom cast class, `string` on an integer column, ...) leaves the
   column out, the gap naming the cast and the column type; the column never keeps its bare type
   under a cast PHP applies. `encrypted` casts are kept as stored text and left out of JSON
-  (decrypting them isn't generated yet).
+  (decrypting them isn't generated yet). A `json`/`jsonb` column without a cast is the text the
+  database returns, as in PHP; writing anything but text or null to it answers 501.
 - **Casts model:show didn't confirm.** `model:show` lists no attributes for a table it can't
   read (a tenant's), and may miss a column. A column it didn't list takes the cast the model's
   own source proves, when the generator models that cast exactly on the column's type, as if
   `model:show` had confirmed it: an integer cast on an integer column, `string` on text,
   `boolean` on `boolean`, a float cast on a float column, `datetime` on a timestamp, `date` on a
-  date, `decimal:N` on a numeric column of scale N, `array`, `json` or `collection` (or
-  Eloquent's `AsArrayObject`/`AsCollection`) on a JSON column, and a security cast on text
+  date, `decimal:N` on a numeric column of scale N, `array` or `json` on a JSON column, and a
+  security cast on text
   (`encrypted`, `encrypted:*`, `hashed`, Eloquent's `AsEncrypted*` classes), which is then
   translated or answers 501 as a confirmed one. The source proves the
   cast set when the model extends Eloquent's `Model`, `Foundation\Auth\User` or `Pivot`
-  directly, uses only `SoftDeletes`, `HasFactory` and `Notifiable` (full names), declares
+  directly, uses only `SoftDeletes`, `HasFactory`, `Notifiable` and Sanctum's `HasApiTokens`
+  (4.0.0 to 4.5.0; full names), declares
   `casts()` and `$casts` as literal arrays, never calls `mergeCasts()` or writes
   `$this->casts`, overrides none of the methods that build the set (`getCasts()`,
   `getKeyType()`, `usesTimestamps()`, ...) and gives `$primaryKey`, `$keyType`, `$incrementing`,
@@ -363,9 +366,8 @@ One `#[model]` struct per PHP model:
   used: `$model->col` and `$model->getAttribute('col')` answer 501, as does a write that
   Eloquent stamps a left-out `created_at` (an insert) or `updated_at` (every write) on, and a
   view that reads a property named like a column a model of its data, or one their relations
-  reach, leaves out. A write whose keys aren't literal (`create($data)`, `update($data)`,
-  `fill()`, `firstOrCreate()`, `updateOrCreate()`, `firstOrNew()` with a computed array) answers
-  501 already, whatever the model leaves out.
+  reach, leaves out. A write whose keys aren't known (an array that is neither literal nor
+  [validated](#writes-of-a-validated-array)) answers 501 already, whatever the model leaves out.
 - **Hidden** attributes (`$hidden`, or outside `$visible`) get `#[serde(skip)]`. For a column
   `model:show` didn't list, the model's own `$hidden` and `$visible` decide, with the names
   its `#[Hidden]` and `#[Visible]` add, when its source proves them: both literal arrays of
@@ -591,6 +593,20 @@ does between two PHP requests; the differential test's noise baseline filters it
 `DiagnosingHealth` listener, or an app name that isn't `env('APP_NAME', 'Laravel')`, keeps
 Laravel Rust's own `.health()` and a gap.
 
+Since Laravel 13.45 the route is the `HealthCheck` controller, which also answers `{"status": "up"}`
+to a request that expects JSON. The generated page does the same. When the app listens to
+`DiagnosingHealth`, or the page can't be rendered by rules, that route goes to PHP.
+
+**`Route::view('/about', 'about')`** renders the converted view, and Sanctum's
+**`/sanctum/csrf-cookie`** answers PHP's empty `204` with the `web` group's `XSRF-TOKEN` cookie. A
+`Route::view()` with data, another status or headers, or whose view isn't converted in full, goes
+to PHP as before.
+
+**Whether the app needs PHP.** `needs_php` in `cognate/report.json`, printed after the coverage,
+lists every route, handler, guard and tenant the generated app answers through the PHP app. With
+an empty list it runs on its own, with its own session. With any entry, the `web` routes use PHP's
+session and need the PHP app running. Changing or removing the listed parts makes it independent.
+
 **Middleware** with a Laravel Rust counterpart is mapped: `auth` (default guard) →
 `Authenticate`, `guest` → `RedirectIfAuthenticated`, `verified` → `RequireVerifiedEmail`,
 `signed` → `ValidateSignature`. The `web` group's members (cookies, session, CSRF) and
@@ -707,7 +723,8 @@ How the app configures Laravel's own middleware comes from the booted app as wel
 | `trustProxies(at:)`, `config/trustedproxy.php` | applied while `TRUSTED_PROXIES` is unset: addresses, networks, and the string `'*'` for whoever connects. `501` on every route: a value the code computes, a call under a condition or outside `withMiddleware()`, `REMOTE_ADDR`, `PRIVATE_SUBNETS`, a `*` inside a list (PHP trusts nobody for it), a middleware of the app's before `TrustProxies` |
 | `trustProxies(headers:)` | Laravel's default, with or without `X-Forwarded-Prefix`; any other set is `501` on every route |
 | `trustHosts()` | adds `TrustHosts` to the global middleware: `501` on every route. Without it any `Host` is served, in production too |
-| `trimStrings(except:)`, `convertEmptyStringsToNull(except:)`, `TrimStrings::skipWhen()`, `ConvertEmptyStringsToNull::skipWhen()` | `501` on every route. Livewire's own callback isn't counted: it leaves the input of a request with an `X-Livewire` header as sent, and Livewire's script sends that header to its own endpoint only, which PHP answers. **Limit:** a request some other client sends to a translated route with that header is trimmed, and PHP wouldn't trim it. The callback is known by its code (Livewire 3.0.0, 3.6.4 and 4.0.0 read); one that differs is a `501` |
+| `trimStrings(except: [..])` with a list of keys | applied, `*` included, next to Laravel's `current_password`, `password` and `password_confirmation`: that input reaches the app with its spaces |
+| `trimStrings(except: [fn ..])`, `convertEmptyStringsToNull(except:)`, `TrimStrings::skipWhen()`, `ConvertEmptyStringsToNull::skipWhen()` | `501` on every route. Livewire's own callback isn't counted: it leaves the input of a request with an `X-Livewire` header as sent, and Livewire's script sends that header to its own endpoint only, which PHP answers. **Limit:** a request some other client sends to a translated route with that header is trimmed, and PHP wouldn't trim it. The callback is known by its code (Livewire 3.0.0, 3.6.4 and 4.0.0 read); one that differs is a `501` |
 | `encryptCookies(except:)` | nothing to do, unless it names the session cookie or `XSRF-TOKEN`: `501` on the `web` routes, as for `EncryptCookies::serialize()` |
 | `validateSignatures(except:)` | `501` on the `signed` routes |
 | `redirectGuestsTo()`, `redirectUsersTo()` | `501` on the `auth` and the `guest` routes. Laravel's default is applied: a guest goes to the route named `login`, a logged-in user to the route named (or at the path) `dashboard` or `home`, else to `/` |
@@ -2097,36 +2114,49 @@ SHA-256). An answer takes precedence over a proof.
 
 ## Validated inputs
 
-Each inline `$request->validate([...])` (and `request()->validate`) becomes a
-`#[laravel::input]` struct in `src/http/inputs/`:
+Each inline `$request->validate([...])` (and `request()->validate`) is generated with its rules as
+the app wrote them (`src/http/inputs/`), in PHP's order, and the generated `src/http/rules.rs` runs
+them as Laravel's validator does:
 
-- **Types** from the rules: `integer` → `i64`, `numeric` → `f64`, `boolean` → `bool`, `array` →
-  `Vec<serde_json::Value>`, `file`/`image` → `UploadedFile`, otherwise `String`.
-- **Presence**: `required` → `T`; `nullable` → `Option<T>`; neither → `Sometimes<T>` (may be
-  left out, never null, like PHP); `required|nullable` → `Option<T>` with `present`.
-- **Rules**: `max`/`min`/`between` by type (`max_length`, `max_value`, `max_items`,
-  `max_kilobytes`), `in` → `one_of`, `regex` (checked to compile as a Rust regex), `exists`/
-  `unique` (table form), `email`, `url`, `uuid`, `alpha_dash`, `date_format`, `confirmed`,
-  `after:today`, ... Rules without a mapping are listed on the struct and in the report. PHP's
-  `date` accepts anything `strtotime()` parses; Laravel Rust's takes a calendar date, so it is
-  noted.
+- **On the value as the request sent it.** `7`, `7.0`, `"7"` and `true` stay different values.
+  Validation never converts one: `integer` takes `"7"`, and `$data['count']` is then the text `"7"`,
+  as in PHP. An answer that returns it sends `"7"`.
+- **Field by field, rule by rule**, with `bail`, `nullable`, `sometimes`, the rules that run on a
+  missing value (`required`, `present`, `filled`, `accepted`, ..) and Laravel's English messages.
+  The second and third arguments of `validate()` (messages and attribute names) are read when they
+  are literal arrays.
+- **Nested keys** (`address.city`, `tags.*`, `lines.*.name`) are opened on the request's own data, and
+  the validated array is put together as PHP does it.
+- `Rule::enum`, `Rule::in`, `Rule::notIn`, `Rule::exists` and `Rule::unique` are read as the rules they
+  stand for, `->ignore($model)` and `'unique:posts,slug,'.$post->id` included.
+- Text is trimmed first, as the `TrimStrings` middleware does it: the same characters, and not under
+  `password`, `password_confirmation`, `current_password` and the names the app adds.
+- **What it doesn't follow answers `501`, and only when PHP would have run it**: another rule object, a
+  closure, a key that starts with `*`, an argument or a kind of value that isn't covered. No rule is
+  skipped. The report lists what can be told ahead of a request.
+- `date` and the comparisons with a date read `Y-m-d`, `Y-m-d H:i`, `Y-m-d H:i:s` and ISO 8601
+  text; other text that `strtotime()` may read answers `501`.
+- `exists` and `unique` ask the default connection, for a column of a model the app has.
+- An app with validation lines in its own language files gets its accepted requests answered; a
+  refused one answers `501`, because the message would be the app's.
+
+A validated value the translated code uses as a number, a text or a boolean must have that PHP type,
+or the request answers `501`. On its way to a column of whole numbers, or into a query on one, the
+text of a whole number is taken too, as the database takes it.
+
+`crates/cognate-gen/tests/fixtures/rules.json` holds the answers of Laravel 13 (PHP 8.4) and
+Laravel 12 (PHP 8.3) for the rules with values of every JSON type. The tests require each answer to
+be PHP's or a `501` whose reason the test lists.
 
 **Query values.** For ordinary `input()` reads, a form or JSON object supplies the first
 value for each key. The query fills only missing keys, so a body value of `null` still
 wins. On a bodyless `GET` or a `text/plain` POST with `?name=A`, `input('name')` reads
 `A`. The same query fallback works with an empty JSON body or a JSON list.
 
-When validation needs a query field and there is no form or JSON object to merge it
-into, the generated Rust validator supports flat, required or nullable text fields,
-including literal `in` and `not_in` choices. Authorization and rule selection keep the
-original request. A denial remains `403`. For a client that asks for JSON with
-`Accept: application/json`, invalid input produces
-`422`. An unrelated query parameter does not replace a missing required field.
-
-If the validator depends on another kind of rule, cannot decode a query value as text
-or would need to redirect a browser with flashed input, this query path returns a
-[documented `501`](#run-time-guards). A form or JSON object continues through the
-request validator with body values taking precedence.
+Validation reads the same input. `authorize` sees the original request and runs first: a denial is
+`403`. A browser's refused request redirects back with its input. When that input includes query
+values and there is no form or JSON object to merge them into, the redirect is a
+[documented `501`](#run-time-guards).
 
 **Who may submit it** is derived from the middleware of every route that reaches the method:
 
@@ -2202,7 +2232,7 @@ The translator covers:
   (`query`/`where`/`orderBy`/`orderByDesc`/`latest`/`oldest`/`limit`/`take`, then `get`,
   `get([columns])`, `first`, `firstOrFail`, `count`, `exists`), model field reads, `load()` of
   generated relations;
-- a first `$data = $request->validate([...])`, which becomes the handler's `Valid<Input>`;
+- a first `$data = $request->validate([...])`, which runs once the route's models are bound;
 - `view('name', [...])`: the Blade view is converted to MiniJinja (below), the data passed as
   JSON, and the relations the view reads on a model (`$note->user->name`) are loaded before
   rendering, since Laravel Rust panics on a relation that isn't loaded and Blade loads it lazily;
@@ -2243,7 +2273,9 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   included): `where` (two or three arguments), `whereKey`, `whereNull`/`whereNotNull`,
   `whereIn`/`whereNotIn` with a list, `orderBy`, `latest`/`oldest`, `limit`, `lockForUpdate`,
   local scopes (`->inSeason()`, inlined from `scopeInSeason`), then `get`, `first`, `firstOrFail`,
-  `count`, `exists`, `find`/`findOrFail`, `pluck('col')->all()`; `Model::create([...])`,
+  `count`, `exists`, `find`/`findOrFail`, `pluck('col')->all()`; `$model->delete()`,
+  `Model::findOrFail($id)->delete()` and `Model::destroy($id)` with one key, each with the model's
+  `deleted` observers (a `deleting` one, which can stop it, answers 501); `Model::create([...])`,
   `$parent->relation()->create([...])`, `firstOrCreate`, `$model->update([...])`, `increment`/
   `decrement`, `fresh()`, `refresh()`, attributes set on a model and written by `save()`
   (below), `wasRecentlyCreated` after `create()`/`firstOrCreate()`. Relation properties
@@ -2266,8 +2298,9 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   the type the branches agree on; `abort_if`/`abort_unless` with a message; `$x ??= ..`;
   `tenancy()->initialize($tenant)` in a handler or a function returning a response (the rest of
   the block runs in the tenant, as in a middleware; when the rest can't be translated in full,
-  its guard prefix runs there and answers 501 where it stops); `$model->load(..)`/`loadMissing(..)` are
-  no-ops (relation reads query where they stand); `config('file.key')` reads the value PHP's
+  its guard prefix runs there and answers 501 where it stops); `$model->load(..)`/`loadMissing(..)` as
+  statements are no-ops (relation reads query where they stand), and JSON of that model answers
+  501 afterwards ([Relations in a model's JSON](#relations-in-a-models-json)); `config('file.key')` reads the value PHP's
   config files give it (with translated services).
 - **The tenant.** `tenant()?->getTenantKey()` and `tenancy()->initialized` read the tenant the
   bridge put around the request (`cognate::current_context("tenant")`: the translated tenancy
@@ -2718,6 +2751,42 @@ A guard-prefix route never counts in `routes.complete`: the differential test ju
 paths, and its success path answers 501. A prefix is kept only when the body's first statement
 is translated, no handler parameter is a gap, and the prefix doesn't already end every path.
 
+### Relations in a model's JSON
+
+PHP loads a relation on the model object, and the object's JSON shows it from then on. The
+generated model holds the relations of `with()` and of `load()` used as a value
+(`response()->json($post->load('comments'))`); those are in its JSON as in PHP's. JSON of a model
+answers 501, naming the relation, when PHP loaded it another way: `load()` or `loadMissing()` as a
+statement, a read of the relation (`$post->author`), or either one in a loop, a closure or a
+function the model was passed to. The check doesn't look at the order of the statements: a read
+after the JSON counts too.
+
+PHP shows the models of a many-to-many relation with their `pivot` (or the name `as()` gave it).
+That isn't generated: JSON that shows such a relation answers 501.
+
+A column whose name the generated code can't use for a field (`key`, `load`, `first`, `get`) has
+another field name (`key_column`); JSON, queries and writes use the column's own.
+
+### JSON of a model the request created
+
+`create()` gives PHP a model with the attributes it was given and what Eloquent adds: a relation's
+foreign key, a `HasUuids` key, `updated_at`, `created_at`, the new `id`, in that order. Columns the
+request didn't give aren't in its JSON, not even as null. The generated model is the whole row, so
+its JSON is written from the list of columns PHP's model has; `refresh()` and `fresh()` have every
+column in both. A row `firstOrCreate()` or `updateOrCreate()` found shows every column, one it
+created only what it was given.
+
+JSON of a created model answers 501 where the generator doesn't know that list, or PHP keeps the
+given value in another form until the row is read again: `create()` with an array
+whose keys aren't known ([below](#writes-of-a-validated-array)), a model with `$attributes` defaults, a model
+`firstOrNew()` gave, an attribute set in a branch, a variable set in two branches, a second name for
+the same model, and a model another function returns after it changed it. Reading a column the
+create wasn't given is null in PHP; where the table has a default for it, the read answers 501.
+
+A model returned from a route (`return $post;`) answers 201 when the request created it and 200
+otherwise, as PHP's router does. Where it may be either (`return Post::firstOrCreate(..)`) the route
+answers 501.
+
 ### What Eloquent adds to a write, and leaves out
 
 A model's write is translated only when what Eloquent does around the given values is known. The
@@ -2739,7 +2808,8 @@ in the checked list makes them unknown, and the write answers 501 with the reaso
   `firstOrNew()`, `firstOrCreate()` and `updateOrCreate()` keep the keys the model fills
   (`$fillable`, `$guarded`; on Laravel 13 `#[Fillable]`, `#[Guarded]` and `#[Unguarded]` too, which
   Laravel 12 doesn't read) and leave the others out, as PHP does. The arrays have literal keys, so
-  the choice is made when the code is generated; an array the code builds is still a gap. A key is
+  the choice is made when the code is generated; so has a validated array
+  ([below](#writes-of-a-validated-array)), and any other array the code builds is a gap. A key is
   left out only when PHP can't do anything else with it: php-facts says the booted app neither lifts
   the guards nor makes a dropped key throw (`laravel.mass_assignment`), no code of the app calls
   `unguard()`, `reguard()`, `unguarded()`, `shouldBeStrict()` or
@@ -2752,6 +2822,18 @@ in the checked list makes them unknown, and the write answers 501 with the reaso
   `forceFill()`, an assignment, a query's `update()` and the foreign key a relation's write sets
   aren't filtered. With php-facts from before `laravel.mass_assignment`, a write whose keys are all
   fillable is translated and any other is a gap.
+
+### Writes of a validated array
+
+`create($data)`, `update($data)`, `fill($data)->save()`, `new Post($data)` with `save()` and a
+relation's `create($data)` are translated where `$data` came from `$request->validate([...])` with
+rules the generator reads. The keys are the rules' keys, so the fillable filter is applied when the
+code is generated. A key without `required` may be missing from the request: PHP then leaves the
+column alone, and so does the generated write; `null` sent for a `nullable` key is written as null.
+The model's JSON shows only what was sent.
+
+The array may be changed on the way: `$data['user_id'] = ..`, `array_merge($data, [..])`,
+`[...$data, ..]`, `unset($data['x'])`. Any other way to build it answers 501.
 
 These rules only take writes away. A write that fires a model event is translated only when the
 listeners of that event are known and translated too ([model events](#transactions-jobs-and-model-events)); a query's
@@ -2783,7 +2865,10 @@ translated and refused forms, with PHP's answers on Laravel 12 and 13.
 - **`increment()`/`decrement()` of a nullable column.** laravel-rust 0.1.5's `update!` arithmetic
   takes non-null columns only (`Increment<T>`/`Decrement<T>`, laravel-rust-database
   `model/write.rs:295-310`), so the string-keyed update writes `col = col + n` as Laravel's query
-  does (NULL stays NULL), and the model gets PHP's `null + n`.
+  does (NULL stays NULL), and the model gets PHP's `null + n`. The row's `updated_at` is set and
+  the model's isn't, as in PHP (Laravel 13 `Builder::addUpdatedAtColumn`): the model's JSON shows
+  the time it had. Other columns written with it (the third argument) answer 501, and so do
+  `incrementEach()`, `decrementEach()` and the `..Quietly()` forms.
 - **`getChanges()` in an `updated` observer** after `increment()`/`decrement()` (Laravel 13
   `Model::incrementOrDecrement`): the column it moved, as its new value, when the amount is a
   non-zero literal. After `update()` (its dirty attributes) it is still a gap.
@@ -4241,11 +4326,6 @@ differential test covers behaviour, on the same requests.
   `Y-m-d H:i(:s(.u))`, `T` or a space, `Z` or an offset) are written as PHP writes them, any other
   text answers 501. No recorded request sends the field. Closing it means porting
   timelib's date grammar (PHP's `parse_date.re`) into `src/php.rs`: producible, but its own item.
-- A JSON column (`array`/`json` cast) is written by laravel-rust from a `serde_json::Value`, so its
-  text is serde_json's: a `/` is written as `/` (PHP's `json_encode()` writes `\/`) and non-ASCII
-  text as UTF-8 (PHP: `\uXXXX`). The values decode the same; a raw-text comparison of such a column
-  differs. This reaches the logbook/audit tables `getChanges()` fills: a `hashed` value (bcrypt's
-  alphabet has `/`) or an array cast's text inside the changes.
 - The shared cache store covers `return Cache::rememberForever()` / `sear()` / `remember()` (an
   integer or `null` time to live) as a statement of one of the app's functions, and
   `Cache::forget()` as a statement anywhere, on the `database` and `array` stores; the value

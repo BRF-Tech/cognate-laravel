@@ -83,21 +83,18 @@ pub fn policy_names(ir: &App) -> Vec<String> {
         .collect()
 }
 
-/// Only the generated query validator calls the form request's own authorization
+/// Only the generated validator calls the form request's own authorization
 /// hook. Keep checking the rest of the function and every other authorize call.
 fn request_guard(path: &str, text: &str) -> Option<usize> {
-    if path != "src/http/php_input.rs" {
+    if path != "src/http/rules.rs" {
         return None;
     }
     let mut body = text
         .lines()
         .enumerate()
-        .skip_while(|(_, line)| *line != "pub async fn validate<T>(")
+        .skip_while(|(_, line)| !line.starts_with("pub async fn validate<T>("))
         .take_while(|(_, line)| *line != "}");
-    body.find(|(_, line)| {
-        line.trim()
-            == "T: serde::de::DeserializeOwned + laravel::validation::ValidatesRequest + Send,"
-    })?;
+    body.find(|(_, line)| line.trim() == "T: serde::de::DeserializeOwned + Input + Send,")?;
     let (at, _) = body.find(|(_, line)| line.trim() == "if !T::authorize(request).await? {")?;
     let (_, refusal) = body.next()?;
     (refusal.trim() == r#"return Err(laravel::abort_with(403, "This action is unauthorized."));"#)
@@ -180,12 +177,10 @@ pub fn check_code(app: &str, files: &BTreeMap<String, String>, names: &[String])
 
 #[test]
 fn only_the_generated_form_request_guard_is_exempt() {
-    let path = "src/http/php_input.rs";
-    let input = r#"pub async fn validate<T>(
-    request: &mut Request,
-) -> laravel::Result<T>
+    let path = "src/http/rules.rs";
+    let input = r#"pub async fn validate<T>(request: &mut Request, ignored: &[String]) -> laravel::Result<Valid>
 where
-    T: serde::de::DeserializeOwned + laravel::validation::ValidatesRequest + Send,
+    T: serde::de::DeserializeOwned + Input + Send,
 {
     if !T::authorize(request).await? {
         return Err(laravel::abort_with(403, "This action is unauthorized."));
@@ -197,7 +192,10 @@ where
     };
     assert_eq!(count(path, input), 0);
     assert_eq!(count("src/http/handlers/x.rs", input), 1);
-    assert_eq!(count(path, &input.replace("ValidatesRequest", "Policy")), 1);
+    assert_eq!(
+        count(path, &input.replace("Input + Send", "Policy + Send")),
+        1
+    );
     assert_eq!(count(path, &input.replace("403", "200")), 1);
     for call in [
         "Gate::authorize(request)",

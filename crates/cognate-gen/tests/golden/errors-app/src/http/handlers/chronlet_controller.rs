@@ -396,7 +396,7 @@ pub async fn update_jstamp_null(Params(chronlet_key): Params<i64>) -> laravel::R
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     {
-        let cognate_v0 = crate::php::none().map(crate::clock::db_time);
+        let cognate_v0 = crate::php::none::<crate::clock::DbTime>();
         if crate::php::time_changed_opt(cognate_v0, chronlet.jstamp) {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
             laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;

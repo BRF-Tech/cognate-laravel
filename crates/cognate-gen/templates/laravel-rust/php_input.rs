@@ -204,6 +204,16 @@ fn query_values(request: &Request) -> laravel::Result<Map<String, Value>> {
     }
 }
 
+/// A multipart form, the only body with uploaded files.
+pub fn multipart(request: &Request) -> bool {
+    rust_kind(request.header(header::CONTENT_TYPE)) == RustKind::Multipart
+}
+
+/// Whether laravel-rust's own input has the query's keys, once validating merged them.
+pub fn merges_query(request: &Request) -> bool {
+    has_form(request) || json_object(request) || request.uri().query().is_none_or(str::is_empty)
+}
+
 fn has_form(request: &Request) -> bool {
     matches!(rust_kind(request.header(header::CONTENT_TYPE)), RustKind::Form | RustKind::Multipart)
 }
@@ -359,55 +369,13 @@ fn json_object(request: &Request) -> bool {
         && request.content().is_some_and(|body| body.trim_ascii_start().starts_with(b"{"))
 }
 
-/// What [`before_validate`] asks of an input's rules.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct RuleKeys {
-    /// A rule key is a number or starts with `*`.
-    pub odd: bool,
-    /// The keys with a `lowercase` rule, and those with an `uppercase` one.
-    pub lowercase: &'static [&'static str],
-    pub uppercase: &'static [&'static str],
-}
-
-impl From<bool> for RuleKeys {
-    fn from(odd: bool) -> Self {
-        Self {
-            odd,
-            ..Self::default()
-        }
-    }
-}
-
-/// Before `$request->validate([...])`: the body read, and `501` where laravel-rust's validation
-/// would answer otherwise than PHP's:
-///
-/// - a rule key is all digits or starts with `*` and the JSON body is a non-empty list or a scalar
-///   (PHP's input then has keys `0`, `1`, ..; laravel-rust's none);
-/// - a `lowercase` or `uppercase` rule of a value that isn't text (PHP compares `mb_strtolower()`'s
-///   text with the value by `===`, laravel-rust with the value's text), or of a text PHP 8.3 to 8.6
-///   don't all map alike (`crate::php_case`).
-pub async fn before_validate(request: &mut Request, rules: impl Into<RuleKeys>) -> laravel::Result<()> {
-    let rules = rules.into();
+/// Before `$request->validate([...])` (src/http/rules.rs): the body read and the query merged into
+/// it, and `501` for a JSON body that is a non-empty list or a scalar when a rule key is a number or
+/// starts with `*` (`odd`): PHP's input then has keys `0`, `1`, ..; laravel-rust's none.
+pub async fn before_validate(request: &mut Request, odd: bool) -> laravel::Result<()> {
     here(request)?;
     request.load_input().await?;
-    if !rules.lowercase.is_empty() || !rules.uppercase.is_empty() {
-        let tree = request.parse::<Map<String, Value>>()?;
-        let settled: [(&[&str], fn(&str) -> bool); 2] = [
-            (rules.lowercase, crate::php_case::lower_settled),
-            (rules.uppercase, crate::php_case::upper_settled),
-        ];
-        for (keys, settled) in settled {
-            for value in keys.iter().filter_map(|key| tree.get(*key)) {
-                match value {
-                    Value::Null => {}
-                    Value::String(text) if settled(text) => {}
-                    Value::String(_) => return Err(not_here(request, crate::php_case::GAP)),
-                    _ => return Err(not_here(request, "a value that isn't text under a `lowercase` or `uppercase` rule")),
-                }
-            }
-        }
-    }
-    if rules.odd && request.extension::<NonObjectJson>().is_some() {
+    if odd && request.extension::<NonObjectJson>().is_some() {
         return Err(not_here(
             request,
             "a JSON body that is a list or a scalar, validated with a rule key that is a number or starts with `*`",
@@ -422,55 +390,6 @@ pub async fn before_validate(request: &mut Request, rules: impl Into<RuleKeys>) 
         }
     }
     Ok(())
-}
-
-/// Keep authorization and rule selection on the original request. Only
-/// generated text validators with request-independent rules can validate
-/// a query when the framework has no body input object to transform.
-pub async fn validate<T>(
-    request: &mut Request,
-    rules: impl Into<RuleKeys>,
-    keys: &[&str],
-    query_text: bool,
-) -> laravel::Result<T>
-where
-    T: serde::de::DeserializeOwned + laravel::validation::ValidatesRequest + Send,
-{
-    before_validate(request, rules).await?;
-    let query = (!has_form(request) && !json_object(request) && !keys.is_empty() && request.uri().query().is_some())
-        .then(|| query_values(request));
-    if query_text && let Some(Ok(query)) = &query && keys.iter().any(|key| query.contains_key(*key)) {
-        if !T::authorize(request).await? {
-            return Err(laravel::abort_with(403, "This action is unauthorized."));
-        }
-        let mut value: T = serde_json::from_value(Value::Object(query.clone()))
-            .map_err(|_| not_here(request, "query fields that do not decode as plain text"))?;
-        value.transform();
-        let rules = value.rules(request, T::declared_rules()).await?;
-        match rules.validate(query).await {
-            // Standalone validation cannot flash old input for a browser redirect.
-            Err(laravel::validation::ValidationError::Invalid(_)) if !request.wants_json() => {
-                return Err(not_here(request, "a validation redirect with old query input"));
-            }
-            result => result?,
-        }
-        return Ok(value);
-    }
-
-    // Even on an unsupported query, honor authorization failures first.
-    let result = match request.validate::<T>().await {
-        Err(laravel::validation::ValidationError::Failed(error)) => return Err(error),
-        result => result,
-    };
-    if let Some(query) = query {
-        let query = query?;
-        if let Some(key) = keys.iter().copied().find(|key| query.contains_key(*key)) {
-            return Err(not_here(request, &format!(
-                "validation cannot read query field `{key}` without a body input object"
-            )));
-        }
-    }
-    Ok(result?)
 }
 
 /// PHP's `$request->input()`: add the transformed query when there was no form merge.

@@ -6,22 +6,30 @@
 #![allow(dead_code)]
 
 
+use crate::http::rules::{Input, Rule, Rules};
+
 /// From `$request->validate([...])` in `App\Http\Controllers\NotePageController@store` (app/Http/Controllers/NotePageController.php:20).
 ///
 /// Who may submit it: any logged-in user, from the route middleware (POST notes: auth).
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 #[validate(authenticated)]
 pub struct NotePageStoreInput {
-    #[validate(required, max_length(100))]
-    pub title: String,
-    pub body: Option<String>,
+    pub title: Option<serde_json::Value>,
+    pub body: Option<serde_json::Value>,
 }
 
-impl NotePageStoreInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["title", "body"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = false;
+impl Input for NotePageStoreInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("title", &[Rule::Text("required"), Rule::Text("string"), Rule::Text("max:100")]),
+            ("body", &[Rule::Text("nullable"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }

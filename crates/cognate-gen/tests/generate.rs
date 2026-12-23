@@ -156,6 +156,12 @@ use std::path::{Path, PathBuf};
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "common/model_json.rs"]
+mod model_json;
+#[path = "common/model_rows.rs"]
+mod model_rows;
+#[path = "common/framework_routes.rs"]
+mod framework_routes;
 #[path = "common/model_events.rs"]
 mod model_events;
 #[path = "common/model_writes.rs"]
@@ -211,6 +217,8 @@ const FIXTURES: &[&str] = &[
     "handles-app",
     "keyed-app",
     "writes-app",
+    "yard-app",
+    "cellar-app",
 ];
 
 fn root() -> PathBuf {
@@ -269,6 +277,8 @@ fn options(fixture: &str) -> Options {
             "keyed-fixture-rust",
         ),
         "writes-app" => (fixtures.join("app"), "writes-fixture-rust"),
+        "yard-app" => (fixtures.join("app"), "yard-fixture-rust"),
+        "cellar-app" => (fixtures.join("app"), "cellar-fixture-rust"),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
     Options {
@@ -628,7 +638,8 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
         }
         if *fixture == "routes-app" {
             // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
-            // route-methods table's rows, and the barges routes', for validate-order.json's.
+            // route-methods table's rows, the barges routes', for validate-order.json's, and the
+            // chests routes', for row-routes.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
@@ -637,6 +648,9 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "BargeRigInput",
                     "BargeSealInput",
                     "BargeWeighInput",
+                    "ChestMoveInput",
+                    "ChestStoreInput",
+                    "ChestUpdateInput",
                     "FlashStoreInput",
                     "RaftShowInput",
                     "SkiffAttachInput",
@@ -753,6 +767,9 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "BargeRigInput",
             "BargeSealInput",
             "BargeWeighInput",
+            "ChestMoveInput",
+            "ChestStoreInput",
+            "ChestUpdateInput",
             "FlashStoreInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
@@ -787,6 +804,9 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:BargeRigInput",
             "input:BargeSealInput",
             "input:BargeWeighInput",
+            "input:ChestMoveInput",
+            "input:ChestStoreInput",
+            "input:ChestUpdateInput",
             "input:FlashStoreInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
@@ -800,7 +820,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 8, "{warned:?}");
+    assert_eq!(warned.len(), 11, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -1650,7 +1670,10 @@ fn inputs_take_their_authorization_from_middleware() {
         inputs.contains("#[validate(authenticated)]\npub struct NoteStoreInput"),
         "{inputs}"
     );
-    assert!(inputs.contains("pub body: Option<String>,"), "{inputs}");
+    assert!(
+        inputs.contains("(\"body\", &[Rule::Text(\"nullable\"), Rule::Text(\"string\")]),"),
+        "{inputs}"
+    );
 }
 
 #[test]
@@ -1939,7 +1962,7 @@ fn the_v0_11_collection_and_view_rules() {
     );
     assert!(out.contains_key("resources/views-ns/catalog/cover.html"));
     assert!(out.contains_key("resources/views-ns/catalog/spine.html"));
-    assert!(genres.contains("crate::php::php_json_encode"), "{genres}");
+    assert!(genres.contains("crate::php::PhpJson::text"), "{genres}");
     let shelves = &out["src/http/handlers/shelf_controller.rs"];
     assert!(
         shelves.contains(".with(Shelf::books.with(Book::shelf))"),
@@ -4940,7 +4963,7 @@ fn json_columns_and_nullsafe_chains() {
 /// has no attributes for them. tenant-app's Sketch declares the cast in its own `$casts` and
 /// extends Eloquent's `Model` with no trait, so its cast set is provable: the Rust target renders
 /// a read of `layers`, the model as JSON and create() as it renders any `jsonb` column, the field
-/// holding a `serde_json::Value`, with no gap. Mural takes the cast from a trait's casts(), so its
+/// holding a `crate::php::PhpJson`, with no gap. Mural takes the cast from a trait's casts(), so its
 /// cast set isn't provable and the same three answer 501
 /// (`a_model_whose_cast_set_isn_t_provable_leaves_out_the_columns_model_show_didn_t_list`). The
 /// Go target's tests are golden.rs' `a_json_column_cast_only_in_the_model_s_own_source_renders`
@@ -4967,7 +4990,7 @@ fn a_json_cast_model_show_doesn_t_report_renders_only_on_a_provable_cast_set() {
         .expect("src/models/sketch.rs")
         .contents;
     assert!(
-        code.contains("pub layers: Option<serde_json::Value>,"),
+        code.contains("pub layers: Option<crate::php::PhpJson>,"),
         "{code}"
     );
 }
@@ -6347,8 +6370,8 @@ const TRAIT_CAST_PATHS: &[(&str, &str, &str, &[&str])] = &[
 /// `hashed` column, bumps `updated_at` and calls the `updated` observer exactly when the hash
 /// changed, as `originalIsEquivalent` compares the hashes (php/tests/fixtures/secure-casts.json's
 /// `dirty`: the same plain text is a new hash, a hash is kept); an `encrypted` one answers 501. A
-/// value cached with a collection cast from a trait (cache-app `Galley`) answers 501: PHP caches
-/// the collection object.
+/// column with a collection cast from a trait (cache-app `Galley`) is left out, and caching it
+/// answers 501.
 #[test]
 fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
     let out = outputs("errors-app");
@@ -6356,7 +6379,7 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
     let mut bad = cast_path_rows(&report, TRAIT_CAST_PATHS);
     let body = |m: &str| handler_fn(&out, "HeirletController", m).unwrap_or_default();
     // `firstOrCreate()`'s model is `cognate_upserted`, the others' `heirlet`.
-    let list = ".hlist.as_ref().map(crate::php::php_json_encode)));";
+    let list = ".hlist.as_ref().map(crate::php::PhpJson::text)));";
     for (method, part) in [
         ("freshList", list),
         ("keepList", list),
@@ -6427,23 +6450,22 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
         Some(u) if u["status"] != "generated" => {}
         other => bad.push(format!("command:ferry:galley: {other:?}")),
     }
-    let named = units
-        .iter()
-        .filter(|u| {
-            u["id"]
-                .as_str()
-                .is_some_and(|id| id.contains("Galley") || id == "command:ferry:galley")
-        })
-        .flat_map(|u| u["gaps"].as_array().into_iter().flatten())
-        .any(|g| {
-            g["evidence"]
-                .as_str()
-                .is_some_and(|e| e.contains("Galley::$stores") && e.contains("AsCollection"))
-        });
-    if !named {
-        bad.push(
-            "ferry:galley: no gap naming `Galley::$stores` and its `AsCollection` cast".to_owned(),
-        );
+    // The model leaves the column out, naming its cast; the command's read of it names the column.
+    for (id, words) in [
+        ("command:ferry:galley", ["Galley::$stores", "Cache::rememberForever"]),
+        ("model:App\\Models\\Galley", ["`galleys.stores`", "AsCollection"]),
+    ] {
+        let named = units
+            .iter()
+            .filter(|u| u["id"] == id)
+            .flat_map(|u| u["gaps"].as_array().into_iter().flatten())
+            .any(|g| {
+                let text = g.to_string();
+                words.iter().all(|w| text.contains(w))
+            });
+        if !named {
+            bad.push(format!("{id}: no gap naming {words:?}"));
+        }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
@@ -8852,6 +8874,44 @@ fn a_package_version_outside_the_checked_range_keeps_the_model() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Sanctum's `HasApiTokens` adds the token relation and methods to a model, no scope and no cast,
+/// so the model that uses it is generated as it was without it: at the checked versions only.
+#[test]
+fn a_model_with_sanctums_tokens_is_generated() {
+    let source = root().join("../../php/tests/fixtures/granary-app/app/Models/Member.php");
+    let source = std::fs::read_to_string(source).unwrap();
+    let at = source.rfind("extends Model").expect("Member extends Model");
+    let brace = at + source[at..].find('{').unwrap() + 1;
+    let tokens = format!(
+        "{}\n    use \\Laravel\\Sanctum\\HasApiTokens;\n{}",
+        &source[..brace],
+        &source[brace..]
+    );
+    let lock = |version: &str| {
+        serde_json::json!({"packages": [{"name": "laravel/sanctum", "version": version}]})
+            .to_string()
+    };
+    let generated: &[&str] = &[];
+    let newer: &[&str] = &["global scope", "laravel/sanctum", "4.6.0"];
+    let mut bad = Vec::new();
+    for (version, state, words) in [
+        ("v4.0.0", "generated", generated),
+        ("v4.5.0", "generated", generated),
+        ("v4.6.0", "kept", newer),
+    ] {
+        let out = granary_with(&[
+            ("app/Models/Member.php", &tokens),
+            ("composer.lock", &lock(version)),
+        ]);
+        bad.extend(model_rows(
+            &format!("granary-app with laravel/sanctum {version}"),
+            &out,
+            &[("Member", state, words)],
+        ));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// Writes every output (path, text) under `dir`.
 fn write_outputs(dir: &Path, out: &BTreeMap<String, String>) {
     for (path, text) in out {
@@ -9729,6 +9789,33 @@ fn a_route_is_not_complete_when_an_interface_reaches_an_untranslated_method() {
 #[test]
 fn the_calls_followed_by_name_still_count_against_a_route() {
     let bad = stub_reach_rows(stub_reach::GUARDS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// yard-app: a model's JSON and its JSON columns are PHP's, or the handler answers 501 naming why
+/// (`common/model_json.rs`).
+#[test]
+fn a_model_s_json_is_php_s_or_a_named_501() {
+    let out = outputs("yard-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = model_json::check("rust", &report);
+    let tile = &out["src/models/tile.rs"];
+    for column in ["key", "load", "first", "get"] {
+        let rename = format!("#[serde(rename = \"{column}\")]");
+        if !tile.contains(&rename) {
+            bad.push(format!("tile.rs: no {rename}\n{tile}"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// cellar-app: a validated array given to a model and a model's delete() do what PHP does, or the
+/// handler answers 501 naming why (`common/model_rows.rs`).
+#[test]
+fn a_model_s_whole_writes_and_deletes_are_php_s_or_a_named_501() {
+    let out = outputs("cellar-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = model_rows::check("rust", &report);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
@@ -11358,6 +11445,19 @@ fn a_broken_file_outside_the_running_app_changes_nothing() {
     let (expected, got) = (files(&expected), files(&generated));
     let difference = unparsed_files::first_difference(&expected, &got);
     assert!(difference.is_none(), "{difference:?}");
+}
+
+/// The framework's and Sanctum's own routes leave the app without a bridge where the generated app
+/// answers them, and go to PHP where it can't prove the answer.
+#[test]
+fn the_routes_laravel_registers_need_no_php_app() {
+    let opts = options("tx-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    framework_routes::check(&generate, &opts.app_dir, &opts.php_facts, "src/bridge.rs");
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

@@ -14,7 +14,7 @@ pub struct LogLine {
     pub kind: String,
     pub subject: String,
     pub subject_id: i64,
-    pub changes: Option<serde_json::Value>,
+    pub changes: Option<crate::php::PhpJson>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

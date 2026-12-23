@@ -126,6 +126,48 @@
         }
       },
       "note": "synthetic: a test fixture's answer for a page whose failed validation goes back with its input, so the route takes requests from anyone"
+    },
+    {
+      "id": "D-10",
+      "unit": "input:ChestStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/ChestController.php",
+          "sha256": "025f081e2e1b3dccc39b2bd7ea6e0043d9d092aed46aebb931d6fbefca50ba18"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the chests routes (rules that ask for a row), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-11",
+      "unit": "input:ChestUpdateInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/ChestController.php",
+          "sha256": "025f081e2e1b3dccc39b2bd7ea6e0043d9d092aed46aebb931d6fbefca50ba18"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the chests routes (rules that ask for a row), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-12",
+      "unit": "input:ChestMoveInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/ChestController.php",
+          "sha256": "025f081e2e1b3dccc39b2bd7ea6e0043d9d092aed46aebb931d6fbefca50ba18"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the chests routes (rules that ask for a row), so the route takes requests from anyone"
     }
   ]
 }

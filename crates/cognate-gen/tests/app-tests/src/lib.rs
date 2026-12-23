@@ -6,6 +6,8 @@ mod driver_values;
 mod http_settings;
 mod in_rule;
 mod redirect_flash;
+mod row_routes;
+mod rules;
 mod stalled_body;
 mod symfony_page;
 mod validate_order;

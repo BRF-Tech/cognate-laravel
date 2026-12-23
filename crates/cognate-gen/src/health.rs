@@ -30,7 +30,7 @@ pub fn source(facts: &Facts) -> String {
 }
 
 /// The page, or why it can't be rendered by rules.
-pub fn page(facts: &Facts) -> Result<Health, String> {
+pub fn page(facts: &Facts, json: bool) -> Result<Health, String> {
     let template = std::fs::read_to_string(facts.app_dir.join(TEMPLATE))
         .unwrap_or_else(|_| BUNDLED.to_owned())
         .replace("\r\n", "\n");
@@ -47,6 +47,7 @@ pub fn page(facts: &Facts) -> Result<Health, String> {
     }
     Ok(Health {
         function: "up".to_owned(),
+        json,
         parts: render(&template)?,
     })
 }
@@ -152,7 +153,7 @@ pub fn php_escape(s: &str) -> String {
 }
 
 fn listens_to_diagnosing_health(facts: &Facts) -> Option<String> {
-    for dir in ["app", "bootstrap", "routes"] {
+    for dir in ["app", "bootstrap", "routes", "Modules"] {
         for file in facts.php_files_in(dir) {
             if let Ok(text) = std::fs::read_to_string(facts.app_dir.join(&file))
                 && text.contains("DiagnosingHealth")
