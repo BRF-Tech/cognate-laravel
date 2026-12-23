@@ -64,7 +64,8 @@ func viteTag(url string, chunk viteChunk, extra Object) string {
 // viteTags is `@vite($entries)`, Vite::__invoke with Laravel's defaults: the dev server's tags
 // while `public/hot` names one, otherwise the tags of the build in `public/build`: preloads,
 // then stylesheets, then scripts, each once. A build that isn't there is an error, as in PHP.
-func viteTags(r *web.Request, entries any, extra Object) (string, error) {
+// flat is Laravel before 13.8.0, which stops at the imports a chunk names itself.
+func viteTags(r *web.Request, entries any, extra Object, flat bool) (string, error) {
 	if r == nil {
 		return "", NotTranslatedHere("@vite in a view without a request")
 	}
@@ -165,7 +166,7 @@ func viteTags(r *web.Request, entries any, extra Object) (string, error) {
 		var imports func(viteChunk) error
 		imports = func(of viteChunk) error {
 			for _, key := range of.texts("imports") {
-				if visited[key] {
+				if !flat && visited[key] {
 					continue
 				}
 				visited[key] = true
@@ -175,8 +176,10 @@ func viteTags(r *web.Request, entries any, extra Object) (string, error) {
 				}
 				preload(key, asset(imported.text("file")), imported)
 				addCSS(imported.texts("css"))
-				if err := imports(imported); err != nil {
-					return err
+				if !flat {
+					if err := imports(imported); err != nil {
+						return err
+					}
 				}
 			}
 			return nil

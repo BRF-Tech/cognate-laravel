@@ -22,11 +22,16 @@ fn copy(from: &std::path::Path, to: &std::path::Path) {
 }
 
 fn app() -> laravel::Application {
+    app_in("pages", |_| {})
+}
+
+fn app_in(name: &str, change: impl Fn(&std::path::Path)) -> laravel::Application {
     // A directory of its own: the test writes to the app's `public`.
-    let base = std::env::temp_dir().join(format!("ledger-pages-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("ledger-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let golden = concat!(env!("CARGO_MANIFEST_DIR"), "/../golden/routes-app/resources");
     copy(golden.as_ref(), &base.join("resources"));
+    change(&base);
     crate::routes_app_in(&base, &[
         ("APP_NAME", "Ledgers & co"),
         ("APP_URL", "http://localhost"),
@@ -102,6 +107,8 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
                     .unwrap_or_default(),
                 to.as_str().unwrap(),
             ),
+            // Laravel's own error page: its status only.
+            None if case.get("body").is_none() => (String::new(), ""),
             None => (response.text(), text("body")),
         };
         if u64::from(status) != case["status"].as_u64().unwrap() || ours != php {
@@ -118,5 +125,35 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
         .header("accept", "text/html")
         .await;
     assert_eq!(response.status().as_u16(), 501);
+    Ok(())
+}
+
+/// The assets view as the generator writes it for Laravel before 13.8.0: that release's tags
+/// (ledger-assets-flat.json, `ledger-pages.php assets` with Laravel 12).
+fn flat_app() -> laravel::Application {
+    app_in("flat", |base| {
+        let view = base.join("resources/views/ledger/assets.html");
+        let text = std::fs::read_to_string(&view).unwrap();
+        let flat = text.replace("php_vite(", "php_vite_flat(");
+        assert_ne!(text, flat);
+        std::fs::write(view, flat).unwrap();
+    })
+}
+
+#[laravel::test(app = flat_app)]
+async fn assets_of_an_older_laravel_answer_as_php(app: laravel::Application) -> laravel::Result<()> {
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("../../fixtures/ledger-assets-flat.json")).unwrap();
+    assert_eq!(cases.len(), 1);
+    let build = laravel::config().app.public_path("build");
+    std::fs::create_dir_all(&build).unwrap();
+    std::fs::write(
+        build.join("manifest.json"),
+        cases[0]["public"]["build/manifest.json"].as_str().unwrap(),
+    )
+    .unwrap();
+    let response = app.get("/ledger-assets").header("host", "localhost").await;
+    assert_eq!(response.status().as_u16(), 200);
+    assert_eq!(response.text(), cases[0]["body"].as_str().unwrap());
     Ok(())
 }

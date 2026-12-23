@@ -464,7 +464,7 @@ impl Conv {
                         parts?.join(" ")
                     )
                 }
-                ("php_e" | "php_nl2br" | "php_public_file" | "php_vite" | "php_vite_navigate" | "cognate_given", 1)
+                ("php_e" | "php_nl2br" | "php_public_file" | "php_vite" | "php_vite_navigate" | "php_vite_flat" | "php_vite_navigate_flat" | "cognate_given", 1)
                 | ("php_limit" | "php_date" | "php_diff_for_humans", 3) => {
                     let parts: Result<Vec<String>, String> =
                         args.iter().map(|a| self.emit(a)).collect();
@@ -475,6 +475,8 @@ impl Conv {
                         "php_public_file" => "publicFile",
                         "php_vite" => "vite",
                         "php_vite_navigate" => "viteNavigate",
+                        "php_vite_flat" => "viteFlat",
+                        "php_vite_navigate_flat" => "viteNavigateFlat",
                         "php_date" => "date",
                         "php_diff_for_humans" => "diffForHumans",
                         _ => "given",

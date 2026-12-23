@@ -6,14 +6,18 @@ package apptests
 
 import (
 	"encoding/json"
+	"io/fs"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
+
+	"app/php"
 )
 
 func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
@@ -61,7 +65,7 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		Public map[string]string `json:"public"`
 		Status   int     `json:"status"`
 		Location *string `json:"location"`
-		Body     string  `json:"body"`
+		Body     *string `json:"body"`
 	}
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
@@ -104,9 +108,11 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		for _, cookie := range res.Result().Cookies() {
 			cookies[cookie.Name] = cookie.Value
 		}
-		ours, php := res.Body.String(), c.Body
+		var ours, php string // Laravel's own error page: its status only
 		if c.Location != nil {
 			ours, php = res.Header().Get("Location"), *c.Location
+		} else if c.Body != nil {
+			ours, php = res.Body.String(), *c.Body
 		}
 		if res.Code != c.Status || ours != php {
 			t.Errorf("%s %s: %d\n%s\nPHP: %d\n%s", c.Method, c.Path, res.Code, ours, c.Status, php)
@@ -119,5 +125,47 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 	app.ServeHTTP(res, req)
 	if res.Code != 501 {
 		t.Errorf("ledger-givers: %d, want 501", res.Code)
+	}
+}
+
+// The assets view as the generator writes it for Laravel before 13.8.0: that release's tags
+// (ledger-assets-flat.json, `ledger-pages.php assets` with Laravel 12).
+func TestAssetsOfAnOlderLaravelAnswerAsPHP(t *testing.T) {
+	text, err := os.ReadFile("../../../cognate-gen/tests/fixtures/ledger-assets-flat.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Public map[string]string `json:"public"`
+		Body   string            `json:"body"`
+	}
+	if err := json.Unmarshal(text, &cases); err != nil || len(cases) != 1 {
+		t.Fatalf("%d cases, %v", len(cases), err)
+	}
+	t.Setenv("APP_URL", "http://localhost")
+	app := routesApp(t)
+	const name = "views/ledger/assets.tmpl"
+	views := php.Views
+	view, err := fs.ReadFile(views, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := strings.ReplaceAll(string(view), "(vite ", "(viteFlat ")
+	if flat == string(view) {
+		t.Fatalf("no @vite in %s", view)
+	}
+	php.Views = fstest.MapFS{name: {Data: []byte(flat)}}
+	t.Cleanup(func() { php.Views = views })
+	build := filepath.Join(os.Getenv("APP_BASE_PATH"), "public", "build")
+	if err := os.MkdirAll(build, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(build, "manifest.json"), []byte(cases[0].Public["build/manifest.json"]), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res := httptest.NewRecorder()
+	app.ServeHTTP(res, httptest.NewRequest("GET", "http://localhost/ledger-assets", nil))
+	if res.Code != 200 || res.Body.String() != cases[0].Body {
+		t.Errorf("%d\n%s\nPHP: 200\n%s", res.Code, res.Body.String(), cases[0].Body)
 	}
 }
