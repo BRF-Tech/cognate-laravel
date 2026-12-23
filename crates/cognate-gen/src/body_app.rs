@@ -4228,6 +4228,21 @@ impl T<'_, '_> {
     }
 
     fn unwrap_or(&mut self, line: u32, lv: E, lt: Ty, rv: E, rt: Ty) -> Option<(E, Ty)> {
+        // `$request->input('key') ?? 5`: the value as the request sent it, or the default.
+        if let Ty::Opt(inner) = &lt
+            && !matches!(&rt, Ty::Null | Ty::Opt(_))
+            && **inner != rt
+            && let Some(raw) = lv.input_raw(true)
+        {
+            let d = self.to_json(rv, &rt);
+            return Some((
+                E::App(Box::new(AppE::Php {
+                    op: "json_or",
+                    args: vec![raw, d],
+                })),
+                Ty::Json,
+            ));
+        }
         match (&lt, &rt) {
             (Ty::Json, _) => {
                 let d = self.to_json(rv, &rt);

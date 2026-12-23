@@ -6248,6 +6248,20 @@ impl T<'_, '_> {
                 args: vec![raw, self.json((**d).clone(), ty)],
             }));
         }
+        // `$request->input('a') ?? $request->input('b')` too.
+        if let E::App(x) = &v
+            && let AppE::Php {
+                op: "or_else",
+                args,
+            } = &**x
+            && let [l, r] = args.as_slice()
+            && let Some(raw) = l.input_raw(true)
+        {
+            return E::App(Box::new(AppE::Php {
+                op: "json_or",
+                args: vec![raw, self.json(r.clone(), ty)],
+            }));
+        }
         // `$request->input('key') ?: $d` answers the value as the request sent it too: 7, not "7".
         if let E::Elvis(l, d, _) = &v
             && let Some(raw) = l.input_raw(false)
@@ -6535,6 +6549,20 @@ impl T<'_, '_> {
         let (a, at) = self.expr(line, cond)?;
         let (b, bt) = self.expr(line, otherwise)?;
         let text = |t: &Ty| matches!(t, Ty::Str) || matches!(t, Ty::Opt(x) if **x == Ty::Str);
+        // `$request->input('key') ?: 5`: the value as the request sent it, or the default.
+        if !(text(&at) && text(&bt))
+            && matches!(at, Ty::Opt(_))
+            && let Some(raw) = a.input_raw(true)
+        {
+            return Some((
+                E::IfElse(
+                    Box::new(E::JsonTruthy(Box::new(raw.clone()))),
+                    Box::new(raw),
+                    Box::new(self.to_json(b, &bt)),
+                ),
+                Ty::Json,
+            ));
+        }
         if !text(&at) || !text(&bt) {
             self.gap(
                 line,

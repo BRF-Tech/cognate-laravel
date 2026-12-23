@@ -101,8 +101,20 @@ fn cases() -> Vec<Case> {
         (
             "a property no rule names",
             with(""),
+            "return response()->json(['kind' => $form->kind, 'of' => $form['of']]);",
+            None,
+        ),
+        (
+            "a file as a property",
+            "public function rules(): array\n{\nreturn ['kind' => ['nullable', 'image']];\n}".to_owned(),
             "return response()->json(['kind' => $form->kind]);",
             Some("$request"),
+        ),
+        (
+            "defaults of another type than text",
+            with(""),
+            "return response()->json(['a' => $form->input('a') ?? 5, 'b' => $form->input('b') ?? false, 'c' => $form->input('c') ?: ['z'], 'd' => $form->input('d') ?: null, 'e' => $form->input('e') ?? $form->input('f')]);",
+            None,
         ),
         (
             "a property after the input changed",

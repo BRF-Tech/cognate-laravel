@@ -595,9 +595,34 @@ pub(crate) fn read_fields(f: &mut FunctionLike, uri_params: &[String]) {
         }
     }
     let rest = &mut f.body[at + 1..];
-    // The request's input changes, or something this doesn't follow takes the request.
+    if changes_input(rest, Some(&var)) {
+        return;
+    }
+    for s in rest {
+        php::rewrite_stmt(s, &mut |e| {
+            if let Expr::Closure(c) = e
+                && !c.arrow
+                && c.uses.iter().any(|u| u == "request")
+                && !c.uses.contains(&var)
+            {
+                c.uses.push(var.clone());
+            }
+            let Some(name) = field_name(e).filter(|n| fields.contains(*n)) else {
+                return;
+            };
+            if let Ok(read) = field(&Expr::Str(name.to_owned()), None, &var, &rules) {
+                *e = read;
+            }
+        });
+    }
+}
+
+/// Whether the request's input changes in `stmts`, or something the reads of its fields don't
+/// follow takes the request or the variable `var`.
+fn changes_input(stmts: &[Stmt], var: Option<&str>) -> bool {
+    let of_request = |e: &Expr| *e == Expr::Var("request".to_owned());
     let mut changes = false;
-    for s in rest.iter() {
+    for s in stmts {
         php::visit_stmt(s, &mut |e| {
             changes |= match e {
                 Expr::MethodCall { object, method, .. } => {
@@ -620,31 +645,101 @@ pub(crate) fn read_fields(f: &mut FunctionLike, uri_params: &[String]) {
                     php::visit_expr(e, &mut |e| asked |= field_name(e).is_some());
                     asked
                 }
-                Expr::Closure(c) => c.params.iter().any(|p| p.name == "request" || p.name == var),
+                Expr::Closure(c) => c
+                    .params
+                    .iter()
+                    .any(|p| p.name == "request" || Some(p.name.as_str()) == var),
                 _ => false,
             };
         });
     }
-    if changes {
+    changes
+}
+
+/// The other reads of `$request->x` and `$request['x']` as `$request->input('x')`: a key without
+/// dots that is no public property of the request and no parameter of the route. A field the app
+/// takes a file in stays as it is: `all()` has the file, `input()` hasn't.
+pub(crate) fn read_input(f: &mut FunctionLike, uri_params: &[String]) {
+    if !f.params.iter().any(|p| p.name == "request") {
         return;
     }
-    for s in rest {
+    let mut changes = f.body.clone();
+    // validate() reads the input and leaves it as it is.
+    for s in &mut changes {
         php::rewrite_stmt(s, &mut |e| {
-            if let Expr::Closure(c) = e
-                && !c.arrow
-                && c.uses.iter().any(|u| u == "request")
-                && !c.uses.contains(&var)
+            if let Expr::MethodCall { method, .. } = e
+                && method == "validate"
             {
-                c.uses.push(var.clone());
-            }
-            let Some(name) = field_name(e).filter(|n| fields.contains(*n)) else {
-                return;
-            };
-            if let Ok(read) = field(&Expr::Str(name.to_owned()), None, &var, &rules) {
-                *e = read;
+                *e = Expr::Null;
             }
         });
     }
+    if changes_input(&changes, None) {
+        return;
+    }
+    let mut files = BTreeSet::new();
+    for s in &f.body {
+        php::visit_stmt(s, &mut |e| match e {
+            Expr::Array(items) => {
+                for i in items {
+                    if let Some(key) = i.key.as_ref().and_then(Expr::as_str)
+                        && names_a_file(&i.value)
+                    {
+                        files.insert(key.to_owned());
+                    }
+                }
+            }
+            Expr::MethodCall { method, args, .. }
+                if matches!(method.as_str(), "file" | "hasFile" | "allFiles") =>
+            {
+                if let Some(key) = Expr::positional(args, 0).and_then(Expr::as_str) {
+                    files.insert(key.to_owned());
+                }
+            }
+            _ => {}
+        });
+    }
+    for s in &mut f.body {
+        php::rewrite_stmt(s, &mut |e| {
+            let Some(name) = field_name(e).filter(|n| {
+                !n.contains(['.', '*'])
+                    && !OF_REQUEST.contains(n)
+                    && !files.contains(*n)
+                    && !uri_params.iter().any(|p| p == n)
+            }) else {
+                return;
+            };
+            *e = Expr::MethodCall {
+                object: Box::new(Expr::Var("request".to_owned())),
+                method: "input".to_owned(),
+                args: vec![Arg {
+                    name: None,
+                    value: Expr::Str(name.to_owned()),
+                    spread: false,
+                }],
+                nullsafe: false,
+            };
+        });
+    }
+}
+
+/// Whether a field's rules ask for a file, or can't be read.
+fn names_a_file(rules: &Expr) -> bool {
+    let file = |text: &str| {
+        text.split('|').any(|r| {
+            matches!(
+                r.split(':').next().unwrap_or(r),
+                "file" | "image" | "mimes" | "mimetypes" | "extensions" | "dimensions"
+            )
+        })
+    };
+    let mut found = false;
+    php::visit_expr(rules, &mut |e| match e {
+        Expr::Str(s) => found |= file(s),
+        Expr::StaticCall { class, .. } => found |= class.ends_with("File"),
+        _ => {}
+    });
+    found
 }
 
 /// The public properties of the request, which `$request->x` reads before the input.

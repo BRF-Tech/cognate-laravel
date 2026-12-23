@@ -3579,6 +3579,7 @@ impl Builder {
                     body::login::open(&mut f, &mut guard, key);
                     inputs::name_validated(&mut f.body);
                     form_request::read_fields(&mut f, uri_params);
+                    form_request::read_input(&mut f, uri_params);
                     app.guard.replace(guard);
                     // Inputs for every validate() in the body.
                     let calls = inputs::validate_calls(&f.body);
