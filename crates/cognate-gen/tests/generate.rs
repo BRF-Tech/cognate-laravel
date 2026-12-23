@@ -809,7 +809,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 7, "{warned:?}");
+    assert_eq!(warned.len(), 11, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"

@@ -19,6 +19,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use crate::enums::ViewEnum;
 use crate::php::{self, BinOp, Expr, Stmt, UnOp};
 use crate::report::GapClass;
 
@@ -58,6 +59,9 @@ pub struct Converted {
     /// What it reads that only the handler can compute (`request('search')`): the handler passes
     /// each under `cognate::<key>`.
     pub asks: BTreeMap<String, AskedExpr>,
+    /// The variables whose items it reads as an enum's cases (`$status->label()` in a loop over
+    /// `$statuses`), with what it reads: the handler passes `X::cases()`.
+    pub cases: BTreeSet<(String, String)>,
     /// The variables it reads that it doesn't set itself.
     pub free: BTreeSet<String>,
     /// An anonymous component's parameters: (name, whether a tag may leave it out).
@@ -94,9 +98,24 @@ impl AskedExpr {
     }
 }
 
-/// The app's anonymous components: the converted component of a tag's name (`forms.input`), or why
-/// it has none.
-pub type Components<'c> = &'c dyn Fn(&str) -> Result<Component, String>;
+/// What a view reads of the app it is in.
+pub trait ViewApp {
+    /// The converted anonymous component of a tag's name (`forms.input`), or why it has none.
+    fn component(&self, tag: &str) -> Result<Component, String>;
+
+    /// The enum the app's models cast a column of this name to; `Some(None)` where models differ.
+    fn enum_column(&self, _name: &str) -> Option<Option<ViewEnum>> {
+        None
+    }
+}
+
+impl<F: Fn(&str) -> Result<Component, String>> ViewApp for F {
+    fn component(&self, tag: &str) -> Result<Component, String> {
+        self(tag)
+    }
+}
+
+pub type Components<'c> = &'c dyn ViewApp;
 
 /// An anonymous component as a tag calls it.
 #[derive(Debug, Clone)]
@@ -458,6 +477,7 @@ fn convert_full(
         tags: Vec::new(),
         props: None,
         scoped: Vec::new(),
+        loops: Vec::new(),
     };
     c.run();
     let props = c.props.take();
@@ -519,6 +539,8 @@ struct Conv<'s> {
     props: Option<Vec<(String, bool)>>,
     /// Variables a loop's key or an `@error` sets here.
     scoped: Vec<String>,
+    /// What each loop runs over, when that is a variable of the view's data.
+    loops: Vec<Option<String>>,
 }
 
 impl Conv<'_> {
@@ -680,7 +702,7 @@ impl Conv<'_> {
 
     fn start_component(&mut self, name: &str, attributes: &[(String, Attribute)]) {
         let component = match self.components {
-            Some(find) => find(name),
+            Some(app) => app.component(name),
             None => Err("a component in a view of the framework".to_owned()),
         };
         let component = match component {
@@ -976,6 +998,7 @@ impl Conv<'_> {
             "endforeach" | "endforelse" => {
                 self.stack.pop();
                 self.loop_vars.pop();
+                self.loops.pop();
                 "{% endfor %}".to_owned()
             }
             "csrf" => "{{ csrf_field() }}".to_owned(),
@@ -1323,7 +1346,20 @@ impl Conv<'_> {
             self.gap(GapClass::NotYet, "@foreach", format!("`{a}`"));
             return "{% for _ in [] %}".to_owned();
         };
-        let subject = self.expr_source(subject.trim());
+        let parsed = self.parse_expr(subject.trim());
+        let over = match &parsed {
+            Some(Expr::Var(v))
+                if !self.loop_vars.contains(v)
+                    && !self.scoped.contains(v)
+                    && !self.php_vars.contains(v)
+                    && !self.mode.component =>
+            {
+                Some(v.clone())
+            }
+            _ => None,
+        };
+        let subject = parsed.and_then(|e| self.jinja(&e));
+        self.loops.push(over);
         let vars = vars.trim();
         let (key, value) = match vars.split_once("=>") {
             Some((k, v)) => (Some(k.trim()), v.trim()),
@@ -1489,6 +1525,10 @@ impl Conv<'_> {
                             None
                         }
                     };
+                }
+                // `$post->status->value` of a column cast to an enum.
+                if let Some(read) = self.enum_read(object, name, false) {
+                    return read;
                 }
                 if let Expr::Var(v) = &**object {
                     self.result.reads.insert((v.clone(), name.clone()));
@@ -1691,6 +1731,19 @@ impl Conv<'_> {
                 {
                     return Some(asked);
                 }
+                if args.is_empty() {
+                    let what = format!("{method}()");
+                    if let Some(read) = self.enum_read(object, &what, !nullsafe) {
+                        return read;
+                    }
+                    if let Expr::Var(v) = &**object
+                        && let Some(at) = self.loop_vars.iter().rposition(|l| l == v)
+                        && let Some(Some(over)) = self.loops.get(at)
+                    {
+                        self.result.cases.insert((over.clone(), what.clone()));
+                        return Some(format!("{v}[{}]", jinja_str(&what)));
+                    }
+                }
                 match (method.as_str(), args.len()) {
                     ("diffForHumans", 0) => {
                         self.result.uses_locale = true;
@@ -1824,6 +1877,50 @@ impl Conv<'_> {
         }
         self.result.uses_user = true;
         true
+    }
+
+    /// What a view reads (`value`, `label()`) of `$model->column` when the column is cast to an
+    /// enum, from its cases; `None` for any other value.
+    fn enum_read(&mut self, object: &Expr, what: &str, strict: bool) -> Option<Option<String>> {
+        let Expr::Prop { name: column, .. } = object else {
+            return None;
+        };
+        if what != "value" && what != "name" && !what.ends_with("()") {
+            return None;
+        }
+        let cast = self.components?.enum_column(column)?;
+        let Some(cases) = cast.filter(|e| e.reads(what)) else {
+            self.gap(
+                GapClass::NotYet,
+                "what a view reads of an enum isn't a literal of each case",
+                format!("`->{column}->{what}`"),
+            );
+            return Some(None);
+        };
+        Some(self.enum_table(object, what, strict, &cases))
+    }
+
+    fn enum_table(
+        &mut self,
+        object: &Expr,
+        what: &str,
+        strict: bool,
+        cases: &ViewEnum,
+    ) -> Option<String> {
+        let value = self.jinja(object)?;
+        let mut table = Vec::new();
+        for (backing, reads) in &cases.cases {
+            table.push(format!(
+                "[{}, {}]",
+                self.jinja(backing)?,
+                self.jinja(reads.get(what)?)?
+            ));
+        }
+        Some(format!(
+            "php_enum({value}, [{}], {}, {strict})",
+            table.join(", "),
+            jinja_str(what)
+        ))
     }
 
     /// `@can($ability, $model)`: the ability by name, and one of the handler's variables or a class.

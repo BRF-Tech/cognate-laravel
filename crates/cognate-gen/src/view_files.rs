@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::blade::{self, Compared, Component, Converted, RouteUrl, ViewCall};
+use crate::enums::{self, ViewEnum};
 use crate::facts::Facts;
 use crate::report::{Gap, GapClass};
 
@@ -35,6 +36,8 @@ pub struct ViewEntry {
     pub uses_user: bool,
     /// What they leave to the handler (`blade::Converted::asks`).
     pub asks: BTreeMap<String, blade::AskedExpr>,
+    /// The variables they read as an enum's cases (`blade::Converted::cases`).
+    pub cases: BTreeSet<(String, String)>,
 }
 
 pub struct Views<'f> {
@@ -42,6 +45,8 @@ pub struct Views<'f> {
     converted: RefCell<BTreeMap<String, Option<(String, Converted)>>>,
     /// The app's named routes, for `route('name')` in a view.
     route_names: BTreeMap<String, RouteUrl>,
+    /// The columns cast to an enum (`enums::columns`).
+    enums: BTreeMap<String, Option<ViewEnum>>,
     /// The components being converted, outermost first.
     open: RefCell<Vec<String>>,
     /// The app's own view namespaces (`loadViewsFrom`, v0.11): namespace -> directories.
@@ -81,12 +86,18 @@ impl<'f> Views<'f> {
                     Some((r.name.clone()?, RouteUrl { uri, keys }))
                 })
                 .collect(),
+            enums: enums::columns(facts),
             open: RefCell::new(Vec::new()),
             namespaces: crate::view_ns::namespaces(facts),
             calls: RefCell::new(Vec::new()),
             vite_gap: vite_gap(facts),
             vite_navigate: livewire_navigate(&facts.app_dir),
         }
+    }
+
+    /// The cases of the app's enum `class`, for a view.
+    pub fn enum_cases(&self, class: &str) -> Option<ViewEnum> {
+        enums::read(self.facts, class)
     }
 
     /// The app's own view namespaces (v0.11).
@@ -162,12 +173,11 @@ impl<'f> Views<'f> {
         let component = name.strip_prefix('<').and_then(|n| n.strip_suffix('>'));
         let out = self.path(component.unwrap_or(name)).and_then(|rel| {
             let text = std::fs::read_to_string(self.facts.app_dir.join(&rel)).ok()?;
-            let find = |tag: &str| self.component(tag);
             let mut c = match component {
-                Some(view) => blade::convert_component(&text, view, &self.route_names, &find),
+                Some(view) => blade::convert_component(&text, view, &self.route_names, self),
                 None => {
                     let mut calls = self.calls.borrow_mut();
-                    blade::convert_with_calls(&text, &self.route_names, &mut calls, &find)
+                    blade::convert_with_calls(&text, &self.route_names, &mut calls, self)
                 }
             };
             if component.is_none() && name.starts_with("components.") {
@@ -202,7 +212,7 @@ impl<'f> Views<'f> {
     /// The anonymous component of the tag `<x-tag>` (Laravel 13 `ComponentTagCompiler::componentClass`):
     /// `components.tag`, `components.tag.index` or `components.a.b.b`, when no class of the app
     /// takes the tag first.
-    fn component(&self, tag: &str) -> Result<Component, String> {
+    fn anonymous(&self, tag: &str) -> Result<Component, String> {
         if tag.contains("::") {
             return Err("a component of a package".to_owned());
         }
@@ -286,6 +296,7 @@ impl<'f> Views<'f> {
         let mut uses_vite = false;
         let mut uses_user = false;
         let mut asks = BTreeMap::new();
+        let mut cases = BTreeSet::new();
         let mut flash = Vec::new();
         // Each view with the variables the views around it set (a call on one of them isn't on
         // the handler's value) and the Blade files around it.
@@ -311,6 +322,7 @@ impl<'f> Views<'f> {
                     compares.extend(c.compares.iter().cloned());
                     uses_locale |= c.uses_locale;
                     uses_user |= c.uses_user;
+                    cases.extend(c.cases.iter().cloned());
                     for (key, asked) in &c.asks {
                         if let Some(v) = asked.about().filter(|v| set.contains(*v)) {
                             gaps.push(Gap {
@@ -386,6 +398,7 @@ impl<'f> Views<'f> {
             flash,
             uses_user,
             asks,
+            cases,
         })
     }
 
@@ -410,6 +423,16 @@ impl<'f> Views<'f> {
             }
         }
         out
+    }
+}
+
+impl blade::ViewApp for Views<'_> {
+    fn component(&self, tag: &str) -> Result<Component, String> {
+        self.anonymous(tag)
+    }
+
+    fn enum_column(&self, name: &str) -> Option<Option<ViewEnum>> {
+        self.enums.get(name).cloned()
     }
 }
 

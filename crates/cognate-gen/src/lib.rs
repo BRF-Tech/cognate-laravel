@@ -26,6 +26,7 @@ pub mod derive;
 pub mod diff_coverage;
 pub mod disks;
 pub mod dynamic;
+pub mod enums;
 pub mod error_ir;
 pub mod error_pages;
 pub mod exceptions;

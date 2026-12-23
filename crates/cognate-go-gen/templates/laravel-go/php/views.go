@@ -379,6 +379,7 @@ func funcs(r *web.Request) template.FuncMap {
 		}
 		return nil
 	}
+	m["enum"] = viewEnum
 	m["e"] = func(v any) string { return E(plain(v)) }
 	m["nl2br"] = func(v any) string { return nl2br(Str(plain(v))) }
 	m["limit"] = func(v any, limit int, end string) (string, error) { return viewLimit(Str(plain(v)), limit, end) }
@@ -432,6 +433,25 @@ func funcs(r *web.Request) template.FuncMap {
 	}
 
 	return m
+}
+
+// viewEnum is `$model->column->label()` (what) of a column cast to an enum: cases has the answer for
+// each case's value. A null column is PHP's error where a method is called on it (strict).
+func viewEnum(v any, cases []any, what string, strict bool) (any, error) {
+	v = plain(v)
+	if v == nil {
+		if strict {
+			return nil, fmt.Errorf("Call to a member function %s on null", what)
+		}
+		return nil, nil
+	}
+	for _, c := range cases {
+		if pair, ok := c.([]any); ok && looseEqual(pair[0], v) {
+			return pair[1], nil
+		}
+	}
+
+	return nil, NotTranslatedHere("an enum's method in a view on another value")
 }
 
 // viewTime is the time a view calls method on; nil for a null that `?->` lets pass.
@@ -805,6 +825,12 @@ func toFloat(v any) float64 {
 // or encoded as JSON. Other fields in the view data may never be printed.
 func out(v any) (string, error) {
 	v = plain(v)
+	// An enum's case prints its value.
+	if o, ok := v.(Object); ok {
+		if _, isCase := o.Get("cognate::enum"); isCase {
+			v = plain(get(o, "value"))
+		}
+	}
 	if n, ok := v.(float32); ok {
 		v = float64(n)
 	}

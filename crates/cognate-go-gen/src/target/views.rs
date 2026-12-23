@@ -462,6 +462,11 @@ impl Conv {
                     };
                     format!("({name} {})", parts?.join(" "))
                 }
+                ("php_enum", 4) => {
+                    let parts: Result<Vec<String>, String> =
+                        args.iter().map(|a| self.emit(a)).collect();
+                    format!("(enum {})", parts?.join(" "))
+                }
                 ("php_trans", 1..=3) | ("php_trans_choice", 2..=4) => {
                     let f = if name == "php_trans" {
                         "trans"

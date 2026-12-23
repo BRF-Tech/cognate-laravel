@@ -39,6 +39,7 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_function("php_e", |value: Value| php(value).map(|text| escape(&text)));
     environment.add_function("php_nl2br", |value: Value| php(value).map(|text| nl2br(&text)));
     environment.add_function("php_limit", php_limit);
+    environment.add_function("php_enum", php_enum);
     environment.add_function("php_date", php_date);
     environment.add_function("php_diff_for_humans", php_diff_for_humans);
     environment.add_function("cognate_given", cognate_given);
@@ -183,9 +184,32 @@ fn php(value: Value) -> Result<String, Error> {
             }
         }
         ValueKind::String => value.as_str().unwrap_or_default().to_owned(),
+        // An enum's case prints its value (`e()`).
+        ValueKind::Map if !value.get_item(&Value::from("cognate::enum"))?.is_undefined() => {
+            php(value.get_item(&Value::from("value"))?)?
+        }
         ValueKind::Seq | ValueKind::Map | ValueKind::Iterable => "Array".to_owned(),
         _ => value.to_string(),
     })
+}
+
+/// `$model->column->label()` (`what`) of a column cast to an enum: `cases` has the answer for each
+/// case's value. A null column is PHP's error where a method is called on it (`strict`).
+fn php_enum(value: Value, cases: Value, what: &str, strict: bool) -> Result<Value, Error> {
+    if matches!(value.kind(), ValueKind::Undefined | ValueKind::None) {
+        return if strict {
+            Err(raise(format!("Call to a member function {what} on null")))
+        } else {
+            Ok(Value::from(()))
+        };
+    }
+    for case in cases.try_iter()? {
+        if case.get_item(&Value::from(0))? == value {
+            return case.get_item(&Value::from(1));
+        }
+    }
+    crate::php::stop_request("an enum's method in a view on another value isn't translated");
+    Err(raise(format!("{what} on a value that isn't a case")))
 }
 
 /// PHP's truthiness: null, false, 0, 0.0, "", "0" and empty arrays are false.

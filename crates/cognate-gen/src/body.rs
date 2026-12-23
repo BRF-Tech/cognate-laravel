@@ -577,6 +577,19 @@ fn view_data(args: &[php::Arg]) -> Option<Expr> {
     Some(Expr::Array(items))
 }
 
+/// Whether an enum's case, as a view has it, holds the answer of `what`.
+fn case_has(case: &Expr, what: &str) -> bool {
+    let Expr::Array(entries) = case else {
+        return false;
+    };
+    let has = |key: &str| {
+        entries
+            .iter()
+            .any(|e| matches!(&e.key, Some(Expr::Str(k)) if k == key))
+    };
+    has(crate::enums::CASE) && has(what)
+}
+
 /// The models a view's data gives it, and those their relations reach.
 fn view_models<'a>(app: &'a AppCtx<'_>, tys: &[Ty]) -> Vec<&'a crate::ir::Model> {
     fn models_of(ty: &Ty, out: &mut Vec<String>) {
@@ -4763,7 +4776,7 @@ impl T<'_, '_> {
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
         let mut times = std::collections::BTreeSet::new();
-        let given = view_data(args);
+        let given = view_data(args).map(|data| self.view_cases(data));
         let mut ok = entry.gaps.is_empty();
         self.gaps.extend(entry.gaps.iter().cloned());
         match given.as_ref() {
@@ -4852,6 +4865,7 @@ impl T<'_, '_> {
                 None => ok = false,
             }
         }
+        ok &= self.view_reads_cases(line, &entry.cases, given.as_ref());
         ok &= self.view_asks(line, &entry.asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &entry.props) {
             ok = false;
@@ -4882,6 +4896,59 @@ impl T<'_, '_> {
             calls,
             vite: entry.uses_vite,
         })
+    }
+
+    /// `view()`'s data with an enum's `cases()` as what a view reads of them.
+    fn view_cases(&self, mut data: Expr) -> Expr {
+        if let Expr::Array(items) = &mut data
+            && let Some(views) = self.ctx.views
+        {
+            for item in items {
+                if let Expr::StaticCall {
+                    class,
+                    method,
+                    args,
+                } = &item.value
+                    && method == "cases"
+                    && args.is_empty()
+                    && let Some(cases) = views.enum_cases(class)
+                {
+                    item.value = cases.list();
+                }
+            }
+        }
+        data
+    }
+
+    /// The view reads a method of a loop variable: the loop runs over an enum's cases, each of
+    /// which has its answer. Anything else is a gap (`false`).
+    fn view_reads_cases(
+        &mut self,
+        line: u32,
+        cases: &std::collections::BTreeSet<(String, String)>,
+        given: Option<&Expr>,
+    ) -> bool {
+        let mut ok = true;
+        for (var, what) in cases {
+            let known = match given {
+                Some(Expr::Array(items)) => items.iter().any(|i| {
+                    matches!(&i.key, Some(Expr::Str(k)) if k == var)
+                        && matches!(&i.value, Expr::Array(cases) if !cases.is_empty()
+                            && cases.iter().all(|c| case_has(&c.value, what)))
+                }),
+                _ => false,
+            };
+            if !known {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "method call on a loop variable in a view",
+                    format!("`->{what}` on an item of `${var}`"),
+                );
+                ok = false;
+            }
+        }
+        ok
     }
 
     /// What a view leaves to its handler (`request('search')`), as its data; `false` with gaps when
@@ -5182,6 +5249,7 @@ impl T<'_, '_> {
         let mut uses_locale = false;
         let mut uses_user = false;
         let mut asks = std::collections::BTreeMap::new();
+        let mut cases = std::collections::BTreeSet::new();
         for c in &candidates {
             match views.load(c) {
                 Ok(entry) if entry.gaps.is_empty() => {
@@ -5191,6 +5259,7 @@ impl T<'_, '_> {
                     uses_locale |= entry.uses_locale;
                     uses_user |= entry.uses_user;
                     asks.extend(entry.asks);
+                    cases.extend(entry.cases);
                     converted.push(c.clone());
                     entries.push((c.clone(), entry.calls, entry.uses_vite));
                 }
@@ -5223,7 +5292,7 @@ impl T<'_, '_> {
             );
             return None;
         }
-        let given = view_data(args);
+        let given = view_data(args).map(|data| self.view_cases(data));
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
         let mut times = std::collections::BTreeSet::new();
@@ -5312,6 +5381,7 @@ impl T<'_, '_> {
                 None => ok = false,
             }
         }
+        ok &= self.view_reads_cases(line, &cases, given.as_ref());
         ok &= self.view_asks(line, &asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &props) {
             ok = false;
