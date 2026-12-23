@@ -7393,14 +7393,14 @@ const FLOAT_GAP_PATHS: &[(&str, &str, &str, &[&str])] = &[
     (
         "FathomletController",
         "castView",
-        "501",
-        &["a view the target didn't convert", "fathomlets.cast"],
+        "exact",
+        &[],
     ),
     (
         "FathomletController",
         "castModelView",
-        "501",
-        &["fathomlets.model"],
+        "exact",
+        &[],
     ),
 ];
 

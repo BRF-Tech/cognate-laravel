@@ -21,6 +21,8 @@ use std::process::Command;
 /// is compiled unchanged for the generated target. Older releases use a different row type.
 const BEGIN: &str = "// --- The column time (`DbTime`): begin.\n";
 const END: &str = "// --- The column time (`DbTime`): end.\n";
+/// The template's src/php.rs function that writes a column time in JSON.
+const TIME_JSON: &str = "pub fn time_json(";
 
 fn write(dir: &Path, rel: &str, text: &str) {
     let path = dir.join(rel);
@@ -36,6 +38,9 @@ fn bin(field: &str) -> String {
         let message: String = message.into();
         panic!("{{message}}")
     }}
+
+    use serde_json::Value;
+    include!("../../time_json.rs");
 }}
 
 mod clock {{
@@ -124,6 +129,10 @@ fn a_stamp_builds_only_as_a_raw_identifier() {
     } else {
         write(&dir, "db_time.rs", section);
     }
+    let php = include_str!("../templates/laravel-rust/php.rs");
+    let start = php.find(TIME_JSON).expect("php.rs writes a time in JSON");
+    let len = php[start..].find("\n}\n").expect("the function's end") + "\n}\n".len();
+    write(&dir, "time_json.rs", &php[start..start + len]);
     write(&dir, "src/bin/raw.rs", &bin("r#created_at"));
     write(&dir, "src/bin/plain.rs", &bin("created_at"));
 

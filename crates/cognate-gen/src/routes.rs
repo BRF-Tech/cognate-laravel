@@ -905,7 +905,10 @@ pub(crate) fn analyze_with_tables(
                     Bridge::HttpForward,
                     g.construct.clone(),
                     g.location.clone(),
-                    format!("the route is forwarded to the PHP app on `{prefix}` (exact path)"),
+                    format!(
+                        "the route is forwarded to the PHP app on `{prefix}` (exact path): {}",
+                        g.evidence
+                    ),
                 );
             }
             b.units.push(unit);
@@ -3719,12 +3722,20 @@ impl Builder {
                     let in_full = matches!(&b, Body::Translated(t) if t.cut.is_none());
                     body = match (known, package) {
                         // Not translated in full: the package's route, as it was.
+                        // The report says what stopped the translation.
                         (Some(_), Some((construct, why))) if !in_full => {
+                            let stopped = match &b {
+                                Body::Translated(t) => t.cut.as_ref().map(|c| &c.gaps),
+                                Body::Stub(s) => Some(&s.gaps),
+                            };
+                            let because = stopped.and_then(|g| g.first()).map(|g| {
+                                format!("; not translated here: {} {}", g.construct, g.evidence)
+                            });
                             gaps.push(Gap {
                                 class: GapClass::ThirdParty,
                                 construct,
                                 location: None,
-                                evidence: why,
+                                evidence: why + because.as_deref().unwrap_or_default().trim_end(),
                                 bridge: None,
                             });
                             None
