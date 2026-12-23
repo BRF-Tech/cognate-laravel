@@ -939,6 +939,14 @@ pub fn app_expr(e: &AppE) -> String {
         AppE::Php { op: "cloned", args } if args.len() == 1 => {
             format!("{}.clone()", expr(&args[0]))
         }
+        // `$data` of `$data = $request->validate([...])`, as an array.
+        AppE::Php {
+            op: "valid_all",
+            args,
+        } if args.len() == 1 => {
+            let data = expr(&args[0]);
+            format!("{}.all()?", data.strip_suffix(".clone()").unwrap_or(&data))
+        }
         // A model field the enclosing `if` checked against null (`T::narrowed_fields`).
         AppE::Php {
             op: "checked",

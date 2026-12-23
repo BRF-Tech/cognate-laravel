@@ -21,10 +21,8 @@ pub async fn rename(Params(barge_key): Params<i64>, mut request: laravel::http::
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
     };
-    let data = crate::http::php_input::validate::<BargeRenameInput>(
-        &mut request, BargeRenameInput::PHP_ODD_KEYS, BargeRenameInput::PHP_KEYS, BargeRenameInput::PHP_QUERY_TEXT,
-    ).await?;
-    Ok(laravel::view::Html::raw(format!("barge={} name={}", barge.id, data.name.clone())).into_response())
+    let data = crate::http::rules::validate::<BargeRenameInput>(&mut request, &[]).await?;
+    Ok(laravel::view::Html::raw(format!("barge={} name={}", barge.id, crate::http::rules::text("name", data.index("name")?)?)).into_response())
 }
 
 /// PHP: `App\Http\Controllers\BargeController@move` (app/Http/Controllers/BargeController.php:20).
@@ -41,10 +39,8 @@ pub async fn move_(Params((barge_key, chest_key)): Params<(i64, i64)>, mut reque
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chest", crate::php::model_ids(&chest_key))),
     };
-    let data = crate::http::php_input::validate::<BargeMoveInput>(
-        &mut request, BargeMoveInput::PHP_ODD_KEYS, BargeMoveInput::PHP_KEYS, BargeMoveInput::PHP_QUERY_TEXT,
-    ).await?;
-    Ok(laravel::view::Html::raw(format!("barge={} chest={} name={}", barge.id, chest.id, data.name.clone())).into_response())
+    let data = crate::http::rules::validate::<BargeMoveInput>(&mut request, &[]).await?;
+    Ok(laravel::view::Html::raw(format!("barge={} chest={} name={}", barge.id, chest.id, crate::http::rules::text("name", data.index("name")?)?)).into_response())
 }
 
 /// PHP: `App\Http\Controllers\BargeController@load` (app/Http/Controllers/BargeController.php:54).
@@ -87,8 +83,8 @@ pub async fn seal(Params(barge_key): Params<i64>, mut request: laravel::http::Re
     if !crate::php::filter_bool(crate::http::middleware::input_text(&mut request, "open").await?) {
         return Err(crate::errors::Exception::http(400, "not open".to_owned()));
     }
-    let data = crate::http::php_input::validate::<crate::http::inputs::barge_controller_inputs::BargeSealInput>(&mut request, crate::http::inputs::barge_controller_inputs::BargeSealInput::PHP_ODD_KEYS, crate::http::inputs::barge_controller_inputs::BargeSealInput::PHP_KEYS, crate::http::inputs::barge_controller_inputs::BargeSealInput::PHP_QUERY_TEXT).await?;
-    Ok(laravel::view::Html::raw(format!("barge={} name={}", barge.id, data.name.clone())).into_response())
+    let data = crate::http::rules::validate::<crate::http::inputs::barge_controller_inputs::BargeSealInput>(&mut request, &[]).await?;
+    Ok(laravel::view::Html::raw(format!("barge={} name={}", barge.id, crate::http::rules::text("name", data.index("name")?)?)).into_response())
 }
 
 /// PHP: `App\Http\Controllers\BargeController@weigh` (app/Http/Controllers/BargeController.php:27).
@@ -102,6 +98,6 @@ pub async fn weigh(Params((barge_key, tons_text)): Params<(i64, String)>, mut re
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
     };
     let tons = crate::php::route_int(tons_text.clone(), "App\\Http\\Controllers\\BargeController::weigh(): Argument #3 ($tons) must be of type int, string given".to_owned())?;
-    let data = crate::http::php_input::validate::<crate::http::inputs::barge_controller_inputs::BargeWeighInput>(&mut request, crate::http::inputs::barge_controller_inputs::BargeWeighInput::PHP_ODD_KEYS, crate::http::inputs::barge_controller_inputs::BargeWeighInput::PHP_KEYS, crate::http::inputs::barge_controller_inputs::BargeWeighInput::PHP_QUERY_TEXT).await?;
-    Ok(laravel::view::Html::raw(format!("barge={} tons={} name={}", barge.id, tons, data.name.clone())).into_response())
+    let data = crate::http::rules::validate::<crate::http::inputs::barge_controller_inputs::BargeWeighInput>(&mut request, &[]).await?;
+    Ok(laravel::view::Html::raw(format!("barge={} tons={} name={}", barge.id, tons, crate::http::rules::text("name", data.index("name")?)?)).into_response())
 }

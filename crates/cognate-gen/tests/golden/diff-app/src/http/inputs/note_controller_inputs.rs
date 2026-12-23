@@ -7,60 +7,88 @@
 
 use laravel::http::UploadedFile;
 
+use crate::http::rules::{Input, Rule, Rules};
+
 /// From `$request->validate([...])` in `App\Http\Controllers\NoteController@store` (app/Http/Controllers/NoteController.php:46).
 ///
 /// Who may submit it: any logged-in user, from the route middleware (POST api/notes: auth).
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 #[validate(authenticated)]
 pub struct NoteStoreInput {
-    #[validate(required, max_length(100))]
-    pub title: String,
-    pub body: Option<String>,
+    pub title: Option<serde_json::Value>,
+    pub body: Option<serde_json::Value>,
 }
 
-impl NoteStoreInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["title", "body"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = false;
+impl Input for NoteStoreInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("title", &[Rule::Text("required"), Rule::Text("string"), Rule::Text("max:100")]),
+            ("body", &[Rule::Text("nullable"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }
 
 /// From `$request->validate([...])` in `App\Http\Controllers\NoteController@update` (app/Http/Controllers/NoteController.php:56).
 ///
 /// Who may submit it: any logged-in user, from the route middleware (PATCH api/notes/{note}: auth).
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 #[validate(authenticated)]
 pub struct NoteUpdateInput {
-    #[validate(required, max_length(100))]
-    pub title: String,
+    pub title: Option<serde_json::Value>,
 }
 
-impl NoteUpdateInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["title"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = false;
+impl Input for NoteUpdateInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("title", &[Rule::Text("required"), Rule::Text("string"), Rule::Text("max:100")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }
 
 /// From `$request->validate([...])` in `App\Http\Controllers\NoteController@attach` (app/Http/Controllers/NoteController.php:73).
 ///
 /// Who may submit it: any logged-in user, from the route middleware (POST api/notes/{note}/attachments: auth).
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 #[validate(authenticated)]
 pub struct NoteAttachInput {
-    #[validate(required, max_kilobytes(1024))]
-    pub file: UploadedFile,
+    #[validate(max_kilobytes(1024))]
+    pub file: Option<UploadedFile>,
 }
 
-impl NoteAttachInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["file"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = false;
+impl Input for NoteAttachInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("file", &[Rule::Text("required"), Rule::Text("file"), Rule::Text("max:1024")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
+    const FILES: &'static [&'static str] = &["file"];
+
+    fn files(&self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if self.file.is_some() {
+            out.push("file");
+        }
+        out
+    }
 }

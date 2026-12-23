@@ -92,7 +92,7 @@ fn request_guard(path: &str, text: &str) -> Option<usize> {
     let mut body = text
         .lines()
         .enumerate()
-        .skip_while(|(_, line)| *line != "pub async fn validate<T>(")
+        .skip_while(|(_, line)| !line.starts_with("pub async fn validate<T>("))
         .take_while(|(_, line)| *line != "}");
     body.find(|(_, line)| line.trim() == "T: serde::de::DeserializeOwned + Input + Send,")?;
     let (at, _) = body.find(|(_, line)| line.trim() == "if !T::authorize(request).await? {")?;
@@ -178,9 +178,7 @@ pub fn check_code(app: &str, files: &BTreeMap<String, String>, names: &[String])
 #[test]
 fn only_the_generated_form_request_guard_is_exempt() {
     let path = "src/http/rules.rs";
-    let input = r#"pub async fn validate<T>(
-    request: &mut Request,
-) -> laravel::Result<T>
+    let input = r#"pub async fn validate<T>(request: &mut Request, ignored: &[String]) -> laravel::Result<Valid>
 where
     T: serde::de::DeserializeOwned + Input + Send,
 {

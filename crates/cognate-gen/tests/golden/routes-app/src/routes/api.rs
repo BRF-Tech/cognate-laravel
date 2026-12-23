@@ -24,4 +24,10 @@ pub fn routes(route: &mut Router) {
     route.patch("/barges/{barge}/seal", handlers::barge_controller::seal);
     // PATCH api/barges/{barge}/tons/{tons}
     route.patch("/barges/{barge}/tons/{tons}", handlers::barge_controller::weigh);
+    // POST api/chests
+    route.post("/chests", handlers::chest_controller::store);
+    // PUT api/chests/{chest}
+    route.put("/chests/{chest}", handlers::chest_controller::update);
+    // PUT api/chests/{chest}/move
+    route.put("/chests/{chest}/move", handlers::chest_controller::move_);
 }

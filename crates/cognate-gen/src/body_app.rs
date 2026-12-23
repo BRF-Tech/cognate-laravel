@@ -1142,7 +1142,7 @@ impl T<'_, '_> {
                         if self
                             .app()
                             .and_then(|a| a.model(m))
-                            .is_some_and(|m| m.fields.iter().any(|f| f.key && f.name == "id")) =>
+                            .is_some_and(|m| !m.fields.iter().any(|f| f.key)) =>
                     {
                         Expr::Prop {
                             object: Box::new(Expr::Var(v.clone())),
