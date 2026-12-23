@@ -25,6 +25,10 @@ required=(
 )
 packages=(app/php)
 if [[ -d services || -d phprt ]]; then packages+=(app/phprt); fi
+# An app with models reads each one: a tag Laravel Go doesn't know compiles and then panics.
+if [[ -d models ]] && grep -qE '^func \([A-Za-z0-9_]+\) TableName\(' models/*.go; then
+  required+=(app:TestTheModelsAreRead)
+fi
 case "$name" in
   routes-app) required+=(app:TestTheAppStartsAndRoutesLikePHP) ;;
   diff-app|errors-app) required+=(app:TestABodyLaravelGoRefusesAnswers501First) ;;
