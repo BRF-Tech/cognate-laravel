@@ -60,9 +60,9 @@ cargo cognate-go generate php/tests/fixtures/diff-app \
 ```
 
 Open the generated `NoteController` handlers next to the
-[PHP controller](../php/tests/fixtures/diff-app/app/Http/Controllers/NoteController.php). `show` is
-translated in full. `update` checks the input, finds the note and stops with `501` before its first
-write, because a later one, on a polymorphic relation, isn't translated yet.
+[PHP controller](../php/tests/fixtures/diff-app/app/Http/Controllers/NoteController.php). `index` is
+translated in full. `destroy` finds the note and stops with `501` before its first write, because
+that write, on a polymorphic relation, isn't translated yet.
 
 The repository keeps the expected output, with another package name:
 [Rust](../crates/cognate-gen/tests/golden/diff-app), [Go](../crates/cognate-go-gen/tests/golden/diff-app).

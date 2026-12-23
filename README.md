@@ -27,7 +27,7 @@ cargo cognate generate php/tests/fixtures/diff-app \
   --out ../notes-rust
 ```
 
-Compare [a PHP controller](php/tests/fixtures/diff-app/app/Http/Controllers/NoteController.php) with the [Rust](crates/cognate-gen/tests/golden/diff-app/src/http/handlers/note_controller.rs) and [Go](crates/cognate-go-gen/tests/golden/diff-app/handlers/note_controller.go) written from it. [Getting started](docs/getting-started.md) covers Go and your own app.
+Compare [a PHP controller](crates/cognate-gen/tests/fixtures/translate-app/app/app/Http/Controllers/PostController.php) with the [Rust](crates/cognate-gen/tests/golden/translate-app/src/http/handlers/post_controller.rs) and [Go](crates/cognate-go-gen/tests/golden/translate-app/handlers/post_controller.go) written from it. [Getting started](docs/getting-started.md) covers Go and your own app.
 
 ## 1. Connect
 
@@ -65,7 +65,7 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | | Laravel Rust 0.5.0 | Laravel Go 0.5.0 |
 |---|---|---|
 | Routes, middleware, validated input, handlers | Translated by rules | Translated by rules, fewer constructs |
-| Models and relations | Yes | Yes; only belongs-to, has-one and has-many relations load |
+| Models and relations | Yes; some relations in JSON answer 501 | Fewer: only belongs-to, has-one and has-many relations load |
 | Service classes, Blade views, language files | Translated by rules | Translated by rules, fewer constructs |
 | Jobs and console commands | Translated by rules | Not yet |
 | Authorization by policy (`can:`, `authorize()`) | 501 | 501 |
@@ -94,7 +94,7 @@ The full lists: [Rust and shared limits](docs/generate.md#limitations), [what Go
 | [Facts](docs/php-facts.md) | What `cognate-facts` collects from the PHP app |
 | [Auditor](docs/audit.md) | The report on constructs and packages |
 | [Generator](docs/generate.md) | Every translation rule, the report, decisions and limits |
-| [Go target](docs/go.md) | How the Go output differs, what is missing, measurements |
+| [Go target](docs/go.md) | Using it, how the Go output differs, what is missing |
 | [Differential testing](docs/diff.md) | Recording, replaying and comparing requests |
 | [Compatibility kit](docs/compat.md) | What PHP, Rust and Go can share: encryption, cookies, password hashes, sessions |
 
