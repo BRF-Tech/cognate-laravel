@@ -48,10 +48,8 @@ async fn a_missing_row_answers_before_the_input_is_validated(
             .body(sent.to_owned())
             .await;
         let (status, body) = (response.status().as_u16(), response.text());
-        // Not translated, and says so: an enum parameter, a form request, a body that isn't JSON.
-        let gap = path.contains("/rig/")
-            || path.ends_with("/load")
-            || serde_json::from_str::<Value>(sent).is_err();
+        // Not translated, and says so: an enum parameter, a body that isn't JSON.
+        let gap = path.contains("/rig/") || serde_json::from_str::<Value>(sent).is_err();
         let right = if gap {
             status == 501
         } else {
