@@ -32,6 +32,9 @@ const SENT_CALL: &str = "cognate sent";
 const HAS_CALL: &str = "cognate has";
 /// `either($condition, $a, $b)`.
 const EITHER_CALL: &str = "cognate either";
+/// `only([..])` and `except([..])` of a validated input's `safe()`: the array, then the keys.
+pub(crate) const ONLY: &str = "validated only";
+pub(crate) const EXCEPT: &str = "validated except";
 /// They read what the body has already.
 pub(super) const INTERNAL: [&str; 3] = [SENT_CALL, HAS_CALL, EITHER_CALL];
 
@@ -273,8 +276,59 @@ fn merges(e: &Expr) -> bool {
         Expr::Array(_) => true,
         Expr::Call(f, _) => f == "array_merge",
         Expr::Binary(BinOp::Add, l, r) => merges(l) || merges(r),
-        _ => false,
+        e => picked(e).is_some(),
     }
+}
+
+/// Some keys of an array of attributes.
+struct Picked<'a> {
+    of: &'a Expr,
+    names: Vec<&'a str>,
+    /// `except()`: every key but these.
+    except: bool,
+    /// The keys come in the order they are named, not in the array's.
+    named: bool,
+}
+
+/// `$request->safe()->only([..])` and `except([..])` ([`ONLY`], [`EXCEPT`]), `Arr::only()` and
+/// `Arr::except()`, with the keys written out.
+fn picked(e: &Expr) -> Option<Picked<'_>> {
+    let (args, except, named) = match e {
+        Expr::Call(f, args) if f == ONLY => (args, false, true),
+        Expr::Call(f, args) if f == EXCEPT => (args, true, false),
+        Expr::StaticCall {
+            class,
+            method,
+            args,
+        } if class.trim_start_matches('\\') == "Illuminate\\Support\\Arr"
+            && (method == "only" || method == "except") =>
+        {
+            (args, method == "except", false)
+        }
+        _ => return None,
+    };
+    let of = Expr::positional(args, 0)?;
+    let mut names = Vec::new();
+    for a in &args[1..] {
+        match &a.value {
+            Expr::Array(items) => {
+                for i in items {
+                    if i.key.is_some() || i.spread {
+                        return None;
+                    }
+                    names.push(i.value.as_str()?);
+                }
+            }
+            v => names.push(v.as_str()?),
+        }
+    }
+    // `a.b` reaches into the value of `a`.
+    (!names.iter().any(|n| n.contains(['.', '*']))).then_some(Picked {
+        of,
+        names,
+        except,
+        named,
+    })
 }
 
 /// The variables an array expression takes its keys from.
@@ -297,7 +351,11 @@ fn arrays_in(e: &Expr, out: &mut BTreeSet<String>) {
             arrays_in(l, out);
             arrays_in(r, out);
         }
-        _ => {}
+        e => {
+            if let Some(p) = picked(e) {
+                arrays_in(p.of, out);
+            }
+        }
     }
 }
 
@@ -878,7 +936,24 @@ impl T<'_, '_> {
                 }
                 Some(out)
             }
-            _ => None,
+            e => {
+                let p = picked(e)?;
+                let mut out = self.attrs_of(p.of)?;
+                let keeps = |k: &str| p.names.contains(&k) != p.except;
+                out.keys.retain(|a| keeps(&a.key));
+                out.moved.retain(|(k, _, _)| keeps(k));
+                for (_, before, _) in &mut out.moved {
+                    before.retain(|k| keeps(k));
+                }
+                if p.named {
+                    if !out.moved.is_empty() {
+                        return None;
+                    }
+                    out.keys
+                        .sort_by_key(|a| p.names.iter().position(|n| *n == a.key));
+                }
+                Some(out)
+            }
         }
     }
 
