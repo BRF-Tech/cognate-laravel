@@ -123,7 +123,9 @@ fn built(e: &Expr) -> Option<(&str, bool, &[php::Arg])> {
             class,
             method,
             args,
-        } if method == "make" || method == "collection" => Some((class, method == "collection", args)),
+        } if method == "make" || method == "collection" => {
+            Some((class, method == "collection", args))
+        }
         _ => None,
     }
 }
@@ -419,9 +421,7 @@ impl T<'_, '_> {
                 .map(|(v, keys)| (v, held.created, keys)),
             (Some(ty @ Ty::Models(_)), true) => {
                 let list = E::Var(crate::names::ident(&var), ty.clone());
-                let Ty::Models(m) = ty else {
-                    unreachable!()
-                };
+                let Ty::Models(m) = ty else { unreachable!() };
                 self.resource_list(line, class, list, &m, &held, 0)
                     .map(|v| (v, Some(false), Vec::new()))
             }
@@ -467,7 +467,9 @@ impl T<'_, '_> {
         held: &Held,
         f: impl FnOnce(&mut Self) -> Option<X>,
     ) -> Option<X> {
-        let vars = self.vars.insert(var.to_owned(), Ty::Model(model.to_owned()));
+        let vars = self
+            .vars
+            .insert(var.to_owned(), Ty::Model(model.to_owned()));
         let loaded = self.loaded.insert(var.to_owned(), held.loads.clone());
         let out = f(self);
         match vars {
@@ -735,11 +737,7 @@ impl T<'_, '_> {
             t => t,
         };
         if *inner == Ty::Json {
-            return self.resource_gap(
-                line,
-                "a resource value that is an array",
-                self.describe(e),
-            );
+            return self.resource_gap(line, "a resource value that is an array", self.describe(e));
         }
         Some(Some(self.json(v, &ty)))
     }
@@ -761,9 +759,7 @@ impl T<'_, '_> {
         };
         let (of, ty) = self.expr(line, &read)?;
         match (ty, many) {
-            (Ty::Models(m), true) => {
-                self.resource_list(line, class, of, &m, held, place.depth + 1)
-            }
+            (Ty::Models(m), true) => self.resource_list(line, class, of, &m, held, place.depth + 1),
             (Ty::OptModel(m), false) => {
                 let (body, _) = self.with_model(OF, &m, held, |t| {
                     t.resource_data(line, class, OF, &m, held, place.depth + 1)
@@ -852,7 +848,13 @@ impl T<'_, '_> {
                 _ => {}
             });
         }
-        let known = |v: usize| if v == all { None } else { Some(format!("`${var}` is used in a way this doesn't follow")) };
+        let known = |v: usize| {
+            if v == all {
+                None
+            } else {
+                Some(format!("`${var}` is used in a way this doesn't follow"))
+            }
+        };
         // A parameter: the row the route binds.
         let mut held = Held {
             created: Some(false),
@@ -882,7 +884,15 @@ impl T<'_, '_> {
                 seen += 1;
             }
             // `$var->load(..);` on its own statement runs whenever the handler gets here.
-            if let Stmt::Expr(_, Expr::MethodCall { object, method, args, .. }) = s
+            if let Stmt::Expr(
+                _,
+                Expr::MethodCall {
+                    object,
+                    method,
+                    args,
+                    ..
+                },
+            ) = s
                 && matches!(&**object, Expr::Var(v) if v == var)
             {
                 match (method.as_str(), names(args)) {
@@ -899,9 +909,11 @@ impl T<'_, '_> {
             }
             php::visit_stmt(s, &mut |e| match e {
                 Expr::Prop { object, name, .. } if matches!(&**object, Expr::Var(v) if v == var) => {
-                    if !self.vars.get(var).is_some_and(
-                        |t| matches!(t, Ty::Model(m) if self.has_relation(m, name)),
-                    ) {
+                    if !self
+                        .vars
+                        .get(var)
+                        .is_some_and(|t| matches!(t, Ty::Model(m) if self.has_relation(m, name)))
+                    {
                         seen += 1;
                     }
                 }
@@ -909,8 +921,14 @@ impl T<'_, '_> {
                     if matches!(&**object, Expr::Var(v) if v == var)
                         && (matches!(
                             method.as_str(),
-                            "save" | "update" | "fill" | "delete" | "increment" | "decrement"
-                                | "touch" | "getKey"
+                            "save"
+                                | "update"
+                                | "fill"
+                                | "delete"
+                                | "increment"
+                                | "decrement"
+                                | "touch"
+                                | "getKey"
                         ) || self.vars.get(var).is_some_and(
                             |t| matches!(t, Ty::Model(m) if self.has_relation(m, method)),
                         )) =>
@@ -965,7 +983,7 @@ impl T<'_, '_> {
                     // The rest of `$var`'s uses are followed as its own; this one is known.
                     Expr::Var(v) => {
                         let mut h = self.held_in(&without(body, e), v, depth + 1);
-                        if h.unsure.is_some() && self.vars.get(v).is_none() {
+                        if h.unsure.is_some() && !self.vars.contains_key(v) {
                             h = Held::unsure("an unknown variable");
                         }
                         h
