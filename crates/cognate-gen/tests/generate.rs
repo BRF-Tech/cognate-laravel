@@ -1741,7 +1741,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
     // `@driftBySerial`), and the routes of models whose casts model:show didn't confirm that are
     // translated: Gauge's 11 (a handler doesn't read or write its `date` and `decimal:2` columns
     // yet), Meter's 2 of `caption`, Coffer's 4 of `cipher` and `pass`, Shelf's 4 (its queries
-    // leave out the soft-deleted rows), Pennant's JSON (an enum cast named through an aliased import),
+    // leave out the soft-deleted rows), Ping's form request, Pennant's JSON (an enum cast named through an aliased import),
     // Veil's and Mask's 4 (a literal
     // `$hidden` or `$visible` on a column model:show didn't list) and a read of `code` on each of
     // Shroud, Cowl and Hood (a visibility override), Gambeson's and Jupon's 4 (Laravel 13's
@@ -1773,7 +1773,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
     let fathom = generated_of("FathomletController");
     assert_eq!(
         generated.report.routes.complete - fathom,
-        5 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 3 + 1 + 2
+        5 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 3 + 1 + 2 + 1
     );
 }
 

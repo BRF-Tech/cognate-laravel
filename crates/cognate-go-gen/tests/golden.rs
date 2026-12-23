@@ -5536,13 +5536,20 @@ fn route_model_binding_queries_the_column_php_does() {
         );
         assert!(!f.contains("php.Bind["), "{f}");
     }
-    // `{post:slug}` and `{post}` on `Post`, which uses `SoftDeletes`: 501.
-    for name in ["KeyedControllerPost", "KeyedControllerById"] {
+    // `{post:slug}` and `{post}` on `Post`, which uses `SoftDeletes`: a deleted row is a 404.
+    for (name, column) in [
+        ("KeyedControllerPost", "slug"),
+        ("KeyedControllerById", "id"),
+    ] {
         let f = go_func(h, name);
-        assert!(f.contains("return php.NotTranslated()"), "{f}");
+        assert!(
+            f.contains(&format!(
+                "model.Query[models.Post]().Where(\"{column}\", \"=\", post_key).WhereNull(\"deleted_at\")"
+            )),
+            "{f}"
+        );
     }
     assert!(!h.contains("php.Bind["), "{h}");
-    assert!(!h.contains("models.Post]"), "{h}");
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
     let gaps = |method: &str| -> Vec<String> {
         report["units"]
