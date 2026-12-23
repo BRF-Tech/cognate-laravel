@@ -3457,6 +3457,8 @@ rules, with the views it includes and extends:
 - `{{ $x }}` → `{{ (x)|php }}`, `{!! $x !!}` → `{{ (x)|php|safe }}`. Laravel Rust's escaping is
   Blade's (`&#039;` for `'`), but MiniJinja prints `true` and `1.0` where PHP prints `1` and `1`,
   so every echo goes through the generated `php` filter (PHP's `echo`, floats with `precision=14`).
+- `$a + $b`, `$a - $b` and `$a * $b` → `php_arith(..)`: numbers as PHP computes them. A value that
+  isn't a number, or an integer result PHP turns into a float, answers 501.
 - `@if`/`@elseif`/`@else`/`@unless`/`@isset`/`@empty` → `{% if %}` with the `php_truthy` filter
   (PHP calls `"0"` false, MiniJinja true); `@foreach` (with or without keys, `$loop` mapped) and
   `@forelse`; `@csrf`, `@method`, `@include`, `@extends`/`@section`/`@yield`, `@vite` (below).

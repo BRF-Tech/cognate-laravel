@@ -499,6 +499,12 @@ impl Conv {
                         args.iter().map(|a| self.emit(a)).collect();
                     format!("({f} {})", parts?.join(" "))
                 }
+                ("php_arith", 3) => format!(
+                    "(arith {} {} {})",
+                    self.emit(&args[0])?,
+                    self.emit(&args[1])?,
+                    self.emit(&args[2])?
+                ),
                 // Blade's `$a < $b`: PHP 8's rules.
                 ("php_compare", 3) => format!(
                     "(jcmp {} {} {})",
@@ -508,6 +514,13 @@ impl Conv {
                 ),
                 _ => return Err(format!("the function `{name}()`")),
             },
+            // `{!! $x !!}`: the text as it is, where `php` escapes it for `{{ $x }}`.
+            Ex::Filter(x, name, _) if name == "safe" => match &**x {
+                Ex::Filter(inner, php, _) if php == "php" => {
+                    format!("(raw {})", self.emit(inner)?)
+                }
+                _ => return Err("the `safe` filter".to_owned()),
+            },
             Ex::Filter(x, name, args) => {
                 let v = self.emit(x)?;
                 match (name.as_str(), args.len()) {
@@ -516,7 +529,6 @@ impl Conv {
                     ("php_values", 0) => v,
                     ("length", 0) => format!("(length {v})"),
                     ("php_truthy", 0) => format!("(phpTruthy {v})"),
-                    ("safe", 0) => v,
                     ("php_iso8601", 0) => format!("(iso8601 {v})"),
                     ("php_str_replace", 2) => {
                         let (Ex::Str(a), Ex::Str(b)) = (&args[0], &args[1]) else {

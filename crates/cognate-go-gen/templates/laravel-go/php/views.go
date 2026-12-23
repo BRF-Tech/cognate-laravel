@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"math"
+	"math/big"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -341,7 +342,16 @@ func funcs(r *web.Request) template.FuncMap {
 	m["strReplace"] = func(v any, search, replace string) string {
 		return strings.ReplaceAll(Str(plain(v)), search, replace)
 	}
-	m["safe"] = func(v any) any { return v }
+	// `{!! $x !!}`.
+	m["raw"] = func(v any) (SafeHTML, error) {
+		v, err := echoed(v)
+		if html, ok := v.(SafeHTML); ok || err != nil {
+			return html, err
+		}
+
+		return SafeHTML(Str(v)), nil
+	}
+	m["arith"] = viewArith
 	m["out"] = out
 	m["phpEcho"] = func(v any) (SafeHTML, error) {
 		if html, ok := plain(v).(SafeHTML); ok {
@@ -394,12 +404,12 @@ func funcs(r *web.Request) template.FuncMap {
 	m["e"] = func(v any) string { return E(plain(v)) }
 	m["nl2br"] = func(v any) string { return nl2br(Str(plain(v))) }
 	m["limit"] = func(v any, limit int, end string) (string, error) { return viewLimit(Str(plain(v)), limit, end) }
-	m["vite"] = func(entries any) (string, error) { return viteTags(r, entries, nil, false) }
-	m["viteFlat"] = func(entries any) (string, error) { return viteTags(r, entries, nil, true) }
-	m["viteNavigate"] = func(entries any) (string, error) {
+	m["vite"] = func(entries any) (SafeHTML, error) { return viteTags(r, entries, nil, false) }
+	m["viteFlat"] = func(entries any) (SafeHTML, error) { return viteTags(r, entries, nil, true) }
+	m["viteNavigate"] = func(entries any) (SafeHTML, error) {
 		return viteTags(r, entries, Object{{Key: "data-navigate-track", Value: "reload"}}, false)
 	}
-	m["viteNavigateFlat"] = func(entries any) (string, error) {
+	m["viteNavigateFlat"] = func(entries any) (SafeHTML, error) {
 		return viteTags(r, entries, Object{{Key: "data-navigate-track", Value: "reload"}}, true)
 	}
 	m["publicFile"] = func(name string) (bool, error) {
@@ -694,6 +704,49 @@ func viewCompare(op string, a, b any) (bool, error) {
 	return false, NotTranslatedHere("the comparison " + op + " in a view")
 }
 
+// viewArith is `$a + $b`, `$a - $b` and `$a * $b` of numbers in a view; any other value, and an
+// integer result PHP makes a float, isn't translated.
+func viewArith(op string, a, b any) (any, error) {
+	a, b = viewScalar(a), viewScalar(b)
+	x, isInt := a.(int64)
+	y, isInt2 := b.(int64)
+	if isInt && isInt2 {
+		exact := new(big.Int)
+		switch op {
+		case "+":
+			exact.Add(big.NewInt(x), big.NewInt(y))
+		case "-":
+			exact.Sub(big.NewInt(x), big.NewInt(y))
+		default:
+			exact.Mul(big.NewInt(x), big.NewInt(y))
+		}
+		if exact.IsInt64() {
+			return exact.Int64(), nil
+		}
+	} else if f, ok := viewFloat(a); ok {
+		if g, ok := viewFloat(b); ok {
+			switch op {
+			case "+":
+				return f + g, nil
+			case "-":
+				return f - g, nil
+			}
+			return f * g, nil
+		}
+	}
+
+	return nil, NotTranslatedHere("arithmetic in a view on a value other than a number")
+}
+
+func viewFloat(v any) (float64, bool) {
+	if n, ok := v.(int64); ok {
+		return float64(n), true
+	}
+	f, ok := v.(float64)
+
+	return f, ok
+}
+
 // viewScalar is a view's value as phpCompare reads it: safe HTML as its text.
 func viewScalar(v any) any {
 	v = plain(v)
@@ -852,6 +905,16 @@ func toFloat(v any) float64 {
 // or INF has PHP text. A container holding it cannot be printed as Go text
 // or encoded as JSON. Other fields in the view data may never be printed.
 func out(v any) (string, error) {
+	v, err := echoed(v)
+	if err != nil {
+		return "", err
+	}
+
+	return E(v), nil
+}
+
+// echoed is the value Blade's echo prints, before it is escaped.
+func echoed(v any) (any, error) {
 	v = plain(v)
 	// An enum's case prints its value.
 	if o, ok := v.(Object); ok {
@@ -867,11 +930,11 @@ func out(v any) (string, error) {
 		var check jsonCheck
 		check.walk(v, 0)
 		if check.infNaN {
-			return "", NotTranslatedHere("a view printing a container with NAN or INF")
+			return nil, NotTranslatedHere("a view printing a container with NAN or INF")
 		}
 	}
 
-	return E(v), nil
+	return v, nil
 }
 
 func dict(pairs ...any) Object {
