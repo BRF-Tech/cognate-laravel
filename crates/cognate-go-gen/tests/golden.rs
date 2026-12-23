@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "../../cognate-gen/tests/common/model_json.rs"]
+mod model_json;
 #[path = "../../cognate-gen/tests/common/model_events.rs"]
 mod model_events;
 #[path = "../../cognate-gen/tests/common/model_writes.rs"]
@@ -60,6 +62,7 @@ const FIXTURES: &[&str] = &[
     "handles-app",
     "keyed-app",
     "writes-app",
+    "yard-app",
 ];
 
 /// The fixtures whose app is a whole Laravel app under Cognate's `php/tests/fixtures/<name>`
@@ -6354,6 +6357,16 @@ fn no_generated_go_route_reaches_a_policy_ability() {
             .collect();
         bad.extend(policy_reach::check_code(fixture, &files, &names));
     }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// yard-app: a model's JSON and its JSON columns are PHP's, or the handler answers 501 naming why
+/// (`common/model_json.rs`).
+#[test]
+fn a_model_s_json_is_php_s_or_a_named_501_on_go() {
+    let out = outputs("yard-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = model_json::check("go", &report);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 

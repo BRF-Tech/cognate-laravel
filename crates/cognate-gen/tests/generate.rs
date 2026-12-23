@@ -156,6 +156,8 @@ use std::path::{Path, PathBuf};
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "common/model_json.rs"]
+mod model_json;
 #[path = "common/model_events.rs"]
 mod model_events;
 #[path = "common/model_writes.rs"]
@@ -211,6 +213,7 @@ const FIXTURES: &[&str] = &[
     "handles-app",
     "keyed-app",
     "writes-app",
+    "yard-app",
 ];
 
 fn root() -> PathBuf {
@@ -269,6 +272,7 @@ fn options(fixture: &str) -> Options {
             "keyed-fixture-rust",
         ),
         "writes-app" => (fixtures.join("app"), "writes-fixture-rust"),
+        "yard-app" => (fixtures.join("app"), "yard-fixture-rust"),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
     Options {
@@ -9725,6 +9729,23 @@ fn a_route_is_not_complete_when_an_interface_reaches_an_untranslated_method() {
 #[test]
 fn the_calls_followed_by_name_still_count_against_a_route() {
     let bad = stub_reach_rows(stub_reach::GUARDS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// yard-app: a model's JSON and its JSON columns are PHP's, or the handler answers 501 naming why
+/// (`common/model_json.rs`).
+#[test]
+fn a_model_s_json_is_php_s_or_a_named_501() {
+    let out = outputs("yard-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = model_json::check("rust", &report);
+    let tile = &out["src/models/tile.rs"];
+    for column in ["key", "load", "first", "get"] {
+        let rename = format!("#[serde(rename = \"{column}\")]");
+        if !tile.contains(&rename) {
+            bad.push(format!("tile.rs: no {rename}\n{tile}"));
+        }
+    }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 

@@ -1,0 +1,3018 @@
+{
+    "schema": "cognate.php-facts/1",
+    "generated_at": "2026-12-23T13:38:16Z",
+    "generator": {
+        "package": "brf-tech/cognate-laravel",
+        "version": "0.0.1",
+        "php": "8.4.28",
+        "phpstan": "2.4.1",
+        "larastan": "3.16.0",
+        "laravel": "13.49.0"
+    },
+    "app_root": "crates/cognate-gen/tests/fixtures/yard-app/app",
+    "types": {
+        "summary": {
+            "functions": 0,
+            "params": 0,
+            "params_mixed": 0,
+            "returns": 0,
+            "returns_mixed": 0,
+            "properties": 0,
+            "properties_mixed": 0
+        },
+        "files": [],
+        "symbols": [],
+        "model_properties": [],
+        "models": []
+    },
+    "laravel": {
+        "routes": [
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/basin/make",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@basinMake",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 2,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/basin/{id}/read",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@basinRead",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 1,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/basin/{id}/save",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@basinSave",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 3,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/basin/{id}/show",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@basinShow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 0,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/basin/{id}/update",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@basinUpdate",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 4,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/chest/make",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@chestMake",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 22,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/chest/{id}/read",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@chestRead",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 21,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/chest/{id}/save",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@chestSave",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 23,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/chest/{id}/show",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@chestShow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 20,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/chest/{id}/update",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@chestUpdate",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 24,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/deck/make",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@deckMake",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 32,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/deck/{id}/read",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@deckRead",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 31,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/deck/{id}/save",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@deckSave",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 33,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/deck/{id}/show",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@deckShow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 30,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/deck/{id}/update",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@deckUpdate",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 34,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/again",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@again",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 46,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/decrementEach",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@decrementEach",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 54,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/decrementQuietly",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@decrementQuietly",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 53,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/down",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@down",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 41,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/each",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@each",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 44,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/empty",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@empty",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 42,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/extra",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@extra",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 43,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/incrementQuietly",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@incrementQuietly",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 52,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/less",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@less",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 55,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/stamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@stamp",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 47,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/twice",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@twice",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 45,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/hits/{id}/up",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@up",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 40,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/locker/make",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@lockerMake",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 37,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/locker/{id}/read",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@lockerRead",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 36,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/locker/{id}/save",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@lockerSave",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 38,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/locker/{id}/show",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@lockerShow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 35,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/locker/{id}/update",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@lockerUpdate",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 39,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/flags",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@flags",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 48,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/looped",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@looped",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 65,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/named",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@named",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 50,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/names",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@names",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 51,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/ranked",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@ranked",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 49,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/{id}/berths",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@berths",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 56,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/{id}/eager",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@eager",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 63,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/{id}/helped",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@helped",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 64,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/{id}/inlined",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@inlined",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 59,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/{id}/lazy",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@lazy",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 80,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/{id}/loaded",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@loaded",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 79,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/{id}/missing",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@missing",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 57,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/{id}/plain",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@plain",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 61,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/{id}/touched",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@touched",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 62,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/{id}/used",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@used",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 60,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ports/{id}/valued",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@valued",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 58,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/rack/make",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@rackMake",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 12,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/rack/{id}/read",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@rackRead",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 11,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/rack/{id}/save",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@rackSave",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 13,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/rack/{id}/show",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@rackShow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 10,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/rack/{id}/update",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@rackUpdate",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 14,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/shelf/make",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@shelfMake",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 7,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/shelf/{id}/read",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@shelfRead",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 6,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/shelf/{id}/save",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@shelfSave",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 8,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/shelf/{id}/show",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@shelfShow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 5,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/shelf/{id}/update",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@shelfUpdate",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 9,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/sill/make",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@sillMake",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 27,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/sill/{id}/read",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@sillRead",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 26,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/sill/{id}/save",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@sillSave",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 28,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/sill/{id}/show",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@sillShow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 25,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/sill/{id}/update",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@sillUpdate",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 29,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/slabs/Make",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@slabMake",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 77,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/slabs/{id}/Fill",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@slabFill",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 78,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/tiles/List",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@tileList",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 70,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/tiles/Make",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@tileMake",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 76,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/tiles/Pluck",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@tilePluck",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 72,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/tiles/Sort",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@tileSort",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 71,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/tiles/{id}/Array",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@tileArray",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 68,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/tiles/{id}/Fill",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@tileFill",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 74,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/tiles/{id}/Only",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@tileOnly",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 69,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/tiles/{id}/Read",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@tileRead",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 67,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/tiles/{id}/Set",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@tileSet",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 73,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/tiles/{id}/Show",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@tileShow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 66,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/tiles/{id}/Up",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@tileUp",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 75,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/tray/make",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@trayMake",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 17,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/tray/{id}/read",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@trayRead",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 16,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/tray/{id}/save",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@traySave",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 18,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/tray/{id}/show",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@trayShow",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 15,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/tray/{id}/update",
+                "name": null,
+                "action": "App\\Http\\Controllers\\YardController@trayUpdate",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 19,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "storage/{path}",
+                "name": "storage.local",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:113",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 81,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "PUT",
+                "uri": "storage/{path}",
+                "name": "storage.local.upload",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:121",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 82,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [],
+                "explicit_bindings": [],
+                "bindings": []
+            }
+        ],
+        "models": [
+            {
+                "class": "App\\Models\\Basin",
+                "raw": {
+                    "class": "App\\Models\\Basin",
+                    "database": "sqlite",
+                    "table": "basins",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "tags",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "array"
+                        },
+                        {
+                            "name": "hits",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'0'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "freight",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Berth",
+                "raw": {
+                    "class": "App\\Models\\Berth",
+                    "database": "sqlite",
+                    "table": "berths",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "port_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Chest",
+                "raw": {
+                    "class": "App\\Models\\Chest",
+                    "database": "sqlite",
+                    "table": "chests",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "tags",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "collection"
+                        },
+                        {
+                            "name": "hits",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'0'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "freight",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Deck",
+                "raw": {
+                    "class": "App\\Models\\Deck",
+                    "database": "sqlite",
+                    "table": "decks",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "tags",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "json"
+                        },
+                        {
+                            "name": "hits",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'0'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "freight",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Flag",
+                "raw": {
+                    "class": "App\\Models\\Flag",
+                    "database": "sqlite",
+                    "table": "flags",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Locker",
+                "raw": {
+                    "class": "App\\Models\\Locker",
+                    "database": "sqlite",
+                    "table": "lockers",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "tags",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "hits",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'0'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "freight",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Port",
+                "raw": {
+                    "class": "App\\Models\\Port",
+                    "database": "sqlite",
+                    "table": "ports",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "berths",
+                            "type": "HasMany",
+                            "related": "App\\Models\\Berth"
+                        },
+                        {
+                            "name": "flags",
+                            "type": "BelongsToMany",
+                            "related": "App\\Models\\Flag"
+                        },
+                        {
+                            "name": "ranked",
+                            "type": "BelongsToMany",
+                            "related": "App\\Models\\Flag"
+                        },
+                        {
+                            "name": "named",
+                            "type": "BelongsToMany",
+                            "related": "App\\Models\\Flag"
+                        }
+                    ],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Rack",
+                "raw": {
+                    "class": "App\\Models\\Rack",
+                    "database": "sqlite",
+                    "table": "racks",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "tags",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject"
+                        },
+                        {
+                            "name": "hits",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'0'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "freight",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Shelf",
+                "raw": {
+                    "class": "App\\Models\\Shelf",
+                    "database": "sqlite",
+                    "table": "shelves",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "tags",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "object"
+                        },
+                        {
+                            "name": "hits",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'0'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "freight",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Sill",
+                "raw": {
+                    "class": "App\\Models\\Sill",
+                    "database": "sqlite",
+                    "table": "sills",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "tags",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "json:unicode"
+                        },
+                        {
+                            "name": "hits",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'0'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "freight",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Slab",
+                "raw": {
+                    "class": "App\\Models\\Slab",
+                    "database": "sqlite",
+                    "table": "tiles",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "key",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "load",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'0'",
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "first",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "get",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Tile",
+                "raw": {
+                    "class": "App\\Models\\Tile",
+                    "database": "sqlite",
+                    "table": "tiles",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "key",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "load",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'0'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "first",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "get",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Tray",
+                "raw": {
+                    "class": "App\\Models\\Tray",
+                    "database": "sqlite",
+                    "table": "trays",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "tags",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsCollection"
+                        },
+                        {
+                            "name": "hits",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'0'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "freight",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            }
+        ],
+        "providers": [
+            "App\\Providers\\AppServiceProvider"
+        ],
+        "events": {
+            "events": {},
+            "wildcards": []
+        },
+        "mass_assignment": {
+            "unguarded": false,
+            "prevents_silent_discards": false
+        },
+        "http_middleware": {
+            "global": [
+                "Illuminate\\Http\\Middleware\\ValidatePathEncoding",
+                "Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks",
+                "Illuminate\\Http\\Middleware\\TrustProxies",
+                "Illuminate\\Http\\Middleware\\HandleCors",
+                "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestsDuringMaintenance",
+                "Illuminate\\Http\\Middleware\\ValidatePostSize",
+                "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings",
+                "Illuminate\\Foundation\\Http\\Middleware\\ConvertEmptyStringsToNull"
+            ],
+            "groups": {
+                "web": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "api": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ]
+            },
+            "aliases": {
+                "auth": "Illuminate\\Auth\\Middleware\\Authenticate",
+                "auth.basic": "Illuminate\\Auth\\Middleware\\AuthenticateWithBasicAuth",
+                "auth.session": "Illuminate\\Session\\Middleware\\AuthenticateSession",
+                "cache.headers": "Illuminate\\Http\\Middleware\\SetCacheHeaders",
+                "can": "Illuminate\\Auth\\Middleware\\Authorize",
+                "guest": "Illuminate\\Auth\\Middleware\\RedirectIfAuthenticated",
+                "password.confirm": "Illuminate\\Auth\\Middleware\\RequirePassword",
+                "precognitive": "Illuminate\\Foundation\\Http\\Middleware\\HandlePrecognitiveRequests",
+                "signed": "Illuminate\\Routing\\Middleware\\ValidateSignature",
+                "throttle": "Illuminate\\Routing\\Middleware\\ThrottleRequests",
+                "verified": "Illuminate\\Auth\\Middleware\\EnsureEmailIsVerified"
+            },
+            "settings": {
+                "cors": {
+                    "config": {
+                        "paths": [
+                            "api/*",
+                            "sanctum/csrf-cookie"
+                        ],
+                        "allowed_methods": [
+                            "*"
+                        ],
+                        "allowed_origins": [
+                            "*"
+                        ],
+                        "allowed_origins_patterns": [],
+                        "allowed_headers": [
+                            "*"
+                        ],
+                        "exposed_headers": [],
+                        "max_age": 0,
+                        "supports_credentials": false
+                    },
+                    "skip": 0
+                },
+                "proxies": {
+                    "at": null,
+                    "headers": null,
+                    "config": null
+                },
+                "trim": {
+                    "except": [],
+                    "skip": 0
+                },
+                "empty_to_null": {
+                    "skip": 0
+                },
+                "cookies": {
+                    "clear": [],
+                    "serialize": false
+                },
+                "signature": {
+                    "except": []
+                },
+                "guests": "default",
+                "users": "default"
+            }
+        }
+    },
+    "lazy_loading": {
+        "recorded": false,
+        "violations": []
+    },
+    "errors": [],
+    "stages": {
+        "setup": {
+            "status": "ok",
+            "mode": "isolated",
+            "work_dir": "/tmp/cognate-facts/yard-app",
+            "copied_files": 53,
+            "unchanged_files": 0,
+            "excluded_entries": 6,
+            "symlinks": 0,
+            "skipped_symlinks": [],
+            "env_from_example": true,
+            "env_keys": 54,
+            "env_values_blanked": 2,
+            "vendor": "installed",
+            "composer_require": [
+                "brf-tech/cognate-laravel:0.0.1",
+                "larastan/larastan:^3.0"
+            ],
+            "with_all_dependencies": [],
+            "dropped_repositories": [],
+            "seconds": 17.92
+        },
+        "phpstan": {
+            "status": "skipped"
+        },
+        "migrate": {
+            "status": "ok",
+            "seconds": 0.5
+        },
+        "route:list": {
+            "status": "ok",
+            "routes": 83,
+            "router": 83,
+            "providers": 1,
+            "events": 0,
+            "mass_assignment": "read",
+            "http_middleware": "read",
+            "seconds": 1.31
+        },
+        "model:show": {
+            "status": "ok",
+            "model_source": "scan",
+            "models": 13,
+            "ok": 13,
+            "database_override": 0,
+            "failed": 0,
+            "seconds": 1.36
+        },
+        "lazy_loading": {
+            "status": "skipped"
+        }
+    }
+}
