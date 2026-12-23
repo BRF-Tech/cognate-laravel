@@ -609,6 +609,11 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     .find(|u| u.id == format!("input:{input}"))
                     .unwrap_or_else(|| panic!("{fixture}/{path}: no unit for {input}"));
                 let source = unit.source.clone().unwrap_or_default();
+                // A form request's class says who may submit it, and the handler asks it.
+                if source.starts_with("app/Http/Requests/") {
+                    assert!(!expected.contains_key(&input), "{fixture}: {input}");
+                    continue;
+                }
                 // The decision binds this input's own file: the handler the input belongs to.
                 if let Some(file) = expected.get(&input) {
                     assert!(
@@ -774,6 +779,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "ChestMoveInput",
             "ChestStoreInput",
             "ChestUpdateInput",
+            "LedgerStoreInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
         ]

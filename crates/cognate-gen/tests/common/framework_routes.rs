@@ -132,9 +132,15 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         let units = route_units(&got);
         for id in [UP, COOKIE, ABOUT] {
             let unit = units[id];
+            // PHP answers the one that is kept.
+            let status = if case.kept == Some(id) {
+                Status::Forwarded
+            } else {
+                Status::Generated
+            };
             assert_eq!(
                 unit.status,
-                Status::Generated,
+                status,
                 "{what}: {id}: {:?}",
                 unit.gaps
             );

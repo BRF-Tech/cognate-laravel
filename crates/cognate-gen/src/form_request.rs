@@ -168,7 +168,7 @@ fn opened(facts: &Facts, f: &FunctionLike, at: usize, class: String) -> Result<O
             name
         }
     };
-    let reads = use_validated(&mut body, &var, &rules)?;
+    use_validated(&mut body, &var, &rules)?;
     let validate = Expr::MethodCall {
         object: Box::new(Expr::Var("request".to_owned())),
         method: "validate".to_owned(),
@@ -177,14 +177,10 @@ fn opened(facts: &Facts, f: &FunctionLike, at: usize, class: String) -> Result<O
     };
     head.push(Stmt::Expr(
         line,
-        if reads {
-            Expr::Assign {
-                op: php::AssignOp::Assign,
-                target: Box::new(Expr::Var(var)),
-                value: Box::new(validate),
-            }
-        } else {
-            validate
+        Expr::Assign {
+            op: php::AssignOp::Assign,
+            target: Box::new(Expr::Var(var)),
+            value: Box::new(validate),
         },
     ));
     head.extend(body);
@@ -729,17 +725,13 @@ fn rule_texts(rules: &Expr) -> RuleTexts {
         .collect()
 }
 
-/// The handler's reads of the validated input as reads of `$var`: whether there is one.
-fn use_validated(body: &mut [Stmt], var: &str, rules: &RuleTexts) -> Result<bool, String> {
+/// The handler's reads of the validated input as reads of `$var`.
+fn use_validated(body: &mut [Stmt], var: &str, rules: &RuleTexts) -> Result<(), String> {
     let mut bad = None;
-    let mut reads = 0usize;
     for s in body.iter_mut() {
         php::rewrite_stmt(s, &mut |e| {
             match read_of(e, var, rules) {
-                Ok(Some(new)) => {
-                    *e = new;
-                    reads += 1;
-                }
+                Ok(Some(new)) => *e = new,
                 Ok(None) => {}
                 Err(why) => {
                     bad.get_or_insert(why);
@@ -761,12 +753,8 @@ fn use_validated(body: &mut [Stmt], var: &str, rules: &RuleTexts) -> Result<bool
                 c.uses.push(var.to_owned());
             }
         });
-        // The handler's own variable is read as itself.
-        let mut names = BTreeSet::new();
-        names_in(s, &mut names);
-        reads += usize::from(names.contains(var));
     }
-    bad.map_or(Ok(reads > 0), Err)
+    bad.map_or(Ok(()), Err)
 }
 
 /// What a use of the form request's own methods reads, as an expression on `$var`.
