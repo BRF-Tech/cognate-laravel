@@ -205,6 +205,7 @@ func routeCacheHeaders(r *web.Request, h *cognateChecked, res *web.Response) {
 		}
 		http10 := r.ProtoMajor == 1 && r.ProtoMinor == 0 && !h.unprepared
 		PrepareCacheHeaders(res.Header, http10, r.IsSecure(), r.Header.Get("User-Agent"))
+		PrepareEmpty(res.Header, res.Status)
 	}
 }
 

@@ -2349,6 +2349,16 @@ var cacheControlCases = []struct {
 	{"abort(404), JSON, HTTP/1.0", [][2]string{}, "HTTP/1.0", false, "", false, 404, "private, must-revalidate", "no-cache", "-1"},
 }
 
+func TestAnEmptyAnswerHasNoContentType(t *testing.T) {
+	for status, kept := range map[int]bool{200: true, 201: true, 204: false, 304: false, 404: true} {
+		h := http.Header{"Content-Type": {"application/json"}}
+		PrepareEmpty(h, status)
+		if got := h.Get("Content-Type") != ""; got != kept {
+			t.Errorf("%d: kept %v, want %v", status, got, kept)
+		}
+	}
+}
+
 // Each case's response through the route claim and the route check, as the generated bootstrap
 // runs them, from what the app set: PHP's Cache-Control, Pragma and Expires.
 func TestTheCacheHeadersArePHPs(t *testing.T) {
