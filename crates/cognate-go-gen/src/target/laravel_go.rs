@@ -1234,10 +1234,11 @@ fn uses_bridge(app: &App) -> bool {
 }
 
 /// Whether the generated app keeps PHP's session on its web routes (bridgeapp/websession.go):
-/// an app with the bridge and web routes, or with session writes, whose PHP side is the
-/// session's owner (session/touch on every web request, as PHP's StartSession).
+/// an app with web routes, or with session writes, whose visitors' session is PHP's too
+/// (`BridgeWiring::shares_session`; session/touch on every web request, as PHP's StartSession).
 fn php_sessions(app: &App) -> bool {
-    uses_bridge(app) && (!app.routes.web.is_empty() || !app.bridge.session_keys.is_empty())
+    (app.bridge.shares_session() || tenancy(app))
+        && (!app.routes.web.is_empty() || !app.bridge.session_keys.is_empty())
 }
 
 /// The web group's `bridgeapp.PreventRequestForgery` as the app configures it (ir::CsrfConfig).

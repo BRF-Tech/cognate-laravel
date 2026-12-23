@@ -140,6 +140,27 @@ pub fn is_web(middleware: &[String]) -> bool {
         .any(|m| m == "web" || WEB_MEMBERS.contains(&m.as_str()))
 }
 
+/// Whether PHP starts a session for a route, Sanctum's for a page of the app's own included. Without the resolved middleware (`middleware_expanded`)
+/// a group or an alias this doesn't know may hold `StartSession`: it counts as one that does.
+pub fn starts_session(r: &PhpRoute) -> bool {
+    match &r.middleware_expanded {
+        Some(expanded) => expanded.iter().any(|m| {
+            let class = m.split_once(':').map_or(m.as_str(), |(class, _)| class);
+            m == "web"
+                || matches!(
+                    class.rsplit('\\').next(),
+                    Some("StartSession" | "EnsureFrontendRequestsAreStateful")
+                )
+        }),
+        None => {
+            is_web(&r.middleware)
+                || r.middleware
+                    .iter()
+                    .any(|m| !m.contains('\\') && m != "api" && m != "Closure")
+        }
+    }
+}
+
 /// Middleware both groups run (route model binding happens in the handler in Laravel Rust).
 const GROUP_NEUTRAL: &[&str] = &[
     "Illuminate\\Routing\\Middleware\\SubstituteBindings",
@@ -276,6 +297,11 @@ pub(crate) fn analyze_with_tables(
         php_session.then(|| {
             "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one".to_owned()
         })
+    });
+    // The target framework's guard reads the login from its own session. Where the pages use PHP's,
+    // PHP logs the visitors in, and every one of them would be a guest here.
+    let shared_login = php_session.then(|| {
+        "the app's pages use PHP's session (cognate/report.json, `session`), which holds the login: the app's own guard would take a logged-in visitor for a guest".to_owned()
     });
     b.login_refused = body::login::unlike_php(facts);
     let mut redirect_routes: Vec<ir::RedirectRoute> = Vec::new();
@@ -695,7 +721,11 @@ pub(crate) fn analyze_with_tables(
                 bind_at.get_or_insert(middleware.len());
             }
             let mapped = map_middleware(m);
-            // A guard middleware without a session guard to run it on: a 501 stub.
+            // A guard middleware without a session guard to run it on, or whose login is in PHP's
+            // session: a 501 stub. Without a session PHP's guard finds nobody either.
+            let no_guard = no_guard
+                .as_ref()
+                .or_else(|| shared_login.as_ref().filter(|_| starts_session(r)));
             if let (
                 Some(
                     MiddlewareRef::Authenticate
@@ -703,7 +733,7 @@ pub(crate) fn analyze_with_tables(
                     | MiddlewareRef::RequireVerifiedEmail,
                 ),
                 Some(why),
-            ) = (&mapped, &no_guard)
+            ) = (&mapped, no_guard)
             {
                 let module_fn = b.guardless_stub(m, why);
                 stubbed.push((m.clone(), why.clone(), GapClass::NotYet));
@@ -896,6 +926,7 @@ pub(crate) fn analyze_with_tables(
                 prefix,
                 packages: packages.into_iter().collect(),
                 routes: 1,
+                session: starts_session(r),
             });
             continue;
         }
@@ -1578,6 +1609,9 @@ fn forward_prefixes(
             continue;
         };
         prefix_of.insert(label.clone(), top.clone());
+        let session = routes
+            .iter()
+            .any(|r| r.label() == *label && starts_session(r));
         let package = owners
             .get(label)
             .map(|(p, _)| p.clone())
@@ -1585,6 +1619,7 @@ fn forward_prefixes(
         match out.iter_mut().find(|f| &f.prefix == top) {
             Some(f) => {
                 f.routes += 1;
+                f.session |= session;
                 if !f.packages.contains(&package) {
                     f.packages.push(package);
                     f.packages.sort();
@@ -1594,6 +1629,7 @@ fn forward_prefixes(
                 prefix: top.clone(),
                 packages: vec![package],
                 routes: 1,
+                session,
             }),
         }
     }
@@ -2637,6 +2673,18 @@ fn map_middleware(m: &str) -> Option<MiddlewareRef> {
         }
         _ => None,
     }
+}
+
+/// Whether a route's middleware asks the session guard who is logged in.
+pub(crate) fn asks_login(r: &ir::Route) -> bool {
+    r.middleware.iter().any(|m| {
+        matches!(
+            m,
+            MiddlewareRef::Authenticate
+                | MiddlewareRef::RedirectIfAuthenticated
+                | MiddlewareRef::RequireVerifiedEmail
+        )
+    })
 }
 
 /// Whether a middleware is Laravel's rate limiter: `throttle:60,1`, `throttle:api`, or the

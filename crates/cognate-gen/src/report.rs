@@ -374,8 +374,13 @@ pub struct Report {
     pub gaps: Vec<GapCount>,
     /// The (b) gaps by bridge strategy.
     pub bridge: BridgeSummary,
-    /// The parts the generated app answers through the PHP app. It runs on its own, with its
-    /// own session, only when there are none.
+    /// Whose session the `web` routes use: `php` (through the bridge) or the app's `own`. Behind
+    /// the connector an app with its own session has either every route with a session or none
+    /// (`connector::table`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<&'static str>,
+    /// The parts the generated app answers through the PHP app. It runs on its own only when
+    /// there are none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub needs_php: Vec<NeedsPhp>,
     /// What isn't generated at all yet.

@@ -423,6 +423,20 @@ impl BridgeWiring {
             || !self.session_keys.is_empty()
             || self.end_tenant
     }
+
+    /// Whether the app's `web` routes keep PHP's session. A visitor has one session: where the PHP
+    /// app answers some of the pages, asks for the login or reads a key, both sides use PHP's. A
+    /// call of a package and a forwarded route without a session leave the app its own.
+    ///
+    /// A tenant counts: PHP may keep each tenant's sessions apart, and the app's own wouldn't be.
+    pub fn shares_session(&self) -> bool {
+        self.forward.iter().any(|f| f.session)
+            || self.tenant
+            || self.queue_tenant
+            || !self.guards.is_empty()
+            || !self.session_keys.is_empty()
+            || self.end_tenant
+    }
 }
 
 /// One `http_forward` prefix: every path at or below it goes to the PHP app whole.
@@ -434,6 +448,8 @@ pub struct ForwardPrefix {
     pub packages: Vec<String>,
     /// How many PHP routes it carries.
     pub routes: usize,
+    /// A route under it starts a session, or php-facts doesn't say.
+    pub session: bool,
 }
 
 /// A local disk Laravel serves (`'serve' => true`): `GET {uri}/{path}` (`ServeFile`) and

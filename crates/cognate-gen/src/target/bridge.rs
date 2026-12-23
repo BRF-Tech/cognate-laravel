@@ -15,9 +15,9 @@ use super::laravel_rust::HEADER;
 pub const RUST_SESSION_COOKIE: &str = "app_rust_session";
 
 /// Whether the app answers its `web` routes with PHP's session and CSRF check (php-session-csrf,
-/// `src/php_session.rs`): it uses the bridge and has `web` routes.
+/// `src/php_session.rs`): it has `web` routes, and a visitor's session is PHP's too.
 pub fn php_session_used(app: &App) -> bool {
-    app.bridge.is_used() && !app.routes.web.is_empty()
+    app.bridge.shares_session() && !app.routes.web.is_empty()
 }
 
 /// `src/php_session.rs`: the template, then the app's CSRF configuration and its `web` routes'

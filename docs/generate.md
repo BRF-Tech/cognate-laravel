@@ -605,8 +605,15 @@ to PHP as before.
 
 **Whether the app needs PHP.** `needs_php` in `cognate/report.json`, printed after the coverage,
 lists every route, handler, guard and tenant the generated app answers through the PHP app. With
-an empty list it runs on its own, with its own session. With any entry, the `web` routes use PHP's
-session and need the PHP app running. Changing or removing the listed parts makes it independent.
+an empty list it runs on its own. With any entry it needs the PHP app running. Changing or removing
+the listed parts makes it independent.
+
+**Whose session it uses.** `session` in the same report is `php` or `own`, and is left out of an app
+without `web` routes. The `web` routes use PHP's session where PHP answers a forwarded page that has
+one, logs in the users of another guard, resolves the tenant or reads a key the app writes. A call of
+a package and a forwarded route without a session leave the app its own. Behind the connector an app
+with its own session answers every route that has one, or none
+([connector.md](connector.md#compilation)).
 
 **Middleware** with a Laravel Rust counterpart is mapped: `auth` (default guard) →
 `Authenticate`, `guest` → `RedirectIfAuthenticated`, `verified` → `RequireVerifiedEmail`,
@@ -766,10 +773,12 @@ a client would get its `429` at other times and with another `Retry-After`. Sinc
 HTTP kernel lists a limiter in the group, gets a `501` on every route of the group, and the report
 names the limiter on each of them. Behind the connector, PHP answers these routes.
 
-Sessions aren't shared between the two apps (see [compat.md](compat.md#sessions) and
-[bridge.md](bridge.md)), so `Authenticate` in the Rust app sees a user logged in to PHP as a
-guest until the session question is wired through the bridge's `PhpUser`. Routes a package owns
-don't have this problem: they go to PHP whole, with the browser's cookies.
+**Who is logged in, in an app that uses PHP's session.** When `session` in the report is `php`, PHP
+logs the visitors in, and the target framework's guard, which reads its own session, would take each
+of them for a guest. So a route with a session that runs `auth`, `guest` or `verified`, and a handler
+that reads the user, answer `501` there, and the report names each one. Behind the connector PHP
+answers these routes. An app with a session of its own logs its visitors in itself
+([below](#the-logged-in-user-authattempt-login-and-logout)).
 
 ### Redirect routes
 
@@ -1103,7 +1112,7 @@ password and an unknown email give the same answer, after the same work.
 
 These answer `501`, and the report says why:
 
-- an app that still needs the PHP app and has `web` routes: it shares PHP's session, and a login of its own would
+- an app whose `web` routes use PHP's session (`session` in the report is `php`): a login of its own would
   be a second one. The report's `needs_php` lists what to change;
 - a route without a session, or behind another guard (`auth:sanctum`);
 - credentials other than an email and a password. A condition such as `'active' => 1` is never dropped;

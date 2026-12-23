@@ -493,6 +493,7 @@ mod tests {
                 prefix: "/admin".to_owned(),
                 packages: vec!["filament/filament".to_owned()],
                 routes: 3,
+                session: true,
             }],
             ..BridgeWiring::default()
         };
@@ -576,6 +577,7 @@ mod tests {
                 prefix: "/admin".to_owned(),
                 packages: vec!["filament/filament".to_owned()],
                 routes: 3,
+                session: true,
             }],
             ..BridgeWiring::default()
         };
