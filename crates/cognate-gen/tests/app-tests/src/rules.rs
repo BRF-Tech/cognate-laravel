@@ -115,3 +115,34 @@ async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
     }
     assert!(wrong.is_empty(), "{} answers that aren't PHP's", wrong.len());
 }
+
+/// `tests/fixtures/input-trim.json` is what `Str::trim()` takes off of all of Unicode, and what
+/// `TrimStrings` and `ConvertEmptyStringsToNull` leave of an input (input-trim.php writes it).
+#[test]
+fn input_is_trimmed_as_php_trims_it() {
+    let table: Value = serde_json::from_str(include_str!("../../fixtures/input-trim.json")).unwrap();
+    let mut trims: Vec<[u32; 2]> = Vec::new();
+    for c in '\0'..=char::MAX {
+        if app::php::trimmed("name", &format!("{c}a{c}")) == "a" {
+            match trims.last_mut() {
+                Some([_, last]) if *last + 1 == c as u32 => *last += 1,
+                _ => trims.push([c as u32; 2]),
+            }
+        }
+    }
+    assert_eq!(serde_json::json!(trims), table["trims"]);
+    for case in table["cases"].as_array().unwrap() {
+        let own = case["except"].as_array().unwrap().iter().map(|k| k.as_str().unwrap());
+        let except: Vec<&str> = ["current_password", "password", "password_confirmation"]
+            .into_iter()
+            .chain(own)
+            .collect();
+        let left: Map<String, Value> = case["input"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(k, v)| (k.clone(), app::php::cleaned_but(&except, k, v.clone())))
+            .collect();
+        assert_eq!(Value::Object(left), case["output"], "{case}");
+    }
+}

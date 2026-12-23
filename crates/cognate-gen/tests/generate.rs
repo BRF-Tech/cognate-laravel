@@ -1622,7 +1622,10 @@ fn inputs_take_their_authorization_from_middleware() {
         inputs.contains("#[validate(authenticated)]\npub struct NoteStoreInput"),
         "{inputs}"
     );
-    assert!(inputs.contains("pub body: Option<String>,"), "{inputs}");
+    assert!(
+        inputs.contains("(\"body\", &[Rule::Text(\"nullable\"), Rule::Text(\"string\")]),"),
+        "{inputs}"
+    );
 }
 
 #[test]
