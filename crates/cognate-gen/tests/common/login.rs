@@ -58,6 +58,18 @@ fn cases() -> Vec<Case> {
             None,
         ),
         case(
+            "the user's own password, then a logout",
+            auth,
+            format!("$request->validate(['password' => ['required', 'current_password']]);\n$user = $request->user();\n$name = $user->name;\nAuth::logout();\n{LEAVE}"),
+            None,
+        ),
+        case(
+            "the password of whoever is logged in",
+            &["web"],
+            "$request->validate(['password' => 'required|current_password']);\nreturn redirect('/');",
+            None,
+        ),
+        case(
             "whether there is a user",
             &["web"],
             "return ['in' => Auth::check(), 'out' => Auth::guest()];",
