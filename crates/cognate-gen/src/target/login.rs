@@ -1,13 +1,16 @@
 //! The app's own login in a Laravel Rust handler (`body_login.rs`), over `laravel::auth::Auth`.
 
 use super::{HEADER, expr};
-use crate::body::login::{GUARD_VAR, LoginE};
+use crate::body::login::{GUARD_VAR, LoginE, Via};
 use crate::body::{Body, HParam};
 use crate::ir::App;
 
 pub(super) fn expr_of(l: &LoginE) -> String {
     match l {
-        LoginE::User { model } => format!("request.user::<crate::models::{model}>().await?"),
+        LoginE::User {
+            via: Via::Session,
+            model,
+        } => format!("request.user::<crate::models::{model}>().await?"),
         LoginE::Attempt {
             model: _,
             login,

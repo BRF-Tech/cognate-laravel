@@ -26,9 +26,17 @@ const READ: &str = "auth user";
 pub(super) const AUTHORIZE: &str = "gate authorize";
 pub(super) const ALLOWS: &str = "gate allows";
 
+/// How a guard finds the user of a request. Only a session logs in and out.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Via {
+    #[default]
+    Session,
+}
+
 /// The session guard as a handler sees it.
 #[derive(Debug, Clone, Default)]
 pub struct Guard {
+    pub via: Via,
     /// The generated user model, or why this handler can't ask the guard.
     pub model: Option<String>,
     pub why: String,
@@ -48,7 +56,7 @@ pub struct Guard {
 #[derive(Debug, Clone, PartialEq)]
 pub enum LoginE {
     /// `$request->user()`: `Option<User>`.
-    User { model: String },
+    User { via: Via, model: String },
     /// `Auth::attempt(['email' => .., 'password' => ..], $remember)`: whether it logged in.
     Attempt {
         model: String,
@@ -494,10 +502,14 @@ impl T<'_, '_> {
 
     fn read_user(&mut self, line: u32) -> Option<(E, Ty)> {
         let model = self.guard_model(line, "the logged-in user")?;
-        let required = self.ctx.app?.guard.borrow().required;
+        let (required, via) = {
+            let guard = self.ctx.app?.guard.borrow();
+            (guard.required, guard.via)
+        };
         self.needs_request = true;
         self.ctx.app?.own_login.set(true);
         let user = E::App(Box::new(AppE::Login(LoginE::User {
+            via,
             model: model.clone(),
         })));
         Some(if required {
@@ -534,6 +546,7 @@ impl T<'_, '_> {
         self.needs_request = true;
         self.ctx.app?.own_login.set(true);
         let user = LoginE::User {
+            via: guard.via,
             model: model.clone(),
         };
         Some((E::App(Box::new(AppE::Login(user))), Ty::OptModel(model)))

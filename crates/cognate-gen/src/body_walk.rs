@@ -495,7 +495,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
     match a {
         AppE::PhpGuard { guard: _, ask: _ } => {}
         AppE::Login(l) => match l {
-            LoginE::User { model: _ } | LoginE::Session(_) => {}
+            LoginE::User { via: _, model: _ } | LoginE::Session(_) => {}
             LoginE::Attempt {
                 model: _,
                 login,

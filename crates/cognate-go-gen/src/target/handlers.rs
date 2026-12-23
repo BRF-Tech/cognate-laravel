@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd};
-use cognate_gen::body::login::LoginE;
+use cognate_gen::body::login::{LoginE, Via};
 use cognate_gen::body::upsert::{Cmp, Upsert};
 use cognate_gen::body::walk;
 use cognate_gen::body::{Absent, Body, E, HParam, QueryEnd, S, Ty};
@@ -2176,7 +2176,10 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn login(&mut self, l: &LoginE) -> R<(String, Ty)> {
         let nothing = || ("nil".to_owned(), Ty::Null);
         match l {
-            LoginE::User { model } => {
+            LoginE::User {
+                via: Via::Session,
+                model,
+            } => {
                 self.model(model)?;
                 self.uses("app/models");
                 self.uses("go.laravel.com/auth");
