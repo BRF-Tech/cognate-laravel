@@ -70,12 +70,7 @@ fn cases() -> Vec<Case> {
             attempt("$credentials, $request->boolean('remember')"),
             None,
         ),
-        case(
-            "a logout",
-            auth,
-            format!("Auth::logout();\n{LEAVE}"),
-            None,
-        ),
+        case("a logout", auth, format!("Auth::logout();\n{LEAVE}"), None),
         case(
             "what the user may do, by the model's policy",
             auth,

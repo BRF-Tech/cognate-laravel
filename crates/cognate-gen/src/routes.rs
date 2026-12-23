@@ -245,7 +245,10 @@ pub(crate) fn analyze_with_tables(
         let key = m.fields.iter().find(|f| f.key);
         (
             m.name.clone(),
-            key.map_or_else(|| "id".to_owned(), |f| f.column.clone().unwrap_or_else(|| f.name.clone())),
+            key.map_or_else(
+                || "id".to_owned(),
+                |f| f.column.clone().unwrap_or_else(|| f.name.clone()),
+            ),
         )
     });
     b.no_login = no_guard.clone().or_else(|| {

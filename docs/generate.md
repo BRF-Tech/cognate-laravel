@@ -1108,6 +1108,22 @@ These answer `501`, and the report says why:
   `rehash_on_login` in `config/hashing.php`;
 - at run time, a user whose stored hash isn't bcrypt's `$2y$`. PHP throws there.
 
+## What the logged-in user may do
+
+`Gate::authorize('update', $post)`, `allows()`, `check()`, `denies()`, a controller's
+`$this->authorize()`, and `can()`, `cannot()` and `cant()` on the user the handler read ask the
+app's own policy (`src/body_gate.rs`). The policy is the one Laravel finds by the model's name
+(`App\Models\Post` has `App\Policies\PostPolicy`), and its method is translated as any other method
+of the app. `authorize()` answers a refusal with PHP's 403, `This action is unauthorized.`, and a
+guest is refused, as in PHP. With a class instead of a model the method gets the user alone.
+
+The handler answers 501 (`what the logged-in user may do`) where the answer isn't certain, never a
+quiet no: no policy by that name or no such method, a policy with `before()`, a method that takes a
+guest (`?User`) or answers with a `Response`, an ability with a `-` or one not asked about a model,
+and an app or a package that calls `Gate::before()`, `after()`, `policy()` or
+`guessPolicyNamesUsing()`, lists `$policies` or uses `#[UsePolicy]`. The `can:` middleware isn't
+translated.
+
 ## A second session guard: `Auth::guard('name')`
 
 laravel-rust has one session guard per application (laravel-rust-http 0.1.5
