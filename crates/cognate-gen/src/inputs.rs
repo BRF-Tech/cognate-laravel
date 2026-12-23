@@ -13,6 +13,8 @@ use crate::php::{self, Expr};
 pub struct ValidateCall {
     pub line: u32,
     pub rules: Expr,
+    pub messages: Option<Expr>,
+    pub attributes: Option<Expr>,
     /// The variable the result is assigned to (`$data = $request->validate(...)`).
     pub assigned_to: Option<String>,
 }
@@ -94,6 +96,8 @@ fn collect_validate_call(s: &php::Stmt, out: &mut Vec<ValidateCall>) {
                 out.push(ValidateCall {
                     line,
                     rules: rules.clone(),
+                    messages: Expr::positional(args, 1).cloned(),
+                    attributes: Expr::positional(args, 2).cloned(),
                     assigned_to,
                 });
             }
@@ -124,10 +128,17 @@ pub fn input(
     let mut fields = Vec::new();
     let mut untranslated = Vec::new();
     let mut taken = BTreeSet::new();
+    let mut php_rules = ir::PhpRules::default();
+    php_rules.messages = texts(call.messages.as_ref(), "messages", &mut php_rules.unread);
+    php_rules.attributes = texts(call.attributes.as_ref(), "attributes", &mut php_rules.unread);
     for item in items {
         let Some(Expr::Str(key)) = &item.key else {
             return Err("a rule key that isn't a string literal".to_owned());
         };
+        php_rules.fields.push(ir::PhpField {
+            key: key.clone(),
+            rules: raw_rules(&item.value),
+        });
         if key.contains('.') || key.contains('*') {
             untranslated.push(format!(
                 "`{key}`: nested and list rules (dot keys) aren't generated yet"
@@ -171,6 +182,45 @@ pub fn input(
         fields,
         auth,
         untranslated,
+        rules: php_rules,
+    })
+}
+
+/// A field's rules as PHP reads them: `a|b`, or the items of an array.
+fn raw_rules(value: &Expr) -> Vec<ir::PhpRule> {
+    let one = |e: &Expr| match e {
+        Expr::Str(s) => ir::PhpRule::Text(s.clone()),
+        other => ir::PhpRule::Unread(describe(other)),
+    };
+    match value {
+        Expr::Str(s) => s
+            .split('|')
+            .filter(|s| !s.is_empty())
+            .map(|s| ir::PhpRule::Text(s.to_owned()))
+            .collect(),
+        Expr::Array(list) => list.iter().map(|r| one(&r.value)).collect(),
+        other => vec![one(other)],
+    }
+}
+
+/// `validate()`'s messages or attribute names: a literal array of text, in PHP's order.
+fn texts(e: Option<&Expr>, what: &str, unread: &mut Option<String>) -> Vec<(String, String)> {
+    let Some(e) = e else {
+        return Vec::new();
+    };
+    let list = match e {
+        Expr::Array(items) => items
+            .iter()
+            .map(|i| match (&i.key, &i.value) {
+                (Some(Expr::Str(k)), Expr::Str(v)) => Some((k.clone(), v.clone())),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>(),
+        _ => None,
+    };
+    list.unwrap_or_else(|| {
+        *unread = Some(format!("validate()'s {what} aren't an array of text"));
+        Vec::new()
     })
 }
 

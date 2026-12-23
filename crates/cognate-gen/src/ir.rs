@@ -1084,6 +1084,37 @@ pub struct Input {
     pub auth: Authorization,
     /// Rules that weren't translated, for the doc comment.
     pub untranslated: Vec<String>,
+    /// The call as PHP wrote it, which the generated validator runs.
+    pub rules: PhpRules,
+}
+
+/// `$request->validate($rules, $messages, $attributes)` in PHP's order and spelling. The target's
+/// runtime reads a rule's text as Laravel does, so that what it can't run is refused only for a
+/// request PHP runs it for.
+#[derive(Debug, Clone, Default)]
+pub struct PhpRules {
+    pub fields: Vec<PhpField>,
+    /// The second argument: `field.rule` or `rule`, and its text.
+    pub messages: Vec<(String, String)>,
+    /// The third argument: a field and the name messages give it.
+    pub attributes: Vec<(String, String)>,
+    /// Why no request can be validated here: an argument that isn't a literal array of text.
+    pub unread: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PhpField {
+    /// The rule key, dots and `*` included.
+    pub key: String,
+    pub rules: Vec<PhpRule>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PhpRule {
+    /// `max:3`.
+    Text(String),
+    /// A rule object or a closure, by name.
+    Unread(String),
 }
 
 #[derive(Debug, Clone)]

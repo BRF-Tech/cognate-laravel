@@ -261,7 +261,7 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         }
         E::Not(x) => each_call(x, f),
         E::Field(of, _, _) => each_call(of, f),
-        E::InputField(of, _, _) => each_call(of, f),
+        E::InputField(of, _, _, _) => each_call(of, f),
         E::FindOrFail {
             model: _,
             class: _,

@@ -482,6 +482,18 @@ pub enum Ty {
     Groups(String),
 }
 
+/// How a body reads a validated value, which PHP leaves in the type the request gave it
+/// (`"7"` stays text under `integer`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputRead {
+    /// The value where its PHP type is the read's, else the named 501.
+    Exact,
+    /// A write to or a comparison with a column of the read's type, which converts text of a number.
+    Column,
+    /// PHP's value as it is (`Ty::Json`): an answer, an array's item.
+    Raw,
+}
+
 /// A value an island reads: a body variable or a node the body rules translated, bound to a
 /// variable of the island (`body_island.rs`).
 #[derive(Debug, Clone, PartialEq)]
@@ -676,7 +688,7 @@ pub enum E {
     /// A model field read: (object, field, field type).
     Field(Box<E>, String, Ty),
     /// An input field read: (object, field, type).
-    InputField(Box<E>, String, Ty),
+    InputField(Box<E>, String, Ty, InputRead),
     /// `Model::findOrFail(key)`: the model, or Eloquent's `ModelNotFoundException` for `class`
     /// with the key as given.
     FindOrFail {
@@ -6122,7 +6134,10 @@ impl T<'_, '_> {
                 Ty::Json,
             )),
             (Ty::Input(_), Expr::Str(k)) => match self.input_fields.get(k).cloned() {
-                Some(ty) => Some((E::InputField(Box::new(o), names::ident(k), ty.clone()), ty)),
+                Some(ty) => Some((
+                    E::InputField(Box::new(o), names::ident(k), ty.clone(), InputRead::Exact),
+                    ty,
+                )),
                 None => {
                     self.gap(
                         line,
@@ -7554,6 +7569,7 @@ function f(string $kind = 'all', int $page = 1, ?string $shelf = null, $any = 'x
                 derived_from: Vec::new(),
             },
             untranslated: Vec::new(),
+            rules: ir::PhpRules::default(),
         };
         let run = |hint: &str| {
             let file = php::parse(

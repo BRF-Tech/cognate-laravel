@@ -5497,7 +5497,7 @@ fn expr(e: &E) -> String {
                 format!("{base}.{f}.clone()")
             }
         }
-        E::InputField(o, f, ty) => {
+        E::InputField(o, f, ty, _) => {
             let base = match &**o {
                 E::Var(v, _) => names::ident(v),
                 other => format!("({})", expr(other)),

@@ -2940,7 +2940,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     _ => (code, ty.clone()),
                 }
             }
-            E::InputField(o, f, ty) => {
+            E::InputField(o, f, ty, _) => {
                 let (base, _) = self.expr(o)?;
                 (format!("{base}.{}", pascal(f)), ty.clone())
             }
