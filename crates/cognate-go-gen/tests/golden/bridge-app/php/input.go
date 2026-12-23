@@ -62,9 +62,9 @@ const (
 	SourceForm
 )
 
-// InputSource is where PHP's input() reads this request from, or why it isn't read here (the
-// shapes PHP reads by its version or the app's Laravel major, which this app answers 501 where it
-// reads its input; the reasons are the Rust target's):
+// InputSource reports where PHP's input() reads this request from. If the source depends
+// on the PHP version or the app's Laravel major and cannot be determined, reading the
+// input returns 501.
 //
 //   - JSON (isJson()): the JSON body.
 //   - GET and HEAD otherwise: the query.

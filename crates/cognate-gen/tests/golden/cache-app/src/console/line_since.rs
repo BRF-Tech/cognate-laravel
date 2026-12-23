@@ -13,7 +13,7 @@ use crate::models::*;
 /// Print when the running ferry line was set up.
 ///
 /// cognate: `handle()` not translated:
-/// - call of `Ferry::since()`, not translated at app/Console/Commands/LineSince.php:25: Cache::rememberForever() whose value may not be a plain value at app/Models/Ferry.php:82: an array that holds `App\Models\Ferry::$created_at` (a date: Carbon): `serialize()` writes an object with its class, which the Rust app can't write or read
+/// - call of `Ferry::since()`, not translated at app/Console/Commands/LineSince.php:25: Cache::rememberForever() whose value may not be a plain value at app/Models/Ferry.php:82: an array that holds `App\Models\Ferry::$created_at` (a date: Carbon). PHP's `serialize()` records the object's class. The generator cannot read or write that representation.
 /// - count() at app/Console/Commands/LineSince.php:26
 /// Until it is, the command fails.
 #[command("ferry:since")]

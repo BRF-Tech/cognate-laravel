@@ -15,8 +15,8 @@ import (
 	"go.laravel.com/web"
 )
 
-// PHP's semantics on array values and conversions (Cognate's src/php.rs runtime operations):
-// array values are nil, bool, int64, float64, json.Number, string, Object and []any.
+// The runtime represents PHP array values as nil, bool, int64, float64, json.Number,
+// string, Object or []any.
 
 // StringToInt is PHP's (int) of a string (zval_get_long, Zend/zend_operators.c): its leading
 // number; one that doesn't fit an int, written as an integer or as a float, saturates to the

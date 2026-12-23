@@ -270,9 +270,8 @@ func RouteMismatch(appKey, nonce, expected, matched string) (string, string, boo
 }
 
 // cognateMismatch signs a route_mismatch with the peer key of audience (HMAC-SHA256 of
-// cognate-bridge/v1/peer/<audience> under the APP_KEY bytes). The same signing as the cognate
-// crate's and the connector's, which a generated app can't depend on; the shared vectors pin all
-// three.
+// cognate-bridge/v1/peer/<audience> under the APP_KEY bytes). Shared test vectors
+// check that this implementation and the connector produce the same signatures.
 func cognateMismatch(appKey, audience, nonce, expected, matched string) (string, string, bool) {
 	raw := []byte(appKey)
 	if rest, ok := strings.CutPrefix(appKey, "base64:"); ok {

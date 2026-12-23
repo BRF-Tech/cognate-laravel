@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 // Package bridgeapp holds the app's client of the PHP app's bridge (the Go target's go/bridge,
-// cognate.bridge/1), built at boot from COGNATE_BRIDGE_* and APP_KEY like Cognate's Rust client.
+// cognate.bridge/1), built at boot from COGNATE_BRIDGE_* and APP_KEY.
 //
 // Forwarded prefixes (http_forward), whose requests PHP answers whole:
 // Forwarded: /tenancy (stancl/tenancy; 1 PHP routes).

@@ -17,7 +17,7 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000000_cognate_go_base_schema", Run: baseSchema},
 }
 
-// cognate-go: `migrations` left out: Laravel's migration log; Laravel Rust keeps its own
+// cognate-go: `migrations` left out: Laravel's migration history is excluded from the generated base schema
 func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
 		"create table \"activities\" (\"id\" integer primary key autoincrement not null, \"subject_type\" varchar not null, \"subject_id\" integer not null, \"description\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",

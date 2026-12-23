@@ -42,10 +42,9 @@ type kept struct {
 // InTenant is tenancy()->initialize($tenant) (stancl/tenancy): the PHP app resolves the
 // tenant by its key (cognate-bridge.contexts.tenant, POST context/resolve) and says where its
 // data is; the rest of the request runs on the default connection with search_path
-// "<schema>", public, and its bridge calls in the tenant's context (Cognate's
-// src/bridge.rs tenant, in_tenant and cognate::context_connection). The rest of the request is
-// the request it returns: a handler goes on with it, and an app function returns it to its
-// caller, so the tenant stays as PHP's tenancy() keeps it.
+// "<schema>", public. Bridge calls use the tenant's context. Handlers continue with the
+// returned request, and app functions pass it back to their caller so the tenant stays
+// active as it does in PHP.
 func InTenant(r *web.Request, key string) (*web.Request, error) {
 	tenant, conn, err := resolveTenant(r, key)
 	if err != nil {

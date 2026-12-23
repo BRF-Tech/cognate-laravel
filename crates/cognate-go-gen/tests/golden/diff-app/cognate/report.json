@@ -125,7 +125,7 @@
       "id": "migration:base",
       "status": "generated",
       "reasons": [
-        "`migrations` left out: Laravel's migration log; Laravel Rust keeps its own"
+        "`migrations` left out: Laravel's migration history is excluded from the generated base schema"
       ],
       "file": "database/migrations/migrations.go",
       "details": {
@@ -347,7 +347,7 @@
         {
           "class": "no_equivalent",
           "construct": "the QUERY method",
-          "evidence": "laravel-rust 0.1.5's router registers GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE and CONNECT only (laravel-rust-http-0.1.5/src/routing/router.rs:166, `Router::on`); the route is registered without QUERY, so a QUERY request isn't answered as PHP answers it"
+          "evidence": "The generator omits `QUERY` when registering this route, so the route cannot handle PHP's `QUERY` requests."
         }
       ],
       "file": "routes/api.go",
@@ -376,7 +376,7 @@
         {
           "class": "no_equivalent",
           "construct": "the QUERY method",
-          "evidence": "laravel-rust 0.1.5's router registers GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE and CONNECT only (laravel-rust-http-0.1.5/src/routing/router.rs:166, `Router::on`); the route is registered without QUERY, so a QUERY request isn't answered as PHP answers it"
+          "evidence": "The generator omits `QUERY` when registering this route, so the route cannot handle PHP's `QUERY` requests."
         }
       ],
       "file": "routes/web.go",
@@ -404,7 +404,7 @@
         {
           "class": "no_equivalent",
           "construct": "the QUERY method",
-          "evidence": "laravel-rust 0.1.5's router registers GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE and CONNECT only (laravel-rust-http-0.1.5/src/routing/router.rs:166, `Router::on`); the route is registered without QUERY, so a QUERY request isn't answered as PHP answers it"
+          "evidence": "The generator omits `QUERY` when registering this route, so the route cannot handle PHP's `QUERY` requests."
         }
       ],
       "file": "routes/web.go",
@@ -432,7 +432,7 @@
         {
           "class": "no_equivalent",
           "construct": "the QUERY method",
-          "evidence": "laravel-rust 0.1.5's router registers GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE and CONNECT only (laravel-rust-http-0.1.5/src/routing/router.rs:166, `Router::on`); the route is registered without QUERY, so a QUERY request isn't answered as PHP answers it"
+          "evidence": "The generator omits `QUERY` when registering this route, so the route cannot handle PHP's `QUERY` requests."
         }
       ],
       "file": "routes/web.go",
@@ -460,7 +460,7 @@
         {
           "class": "no_equivalent",
           "construct": "the QUERY method",
-          "evidence": "laravel-rust 0.1.5's router registers GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE and CONNECT only (laravel-rust-http-0.1.5/src/routing/router.rs:166, `Router::on`); the route is registered without QUERY, so a QUERY request isn't answered as PHP answers it"
+          "evidence": "The generator omits `QUERY` when registering this route, so the route cannot handle PHP's `QUERY` requests."
         }
       ],
       "file": "routes/web.go",
@@ -489,7 +489,7 @@
         {
           "class": "no_equivalent",
           "construct": "the QUERY method",
-          "evidence": "laravel-rust 0.1.5's router registers GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE and CONNECT only (laravel-rust-http-0.1.5/src/routing/router.rs:166, `Router::on`); the route is registered without QUERY, so a QUERY request isn't answered as PHP answers it"
+          "evidence": "The generator omits `QUERY` when registering this route, so the route cannot handle PHP's `QUERY` requests."
         }
       ],
       "file": "routes/web.go",
@@ -970,7 +970,7 @@
       "id": "handler:ReceiveFile (storage.local.upload)",
       "status": "generated",
       "reasons": [
-        "Laravel's served local disk `local` (root `storage/app/private`, from Laravel's default `local` disk): `Illuminate\\Filesystem\\ReceiveFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+        "Laravel's local disk `local` (root `storage/app/private`, from Laravel's default `local` disk) uses the signature, status, path and header rules of `Illuminate\\Filesystem\\ReceiveFile`. no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
       ],
       "file": "handlers/storage.go",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
@@ -984,7 +984,7 @@
       "id": "handler:ServeFile (storage.local)",
       "status": "generated",
       "reasons": [
-        "Laravel's served local disk `local` (root `storage/app/private`, from Laravel's default `local` disk): `Illuminate\\Filesystem\\ServeFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+        "Laravel's local disk `local` (root `storage/app/private`, from Laravel's default `local` disk) uses the signature, status, path and header rules of `Illuminate\\Filesystem\\ServeFile`. no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
       ],
       "file": "handlers/storage.go",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
@@ -1110,7 +1110,7 @@
       "status": "partial",
       "reasons": [
         "Laravel's error views come from Laravel 13.45's copy, for the Laravel 13.46.0 php-facts records (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
-        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "The error page uses the last locale set by `App::setLocale` during the request, falling back to `config('app.locale')`.",
         "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
       ],
       "gaps": [
@@ -1118,7 +1118,7 @@
           "class": "not_yet",
           "construct": "Symfony's error page for a status without an `errors::` view",
           "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
-          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+          "evidence": "The app has no `errors::4xx` or `errors::5xx` view. For statuses without a dedicated view (405, 422, 501, 502, ...), PHP uses `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`). The generated app keeps its framework's default page."
         }
       ],
       "file": "php/errors.go",

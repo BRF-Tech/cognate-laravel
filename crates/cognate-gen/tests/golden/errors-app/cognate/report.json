@@ -805,7 +805,7 @@
       "id": "config:app",
       "status": "partial",
       "reasons": [
-        "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
+        "Compare the generated application's environment variables and defaults with the PHP framework settings in this file."
       ],
       "source": "config/app.php"
     },
@@ -923,7 +923,7 @@
       "id": "route:GET timelet-since",
       "status": "partial",
       "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
+        "See `handler:App\\Http\\Controllers\\TimeletController@since` for the scope of the 501 response."
       ],
       "file": "src/routes/web.rs",
       "details": {
@@ -937,7 +937,7 @@
       "id": "route:GET timelet-since/{at}",
       "status": "partial",
       "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
+        "See `handler:App\\Http\\Controllers\\TimeletController@sinceGiven` for the scope of the 501 response."
       ],
       "file": "src/routes/web.rs",
       "details": {
@@ -3238,7 +3238,7 @@
       "id": "route:POST chronlets/{chronlet}/save-jstamp-text",
       "status": "partial",
       "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
+        "See `handler:App\\Http\\Controllers\\ChronletController@saveJstampText` for the scope of the 501 response."
       ],
       "file": "src/routes/web.rs",
       "details": {
@@ -3394,7 +3394,7 @@
       "id": "route:POST chronlets/{chronlet}/update-jstamp-text",
       "status": "partial",
       "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
+        "See `handler:App\\Http\\Controllers\\ChronletController@updateJstampText` for the scope of the 501 response."
       ],
       "file": "src/routes/web.rs",
       "details": {
@@ -3696,7 +3696,7 @@
       "id": "route:POST heirlets/create/at",
       "status": "partial",
       "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
+        "See `handler:App\\Http\\Controllers\\HeirletController@createAt` for the scope of the 501 response."
       ],
       "file": "src/routes/web.rs",
       "details": {
@@ -5687,7 +5687,7 @@
       "id": "route:POST timelets/literal",
       "status": "partial",
       "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
+        "See `handler:App\\Http\\Controllers\\TimeletController@storeLiteral` for the scope of the 501 response."
       ],
       "file": "src/routes/web.rs",
       "details": {
@@ -5754,7 +5754,7 @@
       "id": "route:POST timelets/text",
       "status": "partial",
       "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
+        "See `handler:App\\Http\\Controllers\\TimeletController@storeText` for the scope of the 501 response."
       ],
       "file": "src/routes/web.rs",
       "details": {
@@ -6587,7 +6587,7 @@
       "id": "handler:App\\Http\\Controllers\\ChronletController@saveJstampText",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
@@ -7013,7 +7013,7 @@
       "id": "handler:App\\Http\\Controllers\\ChronletController@updateJstampText",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
@@ -8634,7 +8634,7 @@
       "id": "handler:App\\Http\\Controllers\\HeirletController@createAt",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
@@ -13328,7 +13328,7 @@
       "id": "handler:App\\Http\\Controllers\\TimeletController@since",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
@@ -13352,7 +13352,7 @@
       "id": "handler:App\\Http\\Controllers\\TimeletController@sinceGiven",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
@@ -13439,7 +13439,7 @@
       "id": "handler:App\\Http\\Controllers\\TimeletController@storeLiteral",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
@@ -13554,7 +13554,7 @@
       "id": "handler:App\\Http\\Controllers\\TimeletController@storeText",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
@@ -15230,7 +15230,7 @@
       "id": "exceptions:bootstrap/app.php",
       "status": "generated",
       "reasons": [
-        "`shouldRenderJsonWhen`: translated into `should_render_json` (src/errors.rs), which decides between Laravel's HTML error page and Laravel Rust's own JSON"
+        "The translated `shouldRenderJsonWhen` callback decides when to render an exception as JSON."
       ],
       "file": "src/errors.rs",
       "source": "bootstrap/app.php:17",
@@ -15334,14 +15334,14 @@
       "status": "partial",
       "reasons": [
         "Laravel's error views come from Laravel 13.45's copy, for the Laravel 13.45.0 php-facts records (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
-        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`"
+        "The error page uses the last locale set by `App::setLocale` during the request, falling back to `config('app.locale')`."
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "Symfony's error page for a status without an `errors::` view",
           "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
-          "evidence": "the app has no `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (501, 502, ...); the generated app keeps Laravel Rust's page there"
+          "evidence": "The app has no `errors::5xx` view. For statuses without a dedicated view (501, 502, ...), PHP uses `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`). The generated app keeps its framework's default page."
         }
       ],
       "file": "src/errors.rs",

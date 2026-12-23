@@ -10,7 +10,7 @@
 use laravel::db::{self, Transaction};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    // cognate: `migrations` left out: Laravel's migration log; Laravel Rust keeps its own
+    // cognate: `migrations` left out: Laravel's migration history is excluded from the generated base schema
     tx.schema()
         .create("activities", |table| {
             table.id();

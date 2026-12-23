@@ -114,7 +114,7 @@
       "id": "config:queue",
       "status": "partial",
       "reasons": [
-        "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
+        "Compare the generated application's environment variables and defaults with the PHP framework settings in this file."
       ],
       "source": "config/queue.php"
     },
@@ -195,7 +195,7 @@
       "id": "route:POST api/orders/{number}/{total}",
       "status": "partial",
       "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
+        "See `handler:App\\Http\\Controllers\\OrderController@store` for the scope of the 501 response."
       ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/OrderController.php:17",
@@ -375,14 +375,14 @@
       "id": "handler:App\\Http\\Controllers\\OrderController@store",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
           "class": "no_equivalent",
           "construct": "job pushed to a queue inside a transaction",
           "location": "app/Services/Checkout.php:18",
-          "evidence": "`IssueInvoice` isn't `afterCommit` for every connection: PHP pushes it to a non-`sync` queue at once even inside `DB::transaction()` (Laravel 13 `Queue::enqueueUsing`), while laravel-rust holds every dispatch until the transaction commits (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, which runs outside the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`). The generated code answers 501 on that path only; outside a transaction, on `sync` and after commit it dispatches like PHP"
+          "evidence": "PHP can push `IssueInvoice` to a non-`sync` queue before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). Deferring the push until commit would lose it on rollback. Only this timing requires a 501 response. Where job dispatch is supported, dispatch outside a transaction, on the `sync` driver or after commit follows PHP's timing."
         }
       ],
       "file": "src/http/handlers/order_controller.rs",
@@ -512,14 +512,14 @@
       "id": "function:App\\Services\\Checkout::place",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
         {
           "class": "no_equivalent",
           "construct": "job pushed to a queue inside a transaction",
           "location": "app/Services/Checkout.php:18",
-          "evidence": "`IssueInvoice` isn't `afterCommit` for every connection: PHP pushes it to a non-`sync` queue at once even inside `DB::transaction()` (Laravel 13 `Queue::enqueueUsing`), while laravel-rust holds every dispatch until the transaction commits (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, which runs outside the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`). The generated code answers 501 on that path only; outside a transaction, on `sync` and after commit it dispatches like PHP"
+          "evidence": "PHP can push `IssueInvoice` to a non-`sync` queue before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). Deferring the push until commit would lose it on rollback. Only this timing requires a 501 response. Where job dispatch is supported, dispatch outside a transaction, on the `sync` driver or after commit follows PHP's timing."
         }
       ],
       "file": "src/app_code.rs",
@@ -552,7 +552,7 @@
       "status": "partial",
       "reasons": [
         "Laravel's error views come from Laravel 13.45's copy, for the Laravel 13.45.0 php-facts records (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
-        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "The error page uses the last locale set by `App::setLocale` during the request, falling back to `config('app.locale')`.",
         "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
       ],
       "gaps": [
@@ -560,7 +560,7 @@
           "class": "not_yet",
           "construct": "Symfony's error page for a status without an `errors::` view",
           "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
-          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+          "evidence": "The app has no `errors::4xx` or `errors::5xx` view. For statuses without a dedicated view (405, 422, 501, 502, ...), PHP uses `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`). The generated app keeps its framework's default page."
         }
       ],
       "file": "src/errors.rs",
