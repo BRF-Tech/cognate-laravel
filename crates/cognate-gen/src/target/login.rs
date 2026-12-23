@@ -62,11 +62,7 @@ pub(super) fn module(app: &App) -> Option<String> {
             }),
             Body::Stub(_) => None,
         })?;
-    Some(format!(
-        "{}{}",
-        HEADER,
-        TEMPLATE.replace("{model}", model)
-    ))
+    Some(format!("{}{}", HEADER, TEMPLATE.replace("{model}", model)))
 }
 
 const TEMPLATE: &str = r#"

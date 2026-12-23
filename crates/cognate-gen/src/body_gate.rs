@@ -137,13 +137,7 @@ impl T<'_, '_> {
         Some((E::App(Box::new(AppE::Login(may))), ty))
     }
 
-    fn asked(
-        &mut self,
-        line: u32,
-        policy: &str,
-        method: &str,
-        args: &[Arg],
-    ) -> Option<(E, Ty)> {
+    fn asked(&mut self, line: u32, policy: &str, method: &str, args: &[Arg]) -> Option<(E, Ty)> {
         let (e, ty) = self.call_app(line, policy, method, args, None)?;
         if ty == Ty::Bool {
             return Some((e, ty));

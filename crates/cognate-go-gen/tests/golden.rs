@@ -7619,7 +7619,12 @@ fn the_routes_laravel_registers_need_no_php_app() {
         let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
         cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
     };
-    framework_routes::check(&generate, &opts.app_dir, &opts.php_facts, "bridgeapp/bridge.go");
+    framework_routes::check(
+        &generate,
+        &opts.app_dir,
+        &opts.php_facts,
+        "bridgeapp/bridge.go",
+    );
 }
 
 /// The logged-in user, `Auth::attempt()`, `login()` and `logout()` are the framework's own where the

@@ -156,7 +156,9 @@ fn ask(e: &Expr, by: &Names) -> Option<Ask> {
             }
         }
         Expr::MethodCall { object, method, .. }
-            if by.authorizes && method == "authorize" && matches!(&**object, Expr::Var(v) if v == "this") =>
+            if by.authorizes
+                && method == "authorize"
+                && matches!(&**object, Expr::Var(v) if v == "this") =>
         {
             Some(Ask::Authorize)
         }
@@ -303,7 +305,11 @@ pub fn open(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
             }
             Expr::Closure(c) => {
                 used.extend(c.params.iter().map(|p| p.name.clone()));
-                assigned += c.params.iter().filter(|p| aliases.contains(&p.name)).count();
+                assigned += c
+                    .params
+                    .iter()
+                    .filter(|p| aliases.contains(&p.name))
+                    .count();
             }
             Expr::Assign { target, .. } => {
                 if matches!(&**target, Expr::Var(v) if aliases.contains(v)) {
@@ -559,10 +565,7 @@ impl T<'_, '_> {
                 let (user, ty) = self.current_user(line)?;
                 Some(match ty {
                     Ty::Model(_) => (E::Bool(asked == Ask::Check), Ty::Bool),
-                    _ => (
-                        E::IsNull(Box::new(user), asked == Ask::Guest),
-                        Ty::Bool,
-                    ),
+                    _ => (E::IsNull(Box::new(user), asked == Ask::Guest), Ty::Bool),
                 })
             }
             (Ask::Allows | Ask::Denies, Expr::StaticCall { args, .. }) => {
