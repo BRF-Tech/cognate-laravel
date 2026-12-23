@@ -7200,6 +7200,7 @@ impl T<'_, '_> {
                 before.contains(p) || self.php_loaded.iter().any(|(v, _, q)| v == var && q == p)
             })
         {
+            self.app_gap(line, "load() of a relation loaded before", format!("`${var}`"));
             return None;
         }
         // PHP registers what a branch loaded for the rest of the body only when it ran.
