@@ -193,7 +193,8 @@ func FilterBool(v *string) bool {
 	return v != nil && filterBoolean(*v)
 }
 
-// InputValue is data_get($request->input(), $key): dots go into nested arrays.
+// InputValue is data_get($request->input(), $key): dots go into nested arrays. The value is PHP's
+// array: `key[]=a` is a list.
 func InputValue(r *web.Request, key string) (any, bool) {
 	var current any = Input(r)
 	for _, part := range strings.Split(key, ".") {
@@ -206,7 +207,7 @@ func InputValue(r *web.Request, key string) (any, bool) {
 		}
 	}
 
-	return current, true
+	return phpArray(current), true
 }
 
 // InputOpt is $request->input($key) as a value the request may not have: nil when it

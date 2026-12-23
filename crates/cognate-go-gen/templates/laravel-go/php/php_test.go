@@ -3827,6 +3827,23 @@ func multipartOf(parts ...[2]string) string {
 // TestAPostsMultipartTextFieldsAreItsInput: a multipart POST's text fields are PHP's $_POST, in
 // the body's order, its names read as parse_str() reads keys; the query fills the keys the body
 // lacks. A file is read by $request->all() (not here); a file input left empty is no field.
+func TestAnInputListIsPHPsList(t *testing.T) {
+	for query, want := range map[string]string{
+		"v[]=a&v[]=b":     `["a","b"]`,
+		"v[0]=a":          `["a"]`,
+		"v[1]=a":          `{"1":"a"}`,
+		"v[x][]=a":        `{"x":["a"]}`,
+		"v[1]=a&v[0]=b":   `{"1":"a","0":"b"}`,
+		"v[]=a&v[x][]=b":  `{"0":"a","x":["b"]}`,
+		"v[][y]=a&v[][]=": `[{"y":"a"},[null]]`,
+	} {
+		r := csrfRequest("GET", "/x?"+query, "", "", nil)
+		if got := JSONEncode(SentValue(InputOpt(r, "v")), 0); got != want {
+			t.Errorf("input('v') of %s = %s; want %s", query, got, want)
+		}
+	}
+}
+
 func TestAPostsMultipartTextFieldsAreItsInput(t *testing.T) {
 	post := func(target, body string) *web.Request {
 		r := csrfRequest("POST", target, "multipart/form-data; boundary=b", body, nil)

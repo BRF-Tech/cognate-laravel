@@ -6235,6 +6235,16 @@ impl T<'_, '_> {
                 args: vec![raw, self.json((**d).clone(), ty)],
             }));
         }
+        // `$request->input('key') ?: $d` answers the value as the request sent it too: 7, not "7".
+        if let E::Elvis(l, d, _) = &v
+            && let Some(raw) = l.input_raw(false)
+        {
+            return E::IfElse(
+                Box::new(E::JsonTruthy(Box::new(raw.clone()))),
+                Box::new(raw),
+                Box::new(self.json((**d).clone(), ty)),
+            );
+        }
         match (ty, &v) {
             (_, E::JsonObject(_) | E::JsonArray(_)) => v,
             (Ty::Json, _) => v,
