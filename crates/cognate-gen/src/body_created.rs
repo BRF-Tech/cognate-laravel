@@ -195,8 +195,8 @@ impl T<'_, '_> {
             add(column_of_name(m, f));
         }
         let key = m.fields.iter().find(|f| f.name == "id" || f.key);
-        let counts = key
-            .is_some_and(|k| matches!(k.ty, FieldType::I64 | FieldType::I32 | FieldType::I16));
+        let counts =
+            key.is_some_and(|k| matches!(k.ty, FieldType::I64 | FieldType::I32 | FieldType::I16));
         if let Some(k) = key
             && !counts
         {
@@ -242,10 +242,12 @@ impl T<'_, '_> {
         let Some(c) = parsed.class(class) else {
             return Err("its class isn't found".to_owned());
         };
-        if c.methods
-            .iter()
-            .any(|f| matches!(f.name.as_str(), "uniqueIds" | "newUniqueId" | "usesUniqueIds"))
-        {
+        if c.methods.iter().any(|f| {
+            matches!(
+                f.name.as_str(),
+                "uniqueIds" | "newUniqueId" | "usesUniqueIds"
+            )
+        }) {
             return Err("the model's own unique ids".to_owned());
         }
         let app_parent = c
@@ -270,7 +272,10 @@ impl T<'_, '_> {
     /// What PHP's model holds of `v`; `None`: every column, a row the body read.
     pub(super) fn held_by(&self, v: &E) -> Option<Held> {
         match v {
-            E::Var(name, _) => self.created.get(&names::ident(name)).map(|(h, _)| h.clone()),
+            E::Var(name, _) => self
+                .created
+                .get(&names::ident(name))
+                .map(|(h, _)| h.clone()),
             E::Load { value, .. } => self.held_by(value),
             E::App(a) => match &**a {
                 AppE::Create { held, .. } => held.clone(),
@@ -317,14 +322,20 @@ impl T<'_, '_> {
     /// Whether the request created `v` ([`Recent`]).
     pub(super) fn recent_of(&self, v: &E) -> Recent {
         match v {
-            E::Var(name, _) => self.recent.get(&names::ident(name)).copied().unwrap_or_default(),
+            E::Var(name, _) => self
+                .recent
+                .get(&names::ident(name))
+                .copied()
+                .unwrap_or_default(),
             E::Load { value, .. } => self.recent_of(value),
             E::App(a) => match &**a {
                 AppE::Create { .. } => Recent::Yes,
                 AppE::Upsert(_) => Recent::Maybe,
-                AppE::RefMut { var, .. } => {
-                    self.recent.get(&names::ident(var)).copied().unwrap_or_default()
-                }
+                AppE::RefMut { var, .. } => self
+                    .recent
+                    .get(&names::ident(var))
+                    .copied()
+                    .unwrap_or_default(),
                 AppE::Call { function, args, .. } => {
                     let Some(loads) = self.app().and_then(|a| a.loads_of(function)) else {
                         return Recent::No;
@@ -537,7 +548,12 @@ impl T<'_, '_> {
 
     /// A model passed to one of the app's functions: what the function does with it that PHP's
     /// model answers another way.
-    pub(super) fn held_passed(&mut self, param: &super::app::FnParam, f: &super::app::AppFn, v: &E) {
+    pub(super) fn held_passed(
+        &mut self,
+        param: &super::app::FnParam,
+        f: &super::app::AppFn,
+        v: &E,
+    ) {
         let name = names::ident(&param.name);
         let var = match v {
             E::Var(x, _) => Some(names::ident(x)),
@@ -595,7 +611,10 @@ impl T<'_, '_> {
         if set_by_table {
             self.json_extras.borrow_mut().push((
                 CREATED_READ,
-                format!("`{}::{column}`: null in PHP, the table's default here", m.name),
+                format!(
+                    "`{}::{column}`: null in PHP, the table's default here",
+                    m.name
+                ),
             ));
         }
     }
@@ -686,7 +705,11 @@ impl T<'_, '_> {
     }
 
     /// What the function returns, for its callers: a created model, one of its parameters.
-    pub(super) fn held_loads(&self, params: &[super::app::FnParam], loads: &mut super::loads::Loads) {
+    pub(super) fn held_loads(
+        &self,
+        params: &[super::app::FnParam],
+        loads: &mut super::loads::Loads,
+    ) {
         loads.shown = self.shown.borrow().clone();
         loads.returns_param = params
             .iter()
@@ -707,10 +730,10 @@ pub(super) fn one_held(returns: &[Option<Held>], of: &str) -> Option<Held> {
     let same = returns.iter().all(|h| h == first);
     match first {
         Some(h) if same => Some(Held {
-            why: h
-                .why
-                .clone()
-                .or_else(|| h.found.then(|| format!("the {of} that found or created it"))),
+            why: h.why.clone().or_else(|| {
+                h.found
+                    .then(|| format!("the {of} that found or created it"))
+            }),
             ..h.clone()
         }),
         _ => returns.iter().flatten().next().map(|h| Held {

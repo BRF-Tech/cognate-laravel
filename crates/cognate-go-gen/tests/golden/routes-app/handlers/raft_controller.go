@@ -31,6 +31,6 @@ func RaftControllerShow(r *web.Request, params []string) *web.Response {
 	}
 	data := cognate_go2
 	_ = data
-	cognate_go3 := "route GET|HEAD route-methods/rafts/{raft} raft=" + php.Str(raft) + " name=" + data.Name
+	cognate_go3 := "route GET|HEAD route-methods/rafts/{raft} raft=" + php.Str(raft) + " name=" + php.InputExact[string](data, "name", false)
 	return php.HTMLResponse(cognate_go3, 200)
 }

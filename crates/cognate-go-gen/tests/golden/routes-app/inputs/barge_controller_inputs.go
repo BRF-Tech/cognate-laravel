@@ -14,89 +14,79 @@ import (
 // BargeRenameInput is from `$request->validate([...])` in `App\Http\Controllers\BargeController@rename` (app/Http/Controllers/BargeController.php:15).
 //
 // Who may submit it: anyone (decision `D-4`, an explicit answer, never a default).
-type BargeRenameInput struct {
-	Name string
-}
+type BargeRenameInput = php.Validated
 
 // ValidateBargeRenameInput validates the request's input as PHP's validate() does.
 func ValidateBargeRenameInput(r *web.Request) (BargeRenameInput, error) {
-	var in BargeRenameInput
-	v := php.NewValidator(r)
-	if x, ok := v.Field("name", php.KindText, php.Required, false).(string); ok {
-		in.Name = x
-	}
+	return bargeRenameInputRules.Validate(r)
+}
 
-	return in, v.Err()
+var bargeRenameInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "name", Rules: []string{"required", "string"}},
+	},
 }
 
 // BargeMoveInput is from `$request->validate([...])` in `App\Http\Controllers\BargeController@move` (app/Http/Controllers/BargeController.php:22).
 //
 // Who may submit it: anyone (decision `D-5`, an explicit answer, never a default).
-type BargeMoveInput struct {
-	Name string
-}
+type BargeMoveInput = php.Validated
 
 // ValidateBargeMoveInput validates the request's input as PHP's validate() does.
 func ValidateBargeMoveInput(r *web.Request) (BargeMoveInput, error) {
-	var in BargeMoveInput
-	v := php.NewValidator(r)
-	if x, ok := v.Field("name", php.KindText, php.Required, false).(string); ok {
-		in.Name = x
-	}
+	return bargeMoveInputRules.Validate(r)
+}
 
-	return in, v.Err()
+var bargeMoveInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "name", Rules: []string{"required", "string"}},
+	},
 }
 
 // BargeRigInput is from `$request->validate([...])` in `App\Http\Controllers\BargeController@rig` (app/Http/Controllers/BargeController.php:49).
 //
 // Who may submit it: anyone (decision `D-8`, an explicit answer, never a default).
-type BargeRigInput struct {
-	Name string
-}
+type BargeRigInput = php.Validated
 
 // ValidateBargeRigInput validates the request's input as PHP's validate() does.
 func ValidateBargeRigInput(r *web.Request) (BargeRigInput, error) {
-	var in BargeRigInput
-	v := php.NewValidator(r)
-	if x, ok := v.Field("name", php.KindText, php.Required, false).(string); ok {
-		in.Name = x
-	}
+	return bargeRigInputRules.Validate(r)
+}
 
-	return in, v.Err()
+var bargeRigInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "name", Rules: []string{"required", "string"}},
+	},
 }
 
 // BargeSealInput is from `$request->validate([...])` in `App\Http\Controllers\BargeController@seal` (app/Http/Controllers/BargeController.php:42).
 //
 // Who may submit it: anyone (decision `D-7`, an explicit answer, never a default).
-type BargeSealInput struct {
-	Name string
-}
+type BargeSealInput = php.Validated
 
 // ValidateBargeSealInput validates the request's input as PHP's validate() does.
 func ValidateBargeSealInput(r *web.Request) (BargeSealInput, error) {
-	var in BargeSealInput
-	v := php.NewValidator(r)
-	if x, ok := v.Field("name", php.KindText, php.Required, false).(string); ok {
-		in.Name = x
-	}
+	return bargeSealInputRules.Validate(r)
+}
 
-	return in, v.Err()
+var bargeSealInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "name", Rules: []string{"required", "string"}},
+	},
 }
 
 // BargeWeighInput is from `$request->validate([...])` in `App\Http\Controllers\BargeController@weigh` (app/Http/Controllers/BargeController.php:29).
 //
 // Who may submit it: anyone (decision `D-6`, an explicit answer, never a default).
-type BargeWeighInput struct {
-	Name string
-}
+type BargeWeighInput = php.Validated
 
 // ValidateBargeWeighInput validates the request's input as PHP's validate() does.
 func ValidateBargeWeighInput(r *web.Request) (BargeWeighInput, error) {
-	var in BargeWeighInput
-	v := php.NewValidator(r)
-	if x, ok := v.Field("name", php.KindText, php.Required, false).(string); ok {
-		in.Name = x
-	}
+	return bargeWeighInputRules.Validate(r)
+}
 
-	return in, v.Err()
+var bargeWeighInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "name", Rules: []string{"required", "string"}},
+	},
 }

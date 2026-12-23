@@ -580,6 +580,38 @@ pub fn json_or(a: Value, b: Value) -> Value {
     if a.is_null() { b } else { a }
 }
 
+/// Whether an array has a key, null or not (`array_key_exists`).
+pub fn json_has(a: &Value, key: &str) -> bool {
+    a.get(key).is_some()
+}
+
+/// A value the request sent for a column that can't be null. A null one is the database's error
+/// in PHP.
+pub fn sent<T>(v: Option<T>) -> laravel::Result<T> {
+    v.ok_or_else(|| not_translated("null written to a column that isn't nullable"))
+}
+
+/// A model's JSON with the column `key` after the ones in `before` unless the array had it when the
+/// body set it (`there`): PHP's array then keeps its place.
+pub fn json_moved(mut row: Value, key: &str, before: &[&str], there: bool) -> Value {
+    if !there
+        && let Value::Object(map) = &mut row
+        && let Some(value) = map.shift_remove(key)
+    {
+        let at = map.keys().rposition(|k| before.contains(&k.as_str())).map_or(0, |i| i + 1);
+        map.shift_insert(at, key.to_owned(), value);
+    }
+    row
+}
+
+/// A model's JSON without the columns the request left out.
+pub fn json_sent(mut row: Value, sent: &[(&str, bool)]) -> Value {
+    if let Value::Object(map) = &mut row {
+        map.retain(|k, _| !sent.iter().any(|(c, there)| c == k && !there));
+    }
+    row
+}
+
 /// `$a ?? $b` on optional values.
 pub fn or_else<T>(a: Option<T>, b: Option<T>) -> Option<T> {
     a.or(b)
@@ -852,6 +884,58 @@ pub fn sqlite_float_param(value: f64) -> laravel::Result<f64> {
         return Err(not_translated("PHP stores NAN/INF as text on SQLite"));
     }
     float_param(value)
+}
+
+/// `Str::trim()` with no characters named: `\s`, `INVISIBLE_CHARACTERS` and `trim()`'s own.
+fn str_trim(s: &str) -> &str {
+    s.trim_matches(|c: char| {
+        c.is_whitespace()
+            || matches!(c,
+                '\0' | '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180e}'
+                | '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2065}' | '\u{206a}'..='\u{206f}' | '\u{2800}' | '\u{3164}'
+                | '\u{feff}' | '\u{ffa0}' | '\u{1d159}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0020}')
+    })
+}
+
+/// The text the global `TrimStrings` leaves of the input `key`, its keys joined with dots.
+pub fn trimmed<'a>(key: &str, text: &'a str) -> &'a str {
+    trimmed_but(TRIM_EXCEPT, key, text)
+}
+
+fn trimmed_but<'a>(except: &[&str], key: &str, text: &'a str) -> &'a str {
+    if except.iter().any(|pattern| crate::errors::str_is(pattern, key)) {
+        text
+    } else {
+        str_trim(text)
+    }
+}
+
+/// What the global `TrimStrings` and `ConvertEmptyStringsToNull` leave of the input `key`.
+pub fn cleaned(key: &str, v: Value) -> Value {
+    cleaned_but(TRIM_EXCEPT, key, v)
+}
+
+/// [`cleaned`], with the keys `TrimStrings` leaves as they are.
+pub fn cleaned_but(except: &[&str], key: &str, v: Value) -> Value {
+    match v {
+        Value::String(s) => match trimmed_but(except, key, &s) {
+            "" => Value::Null,
+            t if t.len() == s.len() => Value::String(s),
+            t => Value::String(t.to_owned()),
+        },
+        Value::Array(a) => Value::Array(
+            a.into_iter().enumerate().map(|(i, v)| cleaned_but(except, &format!("{key}.{i}"), v)).collect(),
+        ),
+        Value::Object(o) => Value::Object(
+            o.into_iter()
+                .map(|(k, v)| {
+                    let v = cleaned_but(except, &format!("{key}.{k}"), v);
+                    (k, v)
+                })
+                .collect(),
+        ),
+        other => other,
+    }
 }
 
 /// `is_string($x)` on an array value.
@@ -3997,6 +4081,9 @@ mod mb_case_tests {
         }
     }
 }
+
+/// The input `TrimStrings` leaves as it is: Laravel's own and the app's (`*` for any text).
+const TRIM_EXCEPT: &[&str] = &["current_password", "password", "password_confirmation"];
 
 pub use self::float_param as db_float_param;
 

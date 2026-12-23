@@ -42,7 +42,7 @@ pub async fn draft() -> laravel::Result<Response> {
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/ScabbardController.php:45` (its first write); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - ->fill() at app/Http/Controllers/ScabbardController.php:45
+/// - update() with a computed array at app/Http/Controllers/ScabbardController.php:45
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn fill(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ScabbardController::fill(): Argument #2 ($id) must be of type int, string given".to_owned())?;
@@ -135,13 +135,11 @@ pub async fn store_label() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/v1/scabbards/validatedStore`.
 ///
-/// cognate: body not translated (not translated yet: create() with a computed array).
-/// - create() with a computed array at app/Http/Controllers/ScabbardController.php:77
-/// - undefined variable at app/Http/Controllers/ScabbardController.php:78: `$s`
-/// - undefined variable at app/Http/Controllers/ScabbardController.php:78: `$s`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn validated_store() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\ScabbardController@validatedStore isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn validated_store(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let data = crate::http::rules::validate::<ScabbardValidatedStoreInput>(&mut request, &[]).await?;
+    let s = laravel::model::create!(Scabbard { label: crate::http::rules::text("label", data.index("label")?)?, .. }).await?;
+    Ok(laravel::view::Html::raw(s.id.to_string()).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ScabbardController@sword` (app/Http/Controllers/ScabbardController.php:11).

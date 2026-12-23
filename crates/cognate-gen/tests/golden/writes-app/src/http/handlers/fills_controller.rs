@@ -84,13 +84,11 @@ pub async fn marked_update(Params(code): Params<String>) -> laravel::Result<Resp
 ///
 /// Routes: `GET|HEAD api/fills/{code}/narrowArray`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/FillsController.php:385` (its first write); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - create() with a computed array at app/Http/Controllers/FillsController.php:385
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn narrow_array(Params(code): Params<String>) -> laravel::Result<Response> {
-    let values = serde_json::json!({ "label": (crate::php::json_leaf(&(code.clone()))?), "rank": (7_i64) });
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FillsController.php:385, isn't translated (see cognate/report.json)"));
+    let cognate_set_1_label = code.clone();
+    let _ = laravel::model::create!(Narrow { label: cognate_set_1_label.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).count().await?).unwrap_or(i64::MAX)))?), "noted": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::note.eq("n".to_owned())).count().await?).unwrap_or(i64::MAX)))?), "ranked": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::rank.eq(7_i64)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FillsController@narrowComputed` (app/Http/Controllers/FillsController.php:318).
@@ -372,14 +370,19 @@ pub async fn narrow_update(Params(code): Params<String>) -> laravel::Result<Resp
 ///
 /// Routes: `GET|HEAD api/fills/{code}/narrowUpdateArray`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/FillsController.php:399` (its first write); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - update() with a computed array at app/Http/Controllers/FillsController.php:399
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn narrow_update_array(Params(code): Params<String>) -> laravel::Result<Response> {
-    let row = match Narrow::query().filter(Narrow::label.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Narrow", Vec::new())) };
-    let values = serde_json::json!({ "note": ("n".to_owned()), "rank": (7_i64) });
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/FillsController.php:399, isn't translated (see cognate/report.json)"));
+    let mut row = match Narrow::query().filter(Narrow::label.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Narrow", Vec::new())) };
+    {
+        let cognate_v0 = Some("n".to_owned());
+        if cognate_v0 != row.note {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Narrow::query().filter(Narrow::id.eq(row.id)) { note: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            row.note = cognate_v0;
+            row.updated_at = cognate_now;
+        }
+    }
+    Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).count().await?).unwrap_or(i64::MAX)))?), "noted": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::note.eq("n".to_owned())).count().await?).unwrap_or(i64::MAX)))?), "ranked": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::rank.eq(7_i64)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\FillsController@narrowUpserted` (app/Http/Controllers/FillsController.php:256).

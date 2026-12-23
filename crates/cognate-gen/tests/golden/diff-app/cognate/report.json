@@ -71,7 +71,7 @@
     "methods_total": 14,
     "methods_translated": 7,
     "expressions_total": 224,
-    "expressions_translated": 87
+    "expressions_translated": 89
   },
   "units": [
     {
@@ -709,12 +709,6 @@
           "construct": "->…->delete()",
           "location": "app/Http/Controllers/NoteController.php:65",
           "evidence": ""
-        },
-        {
-          "class": "not_yet",
-          "construct": "->delete()",
-          "location": "app/Http/Controllers/NoteController.php:66",
-          "evidence": ""
         }
       ],
       "file": "src/http/handlers/note_controller.rs",
@@ -723,7 +717,7 @@
         "cut": "app/Http/Controllers/NoteController.php:65",
         "cut_reason": "write",
         "expressions": 7,
-        "expressions_translated": 2,
+        "expressions_translated": 4,
         "methods": 1,
         "methods_translated": 0
       }
@@ -1159,12 +1153,6 @@
       "construct": "$request->validate()",
       "count": 1,
       "first": "app/Http/Controllers/NoteController.php:73"
-    },
-    {
-      "class": "not_yet",
-      "construct": "->delete()",
-      "count": 1,
-      "first": "app/Http/Controllers/NoteController.php:66"
     },
     {
       "class": "not_yet",
