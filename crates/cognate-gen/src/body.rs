@@ -40,6 +40,8 @@ pub mod methods;
 pub mod seed;
 #[path = "body_session.rs"]
 pub mod session;
+#[path = "body_soft.rs"]
+pub mod soft;
 #[path = "body_try.rs"]
 pub mod try_;
 #[path = "body_tx.rs"]
@@ -800,6 +802,8 @@ pub enum E {
         class: String,
         key: Box<E>,
         column: Option<String>,
+        /// Without the rows PHP soft-deleted.
+        soft: bool,
     },
     /// `Model::all()`.
     All {
@@ -821,6 +825,9 @@ pub enum E {
         model: String,
         value: Box<E>,
         relations: Vec<String>,
+        /// The relations whose related model PHP soft-deletes, with that model. `None`: one
+        /// can't leave the deleted rows out.
+        soft: Option<Vec<(String, String)>>,
     },
     /// `Str::uuid()` as text.
     Uuid,
@@ -1889,6 +1896,10 @@ pub fn translate(
                         .unwrap_or_default(),
                     key: Box::new(E::Var(format!("{name}_key"), key_ty.clone())),
                     column: bind_columns.get(name).cloned(),
+                    soft: ctx
+                        .app
+                        .and_then(|a| a.model(model))
+                        .is_some_and(|m| m.soft),
                 },
                 mutable: false,
             });
@@ -3767,6 +3778,9 @@ impl T<'_, '_> {
         let dates = std::mem::take(&mut *self.json_sqlite_dates.borrow_mut());
         let tiny = std::mem::take(&mut *self.sqlite_tiny_reads.borrow_mut());
         let out = out?;
+        if self.reads_deleted(s.line(), &out) {
+            return None;
+        }
         for column in dates {
             self.sqlite_date_json_gap(s.line(), column);
         }
@@ -4622,6 +4636,7 @@ impl T<'_, '_> {
         }
         Some((
             E::Load {
+                soft: self.soft_loads(&m, &fields),
                 model: m.clone(),
                 value: Box::new(o),
                 relations: fields,
@@ -4857,6 +4872,7 @@ impl T<'_, '_> {
                                 v
                             } else {
                                 E::Load {
+                                    soft: self.soft_loads(m, &load),
                                     model: m.clone(),
                                     value: Box::new(v),
                                     relations: load,
@@ -5221,6 +5237,7 @@ impl T<'_, '_> {
                                 v
                             } else {
                                 E::Load {
+                                    soft: self.soft_loads(m, &load),
                                     model: m.clone(),
                                     value: Box::new(v),
                                     relations: load,
@@ -5842,6 +5859,12 @@ impl T<'_, '_> {
                     && matches!(Expr::positional(args, 0), Some(Expr::Str(a)) if a == "sha256") =>
             {
                 self.sha256_call(line, e)
+            }
+            Expr::MethodCall { method, args, .. }
+                if method == "trashed" && args.is_empty() && self.trashed_test(e).is_some() =>
+            {
+                let test = self.trashed_test(e)?;
+                self.expr(line, &test)
             }
             Expr::Binary(BinOp::Identical | BinOp::NotIdentical, l, r)
                 if matches!(&**r, Expr::Null) || matches!(&**l, Expr::Null) =>

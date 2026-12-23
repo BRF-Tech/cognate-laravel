@@ -5616,13 +5616,22 @@ fn expr(e: &E) -> String {
             class,
             key,
             column,
+            soft,
         } => {
             let k = expr(key);
+            let kept = if *soft {
+                format!(".filter({model}::deleted_at.is_null())")
+            } else {
+                String::new()
+            };
             // PHP's binding on another column: `where(column, text)->first()`.
             let found = match column {
-                None => format!("{model}::find({k})"),
+                None if !soft => format!("{model}::find({k})"),
+                None => {
+                    format!("{model}::query().filter({model}::id.eq({k})){kept}.first()")
+                }
                 Some(c) => format!(
-                    "{model}::query().filter({model}::{}.eq({k})).first()",
+                    "{model}::query().filter({model}::{}.eq({k})){kept}.first()",
                     crate::names::ident(c)
                 ),
             };
@@ -5680,8 +5689,18 @@ fn expr(e: &E) -> String {
             model,
             value,
             relations,
+            soft,
         } => {
-            let rels: Vec<String> = relations.iter().map(|r| format!("{model}::{r}")).collect();
+            let soft = soft.as_deref().unwrap_or_default();
+            let rels: Vec<String> = relations
+                .iter()
+                .map(|r| match soft.iter().find(|(path, _)| path == r) {
+                    Some((_, target)) => format!(
+                        "{model}::{r}.query(|cognate_q| cognate_q.filter({target}::deleted_at.is_null()))"
+                    ),
+                    None => format!("{model}::{r}"),
+                })
+                .collect();
             let arg = if rels.len() == 1 {
                 rels[0].clone()
             } else {

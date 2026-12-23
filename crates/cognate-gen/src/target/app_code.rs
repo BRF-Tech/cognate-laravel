@@ -1014,21 +1014,27 @@ pub fn app_expr(e: &AppE) -> String {
             fk,
             fk_nullable,
             other,
+            soft,
         } => {
+            let kept = if *soft {
+                format!(".filter({target}::deleted_at.is_null())")
+            } else {
+                String::new()
+            };
             let body = |o: &str| match kind {
                 RelationKind::BelongsTo => {
                     if *fk_nullable {
                         format!(
-                            "match {o}.{fk} {{ Some(key) => {target}::query().filter({target}::{other}.eq(key)).first().await?, None => None }}"
+                            "match {o}.{fk} {{ Some(key) => {target}::query().filter({target}::{other}.eq(key)){kept}.first().await?, None => None }}"
                         )
                     } else {
                         format!(
-                            "{target}::query().filter({target}::{other}.eq({o}.{fk})).first().await?"
+                            "{target}::query().filter({target}::{other}.eq({o}.{fk})){kept}.first().await?"
                         )
                     }
                 }
                 _ => format!(
-                    "{target}::query().filter({target}::{fk}.eq({o}.{other})).first().await?"
+                    "{target}::query().filter({target}::{fk}.eq({o}.{other})){kept}.first().await?"
                 ),
             };
             if *of_optional {
@@ -1456,7 +1462,10 @@ fn model_coll(op: &crate::body::coll::CollOp) -> String {
 /// Eager-load paths as laravel-rust descriptors: steps that share a first relation are one
 /// descriptor with its nested loads (`Post::comments.with((Comment::author, Comment::tags))`), several are a
 /// tuple.
-fn eager_tree(paths: &[Vec<(String, String)>]) -> String {
+///
+/// `soft`: the paths (from the query's model, `at` the one so far) whose related model leaves
+/// out its soft-deleted rows.
+fn eager_tree(paths: &[Vec<(String, String)>], at: &str, soft: &[(String, String)]) -> String {
     let mut firsts: Vec<(String, String)> = Vec::new();
     for p in paths {
         if let Some(head) = p.first()
@@ -1473,10 +1482,21 @@ fn eager_tree(paths: &[Vec<(String, String)>]) -> String {
                 .filter(|p| p.first() == Some(&(m.clone(), f.clone())) && p.len() > 1)
                 .map(|p| p[1..].to_vec())
                 .collect();
-            if rest.is_empty() {
-                format!("{m}::{f}")
+            let here = if at.is_empty() {
+                f.clone()
             } else {
-                format!("{m}::{f}.with({})", eager_tree(&rest))
+                format!("{at}.{f}")
+            };
+            let kept = match soft.iter().find(|(p, _)| *p == here) {
+                Some((_, target)) => format!(
+                    ".query(|cognate_q| cognate_q.filter({target}::deleted_at.is_null()))"
+                ),
+                None => String::new(),
+            };
+            if rest.is_empty() {
+                format!("{m}::{f}{kept}")
+            } else {
+                format!("{m}::{f}{kept}.with({})", eager_tree(&rest, &here, soft))
             }
         })
         .collect();
@@ -1688,7 +1708,7 @@ fn query(q: &AppQuery) -> String {
             QEnd::Get | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
         )
     {
-        let _ = write!(s, ".with({})", eager_tree(&q.with_rust));
+        let _ = write!(s, ".with({})", eager_tree(&q.with_rust, "", q.soft_with.as_deref().unwrap_or_default()));
     }
     let run = match &q.end {
         QEnd::Get => format!("{s}.get().await?"),
@@ -1857,6 +1877,8 @@ mod tests {
             end,
             guards,
             find_key,
+            soft: true,
+            soft_with: None,
         }
     }
 

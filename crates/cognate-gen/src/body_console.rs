@@ -20,30 +20,13 @@ fn column_of(f: &ir::Field) -> &str {
 }
 
 impl T<'_, '_> {
-    /// Whether a query's `delete()` / `update()` is the plain one: a model PHP soft-deletes runs
-    /// `SoftDeletingScope`'s `onDelete` (an update of `deleted_at`) instead.
+    /// Whether a query's `delete()` / `update()` is one statement the generated query runs too.
     pub(super) fn mass_write_ok(
         &mut self,
         line: u32,
-        m: &ir::Model,
         q: &super::AppQuery,
         what: &str,
     ) -> Option<()> {
-        if m.notes
-            .iter()
-            .any(|n| n.contains("`SoftDeletes` to this model"))
-        {
-            self.gap(
-                line,
-                GapClass::NotYet,
-                &format!("{what}() on a query of a model PHP soft-deletes"),
-                format!(
-                    "`{}` uses `SoftDeletes`: `SoftDeletingScope::extend` replaces `delete()` with an update of `deleted_at`, and every query filters it",
-                    m.name
-                ),
-            );
-            return None;
-        }
         if !q.with.is_empty() || q.lock.is_some() {
             self.gap(
                 line,
