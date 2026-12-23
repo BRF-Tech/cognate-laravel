@@ -621,6 +621,22 @@ impl T<'_, '_> {
         }
     }
 
+    /// A model given to a view: the columns it reads, by any name it reads in it, and all of them
+    /// where it calls one of the model's methods (`called`).
+    pub(super) fn held_shown(&self, of: &E, props: &BTreeSet<String>, called: bool) {
+        let Some(held) = self.held_by(of) else {
+            return;
+        };
+        let Some(m) = self.app().and_then(|a| a.model(&held.model)) else {
+            return;
+        };
+        for column in m.fields.iter().map(column_of) {
+            if called || props.contains(column) {
+                self.held_read(&held, column);
+            }
+        }
+    }
+
     /// Whether PHP's `$x->column` is null as the create that made `$x` wasn't given the column,
     /// whatever the table's default put in the row.
     pub(super) fn held_null(&self, of: &E, column: &str) -> bool {

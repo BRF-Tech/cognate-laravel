@@ -71,6 +71,7 @@ const EXACT: &[&str] = &[
     "kSeenDirect",
     "kMade",
     "kKind",
+    "kResource",
     "kSetLater",
     // A model returned as it is: 201 when the request created it.
     "kBack",
@@ -134,7 +135,6 @@ const GAPS: &[(&str, &str)] = &[
     ("kFirst", MAYBE_NEW),
     ("kElse", MAYBE_NEW),
     ("kText", "write of a value of another type than its column"),
-    ("kResource", NOT_GIVEN),
     ("pMake", "a time column without a date cast"),
     ("pKey", "forceCreate()"),
     ("uMake", "a model with observers or model events"),

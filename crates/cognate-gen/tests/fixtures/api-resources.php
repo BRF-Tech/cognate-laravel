@@ -56,7 +56,7 @@ Route::middleware('api')->controller(BookIntakeController::class)->group(functio
 app('view')->addLocation(__DIR__.'/routes-app/app/resources/views');
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 // Reads of a column a create wasn't given: the generated handlers answer 501.
-$refused = ['api/books/plain', 'api/books/branch', 'api/books/bound'];
+$refused = ['api/books/plain', 'api/books/branch', 'api/books/bound', 'api/books/page'];
 
 $cases = [];
 foreach ([
@@ -74,7 +74,7 @@ foreach ([
     ['PATCH', 'api/books/1', '{}'], ['PATCH', 'api/books/1', '{"title":"Tide"}'], ['PATCH', 'api/books/1', '{"pages":5}'],
     ['PATCH', 'api/books/1', '{"shelf_id":null}'], ['PATCH', 'api/books/1', '{"title":"Ebb","pages":7,"shelf_id":2}'],
     ['PATCH', 'api/books/1', '{"title":""}'], ['PATCH', 'api/books/1', '{"title":null}'], ['PATCH', 'api/books/1', '{"title":"0123456789"}'],
-    ['PATCH', 'api/books/1', '{"pages":null}'], ['PATCH', 'api/books/1', '{"pages":"x","other":1}'], ['PATCH', 'api/books/9', '{}'],
+    ['PATCH', 'api/books/1', '{"pages":null}'], ['PATCH', 'api/books/1', '{"pages":"x","other":1}'], ['PATCH', 'api/books/99', '{}'],
 ] as [$method, $path, $body]) {
     $request = Illuminate\Http\Request::create('/'.$path, $method, server: [
         'CONTENT_TYPE' => 'application/json',

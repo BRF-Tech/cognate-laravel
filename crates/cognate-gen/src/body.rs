@@ -5039,6 +5039,8 @@ impl T<'_, '_> {
                             let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
                             let fields = self.ctx.fields.get(m).cloned().unwrap_or_default();
                             let mut load = Vec::new();
+                            let called = entry.calls.iter().any(|(_, c, _)| c.var == *k);
+                            self.held_shown(&v, &entry.props, called);
                             // A time column without a date cast the view shows.
                             if self.view_uncast_times(line, m, k, &entry.reads) {
                                 ok = false;
@@ -5832,6 +5834,9 @@ impl T<'_, '_> {
                             let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
                             let fields = self.ctx.fields.get(m).cloned().unwrap_or_default();
                             let mut load = Vec::new();
+                            let called = |(_, c, _): &(_, crate::blade::ViewCall, _)| c.var == *k;
+                            let called = entries.iter().any(|(_, c, _)| c.iter().any(called));
+                            self.held_shown(&v, &props, called);
                             // A time column without a date cast the view shows.
                             if self.view_uncast_times(line, m, k, &reads) {
                                 ok = false;
