@@ -2364,7 +2364,10 @@ Since v0.9 the handler rules also translate:
   group ANDed with the rest (`IS NULL` on a NOT NULL column is never true, `IS NOT NULL` always is);
   a nested eager load (`with('items.product')`) is accepted when every segment is a relation of the
   model before it (relation reads query where they stand, so loading ahead changes nothing the body
-  shows); a constrained load (a closure) stays a gap.
+  shows); a constrained load (a closure) stays a gap. `withCount('posts')` counts a has-many
+  relation's rows (a many-to-many one on Laravel Rust only) and leaves out the ones PHP
+  soft-deleted; the model's JSON has `posts_count` where PHP puts it. A condition, an alias
+  (`posts as total`) or an order of the JSON's keys the target can't give is a gap.
 - **Dates.** Text written to a date or timestamp column is parsed like Eloquent's `fromDateTime()`
   (`crate::php::date_from_text`): `Y-m-d` is the start of the day, `Y-m-d H:i:s` and the ISO 8601
   forms keep the text's own wall time (the offset isn't applied, the fraction is dropped), `""` and
@@ -2833,7 +2836,8 @@ column alone, and so does the generated write; `null` sent for a `nullable` key 
 The model's JSON shows only what was sent.
 
 The array may be changed on the way: `$data['user_id'] = ..`, `array_merge($data, [..])`,
-`[...$data, ..]`, `unset($data['x'])`. Any other way to build it answers 501.
+`[...$data, ..]`, `unset($data['x'])`, `Arr::only()` and `Arr::except()`, and
+`$request->safe()->only([..])` or `->except([..])`. Any other way to build it answers 501.
 
 ### Soft deletes
 
