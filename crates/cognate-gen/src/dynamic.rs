@@ -122,8 +122,8 @@ pub fn annotate(facts: &Facts, units: &mut [Unit]) {
                 }
             }
         }
-        if added && unit.status == Status::Generated {
-            unit.status = Status::Partial;
+        if added {
+            unit.status = unit.status.with_gap();
         }
     }
 }

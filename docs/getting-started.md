@@ -75,6 +75,7 @@ Read it before the code.
 | Status | Meaning |
 |---|---|
 | `generated` | Translated in full. Still a candidate until the comparison with PHP passes. |
+| `forwarded` | PHP answers this route: the generated app sends the request on. Nothing of it is translated. |
 | `partial` | Something is missing or behaves differently. `reasons` and `gaps` name it, with file and line. |
 | `kept-in-PHP` | Not generated. The unit has no counterpart in the target. |
 | `needs_decision` | The code can't prove the answer, such as who may submit a form. It denies until you decide. |

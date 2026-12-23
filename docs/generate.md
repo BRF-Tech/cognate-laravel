@@ -196,6 +196,7 @@ Every unit in the report has one status:
 | Status | Meaning |
 |---|---|
 | `generated` | Generated in full. Still a candidate until the differential test passes it. |
+| `forwarded` | A route PHP answers: the generated app sends the request to the PHP app whole. Nothing of it is translated. |
 | `partial` | Some code is missing or stubbed, or the code runs with a [known difference](#postgresql-errors-caught-inside-a-transaction). Check `reasons` and any `gaps`. |
 | `kept-in-PHP` | Not generated. Only for units with no Laravel Rust target at all (for example a URI Laravel Rust can't register). |
 | `needs_decision` | Generated in a form that denies, until a human answers the question in `needs_decision`. |
@@ -1007,10 +1008,11 @@ app forwards it to the PHP app whole, through the bridge ([bridge.md](bridge.md#
   a Filament app, the home page that redirects by `Filament::auth()->check()` to
   `$panel->getUrl()` or `getLoginUrl()`) is forwarded on its exact path (`/$`): an adapter call runs
   without the browser's request, so it would see a guest and the bridge's host.
-- **Report.** Forwarded routes are `generated`, with `body: forwarded` and a `bridged` entry, and
-  count in `routes.complete`: the differential test judges them through the Rust app. Their
-  package middleware needs no stand-in. A package's own config file is `kept-in-PHP` with a
-  `bridged` entry when its package's routes are forwarded.
+- **Report.** Forwarded routes have the status `forwarded`, with `body: forwarded` and a `bridged`
+  entry. They count in `routes.forwarded`, not in `routes.complete`: PHP answers them. The
+  differential test still judges them through the generated app. Their package middleware needs
+  no stand-in. A package's own config file is `kept-in-PHP` with a `bridged` entry when its
+  package's routes are forwarded.
 - **Classes only forwarded routes reach.** An app class that only code run by forwarded routes
   names (an admin panel's form-schema builders: `Section::make()`, `Grid::make()`, a `Schema`
   parameter) runs in PHP with those pages, so its (b) constructs are `bridged` with
