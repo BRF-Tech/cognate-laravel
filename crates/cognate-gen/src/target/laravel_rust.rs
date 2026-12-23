@@ -345,10 +345,19 @@ impl Target for LaravelRust {
             );
         }
         if !app.views.is_empty() {
-            add(
-                "src/views.rs",
-                include_str!("../../templates/laravel-rust/views.rs").to_owned(),
-            );
+            add("src/views.rs", {
+                // The comparisons go before the file's tests.
+                let views = include_str!("../../templates/laravel-rust/views.rs");
+                let tests = views
+                    .find("\n#[cfg(test)]\nmod tests")
+                    .unwrap_or(views.len());
+                format!(
+                    "{}\n{}{}",
+                    &views[..tests],
+                    include_str!("../../templates/laravel-rust/view_compare.rs"),
+                    &views[tests..]
+                )
+            });
             for (path, template) in &app.views {
                 add(path, template.clone());
             }

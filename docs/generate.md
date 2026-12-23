@@ -3310,6 +3310,14 @@ rules, with the views it includes and extends:
   body and every app method it calls on `$this`, `php_writes`). Otherwise a gap names the
   condition. The same call twice in a view is computed once (it writes nothing). An error view
   (`errors::404`, ...) or a view one uses has no handler to compute it: a gap.
+- `<`, `<=`, `>` and `>=` → `php_compare("<", a, b)`: PHP 8's comparison of null, bools, numbers
+  and text (`'10' > '9'` is a comparison of numbers, `null < 1` one of truthiness), where
+  MiniJinja's own operators order values by their type first.
+  `php/tests/fixtures/view-comparisons.json` holds PHP's answer to every pair of its values, written
+  on PHP 8.4 and 8.3 by the example app's `ViewComparisonsTest`; both runtimes are tested against it.
+  An array or an object answers 501 when the page compares it. A date compared with anything but
+  null or a date of the same column type and cast is a gap of the handler: PHP compares a Carbon
+  object there, and the view's data has the date's text.
 - PHP expressions: variables, properties and array items, literals, `.`, `??`, `?:`, comparisons,
   `isset`/`empty`, `url()`, `asset()`, `route('name')` of a route without parameters (its URL),
   `csrf_token()`, `old()`, `count()`, `config('app.name')`,

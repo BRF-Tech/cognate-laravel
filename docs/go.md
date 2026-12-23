@@ -548,7 +548,7 @@ guards:
   algorithm than `sha256`; division by zero, `intdiv(PHP_INT_MIN, -1)`, `%` by zero and a negative
   shift throw PHP's own errors;
 - `unique()` of arrays, booleans or `null`; a value of a kind not followed in `whereIn()` or bound
-  to an integer column; a comparison in a view of a value other than a number or text;
+  to an integer column; a comparison in a view of a value other than null, a bool, a number or text;
 - text written to a date column that only `strtotime()` reads, or that names a wall time the app's
   zone skips; text written to a time column without a date cast in another form than
   `Y-m-d H:i:s`;

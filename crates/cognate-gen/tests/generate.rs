@@ -2207,6 +2207,57 @@ fn laravels_error_pages_are_converted() {
     assert!(out.contains_key("resources/errors/minimal.html"));
 }
 
+/// A view's comparison of a date is PHP's only with a date of the same kind, or null: PHP compares
+/// a Carbon object, and the view's data has the date's text.
+#[test]
+fn a_view_comparing_a_date_with_another_value_is_a_gap() {
+    let gaps = |condition: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("coll-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        std::fs::write(
+            app.join("resources/views/cards/stamped.blade.php"),
+            format!("@if ({condition})\n<p>x</p>\n@endif\n"),
+        )
+        .unwrap();
+        opts.app_dir = app;
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id.ends_with("CardController@stamped"))
+            .unwrap_or_else(|| panic!("no unit of CardController@stamped"));
+        unit.gaps
+            .iter()
+            .map(|g| format!("{}: {}", g.construct, g.evidence))
+            .collect::<Vec<_>>()
+    };
+    for condition in [
+        "$shelf->created_at < $shelf->updated_at",
+        "$shelf->opens_at > null",
+        "$shelf->name < 'm'",
+        "$shelf->id >= 3",
+    ] {
+        assert_eq!(gaps(condition), Vec::<String>::new(), "{condition}");
+    }
+    for condition in [
+        "$shelf->created_at < '2024-01-01'",
+        "$shelf->name >= $shelf->created_at",
+        "($shelf->opens_at ?? 'x') > $shelf->name",
+        "$shelf['created_at'] <= 5",
+    ] {
+        let found = gaps(condition);
+        assert!(
+            found
+                .iter()
+                .any(|g| g.starts_with("view compares a date with")),
+            "{condition}: {found:?}"
+        );
+    }
+}
+
 /// Laravel's error pages for an app without `vendor/` are the copy of the major php-facts
 /// records: Laravel 13.45's views for 13, the same with Laravel 12.76's `minimal.blade.php` for 12
 /// (Laravel 12's pages differ from 13's in its classes: php/tests/fixtures/router-errors.json's
