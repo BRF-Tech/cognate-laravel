@@ -110,9 +110,13 @@ impl Target for LaravelRust {
             );
         }
         if app.error_json.is_some() {
-            boot.push_str(include_str!(
-                "../../templates/laravel-rust/boot_router_errors.rs"
-            ));
+            let symfony = app.error_pages.as_ref().is_some_and(|p| p.symfony);
+            boot.push_str(
+                &include_str!("../../templates/laravel-rust/boot_router_errors.rs").replace(
+                    "const SYMFONY_PAGE: bool = false;",
+                    &format!("const SYMFONY_PAGE: bool = {symfony};"),
+                ),
+            );
         }
         if let Some(test) = route_methods_boot(app) {
             boot.push_str(&test);
@@ -345,10 +349,19 @@ impl Target for LaravelRust {
             );
         }
         if !app.views.is_empty() {
-            add(
-                "src/views.rs",
-                include_str!("../../templates/laravel-rust/views.rs").to_owned(),
-            );
+            add("src/views.rs", {
+                // The comparisons go before the file's tests.
+                let views = include_str!("../../templates/laravel-rust/views.rs");
+                let tests = views
+                    .find("\n#[cfg(test)]\nmod tests")
+                    .unwrap_or(views.len());
+                format!(
+                    "{}\n{}{}",
+                    &views[..tests],
+                    include_str!("../../templates/laravel-rust/view_compare.rs"),
+                    &views[tests..]
+                )
+            });
             for (path, template) in &app.views {
                 add(path, template.clone());
             }
@@ -1385,6 +1398,11 @@ fn error_pages(pages: &ErrorPages) -> String {
         );
         "    if REFUSED_VIEWS.contains(name) {\n        // Not translated here: the app's Laravel major decides PHP's page.\n        let mut refused =\n            Response::new(String::new()).with_status(laravel::http::StatusCode::NOT_IMPLEMENTED);\n        refused.headers_mut().insert(\n            laravel::http::header::CONTENT_TYPE,\n            laravel::http::HeaderValue::from_static(\"text/html; charset=utf-8\"),\n        );\n        return Some(refused);\n    }\n"
     };
+    let _ = write!(
+        s,
+        "\n/// Whether PHP's page for a status no view takes is [`symfony_page`]: the app's\n/// symfony/error-handler is one whose page that is (the report's `error_pages` unit).\nconst SYMFONY_PAGE: bool = {};\n",
+        pages.symfony
+    );
     let locale = if pages.lang {
         "        \"cognate::locale\": crate::lang::locale(request).as_str(),\n"
     } else {
@@ -1395,6 +1413,8 @@ fn error_pages(pages: &ErrorPages) -> String {
             .replace("    // COGNATE:REFUSED\n", refused)
             .replace("        // COGNATE:LOCALE\n", locale),
     );
+    s.push('\n');
+    s.push_str(include_str!("../../templates/laravel-rust/symfony_page.rs"));
     s
 }
 
@@ -4704,7 +4724,8 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
                 crate::body::LOCALE_VAR
             )),
             // PHP's `validate()` reads `input()` (src/http/php_input.rs): the handler takes the
-            // request and validates it first, where the `Valid<T>` extractor did.
+            // request and validates it after the route's bindings, where the action's first
+            // statement runs.
             HParam::Valid { var, input, .. } => {
                 args.push("mut request: laravel::http::Request".to_owned());
                 let _ = write!(
@@ -4719,10 +4740,15 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
             )),
         }
     }
-    let mut body = String::new();
-    own_stmts(&mut body, &t.stmts, 1, true);
-    body.insert_str(0, &absent_prelude);
-    body.insert_str(0, &valid_prelude);
+    let mut body = absent_prelude;
+    if valid_prelude.is_empty() {
+        own_stmts(&mut body, &t.stmts, 1, true);
+    } else {
+        let (bindings, rest) = t.stmts.split_at(t.bindings());
+        own_stmts(&mut body, bindings, 1, false);
+        body.push_str(&valid_prelude);
+        own_stmts(&mut body, rest, 1, true);
+    }
     // Validating (src/http/php_input.rs `before_validate`) reads the body into the request.
     if body.contains("&mut request") {
         for a in &mut args {

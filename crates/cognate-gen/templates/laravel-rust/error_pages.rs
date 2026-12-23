@@ -14,8 +14,9 @@
 /// `prepareResponse` (952-965), where an HTTP exception renders its view whatever `APP_DEBUG`
 /// says and any other error is an `HttpException(500)` with `APP_DEBUG` off (on, PHP shows its
 /// debug page). `renderHttpException` (1038-1056) renders `getHttpExceptionView` (1074-1089)
-/// with the exception's status and headers. Without a view, or when the view fails, PHP renders
-/// Symfony's `HtmlErrorRenderer` page (973-980), which isn't generated: Laravel Rust's page stays.
+/// with the exception's status and headers. Without a view PHP renders Symfony's
+/// `HtmlErrorRenderer` page (973-980, [`symfony_page`]); with `APP_DEBUG` on that is a debug page,
+/// and Laravel Rust's stays, as it does when a view fails.
 pub fn page(e: &Exception, response: Response, request: &Request) -> Response {
     match error_page(e, &response, request) {
         Some(page) => page,
@@ -45,10 +46,20 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
     }
     let code = status.to_string();
     let class = format!("{}xx", status / 100);
-    let (name, frame) = ERROR_VIEWS
+    let Some((name, frame)) = ERROR_VIEWS
         .iter()
         .find(|(name, _)| *name == code)
-        .or_else(|| ERROR_VIEWS.iter().find(|(name, _)| *name == class))?;
+        .or_else(|| ERROR_VIEWS.iter().find(|(name, _)| *name == class))
+    else {
+        // This app's own 501 isn't an error PHP has a page for.
+        let symfony = SYMFONY_PAGE
+            && (400..600).contains(&status)
+            && !app_debug()
+            && !e.is(NOT_TRANSLATED[0]);
+        return symfony
+            .then(|| page_response(symfony_page(status), status, response))
+            .flatten();
+    };
     // COGNATE:REFUSED
     // `None`: PHP has the view, but it isn't converted (the report's `error_pages` unit).
     let (before, after) = (*frame)?;
@@ -65,6 +76,11 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
     let page = format!("{before}{}{after}", html.as_str())
         .trim_start_matches([' ', '\t', '\n', '\r', '\0', '\x0B'])
         .to_owned();
+    page_response(page, status, response)
+}
+
+/// A page with `status` and the headers of Laravel Rust's `response`.
+fn page_response(page: String, status: u16, response: &Response) -> Option<Response> {
     let status = laravel::http::StatusCode::from_u16(status).ok()?;
     let mut page = Response::new(page).with_status(status);
     for (header, value) in response.headers() {

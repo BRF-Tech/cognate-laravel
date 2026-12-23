@@ -4,9 +4,11 @@
 package php
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io/fs"
+	"math"
 	"reflect"
 	"regexp"
 	"strings"
@@ -319,25 +321,24 @@ func looseEqual(a, b any) bool {
 	return reflect.DeepEqual(a, b)
 }
 
-// viewCompare is PHP 8's <, <=, > and >= in a view (Blade's `$a < $b`), checked by the
-// values' types: two numbers by value; a number and a numeric string, or two numeric
-// strings, by value; any other two texts byte by byte (strcmp), a number then as its text. A
-// null, a bool, an array or any other value, which PHP's comparison converts otherwise, fails
-// closed (NotTranslatedHere, a 501).
+// viewCompare is PHP 8's <, <=, > and >= in a view (Blade's `$a < $b`): of null, bools, numbers
+// and text as PHP compares them (phpCompare), and of two dates by instant, as PHP compares two
+// Carbon objects. An array or any other value fails closed (NotTranslatedHere, a 501). PHP
+// compiles > and >= as < and <= with the operands swapped, which NAN shows.
 func viewCompare(op string, a, b any) (bool, error) {
-	c, ok := phpCompare(viewScalar(a), viewScalar(b))
+	a, b = viewScalar(a), viewScalar(b)
+	if op == ">" || op == ">=" {
+		a, b = b, a
+	}
+	c, ok := phpCompare(a, b)
 	if !ok {
-		return false, NotTranslatedHere("a comparison in a view of a value other than a number or text")
+		return false, NotTranslatedHere("a comparison in a view of a value other than null, a bool, a number or text")
 	}
 	switch op {
-	case "<":
+	case "<", ">":
 		return c < 0, nil
-	case "<=":
+	case "<=", ">=":
 		return c <= 0, nil
-	case ">":
-		return c > 0, nil
-	case ">=":
-		return c >= 0, nil
 	}
 
 	return false, NotTranslatedHere("the comparison " + op + " in a view")
@@ -356,50 +357,137 @@ func viewScalar(v any) any {
 	return v
 }
 
-// phpCompare is PHP 8's <=> of two numbers or texts (Zend/zend_operators.c compare_function: a
-// numeric string is its number next to a number or another numeric string, else the number is
-// its text); ok is false for any other value.
+// phpCompare is zend_compare of two values that aren't arrays (PHP 8, Zend/zend_operators.c):
+// numbers by value; a number and a numeric string, or two numeric strings, by value; any other
+// two texts, a number's included, byte by byte; null next to a string as ""; a bool, or a null
+// next to anything else, by truthiness. ok is false for any other value.
+// php/tests/fixtures/view-comparisons.json is PHP's answer to every pair of its values.
 func phpCompare(a, b any) (int, bool) {
-	number := func(v any) (any, bool) {
-		switch x := v.(type) {
-		case int64, float64:
-			return x, true
-		case string:
-			if n, whole, ok := LeadingNumber(x); ok && whole {
-				return n, true
-			}
+	if x, ok := a.(time.Time); ok {
+		if y, ok := b.(time.Time); ok {
+			return x.Compare(y), true
 		}
-		return nil, false
 	}
-	_, aText := a.(string)
-	_, bText := b.(string)
-	an, aNum := number(a)
-	bn, bNum := number(b)
+	for _, pair := range [2][2]any{{a, b}, {b, a}} {
+		switch pair[0].(type) {
+		case nil, bool, int64, float64, string:
+		case time.Time:
+			// An object is true.
+			if _, isBool := pair[1].(bool); !isBool && pair[1] != nil {
+				return 0, false
+			}
+		default:
+			return 0, false
+		}
+	}
+	x, aText := a.(string)
+	y, bText := b.(string)
 	switch {
-	case (aNum || aText) && (bNum || bText):
-	default:
-		return 0, false
+	case aText && bText:
+		return compareTexts(x, y), true
+	case a == nil && bText:
+		return strings.Compare("", y), true
+	case aText && b == nil:
+		return strings.Compare(x, ""), true
 	}
-	if aNum && bNum {
-		if x, ok := an.(int64); ok {
-			if y, ok := bn.(int64); ok {
-				return cmpOrdered(x, y), true
-			}
+	_, aBool := a.(bool)
+	_, bBool := b.(bool)
+	if aBool || bBool || a == nil || b == nil {
+		m, n := Truthy(a), Truthy(b)
+		switch {
+		case m == n:
+			return 0, true
+		case n:
+			return -1, true
 		}
-		return cmpOrdered(toFloat(an), toFloat(bn)), true
+
+		return 1, true
+	}
+	if f, ok := a.(float64); ok && math.IsNaN(f) {
+		return 1, true
+	}
+	if f, ok := b.(float64); ok && math.IsNaN(f) {
+		return 1, true
+	}
+	if aText {
+		if n, _, ok := wholeNumber(x); ok {
+			return compareNumbers(n, b), true
+		}
+
+		return strings.Compare(x, Str(b)), true
+	}
+	if bText {
+		if n, _, ok := wholeNumber(y); ok {
+			return compareNumbers(a, n), true
+		}
+
+		return strings.Compare(Str(a), y), true
 	}
 
-	return strings.Compare(Str(a), Str(b)), true
+	return compareNumbers(a, b), true
 }
 
-func cmpOrdered[T int64 | float64](a, b T) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
+// compareTexts is zendi_smart_str_compare: two numeric strings as numbers, but as text when they
+// are the same float and both are infinite, or integers past the same end of PHP's int.
+func compareTexts(a, b string) int {
+	m, overA, aNumber := wholeNumber(a)
+	n, overB, bNumber := wholeNumber(b)
+	if !aNumber || !bNumber {
+		return strings.Compare(a, b)
 	}
-	return 0
+	f, aFloat := m.(float64)
+	g, bFloat := n.(float64)
+	switch {
+	case aFloat && bFloat && f == g && (math.IsInf(f, 0) || overA != 0 && overA == overB):
+		return strings.Compare(a, b)
+	case !aFloat && bFloat && overB != 0:
+		return -overB
+	case aFloat && !bFloat && overA != 0:
+		return overA
+	}
+
+	return compareNumbers(m, n)
+}
+
+// wholeNumber is the number a whole text is (blanks around it allowed), and where an integer that
+// fits no int overflowed: 1 above, -1 below, 0 if it didn't (_is_numeric_string_ex's oflow_info:
+// an integer part of 20 digits or more counts as one, a fraction after it or not).
+func wholeNumber(s string) (n any, over int, ok bool) {
+	n, whole, ok := LeadingNumber(s)
+	if !ok || !whole {
+		return nil, 0, false
+	}
+	if _, float := n.(float64); float {
+		text := strings.Trim(s, " \t\n\r\x0b\x0c")
+		digits := strings.TrimLeft(text, "+-")
+		rest := strings.TrimLeft(strings.TrimLeft(digits, "0"), "0123456789")
+		if rest == "" || len(strings.TrimLeft(digits, "0"))-len(rest) >= 20 {
+			over = 1
+			if text[0] == '-' {
+				over = -1
+			}
+		}
+	}
+
+	return n, over, true
+}
+
+func compareNumbers(a, b any) int {
+	if x, ok := a.(int64); ok {
+		if y, ok := b.(int64); ok {
+			return cmp.Compare(x, y)
+		}
+	}
+	// ZEND_THREEWAY_COMPARE: 1 where neither is smaller, NAN included.
+	x, y := toFloat(a), toFloat(b)
+	switch {
+	case x == y:
+		return 0
+	case x < y:
+		return -1
+	}
+
+	return 1
 }
 
 func toFloat(v any) float64 {

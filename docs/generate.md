@@ -1568,8 +1568,7 @@ as every response is ([Cache headers](#cache-headers)).
 `php/tests/fixtures/router-errors.json` holds PHP's answers to 23 requests, 5 of them over
 HTTP/1.0, with their cache headers (written and checked on Laravel 13 and 12 by the example app's
 `RouterErrorsTest`); both runtimes' tests carry it, and every app answers its HTTP/1.1 requests
-in-process (`the_router_answers_as_php` in `src/boot.rs`). Not the same: an HTML
-`405`'s page (PHP renders Symfony's `HtmlErrorRenderer` page, which isn't generated), and the
+in-process (`the_router_answers_as_php` in `src/boot.rs`). Not the same: the
 `405` of a path whose routes sit on several Laravel Rust patterns, whose `Allow` has the methods of
 the pattern Laravel Rust's router picked.
 
@@ -1606,14 +1605,25 @@ Laravel major php-facts records (`generator.laravel`), because the pages differ 
 - Laravel 12: the same views, with Laravel 12.76's `minimal.blade.php`
   (`templates/laravel/errors/12/`). It is the only error view the two majors don't share: its
   `<body>`, main `<div>`, `<h1>` and message `<div>` classes differ (lines 19, 20, 23, 27), so the
-  `401`, `402`, `403`, `404`, `419`, `429`, `500` and `503` pages do. Symfony's page (a `405`, a
-  `418`) is the same on both;
+  `401`, `402`, `403`, `404`, `419`, `429`, `500` and `503` pages do;
 - another major, or none recorded: those eight pages can't be known, so they answer `501` (not
   translated here), on both targets, and the report's `error_pages` unit says why
   (`php-facts records no Laravel version`). The 501 is loud, like every runtime 501: a client
   of a route the generated app answers gets it as it is. To avoid it, generate with the app's
   `vendor/` present (its own views are converted, whatever the major), or with php-facts from
   php/bin/cognate-facts, which records the installed Laravel.
+
+**A status without a view** (a `405`, a `418`, when the app has no `4xx` view). PHP renders the page
+of Symfony's `HtmlErrorRenderer` (Handler.php:973-980), and so does the generated app, for every
+status from 400 to 599 with `APP_DEBUG` off (`symfony_page` in `src/errors.rs`,
+`php/symfony_page.go`; the page is symfony/error-handler's, MIT, and the file carries its notice).
+symfony/error-handler 7.2 to 8.1 have the same page and symfony/http-foundation 7.2 to 8.1 the same
+status texts; 8.2 changed the page. The app's `vendor/`, else its `composer.lock`, says which
+version it runs (without either, a Laravel 12 app's is a known one: it takes only Symfony 7). For
+another version, or an unknown one, the app keeps its framework's page and the `error_pages` unit
+names the version. `php/tests/fixtures/symfony-error-page.json` holds PHP's page for each status,
+written on Laravel 13 and 12 by the example app's `SymfonyErrorPageTest`. The app's own 501s (code
+that isn't translated) don't get the page.
 
 The copies are Laravel's own bytes: `the_bundled_views_are_laravels_own` pins both
 `minimal.blade.php` files' sha256 (13.45: `62228df0…`, 12.76: `683b6181…`), so a new copy shows
@@ -1661,7 +1671,8 @@ matches.
 ones converted (`converted`), and gaps with file and line: a Blade construct the converter
 doesn't cover, a `withExceptions` statement that changes how errors render and isn't translated
 (then no page is generated: PHP's pages can't be followed), an exception class that renders
-itself, and Symfony's page for a status without a view (Handler.php:1055).
+itself, and Symfony's page for a status without a view (Handler.php:1055) where the app's Symfony
+isn't one whose page the generator has.
 
 **Measured.** A synthetic Laravel 13.45 app (`php -S` with Laravel's `server.php`, `APP_DEBUG`
 off; the `errors-app` fixture's sources: closures that `abort()`, a `Note` model bound by route,
@@ -3310,6 +3321,14 @@ rules, with the views it includes and extends:
   body and every app method it calls on `$this`, `php_writes`). Otherwise a gap names the
   condition. The same call twice in a view is computed once (it writes nothing). An error view
   (`errors::404`, ...) or a view one uses has no handler to compute it: a gap.
+- `<`, `<=`, `>` and `>=` → `php_compare("<", a, b)`: PHP 8's comparison of null, bools, numbers
+  and text (`'10' > '9'` is a comparison of numbers, `null < 1` one of truthiness), where
+  MiniJinja's own operators order values by their type first.
+  `php/tests/fixtures/view-comparisons.json` holds PHP's answer to every pair of its values, written
+  on PHP 8.4 and 8.3 by the example app's `ViewComparisonsTest`; both runtimes are tested against it.
+  An array or an object answers 501 when the page compares it. A date compared with anything but
+  null or a date of the same column type and cast is a gap of the handler: PHP compares a Carbon
+  object there, and the view's data has the date's text.
 - PHP expressions: variables, properties and array items, literals, `.`, `??`, `?:`, comparisons,
   `isset`/`empty`, `url()`, `asset()`, `route('name')` of a route without parameters (its URL),
   `csrf_token()`, `old()`, `count()`, `config('app.name')`,
@@ -4264,8 +4283,9 @@ differential test covers behaviour, on the same requests.
   (the session starts later, in the `web` group).
 - Error responses ([HTML error pages](#html-error-pages)): a status with no `errors::` view
   (`405`, `422`, `501`, ... when the app has no `4xx`/`5xx` view) gets Symfony's
-  `HtmlErrorRenderer` page in PHP and Laravel Rust's page in the Rust app; so does an error view
-  PHP fails to render. The JSON of a validation error and of an unauthenticated request is
+  `HtmlErrorRenderer` page only with a symfony/error-handler whose page the generator has (7.2 to
+  8.1) and `APP_DEBUG` off, else Laravel Rust's page; so does an error view PHP fails to render,
+  which gets Symfony's in PHP. The JSON of a validation error and of an unauthenticated request is
   Laravel Rust's own (serde's, with `/` and characters past ASCII as they are, where PHP's
   `response()->json()` escapes them). A path whose routes sit on several Laravel Rust patterns
   gets a `405` whose `Allow` has the methods of the pattern Laravel Rust's router picked, where
@@ -4330,7 +4350,9 @@ The [Rust application tests](../crates/cognate-gen/tests/app-tests) and
 to the generated `routes-app`. They check unmatched API paths and `in` and `not_in`
 rules against the [API responses](../crates/cognate-gen/tests/fixtures/api-not-found.json)
 and [validation responses](../crates/cognate-gen/tests/fixtures/in-rule.json) from
-Laravel 12 and 13. They also check what happens when the request body stalls.
+Laravel 12 and 13. A request for a missing row with an input the rules refuse gets the row's `404`,
+as in [Laravel](../crates/cognate-gen/tests/fixtures/validate-order.json): a route's models are
+bound before its action validates. They also check what happens when the request body stalls.
 
 The driver tests read and write the [same set of values](../crates/cognate-gen/tests/fixtures/driver-values.json)
 through models on both targets. SQLite runs by default. CI also runs each suite with its own PostgreSQL server.

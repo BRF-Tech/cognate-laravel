@@ -4,11 +4,24 @@
 package routes
 
 import (
+	"app/handlers"
+	"app/php"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 )
 
 // API registers the routes in PHP's `api` group (stateless, under the API prefix).
 func API(route *routing.Router, _ *config.Config) {
-	_ = route
+	// PATCH api/barges/{barge} (App\Http\Controllers\BargeController@rename)
+	route.Patch("/barges/{barge}", php.Params(handlers.BargeControllerRename, "barge"))
+	// PATCH api/barges/{barge}/chests/{chest} (App\Http\Controllers\BargeController@move)
+	route.Patch("/barges/{barge}/chests/{chest}", php.Params(handlers.BargeControllerMove, "barge", "chest"))
+	// PATCH api/barges/{barge}/load (App\Http\Controllers\BargeController@load)
+	route.Patch("/barges/{barge}/load", php.Params(handlers.BargeControllerLoad, "barge"))
+	// PATCH api/barges/{barge}/rig/{rig} (App\Http\Controllers\BargeController@rig)
+	route.Patch("/barges/{barge}/rig/{rig}", php.Params(handlers.BargeControllerRig, "barge", "rig"))
+	// PATCH api/barges/{barge}/seal (App\Http\Controllers\BargeController@seal)
+	route.Patch("/barges/{barge}/seal", php.Params(handlers.BargeControllerSeal, "barge"))
+	// PATCH api/barges/{barge}/tons/{tons} (App\Http\Controllers\BargeController@weigh)
+	route.Patch("/barges/{barge}/tons/{tons}", php.Params(handlers.BargeControllerWeigh, "barge", "tons"))
 }

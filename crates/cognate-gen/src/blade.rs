@@ -35,6 +35,8 @@ pub struct Converted {
     /// indexes with (`['name']`): a model the handler passes that leaves out a column of one of
     /// these names fails closed (`T::view_reads_left_out`).
     pub props: BTreeSet<String>,
+    /// What each `<`, `<=`, `>` and `>=` compares, a side each ([`leaves`]).
+    pub compares: BTreeSet<Compared>,
     /// It translates or reads the locale: the handler passes the request's locale.
     pub uses_locale: bool,
     /// The model method calls it makes (generators v0.12): numbers in the app's call registry
@@ -61,6 +63,45 @@ pub struct ViewCall {
     pub var: String,
     pub method: String,
     pub args: Vec<php::Arg>,
+}
+
+/// The two sides of a comparison, by [`leaves`].
+pub type Compared = (BTreeSet<String>, BTreeSet<String>);
+
+/// The values an expression can be, by name: `$x` a variable, `x` a property or a literal key, `?`
+/// anything else; nothing for `null`.
+fn leaves(e: &Expr) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    match e {
+        Expr::Null => {}
+        Expr::Var(v) => {
+            out.insert(format!("${v}"));
+        }
+        Expr::Prop { name, .. } => {
+            out.insert(name.clone());
+        }
+        Expr::Index(_, Some(key)) if matches!(&**key, Expr::Str(_)) => {
+            if let Expr::Str(k) = &**key {
+                out.insert(k.clone());
+            }
+        }
+        Expr::Binary(BinOp::Coalesce, l, r) => {
+            out.extend(leaves(l));
+            out.extend(leaves(r));
+        }
+        Expr::Ternary {
+            cond,
+            then,
+            otherwise,
+        } => {
+            out.extend(leaves(then.as_deref().unwrap_or(cond)));
+            out.extend(leaves(otherwise));
+        }
+        _ => {
+            out.insert("?".to_owned());
+        }
+    }
+    out
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1035,7 +1076,12 @@ impl Conv<'_> {
                     BinOp::Gt => ">",
                     _ => ">=",
                 };
-                format!("({} {o} {})", self.jinja(l)?, self.jinja(r)?)
+                self.result.compares.insert((leaves(l), leaves(r)));
+                format!(
+                    "php_compare(\"{o}\", {}, {})",
+                    self.jinja(l)?,
+                    self.jinja(r)?
+                )
             }
             Expr::Binary(op @ (BinOp::And | BinOp::Or), l, r) => {
                 let o = if *op == BinOp::And { "and" } else { "or" };
@@ -1575,6 +1621,19 @@ mod tests {
             c.template,
             "    <form>\n        {{ csrf_field() }}        <label>\n"
         );
+    }
+
+    #[test]
+    fn comparisons_are_phps() {
+        let c = convert("@if ($n->total > $limit)\na\n@endif\n{{ $a <= 3 ? 'x' : 'y' }}");
+        assert!(c.gaps.is_empty(), "{:?}", c.gaps);
+        assert_eq!(
+            c.template,
+            "{% if php_compare(\">\", n.total, limit) %}a\n{% endif %}{{ ((\"x\" if php_compare(\"<=\", a, 3) else \"y\"))|php }}"
+        );
+        let side = |s: &str| BTreeSet::from([s.to_owned()]);
+        assert!(c.compares.contains(&(side("total"), side("$limit"))));
+        assert!(c.compares.contains(&(side("$a"), side("?"))));
     }
 
     #[test]

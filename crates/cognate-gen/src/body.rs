@@ -87,6 +87,34 @@ pub struct Translated {
     pub runtime_gaps: Vec<Gap>,
 }
 
+impl Translated {
+    /// How many of the leading statements bind the route's models and coerce its `int`
+    /// parameters. PHP does both before the action's first statement: the models in a middleware
+    /// (`SubstituteBindings`), the coercions at the call. A target validates the input
+    /// ([`HParam::Valid`]) after them, so a missing model answers 404 whatever the input is.
+    pub fn bindings(&self) -> usize {
+        self.stmts
+            .iter()
+            .take_while(|s| match s {
+                S::Let {
+                    value: E::Bind { .. },
+                    ..
+                } => true,
+                S::Let {
+                    value: E::App(a), ..
+                } => matches!(
+                    &**a,
+                    AppE::Php {
+                        op: "route_int" | "opt_route_int",
+                        ..
+                    }
+                ),
+                _ => false,
+            })
+            .count()
+    }
+}
+
 /// Where a handler's translation stopped: everything before it is translated and has no side
 /// effect (no write, no service call, no dispatch), so stopping there with a 501 fails closed
 /// exactly like a handler that isn't translated at all, and the paths that end before it
@@ -480,6 +508,34 @@ pub enum Ty {
     /// Models grouped by a column's value (`groupBy('col')`): `(PHP key, models)` pairs, the
     /// groups in the order their first model came (`body_console.rs`).
     Groups(String),
+}
+
+/// The models a view's data gives it, and those their relations reach.
+fn view_models<'a>(app: &'a AppCtx<'_>, tys: &[Ty]) -> Vec<&'a crate::ir::Model> {
+    fn models_of(ty: &Ty, out: &mut Vec<String>) {
+        match ty {
+            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) => {
+                out.push(m.clone())
+            }
+            Ty::Opt(t) => models_of(t, out),
+            _ => {}
+        }
+    }
+    let mut todo = Vec::new();
+    for t in tys {
+        models_of(t, &mut todo);
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let mut models = Vec::new();
+    while let Some(name) = todo.pop() {
+        if seen.insert(name.clone())
+            && let Some(m) = app.model(&name)
+        {
+            todo.extend(m.relations.iter().map(|r| r.target.clone()));
+            models.push(m);
+        }
+    }
+    models
 }
 
 /// A value an island reads: a body variable or a node the body rules translated, bound to a
@@ -4639,6 +4695,7 @@ impl T<'_, '_> {
         };
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
+        let mut times = std::collections::BTreeSet::new();
         let mut ok = entry.gaps.is_empty();
         self.gaps.extend(entry.gaps.iter().cloned());
         match Expr::positional(args, 1) {
@@ -4657,6 +4714,9 @@ impl T<'_, '_> {
                         continue;
                     };
                     data_tys.push(ty.clone());
+                    if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
+                        times.insert(format!("${k}"));
+                    }
                     // The relations the view reads on this value.
                     let v = match &ty {
                         Ty::Model(m) => {
@@ -4718,6 +4778,9 @@ impl T<'_, '_> {
         if !self.view_reads_left_out(line, &data_tys, &entry.props) {
             ok = false;
         }
+        if !self.view_compares_dates(line, &data_tys, &times, &entry.compares) {
+            ok = false;
+        }
         if entry.uses_locale {
             // The view's `php_trans()` and `php_locale()` read the locale from its data.
             self.uses_locale = true;
@@ -4753,34 +4816,11 @@ impl T<'_, '_> {
         tys: &[Ty],
         props: &std::collections::BTreeSet<String>,
     ) -> bool {
-        fn models_of(ty: &Ty, out: &mut Vec<String>) {
-            match ty {
-                Ty::Model(m)
-                | Ty::OptModel(m)
-                | Ty::Models(m)
-                | Ty::KeyedModels(m)
-                | Ty::Groups(m) => out.push(m.clone()),
-                Ty::Opt(t) => models_of(t, out),
-                _ => {}
-            }
-        }
         let Some(app) = self.ctx.app else {
             return true;
         };
-        let mut todo = Vec::new();
-        for t in tys {
-            models_of(t, &mut todo);
-        }
-        let mut seen = std::collections::BTreeSet::new();
         let mut found = std::collections::BTreeSet::new();
-        while let Some(name) = todo.pop() {
-            if !seen.insert(name.clone()) {
-                continue;
-            }
-            let Some(m) = app.model(&name) else {
-                continue;
-            };
-            todo.extend(m.relations.iter().map(|r| r.target.clone()));
+        for m in view_models(app, tys) {
             for (column, why) in &m.left_out {
                 if props.contains(column) {
                     found.insert(format!("`{}.{column}` ({why})", m.table));
@@ -4793,6 +4833,92 @@ impl T<'_, '_> {
                 GapClass::NotYet,
                 "view reads a column a model of its data leaves out",
                 format!("{f}: the view reads a property of that name"),
+            );
+        }
+        found.is_empty()
+    }
+
+    /// The view compares (`<`, `<=`, `>`, `>=`) a date with something else than a date of the same
+    /// kind or null. PHP compares a Carbon object, by instant with another one and as its text with
+    /// a string; the view's data has the date's JSON text, which only orders dates of one kind. A
+    /// side is a date by its name: a property named like a date column of a model the data reaches,
+    /// or a variable the handler gives a time. Each such comparison is a gap (`false`).
+    fn view_compares_dates(
+        &mut self,
+        line: u32,
+        tys: &[Ty],
+        times: &std::collections::BTreeSet<String>,
+        compares: &std::collections::BTreeSet<crate::blade::Compared>,
+    ) -> bool {
+        use crate::ir::FieldType;
+        if compares.is_empty() {
+            return true;
+        }
+        let Some(app) = self.ctx.app else {
+            return true;
+        };
+        // What a name can be: a date's kind, `None` for anything else, and whether the kind's
+        // text orders as the date does (a cast's own format needn't).
+        let models = view_models(app, tys);
+        let kinds = |name: &String| -> Vec<Option<(String, bool)>> {
+            if times.contains(name) {
+                return vec![Some(("time".to_owned(), true))];
+            }
+            let mut kinds: Vec<_> = models
+                .iter()
+                .flat_map(|m| m.fields.iter())
+                .filter(|f| f.column.as_deref().unwrap_or(&f.name) == name)
+                .map(|f| {
+                    let date = matches!(
+                        f.ty,
+                        FieldType::Timestamp | FieldType::DateTime | FieldType::Date
+                    ) && f.uncast_time.is_none();
+                    let format = f.cast.as_deref().filter(|c| c.contains(':'));
+                    date.then(|| {
+                        (
+                            format!("{:?} {}", f.ty, format.unwrap_or("")),
+                            format.is_none(),
+                        )
+                    })
+                })
+                .collect();
+            if kinds.is_empty() {
+                kinds.push(None);
+            }
+            kinds
+        };
+        let mut found = std::collections::BTreeSet::new();
+        for (l, r) in compares {
+            if l.is_empty() || r.is_empty() {
+                // Next to null, a date is what its text is: true.
+                continue;
+            }
+            let sides: Vec<_> = l.iter().chain(r).flat_map(kinds).collect();
+            let date = sides.iter().any(Option::is_some);
+            let alike = sides.iter().all(|k| *k == sides[0])
+                && sides[0].as_ref().is_some_and(|(_, ordered)| *ordered);
+            if date && !alike {
+                let names = |side: &std::collections::BTreeSet<String>| {
+                    side.iter()
+                        .map(|n| {
+                            if n == "?" {
+                                "another value".to_owned()
+                            } else {
+                                format!("`{n}`")
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" or ")
+                };
+                found.insert(format!("{} with {}", names(l), names(r)));
+            }
+        }
+        for f in &found {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "view compares a date with a value that isn't a date of its kind",
+                f.clone(),
             );
         }
         found.is_empty()
@@ -4892,12 +5018,14 @@ impl T<'_, '_> {
         let mut entries = Vec::new();
         let mut reads = std::collections::BTreeSet::new();
         let mut props = std::collections::BTreeSet::new();
+        let mut compares = std::collections::BTreeSet::new();
         let mut uses_locale = false;
         for c in &candidates {
             match views.load(c) {
                 Ok(entry) if entry.gaps.is_empty() => {
                     reads.extend(entry.reads.iter().cloned());
                     props.extend(entry.props.iter().cloned());
+                    compares.extend(entry.compares.iter().cloned());
                     uses_locale |= entry.uses_locale;
                     converted.push(c.clone());
                     entries.push((c.clone(), entry.calls, entry.uses_vite));
@@ -4933,6 +5061,7 @@ impl T<'_, '_> {
         }
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
+        let mut times = std::collections::BTreeSet::new();
         let mut ok = true;
         match Expr::positional(args, 1) {
             None => {}
@@ -4950,6 +5079,9 @@ impl T<'_, '_> {
                         continue;
                     };
                     data_tys.push(ty.clone());
+                    if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
+                        times.insert(format!("${k}"));
+                    }
                     let v = match &ty {
                         Ty::Model(m) => {
                             let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
@@ -5007,6 +5139,9 @@ impl T<'_, '_> {
             }
         }
         if !self.view_reads_left_out(line, &data_tys, &props) {
+            ok = false;
+        }
+        if !self.view_compares_dates(line, &data_tys, &times, &compares) {
             ok = false;
         }
         if uses_locale {

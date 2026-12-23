@@ -28,6 +28,7 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_filter("php_values", php_values);
     environment.add_filter("php_iso8601", php_iso8601);
     environment.add_filter("php_str_replace", php_str_replace);
+    environment.add_function("php_compare", php_compare);
     environment.add_function("cognate_call", cognate_call);
     // Laravel's `@vite`, in place of laravel-rust's `vite()` (registered after it, so this one
     // answers; generators v0.12).
@@ -90,6 +91,34 @@ fn php_truthy(value: Value) -> Result<bool, Error> {
         },
         ValueKind::Seq | ValueKind::Map => value.len().is_some_and(|n| n > 0),
         _ => value.is_true(),
+    })
+}
+
+/// `$a < $b` (`op`: `<`, `<=`, `>` or `>=`) as PHP 8 compares, where MiniJinja's own operators
+/// order values by their kind first. An array or an object stops the request with a 501: PHP
+/// compares those by their items.
+fn php_compare(op: &str, a: Value, b: Value) -> Result<bool, Error> {
+    let (x, y) = (scalar(&a)?, scalar(&b)?);
+    for (one, other) in [(x, y), (y, x)] {
+        if let (Scalar::Float(f), Scalar::Null | Scalar::Bool(_)) = (one, other) {
+            float_to("bool", f)?;
+        }
+    }
+    Ok(compares(op, x, y))
+}
+
+fn scalar(value: &Value) -> Result<Scalar<'_>, Error> {
+    const WHY: &str = "a comparison in a view of a value other than null, a bool, a number or text isn't translated";
+    Ok(match value.kind() {
+        ValueKind::Undefined | ValueKind::None => Scalar::Null,
+        ValueKind::Bool => Scalar::Bool(value.is_true()),
+        ValueKind::String if value.as_str().is_some() => Scalar::Text(value.as_str().unwrap_or_default()),
+        ValueKind::Number if !value.is_integer() => Scalar::Float(f64::try_from(value.clone())?),
+        ValueKind::Number if i64::try_from(value.clone()).is_ok() => Scalar::Int(i64::try_from(value.clone())?),
+        _ => {
+            crate::php::stop_request(WHY);
+            return Err(raise(WHY.to_owned()));
+        }
     })
 }
 
@@ -435,6 +464,137 @@ fn passes(e: &crate::errors::Exception) -> bool {
         || e.is("Illuminate\\Database\\RecordsNotFoundException")
 }
 
+/// A value `<`, `<=`, `>` and `>=` compare in a view.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Scalar<'a> {
+    Null,
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Text(&'a str),
+}
+
+impl Scalar<'_> {
+    fn truthy(self) -> bool {
+        match self {
+            Scalar::Null => false,
+            Scalar::Bool(b) => b,
+            Scalar::Int(i) => i != 0,
+            Scalar::Float(f) => f != 0.0,
+            Scalar::Text(s) => !matches!(s, "" | "0"),
+        }
+    }
+
+    /// Its text next to a text that isn't a number; only for a number.
+    fn text(self) -> String {
+        match self {
+            Scalar::Int(i) => i.to_string(),
+            Scalar::Float(f) => crate::php::float_to_string(f),
+            _ => String::new(),
+        }
+    }
+}
+
+/// The number a whole text is (blanks around it allowed), with where an integer that fits no int
+/// overflowed: 1 above, -1 below, 0 if it didn't (`_is_numeric_string_ex`'s `oflow_info`: an
+/// integer part of 20 digits or more counts as one, a fraction after it or not).
+fn whole_number(s: &str) -> Option<(Scalar<'static>, i32)> {
+    match crate::php::numeric_prefix(s.as_bytes()) {
+        Some((crate::php::Numeric::Int(i), true)) => Some((Scalar::Int(i), 0)),
+        Some((crate::php::Numeric::Float(f), true)) => {
+            let text = s.trim_matches([' ', '\t', '\n', '\r', '\x0b', '\x0c']);
+            let digits = text.trim_start_matches(['+', '-']);
+            let long = digits
+                .trim_start_matches('0')
+                .bytes()
+                .take_while(u8::is_ascii_digit)
+                .count()
+                >= 20;
+            let overflow = long || digits.bytes().all(|c| c.is_ascii_digit());
+            let side = if text.starts_with('-') { -1 } else { 1 };
+            Some((Scalar::Float(f), if overflow { side } else { 0 }))
+        }
+        _ => None,
+    }
+}
+
+fn order<T: Ord + ?Sized>(a: &T, b: &T) -> i32 {
+    a.cmp(b) as i32
+}
+
+/// `ZEND_THREEWAY_COMPARE`: 1 where neither is smaller, NAN included.
+fn order_floats(a: f64, b: f64) -> i32 {
+    if a == b {
+        0
+    } else if a < b {
+        -1
+    } else {
+        1
+    }
+}
+
+fn order_numbers(a: Scalar, b: Scalar) -> i32 {
+    match (a, b) {
+        (Scalar::Int(x), Scalar::Int(y)) => order(&x, &y),
+        (Scalar::Int(x), Scalar::Float(y)) => order_floats(x as f64, y),
+        (Scalar::Float(x), Scalar::Int(y)) => order_floats(x, y as f64),
+        (Scalar::Float(x), Scalar::Float(y)) => order_floats(x, y),
+        _ => 1,
+    }
+}
+
+/// `zend_compare` of two values that aren't arrays or objects (PHP 8, Zend/zend_operators.c):
+/// numbers by value; a number and a numeric string, or two numeric strings, by value; any other
+/// two texts, a number's included, byte by byte; null next to a string as `""`; a bool, or a
+/// null next to anything else, by truthiness. php/tests/fixtures/view-comparisons.json is PHP's
+/// answer to every pair of its values.
+fn zend_compare(a: Scalar, b: Scalar) -> i32 {
+    use Scalar::*;
+    match (a, b) {
+        (Int(_) | Float(_), Int(_) | Float(_)) => order_numbers(a, b),
+        (Text(x), Text(y)) => match (whole_number(x), whole_number(y)) {
+            (Some((n, over_x)), Some((m, over_y))) => {
+                let texts = order(x.as_bytes(), y.as_bytes());
+                match (n, m) {
+                    // Two floats alike that are both infinite, or integers past the same end.
+                    (Float(f), Float(g))
+                        if f == g && (f.is_infinite() || over_x != 0 && over_x == over_y) =>
+                    {
+                        texts
+                    }
+                    (Int(_), Float(_)) if over_y != 0 => -over_y,
+                    (Float(_), Int(_)) if over_x != 0 => over_x,
+                    _ => order_numbers(n, m),
+                }
+            }
+            _ => order(x.as_bytes(), y.as_bytes()),
+        },
+        (Float(f), Text(_)) | (Text(_), Float(f)) if f.is_nan() => 1,
+        (Int(_) | Float(_), Text(s)) => match whole_number(s) {
+            Some((n, _)) => order_numbers(a, n),
+            None => order(a.text().as_bytes(), s.as_bytes()),
+        },
+        (Text(s), Int(_) | Float(_)) => match whole_number(s) {
+            Some((n, _)) => order_numbers(n, b),
+            None => order(s.as_bytes(), b.text().as_bytes()),
+        },
+        (Null, Text(s)) => -i32::from(!s.is_empty()),
+        (Text(s), Null) => i32::from(!s.is_empty()),
+        _ => order(&a.truthy(), &b.truthy()),
+    }
+}
+
+/// `$a <op> $b`; PHP compiles `>` and `>=` as `<` and `<=` with the operands swapped, which NAN
+/// shows.
+pub(crate) fn compares(op: &str, a: Scalar, b: Scalar) -> bool {
+    match op {
+        "<" => zend_compare(a, b) < 0,
+        "<=" => zend_compare(a, b) <= 0,
+        ">" => zend_compare(b, a) < 0,
+        _ => zend_compare(b, a) <= 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -449,6 +609,27 @@ mod tests {
         assert_eq!(echo(Value::from(123456789012345.0)), "1.2345678901234E+14");
         assert_eq!(echo(Value::from(true)), "1");
         assert_eq!(echo(Value::from(())), "");
+    }
+
+    /// PHP 8.4's answers; php/tests/fixtures/view-comparisons.json has every pair of its values.
+    #[test]
+    fn comparisons_are_php_8s() {
+        let v = |v: serde_json::Value| Value::from_serialize(v);
+        for (a, op, b, php) in [
+            (v("10".into()), ">", v("9".into()), true),
+            (Value::from(3), ">=", v("3".into()), true),
+            (v(" 7 ".into()), ">", Value::from(7), false),
+            (Value::from(3), "<", v("abc".into()), true),
+            (Value::from(()), "<", Value::from(1), true),
+            (Value::UNDEFINED, "<=", v("".into()), true),
+            (Value::from(true), ">", Value::from(5), false),
+            (Value::from(2.5), "<", Value::from(3), true),
+        ] {
+            assert_eq!(php_compare(op, a.clone(), b.clone()).unwrap(), php, "{a:?} {op} {b:?}");
+        }
+        // Outside a request, the guard names itself by a panic.
+        let list = std::panic::catch_unwind(|| php_compare("<", Value::from(vec![1]), Value::from(1)));
+        assert!(list.is_err());
     }
 
     /// Cognate's 501 from a call a view makes crosses the view as it is: `ViewException` is an

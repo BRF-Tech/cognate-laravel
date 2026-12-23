@@ -1,0 +1,13 @@
+{
+    "packages": [
+        {
+            "name": "symfony/error-handler",
+            "version": "v8.1.5"
+        },
+        {
+            "name": "symfony/http-foundation",
+            "version": "v8.1.5"
+        }
+    ],
+    "packages-dev": []
+}

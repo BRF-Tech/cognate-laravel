@@ -2037,26 +2037,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         // PHP binds the route's models (SubstituteBindings) and coerces the `int` parameters at
         // the action's call before the action validates its input: the leading bindings and
         // coercions first, then the validated input, then the rest.
-        let binds = t
-            .stmts
-            .iter()
-            .take_while(|s| match s {
-                S::Let {
-                    value: E::Bind { .. },
-                    ..
-                } => true,
-                S::Let {
-                    value: E::App(a), ..
-                } => matches!(
-                    &**a,
-                    AppE::Php {
-                        op: "route_int" | "opt_route_int",
-                        ..
-                    }
-                ),
-                _ => false,
-            })
-            .count();
+        let binds = t.bindings();
         for p in t
             .params
             .iter()

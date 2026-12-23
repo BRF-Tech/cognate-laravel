@@ -828,6 +828,12 @@ pub(crate) mod router_errors_tests {
 
 /// This app's routes: (methods, URI, domain, what answers).
 pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
+    (&["PATCH"], "/api/barges/{barge}", None, Owner::Route("PATCH api/barges/{barge}")),
+    (&["PATCH"], "/api/barges/{barge}/chests/{chest}", None, Owner::Route("PATCH api/barges/{barge}/chests/{chest}")),
+    (&["PATCH"], "/api/barges/{barge}/load", None, Owner::Route("PATCH api/barges/{barge}/load")),
+    (&["PATCH"], "/api/barges/{barge}/rig/{rig}", None, Owner::Route("PATCH api/barges/{barge}/rig/{rig}")),
+    (&["PATCH"], "/api/barges/{barge}/seal", None, Owner::Route("PATCH api/barges/{barge}/seal")),
+    (&["PATCH"], "/api/barges/{barge}/tons/{tons}", None, Owner::Route("PATCH api/barges/{barge}/tons/{tons}")),
     (&["GET", "HEAD"], "/params/swap/{a}/{b}", None, Owner::Route("GET|HEAD params/swap/{a}/{b}")),
     (&["GET", "HEAD"], "/route-methods/anchors/{anchor}", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_route_methods_anchors_anchor)),
     (&["GET", "HEAD"], "/route-methods/badges/{badge?}", None, Owner::Route("GET|HEAD route-methods/badges/{badge?}")),
