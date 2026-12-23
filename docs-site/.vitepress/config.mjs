@@ -1,0 +1,67 @@
+import { defineConfig } from 'vitepress'
+import { prerelease } from '../release.mjs'
+import { github, plainMarkdown, repo, sidebar, slugify } from './pages.mjs'
+
+const site = 'https://cognate.brf.sh'
+const description =
+  'Run one Laravel app across PHP, Rust and Go: a signed bridge between them, and a rule-based translator from Laravel PHP to Laravel Rust and Laravel Go.'
+
+export default defineConfig({
+  srcDir: 'src',
+  lang: 'en',
+  title: 'Cognate for Laravel',
+  titleTemplate: ':title | Cognate for Laravel',
+  description,
+  cleanUrls: true,
+  sitemap: prerelease ? undefined : { hostname: site },
+  head: [
+    ['link', { rel: 'icon', href: '/mark.svg', type: 'image/svg+xml' }],
+    ['meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f5f7f6' }],
+    ['meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#111816' }],
+    ...(prerelease ? [['meta', { name: 'robots', content: 'noindex' }]] : []),
+  ],
+  transformHead({ page, title, description }) {
+    if (page === '404.md') return []
+    const url = `${site}/${page.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')}`
+    return [
+      ['link', { rel: 'canonical', href: url }],
+      ['meta', { property: 'og:type', content: 'website' }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: description }],
+    ]
+  },
+  markdown: {
+    anchor: { slugify },
+    theme: { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' },
+    languageAlias: { caddyfile: 'nginx' },
+    config: plainMarkdown,
+  },
+  vite: { server: { fs: { allow: [repo] } } },
+  themeConfig: {
+    prerelease,
+    logo: { src: '/mark.svg', alt: '' },
+    siteTitle: 'Cognate for Laravel',
+    nav: [
+      { text: 'Getting started', link: '/docs/getting-started' },
+      { text: 'Docs', link: '/docs/', activeMatch: '^/docs/(?!getting-started)' },
+    ],
+    socialLinks: [{ icon: 'github', link: github, ariaLabel: 'Cognate on GitHub' }],
+    sidebar: { '/docs/': sidebar },
+    outline: { level: [2, 3], label: 'On this page' },
+    editLink: {
+      pattern: ({ filePath }) =>
+        filePath === 'docs/index.md'
+          ? 'https://github.com/BRF-Tech/cognate-laravel/edit/main/docs-site/src/docs/index.md'
+          : `https://github.com/BRF-Tech/cognate-laravel/edit/main/${filePath}`,
+      text: 'Edit this page on GitHub',
+    },
+    search: { provider: 'local' },
+    notFound: {
+      title: 'Page not found',
+      quote: 'This address has no page. The documentation index lists all of them.',
+      linkText: 'Go to the home page',
+      linkLabel: 'Go to the home page',
+    },
+  },
+})
