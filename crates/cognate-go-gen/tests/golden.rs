@@ -4487,25 +4487,19 @@ fn an_attribute_the_generator_doesn_t_read_stops_the_class_that_carries_it_on_go
 
 /// tenant-app's `PingController@show` takes an app form request (`PingRequest`) it never calls:
 /// PHP's container runs its `authorize()` and `rules()` when it resolves it, before the handler,
-/// so the handler answers 501 instead of skipping them, on Go.
+/// so the handler does, and this one refuses everybody, on Go.
 #[test]
-fn a_parameter_the_container_validates_when_it_resolves_it_answers_501_on_go() {
+fn a_form_request_the_handler_never_calls_still_refuses_on_go() {
     let out = outputs("tenant-app");
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
-    let bad = cast_path_rows(
-        &report,
-        &[(
-            "PingController",
-            "show",
-            "501",
-            &[
-                "form request parameter",
-                "`App\\Http\\Requests\\PingRequest $request`",
-                "is a `FormRequest`",
-            ],
-        )],
-    );
+    let bad = cast_path_rows(&report, &[("PingController", "show", "exact", &[])]);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let ping = out
+        .iter()
+        .find(|(name, _)| name.contains("ping_controller"))
+        .map(|(_, text)| text)
+        .expect("the handler's file");
+    assert!(ping.contains("This action is unauthorized."), "{ping}");
 }
 
 /// Relations keyed on a column the model leaves out: tenant-app's `Scabbard` and `Tassel` use the
