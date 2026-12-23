@@ -46,6 +46,7 @@ type RuleEnum struct {
 }
 
 // RuleIgnoring leaves out of a `unique` the row whose Column holds the At'th value the call names.
+// Of a `current_password` that value is the user's hash.
 type RuleIgnoring struct {
 	Column string
 	At     int
@@ -60,6 +61,20 @@ type Validated struct {
 // Array is the array itself.
 func (v Validated) Array() Object {
 	return append(Object{}, v.data...)
+}
+
+// Only is $request->safe()->only(keys): the fields under those keys the request has, in that order.
+func (v Validated) Only(keys ...string) Object {
+	out := Object{}
+	for _, key := range keys {
+		for _, p := range v.data {
+			if p.Key == key {
+				out = append(out, p)
+			}
+		}
+	}
+
+	return out
 }
 
 // Validate is $request->validate(): the ValidationException, or the validated array. An input that
@@ -198,7 +213,9 @@ func (v *validator) calls(f RuleField) []ruleCall {
 				call.params, call.unreadParams = params, !ok
 			}
 		}
-		if row, ok := f.Ignoring[i]; ok {
+		if row, ok := f.Ignoring[i]; ok && call.name == "CurrentPassword" {
+			call.params = []string{theUsers, v.ignored[row.At]}
+		} else if ok {
 			id := v.ignored[row.At]
 			// PHP reads the id out of the rule's text.
 			if call.unreadParams || id == "" || id == "0" || strings.ContainsAny(id, "\"\\,\r\n") {

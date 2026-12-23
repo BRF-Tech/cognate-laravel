@@ -540,8 +540,14 @@ mod tests {
             }))
             .unwrap()
         };
-        assert_eq!(schema("sqlite").database().unwrap(), crate::ir::Driver::Sqlite);
-        assert_eq!(schema("pgsql").database().unwrap(), crate::ir::Driver::Postgres);
+        assert_eq!(
+            schema("sqlite").database().unwrap(),
+            crate::ir::Driver::Sqlite
+        );
+        assert_eq!(
+            schema("pgsql").database().unwrap(),
+            crate::ir::Driver::Postgres
+        );
         for other in ["mysql", "mariadb", "sqlsrv", ""] {
             let error = schema(other).database().unwrap_err().to_string();
             assert!(error.contains(&format!("{other:?}")), "{error}");

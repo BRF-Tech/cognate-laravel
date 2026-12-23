@@ -12,7 +12,8 @@ use crate::route_middleware::copy;
 
 const CLASS: &str = "App\\Http\\Controllers\\FleetController";
 const VARIES: Option<&str> = Some("in an order that varies");
-const ONE: &str = "private function shown(Barge $of)\n{\nreturn response()->json(['barge' => $of]);\n}";
+const ONE: &str =
+    "private function shown(Barge $of)\n{\nreturn response()->json(['barge' => $of]);\n}";
 
 /// What it is, a method beside the handler, the handler's body, and the gap of one that isn't
 /// translated.

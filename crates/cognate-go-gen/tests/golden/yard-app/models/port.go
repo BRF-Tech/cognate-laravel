@@ -10,16 +10,13 @@ import (
 )
 
 // Port is `App\Models\Port` (table `ports`).
-//
-// cognate-go: PHP's `flags()` (BelongsToMany) isn't a field yet: the Laravel Go target loads belongs-to, has-one and has-many relations without an order.
-//
-// cognate-go: PHP's `ranked()` (BelongsToMany) isn't a field yet: the Laravel Go target loads belongs-to, has-one and has-many relations without an order.
-//
-// cognate-go: PHP's `named()` (BelongsToMany) isn't a field yet: the Laravel Go target loads belongs-to, has-one and has-many relations without an order.
 type Port struct {
 	ID               int64   `db:"id"`
 	Name             string  `db:"name"`
 	Berths           []Berth `model:"has_many,foreign_key=port_id,local_key=id"`
+	Flags            []Flag  `model:"belongs_to_many,table=flag_port,parent_column=port_id,related_column=flag_id"`
+	Ranked           []Flag  `model:"belongs_to_many,table=flag_port,parent_column=port_id,related_column=flag_id"`
+	Named            []Flag  `model:"belongs_to_many,table=flag_port,parent_column=port_id,related_column=flag_id"`
 	cognate_goLoaded []string
 }
 
@@ -52,6 +49,12 @@ func (m Port) PHPArray() php.Object {
 		switch name {
 		case "berths":
 			out = append(out, php.Pair{Key: "berths", Value: php.List(m.Berths)})
+		case "flags":
+			out = append(out, php.Pair{Key: "flags", Value: php.List(m.Flags)})
+		case "ranked":
+			out = append(out, php.Pair{Key: "ranked", Value: php.List(m.Ranked)})
+		case "named":
+			out = append(out, php.Pair{Key: "named", Value: php.List(m.Named)})
 		}
 	}
 

@@ -1,0 +1,2 @@
+{{range $badge := (iter (get $ "badges"))}}<p>{{out (php (get (get $badge "giver") "name"))}}</p>
+{{end}}

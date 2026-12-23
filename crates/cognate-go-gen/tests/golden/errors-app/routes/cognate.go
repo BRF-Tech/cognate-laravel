@@ -332,6 +332,7 @@ var Cognate = []php.CognateRoute{
 	{Methods: []string{"GET", "HEAD"}, URI: "/scoped/trashlets/find/{id}", Domain: "", PHP: "GET|HEAD scoped/trashlets/find/{id}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/scoped/trashlets/first", Domain: "", PHP: "GET|HEAD scoped/trashlets/first"},
 	{Methods: []string{"POST"}, URI: "/scoped/trashlets/first-or-create", Domain: "", PHP: "POST scoped/trashlets/first-or-create"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/scoped/trashlets/holdlet-page/{holdlet}", Domain: "", PHP: "GET|HEAD scoped/trashlets/holdlet-page/{holdlet}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/scoped/trashlets/holdlet-query/{holdlet}", Domain: "", PHP: "GET|HEAD scoped/trashlets/holdlet-query/{holdlet}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/scoped/trashlets/holdlet/{id}", Domain: "", PHP: "GET|HEAD scoped/trashlets/holdlet/{id}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/scoped/trashlets/holdlets-with", Domain: "", PHP: "GET|HEAD scoped/trashlets/holdlets-with"},

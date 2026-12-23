@@ -66,7 +66,7 @@ func Bare(route *routing.Router, _ *config.Config) {
 	route.Post("/route-methods/skiffs/docs", php.Params(handlers.SkiffControllerAttach)).Middleware(php.RouteCheck)
 	// GET|HEAD route-methods/stricts/{strict} (App\Http\Controllers\StrictController@show)
 	route.Get("/route-methods/stricts/{strict}", php.Params(handlers.StrictControllerShow, "strict")).Middleware(php.RouteCheck)
-	// GET|HEAD route-methods/sums/{sum} (Closure (routes/plain.php:53))
+	// GET|HEAD route-methods/sums/{sum} (Closure (routes/plain.php:54))
 	route.Get("/route-methods/sums/{sum}", php.Params(handlers.ClosuresGetRouteMethodsSumsSum, "sum")).Middleware(php.RouteCheck)
 	// POST route-methods/tallies/new (App\Http\Controllers\TallyController@store)
 	route.Post("/route-methods/tallies/new", php.Params(handlers.TallyControllerStore)).Middleware(php.RouteCheck)

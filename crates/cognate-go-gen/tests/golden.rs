@@ -12,10 +12,10 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
-#[path = "../../cognate-gen/tests/common/framework_routes.rs"]
-mod framework_routes;
 #[path = "../../cognate-gen/tests/common/form_requests.rs"]
 mod form_requests;
+#[path = "../../cognate-gen/tests/common/framework_routes.rs"]
+mod framework_routes;
 #[path = "../../cognate-gen/tests/common/load_order.rs"]
 mod load_order;
 #[path = "../../cognate-gen/tests/common/login.rs"]
@@ -5192,7 +5192,11 @@ fn model_rows(
 /// A model PHP soft-deletes is queried with its scope's condition, on Go (`common/soft_deletes.rs`).
 #[test]
 fn a_query_of_a_soft_deleted_model_leaves_the_deleted_rows_out_on_go() {
-    soft_deletes::check(r#"WhereNull("deleted_at")"#, r#"WhereNotNull("deleted_at")"#, &[]);
+    soft_deletes::check(
+        r#"WhereNull("deleted_at")"#,
+        r#"WhereNotNull("deleted_at")"#,
+        &[],
+    );
 }
 
 /// A model with an app or package global scope stays in PHP, and every handler, job and command
@@ -7239,18 +7243,8 @@ const FLOAT_GAP_PATHS: &[(&str, &str, &str, &[&str])] = &[
         "501",
         &["declares no PHP range"],
     ),
-    (
-        "FathomletController",
-        "castView",
-        "exact",
-        &[],
-    ),
-    (
-        "FathomletController",
-        "castModelView",
-        "exact",
-        &[],
-    ),
+    ("FathomletController", "castView", "exact", &[]),
+    ("FathomletController", "castModelView", "exact", &[]),
 ];
 
 #[test]

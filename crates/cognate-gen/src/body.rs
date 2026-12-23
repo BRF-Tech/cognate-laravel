@@ -16,6 +16,8 @@ pub mod changes;
 pub mod coll;
 #[path = "body_resolve.rs"]
 pub mod computed;
+#[path = "body_counts.rs"]
+pub(crate) mod counts;
 #[path = "body_created.rs"]
 pub mod created;
 #[path = "body_deletes.rs"]
@@ -30,10 +32,10 @@ pub mod hooks;
 pub mod http;
 #[path = "body_island.rs"]
 pub mod island;
-#[path = "body_login.rs"]
-pub mod login;
 #[path = "body_loads.rs"]
 pub mod loads;
+#[path = "body_login.rs"]
+pub mod login;
 #[path = "body_loops.rs"]
 pub mod loops;
 #[path = "body_mass.rs"]
@@ -50,8 +52,6 @@ pub mod resource;
 pub mod seed;
 #[path = "body_session.rs"]
 pub mod session;
-#[path = "body_counts.rs"]
-pub(crate) mod counts;
 #[path = "body_soft.rs"]
 pub mod soft;
 #[path = "body_try.rs"]
@@ -2015,10 +2015,7 @@ pub fn translate(
                         .unwrap_or_default(),
                     key: Box::new(E::Var(format!("{name}_key"), key_ty.clone())),
                     column: bind_columns.get(name).cloned(),
-                    soft: ctx
-                        .app
-                        .and_then(|a| a.model(model))
-                        .is_some_and(|m| m.soft),
+                    soft: ctx.app.and_then(|a| a.model(model)).is_some_and(|m| m.soft),
                 },
                 mutable: false,
             });
@@ -5017,8 +5014,7 @@ impl T<'_, '_> {
                         continue;
                     };
                     data_tys.push(ty.clone());
-                    let uncounted =
-                        matches!(&i.value, Expr::Var(v) if self.uncounted.contains(v));
+                    let uncounted = matches!(&i.value, Expr::Var(v) if self.uncounted.contains(v));
                     passed.push((k.clone(), matches!(ty, Ty::Page(_)), uncounted));
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
@@ -7138,7 +7134,13 @@ impl T<'_, '_> {
                     ))
                 }
                 // The query carries `SoftDeletingScope`'s condition.
-                ("all", 0) if self.ctx.app.and_then(|a| a.model(&model)).is_some_and(|m| m.soft) => {
+                ("all", 0)
+                    if self
+                        .ctx
+                        .app
+                        .and_then(|a| a.model(&model))
+                        .is_some_and(|m| m.soft) =>
+                {
                     self.expr(line, &soft::every_row(class))
                 }
                 ("all", 0) => Some((

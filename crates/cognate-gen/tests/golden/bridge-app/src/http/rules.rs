@@ -204,10 +204,14 @@ pub async fn check(
                 }),
                 Rule::Ignoring { rule, column, at } => {
                     let mut rule = read_rule(rule)?;
-                    if rule.args.len() == 1 {
+                    if rule.name == "current_password" {
+                        rule.args = vec![THE_USERS.to_owned(), ignored.get(*at).cloned().unwrap_or_default()];
+                    } else if rule.args.len() == 1 {
                         rule.args.push("NULL".to_owned());
                     }
-                    rule.args.extend([ignored.get(*at).cloned().unwrap_or_default(), (*column).to_owned()]);
+                    if rule.name != "current_password" {
+                        rule.args.extend([ignored.get(*at).cloned().unwrap_or_default(), (*column).to_owned()]);
+                    }
                     Ok(rule)
                 }
                 Rule::Unread(what) => Err(*what),
@@ -459,6 +463,10 @@ fn implicit(name: &str) -> bool {
 /// `Rule::enum()`, which has no name a text can call it by.
 const ENUM: &str = "enum";
 const WHOLE_ENUM: &str = "enum of ints";
+
+/// What a `current_password` rule's first argument is when the call gave the user's hash; a guard's
+/// name is another text.
+const THE_USERS: &str = "the user's";
 
 const NUMERIC: [&str; 3] = ["numeric", "integer", "decimal"];
 
@@ -875,6 +883,25 @@ impl Checker<'_> {
                 }
             }
             "file" | "image" | "mimes" | "mimetypes" | "dimensions" | "extensions" => false,
+            "current_password" => {
+                let [who, hash] = args.as_slice() else {
+                    return Err(gap("another guard"));
+                };
+                if who != THE_USERS {
+                    return Err(gap("another guard"));
+                }
+                let given = match value {
+                    Value::String(s) if !s.contains('\0') => s.clone(),
+                    Value::Number(n) if n.is_i64() => n.to_string(),
+                    _ => return Err(gap("a value that is no text or whole number")),
+                };
+                // PHP refuses a hash that isn't bcrypt's `$2y$` with an exception; nobody logged
+                // in, or no password, is a wrong one.
+                if !hash.is_empty() && !(hash.starts_with("$2y$") && hash.len() == 60) {
+                    return Err(gap("a password hash that isn't bcrypt's"));
+                }
+                !hash.is_empty() && laravel::hash::check(given, hash).await
+            }
             "exists" | "unique" => {
                 if args.is_empty() || args.len() > if name == "exists" { 2 } else { 4 } || args[0].contains(['.', '\\']) {
                     return Err(gap("these arguments"));
@@ -1302,6 +1329,7 @@ fn default_line(name: &str, kind: &str) -> Option<&'static str> {
         ("required_with_all", _) => "The :attribute field is required when :values are present.",
         ("required_without", _) => "The :attribute field is required when :values is not present.",
         ("required_without_all", _) => "The :attribute field is required when none of :values are present.",
+        ("current_password", _) => "The password is incorrect.",
         ("same", _) => "The :attribute field must match :other.",
         ("size", "array") => "The :attribute field must contain :size items.",
         ("size", "numeric") => "The :attribute field must be :size.",
@@ -1896,6 +1924,17 @@ impl Valid {
         Ok(if self.data.is_empty() { Value::Array(Vec::new()) } else { Value::Object(self.data.clone()) })
     }
 
+    /// The fields under `keys` the request sent, in that order: `$request->safe()->only($keys)`.
+    pub fn only(&self, keys: &[&str]) -> laravel::Result<Value> {
+        let mut out = Map::new();
+        for key in keys {
+            if self.data.contains_key(*key) || self.files.contains(key) {
+                out.insert((*key).to_owned(), self.value(key)?);
+            }
+        }
+        Ok(if out.is_empty() { Value::Array(Vec::new()) } else { Value::Object(out) })
+    }
+
     /// `$data[$key] ?? null` as PHP has it.
     pub fn value(&self, key: &str) -> laravel::Result<Value> {
         if self.files.contains(&key) {
@@ -2250,9 +2289,9 @@ mod tests {
         };
         request.extensions_mut().insert(probe.clone());
         let result = if request.path() == "/optional" {
-            validate::<OptionalName>(&mut request).await.and_then(|v| opt_text("display-name", v.value("display-name")?))
+            validate::<OptionalName>(&mut request, &[]).await.and_then(|v| opt_text("display-name", v.value("display-name")?))
         } else {
-            validate::<RequiredName>(&mut request).await.and_then(|v| opt_text("name", v.index("name")?))
+            validate::<RequiredName>(&mut request, &[]).await.and_then(|v| opt_text("name", v.index("name")?))
         };
         assert_eq!(probe.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
         Ok(Response::new(result?.unwrap_or_default()))

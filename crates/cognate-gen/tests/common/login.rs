@@ -60,7 +60,9 @@ fn cases() -> Vec<Case> {
         case(
             "the user's own password, then a logout",
             auth,
-            format!("$request->validate(['password' => ['required', 'current_password']]);\n$user = $request->user();\n$name = $user->name;\nAuth::logout();\n{LEAVE}"),
+            format!(
+                "$request->validate(['password' => ['required', 'current_password']]);\n$user = $request->user();\n$name = $user->name;\nAuth::logout();\n{LEAVE}"
+            ),
             None,
         ),
         case(
@@ -189,9 +191,12 @@ fn starred(facts: &Value) -> Value {
         .iter_mut()
         .find(|m| m["class"] == "App\\Models\\User")
         .unwrap();
-    user["raw"]["relations"].as_array_mut().unwrap().push(json!({
-        "name": "starred", "type": "BelongsToMany", "related": "App\\Models\\Note"
-    }));
+    user["raw"]["relations"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "name": "starred", "type": "BelongsToMany", "related": "App\\Models\\Note"
+        }));
     facts
 }
 

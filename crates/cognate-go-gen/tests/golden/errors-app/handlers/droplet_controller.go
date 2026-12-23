@@ -8,6 +8,8 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -15,71 +17,153 @@ import (
 //
 // Routes: `GET|HEAD scoped/droplets`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Droplet::all()).
-// - Droplet::all() at app/Http/Controllers/DropletController.php:13
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerIndex(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Droplet]().WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // DropletControllerBind is PHP's `App\Http\Controllers\DropletController@bind` (app/Http/Controllers/DropletController.php:16).
 //
 // Routes: `GET|HEAD scoped/droplets/bound/{droplet}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/DropletController.php:16
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerBind(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	droplet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", params[0]))
+	}
+	_ = droplet_key
+	cognate_go1, err := php.First(r, model.Query[models.Droplet]().Where("id", "=", droplet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", droplet_key))
+	}
+	cognate_go2 := *cognate_go1
+	droplet := cognate_go2
+	_ = droplet
+	return php.JSONResponse(droplet, 200)
 }
 
 // DropletControllerDelete is PHP's `App\Http\Controllers\DropletController@delete` (app/Http/Controllers/DropletController.php:21).
 //
 // Routes: `POST scoped/droplets/bound/{droplet}/delete`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/DropletController.php:21
-// - ->delete() at app/Http/Controllers/DropletController.php:23
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerDelete(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	droplet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", params[0]))
+	}
+	_ = droplet_key
+	cognate_go1, err := php.First(r, model.Query[models.Droplet]().Where("id", "=", droplet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", droplet_key))
+	}
+	cognate_go2 := *cognate_go1
+	droplet := cognate_go2
+	_ = droplet
+	cognateDeletedAt23 := php.Now(r)
+	_ = cognateDeletedAt23
+	cognate_go3 := php.Ptr(php.DBTime(cognateDeletedAt23))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := model.Query[models.Droplet]().Where("id", "=", droplet.ID).Update(r, db.Values{"deleted_at": cognate_go3, "updated_at": cognate_go4})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go5
+	droplet.DeletedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt23)))
+	droplet.UpdatedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt23)))
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
 // DropletControllerForceDelete is PHP's `App\Http\Controllers\DropletController@forceDelete` (app/Http/Controllers/DropletController.php:28).
 //
 // Routes: `POST scoped/droplets/bound/{droplet}/force-delete`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/DropletController.php:28
-// - ->forceDelete() at app/Http/Controllers/DropletController.php:30
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerForceDelete(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	droplet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", params[0]))
+	}
+	_ = droplet_key
+	cognate_go1, err := php.First(r, model.Query[models.Droplet]().Where("id", "=", droplet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", droplet_key))
+	}
+	cognate_go2 := *cognate_go1
+	droplet := cognate_go2
+	_ = droplet
+	cognate_go3, err := model.Query[models.Droplet]().Where("id", "=", droplet.ID).Delete(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go3
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
 // DropletControllerSave is PHP's `App\Http\Controllers\DropletController@save` (app/Http/Controllers/DropletController.php:35).
 //
 // Routes: `POST scoped/droplets/bound/{droplet}/save`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/DropletController.php:35
-// - assignment to a property or array element at app/Http/Controllers/DropletController.php:37
-// - ->save() at app/Http/Controllers/DropletController.php:38
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerSave(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	droplet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", params[0]))
+	}
+	_ = droplet_key
+	cognate_go1, err := php.First(r, model.Query[models.Droplet]().Where("id", "=", droplet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", droplet_key))
+	}
+	cognate_go2 := *cognate_go1
+	droplet := cognate_go2
+	_ = droplet
+	cognate_go3 := droplet.Code
+	_ = cognate_go3
+	droplet.Code = "b"
+	if php.Changed(droplet.Code, cognate_go3) {
+		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go5, err := model.Query[models.Droplet]().Where("id", "=", droplet.ID).Update(r, db.Values{"code": droplet.Code, "updated_at": cognate_go4})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go5
+		droplet.UpdatedAt = php.FromDB(cognate_go4)
+	}
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
 // DropletControllerCreate is PHP's `App\Http\Controllers\DropletController@create` (app/Http/Controllers/DropletController.php:43).
 //
 // Routes: `POST scoped/droplets/create`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Droplet::create()).
-// - Droplet::create() at app/Http/Controllers/DropletController.php:45
-// - Droplet::create() at app/Http/Controllers/DropletController.php:45
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerCreate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Droplet](r, "droplets", db.Values{"code": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: cognate_go4.ID}}, 200)
 }
 
 // DropletControllerDestroy is PHP's `App\Http\Controllers\DropletController@destroy` (app/Http/Controllers/DropletController.php:48).
@@ -104,8 +188,7 @@ func DropletControllerDestroy(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD scoped/droplets/fail/{id}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/DropletController.php:55` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerFail(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -115,15 +198,19 @@ func DropletControllerFail(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	return php.NotTranslated()
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Droplet]().WhereNull("deleted_at"), cognate_go2, cognate_go2, "App\\Models\\Droplet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go3, 200)
 }
 
 // DropletControllerRelationQuery is PHP's `App\Http\Controllers\DropletController@relationQuery` (app/Http/Controllers/DropletController.php:58).
 //
 // Routes: `GET|HEAD scoped/droplets/holdlet-query/{holdlet}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/DropletController.php:60` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerRelationQuery(r *web.Request, params []string) *web.Response {
 	holdlet_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -136,7 +223,11 @@ func DropletControllerRelationQuery(r *web.Request, params []string) *web.Respon
 	}
 	holdlet := cognate_go1
 	_ = holdlet
-	return php.NotTranslated()
+	cognate_go2, err := php.Get(r, model.Query[models.Droplet]().Where("holdlet_id", "=", holdlet.ID).WhereNotNull("holdlet_id").WhereNull("deleted_at").OrderBy("id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go2, 200)
 }
 
 // DropletControllerRelation is PHP's `App\Http\Controllers\DropletController@relation` (app/Http/Controllers/DropletController.php:63).
@@ -161,30 +252,38 @@ func DropletControllerRelation(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD scoped/droplets/holdlets-with`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: with() of a relation to a model PHP keeps).
-// - with() of a relation to a model PHP keeps at app/Http/Controllers/DropletController.php:70
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerRelationWith(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Holdlet]().OrderBy("id").WithWhere("droplets", func(q *model.Builder[models.Droplet]) *model.Builder[models.Droplet] {
+		return q.WhereNull("deleted_at")
+	}))
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoaded(cognate_go1, "droplets")
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // DropletControllerQueryDelete is PHP's `App\Http\Controllers\DropletController@queryDelete` (app/Http/Controllers/DropletController.php:73).
 //
 // Routes: `POST scoped/droplets/query-delete`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Droplet::where()->delete()).
-// - Droplet::where()->delete() at app/Http/Controllers/DropletController.php:75
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerQueryDelete(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3, err := model.Query[models.Droplet]().WhereNull("deleted_at").Where("code", "=", "a").Update(r, db.Values{"deleted_at": cognate_go1, "updated_at": cognate_go2})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "n", Value: cognate_go3}}, 200)
 }
 
 // DropletControllerRestore is PHP's `App\Http\Controllers\DropletController@restore` (app/Http/Controllers/DropletController.php:78).
 //
 // Routes: `POST scoped/droplets/restore/{id}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/DropletController.php:80` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerRestore(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -194,16 +293,37 @@ func DropletControllerRestore(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	return php.NotTranslated()
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Droplet](), cognate_go2, cognate_go2, "App\\Models\\Droplet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	droplet := cognate_go3
+	_ = droplet
+	cognate_go4 := droplet.DeletedAt
+	_ = cognate_go4
+	droplet.DeletedAt = nil
+	if php.OptTimeChanged(droplet.DeletedAt, cognate_go4) {
+		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go6, err := model.Query[models.Droplet]().Where("id", "=", droplet.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(droplet.DeletedAt), "updated_at": cognate_go5})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go6
+		droplet.UpdatedAt = php.FromDB(cognate_go5)
+	}
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
 // DropletControllerWithTrashed is PHP's `App\Http\Controllers\DropletController@withTrashed` (app/Http/Controllers/DropletController.php:86).
 //
 // Routes: `GET|HEAD scoped/droplets/with-trashed`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Droplet::withTrashed()->get()).
-// - Droplet::withTrashed()->get() at app/Http/Controllers/DropletController.php:88
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerWithTrashed(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Droplet]())
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }

@@ -12,7 +12,7 @@ import (
 
 // Note is `App\Models\Note` (table `notes`).
 //
-// cognate-go: PHP's `activities()` (MorphMany) isn't a field yet: the Laravel Go target loads belongs-to, has-one and has-many relations without an order.
+// cognate-go: PHP's `activities()` (MorphMany) isn't a field yet: the Laravel Go target loads belongs-to, has-one, has-many and many-to-many relations.
 type Note struct {
 	ID               int64        `db:"id"`
 	UserId           *int64       `db:"user_id"`

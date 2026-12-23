@@ -51,6 +51,12 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::replay::replay);
         })
+        .with_middleware(|middleware, _| {
+            middleware.web(|web| {
+                web.remove::<laravel::http::middleware::PreventRequestForgery>();
+                web.append(crate::http::php_input::NativeCsrf(crate::http::php_input::LARAVEL_MAJOR));
+            });
+        })
         // Behind the connector, only its address may name the client (X-Forwarded-For,
         // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, the
         // proxies are the PHP app's (`trustProxies()`); `*` is whoever connects. An entry that
@@ -85,6 +91,9 @@ pub fn configure() -> ApplicationBuilder {
                 api.prepend(crate::route_check::route_check);
             });
         })
+        .with_errors(|errors, _| {
+            crate::errors::native_csrf(errors);
+        })
         // The JSON PHP's exception handler sends, then
         // Laravel's HTML error pages (src/errors.rs).
         .with_errors(|errors, _| {
@@ -93,6 +102,8 @@ pub fn configure() -> ApplicationBuilder {
         // The converted Blade views print through PHP's rules (see src/views.rs).
         .with_views(|views, _| {
             views.minijinja(crate::views::register);
+            // `__()`, `trans_choice()` and the locale in views (see src/lang/mod.rs).
+            views.minijinja(crate::lang::register);
             // Laravel's error views (`errors::404`, ...), converted.
             views.namespace("errors", "resources/errors");
         })

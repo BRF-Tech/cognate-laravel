@@ -263,13 +263,7 @@ impl Class {
             if let Some(i) = c.implements.first() {
                 return Err(format!("`{name}` implements `{i}`"));
             }
-            if let Some(p) = c
-                .properties
-                .iter()
-                .map(|p| &p.name)
-                .chain(&c.hooked)
-                .next()
-            {
+            if let Some(p) = c.properties.iter().map(|p| &p.name).chain(&c.hooked).next() {
                 return Err(format!("`{name}` sets the property `${p}`"));
             }
             for m in &c.methods {
@@ -411,7 +405,8 @@ fn calls_statically(file: &php::File, name: &str) -> bool {
         .chain(&file.statements);
     for s in bodies {
         php::visit_stmt(s, &mut |e| {
-            found |= matches!(e, Expr::StaticCall { method, .. } if method.eq_ignore_ascii_case(name));
+            found |=
+                matches!(e, Expr::StaticCall { method, .. } if method.eq_ignore_ascii_case(name));
         });
     }
     found
@@ -629,8 +624,14 @@ fn changes_input(stmts: &[Stmt], var: Option<&str>) -> bool {
                     of_request(object)
                         && matches!(
                             method.as_str(),
-                            "merge" | "mergeIfMissing" | "replace" | "offsetSet" | "offsetUnset"
-                                | "setJson" | "initialize" | "validate"
+                            "merge"
+                                | "mergeIfMissing"
+                                | "replace"
+                                | "offsetSet"
+                                | "offsetUnset"
+                                | "setJson"
+                                | "initialize"
+                                | "validate"
                         )
                 }
                 Expr::Assign { target, .. } => {
@@ -744,7 +745,13 @@ fn names_a_file(rules: &Expr) -> bool {
 
 /// The public properties of the request, which `$request->x` reads before the input.
 const OF_REQUEST: &[&str] = &[
-    "attributes", "request", "query", "server", "files", "cookies", "headers",
+    "attributes",
+    "request",
+    "query",
+    "server",
+    "files",
+    "cookies",
+    "headers",
 ];
 
 /// The `x` of `$request->x` and `$request['x']`.
@@ -784,7 +791,14 @@ fn keeps_value(rules: &Expr) -> bool {
                     if let Expr::StaticCall { method, .. } = e {
                         fixed &= matches!(
                             method.as_str(),
-                            "unique" | "exists" | "in" | "notIn" | "enum" | "min" | "default" | "defaults"
+                            "unique"
+                                | "exists"
+                                | "in"
+                                | "notIn"
+                                | "enum"
+                                | "min"
+                                | "default"
+                                | "defaults"
                         );
                     }
                 });
@@ -948,12 +962,7 @@ fn pick(what: &str, args: &[Arg], var: &str) -> Result<Expr, String> {
 
 /// `$request->validated('x')`: null, or the default, when the request hasn't got it. A field that
 /// may be null keeps its null beside a default (`data_get()`), which `??` doesn't.
-fn field(
-    key: &Expr,
-    default: Option<&Expr>,
-    var: &str,
-    rules: &RuleTexts,
-) -> Result<Expr, String> {
+fn field(key: &Expr, default: Option<&Expr>, var: &str, rules: &RuleTexts) -> Result<Expr, String> {
     let Some(name) = key.as_str().filter(|k| !k.contains(['.', '*'])) else {
         return Err("the handler reads a validated field by a key that isn't a plain name".into());
     };
@@ -964,7 +973,10 @@ fn field(
     };
     let typed = texts.as_ref().is_some_and(|t| {
         let has = |names: &[&str]| t.iter().any(|r| names.contains(&r.as_str()));
-        !has(&["nullable"]) && has(&["string", "array", "integer", "int", "numeric", "boolean", "bool", "required"])
+        !has(&["nullable"])
+            && has(&[
+                "string", "array", "integer", "int", "numeric", "boolean", "bool", "required",
+            ])
     });
     let default = match default {
         None | Some(Expr::Null) => Expr::Null,

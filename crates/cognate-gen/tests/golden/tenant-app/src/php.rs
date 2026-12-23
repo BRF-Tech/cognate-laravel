@@ -122,6 +122,28 @@ pub fn redirect_response(url: String, status: u16) -> laravel::Result<laravel::h
     Ok(laravel::http::Response::from_http(response))
 }
 
+/// Laravel Rust's own redirect, whose body is empty, with the page and the `Content-Type` PHP's
+/// has. What else the response carries stays (its headers, and what the session keeps from it).
+pub fn redirect_with_page(response: laravel::http::Response) -> laravel::http::Response {
+    use laravel::axum::http::header;
+    let status = response.status().as_u16();
+    let page = response
+        .headers()
+        .get(header::LOCATION)
+        .and_then(|url| url.to_str().ok())
+        .and_then(|url| redirect_response(url.to_owned(), status).ok());
+    let Some(page) = page else {
+        return response;
+    };
+    let (page, body) = page.into_http().into_parts();
+    let (mut parts, _) = response.into_http().into_parts();
+    parts.headers.remove(header::CONTENT_LENGTH);
+    if let Some(kind) = page.headers.get(header::CONTENT_TYPE) {
+        parts.headers.insert(header::CONTENT_TYPE, kind.clone());
+    }
+    laravel::http::Response::from_http(laravel::axum::http::Response::from_parts(parts, body))
+}
+
 /// PHP's `(bool)` of text: `""` and `"0"` are false.
 pub fn text_truthy(v: String) -> bool {
     !v.is_empty() && v != "0"
@@ -734,6 +756,90 @@ pub fn bind_opt_text(v: Value) -> laravel::Result<Option<String>> {
 /// [`bind_opt_text`] for a NOT NULL column.
 pub fn bind_text(v: Value) -> laravel::Result<String> {
     bind_opt_text(v)?.ok_or_else(|| error(QUERY_EXCEPTION, "SQLSTATE[23502]: Not null violation".to_owned()))
+}
+
+/// `$request->input($key)` as an array value: null when the request doesn't have the key.
+pub fn sent_value(v: Option<Value>) -> Value {
+    v.unwrap_or(Value::Null)
+}
+
+/// `$request->input($key, $default)`: the default only when the request doesn't have the key. A
+/// key sent empty or null is there: null.
+pub fn sent_or(v: Option<Value>, default: impl Into<String>) -> Value {
+    v.unwrap_or_else(|| Value::String(default.into()))
+}
+
+/// [`sent_or`] with an integer as the default.
+pub fn sent_or_int(v: Option<Value>, default: i64) -> Value {
+    v.unwrap_or_else(|| Value::from(default))
+}
+
+/// [`sent_or`] read as text; `false`, a list or an object answers 501.
+pub fn input_text_or(v: Option<Value>, default: impl Into<String>) -> laravel::Result<Option<String>> {
+    match sent_or(v, default) {
+        Value::Null => Ok(None),
+        Value::Bool(false) | Value::Array(_) | Value::Object(_) => Err(not_translated(
+            "`false`, a list or an object sent where the app reads a text",
+        )),
+        Value::Bool(true) => Ok(Some("1".to_owned())),
+        other => Ok(Some(json_text(other))),
+    }
+}
+
+fn is_array(v: &Value) -> bool {
+    v.is_array() || v.is_object()
+}
+
+fn sent_other() -> laravel::Error {
+    not_translated("a request's value of another type than the column it is written to")
+}
+
+/// A request's own value written to an integer column ([`bind_opt_int`]). `own`: only an integer
+/// is taken. A list or an object answers 501, here and below: `update()` stores its JSON text,
+/// `create()` throws.
+pub fn sent_opt_int(v: Value, own: bool) -> laravel::Result<Option<i64>> {
+    if is_array(&v) || own && !(v.is_null() || v.is_i64()) {
+        return Err(sent_other());
+    }
+    bind_opt_int(v)
+}
+
+/// [`sent_opt_int`] for a NOT NULL column.
+pub fn sent_int(v: Value, own: bool) -> laravel::Result<i64> {
+    bind_int(sent_opt_int(v, own)?.map_or(Value::Null, Value::from))
+}
+
+/// A request's own value written to a text column ([`bind_opt_text`]). `own`: only text is taken.
+pub fn sent_opt_text(v: Value, own: bool) -> laravel::Result<Option<String>> {
+    if is_array(&v) || own && !(v.is_null() || v.is_string()) {
+        return Err(sent_other());
+    }
+    bind_opt_text(v)
+}
+
+/// [`sent_opt_text`] for a NOT NULL column.
+pub fn sent_text(v: Value, own: bool) -> laravel::Result<String> {
+    bind_text(sent_opt_text(v, own)?.map_or(Value::Null, Value::String))
+}
+
+/// A request's own value written to a boolean column: a JSON boolean, and `1`, `0`, `"1"` and
+/// `"0"` unless `own` (only a boolean is taken). Another value answers 501: the databases read
+/// other texts differently.
+pub fn sent_opt_bool(v: Value, own: bool) -> laravel::Result<Option<bool>> {
+    match v {
+        Value::Null => Ok(None),
+        Value::Bool(b) => Ok(Some(b)),
+        Value::Number(n) if !own && n.as_i64() == Some(1) => Ok(Some(true)),
+        Value::Number(n) if !own && n.as_i64() == Some(0) => Ok(Some(false)),
+        Value::String(s) if !own && s == "1" => Ok(Some(true)),
+        Value::String(s) if !own && s == "0" => Ok(Some(false)),
+        _ => Err(sent_other()),
+    }
+}
+
+/// [`sent_opt_bool`] for a NOT NULL column.
+pub fn sent_bool(v: Value, own: bool) -> laravel::Result<bool> {
+    sent_opt_bool(v, own)?.ok_or_else(|| error(QUERY_EXCEPTION, "SQLSTATE[23502]: Not null violation".to_owned()))
 }
 
 /// PHP's `foreach ($array as $key => $value)` over an array value: its entries in order, each key
@@ -1653,8 +1759,8 @@ pub fn check_json_gap() -> laravel::Result<()> {
 }
 
 /// A JSON answer (`response()->json()`, an array or a model a route returns): laravel-rust's
-/// `Json` with the floats Laravel's `JsonResponse` writes (`json_encode`, [`PhpJsonFloats`]).
-/// Every other byte is the same as laravel-rust's `Json`'s.
+/// `Json` with the text Laravel's `JsonResponse` writes (`json_encode` with no flags): its
+/// floats, `/` and characters outside ASCII ([`PhpJsonText`]).
 pub struct Json<T>(pub T);
 
 impl Json<Value> {
@@ -1690,7 +1796,7 @@ pub fn check_json_depth(value: &Value) -> laravel::Result<()> {
 impl<T: serde::Serialize> laravel::http::IntoResponse for Json<T> {
     fn into_response(self) -> laravel::http::Response {
         let mut body = Vec::new();
-        let mut writer = serde_json::Serializer::with_formatter(&mut body, PhpJsonFloats);
+        let mut writer = serde_json::Serializer::with_formatter(&mut body, PhpJsonText);
         match serde::Serialize::serialize(&self.0, &mut writer) {
             Ok(()) => laravel::http::IntoResponse::into_response((
                 [(
@@ -1715,6 +1821,40 @@ pub fn json_finite<T: ?Sized + serde::Serialize>(v: &T) -> laravel::Result<Value
     check_json_gap()?;
     serde_json::to_value(v)
         .map_err(|e| laravel::Error::new(laravel::http::StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+/// A model's JSON, or a list's, with the relations after everything else in the order PHP loaded
+/// them (`Model::relationsToArray()`): `paths` are `with()`'s and `load()`'s, in that order.
+pub fn load_order(value: Value, paths: &[&str]) -> Value {
+    match value {
+        Value::Array(rows) => rows.into_iter().map(|row| load_order(row, paths)).collect(),
+        Value::Object(row) => {
+            let mut firsts: Vec<&str> = Vec::new();
+            for path in paths {
+                let first = path.split('.').next().unwrap_or_default();
+                if !firsts.contains(&first) {
+                    firsts.push(first);
+                }
+            }
+            let mut loaded: Vec<Option<(String, Value)>> = vec![None; firsts.len()];
+            let mut out = serde_json::Map::new();
+            for (key, value) in row {
+                let Some(at) = firsts.iter().position(|first| *first == key) else {
+                    out.insert(key, value);
+                    continue;
+                };
+                let under: Vec<&str> = paths
+                    .iter()
+                    .filter_map(|path| path.strip_prefix(firsts[at])?.strip_prefix('.'))
+                    .collect();
+                let value = if under.is_empty() { value } else { load_order(value, &under) };
+                loaded[at] = Some((key, value));
+            }
+            out.extend(loaded.into_iter().flatten());
+            Value::Object(out)
+        }
+        other => other,
+    }
 }
 
 /// A created model's JSON: the attributes PHP's model holds, `columns` in their order, without
@@ -2334,6 +2474,80 @@ pub async fn hashed_cast(value: &str) -> laravel::Result<laravel::hash::Password
 // Cache headers
 // ---------------------------------------------------------------------------------------------
 
+/// `Response::prepare` of an answer without a body, 204 or 304, whatever the handler gave it
+/// (`response()->json(null, 204)`): no `Content-Type` and no `Content-Length`.
+pub fn php_empty_headers(status: u16, headers: &mut laravel::http::HeaderMap) {
+    if matches!(status, 204 | 304) {
+        headers.remove(laravel::http::header::CONTENT_TYPE);
+        headers.remove(laravel::http::header::CONTENT_LENGTH);
+    }
+}
+
+/// Symfony's `Cookie::__toString` writes `expires` beside `Max-Age`; Laravel Rust's cookies (the
+/// session's, `XSRF-TOKEN`) have `Max-Age` alone. A cookie that has one without the other gets
+/// `expires`: `now` (Unix seconds) plus it, or a year and a second ago for one being deleted.
+pub fn php_cookie_expiry(now: i64, headers: &mut laravel::http::HeaderMap) {
+    use laravel::http::{HeaderValue, header::SET_COOKIE};
+    let dated: Vec<HeaderValue> = headers
+        .get_all(SET_COOKIE)
+        .iter()
+        .map(|cookie| {
+            cookie
+                .to_str()
+                .ok()
+                .and_then(|text| cookie_with_expiry(now, text))
+                .and_then(|text| HeaderValue::from_str(&text).ok())
+                .unwrap_or_else(|| cookie.clone())
+        })
+        .collect();
+    headers.remove(SET_COOKIE);
+    for cookie in dated {
+        headers.append(SET_COOKIE, cookie);
+    }
+}
+
+fn cookie_with_expiry(now: i64, cookie: &str) -> Option<String> {
+    let attribute = |wanted: &str| {
+        cookie.split(';').skip(1).find_map(|part| {
+            let (name, value) = part.split_once('=').unwrap_or((part, ""));
+            name.trim().eq_ignore_ascii_case(wanted).then_some(value.trim())
+        })
+    };
+    if attribute("expires").is_some() {
+        return None;
+    }
+    let seconds: i64 = attribute("max-age")?.parse().ok()?;
+    let at = if seconds > 0 {
+        now.checked_add(seconds)?
+    } else {
+        now.checked_sub(31_536_001)?
+    };
+    let at = laravel::time::Timestamp::from_second(at).ok()?;
+    let (pair, rest) = cookie.split_once(';')?;
+    Some(format!(
+        "{pair}; expires={};{rest}",
+        at.strftime("%a, %d %b %Y %H:%M:%S GMT")
+    ))
+}
+
+#[cfg(test)]
+mod cookie_expiry_tests {
+    #[test]
+    fn a_cookie_with_max_age_gets_symfonys_expires() {
+        let given = |cookie: &str| super::cookie_with_expiry(1_711_792_800, cookie);
+        assert_eq!(
+            given("a=b; Path=/; Max-Age=7200").as_deref(),
+            Some("a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Path=/; Max-Age=7200")
+        );
+        assert_eq!(
+            given("a=; Max-Age=0; Path=/").as_deref(),
+            Some("a=; expires=Fri, 31 Mar 2023 09:59:59 GMT; Max-Age=0; Path=/")
+        );
+        assert_eq!(given("a=max-age=5; Path=/"), None);
+        assert_eq!(given("a=b; Expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=1"), None);
+    }
+}
+
 /// The cache headers every PHP response carries: Symfony 7.4's `ResponseHeaderBag` gives each
 /// one a `Cache-Control` (`__construct`, `set`, `computeCacheControlValue`), and
 /// `Response::prepare` adds `Pragma: no-cache` and `Expires: -1` to an HTTP/1.0 request's
@@ -2631,6 +2845,20 @@ mod json_gap_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `Model::relationsToArray()`: the relations as they were loaded, after the attributes and
+    /// the counts, a nested path's under its own relation.
+    #[test]
+    fn relations_are_in_the_order_they_were_loaded() {
+        let row = serde_json::json!({"id": 1, "anchors": [], "crews_count": 2,
+            "moorings": [{"id": 3, "barge": {"id": 1}, "chain": null}]});
+        let paths = ["moorings.chain", "moorings.barge", "anchors"];
+        assert_eq!(
+            load_order(serde_json::json!([row]), &paths).to_string(),
+            r#"[{"id":1,"crews_count":2,"moorings":[{"id":3,"chain":null,"barge":{"id":1}}],"anchors":[]}]"#
+        );
+        assert_eq!(load_order(Value::Null, &paths), Value::Null);
+    }
 
     #[test]
     fn database_parameters_use_the_double_read_from_phps_text() {
@@ -3244,6 +3472,17 @@ pub(crate) mod cache_control_tests {
         ("abort(404), HTML, HTTP/1.0", &[], "HTTP/1.0", false, "", true, 404, "no-cache, private", "no-cache", "-1"),
         ("abort(404), JSON, HTTP/1.0", &[], "HTTP/1.0", false, "", false, 404, "private, must-revalidate", "no-cache", "-1"),
     ];
+
+    #[test]
+    fn an_empty_answer_has_no_content_type() {
+        use laravel::http::header;
+        for (status, kept) in [(200, true), (201, true), (204, false), (304, false), (404, true)] {
+            let mut headers = laravel::http::HeaderMap::new();
+            headers.insert(header::CONTENT_TYPE, "application/json".parse().unwrap());
+            php_empty_headers(status, &mut headers);
+            assert_eq!(headers.contains_key(header::CONTENT_TYPE), kept, "{status}");
+        }
+    }
 
     /// Each case's headers from what the app set: [`php_cache_headers`] gives PHP's
     /// `Cache-Control`, `Pragma` and `Expires`, after [`page_cache_control`] for an error page.
@@ -4381,17 +4620,42 @@ pub fn float_export(f: f64) -> String {
 
 
 // ---------------------------------------------------------------------------------------------
-// JSON answers' floats
+// JSON answers' text
 // ---------------------------------------------------------------------------------------------
 
 /// The writer of a JSON answer ([`Json`]): serde_json's compact writer, the one
 /// `serde_json::to_vec` (laravel-rust's `Json`) uses, with PHP's text for a float, as
 /// `json_encode` writes it with `serialize_precision=-1` ([`float_repr`]: `12.0` is `12`,
-/// `1.0E+17` is `1.0e+17`). Every other byte is serde_json's. serde_json writes `null` for a NAN
-/// or an INF without asking the writer: [`json_is_finite`] finds them first.
-pub struct PhpJsonFloats;
+/// `1.0E+17` is `1.0e+17`), and with `/` as `\\/` and a character outside ASCII as `\\uXXXX`
+/// (UTF-16), which `json_encode` writes without flags. Every other byte is serde_json's.
+/// serde_json writes `null` for a NAN or an INF without asking the writer: [`json_is_finite`]
+/// finds them first.
+pub struct PhpJsonText;
 
-impl serde_json::ser::Formatter for PhpJsonFloats {
+impl serde_json::ser::Formatter for PhpJsonText {
+    fn write_string_fragment<W: ?Sized + std::io::Write>(
+        &mut self,
+        writer: &mut W,
+        fragment: &str,
+    ) -> std::io::Result<()> {
+        let mut plain = 0;
+        for (at, c) in fragment.char_indices() {
+            if c != '/' && c.is_ascii() {
+                continue;
+            }
+            writer.write_all(&fragment.as_bytes()[plain..at])?;
+            plain = at + c.len_utf8();
+            if c == '/' {
+                writer.write_all(b"\\/")?;
+            } else {
+                for unit in c.encode_utf16(&mut [0_u16; 2]) {
+                    write!(writer, "\\u{unit:04x}")?;
+                }
+            }
+        }
+        writer.write_all(&fragment.as_bytes()[plain..])
+    }
+
     fn write_f64<W: ?Sized + std::io::Write>(
         &mut self,
         writer: &mut W,

@@ -57,8 +57,8 @@ const TRASHLET: Methods = &[
     ("bindTrashed", NotTranslated),
     ("firstOrCreate", NotTranslated),
     ("pluck", NotTranslated),
-    // `$holdlet->trashlets` read by a view nothing loaded it for.
-    ("relationPage", NotTranslated),
+    // `$holdlet->trashlets` read by a view: loaded without the deleted rows.
+    ("relationPage", Live),
 ];
 
 /// (fixture, controller, its handlers).

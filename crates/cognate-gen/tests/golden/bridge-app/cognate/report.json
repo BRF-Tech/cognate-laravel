@@ -60,6 +60,7 @@
     "total": 10,
     "registered": 10,
     "complete": 6,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: route parameter of an unsupported type": 3
@@ -600,6 +601,7 @@
     },
     "unwired": {}
   },
+  "session": "php",
   "needs_php": [
     {
       "part": "handler:App\\Http\\Controllers\\OrderController@leave",

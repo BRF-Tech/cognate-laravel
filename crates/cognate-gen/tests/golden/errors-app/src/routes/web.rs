@@ -662,6 +662,8 @@ pub fn routes(route: &mut Router) {
     route.get("/scoped/trashlets/first", handlers::trashlet_controller::first);
     // POST scoped/trashlets/first-or-create
     route.post("/scoped/trashlets/first-or-create", handlers::trashlet_controller::first_or_create);
+    // GET|HEAD scoped/trashlets/holdlet-page/{holdlet}
+    route.get("/scoped/trashlets/holdlet-page/{holdlet}", handlers::trashlet_controller::relation_page);
     // GET|HEAD scoped/trashlets/holdlet-query/{holdlet}
     route.get("/scoped/trashlets/holdlet-query/{holdlet}", handlers::trashlet_controller::relation_query);
     // GET|HEAD scoped/trashlets/holdlet/{id}

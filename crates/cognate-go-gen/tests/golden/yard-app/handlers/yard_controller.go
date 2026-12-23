@@ -1621,11 +1621,24 @@ func YardControllerKLoad(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/new/kLoaded`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a relation PHP loaded on it).
-// - JSON of a model with a relation PHP loaded on it at app/Http/Controllers/YardController.php:978
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerKLoaded(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go4
+	_ = row
+	cognate_go5, err := php.LoadMissing(r, row, "taps")
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoadedOne(&cognate_go5, "taps")
+	row = cognate_go5
+	return php.JSONResponse(php.Held(row, true, []string{"name", "updated_at", "created_at", "id"}, []string{"kind", "qty", "ok", "due", "opts", "state"}), 200)
 }
 
 // YardControllerKMade is PHP's `App\Http\Controllers\YardController@kMade` (app/Http/Controllers/YardController.php:1012).
@@ -2456,6 +2469,12 @@ func YardControllerPlain(r *web.Request, params []string) *web.Response {
 	}
 	port := cognate_go3
 	_ = port
+	cognate_go4, err := php.LoadMissing(r, port, "berths")
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoadedOne(&cognate_go4, "berths")
+	port = cognate_go4
 	return php.JSONResponse(php.Object{{Key: "name", Value: port.Name}}, 200)
 }
 
@@ -2491,11 +2510,13 @@ func YardControllerUsed(r *web.Request, params []string) *web.Response {
 	}
 	port := cognate_go3
 	_ = port
-	cognate_go4, err := php.Get(r, model.Query[models.Berth]().Where("port_id", "=", port.ID).WhereNotNull("port_id"))
+	cognate_go4, err := php.LoadMissing(r, port, "berths")
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "name", Value: port.Name}, {Key: "berths", Value: cognate_go4}}, 200)
+	php.MarkLoadedOne(&cognate_go4, "berths")
+	port = cognate_go4
+	return php.JSONResponse(php.Object{{Key: "name", Value: port.Name}, {Key: "berths", Value: port.Berths}}, 200)
 }
 
 // YardControllerValued is PHP's `App\Http\Controllers\YardController@valued` (app/Http/Controllers/YardController.php:540).

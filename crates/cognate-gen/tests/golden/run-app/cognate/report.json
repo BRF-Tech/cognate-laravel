@@ -70,6 +70,7 @@
     "total": 5,
     "registered": 5,
     "complete": 3,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
       "dynamic PHP: container resolution of a class computed at run time": 1,

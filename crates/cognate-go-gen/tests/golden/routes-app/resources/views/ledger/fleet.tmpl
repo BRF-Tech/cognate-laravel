@@ -1,0 +1,4 @@
+{{range $cognateLoop := (loops (iter (get $ "barges")))}}{{$loop := index $cognateLoop 0}}{{$barge := index $cognateLoop 1}}<h2>{{out (php (get $barge "name"))}}</h2>
+{{range $cognateLoop := (loops (iter (get $barge "anchors")))}}{{$loop := index $cognateLoop 0}}{{$anchor := index $cognateLoop 1}}<p>{{out (php (get $loop "index"))}}. {{out (php (get $anchor "name"))}} of {{out (php (get (get $anchor "barge") "name"))}}</p>
+{{else}}<p>none</p>
+{{end}}{{end}}

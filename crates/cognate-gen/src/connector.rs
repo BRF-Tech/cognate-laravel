@@ -1048,7 +1048,11 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
             &order_pinned,
         )?;
     }
-    one_session(&mut routes, inputs.report["session"].as_str(), inputs.target)?;
+    one_session(
+        &mut routes,
+        inputs.report["session"].as_str(),
+        inputs.target,
+    )?;
 
     let mut prefixes = Vec::new();
     for p in inputs.forward {
@@ -1831,17 +1835,18 @@ mod tests {
                 ("GET|HEAD api/tags", tags, "translated"),
             ]
         };
-        let run = |units: &[(&str, &str, &str)], session: Option<&str>, placement: Option<&Value>| {
-            let mut report = report(units);
-            report["session"] = session.map_or(Value::Null, Value::from);
-            table(&Inputs {
-                routes: &routes,
-                report: &report,
-                target: "rust",
-                forward: &[],
-                placement,
-            })
-        };
+        let run =
+            |units: &[(&str, &str, &str)], session: Option<&str>, placement: Option<&Value>| {
+                let mut report = report(units);
+                report["session"] = session.map_or(Value::Null, Value::from);
+                table(&Inputs {
+                    routes: &routes,
+                    report: &report,
+                    target: "rust",
+                    forward: &[],
+                    placement,
+                })
+            };
         let all_php = [
             ("GET|HEAD login", PHP),
             ("POST login", PHP),
@@ -1867,17 +1872,23 @@ mod tests {
         // Every page is generated: the app gets them all, whatever PHP keeps of the API.
         let whole = units("generated", "partial");
         let t = run(&whole, Some("own"), None).unwrap();
-        assert_eq!(owners(&t)[..4].iter().filter(|(_, o)| *o == "rust").count(), 4);
+        assert_eq!(
+            owners(&t)[..4].iter().filter(|(_, o)| *o == "rust").count(),
+            4
+        );
         assert_eq!(owners(&t)[4], ("GET|HEAD api/tags", PHP));
         // A placement that leaves one of them in PHP takes the others there, too.
-        let one = serde_json::json!({"format": PLACEMENT_FORMAT, "routes": {"GET|HEAD account": "php"}});
+        let one =
+            serde_json::json!({"format": PLACEMENT_FORMAT, "routes": {"GET|HEAD account": "php"}});
         let t = run(&whole, Some("own"), Some(&one)).unwrap();
         assert_eq!(owners(&t)[..3], all_php[..3]);
         // One that asks for the split is an error.
         let asks = serde_json::json!({"format": PLACEMENT_FORMAT, "routes": {
             "GET|HEAD account": "php", "POST login": "rust",
         }});
-        let error = run(&whole, Some("own"), Some(&asks)).unwrap_err().to_string();
+        let error = run(&whole, Some("own"), Some(&asks))
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("two sessions"), "{error}");
 
         // A report from before it named the session: only a split needs to know.
@@ -1892,13 +1903,21 @@ mod tests {
         let start = "Illuminate\\Session\\Middleware\\StartSession";
         assert!(starts_session(&route("GET|HEAD a", 0, &["web"])));
         assert!(starts_session(&route("GET|HEAD a", 0, &[start])));
-        assert!(starts_session(&route("GET|HEAD a", 0, &["App\\Http\\Middleware\\StartSession"])));
+        assert!(starts_session(&route(
+            "GET|HEAD a",
+            0,
+            &["App\\Http\\Middleware\\StartSession"]
+        )));
         assert!(starts_session(&route(
             "GET|HEAD a",
             0,
             &["Laravel\\Sanctum\\Http\\Middleware\\EnsureFrontendRequestsAreStateful"]
         )));
-        assert!(!starts_session(&route("GET|HEAD a", 0, &["api", "Illuminate\\Auth\\Middleware\\Authenticate"])));
+        assert!(!starts_session(&route(
+            "GET|HEAD a",
+            0,
+            &["api", "Illuminate\\Auth\\Middleware\\Authenticate"]
+        )));
         assert!(!starts_session(&route("GET|HEAD a", 0, &[])));
         // Older facts: a group or an alias may hold it, a class and `api` don't.
         let old = |middleware: &[&str]| {

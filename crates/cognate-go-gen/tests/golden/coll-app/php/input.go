@@ -193,7 +193,8 @@ func FilterBool(v *string) bool {
 	return v != nil && filterBoolean(*v)
 }
 
-// InputValue is data_get($request->input(), $key): dots go into nested arrays.
+// InputValue is data_get($request->input(), $key): dots go into nested arrays. The value is PHP's
+// array: `key[]=a` is a list.
 func InputValue(r *web.Request, key string) (any, bool) {
 	var current any = Input(r)
 	for _, part := range strings.Split(key, ".") {
@@ -206,7 +207,7 @@ func InputValue(r *web.Request, key string) (any, bool) {
 		}
 	}
 
-	return current, true
+	return phpArray(current), true
 }
 
 // InputOpt is $request->input($key) as a value the request may not have: nil when it
@@ -232,11 +233,31 @@ func InputInteger(v *any, def int64) int64 {
 	return JSONInt(*v)
 }
 
-// InputText is $request->input($key) read as text in a middleware: nil when missing, null
-// or empty (after the global middleware).
+// InputText is $request->input($key) read as text: nil when missing, null or empty (after the
+// global middleware). false, a list or an object answers 501: PHP keeps it, and it must not pass
+// for a null or a text.
 func InputText(r *web.Request, key string) *string {
+	switch v, _ := InputValue(r, key); v := v.(type) {
+	case bool:
+		if !v {
+			stop("false sent as " + key + ", which the app reads as text")
+		}
+	case Object, []any:
+		stop("a list or an object sent as " + key + ", which the app reads as text")
+	}
+
+	return InputScalar(r, key)
+}
+
+// InputScalar is InputText where PHP takes false, a list and an object as no text
+// ($request->boolean()).
+func InputScalar(r *web.Request, key string) *string {
 	v, ok := InputValue(r, key)
 	if !ok || v == nil {
+		return nil
+	}
+	switch v.(type) {
+	case Object, []any:
 		return nil
 	}
 	text := Str(v)
@@ -248,16 +269,16 @@ func InputText(r *web.Request, key string) *string {
 }
 
 // QueryText is $request->query($key) read as text: the query string's value after the global
-// middleware, nil when it is missing, empty or not text.
+// middleware, nil when it is missing or empty. A list (key[]=..) answers 501.
 func QueryText(r *web.Request, key string) *string {
 	query, _ := cleanInput(ParseStr(r.URL.RawQuery), "").(Object)
 	v, ok := query.Get(key)
-	if !ok {
+	if !ok || v == nil {
 		return nil
 	}
 	text, ok := v.(string)
 	if !ok {
-		return nil
+		stop("a list sent as " + key + ", which the app reads as text")
 	}
 
 	return &text

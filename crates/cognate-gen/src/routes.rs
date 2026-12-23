@@ -3590,10 +3590,12 @@ impl Builder {
                         // it, and the translated body asks it.
                         let form = form.as_ref().filter(|_| i == 0);
                         let auth = match (inputs::authorization(&routes), form) {
-                            (Authorization::Undecided { .. }, Some(o)) => Authorization::FormRequest {
-                                class: o.class.clone(),
-                                authorize: o.authorize.clone(),
-                            },
+                            (Authorization::Undecided { .. }, Some(o)) => {
+                                Authorization::FormRequest {
+                                    class: o.class.clone(),
+                                    authorize: o.authorize.clone(),
+                                }
+                            }
                             (auth, _) => auth,
                         };
                         let input_module = format!("{module}_inputs");

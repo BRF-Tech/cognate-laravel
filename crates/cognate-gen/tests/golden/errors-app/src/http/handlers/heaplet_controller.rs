@@ -9,76 +9,88 @@
 use laravel::prelude::*;
 
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\HeapletController@index` (app/Http/Controllers/HeapletController.php:11).
 ///
 /// Routes: `GET|HEAD scoped/heaplets`.
 ///
-/// cognate: body not translated (not translated yet: Heaplet::all()).
-/// - Heaplet::all() at app/Http/Controllers/HeapletController.php:13: `App\Models\Heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@index isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Heaplet::query().filter(Heaplet::deleted_at.is_null()).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@bind` (app/Http/Controllers/HeapletController.php:16).
 ///
 /// Routes: `GET|HEAD scoped/heaplets/bound/{heaplet}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/HeapletController.php:16: `App\Models\Heaplet $heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn bind() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@bind isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn bind(Params(heaplet_key): Params<i64>) -> laravel::Result<Response> {
+    let heaplet = match Heaplet::query().filter(Heaplet::id.eq(heaplet_key)).filter(Heaplet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key))),
+    };
+    Ok(Json(crate::php::json_finite(&(heaplet.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@delete` (app/Http/Controllers/HeapletController.php:21).
 ///
 /// Routes: `POST scoped/heaplets/bound/{heaplet}/delete`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/HeapletController.php:21: `App\Models\Heaplet $heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->delete() at app/Http/Controllers/HeapletController.php:23
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn delete() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@delete isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn delete(Params(heaplet_key): Params<i64>) -> laravel::Result<Response> {
+    let mut heaplet = match Heaplet::query().filter(Heaplet::id.eq(heaplet_key)).filter(Heaplet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key))),
+    };
+    let cognate_deleted_at23 = crate::clock::now();
+    let _ = i64::try_from(Heaplet::query().filter(Heaplet::id.eq(heaplet.id)).update_values(laravel::db::Values::new().set(Heaplet::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at23.clone()))).set(Heaplet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    heaplet.deleted_at = Some(crate::clock::db_time(cognate_deleted_at23.clone()));
+    heaplet.updated_at = Some(crate::clock::db_time(cognate_deleted_at23.clone()));
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@forceDelete` (app/Http/Controllers/HeapletController.php:28).
 ///
 /// Routes: `POST scoped/heaplets/bound/{heaplet}/force-delete`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/HeapletController.php:28: `App\Models\Heaplet $heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->forceDelete() at app/Http/Controllers/HeapletController.php:30
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn force_delete() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@forceDelete isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn force_delete(Params(heaplet_key): Params<i64>) -> laravel::Result<Response> {
+    let heaplet = match Heaplet::query().filter(Heaplet::id.eq(heaplet_key)).filter(Heaplet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key))),
+    };
+    let _ = i64::try_from(Heaplet::query().filter(Heaplet::id.eq(heaplet.id)).delete().await?).unwrap_or(i64::MAX);
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@save` (app/Http/Controllers/HeapletController.php:35).
 ///
 /// Routes: `POST scoped/heaplets/bound/{heaplet}/save`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/HeapletController.php:35: `App\Models\Heaplet $heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - assignment to a property or array element at app/Http/Controllers/HeapletController.php:37: only `$var = ...` is translated so far
-/// - ->save() at app/Http/Controllers/HeapletController.php:38
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn save() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@save isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn save(Params(heaplet_key): Params<i64>) -> laravel::Result<Response> {
+    let mut heaplet = match Heaplet::query().filter(Heaplet::id.eq(heaplet_key)).filter(Heaplet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key))),
+    };
+    let cognate_was_heaplet_code = heaplet.code.clone();
+    heaplet.code = "b".to_owned();
+    if heaplet.code != cognate_was_heaplet_code {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Heaplet::query().filter(Heaplet::id.eq(heaplet.id)) { code: heaplet.code.clone(), updated_at: cognate_now.clone() }).await?;
+        heaplet.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@create` (app/Http/Controllers/HeapletController.php:43).
 ///
 /// Routes: `POST scoped/heaplets/create`.
 ///
-/// cognate: body not translated (not translated yet: Heaplet::create()).
-/// - Heaplet::create() at app/Http/Controllers/HeapletController.php:45: `App\Models\Heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - Heaplet::create() at app/Http/Controllers/HeapletController.php:45: `App\Models\Heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn create() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@create isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&((laravel::model::create!(Heaplet { code: "a".to_owned(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?).id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@destroy` (app/Http/Controllers/HeapletController.php:48).
@@ -87,7 +99,7 @@ pub async fn create() -> laravel::Result<Response> {
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/HeapletController.php:50` (its first write); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Heaplet::destroy() at app/Http/Controllers/HeapletController.php:50
+/// - Eloquent `Heaplet::destroy()` at app/Http/Controllers/HeapletController.php:50
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\HeapletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
@@ -98,29 +110,23 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 ///
 /// Routes: `GET|HEAD scoped/heaplets/fail/{id}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/HeapletController.php:55` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Heaplet::findOrFail() at app/Http/Controllers/HeapletController.php:55
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\HeapletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeapletController.php:55, isn't translated (see cognate/report.json)"));
+    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Heaplet::query().filter(Heaplet::deleted_at.is_null()).filter(Heaplet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", cognate_find_ids)) } }))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@relationQuery` (app/Http/Controllers/HeapletController.php:58).
 ///
 /// Routes: `GET|HEAD scoped/heaplets/holdlet-query/{holdlet}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/HeapletController.php:60` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - query on a relation to a model PHP keeps at app/Http/Controllers/HeapletController.php:60
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result<Response> {
     let holdlet = match Holdlet::find(holdlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeapletController.php:60, isn't translated (see cognate/report.json)"));
+    Ok(Json(crate::php::json_finite(&(Heaplet::query().filter(Heaplet::holdlet_id.eq(holdlet.id)).filter(Heaplet::deleted_at.is_null()).order_by(Heaplet::id).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@relation` (app/Http/Controllers/HeapletController.php:63).
@@ -129,7 +135,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/HeapletController.php:65` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - read of a relation to a model PHP keeps at app/Http/Controllers/HeapletController.php:65
+/// - ->…->get() at app/Http/Controllers/HeapletController.php:65
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\HeapletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
@@ -140,45 +146,43 @@ pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Respon
 ///
 /// Routes: `GET|HEAD scoped/heaplets/holdlets-with`.
 ///
-/// cognate: body not translated (not translated yet: with() of a relation to a model PHP keeps).
-/// - with() of a relation to a model PHP keeps at app/Http/Controllers/HeapletController.php:70: `Holdlet::heaplets()` -> `App\Models\Heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@relationWith isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Holdlet::query().order_by(Holdlet::id).with(Holdlet::heaplets.query(|cognate_q| cognate_q.filter(Heaplet::deleted_at.is_null()))).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@queryDelete` (app/Http/Controllers/HeapletController.php:73).
 ///
 /// Routes: `POST scoped/heaplets/query-delete`.
 ///
-/// cognate: body not translated (not translated yet: Heaplet::where()->delete()).
-/// - Heaplet::where()->delete() at app/Http/Controllers/HeapletController.php:75: `App\Models\Heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@queryDelete isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Heaplet::query().filter(Heaplet::deleted_at.is_null()).filter(Heaplet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Heaplet::deleted_at.name(), Some(crate::clock::db_time(crate::clock::now()))).set(Heaplet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@restore` (app/Http/Controllers/HeapletController.php:78).
 ///
 /// Routes: `POST scoped/heaplets/restore/{id}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/HeapletController.php:80` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Heaplet::withTrashed()->findOrFail() at app/Http/Controllers/HeapletController.php:80
-/// - ->restore() at app/Http/Controllers/HeapletController.php:81
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\HeapletController::restore(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeapletController.php:80, isn't translated (see cognate/report.json)"));
+    let mut heaplet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Heaplet::query().filter(Heaplet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", cognate_find_ids)) } };
+    let cognate_was_heaplet_deleted_at = heaplet.deleted_at.clone();
+    heaplet.deleted_at = crate::php::none::<crate::clock::DbTime>();
+    if crate::php::time_changed_opt(heaplet.deleted_at, cognate_was_heaplet_deleted_at) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Heaplet::query().filter(Heaplet::id.eq(heaplet.id)) { deleted_at: heaplet.deleted_at.clone(), updated_at: cognate_now.clone() }).await?;
+        heaplet.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@withTrashed` (app/Http/Controllers/HeapletController.php:86).
 ///
 /// Routes: `GET|HEAD scoped/heaplets/with-trashed`.
 ///
-/// cognate: body not translated (not translated yet: Heaplet::withTrashed()->get()).
-/// - Heaplet::withTrashed()->get() at app/Http/Controllers/HeapletController.php:88: `App\Models\Heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn with_trashed() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@withTrashed isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Heaplet::query().get().await?))?).checked()?.into_response())
 }
