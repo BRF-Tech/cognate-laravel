@@ -48,7 +48,7 @@ async fn a_resource_answers_as_php(app: laravel::Application) -> laravel::Result
     }
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/api-resources.json")).unwrap();
-    assert_eq!(cases.len(), 17);
+    assert_eq!(cases.len(), 34);
 
     let mut wrong = Vec::new();
     for case in &cases {
@@ -63,6 +63,13 @@ async fn a_resource_answers_as_php(app: laravel::Application) -> laravel::Result
         }
         let response = request.await;
         let (status, body) = (response.status().as_u16(), without_now(&response.text()));
+        // A read the generator refuses, whatever PHP answers.
+        if case["refused"] == true {
+            if status != 501 {
+                wrong.push(format!("{status} {body}\n  want 501, PHP: {case}"));
+            }
+            continue;
+        }
         if u64::from(status) != case["status"].as_u64().unwrap()
             || json(&body) != json(case["body"].as_str().unwrap())
         {

@@ -210,6 +210,20 @@
         }
       },
       "note": "synthetic: a test fixture's answer for a page whose failed validation goes back with its input, so the route takes requests from anyone"
+    },
+    {
+      "id": "D-16",
+      "unit": "input:BookIntakeChangeInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/BookIntakeController.php",
+          "sha256": "b205d65b75a7ced59aea41e6e4b5e778485b37c47544017da2ba9177479950a5"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for an update with the keys a request may leave out, so the route takes requests from anyone"
     }
   ]
 }

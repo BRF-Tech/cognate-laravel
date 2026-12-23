@@ -136,3 +136,14 @@ Route::middleware('web')->controller(\App\Http\Controllers\FlashController::clas
     Route::get('flash/store', 'store');
     Route::get('flash/intended', 'intended');
 });
+
+// Models a request creates without every column, and updates with the keys it may leave out.
+Route::middleware('api')->controller(\App\Http\Controllers\BookIntakeController::class)->group(function (): void {
+    Route::post('api/books', 'store');
+    Route::post('api/books/plain', 'plain');
+    Route::post('api/books/branch', 'branch');
+    Route::post('api/books/bound', 'bound');
+    Route::post('api/books/given', 'given');
+    Route::post('api/books/page', 'page');
+    Route::patch('api/books/{book}', 'change');
+});

@@ -55,10 +55,12 @@ func TestAResourceAnswersAsPHP(t *testing.T) {
 		Sent   *string `json:"sent"`
 		Status int     `json:"status"`
 		Body   string  `json:"body"`
+		// A read the generator refuses, whatever PHP answers.
+		Refused bool `json:"refused"`
 	}
 	read("api-resources.json", &cases)
-	if len(cases) != 17 {
-		t.Fatalf("%d cases, want 17", len(cases))
+	if len(cases) != 34 {
+		t.Fatalf("%d cases, want 34", len(cases))
 	}
 	app := routesApp(t)
 	for _, c := range cases {
@@ -81,6 +83,13 @@ func TestAResourceAnswersAsPHP(t *testing.T) {
 
 			return `"now"`
 		})
+		if c.Refused {
+			if res.Code != 501 {
+				t.Errorf("%s %s: %d %s\nwant 501, PHP %d %s", c.Method, c.Path, res.Code, body, c.Status, c.Body)
+			}
+
+			continue
+		}
 		if res.Code != c.Status || body != c.Body {
 			t.Errorf("%s %s: %d %s\nwant %d %s", c.Method, c.Path, res.Code, body, c.Status, c.Body)
 		}

@@ -14,6 +14,7 @@ declare(strict_types=1);
  * times are the request's, so they are written as `now`.
  */
 
+use App\Http\Controllers\BookIntakeController;
 use App\Http\Controllers\ShelfController;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Route;
 
 $root = getcwd();
 require $root.'/vendor/autoload.php';
-foreach (['Models/Room', 'Models/Shelf', 'Models/Book', 'Http/Resources/RoomResource', 'Http/Resources/ShelfResource', 'Http/Resources/BookResource', 'Http/Controllers/ShelfController'] as $class) {
+foreach (['Models/Room', 'Models/Shelf', 'Models/Book', 'Http/Resources/RoomResource', 'Http/Resources/ShelfResource', 'Http/Resources/BookResource', 'Http/Controllers/ShelfController', 'Enums/Stock', 'Http/Resources/BookIntakeResource', 'Http/Controllers/BookIntakeController'] as $class) {
     require __DIR__.'/routes-app/app/app/'.$class.'.php';
 }
 
@@ -45,7 +46,17 @@ Route::middleware('api')->controller(ShelfController::class)->group(function () 
     Route::get('api/shelves/{shelf}/accepted', 'accepted');
     Route::get('api/rooms/{room}', 'room');
 });
+Route::middleware('api')->controller(BookIntakeController::class)->group(function () {
+    Route::post('api/books', 'store');
+    foreach (['plain', 'branch', 'bound', 'given', 'page'] as $case) {
+        Route::post('api/books/'.$case, $case);
+    }
+    Route::patch('api/books/{book}', 'change');
+});
+app('view')->addLocation(__DIR__.'/routes-app/app/resources/views');
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+// Reads of a column a create wasn't given: the generated handlers answer 501.
+$refused = ['api/books/plain', 'api/books/branch', 'api/books/bound'];
 
 $cases = [];
 foreach ([
@@ -58,6 +69,12 @@ foreach ([
     ['POST', 'api/shelves', '{"name":"top"}'], ['POST', 'api/shelves', '{}'],
     ['PATCH', 'api/shelves/1', '{"name":"low"}'],
     ['GET', 'api/shelves', null],
+    ['POST', 'api/books', null], ['POST', 'api/books/plain', null], ['POST', 'api/books/branch', null],
+    ['POST', 'api/books/bound', null], ['POST', 'api/books/given', null], ['POST', 'api/books/page', null],
+    ['PATCH', 'api/books/1', '{}'], ['PATCH', 'api/books/1', '{"title":"Tide"}'], ['PATCH', 'api/books/1', '{"pages":5}'],
+    ['PATCH', 'api/books/1', '{"shelf_id":null}'], ['PATCH', 'api/books/1', '{"title":"Ebb","pages":7,"shelf_id":2}'],
+    ['PATCH', 'api/books/1', '{"title":""}'], ['PATCH', 'api/books/1', '{"title":null}'], ['PATCH', 'api/books/1', '{"title":"0123456789"}'],
+    ['PATCH', 'api/books/1', '{"pages":null}'], ['PATCH', 'api/books/1', '{"pages":"x","other":1}'], ['PATCH', 'api/books/9', '{}'],
 ] as [$method, $path, $body]) {
     $request = Illuminate\Http\Request::create('/'.$path, $method, server: [
         'CONTENT_TYPE' => 'application/json',
@@ -66,7 +83,7 @@ foreach ([
     Carbon::setTestNow('2020-02-02 02:02:02');
     $response = $kernel->handle($request);
     $answer = str_replace('2020-02-02T02:02:02.000000Z', 'now', $response->getContent());
-    $cases[] = ['method' => $method, 'path' => '/'.$path, 'sent' => $body, 'status' => $response->getStatusCode(), 'body' => $answer];
+    $cases[] = ['method' => $method, 'path' => '/'.$path, 'sent' => $body, 'status' => $response->getStatusCode(), 'body' => $answer, 'refused' => in_array($path, $refused, true)];
     $kernel->terminate($request, $response);
 }
 
