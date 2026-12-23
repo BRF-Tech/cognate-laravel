@@ -15,6 +15,15 @@ import (
 // databaseError is what the database answered a rule's query with: PHP's QueryException, a 500.
 type databaseError struct{ err error }
 
+// refused stops at the database's error. PHP's SQLite reads a quoted name the table has no column
+// for as text, this driver's doesn't.
+func refused(call ruleCall, err error) {
+	if strings.Contains(err.Error(), "no such column") {
+		stop("a validation rule on a column the table doesn't have: " + call.text)
+	}
+	panic(databaseError{err})
+}
+
 // tableName is a table of the default connection. `connection.table` and a model's class name need
 // what the rule's text doesn't have.
 var tableName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*\z`)
@@ -82,7 +91,7 @@ func (v *validator) rows(call ruleCall, key string, value any) bool {
 	if !isArray {
 		count, err := where(q, column, "=", value).Count(ctx)
 		if err != nil {
-			panic(databaseError{err})
+			refused(call, err)
 		}
 
 		return (count > 0) == (call.name == "Exists")
@@ -109,7 +118,7 @@ func (v *validator) rows(call ruleCall, key string, value any) bool {
 	}
 	count, err := q.WhereIn(column, bound).CountDistinct(ctx, column)
 	if err != nil {
-		panic(databaseError{err})
+		refused(call, err)
 	}
 
 	return count >= len(distinct)
