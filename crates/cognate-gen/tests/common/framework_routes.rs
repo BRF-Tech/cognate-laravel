@@ -77,7 +77,12 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
     let mut facts: Value = serde_json::from_str(&std::fs::read_to_string(facts).unwrap()).unwrap();
     let list = json!({"type": "array"});
     facts["laravel"]["routes"].as_array_mut().unwrap().extend([
-        route("up", "Illuminate\\Foundation\\Http\\HealthCheck", &[], json!([])),
+        route(
+            "up",
+            "Illuminate\\Foundation\\Http\\HealthCheck",
+            &[],
+            json!([]),
+        ),
         route(
             "sanctum/csrf-cookie",
             "Laravel\\Sanctum\\Http\\Controllers\\CsrfCookieController@show",
@@ -88,7 +93,12 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
             "about",
             "Illuminate\\Routing\\ViewController",
             &["web"],
-            json!([["view", "about"], ["data", list], ["status", 200], ["headers", list]]),
+            json!([
+                ["view", "about"],
+                ["data", list],
+                ["status", 200],
+                ["headers", list]
+            ]),
         ),
     ]);
     for case in CASES {
@@ -103,7 +113,10 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         };
         write(
             "routes/pages.php",
-            &format!("<?php\n\nuse Illuminate\\Support\\Facades\\Route;\n\n{}\n", case.call),
+            &format!(
+                "<?php\n\nuse Illuminate\\Support\\Facades\\Route;\n\n{}\n",
+                case.call
+            ),
         );
         write("resources/views/about.blade.php", case.page);
         if case.listens {
@@ -119,10 +132,24 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         let units = route_units(&got);
         for id in [UP, COOKIE, ABOUT] {
             let unit = units[id];
-            assert_eq!(unit.status, Status::Generated, "{what}: {id}: {:?}", unit.gaps);
-            assert_eq!(!unit.bridged.is_empty(), case.kept == Some(id), "{what}: {id}");
+            assert_eq!(
+                unit.status,
+                Status::Generated,
+                "{what}: {id}: {:?}",
+                unit.gaps
+            );
+            assert_eq!(
+                !unit.bridged.is_empty(),
+                case.kept == Some(id),
+                "{what}: {id}"
+            );
         }
-        let parts: Vec<&str> = got.report.needs_php.iter().map(|n| n.part.as_str()).collect();
+        let parts: Vec<&str> = got
+            .report
+            .needs_php
+            .iter()
+            .map(|n| n.part.as_str())
+            .collect();
         assert_eq!(parts, Vec::from_iter(case.kept), "{what}");
         assert_eq!(
             got.files.iter().any(|f| f.path == bridge),

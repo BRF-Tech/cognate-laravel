@@ -84,7 +84,7 @@ pub fn renders(stmts: &[S]) -> Renders {
             r.views.extend(views.iter().cloned());
             r.untranslated.extend(untranslated.iter().cloned());
         }
-        Visit::Service(_) => {}
+        Visit::Service(_) | Visit::Login => {}
     });
     r
 }

@@ -245,7 +245,10 @@ pub(crate) fn analyze_with_tables(
         let key = m.fields.iter().find(|f| f.key);
         (
             m.name.clone(),
-            key.map_or_else(|| "id".to_owned(), |f| f.column.clone().unwrap_or_else(|| f.name.clone())),
+            key.map_or_else(
+                || "id".to_owned(),
+                |f| f.column.clone().unwrap_or_else(|| f.name.clone()),
+            ),
         )
     });
     b.no_login = no_guard.clone().or_else(|| {
@@ -1399,8 +1402,8 @@ fn view_source(facts: &Facts, r: &PhpRoute) -> Option<(String, String)> {
         let file = facts.parse(&f)?;
         for s in &file.statements {
             php::visit_stmt(s, &mut |e| {
-                let (Expr::StaticCall { method, args, .. }
-                | Expr::MethodCall { method, args, .. }) = e
+                let (Expr::StaticCall { method, args, .. } | Expr::MethodCall { method, args, .. }) =
+                    e
                 else {
                     return;
                 };

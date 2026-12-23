@@ -18,10 +18,10 @@ pub mod coll;
 pub mod computed;
 #[path = "body_events.rs"]
 pub mod events;
-#[path = "body_hooks.rs"]
-pub mod hooks;
 #[path = "body_gate.rs"]
 mod gate;
+#[path = "body_hooks.rs"]
+pub mod hooks;
 #[path = "body_http.rs"]
 pub mod http;
 #[path = "body_island.rs"]
