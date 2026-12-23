@@ -84,6 +84,9 @@ Read it before the code.
 
 ## Translate your own app
 
+Expect most routes of an ordinary app to answer `501` today:
+[what works, and what answers 501](../README.md#what-works-and-what-answers-501).
+
 Your app is only read. The facts command copies it to a work directory and runs everything there.
 
 ```sh
