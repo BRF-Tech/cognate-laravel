@@ -655,7 +655,7 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "ChestMoveInput",
                     "ChestStoreInput",
                     "ChestUpdateInput",
-            "LedgerStoreInput",
+                    "LedgerStoreInput",
                     "RaftShowInput",
                     "SkiffAttachInput",
                     "SkiffStoreInput"
