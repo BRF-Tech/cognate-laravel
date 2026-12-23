@@ -289,6 +289,16 @@ impl Conv {
                     self.action("end", tl, tr);
                 }
             }
+            "filter" if rest == "php_ltrim" => {
+                self.action("startSlot", tl, tr);
+                self.stack.push(("filter".to_owned(), false));
+            }
+            "endfilter" => {
+                if self.stack.pop().is_none_or(|(open, _)| open != "filter") {
+                    return Err("`endfilter` without its tag".to_owned());
+                }
+                self.action("endView", tl, tr);
+            }
             // A component's file is one macro: its body is the template, and the data has its
             // parameters (php/views.go `component`).
             "macro" => self.stack.push(("macro".to_owned(), false)),
@@ -447,6 +457,7 @@ impl Conv {
                 ("csrf_field", 0) => "(csrf_field)".to_owned(),
                 ("php_locale", 0) => "(locale)".to_owned(),
                 ("php_user", 0) => "(user)".to_owned(),
+                ("php_fonts", 0) => "(fonts)".to_owned(),
                 ("php_slot", 1) if args[0] == Ex::Call("caller".to_owned(), Vec::new()) => {
                     "(get $ \"slot\")".to_owned()
                 }
