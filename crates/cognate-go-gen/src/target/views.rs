@@ -1027,9 +1027,16 @@ fn a_page_with_every_read_of_a_paginator_converts() {
         {{ $p->previousPageUrl() }} {{ $p->nextPageUrl() }} {{ $p->perPage() }}\n\
         @if ($p->hasMorePages() && $p->isNotEmpty())\n{{ $p->total() }} {{ $p->lastPage() }}\n@endif\n\
         @endif\n{{ $p->links() }}\n";
-    let view = cognate_gen::blade::convert(page);
-    assert!(view.gaps.is_empty(), "{:?}", view.gaps);
-    if let Err(why) = convert(&view.template) {
-        panic!("{why}: {}", view.template);
+    let laravel = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../cognate-gen/tests/fixtures/routes-app/app/vendor/laravel/framework/src/Illuminate/Pagination/resources/views"
+    );
+    let read = |name: &str| std::fs::read_to_string(format!("{laravel}/{name}.blade.php")).unwrap();
+    for source in [page.to_owned(), read("tailwind"), read("simple-tailwind")] {
+        let view = cognate_gen::blade::convert(&source);
+        assert!(view.gaps.is_empty(), "{:?}", view.gaps);
+        if let Err(why) = convert(&view.template) {
+            panic!("{why}: {}", view.template);
+        }
     }
 }
