@@ -1079,6 +1079,35 @@ arguments of other types, a call on something other than a model variable (a fac
 function such as `activity()`), uploads and downloads (the bridge carries them, [bridge.md](bridge.md#files-uploads-and-downloads)),
 and calls in jobs, commands and the app's own functions.
 
+## The logged-in user, `Auth::attempt()`, `login()` and `logout()`
+
+A handler reads the user of the app's own session guard with `$request->user()`,
+`auth()->user()`, `Auth::user()`, `id()`, `check()` or `guest()`. PHP's guard gives every caller the
+same object, so the generated handler reads the user once, right before the first statement that
+needs it. Behind `auth` it is a user; elsewhere it may be nobody.
+
+| PHP | Laravel Rust | Laravel Go |
+| --- | --- | --- |
+| `$request->user()` | `request.user::<User>()` | `auth.User[models.User](r)` |
+| `Auth::attempt(['email' => .., 'password' => ..], $remember)` | `Auth::validate`, then `login` (`src/http/login.rs`) | `auth.Validate`, then `auth.Login` (`php/login.go`) |
+| `Auth::login($user, $remember)` | `Auth::login` | `auth.Login` |
+| `Auth::logout()`, then `$request->session()->invalidate()` | `Auth::logout` | `auth.Logout` |
+| `$request->session()->regenerate()`, `invalidate()`, `regenerateToken()` beside a login or a logout | the framework's session | the framework's session |
+
+A login gives the session a new ID. A logout ends the session and gives it a new CSRF token. A wrong
+password and an unknown email give the same answer, after the same work.
+
+These answer `501`, and the report says why:
+
+- an app that still needs the PHP app and has `web` routes: it shares PHP's session, and a login of its own would
+  be a second one. The report's `needs_php` lists what to change;
+- a route without a session, or behind another guard (`auth:sanctum`);
+- credentials other than an email and a password. A condition such as `'active' => 1` is never dropped;
+- `logout()` without `invalidate()` after it, and a read of the user where the handler also logs in or out;
+- an app that listens to Laravel's login events, or that changes the hash driver, `bcrypt.verify` or
+  `rehash_on_login` in `config/hashing.php`;
+- at run time, a user whose stored hash isn't bcrypt's `$2y$`. PHP throws there.
+
 ## A second session guard: `Auth::guard('name')`
 
 laravel-rust has one session guard per application (laravel-rust-http 0.1.5
@@ -1092,8 +1121,8 @@ default guard: `crate::bridge::php_user_on(&request, "staff")`, over the bridge'
 `PhpBridge::user_on_guard` (`POST /_cognate-bridge/auth/user` with the guard). `cognate/php/cognate-bridge.php`
 lists the guard in `auth.guards`, which the PHP side requires. `->id()` is the PHP key as JSON.
 `->user()` and `->logout()` aren't translated: the bridge reads the PHP session and never writes
-it, and the user's model isn't mapped from the bridge's answer yet. The Rust app's own guard
-(`auth()->user()`) isn't translated yet either.
+it, and the user's model isn't mapped from the bridge's answer yet. The app's
+own guard (`auth()->user()`) is translated above.
 
 In the differential test (v0.11), an `X-Cognate-Replay-Act-As` for such a guard goes on to PHP: the
 generated replay shim, after its checks, puts a `cognate::ReplayActAs` on the request, and

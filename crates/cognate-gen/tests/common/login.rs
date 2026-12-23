@@ -1,0 +1,195 @@
+//! The logged-in user in a handler, and logging in and out: translated to the framework's own
+//! guard where that answers as PHP's does, and named in the report where it doesn't.
+
+use std::path::Path;
+
+use cognate_gen::Generated;
+use cognate_gen::report::Status;
+use serde_json::{Value, json};
+
+use crate::framework_routes::route;
+use crate::route_middleware::copy;
+
+const CLASS: &str = "App\\Http\\Controllers\\DoorController";
+const ENTER: &str = "$credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required']]);";
+const LEAVE: &str = "$request->session()->invalidate();\n$request->session()->regenerateToken();\nreturn redirect('/');";
+
+struct Case {
+    what: &'static str,
+    middleware: &'static [&'static str],
+    body: String,
+    /// What the report says of a body that isn't translated.
+    why: Option<&'static str>,
+}
+
+fn case(
+    what: &'static str,
+    middleware: &'static [&'static str],
+    body: impl Into<String>,
+    why: Option<&'static str>,
+) -> Case {
+    Case {
+        what,
+        middleware,
+        body: body.into(),
+        why,
+    }
+}
+
+fn cases() -> Vec<Case> {
+    let attempt = |with: &str| {
+        format!(
+            "{ENTER}\nif (Auth::attempt({with})) {{\n$request->session()->regenerate();\nreturn redirect('/home');\n}}\nreturn redirect('/');"
+        )
+    };
+    let auth: &[&str] = &["web", "auth"];
+    let guest: &[&str] = &["web", "guest"];
+    vec![
+        case(
+            "the user behind auth",
+            auth,
+            "return ['name' => $request->user()->name, 'id' => Auth::id(), 'in' => auth()->check()];",
+            None,
+        ),
+        case(
+            "the user under a name of the handler's",
+            auth,
+            "$who = $request->user();\nreturn ['name' => $who->name, 'mail' => auth()->user()->email];",
+            None,
+        ),
+        case(
+            "whether there is a user",
+            &["web"],
+            "return ['in' => Auth::check(), 'out' => Auth::guest()];",
+            None,
+        ),
+        case("a login", guest, attempt("$credentials"), None),
+        case(
+            "a login the browser may remember",
+            guest,
+            attempt("$credentials, $request->boolean('remember')"),
+            None,
+        ),
+        case(
+            "a logout",
+            auth,
+            format!("Auth::logout();\n{LEAVE}"),
+            None,
+        ),
+        case(
+            "a login with a condition on the user",
+            guest,
+            attempt(
+                "['email' => $request->input('email'), 'password' => $request->input('password'), 'active' => 1]",
+            ),
+            Some("`active`"),
+        ),
+        case(
+            "a login with a query",
+            guest,
+            attempt(
+                "['email' => $request->input('email'), 'password' => $request->input('password'), fn ($q) => $q->where('id', '>', 1)]",
+            ),
+            Some("credentials whose keys"),
+        ),
+        case(
+            "a logout that keeps the session",
+            auth,
+            "Auth::logout();\nreturn redirect('/');",
+            Some("without `$request->session()->invalidate()`"),
+        ),
+        case(
+            "the user after the logout",
+            auth,
+            format!("Auth::logout();\n$name = $request->user()?->name;\n{LEAVE}"),
+            Some("where it also changes who that is"),
+        ),
+        case(
+            "the user of a route without a session",
+            &["api"],
+            "return ['in' => Auth::check()];",
+            Some("has no session"),
+        ),
+        case(
+            "the user of another guard",
+            &["web", "auth:admin"],
+            "return ['name' => $request->user()->name];",
+            Some("`auth:admin`"),
+        ),
+    ]
+}
+
+/// `generate` takes the app and its php-facts. The app keeps its session itself; one more route
+/// that only PHP can answer (`also`) makes it share PHP's.
+pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &Path) {
+    let facts: Value = serde_json::from_str(&std::fs::read_to_string(facts).unwrap()).unwrap();
+    for case in cases() {
+        run(generate, app, &facts, &case, None);
+    }
+    let shares = "shares its session";
+    let package = route(
+        "sanctum/token",
+        "Laravel\\Sanctum\\Http\\Controllers\\TokenController@show",
+        &["web"],
+        json!([]),
+    );
+    for mut case in cases().into_iter().filter(|c| c.why.is_none()) {
+        case.why = Some(shares);
+        run(generate, app, &facts, &case, Some(&package));
+    }
+}
+
+fn run(
+    generate: &dyn Fn(&Path, &Path) -> Generated,
+    app: &Path,
+    facts: &Value,
+    case: &Case,
+    also: Option<&Value>,
+) {
+    let what = case.what;
+    let dir = tempfile::tempdir().unwrap();
+    let to = dir.path().join("app");
+    copy(app, &to);
+    std::fs::write(
+        to.join("app/Http/Controllers/DoorController.php"),
+        format!(
+            "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse Illuminate\\Http\\Request;\nuse Illuminate\\Support\\Facades\\Auth;\n\nclass DoorController extends Controller\n{{\n    public function pass(Request $request)\n    {{\n{}\n    }}\n}}\n",
+            case.body
+        ),
+    )
+    .unwrap();
+    let mut facts = facts.clone();
+    let mut door = route("door", &format!("{CLASS}@pass"), case.middleware, json!([]));
+    door["method"] = json!("POST");
+    let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+    routes.push(door);
+    routes.extend(also.cloned());
+    let facts_file = dir.path().join("php-facts.json");
+    std::fs::write(&facts_file, facts.to_string()).unwrap();
+    let got = generate(&to, &facts_file);
+
+    let id = format!("handler:{CLASS}@pass");
+    let unit = got
+        .report
+        .units
+        .iter()
+        .find(|u| u.id == id)
+        .unwrap_or_else(|| panic!("{what}: no {id}"));
+    assert_eq!(
+        got.report.needs_php.is_empty(),
+        also.is_none(),
+        "{what}: {:?}",
+        got.report.needs_php
+    );
+    match case.why {
+        None => assert_eq!(unit.status, Status::Generated, "{what}: {:?}", unit.gaps),
+        Some(why) => {
+            assert_ne!(unit.status, Status::Generated, "{what}");
+            assert!(
+                unit.gaps.iter().any(|g| g.evidence.contains(why)),
+                "{what}: {:?}",
+                unit.gaps
+            );
+        }
+    }
+}

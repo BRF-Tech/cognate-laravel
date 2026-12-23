@@ -352,20 +352,31 @@ fn analyze_with_models(
     // Jobs, commands and policies are translated with the handlers' app-level rules (the app's
     // own methods, the translated services), after the handlers.
     let structs = &m.structs;
-    let mut r = routes::analyze_with_tables(
-        &facts,
-        &m.structs,
-        &m.kept,
-        fields,
-        relations,
-        (!svc.modules.is_empty()).then_some(&svc.catalog),
-        &decided,
-        &m.models,
-        &m.query_only,
-        Some(driver),
-        rules == ModelRules::Rust && driver == ir::Driver::Sqlite,
-        &|app, fields, relations| classes::analyze(&facts, structs, fields, relations, Some(app)),
-    );
+    let analyze = |php_session: bool| {
+        routes::analyze_with_tables(
+            &facts,
+            &m.structs,
+            &m.kept,
+            fields.clone(),
+            relations.clone(),
+            (!svc.modules.is_empty()).then_some(&svc.catalog),
+            &decided,
+            &m.models,
+            &m.query_only,
+            Some(driver),
+            rules == ModelRules::Rust && driver == ir::Driver::Sqlite,
+            php_session,
+            &|app, fields, relations| {
+                classes::analyze(&facts, structs, fields, relations, Some(app))
+            },
+        )
+    };
+    let mut r = analyze(false);
+    // Whether the app needs the PHP app, and shares its session, is known only now: then no
+    // handler uses the framework's own login (`body_login.rs`).
+    if r.own_login && r.shares_php_session(body::tx::queue_tenancy(&facts).is_some()) {
+        r = analyze(true);
+    }
     // Add the required table descriptors only after the model and relation
     // analysis. In particular, a polymorphic relation must never see them.
     m.models.extend(
@@ -798,6 +809,7 @@ fn analyze_with_models(
         routes: r.summary,
         coverage,
         lang: lang_summary,
+        needs_php: report::NeedsPhp::of(&app.bridge, &units),
         units,
         needs_decision: r.decisions,
         decided: r.decided,
@@ -805,7 +817,6 @@ fn analyze_with_models(
         review: review_items,
         gaps: Vec::new(),
         bridge: report::BridgeSummary::default(),
-        needs_php: report::NeedsPhp::of(&app.bridge, &units),
         deferred,
         known_differences: Vec::new(),
         warnings,

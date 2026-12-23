@@ -63,7 +63,7 @@ const CASES: &[Case] = &[
     },
 ];
 
-fn route(uri: &str, action: &str, middleware: &[&str], defaults: Value) -> Value {
+pub fn route(uri: &str, action: &str, middleware: &[&str], defaults: Value) -> Value {
     json!({
         "domain": null, "method": "GET|HEAD", "uri": uri, "name": null, "action": action,
         "middleware": middleware, "path": null, "wheres": {}, "order": 900,
