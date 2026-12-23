@@ -89,13 +89,20 @@ func TestTextCaseLikePHP(t *testing.T) {
 		if !alike[i] {
 			t.Errorf("Laravel 12 and 13 differ on the rules of %#v", row[0])
 		}
-		if got := Lowercase().Check(row[0], 0, nil); got != row[1].(bool) {
+		if got := caseRule("lowercase", row[0]); got != row[1].(bool) {
 			t.Errorf("lowercase of %#v: %v, PHP answers %v", row[0], got, row[1])
 		}
-		if got := Uppercase().Check(row[0], 0, nil); got != row[2].(bool) {
+		if got := caseRule("uppercase", row[0]); got != row[2].(bool) {
 			t.Errorf("uppercase of %#v: %v, PHP answers %v", row[0], got, row[2])
 		}
 	}
+}
+
+// caseRule is the rule's answer to a value.
+func caseRule(rule string, value any) bool {
+	v := &validator{ctx: context.Background()}
+
+	return v.passes(v.calls(RuleField{Rules: []string{rule}})[0], "x", value, true)
 }
 
 // The lists of case_versions.go were measured against this version of Unicode. When this fails, a
@@ -150,16 +157,19 @@ func TestAHeaderIsCutAtTheRightByte(t *testing.T) {
 	}
 }
 
-// Text that isn't UTF-8, where mbstring puts a `?`, and an array under a case rule, where PHP
-// throws, stop the request with the 501 no catch takes; the case rules themselves answer false
-// for text that isn't UTF-8, as PHP's `===` does.
+// Text that isn't UTF-8, where mbstring puts a `?`, stops the request with the 501 no catch takes;
+// the case rules themselves answer false for text that isn't UTF-8, as PHP's `===` does, and for an
+// array (crates/cognate-gen/tests/fixtures/rules.json).
 func TestACaseThisCodeDoesntFollowIsAGuard(t *testing.T) {
 	const bad = "a\xff"
 	if utf8.ValidString(bad) {
 		t.Fatal("the text is UTF-8")
 	}
-	if Lowercase().Check(bad, 0, nil) || Uppercase().Check("A\xff", 0, nil) {
+	if caseRule("lowercase", bad) || caseRule("uppercase", "A\xff") {
 		t.Error("a case rule passes text that isn't UTF-8")
+	}
+	if caseRule("lowercase", []any{"a"}) || caseRule("uppercase", Object{{Key: "a", Value: "A"}}) {
+		t.Error("a case rule passes an array")
 	}
 	old := RenderCallback
 	t.Cleanup(func() { RenderCallback = old })
@@ -175,9 +185,7 @@ func TestACaseThisCodeDoesntFollowIsAGuard(t *testing.T) {
 		"a changed upper": func() { MbStrToUpper("a\u019B") },
 		"a changed lower": func() { MbStrToLower("A\uA7DC") },
 		"a changed sigma": func() { MbStrToLower("A\u0897\u03A3") },
-		"a changed rule":  func() { Uppercase().Check("\u019B", 0, nil) },
-		"lowercase":       func() { Lowercase().Check([]any{"a"}, 0, nil) },
-		"uppercase":       func() { Uppercase().Check(Object{{Key: "a", Value: "A"}}, 0, nil) },
+		"a changed rule":  func() { caseRule("uppercase", "\u019B") },
 	} {
 		var reported []error
 		kernel := web.Kernel{
