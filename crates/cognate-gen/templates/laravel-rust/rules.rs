@@ -1871,6 +1871,17 @@ impl Valid {
         Ok(if self.data.is_empty() { Value::Array(Vec::new()) } else { Value::Object(self.data.clone()) })
     }
 
+    /// The fields under `keys` the request sent, in that order: `$request->safe()->only($keys)`.
+    pub fn only(&self, keys: &[&str]) -> laravel::Result<Value> {
+        let mut out = Map::new();
+        for key in keys {
+            if self.data.contains_key(*key) || self.files.contains(key) {
+                out.insert((*key).to_owned(), self.value(key)?);
+            }
+        }
+        Ok(if out.is_empty() { Value::Array(Vec::new()) } else { Value::Object(out) })
+    }
+
     /// `$data[$key] ?? null` as PHP has it.
     pub fn value(&self, key: &str) -> laravel::Result<Value> {
         if self.files.contains(&key) {

@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::body::{self, Body, Counts};
 use crate::facts::{Facts, PhpRoute};
+use crate::form_request;
 use crate::inputs;
 use crate::ir::{self, Authorization, MiddlewareRef, RouteTarget};
 use crate::names;
@@ -3286,12 +3287,29 @@ impl Builder {
             match found {
                 Some((file, f)) => {
                     source = Some(format!("{file}:{}", f.line));
+                    // A form request it takes, as the `validate()` it is.
+                    let (f, form) = match form_request::open(facts, &f) {
+                        Some(Ok(o)) => (o.handler.clone(), Some(o)),
+                        _ => (f, None),
+                    };
                     // Inputs for every validate() in the body.
                     let calls = inputs::validate_calls(&f.body);
                     let routes = reach.get(&r.action).cloned().unwrap_or_default();
                     let mut first_input: Option<(String, String, ir::Input)> = None;
                     for (i, call) in calls.iter().enumerate() {
-                        let auth = inputs::authorization(&routes);
+                        // The one `open()` put in front of the body: the class says who may submit
+                        // it, and the translated body asks it.
+                        let form = form.as_ref().filter(|_| i == 0);
+                        let auth = match (inputs::authorization(&routes), form) {
+                            (Authorization::Undecided { .. }, Some(o)) => Authorization::Decided {
+                                id: format!("{}::authorize()", o.class),
+                                by: "the app".to_owned(),
+                                at: format!("{}:{}", o.file, o.line),
+                                answer: "anyone".to_owned(),
+                                middleware: Vec::new(),
+                            },
+                            (auth, _) => auth,
+                        };
                         let input_module = format!("{module}_inputs");
                         let mut name = format!(
                             "{}{}Input",
@@ -3311,7 +3329,7 @@ impl Builder {
                         match inputs::input(
                             name.clone(),
                             php_label.clone(),
-                            src.clone(),
+                            form.map_or_else(|| src.clone(), |o| format!("{}:{}", o.file, o.line)),
                             call,
                             auth.clone(),
                             facts,
@@ -3806,7 +3824,11 @@ impl Builder {
                 format!("authorization derived from {}", middleware.join(", ")),
             ),
             Authorization::Decided { id, .. } => (
-                Status::Generated,
+                if input.untranslated.is_empty() {
+                    Status::Generated
+                } else {
+                    Status::Partial
+                },
                 format!("authorization from decision `{id}`"),
             ),
         };

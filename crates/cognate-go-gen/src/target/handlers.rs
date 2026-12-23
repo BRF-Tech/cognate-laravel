@@ -3602,6 +3602,15 @@ impl<'a, 'c> Gen<'a, 'c> {
                         _ => (t, Ty::Input(name.to_owned())),
                     }
                 }
+                // The validated input's fields that are left: its Validate call ran before, and
+                // php.ValidatedJSON reads the same input.
+                AppE::ValidatedPick { of, keys } => {
+                    if !matches!(&**of, E::Var(_, Ty::Input(_))) {
+                        return unsupported("fields of a validated input", format!("{of:?}"));
+                    }
+                    let t = self.validated_array(keys)?;
+                    (t, Ty::Json)
+                }
                 AppE::Upsert(u) => {
                     let (m, _) = self.upsert(u)?;
                     (m, Ty::Model(u.model.clone()))

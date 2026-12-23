@@ -749,6 +749,10 @@ pub fn app_expr(e: &AppE) -> String {
                 _ => valid,
             }
         }
+        AppE::ValidatedPick { of, keys } => {
+            let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
+            format!("{}.only(&[{}])?", expr(of), keys.join(", "))
+        }
         AppE::PhpGuard { guard, ask } => {
             let user = format!(
                 "crate::bridge::php_user_on(&request, {}).await?",

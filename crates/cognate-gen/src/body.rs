@@ -58,6 +58,7 @@ pub mod cache;
 #[path = "body_console.rs"]
 pub mod console;
 
+use crate::form_request;
 use crate::inputs;
 use crate::ir::{self, FieldType};
 use crate::names;
@@ -1061,10 +1062,6 @@ impl Ctx<'_> {
     }
 }
 
-/// Laravel's form request: the container runs its `authorize()` and `rules()` when it resolves
-/// one (`FormRequestServiceProvider::boot()`).
-const FORM_REQUEST: &str = "Illuminate\\Foundation\\Http\\FormRequest";
-
 /// The interface whose instances the container validates when it resolves them:
 /// `FormRequestServiceProvider::boot()` registers `afterResolving(ValidatesWhenResolved::class,
 /// fn ($resolved) => $resolved->validateResolved())`.
@@ -1084,11 +1081,11 @@ pub(crate) fn validated_when_resolved(
     let class = class.trim_start_matches('\\');
     let mut chain = vec![class.to_owned()];
     chain.extend(facts.ancestors(class));
-    if chain.iter().any(|c| c == FORM_REQUEST) {
+    if chain.iter().any(|c| c == form_request::FORM_REQUEST) {
         return Some((
             "form request parameter",
             format!(
-                "`{class}` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated yet"
+                "`{class}` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated for it"
             ),
         ));
     }
@@ -1625,6 +1622,11 @@ pub fn translate(
             if let Some((construct, why)) =
                 ctx.app.and_then(|a| validated_when_resolved(a.facts, hint))
             {
+                // `routes.rs` opened the form requests it could.
+                let why = match ctx.app.and_then(|a| form_request::open(a.facts, f)) {
+                    Some(Err(reason)) => format!("{why}: {reason}"),
+                    _ => why,
+                };
                 t.gap(
                     f.line,
                     GapClass::NotYet,
@@ -1855,7 +1857,16 @@ pub fn translate(
         }
     }
     let coerces = !int_lets.is_empty();
-    prelude.extend(int_lets);
+    // PHP resolves a form request, and so validates it, before it calls the handler and coerces
+    // its `int` parameters.
+    let resolved = if form_request::is_opened(f) {
+        f.body
+            .iter()
+            .position(|s| !inputs::validate_calls(std::slice::from_ref(s)).is_empty())
+    } else {
+        prelude.append(&mut int_lets);
+        None
+    };
     if let Some((_, _, input)) = input {
         t.input_fields.extend(input_types(input));
     }
@@ -1869,6 +1880,9 @@ pub fn translate(
     let mut first_write: Option<(u32, usize, usize)> = None;
     let mut first_gap: Option<(u32, usize, usize)> = None;
     for (i, s) in f.body.iter().enumerate() {
+        if resolved.is_some_and(|at| i == at + 1) {
+            stmts.append(&mut int_lets);
+        }
         if first_write.is_none() && php_writes(s, &ctx.effectful_injected()) {
             first_write = Some((s.line(), stmts.len(), t.gaps.len()));
         }
@@ -1932,6 +1946,7 @@ pub fn translate(
             }
         }
     }
+    stmts.append(&mut int_lets);
     let counts = t.counts;
     // The body needs the request itself, or the handler coerces an `int` parameter (PHP does
     // that at the call, before the body's validate() runs; a `Valid<T>` would validate first):

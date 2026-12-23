@@ -541,6 +541,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             keys: _,
             ignored,
         } => each_call_in_list(ignored, f),
+        AppE::ValidatedPick { of, keys: _ } => each_call(of, f),
         AppE::Booted { class, booted } => made(class, *booted, f),
         AppE::ClassDispatch {
             class,

@@ -807,6 +807,13 @@ pub enum AppE {
         keys: Vec<String>,
         ignored: Vec<E>,
     },
+    /// `$request->safe()->only([...])` and `except([...])`: the validated input `of`, and the rule
+    /// keys of it that are left, in the order PHP gives them (those the request hasn't got are
+    /// left out).
+    ValidatedPick {
+        of: Box<E>,
+        keys: Vec<String>,
+    },
     /// An object the container gives a body: a container singleton the app's service providers
     /// fill, as they left it (`booted`: its `cognate_booted()`), or a new object (its constructor
     /// without arguments).
@@ -2075,6 +2082,49 @@ impl T<'_, '_> {
         }
     }
 
+    /// The fields of the validated input that `only()` names, in its order, or that `except()`
+    /// leaves, in the rules' order.
+    fn validated_pick(&mut self, line: u32, only: bool, args: &[php::Arg]) -> Option<(E, Ty)> {
+        let (of, ty) = self.expr(line, Expr::positional(args, 0)?)?;
+        let Ty::Input(name) = &ty else {
+            self.app_gap(line, "fields of a validated input", String::new());
+            return None;
+        };
+        let rules = self.app()?.input_keys.borrow().get(name).cloned()?;
+        let named: Vec<&str> = args[1..].iter().filter_map(|a| a.value.as_str()).collect();
+        let under = |key: &str, of: &str| {
+            key == of || key.strip_prefix(of).is_some_and(|rest| rest.starts_with('.'))
+        };
+        let left: Vec<String> = if only {
+            named
+                .iter()
+                .flat_map(|n| rules.iter().filter(move |k| under(k, n)))
+                .cloned()
+                .collect()
+        } else {
+            rules
+                .iter()
+                .filter(|k| !named.iter().any(|n| under(k, n)))
+                .cloned()
+                .collect()
+        };
+        if let Some(key) = left.iter().find(|k| k.contains(['.', '*'])) {
+            self.app_gap(
+                line,
+                "a validated input with nested keys as an array",
+                key.clone(),
+            );
+            return None;
+        }
+        Some((
+            E::App(Box::new(AppE::ValidatedPick {
+                of: Box::new(of),
+                keys: left,
+            })),
+            Ty::Json,
+        ))
+    }
+
     /// A value of type `from` where `to` is expected.
     pub(super) fn coerce(&mut self, line: u32, v: E, from: &Ty, to: &Ty) -> Option<E> {
         if from == to {
@@ -2086,6 +2136,22 @@ impl T<'_, '_> {
             return Some(v);
         }
         match (from, to) {
+            // The variable that holds it: every field its rules name.
+            (Ty::Input(name), Ty::Json) if matches!(v, E::Var(..)) => {
+                let keys = self.app()?.input_keys.borrow().get(name).cloned()?;
+                if let Some(key) = keys.iter().find(|k| k.contains(['.', '*'])) {
+                    self.app_gap(
+                        line,
+                        "a validated input with nested keys as an array",
+                        key.clone(),
+                    );
+                    return None;
+                }
+                Some(E::App(Box::new(AppE::ValidatedPick {
+                    of: Box::new(v),
+                    keys,
+                })))
+            }
             (Ty::Input(name), Ty::Json) => {
                 let E::App(a) = &v else {
                     self.app_gap(line, "a validated input as an array", String::new());
@@ -2259,6 +2325,11 @@ impl T<'_, '_> {
                 self.injected_var_call(line, e)
             }
             // `config('file.key')`: the value PHP's config files give it (`php_config`).
+            Expr::Call(name, args)
+                if name == crate::form_request::ONLY || name == crate::form_request::EXCEPT =>
+            {
+                Some(self.validated_pick(line, name == crate::form_request::ONLY, args))
+            }
             Expr::Call(name, args) if name == "config" && args.len() == 1 => {
                 self.config_value(line, e)
             }
