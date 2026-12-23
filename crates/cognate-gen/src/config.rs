@@ -621,6 +621,13 @@ fn config_leaf(e: &Expr, facts: &Facts) -> ir::PhpConfigValue {
                 ir::PhpConfigValue::Missing => return ir::PhpConfigValue::Missing,
             };
             let cast = match op {
+                // PHP 8.5 warns while it reads the config file.
+                UnOp::CastInt
+                    if matches!(value, ir::PhpLiteral::Float(f)
+                        if !(-9.223_372_036_854_776e18..9.223_372_036_854_776e18).contains(&f)) =>
+                {
+                    return ir::PhpConfigValue::Missing;
+                }
                 UnOp::CastInt => ir::PhpCast::Int,
                 UnOp::CastFloat => ir::PhpCast::Float,
                 _ => ir::PhpCast::Bool,

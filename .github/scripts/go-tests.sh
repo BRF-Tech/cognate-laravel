@@ -43,6 +43,8 @@ case "$name" in
       apptests:TestValuesInAndNotInAListAnswerAsPHP
       apptests:TestABodyThatStallsIsWaitedFor
       apptests:TestRoundAnswersAsPHP
+      apptests:TestVersionRulesAnswerAsPHP
+      apptests:TestATryBlockCatchesWhatAnExpressionRaises
     )
     if [[ ${GITHUB_ACTIONS:-} == true ]]; then
       start_test_postgres driver

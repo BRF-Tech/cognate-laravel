@@ -8,6 +8,8 @@
 mod php_round;
 #[path = "../templates/laravel-rust/php_rt.rs"]
 mod php_rt;
+#[path = "../templates/laravel-rust/php_version.rs"]
+mod php_version;
 
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -329,18 +331,19 @@ fn integers_follow_php() {
     assert_eq!(shl(1, 64).unwrap(), 0);
     assert_eq!(shr(-1, 70).unwrap(), -1);
     assert_eq!(shl(1, -1).unwrap_err().class, "ArithmeticError");
-    assert_eq!(to_int(&Value::from("12abc")), 12);
-    assert_eq!(to_int(&Value::from(" 12")), 12);
-    assert_eq!(to_int(&Value::from("1e3")), 1000);
-    assert_eq!(float_to_int(f64::NAN), 0);
-    assert_eq!(float_to_int(-1.9), -1);
-    assert_eq!(float_to_int(1e20), 7_766_279_631_452_241_920);
+    assert_eq!(to_int(&Value::from("12abc")).unwrap(), 12);
+    assert_eq!(to_int(&Value::from(" 12")).unwrap(), 12);
+    assert_eq!(to_int(&Value::from("1e3")).unwrap(), 1000);
+    assert_eq!(float_to_int(-1.9).unwrap(), -1);
     assert!(loose_eq(&Value::from("10"), &Value::from("1e1")));
     assert!(!loose_eq(&Value::Int(0), &Value::from("a")));
     assert!(loose_eq(&Value::Null, &Value::Bool(false)));
     assert_eq!(compare(&Value::from("abc"), &Value::from("abd")), -1);
-    assert!(matches!(hexdec(&s("ffffffff")), Value::Int(4_294_967_295)));
-    assert!(matches!(hexdec(&s("zz10")), Value::Int(16)));
+    assert!(matches!(
+        hexdec(&s("ffffffff")).unwrap(),
+        Value::Int(4_294_967_295)
+    ));
+    assert!(matches!(hexdec(&s("zz10")).unwrap(), Value::Int(16)));
 }
 
 /// PHP 8.4's `(int)` of a string (`zval_get_long`): a number that doesn't fit an int saturates
@@ -444,7 +447,11 @@ const FRACTION_INT_PARAMS: &[(&str, Option<i64>)] = &[
 #[test]
 fn int_casts_and_int_parameters_follow_php() {
     for &(text, want) in INT_CASTS {
-        assert_eq!(php_rt::to_int(&Value::from(text)), want, "(int) {text:?}");
+        assert_eq!(
+            php_rt::to_int(&Value::from(text)).unwrap(),
+            want,
+            "(int) {text:?}"
+        );
     }
     for &(text, want) in INT_PARAMS.iter().chain(FRACTION_INT_PARAMS) {
         assert_eq!(
@@ -818,4 +825,28 @@ fn float_writers_match_the_float_tables() {
         );
     }
     assert_eq!(rows.len(), 94);
+}
+
+/// A `..` in a list that names no range is PHP's warning, which Laravel throws.
+#[test]
+fn a_bad_range_of_trims_list_is_phps_warning() {
+    for (list, why) in [
+        ("..a", ", no character to the left of '..'"),
+        ("...", ", no character to the left of '..'"),
+        ("a..", ", no character to the right of '..'"),
+        ("b..a", ", '..'-range needs to be incrementing"),
+        ("a..b..c", ""),
+    ] {
+        let e = php_rt::ltrim(&s("abc"), Some(&s(list))).unwrap_err();
+        assert_eq!(
+            (e.class.as_str(), e.message.as_str()),
+            (
+                "ErrorException",
+                format!("ltrim(): Invalid '..'-range{why}").as_str()
+            ),
+            "{list}"
+        );
+    }
+    let ends = php_rt::trim(&s("cab.b"), Some(&s("a..c.")));
+    assert_eq!(ends.unwrap(), s(""));
 }

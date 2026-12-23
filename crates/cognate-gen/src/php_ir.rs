@@ -731,6 +731,10 @@ impl RtFn {
                 | Self::Implode
                 | Self::Explode
                 | Self::Sprintf
+                | Self::Hexdec
+                | Self::Trim
+                | Self::Rtrim
+                | Self::Ltrim
                 | Self::NumberFormat
                 | Self::NumberFormatLong
                 | Self::NumberFormatValue
@@ -739,6 +743,10 @@ impl RtFn {
                 | Self::HashHmac
                 | Self::JsonEncode
                 | Self::ToStr
+                | Self::FloatToStr
+                | Self::ToInt
+                | Self::FloatToInt
+                | Self::ToArray
                 | Self::Count
                 | Self::ArrayRand
                 | Self::ArrayValues
@@ -912,9 +920,11 @@ pub enum FallOff {
     Null(Ty),
     /// A declared return type rejects the missing value: PHP throws a `TypeError` with this
     /// message (`C::m(): Return value must be of type int, none returned`, the class being the
-    /// one that declares the method; `never`: `C::m(): never-returning method must not
-    /// implicitly return`).
+    /// one that declares the method).
     TypeError(String),
+    /// A method declared `never` returned: the `TypeError` that names the method (`C::m`), in the
+    /// words of the app's PHP versions.
+    Never(String),
 }
 
 // ---------------------------------------------------------------------------------------------

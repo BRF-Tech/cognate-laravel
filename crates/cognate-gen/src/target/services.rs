@@ -249,18 +249,18 @@ fn truthy_code(x: &Expr, code: String, ctx: Ctx<'_>) -> String {
     match &x.ty {
         Ty::Bool | Ty::Never => code,
         Ty::Int => format!("({code} != 0)"),
-        Ty::Float => format!("({code} != 0.0)"),
+        Ty::Float => format!("php_rt::float_to_bool({code})?"),
         Ty::Str => format!(
-            "php_rt::to_bool(&php_rt::Value::Str({}))",
+            "php_rt::to_bool(&php_rt::Value::Str({}))?",
             owned_code(x, code, ctx)
         ),
-        Ty::Value => format!("php_rt::to_bool(&{code})"),
+        Ty::Value => format!("php_rt::to_bool(&{code})?"),
         Ty::Null | Ty::Void => "false".to_owned(),
         Ty::Obj(_) => "true".to_owned(),
         Ty::Opt(inner) => match **inner {
             Ty::Obj(_) => format!("{code}.is_some()"),
             _ => format!(
-                "php_rt::to_bool(&{})",
+                "php_rt::to_bool(&{})?",
                 to_value_code(&code, &x.ty, x.is_place())
             ),
         },
@@ -272,7 +272,7 @@ fn str_code(x: &Expr, code: String, ctx: Ctx<'_>) -> String {
     match &x.ty {
         Ty::Str => owned_code(x, code, ctx),
         Ty::Int => format!("php_rt::int_to_str({code})"),
-        Ty::Float => format!("php_rt::float_to_str({code})"),
+        Ty::Float => format!("php_rt::float_to_str({code})?"),
         Ty::Bool => format!("php_rt::bool_to_str({code})"),
         Ty::Null | Ty::Void => "php_rt::Str::default()".to_owned(),
         Ty::Value => format!("php_rt::to_str(&{code})?"),
@@ -619,10 +619,7 @@ pub fn expr(e: &Expr, ctx: Ctx<'_>) -> String {
                 .collect();
             format!("({})", parts.join(" && "))
         }
-        ExprKind::Empty(o) => format!(
-            "!{}.as_ref().is_some_and(php_rt::to_bool)",
-            opt_read(o, ctx)
-        ),
+        ExprKind::Empty(o) => format!("!php_rt::truthy_opt({})?", opt_read(o, ctx)),
         ExprKind::Throw(t) => format!("{{ {} }}", throw_code(t, ctx)),
         ExprKind::IncDec { pre, assign, read } => {
             let st = stmt(assign, 0, ctx);
@@ -636,7 +633,7 @@ pub fn expr(e: &Expr, ctx: Ctx<'_>) -> String {
         ExprKind::ContainerBuild(c) => container_code(c, ctx),
         ExprKind::ArrExcept { array, keys } => {
             let mut code = format!(
-                "{{ let mut __except = php_rt::to_array(&{}); ",
+                "{{ let mut __except = php_rt::to_array(&{})?; ",
                 expr(array, ctx)
             );
             for k in keys {
@@ -843,7 +840,7 @@ fn match_code(m: &Match, ctx: Ctx<'_>) -> String {
     }
     let fallback = match &m.default {
         Some(d) => expr(d, ctx),
-        None => "return Err(php_rt::Throwable::new(\"UnhandledMatchError\", format!(\"Unhandled match case {:?}\", __m)))".to_owned(),
+        None => "return Err(php_rt::unhandled_match(&__m))".to_owned(),
     };
     let _ = write!(code, "else {{ {fallback} }} }}");
     code
@@ -857,7 +854,7 @@ fn opt_read(o: &OptRead, ctx: Ctx<'_>) -> String {
                 OptBase::Nested(inner) => format!("{}.unwrap_or_default()", opt_read(inner, ctx)),
                 OptBase::Value(e) => expr(e, ctx),
             };
-            format!("php_rt::get_opt(&{b}, &{})", expr(key, ctx))
+            format!("php_rt::get_opt(&{b}, &{})?", expr(key, ctx))
         }
         OptRead::Value {
             x,
@@ -1188,6 +1185,13 @@ pub fn block(b: &Block, depth: usize, ctx: Ctx<'_>) -> String {
                 names::string_literal(message)
             );
         }
+        Some(FallOff::Never(method)) => {
+            let _ = writeln!(
+                out,
+                "{ind}Err(php_rt::never_returned({}))",
+                names::string_literal(method)
+            );
+        }
     }
     out
 }
@@ -1420,7 +1424,7 @@ fn enum_code(s: &mut String, item: &ClassItem, e: &EnumItem, ctx: Ctx<'_>) {
     s.push_str("}\n");
     let _ = writeln!(
         s,
-        "\nimpl php_rt::PhpObject for {r} {{\n    fn class_name(&self) -> &'static str {{\n        {fqn}\n    }}\n    fn public_props(&self) -> php_rt::Array {{\n        let mut a = php_rt::Array::new();\n        a.insert(php_rt::Key::Str(php_rt::Str::from(\"name\")), php_rt::Value::from(self.case_name()));\n{value}        a\n    }}\n    fn as_any(&self) -> &dyn std::any::Any {{\n        self\n    }}\n    fn clone_value(&self) -> php_rt::Value {{\n        php_rt::Value::object(*self)\n    }}\n}}",
+        "\nimpl php_rt::PhpObject for {r} {{\n    fn class_name(&self) -> &'static str {{\n        {fqn}\n    }}\n    fn public_props(&self) -> php_rt::Array {{\n        let mut a = php_rt::Array::new();\n        a.insert(php_rt::Key::Str(php_rt::Str::from(\"name\")), php_rt::Value::from(self.case_name()));\n{value}        a\n    }}\n    fn as_any(&self) -> &dyn std::any::Any {{\n        self\n    }}\n    fn clone_value(&self) -> php_rt::Value {{\n        php_rt::Value::object(*self)\n    }}\n    fn enum_case(&self) -> Option<&'static str> {{\n        Some(self.case_name())\n    }}\n}}",
         r = c.name,
         fqn = names::string_literal(&c.fqn),
         value = if e.backing.is_some() {

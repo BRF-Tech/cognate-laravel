@@ -77,6 +77,8 @@ pub struct App {
     /// How the app's PHP versions round a float; `None` when they don't settle it and nothing
     /// rounds (`src/php_round.rs`).
     pub rounding: Option<crate::php_range::Rounding>,
+    /// The PHP versions whose differences the runtime answers by (`src/php_version.rs`).
+    pub php_versions: crate::php_range::Versions,
     /// The translated code's calls that can stop a request on a float the app's PHP versions round
     /// differently, for the report (`guards.rs`).
     pub guards: crate::guards::Guards,

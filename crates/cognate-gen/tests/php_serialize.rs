@@ -14,6 +14,8 @@ use serde_json::Value;
 mod php_round;
 #[path = "../templates/laravel-rust/php_rt.rs"]
 mod php_rt;
+#[path = "../templates/laravel-rust/php_version.rs"]
+mod php_version;
 
 /// The codec as the generated app has it, with the float printer it uses there.
 #[allow(dead_code)]

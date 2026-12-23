@@ -48,6 +48,27 @@ fn phprt_round(app: &App) -> String {
     }
 }
 
+/// `php/versions.go`: the rules PHP changed, for the app's PHP versions.
+fn php_versions(app: &App) -> String {
+    let versions = &app.php_versions;
+    let minors: Vec<String> = versions
+        .minors
+        .iter()
+        .map(|(major, minor)| format!("{major}{minor}"))
+        .collect();
+    include_str!("../../templates/laravel-go/php/versions.go")
+        .replacen(
+            "Versions = []int{83, 84, 85, 86}",
+            &format!("Versions = []int{{{}}}", minors.join(", ")),
+            1,
+        )
+        .replacen(
+            "\"PHP 8.3 to 8.6 don't all answer that alike\"",
+            &quote(&versions.why),
+            1,
+        )
+}
+
 /// The runtime of PHP's value semantics the services print over (`app/phprt`).
 const PHPRT: &[(&str, &str)] = &[
     (
@@ -276,6 +297,7 @@ impl Target for LaravelGo {
             }
             add(path, source);
         }
+        add("php/versions.go", php_versions(app));
         add("go.mod", self.go_mod(app));
         add("cognate/cognate-diff.toml", diff_toml(app));
 

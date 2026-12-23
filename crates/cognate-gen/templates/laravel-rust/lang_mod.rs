@@ -75,7 +75,7 @@ impl Locale {
             tables: &lines::TABLES,
             locale: &self.0,
             fallback,
-            unsettled: std::cell::Cell::new(false),
+            unsettled: std::cell::Cell::new(None),
         }
     }
 
@@ -114,11 +114,10 @@ impl Locale {
     }
 }
 
-/// The translator's answer; one with a replacement whose case PHP 8.3 to 8.6 don't all change
-/// alike stops the request (`crate::php_case`).
+/// The translator's answer; one the PHP versions don't all give alike stops the request.
 fn settled<T>(translator: &translator::Translator<'_>, answer: T) -> T {
-    if translator.unsettled.get() {
-        crate::php::stop_request(crate::php_case::GAP);
+    if let Some(why) = translator.unsettled.get() {
+        crate::php::stop_request(why);
     }
     answer
 }

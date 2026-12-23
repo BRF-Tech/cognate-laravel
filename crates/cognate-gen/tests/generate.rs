@@ -9671,6 +9671,27 @@ fn tenant_with_php_range(range: &str) -> BTreeMap<String, String> {
     app_with_php_range("tenant-app", range)
 }
 
+/// The runtime answers for the versions the app's PHP range admits (`src/php_version.rs`), and for all of 8.3 to
+/// 8.6 where the range is missing or admits one that isn't measured; its 501 names the range.
+#[test]
+fn the_runtime_answers_for_the_versions_of_the_apps_php_range() {
+    for (range, versions, why) in [
+        ("~8.3.0", "83", "`~8.3.0`"),
+        ("^8.4", "84, 85, 86", "`^8.4`"),
+        ("^8.3", "83, 84, 85, 86", "`^8.3`"),
+        ("^8.2", "83, 84, 85, 86", "`^8.2`"),
+        ("", "83, 84, 85, 86", "declares no PHP range"),
+    ] {
+        let out = app_with_php_range("services-app", range);
+        let rules = &out["src/php_version.rs"];
+        assert!(
+            rules.contains(&format!("PHP: &[u32] = &[{versions}];")),
+            "{range}: {versions}"
+        );
+        assert!(rules.contains(why), "{range}: {why}");
+    }
+}
+
 /// An app whose code calls `round()` follows its PHP range (`php_range::ROUNDING`): one rule where
 /// every version it admits has it; both rules on a range that admits both, where the report names
 /// each call that can stop a request (`details.run_time_guards`) and the unit's status stays; a gap
@@ -9767,9 +9788,8 @@ fn round_follows_the_apps_declared_php_range() {
 /// newer than every one the generator lists (rows `<range>; facts taken with PHP <version>`) make
 /// every such use a 501, as no range does, and the report warns, naming both versions. Writes,
 /// filters, null tests and `mb_strtoupper()` never depend on the range, and nothing else moves:
-/// every other unit, and every file but the controller's, the report and the rounding rule, is the
-/// same under every
-/// range.
+/// every other unit, and every file but the controller's, the report, the rounding rule and the version
+/// rules, is the same under every range.
 #[test]
 fn php_version_keyed_sites_follow_the_apps_declared_php_range() {
     let rows = php_range_paths();
@@ -9856,7 +9876,11 @@ fn php_version_keyed_sites_follow_the_apps_declared_php_range() {
         let paths: Vec<&String> = out.keys().chain(base.keys()).collect();
         for path in paths {
             // The rounding rule is the range's own (`round_follows_the_apps_declared_php_range`).
-            if path == file || path == "cognate/report.json" || path == "src/php_round.rs" {
+            if path == file
+                || path == "cognate/report.json"
+                || path == "src/php_round.rs"
+                || path == "src/php_version.rs"
+            {
                 continue;
             }
             if out.get(path) != base.get(path) {
@@ -11151,4 +11175,59 @@ fn a_handler_that_counts_attempts_is_not_translated() {
     let dir = tempfile::tempdir().unwrap();
     opts.app_dir = throttled_routes::write_attempts(&opts.app_dir, dir.path());
     throttled_routes::check_attempts(&generate(&opts));
+}
+
+/// granary-app on PHP 8.5 and up, whose `try` block takes an integer from the request: PHP throws an
+/// `ErrorException` there for a float no int holds, and the catch answers with its message.
+fn a_cast_in_a_try_block(dir: &Path) -> Options {
+    let mut opts = options("granary-app");
+    let app = dir.join("app");
+    copy_app(&opts.app_dir, &app);
+    for (file, changes) in [
+        (
+            "composer.json",
+            vec![("\"php\": \"^8.3\"", "\"php\": \"^8.5\"")],
+        ),
+        (
+            "app/Http/Controllers/TryController.php",
+            vec![
+                (
+                    "$packet = Packet::query()->where('id', $request->query('id'))->first();",
+                    "$n = $request->integer('n');",
+                ),
+                ("catch (QueryException $e)", "catch (Throwable $e)"),
+                (
+                    "['caught' => 'query'], 400",
+                    "['caught' => $e->getMessage()], 400",
+                ),
+                ("['found' => $packet !== null]", "['n' => $n]"),
+            ],
+        ),
+    ] {
+        let mut text = std::fs::read_to_string(app.join(file)).unwrap();
+        for (from, to) in changes {
+            assert_eq!(text.matches(from).count(), 1, "{file}: {from}");
+            text = text.replace(from, to);
+        }
+        std::fs::write(app.join(file), text).unwrap();
+    }
+    opts.app_dir = app;
+    opts
+}
+
+/// What an expression in a `try` block throws reaches its catches.
+#[test]
+fn a_try_block_catches_what_an_expression_in_it_throws() {
+    let dir = tempfile::tempdir().unwrap();
+    let generated = cognate_gen::generate(&a_cast_in_a_try_block(dir.path())).expect("generate");
+    let handlers = file_of(&generated, "src/http/handlers/try_controller.rs").unwrap();
+    let (_, database) = handlers.split_once("pub async fn database(").unwrap();
+    let (block, catch) = database.split_once(".await\n    {").unwrap();
+    assert!(block.contains("match async {"), "{block}");
+    let cast = block.split_once("crate::php::input_integer(").unwrap().1;
+    assert!(cast.lines().next().unwrap().ends_with("?;"), "{block}");
+    assert!(
+        catch.contains("cognate_caught.is(\"Throwable\")"),
+        "{catch}"
+    );
 }

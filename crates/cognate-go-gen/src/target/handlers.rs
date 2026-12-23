@@ -1074,7 +1074,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         // The error goes by the IR's name for it (`TryS::error`): `throw $e` of a caught
         // exception (AppE::Rethrow) returns it as it came.
         let err = local(&t.error);
-        self.line(&format!("if {err} := func() error {{"));
+        self.line(&format!("if {err} := func() (cognate_raised error) {{"));
+        self.line("\tdefer php.Raised(&cognate_raised)");
         self.out.push_str(&sub.out);
         self.line(&format!("}}(); {err} != nil {{"));
         self.depth += 1;

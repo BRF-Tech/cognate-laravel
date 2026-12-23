@@ -1361,6 +1361,11 @@ The guards, each with its reason:
   composer.json removes the guard. A range that admits a version older than 8.3, or none, is a gap
   instead: those aren't measured. `number_format()` with a count of decimals past 32 bits stops on
   every range.
+- **A value whose answer PHP changed between 8.3 and 8.6**, when the app's PHP range admits versions
+  that answer it differently ([the rules](#what-php-changed-from-83-to-86)). Only the value stops:
+  `trim(" a ")` never does, `trim("\fa")` does under `^8.3`. The report doesn't name these calls: a
+  float no int holds, NAN and a form feed at the edge of a text are too rare for a warning on every
+  `(int)` and `trim()`.
 - **A letter whose title case isn't its upper case** (`ß`, `ǆ`, `ﬁ`, Georgian) as the first of a
   translation's `:Name` replacement: Laravel 13 gives `Ss`, Laravel 12 `SS`.
 - **A character whose case PHP 8.3 to 8.6 change differently** (their Unicode versions differ: a few
@@ -3821,15 +3826,16 @@ left is `generated`.
 ### PHP's semantics (`php_rt`)
 
 The runtime's rules are PHP 8.4's, and each one is checked against PHP (`tests/php_rt.rs` runs
-thousands of generated values through both):
+thousands of generated values through both). Where PHP 8.3 to 8.6 differ, the app's PHP range
+decides ([below](#what-php-changed-from-83-to-86)):
 
 - Integers are `i64`. A typed `+ - *` that overflows is a [run-time guard](#run-time-guards) (PHP
   goes on with a float; the typed slot can't hold one). Untyped values
   overflow into a float as PHP does. `/` of two integers is an integer when exact, a float
   otherwise; `intdiv` and `%` by zero throw `DivisionByZeroError`; `%` has the dividend's sign;
   `<<` and `>>` by a negative count throw `ArithmeticError`, by 64 or more give 0 (or -1), and
-  `>>` is arithmetic. `(int)` of a float truncates and wraps modulo 2^64; NaN and infinities
-  give 0.
+  `>>` is arithmetic. `(int)` of a float truncates. One no int holds wraps modulo 2^64 up to
+  PHP 8.4, where NAN and the infinities give 0; 8.5 warns, an `ErrorException` under Laravel.
 - Floats print with `precision=14` (`echo`, `(string)`, interpolation: `1.0E+25`, `-0`) and with
   `serialize_precision=-1` in `json_encode` (the shortest round-trip digits, `1.0e+17`) and in
   `serialize()` / `var_export` (`1.0E+17`). These rules are one source: the generator copies
@@ -3845,8 +3851,8 @@ thousands of generated values through both):
   that ties keeps its trailing zero (`748745923184705.0` prints `7.4874592318470E+14`).
 - `(int)` of a string is PHP's (`zval_get_long`): its leading number (`"12abc"` is 12, `"12."`
   is 12); a number that doesn't fit an int saturates to the nearest end, written as an integer or
-  as a float (`"-1e30"` is `PHP_INT_MIN`), and an infinite one is 0, while `(int)` of a float
-  wraps modulo 2^64. An `int` parameter without `strict_types` refuses (`TypeError`) a float, or
+  as a float (`"-1e30"` is `PHP_INT_MIN`), and an infinite one is 0, unlike `(int)` of a float.
+  An `int` parameter without `strict_types` refuses (`TypeError`) a float, or
   a numeric string, whose number doesn't fit. The handlers' `(int)` and `$request->integer()` run
   the same code: `src/php.rs` carries php_rt.rs's "Numeric strings" section, as it carries its
   float formatting.
@@ -3864,6 +3870,38 @@ thousands of generated values through both):
 - `config()` reads what the application installed with `php_rt::set_config`; before that it is a
   [run-time guard](#run-time-guards), so a key never reads as empty because nobody installed it. The clock is
   `php_rt::set_now` (tests) or the system clock.
+
+#### What PHP changed from 8.3 to 8.6
+
+`src/php_version.rs` (Go: `php/versions.go`) holds the versions the app's `require.php` admits and
+the rules that depend on them. Where all of them answer alike, that is the answer; where they
+don't, the request stops with a [run-time guard](#run-time-guards) that names the rule and the
+range. A range that can't be read, is missing, or admits a version that isn't measured here (8.2,
+or a later one) counts as all four. Measured on PHP 8.3.37, 8.4.28, 8.5.14 and 8.6.1
+(`php/tests/fixtures/php-versions.json`, which both targets' tests read):
+
+| | 8.3 | 8.4 | 8.5 | 8.6 |
+|---|---|---|---|---|
+| `(int)`, `%` or an array key from a float no int holds (NAN and INF too) | wraps, or 0 | as 8.3 | `ErrorException` | as 8.5 |
+| NAN to a string, a bool or an array | `NAN`, `true`, `[NAN]` | as 8.3 | `ErrorException` | as 8.5 |
+| `trim()`, `ltrim()`, `rtrim()` without a list, on a form feed | keeps it | keeps it | keeps it | strips it |
+| `sprintf('%.f')`, a precision without digits | 6 digits | 6 digits | 0 digits | 0 digits |
+| `sprintf('%f', -INF)` | `INF` | `-INF` | `-INF` | `-INF` |
+| `hexdec()` past `PHP_INT_MAX` | a float | a float | a float | `ErrorException` |
+| A `$2y$` text of 60 bytes whose cost isn't `04` to `31` and `$`, for a `hashed` cast | a hash | not a hash | as 8.4 | as 8.4 |
+| `match` without an arm, on an enum case | `of type Suit` | `Suit::Hearts` | as 8.4 | as 8.4 |
+| A `never` method that returns | `never-returning function` | `never-returning method` | as 8.4 | as 8.4 |
+| An empty argument of `explode()`, `str_pad()`, `array_rand()` | 8.3's words | 8.4's words | as 8.4 | `explode()`'s names `str_split()` |
+
+`max()` and `min()` of NAN stop on every range: the answer depends on the version and on whether
+the call has two arguments, three or an array.
+
+`UnhandledMatchError` quotes the value as PHP's built-in settings do
+(`zend.exception_ignore_args=Off`, `zend.exception_string_param_max_len=15`). A php.ini made from
+`php.ini-production` turns the first on, and PHP then names only the value's type.
+
+Still open: Carbon's month and day arithmetic and its differences are measured only on PHP 8.4.28
+with nesbot/carbon 3.13.2; whether timelib answers the same on 8.3, 8.5 and 8.6 isn't.
 
 ### Container singletons the service providers fill
 

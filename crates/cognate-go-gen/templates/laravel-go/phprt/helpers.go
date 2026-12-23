@@ -4,6 +4,8 @@
 package phprt
 
 import (
+	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -117,25 +119,83 @@ func Debug(v Value) string {
 	case int64:
 		return strconv.FormatInt(x, 10)
 	case float64:
-		return FloatToStr(x)
+		return php.FloatString(x)
 	}
 
 	return "of type " + TypeName(v)
 }
 
-// UnhandledMatch is the UnhandledMatchError of a match without an arm for v.
+// UnhandledMatch is the UnhandledMatchError of a match without an arm for v. It quotes the value as
+// PHP's built-in settings have it: zend.exception_ignore_args off, and at most 15 bytes of a text
+// (zend.exception_string_param_max_len).
 func UnhandledMatch(v Value) *php.Exception {
-	var text string
+	text := "of type " + TypeName(v)
 	switch x := v.(type) {
-	case string:
-		text = "'" + strings.ReplaceAll(strings.ReplaceAll(x, `\`, `\\`), "'", `\'`) + "'"
-	case nil, bool, int64, float64:
+	case nil, bool, int64:
 		text = Debug(x)
-	default:
-		text = "of type " + TypeName(v)
+	case float64:
+		text = php.FloatString(x)
+		if !math.IsNaN(x) && !math.IsInf(x, 0) && !strings.Contains(text, ".") {
+			text += ".0"
+		}
+	case string:
+		text = quoted(x, 15)
+	case interface{ CaseName() string }:
+		text = php.VersionText("the message of a `match` without an arm", func(version int) string {
+			if version < 84 {
+				return text
+			}
+			return TypeName(v) + "::" + x.CaseName()
+		})
 	}
 
 	return Thrown("UnhandledMatchError", "Unhandled match case "+text)
+}
+
+// quoted is the first most bytes of a text as PHP's error messages quote it.
+func quoted(s string, most int) string {
+	var b strings.Builder
+	b.WriteByte('\'')
+	for i := range min(len(s), most) {
+		switch c := s[i]; {
+		case c == '\n':
+			b.WriteString(`\n`)
+		case c == '\r':
+			b.WriteString(`\r`)
+		case c == '\t':
+			b.WriteString(`\t`)
+		case c == '\f':
+			b.WriteString(`\f`)
+		case c == '\v':
+			b.WriteString(`\v`)
+		case c == '\\':
+			b.WriteString(`\\`)
+		case c == 0x1b:
+			b.WriteString(`\e`)
+		case c < ' ' || c > '~':
+			fmt.Fprintf(&b, `\x%02X`, c)
+		default:
+			b.WriteByte(c)
+		}
+	}
+	if len(s) > most {
+		b.WriteString("...")
+	}
+	b.WriteByte('\'')
+
+	return b.String()
+}
+
+// NeverReturned is the TypeError of a method declared never that returned.
+func NeverReturned(method string) *php.Exception {
+	noun := php.VersionText("the message of a `never` method that returns", func(version int) string {
+		if version < 84 {
+			return "function"
+		}
+		return "method"
+	})
+
+	return Thrown("TypeError", method+"(): never-returning "+noun+" must not implicitly return")
 }
 
 // ArrExcept is Laravel's Arr::except($array, [...]) with literal keys without a dot.

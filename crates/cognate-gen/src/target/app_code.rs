@@ -45,6 +45,10 @@ const FALLIBLE: &[&str] = &[
     "implode",
     "route_int",
     "opt_route_int",
+    "json_int",
+    "input_integer",
+    "float_text",
+    "opt_float_text",
 ];
 
 const REFRESH: &str = "crate::models::cognate_refresh_";
@@ -92,7 +96,7 @@ pub(super) fn refresh_helpers(s: &mut String, app: &App, files: &[super::OutFile
 /// `src/app_code.rs`: one function per translated PHP method.
 pub fn module(app: &App) -> String {
     let mut s = format!(
-        "{HEADER}\n//! The app's own methods the handlers call (controller helpers, models' static methods and\n//! scopes, services that use Eloquent), translated by the handler rules: one function per PHP\n//! method, called where PHP calls it.\n\n#![allow(unused_imports, unused_variables, unused_mut, unused_assignments, clippy::all)]\n\nuse laravel::prelude::*;\n\nuse crate::http::handlers::PHP_WHITESPACE;\nuse crate::models::*;\n"
+        "{HEADER}\n//! The app's own methods the handlers call (controller helpers, models' static methods and\n//! scopes, services that use Eloquent), translated by the handler rules: one function per PHP\n//! method, called where PHP calls it.\n\n#![allow(unused_imports, unused_variables, unused_mut, unused_assignments, clippy::all)]\n\nuse laravel::prelude::*;\n\nuse crate::models::*;\n"
     );
     // The app's value classes that hold models (`body_app.rs` `RecordDef`).
     for r in &app.records {

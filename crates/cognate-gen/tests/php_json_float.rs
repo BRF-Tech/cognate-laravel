@@ -9,6 +9,8 @@
 mod php_round;
 #[path = "../templates/laravel-rust/php_rt.rs"]
 mod php_rt;
+#[path = "../templates/laravel-rust/php_version.rs"]
+mod php_version;
 
 #[allow(dead_code)]
 mod json_float {
