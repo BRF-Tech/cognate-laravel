@@ -384,6 +384,9 @@ const DIRECTIVES: &[&str] = &[
 
 /// The view data key of the logged-in user, which no template variable can name.
 pub const VIEW_USER: &str = "cognate::user";
+/// What a view reads of [`VIEW_USER`] when it takes the user whole (`{{ auth()->user() }}`), not
+/// a property of it.
+pub const WHOLE_USER: &str = "";
 
 pub fn is_directive(name: &str) -> bool {
     DIRECTIVES.contains(&name)
@@ -1676,8 +1679,13 @@ impl Conv<'_> {
                     self.result.reads.insert((v.clone(), name.clone()));
                 }
                 self.result.props.insert(name.clone());
+                let whole = (VIEW_USER.to_owned(), WHOLE_USER.to_owned());
+                let whole_before = self.result.reads.contains(&whole);
                 let o = self.jinja(object)?;
                 if o == "php_user()" {
+                    if !whole_before {
+                        self.result.reads.remove(&whole);
+                    }
                     self.result
                         .reads
                         .insert((VIEW_USER.to_owned(), name.clone()));
@@ -2028,7 +2036,16 @@ impl Conv<'_> {
             "guest" => "(php_user() is none)",
             _ => return None,
         };
-        self.needs_user().then(|| out.to_owned())
+        if !self.needs_user() {
+            return None;
+        }
+        if method == "user" {
+            // A property read of it takes this back.
+            self.result
+                .reads
+                .insert((VIEW_USER.to_owned(), WHOLE_USER.to_owned()));
+        }
+        Some(out.to_owned())
     }
 
     /// The handler passes the user; an error page has none to read it from.
@@ -2832,6 +2849,22 @@ mod tests {
             "<title>{{ (note.title)|php }}</title>\n{% if (open)|php_truthy %}<b>{{ (html)|php|safe }}</b>\n{% endif %}<i>@x</i>\n"
         );
         assert!(c.reads.contains(&("note".to_owned(), "title".to_owned())));
+    }
+
+    #[test]
+    fn a_property_of_the_user_isnt_the_whole_user() {
+        let whole = (VIEW_USER.to_owned(), WHOLE_USER.to_owned());
+        for (page, is) in [
+            ("@auth\n{{ auth()->user()->name }}\n@endauth", false),
+            ("{{ auth()->user() }}", true),
+            ("{{ auth()->user()['tags'] }}", true),
+            ("{{ auth()->user() }}{{ auth()->user()->name }}", true),
+            ("{{ auth()->user()->name }}{{ auth()->user() }}", true),
+        ] {
+            let c = convert(page);
+            assert!(c.uses_user, "{page}");
+            assert_eq!(c.reads.contains(&whole), is, "{page}");
+        }
     }
 
     #[test]
