@@ -258,7 +258,7 @@ impl T<'_, '_> {
         let previous = self.page_label(line, "previous", "&laquo; Previous")?;
         let next = self.page_label(line, "next", "Next &raquo;")?;
         self.needs_request = true;
-        self.app()?.pages.set(true);
+        self.ctx.app?.pages.set(true);
         let value = E::App(Box::new(AppE::PageState {
             total: Box::new(if simple { E::Int(-1) } else { E::App(count) }),
             per_page: Box::new(per_page),
@@ -295,10 +295,15 @@ impl T<'_, '_> {
         let facts = app.facts;
         let framework = facts.app_dir.join(crate::lang::FRAMEWORK_LANG).is_dir();
         let own = ["lang", "resources/lang"].iter().any(|dir| {
-            facts
-                .php_files_in(dir)
-                .iter()
-                .any(|f| f.ends_with("/pagination.php"))
+            std::fs::read_dir(facts.app_dir.join(dir)).is_ok_and(|entries| {
+                entries.flatten().any(|entry| {
+                    let path = entry.path();
+                    path.join("pagination.php").is_file()
+                        || path.extension().is_some_and(|x| x == "json")
+                            && std::fs::read_to_string(&path)
+                                .is_ok_and(|text| text.contains("pagination."))
+                })
+            })
         });
         if framework {
             let key = Expr::Str(format!("pagination.{key}"));
