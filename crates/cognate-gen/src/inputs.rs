@@ -171,6 +171,8 @@ pub fn input(
                 }
                 out
             }
+            // `'required|unique:posts,slug,'.$post->id`.
+            Expr::Binary(BinOp::Concat, ..) => raw_texts(&php_rules, key),
             other => {
                 untranslated.push(format!("`{key}`: rules given as {}", describe(other)));
                 continue;
@@ -309,6 +311,19 @@ fn unanswered(rules: &ir::PhpRules) -> Vec<String> {
     out
 }
 
+/// The texts of `key`'s rules, a `unique` one without the row it leaves out.
+fn raw_texts(rules: &ir::PhpRules, key: &str) -> Vec<String> {
+    let rules = rules.fields.iter().find(|f| f.key == key);
+    rules
+        .into_iter()
+        .flat_map(|f| &f.rules)
+        .filter_map(|r| match r {
+            ir::PhpRule::Text(rule) | ir::PhpRule::Ignoring { rule, .. } => Some(rule.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
 /// A field's rules as PHP reads them: `a|b`, or the items of an array.
 fn raw_rules(value: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Vec<ir::PhpRule> {
     let mut one = |e: &Expr| match e {
@@ -393,8 +408,7 @@ fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::P
                 "enum" => enum_rule(Expr::positional(args, 0)?, facts),
                 "unique" | "exists" => {
                     let table = match Expr::positional(args, 0)? {
-                        Expr::Str(table) => table.clone(),
-                        Expr::ClassConst(class, name) if name == "class" => {
+                        Expr::ClassName(class) => {
                             // A model on a connection of its own is looked up there.
                             let model = facts.models.iter().find(|m| m.class == *class)?;
                             if facts
@@ -406,6 +420,7 @@ fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::P
                             }
                             model.table.clone()
                         }
+                        Expr::Str(table) => table.clone(),
                         _ => return None,
                     };
                     let column = match Expr::positional(args, 1) {
@@ -455,7 +470,7 @@ const RULE: &str = "Illuminate\\Validation\\Rule";
 const ENUM: &str = "Illuminate\\Validation\\Rules\\Enum";
 
 fn enum_rule(class: &Expr, facts: &Facts) -> Option<ir::PhpRule> {
-    let Expr::ClassConst(class, name) = class else {
+    let Expr::ClassName(class) = class else {
         return None;
     };
     let (_, file) = facts.class(class)?;
@@ -474,7 +489,7 @@ fn enum_rule(class: &Expr, facts: &Facts) -> Option<ir::PhpRule> {
             _ => None,
         })
         .collect::<Option<Vec<_>>>()?;
-    (name == "class").then_some(ir::PhpRule::Enum { values, whole })
+    Some(ir::PhpRule::Enum { values, whole })
 }
 
 /// `validate()`'s messages or attribute names: a literal array of text, in PHP's order.

@@ -5625,6 +5625,13 @@ impl T<'_, '_> {
             };
             self.json_extras.borrow_mut().push(gap);
         }
+        // `$data` itself: the validated array.
+        if matches!(ty, Ty::Input(_)) {
+            return E::App(Box::new(AppE::Php {
+                op: "valid_all",
+                args: vec![v],
+            }));
+        }
         // A validated value goes out as the request sent it.
         if let Some(raw) = v.input_raw(false) {
             return raw;

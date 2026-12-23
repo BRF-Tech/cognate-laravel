@@ -8,24 +8,31 @@
 use laravel::http::Request;
 use laravel::validation::ValidatesRequest;
 
+use crate::http::rules::{Input, Rule, Rules};
+
 /// From `$request->validate([...])` in `App\Http\Controllers\ScabbardController@validatedStore` (app/Http/Controllers/ScabbardController.php:76).
 ///
 /// cognate: authorization derived from the route's middleware (App\Http\Middleware\TenantFromAccessKey): `authorize` lets the
 /// request through only when one of them did. The proof (report `derived`):
 /// - App\Http\Middleware\TenantFromAccessKey (app/Http/Middleware/TenantFromAccessKey.php): guards app/Http/Middleware/TenantFromAccessKey.php:18, app/Http/Middleware/TenantFromAccessKey.php:24, app/Http/Middleware/TenantFromAccessKey.php:36; caller recorded at app/Http/Middleware/TenantFromAccessKey.php:33, app/Http/Middleware/TenantFromAccessKey.php:41
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 pub struct ScabbardValidatedStoreInput {
-    #[validate(required)]
-    pub label: String,
+    pub label: Option<serde_json::Value>,
 }
 
-impl ScabbardValidatedStoreInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["label"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = true;
+impl Input for ScabbardValidatedStoreInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("label", &[Rule::Text("required"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }
 
 impl ValidatesRequest for ScabbardValidatedStoreInput {

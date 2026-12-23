@@ -21,10 +21,10 @@
     }
   },
   "summary": {
-    "units": 112,
+    "units": 121,
     "by_status": {
-      "generated": 102,
-      "partial": 10
+      "generated": 109,
+      "partial": 12
     },
     "by_kind": {
       "config": {
@@ -37,11 +37,12 @@
         "generated": 1
       },
       "handler": {
-        "generated": 44,
+        "generated": 47,
         "partial": 4
       },
       "input": {
-        "generated": 8
+        "generated": 9,
+        "partial": 2
       },
       "migration": {
         "generated": 1
@@ -50,7 +51,7 @@
         "generated": 2
       },
       "route": {
-        "generated": 43,
+        "generated": 46,
         "partial": 6
       },
       "service": {
@@ -59,9 +60,9 @@
     }
   },
   "routes": {
-    "total": 49,
-    "registered": 49,
-    "complete": 43,
+    "total": 52,
+    "registered": 52,
+    "complete": 46,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: form request parameter": 1,
@@ -72,10 +73,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 48,
-    "methods_translated": 44,
-    "expressions_total": 299,
-    "expressions_translated": 256
+    "methods_total": 51,
+    "methods_translated": 47,
+    "expressions_total": 373,
+    "expressions_translated": 330
   },
   "units": [
     {
@@ -637,6 +638,18 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/chests",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ChestController.php:14",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/chests",
+        "php": "App\\Http\\Controllers\\ChestController@store"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST route-methods/kites",
       "status": "generated",
       "file": "src/routes/plain.rs",
@@ -717,6 +730,30 @@
         "body": "translated",
         "diff_key": "POST route-methods/tallies/new",
         "php": "App\\Http\\Controllers\\TallyController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/chests/{chest}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ChestController.php:27",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/chests/{chest}",
+        "php": "App\\Http\\Controllers\\ChestController@update"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/chests/{chest}/move",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ChestController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/chests/{chest}/move",
+        "php": "App\\Http\\Controllers\\ChestController@move"
       }
     },
     {
@@ -877,6 +914,45 @@
       "details": {
         "expressions": 21,
         "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChestController@move",
+      "status": "generated",
+      "file": "src/http/handlers/chest_controller.rs",
+      "source": "app/Http/Controllers/ChestController.php:36",
+      "details": {
+        "expressions": 30,
+        "expressions_translated": 30,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChestController@store",
+      "status": "generated",
+      "file": "src/http/handlers/chest_controller.rs",
+      "source": "app/Http/Controllers/ChestController.php:14",
+      "details": {
+        "expressions": 24,
+        "expressions_translated": 24,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChestController@update",
+      "status": "generated",
+      "file": "src/http/handlers/chest_controller.rs",
+      "source": "app/Http/Controllers/ChestController.php:27",
+      "details": {
+        "expressions": 20,
+        "expressions_translated": 20,
         "methods": 1,
         "methods_translated": 1
       }
@@ -1490,6 +1566,61 @@
     },
     {
       "kind": "input",
+      "id": "input:ChestMoveInput",
+      "status": "partial",
+      "reasons": [
+        "authorization from decision `D-11` (fixture at 2026-12-23): anyone"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "validation rule",
+          "location": "app/Http/Controllers/ChestController.php:38",
+          "evidence": "`barge`: a rule object (Rule::exists())"
+        }
+      ],
+      "file": "src/http/inputs/chest_controller_inputs.rs",
+      "source": "app/Http/Controllers/ChestController.php:38",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:ChestStoreInput",
+      "status": "partial",
+      "reasons": [
+        "authorization from decision `D-9` (fixture at 2026-12-23): anyone"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "validation rule",
+          "location": "app/Http/Controllers/ChestController.php:16",
+          "evidence": "`rig`: a rule object (Rule::enum())"
+        }
+      ],
+      "file": "src/http/inputs/chest_controller_inputs.rs",
+      "source": "app/Http/Controllers/ChestController.php:16",
+      "details": {
+        "fields": 4
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:ChestUpdateInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-10` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "src/http/inputs/chest_controller_inputs.rs",
+      "source": "app/Http/Controllers/ChestController.php:29",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
       "id": "input:RaftShowInput",
       "status": "generated",
       "reasons": [
@@ -1624,6 +1755,27 @@
       "at": "2026-12-23"
     },
     {
+      "unit": "input:ChestMoveInput",
+      "decision": "D-11",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:ChestStoreInput",
+      "decision": "D-9",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:ChestUpdateInput",
+      "decision": "D-10",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
       "unit": "input:RaftShowInput",
       "decision": "D-1",
       "answer": "anyone",
@@ -1694,6 +1846,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "validation rule",
+      "count": 2,
+      "first": "app/Http/Controllers/ChestController.php:38"
+    },
+    {
+      "class": "not_yet",
       "construct": "$request->validated()",
       "count": 1,
       "first": "app/Http/Controllers/BargeController.php:56"
@@ -1736,6 +1894,9 @@
     "decision `D-8` (fixture at 2026-12-23) lets anyone submit `input:BargeRigInput`: an explicit human answer, never a default",
     "decision `D-7` (fixture at 2026-12-23) lets anyone submit `input:BargeSealInput`: an explicit human answer, never a default",
     "decision `D-6` (fixture at 2026-12-23) lets anyone submit `input:BargeWeighInput`: an explicit human answer, never a default",
+    "decision `D-9` (fixture at 2026-12-23) lets anyone submit `input:ChestStoreInput`: an explicit human answer, never a default",
+    "decision `D-10` (fixture at 2026-12-23) lets anyone submit `input:ChestUpdateInput`: an explicit human answer, never a default",
+    "decision `D-11` (fixture at 2026-12-23) lets anyone submit `input:ChestMoveInput`: an explicit human answer, never a default",
     "decision `D-1` (fixture at 2026-12-10) lets anyone submit `input:RaftShowInput`: an explicit human answer, never a default",
     "decision `D-2` (fixture at 2026-12-10) lets anyone submit `input:SkiffStoreInput`: an explicit human answer, never a default",
     "decision `D-3` (fixture at 2026-12-10) lets anyone submit `input:SkiffAttachInput`: an explicit human answer, never a default",
