@@ -1,14 +1,19 @@
 package apptests
 
-// What the generated views take from PHP, against PHP's own answers:
-// php/tests/fixtures/view-comparisons.json.
+// What the generated views and error pages take from PHP, against PHP's own answers:
+// php/tests/fixtures/view-comparisons.json and symfony-error-page.json.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"strconv"
 	"testing"
 	"testing/fstest"
+
+	"go.laravel.com/web"
 
 	"app/php"
 )
@@ -80,5 +85,59 @@ func TestAViewComparesEveryPairAsPHP(t *testing.T) {
 				t.Errorf("%v and %v: <, <=, >, >= are %s, PHP says %s", table.Values[i], table.Values[j], got, want)
 			}
 		}
+	}
+}
+
+type symfonyTable struct {
+	Page405 string `json:"page_405"`
+	Pages   map[string]string
+}
+
+// A status without an errors:: view: Symfony's page, byte for byte, and only where PHP renders it.
+func TestSymfonysErrorPageIsPHPsForEveryStatus(t *testing.T) {
+	app := routesApp(t)
+	var table symfonyTable
+	readTable(t, "symfony-error-page.json", &table)
+	if len(table.Pages) <= 180 {
+		t.Fatalf("%d pages", len(table.Pages))
+	}
+	for name, want := range table.Pages {
+		status, err := strconv.Atoi(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hr := httptest.NewRequest("GET", "/", nil)
+		hr.Header.Set("Accept", "text/html")
+		res := php.Render(web.NewRequest(hr), &web.Error{Status: status})
+		if res == nil {
+			t.Errorf("%d: Laravel Go's own page", status)
+			continue
+		}
+		sum := sha256.Sum256(res.Body)
+		if got := hex.EncodeToString(sum[:]); got != want || res.Status != status {
+			t.Errorf("%d: %d\n%s", status, res.Status, res.Body)
+		}
+	}
+
+	send := func(method, path, accept string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set("Accept", accept)
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+
+		return res
+	}
+	res := send("POST", "/route-methods/quills/7", "text/html")
+	if res.Code != 405 || res.Body.String() != table.Page405 || res.Header().Get("Allow") != "GET, HEAD" ||
+		res.Header().Get("Content-Type") != "text/html; charset=utf-8" || res.Header().Get("Cache-Control") != "no-cache, private" {
+		t.Errorf("HTML 405: %d %v\n%s", res.Code, res.Header(), res.Body)
+	}
+	if res := send("POST", "/route-methods/quills/7", "application/json"); res.Code != 405 || res.Header().Get("Content-Type") != "application/json" {
+		t.Errorf("JSON 405: %d %v", res.Code, res.Header())
+	}
+	php.AppDebug = true
+	t.Cleanup(func() { php.AppDebug = false })
+	if res := send("POST", "/route-methods/quills/7", "text/html"); res.Code != 405 || res.Body.String() == table.Page405 {
+		t.Errorf("with APP_DEBUG on, PHP's page is a debug page: %d", res.Code)
 	}
 }

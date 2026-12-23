@@ -6,6 +6,7 @@ mod driver_values;
 mod http_settings;
 mod in_rule;
 mod stalled_body;
+mod symfony_page;
 
 /// The golden routes-app as its `main` builds it, with `APP_DEBUG` off and `env` on top.
 fn routes_app(env: &[(&str, &str)]) -> laravel::Application {

@@ -1,5 +1,7 @@
-//! What the generated views take from PHP, against PHP's own answers: a view's `<`, `<=`, `>` and
-//! `>=` (`templates/laravel-rust/view_compare.rs`, php/tests/fixtures/view-comparisons.json).
+//! What the generated views and error pages take from PHP, against PHP's own answers: a view's
+//! `<`, `<=`, `>` and `>=` (`templates/laravel-rust/view_compare.rs`,
+//! php/tests/fixtures/view-comparisons.json) and Symfony's error page
+//! (`templates/laravel-rust/symfony_page.rs`, php/tests/fixtures/symfony-error-page.json).
 
 #[allow(dead_code)]
 #[path = "../templates/laravel-rust/php_round.rs"]
@@ -8,6 +10,8 @@ mod php_round;
 mod php_rt;
 #[path = "../templates/laravel-rust/php_version.rs"]
 mod php_version;
+#[path = "../templates/laravel-rust/symfony_page.rs"]
+mod symfony_page;
 #[path = "../templates/laravel-rust/view_compare.rs"]
 mod view_compare;
 
@@ -59,4 +63,21 @@ fn a_view_compares_every_pair_as_php() {
         }
     }
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn symfonys_error_page_is_phps_for_every_status() {
+    use sha2::Digest as _;
+    let table = table("symfony-error-page.json");
+    assert_eq!(symfony_page::symfony_page(405), table["page_405"]);
+    let pages = table["pages"].as_object().unwrap();
+    assert!(pages.len() > 180);
+    for (status, php) in pages {
+        let page = symfony_page::symfony_page(status.parse().unwrap());
+        let sha: String = sha2::Sha256::digest(page.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(sha, php.as_str().unwrap(), "{status}:\n{page}");
+    }
 }

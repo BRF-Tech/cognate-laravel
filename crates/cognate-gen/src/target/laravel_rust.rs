@@ -110,9 +110,13 @@ impl Target for LaravelRust {
             );
         }
         if app.error_json.is_some() {
-            boot.push_str(include_str!(
-                "../../templates/laravel-rust/boot_router_errors.rs"
-            ));
+            let symfony = app.error_pages.as_ref().is_some_and(|p| p.symfony);
+            boot.push_str(
+                &include_str!("../../templates/laravel-rust/boot_router_errors.rs").replace(
+                    "const SYMFONY_PAGE: bool = false;",
+                    &format!("const SYMFONY_PAGE: bool = {symfony};"),
+                ),
+            );
         }
         if let Some(test) = route_methods_boot(app) {
             boot.push_str(&test);
@@ -1394,6 +1398,11 @@ fn error_pages(pages: &ErrorPages) -> String {
         );
         "    if REFUSED_VIEWS.contains(name) {\n        // Not translated here: the app's Laravel major decides PHP's page.\n        let mut refused =\n            Response::new(String::new()).with_status(laravel::http::StatusCode::NOT_IMPLEMENTED);\n        refused.headers_mut().insert(\n            laravel::http::header::CONTENT_TYPE,\n            laravel::http::HeaderValue::from_static(\"text/html; charset=utf-8\"),\n        );\n        return Some(refused);\n    }\n"
     };
+    let _ = write!(
+        s,
+        "\n/// Whether PHP's page for a status no view takes is [`symfony_page`]: the app's\n/// symfony/error-handler is one whose page that is (the report's `error_pages` unit).\nconst SYMFONY_PAGE: bool = {};\n",
+        pages.symfony
+    );
     let locale = if pages.lang {
         "        \"cognate::locale\": crate::lang::locale(request).as_str(),\n"
     } else {
@@ -1404,6 +1413,8 @@ fn error_pages(pages: &ErrorPages) -> String {
             .replace("    // COGNATE:REFUSED\n", refused)
             .replace("        // COGNATE:LOCALE\n", locale),
     );
+    s.push('\n');
+    s.push_str(include_str!("../../templates/laravel-rust/symfony_page.rs"));
     s
 }
 

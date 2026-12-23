@@ -2416,7 +2416,7 @@ var routerErrorsCases = []struct {
 
 // Each answer from the methods Laravel Go's router lists (sorted, as it sorts them), through the
 // route claim: a 404 or 405 rendered by Render (status, Allow in Router::$verbs order, the JSON
-// body byte for byte; an HTML 405's Allow on the error Laravel Go renders itself), an OPTIONS
+// body byte for byte; an HTML 405's Allow on the error Laravel Go renders itself, where the app hasn't Symfony's page), an OPTIONS
 // request's 200 (Allow joined by ",", PHP's Content-Type, no body); and each answer's cache
 // headers on both protocols.
 func TestTheRoutersAnswersArePHPs(t *testing.T) {

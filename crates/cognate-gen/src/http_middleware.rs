@@ -243,7 +243,7 @@ impl ReadSource {
 }
 
 /// The version of `package` in the app's `vendor/`, as Composer recorded it.
-fn installed(app_dir: &Path, package: &str) -> Option<String> {
+pub(crate) fn installed(app_dir: &Path, package: &str) -> Option<String> {
     let text = std::fs::read_to_string(app_dir.join("vendor/composer/installed.json")).ok()?;
     let json: Value = serde_json::from_str(&text).ok()?;
     let packages = json["packages"].as_array().or_else(|| json.as_array())?;

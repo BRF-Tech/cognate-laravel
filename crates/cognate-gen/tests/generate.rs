@@ -2207,6 +2207,101 @@ fn laravels_error_pages_are_converted() {
     assert!(out.contains_key("resources/errors/minimal.html"));
 }
 
+/// Symfony's error page is generated for the versions whose page the generator has, by the app's
+/// composer.lock; another version, or one nothing names, keeps the gap and Laravel Rust's page.
+#[test]
+fn symfonys_error_page_goes_by_the_apps_version() {
+    let generate = |handler: Option<&str>, foundation: &str, laravel: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("routes-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        let lock = app.join("composer.lock");
+        match handler {
+            Some(handler) => std::fs::write(
+                &lock,
+                serde_json::json!({ "packages": [
+                    { "name": "symfony/error-handler", "version": handler },
+                    { "name": "symfony/http-foundation", "version": foundation },
+                ] })
+                .to_string(),
+            )
+            .unwrap(),
+            None => std::fs::remove_file(&lock).unwrap(),
+        }
+        let mut facts: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+        facts["generator"]["laravel"] = laravel.into();
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, facts.to_string()).unwrap();
+        opts.php_facts = path;
+        opts.app_dir = app;
+        cognate_gen::generate(&opts).expect("generate")
+    };
+    for (handler, foundation, laravel, why) in [
+        (Some("v7.2.0"), "v7.2.0", "12.76.0", None),
+        (Some("v8.1.15"), "v8.1.15", "13.45.0", None),
+        // Laravel 12 takes only Symfony 7.
+        (None, "", "12.76.0", None),
+        (
+            None,
+            "",
+            "13.45.0",
+            Some("neither the app's vendor/ nor its composer.lock"),
+        ),
+        (
+            Some("v8.2.0"),
+            "v8.1.5",
+            "13.45.0",
+            Some("`symfony/error-handler` v8.2.0"),
+        ),
+        (
+            Some("v8.1.5"),
+            "v8.2.2",
+            "13.45.0",
+            Some("`symfony/http-foundation` v8.2.2"),
+        ),
+        (
+            Some("v7.1.11"),
+            "v7.2.0",
+            "12.76.0",
+            Some("`symfony/error-handler` v7.1.11"),
+        ),
+        (
+            Some("8.1.x-dev"),
+            "v8.1.5",
+            "13.45.0",
+            Some("`symfony/error-handler` 8.1.x-dev"),
+        ),
+    ] {
+        let case = format!("{handler:?} {foundation} Laravel {laravel}");
+        let generated = generate(handler, foundation, laravel);
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == "error_pages")
+            .unwrap();
+        let gap = unit
+            .gaps
+            .iter()
+            .find(|g| g.construct.starts_with("Symfony's error page"));
+        match (why, gap) {
+            (None, None) => {}
+            (Some(why), Some(gap)) => assert!(gap.evidence.contains(why), "{case}: {gap:?}"),
+            _ => panic!("{case}: {gap:?}"),
+        }
+        let errors = &generated
+            .files
+            .iter()
+            .find(|f| f.path == "src/errors.rs")
+            .unwrap()
+            .contents;
+        let set = format!("const SYMFONY_PAGE: bool = {};", why.is_none());
+        assert!(errors.contains(&set), "{case}: no {set}");
+    }
+}
+
 /// A view's comparison of a date is PHP's only with a date of the same kind, or null: PHP compares
 /// a Carbon object, and the view's data has the date's text.
 #[test]

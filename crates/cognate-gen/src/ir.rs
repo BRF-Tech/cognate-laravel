@@ -301,6 +301,9 @@ pub struct ErrorPages {
     /// The views whose page PHP renders with bytes that depend on the app's Laravel major, where
     /// the generator has no copy of that major's views (no `vendor/`): their pages answer 501.
     pub refused: Vec<String>,
+    /// A status no view takes is Symfony's `HtmlErrorRenderer` page, and the app's version of it is
+    /// one the generator has (`error_pages::SYMFONY`).
+    pub symfony: bool,
 }
 
 /// How PHP's exception handler decides on JSON for an error, and which errors it leaves to their
