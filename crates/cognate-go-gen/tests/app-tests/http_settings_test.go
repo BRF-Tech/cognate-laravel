@@ -46,6 +46,9 @@ func TestCORSAnswersAsTheAppsConfigSays(t *testing.T) {
 	} {
 		want := ""
 		if c.allowed {
+			if res.Code != 204 {
+				t.Errorf("preflight %s returned %d, want 204", c.path, res.Code)
+			}
 			want = c.origin
 		}
 		req := httptest.NewRequest("OPTIONS", c.path, nil)
@@ -59,7 +62,7 @@ func TestCORSAnswersAsTheAppsConfigSays(t *testing.T) {
 		}
 		if c.allowed {
 			for name, value := range map[string]string{
-				"Access-Control-Allow-Methods":     "POST",
+				"Access-Control-Allow-Methods":     "GET, POST",
 				"Access-Control-Allow-Headers":     "x-berth",
 				"Access-Control-Allow-Credentials": "true",
 				"Access-Control-Max-Age":           "600",
