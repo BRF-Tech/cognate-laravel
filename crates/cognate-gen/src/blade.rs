@@ -2865,6 +2865,18 @@ mod tests {
             assert!(c.uses_user, "{page}");
             assert_eq!(c.reads.contains(&whole), is, "{page}");
         }
+        // Handed on, what is read of it isn't known here: it is whole, or the page a gap.
+        for page in [
+            "@include('card', ['user' => auth()->user()])",
+            "<x-card :user=\"auth()->user()\" />",
+            "@foreach ([auth()->user()] as $user)\n{{ $user->name }}\n@endforeach",
+            "@php($user = auth()->user())\n{{ $user->name }}",
+            "{{ json_encode(auth()->user()) }}",
+            "{{ badge(auth()->user()) }}",
+        ] {
+            let c = convert(page);
+            assert!(c.reads.contains(&whole) || !c.gaps.is_empty(), "{page}");
+        }
     }
 
     #[test]
