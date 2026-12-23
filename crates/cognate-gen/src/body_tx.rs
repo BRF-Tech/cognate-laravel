@@ -1092,7 +1092,11 @@ const OPTIONS: [&str; 5] = ["connection", "queue", "delay", "afterCommit", "midd
 /// Where a job's class, an app parent or an app trait of it sets one of the `OPTIONS` in a way
 /// `dispatch_stmt` doesn't read: anything but a literal `$connection`, `$queue` or `$afterCommit`
 /// of the class itself. In a constructor that is any call on `$this`, since the method may set one.
+/// Or where it implements one of Laravel's queue interfaces other than `ShouldQueue` and, on the
+/// class itself, `ShouldQueueAfterCommit`: the generated app takes no unique lock
+/// (`ShouldBeUnique`) and encrypts no payload (`ShouldBeEncrypted`).
 fn unread_options(facts: &crate::facts::Facts, class: &str) -> Option<String> {
+    const INTERFACES: &str = "Illuminate\\Contracts\\Queue\\";
     const ATTRIBUTES: &str = "Illuminate\\Queue\\Attributes\\";
     let class = class.trim_start_matches('\\');
     let mut names = vec![class.to_owned()];
@@ -1107,10 +1111,15 @@ fn unread_options(facts: &crate::facts::Facts, class: &str) -> Option<String> {
         let Some(c) = parsed.class(&name) else {
             continue;
         };
-        for t in &c.traits {
+        // An interface's own parents are in `parents`.
+        for t in c.traits.iter().chain(&c.implements).chain(&c.parents) {
             let t = t.trim_start_matches('\\');
-            if !names.iter().any(|n| n == t) {
-                names.push(t.to_owned());
+            match t.strip_prefix(INTERFACES) {
+                Some("ShouldQueue") => {}
+                Some("ShouldQueueAfterCommit") if name == class => {}
+                Some(short) => return Some(format!("`{short}` at {file}:{}", c.line)),
+                None if names.iter().any(|n| n == t) => {}
+                None => names.push(t.to_owned()),
             }
         }
         for a in &c.attributes {

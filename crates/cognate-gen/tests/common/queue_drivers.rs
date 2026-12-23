@@ -141,6 +141,23 @@ const CASES: &[Case] = &[
         )],
         "dispatch of `IssueInvoice`",
     ),
+    (
+        &[(JOB, CLASS, "class IssueInvoice implements ShouldQueue, \\Illuminate\\Contracts\\Queue\\ShouldBeUnique\n")],
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
+    ),
+    (
+        &[(JOB, CLASS, "class IssueInvoice implements ShouldQueue, \\Illuminate\\Contracts\\Queue\\ShouldBeUniqueUntilProcessing\n")],
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
+    ),
+    (
+        &[(JOB, CLASS, "class IssueInvoice implements ShouldQueue, \\Illuminate\\Contracts\\Queue\\ShouldBeEncrypted\n")],
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
+    ),
+    // `NotifyWarehouse` is a `ShouldQueueAfterCommit`.
+    (
+        &[(JOB, CLASS, "class IssueInvoice extends NotifyWarehouse implements ShouldQueue\n")],
+        "dispatch of `IssueInvoice`, whose queue options aren't read",
+    ),
 ];
 
 /// A copy of the app at `app` in `dir`, with `edits` made.

@@ -3027,6 +3027,10 @@ A dispatch is a gap too when the generator doesn't read what decides where or wh
 - one of those properties with a value, unless it is a literal `$connection`, `$queue` or
   `$afterCommit` of the job's own class (an empty `$middleware` is none);
 - `#[Connection]`, `#[Queue]` or `#[Delay]`;
+- an interface of `Illuminate\Contracts\Queue`, also through a parent or an interface of the app,
+  other than `ShouldQueue` and the job's own `ShouldQueueAfterCommit`: `ShouldBeUnique`,
+  `ShouldBeUniqueUntilProcessing` (the generated app takes no lock and would run the job twice) and
+  `ShouldBeEncrypted`;
 - `Queue::route()` or `Queue::forward()` (Laravel 13) anywhere in the app's code, which makes every
   dispatch a gap.
 
