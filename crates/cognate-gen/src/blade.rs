@@ -470,7 +470,8 @@ struct Mode {
 /// The view name of Laravel's own pagination links (`tailwind`, `simple-tailwind`).
 pub const PAGINATION: &str = "pagination::";
 
-/// The methods only a paginator has, as a view reads them.
+/// The methods only a paginator has, as a view reads them (`total()` is also a common name of a
+/// model's own).
 const PAGE_METHODS: &[&str] = &[
     "links",
     "hasPages",
@@ -479,7 +480,6 @@ const PAGE_METHODS: &[&str] = &[
     "currentPage",
     "lastPage",
     "perPage",
-    "total",
     "firstItem",
     "lastItem",
     "previousPageUrl",

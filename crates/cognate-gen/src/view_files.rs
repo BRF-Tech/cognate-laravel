@@ -447,6 +447,16 @@ impl<'f> Views<'f> {
                 });
             }
         }
+        // A handler has none to pass yet; a model's method of that name isn't a paginator's.
+        for v in &pages {
+            gaps.push(Gap {
+                class: GapClass::NotYet,
+                construct: "a paginator in a view".to_owned(),
+                location: Some(source.clone()),
+                evidence: format!("`${v}`"),
+                bridge: None,
+            });
+        }
         Ok(ViewEntry {
             source,
             gaps,
