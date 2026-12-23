@@ -132,6 +132,10 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         let units = route_units(&got);
         for id in [UP, COOKIE, ABOUT] {
             let unit = units[id];
+            if case.page.starts_with("@livewire") && id == ABOUT {
+                let why = &unit.bridged[0].how;
+                assert!(why.contains("not translated here: "), "{what}: {why}");
+            }
             // PHP answers the one that is kept.
             let status = if case.kept == Some(id) {
                 Status::Forwarded

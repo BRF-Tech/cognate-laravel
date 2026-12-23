@@ -878,14 +878,16 @@ pub(crate) fn analyze_with_tables(
                 .reason(format!(
                     "the body only calls package APIs that read the browser's request ({}); an adapter call runs without that request, so the route goes to PHP whole on its exact path",
                     gaps.iter().map(|g| format!("`{}`", g.construct)).collect::<Vec<_>>().join(", ")
-                ))
-                .reason(gaps.iter().map(|g| g.evidence.as_str()).collect::<Vec<_>>().join("; "));
+                ));
             for g in &gaps {
                 unit = unit.bridged(
                     Bridge::HttpForward,
                     g.construct.clone(),
                     g.location.clone(),
-                    format!("the route is forwarded to the PHP app on `{prefix}` (exact path)"),
+                    format!(
+                        "the route is forwarded to the PHP app on `{prefix}` (exact path): {}",
+                        g.evidence
+                    ),
                 );
             }
             b.units.push(unit);

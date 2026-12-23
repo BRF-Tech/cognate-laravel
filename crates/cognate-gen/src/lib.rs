@@ -378,7 +378,22 @@ fn analyze_with_models(
         && !r.routes.web.is_empty()
         && r.wiring(&facts).is_used()
     {
+        // Why the app needs PHP is what the first pass found: with PHP's session a page that reads
+        // the logged-in user is a gap of its own, which would hide it.
+        let first: BTreeMap<String, Vec<report::Bridged>> = r
+            .units
+            .into_iter()
+            .filter(|u| u.status == Status::Forwarded)
+            .map(|u| (u.id, u.bridged))
+            .collect();
         r = analyze_routes(true);
+        for u in &mut r.units {
+            if u.status == Status::Forwarded
+                && let Some(bridged) = first.get(&u.id)
+            {
+                u.bridged.clone_from(bridged);
+            }
+        }
     }
     // Add the required table descriptors only after the model and relation
     // analysis. In particular, a polymorphic relation must never see them.
