@@ -9,7 +9,9 @@ declare(strict_types=1);
  *
  *   php crates/cognate-gen/tests/fixtures/json-flags.php > crates/cognate-gen/tests/fixtures/json-flags.json
  *
- * Laravel 12 and 13 write the same cases. The tests of the generated routes-app read them on both
+ * Laravel 12 and 13 write the same cases but for `Js::from()`, whose text other than ASCII Laravel 13
+ * leaves as it is. `json-flags.php same` leaves that out, and `json-flags.php js`, run with Laravel 12,
+ * writes it alone: json-js-12.json. The tests of the generated routes-app read them on both
  * targets (crates/cognate-gen/tests/app-tests, crates/cognate-go-gen/tests/app-tests).
  */
 
@@ -69,6 +71,12 @@ foreach ([
         'blade' => Blade::render('@json($value)', ['value' => $value]),
         'script' => Blade::render('<script>let a = @json($value), b = {{ Illuminate\Support\Js::from($value) }}, c = @js($value);</script>', ['value' => $value]),
     ];
+}
+
+if (($argv[1] ?? '') === 'js') {
+    $cases = array_map(fn (array $c) => ['value' => $c['value'], 'js' => $c['js'], 'script' => $c['script']], $cases);
+} elseif (($argv[1] ?? '') === 'same') {
+    $cases = array_map(fn (array $c) => ['value' => $c['value'], 'encoded' => $c['encoded'], 'blade' => $c['blade']], $cases);
 }
 
 echo json_encode(['flags' => $flags, 'cases' => $cases], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n";

@@ -3,11 +3,13 @@
 
 //! The app's models, one file each.
 
+mod cask;
 mod crew;
 mod keg;
 mod open;
 mod tub;
 
+pub use cask::Cask;
 pub use crew::Crew;
 pub use keg::Keg;
 pub use open::Open;

@@ -142,12 +142,7 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
             } else {
                 Status::Generated
             };
-            assert_eq!(
-                unit.status,
-                status,
-                "{what}: {id}: {:?}",
-                unit.gaps
-            );
+            assert_eq!(unit.status, status, "{what}: {id}: {:?}", unit.gaps);
             assert_eq!(
                 !unit.bridged.is_empty(),
                 case.kept == Some(id),

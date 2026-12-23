@@ -49,10 +49,7 @@ pub fn check(app: &str, report: &Value, whole: &Whole) -> Vec<String> {
     }
 
     // The forwarded routes are the units with that status, and only their body says so.
-    let forwarded = routes
-        .iter()
-        .filter(|u| u["status"] == "forwarded")
-        .count();
+    let forwarded = routes.iter().filter(|u| u["status"] == "forwarded").count();
     let bodies = routes
         .iter()
         .filter(|u| u["details"]["body"] == "forwarded")

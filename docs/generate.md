@@ -945,7 +945,10 @@ routes) isn't translated: those routes are forwarded whole and PHP runs it there
   null when missing or empty; 501 for `false`, a list or an object, which PHP keeps as they are).
   The body is read and put back for the rest of the request
   (`crate::http::middleware::input_text`). `$a ?: $b` is lazy, so the body is only read when PHP
-  reads it;
+  reads it. An answer has the value as it was sent, `7` or `true` as well as text, with a
+  default of any type after `??` or `?:`. In a handler `$request->key` and `$request['key']` read
+  the same, unless the app takes a file in that field, the route has a parameter of that name or the
+  handler changes the input: those answer 501;
 - `$this->service->method(...)` on a constructor-injected app class that the services generator
   translated ([below](#application-services)): the service is constructed with `new()` and called
   with text, integers, floats and booleans; its `php_rt::Value` result is a JSON value, as PHP's
@@ -2886,7 +2889,10 @@ URLs keep PHP's form, and `withQueryString()` adds the request's other query val
 
 These answer 501: `cursorPaginate()`, `appends()`, `fragment()`, `withPath()`, `through()`, the
 other arguments of `paginate()`, a page of a many-to-many relation or of a limited or locked query,
-a model with a `$perPage` of its own, and a paginator in a view.
+and a model with a `$perPage` of its own.
+
+In a view, a page is looped over and `links()` prints Laravel's own Tailwind view. An app that
+publishes a pagination view of its own or calls `Paginator::useBootstrap()` gets a 501 there.
 
 **Measured.** 33 requests against Laravel 13.46.0 and 12.78.0
 (`crates/cognate-gen/tests/fixtures/api-pages.php`): status and JSON body on both targets.
@@ -3527,7 +3533,9 @@ rules, with the views it includes and extends:
   (`Illuminate/Support/Js.php:73-97`, `:133-144`): a string as its JSON between single quotes,
   `[]` and `{}` as they are, another array as `JSON.parse('..')` of its JSON encoded again, a
   number, boolean or null as its JSON; every encoding with `REQUIRED_FLAGS` (`JSON_HEX_TAG |
-  JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE`, `:26-32`). `{{ }}` doesn't
+  JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE`, `:26-32`; Laravel 12's
+  has no `JSON_UNESCAPED_UNICODE`, so the app's version in php-facts decides, and without one text
+  other than ASCII answers 501). `{{ }}` doesn't
   escape it: Blade's `e()` prints an `Htmlable` as its `toHtml()`. Inside another expression
   (`'a'.Js::from($x)`) it is text and is escaped, as in PHP. A second argument (flags) is a gap.
 - `@php($x = ..)` and `@php ... @endphp` whose statements are assignments to variables →
@@ -3579,9 +3587,14 @@ rules, with the views it includes and extends:
 - Whitespace is Blade's: a directive drops the newline after it (PHP drops the newline after
   `?>`), an echo keeps it.
 
-What isn't converted is a gap of the handler that renders the view, with the view's file and
-line: Livewire and Filament directives `third_party`, Blade components (`<x-...>`), the block form
-`@lang ... @endlang` and other directives `not_yet`.
+An anonymous component (`resources/views/components`) becomes a template of its own: its `@props`
+with their defaults, the attributes a tag passes for them, the default slot and named slots. A class
+component, `<x-dynamic-component>`, a component that reads `$attributes` and one of a package are
+gaps of the handler that renders the view.
+
+What isn't converted is a gap of that handler too, with the view's file and line: Livewire and
+Filament directives `third_party`, the block form `@lang ... @endlang` and other directives
+`not_yet`.
 
 ## Localization
 

@@ -7,6 +7,7 @@ package bootstrap
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 // Options is the application's configuration (laravel.Run(bootstrap.Options())).
 func Options() laravel.Options {
 	php.CognateRoutes = routes.Cognate
+	php.OwnSession = true
 	php.Views = resources.Views
 	php.ErrorViews["401"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["402"] = php.ErrorView{Before: "\n\n", After: "\n"}
@@ -86,9 +88,17 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 }
 
-// databaseURL is the URL of PHP's default connection (config/database.php's defaults).
+// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another
+// connection's name keeps the app from starting: it isn't taken for SQLite.
 func databaseURL(env *config.Env) string {
-	if env.String("DB_CONNECTION", "sqlite") == "pgsql" {
+	connection := env.Value("DB_CONNECTION", "sqlite", func(name string) (string, error) {
+		if name == "sqlite" || name == "pgsql" {
+			return name, nil
+		}
+
+		return "", fmt.Errorf("the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)", name)
+	})
+	if connection == "pgsql" {
 		u := url.URL{
 			Scheme: "postgres",
 			User:   url.UserPassword(env.String("DB_USERNAME", "root"), env.String("DB_PASSWORD", "")),

@@ -460,6 +460,11 @@ fn decoded_path(request: &Request) -> Vec<u8> {
     raw_url_decode(if path.is_empty() { "/" } else { path })
 }
 
+/// PHP's `rawurldecode`: `%XX` a byte, `+` itself.
+fn raw_url_decode(text: &str) -> Vec<u8> {
+    decode(text, false)
+}
+
 /// `Request::fullUrl()` (Http/Request.php): the URL without trailing `/`, then `?` (`/?` at the
 /// root) and the query string as Symfony normalizes it (`Request::normalizeQueryString`).
 fn full_url(request: &Request) -> String {
@@ -553,11 +558,6 @@ fn php_key_cmp(a: &[u8], b: &[u8]) -> std::cmp::Ordering {
 /// PHP's `urldecode`: `+` is a space, `%XX` a byte.
 fn url_decode(text: &str) -> Vec<u8> {
     decode(text, true)
-}
-
-/// PHP's `rawurldecode`: `%XX` a byte, `+` itself.
-fn raw_url_decode(text: &str) -> Vec<u8> {
-    decode(text, false)
 }
 
 fn decode(text: &str, plus: bool) -> Vec<u8> {
@@ -1402,7 +1402,7 @@ const ROUTE_NAMES: &[(&str, Option<&str>, &str)] = &[
 /// flash was there, they answer `500` instead of a page without it. Unknown is a reader: each
 /// says why the generator can't prove it doesn't read the flash.
 const FLASH_READERS: &[(&[&str], &str, Option<&str>)] = &[
-    // its handler `App\Http\Controllers\SkyController@flash` isn't translated (not translated yet: redirect()->with())
+    // its handler `App\Http\Controllers\SkyController@flash` isn't translated (not translated yet: ->with() on a redirect with the PHP app's session)
     (&["GET", "HEAD"], "/notes/{text}", None),
     // its handler `App\Http\Controllers\SkyController@whoami` isn't translated (not translated yet: ->…->get())
     (&["GET", "HEAD"], "/whoami", None),

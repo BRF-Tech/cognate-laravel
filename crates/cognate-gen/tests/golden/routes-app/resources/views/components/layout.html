@@ -1,0 +1,16 @@
+{% macro x_layout(title, wide, side) %}{% set slot = php_slot(caller()) %}{% set title = (title if (title is defined and title is not none) else "Ledger") %}{% set wide = (wide if (wide is defined and wide is not none) else false) %}<!doctype html>
+<html>
+<head><title>{{ (title)|php_echo }} - {{ (app_name)|php }}</title></head>
+<body>
+    <nav>
+        <a href="{{ (php_route("/ledger/{page}", {}, [1]))|php }}">First</a>
+        <a href="{{ (url("/login"))|php }}">Log in</a>
+    </nav>
+    {% if (session("success"))|php_truthy %}        <p>{{ (session("success"))|php }}</p>
+    {% endif %}    {% if (side is defined and side is not none) %}        <aside>{{ (side)|php_echo }}</aside>
+    {% endif %}    <main {% if (wide)|php_truthy %} class="wide" {% endif %}>
+        {{ (slot)|php_echo }}
+    </main>
+</body>
+</html>
+{% endmacro %}

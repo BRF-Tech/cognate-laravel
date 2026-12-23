@@ -8,6 +8,8 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -15,11 +17,13 @@ import (
 //
 // Routes: `GET|HEAD scoped/trashlets`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::all()).
-// - Trashlet::all() at app/Http/Controllers/TrashletController.php:13
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerIndex(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Trashlet]().WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // TrashletControllerAppMethod is PHP's `App\Http\Controllers\TrashletController@appMethod` (app/Http/Controllers/TrashletController.php:16).
@@ -37,8 +41,8 @@ func TrashletControllerAppMethod(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET|HEAD scoped/trashlets/bound-trashed/{trashlet}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:21
+// cognate-go: body not translated by Cognate (not translated yet: route model binding with soft-deleted models).
+// - route model binding with soft-deleted models at app/Http/Controllers/TrashletController.php:21
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func TrashletControllerBindTrashed(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -48,83 +52,177 @@ func TrashletControllerBindTrashed(r *web.Request, params []string) *web.Respons
 //
 // Routes: `GET|HEAD scoped/trashlets/bound/{trashlet}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:26
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerBind(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	trashlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", params[0]))
+	}
+	_ = trashlet_key
+	cognate_go1, err := php.First(r, model.Query[models.Trashlet]().Where("id", "=", trashlet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", trashlet_key))
+	}
+	cognate_go2 := *cognate_go1
+	trashlet := cognate_go2
+	_ = trashlet
+	return php.JSONResponse(trashlet, 200)
 }
 
 // TrashletControllerDelete is PHP's `App\Http\Controllers\TrashletController@delete` (app/Http/Controllers/TrashletController.php:31).
 //
 // Routes: `POST scoped/trashlets/bound/{trashlet}/delete`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:31
-// - ->delete() at app/Http/Controllers/TrashletController.php:33
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerDelete(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	trashlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", params[0]))
+	}
+	_ = trashlet_key
+	cognate_go1, err := php.First(r, model.Query[models.Trashlet]().Where("id", "=", trashlet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", trashlet_key))
+	}
+	cognate_go2 := *cognate_go1
+	trashlet := cognate_go2
+	_ = trashlet
+	cognateDeletedAt33 := php.Now(r)
+	_ = cognateDeletedAt33
+	cognate_go3 := php.Ptr(php.DBTime(cognateDeletedAt33))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := model.Query[models.Trashlet]().Where("id", "=", trashlet.ID).Update(r, db.Values{"deleted_at": cognate_go3, "updated_at": cognate_go4})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go5
+	trashlet.DeletedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt33)))
+	trashlet.UpdatedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt33)))
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
 // TrashletControllerForceDelete is PHP's `App\Http\Controllers\TrashletController@forceDelete` (app/Http/Controllers/TrashletController.php:38).
 //
 // Routes: `POST scoped/trashlets/bound/{trashlet}/force-delete`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:38
-// - ->forceDelete() at app/Http/Controllers/TrashletController.php:40
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerForceDelete(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	trashlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", params[0]))
+	}
+	_ = trashlet_key
+	cognate_go1, err := php.First(r, model.Query[models.Trashlet]().Where("id", "=", trashlet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", trashlet_key))
+	}
+	cognate_go2 := *cognate_go1
+	trashlet := cognate_go2
+	_ = trashlet
+	cognate_go3, err := model.Query[models.Trashlet]().Where("id", "=", trashlet.ID).Delete(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go3
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
 // TrashletControllerSave is PHP's `App\Http\Controllers\TrashletController@save` (app/Http/Controllers/TrashletController.php:45).
 //
 // Routes: `POST scoped/trashlets/bound/{trashlet}/save`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:45
-// - assignment to a property or array element at app/Http/Controllers/TrashletController.php:47
-// - ->save() at app/Http/Controllers/TrashletController.php:48
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerSave(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	trashlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", params[0]))
+	}
+	_ = trashlet_key
+	cognate_go1, err := php.First(r, model.Query[models.Trashlet]().Where("id", "=", trashlet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", trashlet_key))
+	}
+	cognate_go2 := *cognate_go1
+	trashlet := cognate_go2
+	_ = trashlet
+	cognate_go3 := trashlet.Code
+	_ = cognate_go3
+	trashlet.Code = "b"
+	if php.Changed(trashlet.Code, cognate_go3) {
+		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go5, err := model.Query[models.Trashlet]().Where("id", "=", trashlet.ID).Update(r, db.Values{"code": trashlet.Code, "updated_at": cognate_go4})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go5
+		trashlet.UpdatedAt = php.FromDB(cognate_go4)
+	}
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
 // TrashletControllerTrashed is PHP's `App\Http\Controllers\TrashletController@trashed` (app/Http/Controllers/TrashletController.php:53).
 //
 // Routes: `GET|HEAD scoped/trashlets/bound/{trashlet}/trashed`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:53
-// - ->trashed() at app/Http/Controllers/TrashletController.php:55
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerTrashed(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	trashlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", params[0]))
+	}
+	_ = trashlet_key
+	cognate_go1, err := php.First(r, model.Query[models.Trashlet]().Where("id", "=", trashlet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", trashlet_key))
+	}
+	cognate_go2 := *cognate_go1
+	trashlet := cognate_go2
+	_ = trashlet
+	return php.JSONResponse(php.Object{{Key: "t", Value: trashlet.DeletedAt != nil}}, 200)
 }
 
 // TrashletControllerCount is PHP's `App\Http\Controllers\TrashletController@count` (app/Http/Controllers/TrashletController.php:58).
 //
 // Routes: `GET|HEAD scoped/trashlets/count`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::count()).
-// - Trashlet::count() at app/Http/Controllers/TrashletController.php:60
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerCount(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Count(r, model.Query[models.Trashlet]().WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "n", Value: cognate_go1}}, 200)
 }
 
 // TrashletControllerCreate is PHP's `App\Http\Controllers\TrashletController@create` (app/Http/Controllers/TrashletController.php:63).
 //
 // Routes: `POST scoped/trashlets/create`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::create()).
-// - Trashlet::create() at app/Http/Controllers/TrashletController.php:65
-// - Trashlet::create() at app/Http/Controllers/TrashletController.php:65
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerCreate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Trashlet](r, "trashlets", db.Values{"code": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: cognate_go4.ID}}, 200)
 }
 
 // TrashletControllerDestroy is PHP's `App\Http\Controllers\TrashletController@destroy` (app/Http/Controllers/TrashletController.php:68).
@@ -149,19 +247,20 @@ func TrashletControllerDestroy(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD scoped/trashlets/exists`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::where()->exists()).
-// - Trashlet::where()->exists() at app/Http/Controllers/TrashletController.php:75
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerExists(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := model.Query[models.Trashlet]().WhereNull("deleted_at").Where("code", "=", "a").Exists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "e", Value: cognate_go1}}, 200)
 }
 
 // TrashletControllerFail is PHP's `App\Http\Controllers\TrashletController@fail` (app/Http/Controllers/TrashletController.php:78).
 //
 // Routes: `GET|HEAD scoped/trashlets/fail/{id}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:80` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerFail(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -171,15 +270,19 @@ func TrashletControllerFail(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	return php.NotTranslated()
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Trashlet]().WhereNull("deleted_at"), cognate_go2, cognate_go2, "App\\Models\\Trashlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go3, 200)
 }
 
 // TrashletControllerFind is PHP's `App\Http\Controllers\TrashletController@find` (app/Http/Controllers/TrashletController.php:83).
 //
 // Routes: `GET|HEAD scoped/trashlets/find/{id}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:85` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerFind(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -189,38 +292,70 @@ func TrashletControllerFind(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	return php.NotTranslated()
+	cognate_go2, err := php.QueryFind(r, model.Query[models.Trashlet]().WhereNull("deleted_at"), id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
 }
 
 // TrashletControllerFirst is PHP's `App\Http\Controllers\TrashletController@first` (app/Http/Controllers/TrashletController.php:88).
 //
 // Routes: `GET|HEAD scoped/trashlets/first`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::query()->first()).
-// - Trashlet::query()->first() at app/Http/Controllers/TrashletController.php:90
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerFirst(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.First(r, model.Query[models.Trashlet]().WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // TrashletControllerFirstOrCreate is PHP's `App\Http\Controllers\TrashletController@firstOrCreate` (app/Http/Controllers/TrashletController.php:93).
 //
 // Routes: `POST scoped/trashlets/first-or-create`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::firstOrCreate()).
-// - Trashlet::firstOrCreate() at app/Http/Controllers/TrashletController.php:95
-// - Trashlet::firstOrCreate() at app/Http/Controllers/TrashletController.php:95
+// cognate-go: body not translated by Cognate (not translated yet: firstOrCreate() on a filtered query).
+// - firstOrCreate() on a filtered query at app/Http/Controllers/TrashletController.php:95
+// - firstOrCreate() on a filtered query at app/Http/Controllers/TrashletController.php:95
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func TrashletControllerFirstOrCreate(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// TrashletControllerRelationQuery is PHP's `App\Http\Controllers\TrashletController@relationQuery` (app/Http/Controllers/TrashletController.php:98).
+// TrashletControllerRelationPage is PHP's `App\Http\Controllers\TrashletController@relationPage` (app/Http/Controllers/TrashletController.php:98).
+//
+// Routes: `GET|HEAD scoped/trashlets/holdlet-page/{holdlet}`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func TrashletControllerRelationPage(r *web.Request, params []string) *web.Response {
+	holdlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Holdlet", params[0]))
+	}
+	_ = holdlet_key
+	cognate_go1, err := php.Bind[models.Holdlet](r, holdlet_key, "App\\Models\\Holdlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	holdlet := cognate_go1
+	_ = holdlet
+	cognate_go2, err := php.LoadWhere(r, holdlet, "trashlets", func(q *model.Builder[models.Trashlet]) *model.Builder[models.Trashlet] {
+		return q.WhereNull("deleted_at")
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoadedOne(&cognate_go2, "trashlets")
+	return php.View(r, "holdlet", php.Object{{Key: "holdlet", Value: cognate_go2}})
+}
+
+// TrashletControllerRelationQuery is PHP's `App\Http\Controllers\TrashletController@relationQuery` (app/Http/Controllers/TrashletController.php:103).
 //
 // Routes: `GET|HEAD scoped/trashlets/holdlet-query/{holdlet}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:100` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerRelationQuery(r *web.Request, params []string) *web.Response {
 	holdlet_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -233,14 +368,18 @@ func TrashletControllerRelationQuery(r *web.Request, params []string) *web.Respo
 	}
 	holdlet := cognate_go1
 	_ = holdlet
-	return php.NotTranslated()
+	cognate_go2, err := php.Get(r, model.Query[models.Trashlet]().Where("holdlet_id", "=", holdlet.ID).WhereNotNull("holdlet_id").WhereNull("deleted_at").OrderBy("id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go2, 200)
 }
 
-// TrashletControllerRelation is PHP's `App\Http\Controllers\TrashletController@relation` (app/Http/Controllers/TrashletController.php:103).
+// TrashletControllerRelation is PHP's `App\Http\Controllers\TrashletController@relation` (app/Http/Controllers/TrashletController.php:108).
 //
 // Routes: `GET|HEAD scoped/trashlets/holdlet/{id}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:105` (its first gap); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:110` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func TrashletControllerRelation(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
@@ -254,89 +393,108 @@ func TrashletControllerRelation(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// TrashletControllerRelationWith is PHP's `App\Http\Controllers\TrashletController@relationWith` (app/Http/Controllers/TrashletController.php:108).
+// TrashletControllerRelationWith is PHP's `App\Http\Controllers\TrashletController@relationWith` (app/Http/Controllers/TrashletController.php:113).
 //
 // Routes: `GET|HEAD scoped/trashlets/holdlets-with`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: with() of a relation to a model PHP keeps).
-// - with() of a relation to a model PHP keeps at app/Http/Controllers/TrashletController.php:110
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerRelationWith(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Holdlet]().OrderBy("id").WithWhere("trashlets", func(q *model.Builder[models.Trashlet]) *model.Builder[models.Trashlet] {
+		return q.WhereNull("deleted_at")
+	}))
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoaded(cognate_go1, "trashlets")
+	return php.JSONResponse(cognate_go1, 200)
 }
 
-// TrashletControllerOnlyTrashed is PHP's `App\Http\Controllers\TrashletController@onlyTrashed` (app/Http/Controllers/TrashletController.php:113).
+// TrashletControllerOnlyTrashed is PHP's `App\Http\Controllers\TrashletController@onlyTrashed` (app/Http/Controllers/TrashletController.php:118).
 //
 // Routes: `GET|HEAD scoped/trashlets/only-trashed`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::onlyTrashed()->get()).
-// - Trashlet::onlyTrashed()->get() at app/Http/Controllers/TrashletController.php:115
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerOnlyTrashed(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Trashlet]().WhereNotNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }
 
-// TrashletControllerPluck is PHP's `App\Http\Controllers\TrashletController@pluck` (app/Http/Controllers/TrashletController.php:118).
+// TrashletControllerPluck is PHP's `App\Http\Controllers\TrashletController@pluck` (app/Http/Controllers/TrashletController.php:123).
 //
 // Routes: `GET|HEAD scoped/trashlets/pluck`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::pluck()).
-// - Trashlet::pluck() at app/Http/Controllers/TrashletController.php:120
+// cognate-go: body not translated by Cognate (not translated yet: Eloquent `Trashlet::pluck()`).
+// - Eloquent `Trashlet::pluck()` at app/Http/Controllers/TrashletController.php:125
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func TrashletControllerPluck(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// TrashletControllerQueryDelete is PHP's `App\Http\Controllers\TrashletController@queryDelete` (app/Http/Controllers/TrashletController.php:123).
+// TrashletControllerQueryDelete is PHP's `App\Http\Controllers\TrashletController@queryDelete` (app/Http/Controllers/TrashletController.php:128).
 //
 // Routes: `POST scoped/trashlets/query-delete`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::where()->delete()).
-// - Trashlet::where()->delete() at app/Http/Controllers/TrashletController.php:125
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerQueryDelete(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3, err := model.Query[models.Trashlet]().WhereNull("deleted_at").Where("code", "=", "a").Update(r, db.Values{"deleted_at": cognate_go1, "updated_at": cognate_go2})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "n", Value: cognate_go3}}, 200)
 }
 
-// TrashletControllerQueryForceDelete is PHP's `App\Http\Controllers\TrashletController@queryForceDelete` (app/Http/Controllers/TrashletController.php:128).
+// TrashletControllerQueryForceDelete is PHP's `App\Http\Controllers\TrashletController@queryForceDelete` (app/Http/Controllers/TrashletController.php:133).
 //
 // Routes: `POST scoped/trashlets/query-force-delete`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::where()->forceDelete()).
-// - Trashlet::where()->forceDelete() at app/Http/Controllers/TrashletController.php:130
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerQueryForceDelete(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := model.Query[models.Trashlet]().WhereNull("deleted_at").Where("code", "=", "a").Delete(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "n", Value: cognate_go1}}, 200)
 }
 
-// TrashletControllerQueryRestore is PHP's `App\Http\Controllers\TrashletController@queryRestore` (app/Http/Controllers/TrashletController.php:133).
+// TrashletControllerQueryRestore is PHP's `App\Http\Controllers\TrashletController@queryRestore` (app/Http/Controllers/TrashletController.php:138).
 //
 // Routes: `POST scoped/trashlets/query-restore`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: ->…->restore()).
-// - ->…->restore() at app/Http/Controllers/TrashletController.php:135
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerQueryRestore(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go2, err := model.Query[models.Trashlet]().Where("code", "=", "a").Update(r, db.Values{"deleted_at": nil, "updated_at": cognate_go1})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "n", Value: cognate_go2}}, 200)
 }
 
-// TrashletControllerQueryUpdate is PHP's `App\Http\Controllers\TrashletController@queryUpdate` (app/Http/Controllers/TrashletController.php:138).
+// TrashletControllerQueryUpdate is PHP's `App\Http\Controllers\TrashletController@queryUpdate` (app/Http/Controllers/TrashletController.php:143).
 //
 // Routes: `POST scoped/trashlets/query-update`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::where()->update()).
-// - Trashlet::where()->update() at app/Http/Controllers/TrashletController.php:140
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerQueryUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "b"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3, err := model.Query[models.Trashlet]().WhereNull("deleted_at").Where("code", "=", "a").Update(r, db.Values{"code": cognate_go1, "updated_at": cognate_go2})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "n", Value: cognate_go3}}, 200)
 }
 
-// TrashletControllerRestore is PHP's `App\Http\Controllers\TrashletController@restore` (app/Http/Controllers/TrashletController.php:143).
+// TrashletControllerRestore is PHP's `App\Http\Controllers\TrashletController@restore` (app/Http/Controllers/TrashletController.php:148).
 //
 // Routes: `POST scoped/trashlets/restore/{id}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:145` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerRestore(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -346,27 +504,50 @@ func TrashletControllerRestore(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	return php.NotTranslated()
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Trashlet](), cognate_go2, cognate_go2, "App\\Models\\Trashlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	trashlet := cognate_go3
+	_ = trashlet
+	cognate_go4 := trashlet.DeletedAt
+	_ = cognate_go4
+	trashlet.DeletedAt = nil
+	if php.OptTimeChanged(trashlet.DeletedAt, cognate_go4) {
+		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go6, err := model.Query[models.Trashlet]().Where("id", "=", trashlet.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(trashlet.DeletedAt), "updated_at": cognate_go5})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go6
+		trashlet.UpdatedAt = php.FromDB(cognate_go5)
+	}
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
-// TrashletControllerWhere is PHP's `App\Http\Controllers\TrashletController@where` (app/Http/Controllers/TrashletController.php:151).
+// TrashletControllerWhere is PHP's `App\Http\Controllers\TrashletController@where` (app/Http/Controllers/TrashletController.php:156).
 //
 // Routes: `GET|HEAD scoped/trashlets/where`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::where()->get()).
-// - Trashlet::where()->get() at app/Http/Controllers/TrashletController.php:153
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerWhere(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Trashlet]().WhereNull("deleted_at").Where("code", "=", "a"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }
 
-// TrashletControllerWithTrashed is PHP's `App\Http\Controllers\TrashletController@withTrashed` (app/Http/Controllers/TrashletController.php:156).
+// TrashletControllerWithTrashed is PHP's `App\Http\Controllers\TrashletController@withTrashed` (app/Http/Controllers/TrashletController.php:161).
 //
 // Routes: `GET|HEAD scoped/trashlets/with-trashed`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Trashlet::withTrashed()->get()).
-// - Trashlet::withTrashed()->get() at app/Http/Controllers/TrashletController.php:158
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerWithTrashed(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Trashlet]())
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }

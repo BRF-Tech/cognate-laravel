@@ -24,6 +24,7 @@ type Keg struct {
 	State            string     `db:"state,default"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
+	Cask             *Cask      `model:"belongs_to,foreign_key=cask_id,owner_key=id"`
 	cognate_goLoaded []string
 }
 
@@ -41,6 +42,11 @@ func (m *Keg) PHPLoaded(relations ...string) {
 	}
 }
 
+// PHPLoadedRelations returns the top-level relation names to load again on refresh.
+func (m *Keg) PHPLoadedRelations() []string {
+	return slices.Clone(m.cognate_goLoaded)
+}
+
 // PHPArray is Eloquent's toArray(): the attributes without `$hidden`, then the loaded
 // relations.
 func (m Keg) PHPArray() php.Object {
@@ -56,6 +62,12 @@ func (m Keg) PHPArray() php.Object {
 	out = append(out, php.Pair{Key: "state", Value: m.State})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
+	for _, name := range m.cognate_goLoaded {
+		switch name {
+		case "cask":
+			out = append(out, php.Pair{Key: "cask", Value: m.Cask})
+		}
+	}
 
 	return out
 }

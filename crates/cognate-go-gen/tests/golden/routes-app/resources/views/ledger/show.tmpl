@@ -1,0 +1,11 @@
+{{startSlot}}
+        <a href="{{out (php (route "/ledger/{page}" (dict) (dict "page" (arith "+" (get $ "page") 1) "tab" "a b" "q" "x&y")))}}">Next</a>
+    {{$x_slot_side := endSlot}}{{/*cognate-go:component views/components/layout.tmpl*/}}{{startSlot}}
+     
+    <ul>
+        {{range $cognateLoop := (loops (items (get $ "rows")))}}{{$loop := index $cognateLoop 0}}{{$cognatePair := index $cognateLoop 1}}{{$name := index $cognatePair 0}}{{$count := index $cognatePair 1}}            {{/*cognate-go:component views/components/ledger/row.tmpl*/}}{{startSlot}}no. {{out (php (get $loop "index"))}}{{component "views/components/ledger/row.tmpl" "name" $name "count" $count "lastOne" (get $loop "last")}}        {{end}}        {{/*cognate-go:component views/components/ledger/row.tmpl*/}}{{startSlot}}{{component "views/components/ledger/row.tmpl" "name" "a &amp; b"}}        {{/*cognate-go:component views/components/ledger/row.tmpl*/}}{{startSlot}}{{component "views/components/ledger/row.tmpl" "name" (get $ "title") "count" (get $ "gone")}}    </ul>
+    {{/*cognate-go:component views/components/note.tmpl*/}}{{startSlot}}
+        Slots <b>keep</b> their HTML, {{out (php "<not this>")}}.
+    {{component "views/components/note.tmpl" "kind" "plain"}}    <a href="{{out (php (route "/ledger/{page}" (dict) (list (get $ "page"))))}}">This</a>
+    <a href="{{out (php (url "/ledger-form"))}}">Form</a>
+{{component "views/components/layout.tmpl" "title" (get $ "title") "wide" true "side" $x_slot_side}}

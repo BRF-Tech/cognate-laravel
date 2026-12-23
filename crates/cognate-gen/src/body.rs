@@ -16,6 +16,8 @@ pub mod changes;
 pub mod coll;
 #[path = "body_resolve.rs"]
 pub mod computed;
+#[path = "body_counts.rs"]
+pub(crate) mod counts;
 #[path = "body_created.rs"]
 pub mod created;
 #[path = "body_deletes.rs"]
@@ -30,10 +32,10 @@ pub mod hooks;
 pub mod http;
 #[path = "body_island.rs"]
 pub mod island;
-#[path = "body_login.rs"]
-pub mod login;
 #[path = "body_loads.rs"]
 pub mod loads;
+#[path = "body_login.rs"]
+pub mod login;
 #[path = "body_loops.rs"]
 pub mod loops;
 #[path = "body_mass.rs"]
@@ -50,8 +52,6 @@ pub mod resource;
 pub mod seed;
 #[path = "body_session.rs"]
 pub mod session;
-#[path = "body_counts.rs"]
-pub(crate) mod counts;
 #[path = "body_soft.rs"]
 pub mod soft;
 #[path = "body_try.rs"]
@@ -2015,10 +2015,7 @@ pub fn translate(
                         .unwrap_or_default(),
                     key: Box::new(E::Var(format!("{name}_key"), key_ty.clone())),
                     column: bind_columns.get(name).cloned(),
-                    soft: ctx
-                        .app
-                        .and_then(|a| a.model(model))
-                        .is_some_and(|m| m.soft),
+                    soft: ctx.app.and_then(|a| a.model(model)).is_some_and(|m| m.soft),
                 },
                 mutable: false,
             });
@@ -5017,8 +5014,7 @@ impl T<'_, '_> {
                         continue;
                     };
                     data_tys.push(ty.clone());
-                    let uncounted =
-                        matches!(&i.value, Expr::Var(v) if self.uncounted.contains(v));
+                    let uncounted = matches!(&i.value, Expr::Var(v) if self.uncounted.contains(v));
                     passed.push((k.clone(), matches!(ty, Ty::Page(_)), uncounted));
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
@@ -5052,6 +5048,10 @@ impl T<'_, '_> {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
                                     || self.counts_on(&i.value, prop)
+                                    || loaded.contains(prop)
+                                    // `deep` loads every relation the view reads, one whose
+                                    // definition orders it too.
+                                    || !deep.is_empty() && self.relation_reach(m, prop)
                                 {
                                     continue;
                                 }
@@ -5841,6 +5841,10 @@ impl T<'_, '_> {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
                                     || self.counts_on(&i.value, prop)
+                                    || loaded.contains(prop)
+                                    // `deep` loads every relation the view reads, one whose
+                                    // definition orders it too.
+                                    || !deep.is_empty() && self.relation_reach(m, prop)
                                 {
                                     continue;
                                 }
@@ -6248,6 +6252,20 @@ impl T<'_, '_> {
                 args: vec![raw, self.json((**d).clone(), ty)],
             }));
         }
+        // `$request->input('a') ?? $request->input('b')` too.
+        if let E::App(x) = &v
+            && let AppE::Php {
+                op: "or_else",
+                args,
+            } = &**x
+            && let [l, r] = args.as_slice()
+            && let Some(raw) = l.input_raw(true)
+        {
+            return E::App(Box::new(AppE::Php {
+                op: "json_or",
+                args: vec![raw, self.json(r.clone(), ty)],
+            }));
+        }
         // `$request->input('key') ?: $d` answers the value as the request sent it too: 7, not "7".
         if let E::Elvis(l, d, _) = &v
             && let Some(raw) = l.input_raw(false)
@@ -6535,6 +6553,20 @@ impl T<'_, '_> {
         let (a, at) = self.expr(line, cond)?;
         let (b, bt) = self.expr(line, otherwise)?;
         let text = |t: &Ty| matches!(t, Ty::Str) || matches!(t, Ty::Opt(x) if **x == Ty::Str);
+        // `$request->input('key') ?: 5`: the value as the request sent it, or the default.
+        if !(text(&at) && text(&bt))
+            && matches!(at, Ty::Opt(_))
+            && let Some(raw) = a.input_raw(true)
+        {
+            return Some((
+                E::IfElse(
+                    Box::new(E::JsonTruthy(Box::new(raw.clone()))),
+                    Box::new(raw),
+                    Box::new(self.to_json(b, &bt)),
+                ),
+                Ty::Json,
+            ));
+        }
         if !text(&at) || !text(&bt) {
             self.gap(
                 line,
@@ -7110,7 +7142,13 @@ impl T<'_, '_> {
                     ))
                 }
                 // The query carries `SoftDeletingScope`'s condition.
-                ("all", 0) if self.ctx.app.and_then(|a| a.model(&model)).is_some_and(|m| m.soft) => {
+                ("all", 0)
+                    if self
+                        .ctx
+                        .app
+                        .and_then(|a| a.model(&model))
+                        .is_some_and(|m| m.soft) =>
+                {
                     self.expr(line, &soft::every_row(class))
                 }
                 ("all", 0) => Some((

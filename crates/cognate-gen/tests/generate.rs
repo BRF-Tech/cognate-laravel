@@ -156,10 +156,10 @@ use std::path::{Path, PathBuf};
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
-#[path = "common/framework_routes.rs"]
-mod framework_routes;
 #[path = "common/form_requests.rs"]
 mod form_requests;
+#[path = "common/framework_routes.rs"]
+mod framework_routes;
 #[path = "common/load_order.rs"]
 mod load_order;
 #[path = "common/login.rs"]
@@ -1775,7 +1775,27 @@ fn a_guard_prefix_stops_before_the_first_write() {
     let fathom = generated_of("FathomletController");
     assert_eq!(
         generated.report.routes.complete - fathom,
-        5 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 3 + 1 + 2 + 1
+        5 + 1
+            + safe
+            + plumb
+            + 3
+            + 2
+            + 11
+            + 2
+            + 4
+            + 4
+            + 1
+            + 4
+            + 3
+            + 4
+            + 1
+            + 1
+            + 2
+            + 2
+            + 3
+            + 1
+            + 2
+            + 1
     );
 }
 
@@ -2447,7 +2467,10 @@ fn a_login_in_php_s_session_is_not_asked_of_the_app_s_own_guard() {
             ("len/{word}", "guest", "RedirectIfAuthenticated"),
         ] {
             let route = routes.iter_mut().find(|r| r["uri"] == uri).unwrap();
-            route["middleware"].as_array_mut().unwrap().push(name.into());
+            route["middleware"]
+                .as_array_mut()
+                .unwrap()
+                .push(name.into());
             route["middleware_expanded"]
                 .as_array_mut()
                 .unwrap()
@@ -8498,7 +8521,10 @@ fn a_query_of_a_soft_deleted_model_leaves_the_deleted_rows_out() {
     soft_deletes::check(
         "::deleted_at.is_null()",
         "::deleted_at.is_not_null()",
-        &["src/jobs/rename_trashlet.rs", "src/console/count_trashlets.rs"],
+        &[
+            "src/jobs/rename_trashlet.rs",
+            "src/console/count_trashlets.rs",
+        ],
     );
 }
 

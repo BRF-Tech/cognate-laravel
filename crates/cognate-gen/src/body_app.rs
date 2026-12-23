@@ -851,10 +851,7 @@ pub enum AppE {
     /// `$request->safe()->only([...])` and `except([...])`: the validated input `of`, and the rule
     /// keys of it that are left, in the order PHP gives them (those the request hasn't got are
     /// left out).
-    ValidatedPick {
-        of: Box<E>,
-        keys: Vec<String>,
-    },
+    ValidatedPick { of: Box<E>, keys: Vec<String> },
     /// No value yet of a variable of this optional type.
     NoneOf(Ty),
     /// An object the container gives a body: a container singleton the app's service providers
@@ -1165,11 +1162,7 @@ impl QEnd {
     pub fn gives_models(&self) -> bool {
         matches!(
             self,
-            QEnd::Get
-                | QEnd::Page(..)
-                | QEnd::First
-                | QEnd::FirstOrFail
-                | QEnd::Find(..)
+            QEnd::Get | QEnd::Page(..) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
         )
     }
 }
@@ -2319,7 +2312,10 @@ impl T<'_, '_> {
         let rules = self.app()?.input_keys.borrow().get(name).cloned()?;
         let named: Vec<&str> = args[1..].iter().filter_map(|a| a.value.as_str()).collect();
         let under = |key: &str, of: &str| {
-            key == of || key.strip_prefix(of).is_some_and(|rest| rest.starts_with('.'))
+            key == of
+                || key
+                    .strip_prefix(of)
+                    .is_some_and(|rest| rest.starts_with('.'))
         };
         let left: Vec<String> = if only {
             named
@@ -4228,6 +4224,21 @@ impl T<'_, '_> {
     }
 
     fn unwrap_or(&mut self, line: u32, lv: E, lt: Ty, rv: E, rt: Ty) -> Option<(E, Ty)> {
+        // `$request->input('key') ?? 5`: the value as the request sent it, or the default.
+        if let Ty::Opt(inner) = &lt
+            && !matches!(&rt, Ty::Null | Ty::Opt(_))
+            && **inner != rt
+            && let Some(raw) = lv.input_raw(true)
+        {
+            let d = self.to_json(rv, &rt);
+            return Some((
+                E::App(Box::new(AppE::Php {
+                    op: "json_or",
+                    args: vec![raw, d],
+                })),
+                Ty::Json,
+            ));
+        }
         match (&lt, &rt) {
             (Ty::Json, _) => {
                 let d = self.to_json(rv, &rt);
@@ -4717,7 +4728,10 @@ impl T<'_, '_> {
             match cur {
                 Expr::MethodCall { object, method, .. }
                     if n == 0
-                        && matches!(method.as_str(), "delete" | "update" | "forceDelete" | "restore")
+                        && matches!(
+                            method.as_str(),
+                            "delete" | "update" | "forceDelete" | "restore"
+                        )
                         && matches!(
                             &**object,
                             Expr::MethodCall { .. } | Expr::StaticCall { .. }
@@ -7333,11 +7347,7 @@ impl T<'_, '_> {
 
     /// The orders of the relations on `paths`, as their definitions give them, for
     /// [`AppE::ViewLoad`]. `None` with a gap for one on a column the model doesn't map.
-    pub(super) fn relation_orders(
-        &mut self,
-        line: u32,
-        paths: &[LoadPath],
-    ) -> Option<LoadClauses> {
+    pub(super) fn relation_orders(&mut self, line: u32, paths: &[LoadPath]) -> Option<LoadClauses> {
         let mut out = LoadClauses::new();
         for path in paths {
             for n in 1..=path.len() {
@@ -7377,7 +7387,11 @@ impl T<'_, '_> {
         );
         let (Some(m), true) = (target, known) else {
             let at = format!("`{}::{}`", step.0, rel.php_name);
-            self.app_gap(line, "load() with a constraint on a relation of this kind", at);
+            self.app_gap(
+                line,
+                "load() with a constraint on a relation of this kind",
+                at,
+            );
             return None;
         };
         // A related row that is deleted is null in PHP: the field has to be optional.
@@ -7497,7 +7511,11 @@ impl T<'_, '_> {
                 before.contains(p) || self.php_loaded.iter().any(|(v, _, q)| v == var && q == p)
             })
         {
-            self.app_gap(line, "load() of a relation loaded before", format!("`${var}`"));
+            self.app_gap(
+                line,
+                "load() of a relation loaded before",
+                format!("`${var}`"),
+            );
             return None;
         }
         // PHP registers what a branch loaded for the rest of the body only when it ran.
@@ -7563,9 +7581,11 @@ impl T<'_, '_> {
         self.relation_reach(model, path)
             && self.relation_steps(model, path).is_some_and(|steps| {
                 steps.iter().all(|(m, field)| {
-                    self.app()
-                        .and_then(|a| a.model(m))
-                        .is_some_and(|m| m.relations.iter().any(|r| r.field == *field && r.order.is_empty()))
+                    self.app().and_then(|a| a.model(m)).is_some_and(|m| {
+                        m.relations
+                            .iter()
+                            .any(|r| r.field == *field && r.order.is_empty())
+                    })
                 })
             })
     }
@@ -8788,7 +8808,8 @@ impl T<'_, '_> {
                 }
             };
             if let Some(op) = op {
-                q.filters.push((super::soft::DELETED_AT.to_owned(), op, E::Null));
+                q.filters
+                    .push((super::soft::DELETED_AT.to_owned(), op, E::Null));
             }
             links.retain(|l| !trashed(l));
         }

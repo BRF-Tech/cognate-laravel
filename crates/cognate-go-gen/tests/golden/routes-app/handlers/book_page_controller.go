@@ -25,7 +25,7 @@ func BookPageControllerBooks(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go2, err := php.PageState(r, cognate_go1, php.InputInteger(php.InputOpt(r, "per_page"), int64(15)), 3, false, "&laquo; Previous", "Next &raquo;")
+	cognate_go2, err := php.PageState(r, cognate_go1, php.InputInteger(php.InputOpt(r, "per_page"), int64(15)), 3, false, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -65,7 +65,7 @@ func BookPageControllerKept(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go2, err := php.PageState(r, cognate_go1, int64(1), 1, true, "&laquo; Previous", "Next &raquo;")
+	cognate_go2, err := php.PageState(r, cognate_go1, int64(1), 1, true, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -97,7 +97,7 @@ func BookPageControllerOwn(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go2, err := php.PageState(r, cognate_go1, int64(2), 3, false, "&laquo; Previous", "Next &raquo;")
+	cognate_go2, err := php.PageState(r, cognate_go1, int64(2), 3, false, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -121,7 +121,7 @@ func BookPageControllerRest(r *web.Request, params []string) *web.Response {
 	if why := php.InputNotHere(r); why != "" {
 		return web.Fail(php.NotTranslatedHere(why))
 	}
-	cognate_go1, err := php.PageState(r, int64(-1), php.InputInteger(php.InputOpt(r, "per_page"), int64(0)), 3, false, "&laquo; Previous", "Next &raquo;")
+	cognate_go1, err := php.PageState(r, int64(-1), php.InputInteger(php.InputOpt(r, "per_page"), int64(0)), 3, false, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -173,7 +173,7 @@ func BookPageControllerJson(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go3, err := php.PageState(r, cognate_go2, int64(1), 3, true, "&laquo; Previous", "Next &raquo;")
+	cognate_go3, err := php.PageState(r, cognate_go2, int64(1), 3, true, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -197,7 +197,7 @@ func BookPageControllerSimple(r *web.Request, params []string) *web.Response {
 	if why := php.InputNotHere(r); why != "" {
 		return web.Fail(php.NotTranslatedHere(why))
 	}
-	cognate_go1, err := php.PageState(r, int64(-1), int64(8), 3, true, "&laquo; Previous", "Next &raquo;")
+	cognate_go1, err := php.PageState(r, int64(-1), int64(8), 3, true, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
 	if err != nil {
 		return web.Fail(err)
 	}

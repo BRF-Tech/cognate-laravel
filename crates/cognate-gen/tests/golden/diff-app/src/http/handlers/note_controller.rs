@@ -25,7 +25,8 @@ pub async fn index() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/notes`.
 ///
-/// cognate: body not translated (not translated yet: call of `NoteController::create()`, not translated).
+/// cognate: body not translated (not translated yet: the logged-in user).
+/// - the logged-in user at app/Http/Controllers/NoteController.php:47: `POST api/notes` has no session to find a user in
 /// - call of `NoteController::create()`, not translated at app/Http/Controllers/NoteController.php:47: trim() with these argument types at app/Http/Controllers/NoteController.php:91
 /// - ->…->header() at app/Http/Controllers/NoteController.php:49
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -88,19 +89,19 @@ pub async fn update(Params(note_key): Params<i64>, mut request: laravel::http::R
 ///
 /// Routes: `POST api/notes/{note}/attachments`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/NoteController.php:73` (its first gap); from there it answers
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/NoteController.php:74` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - $request->validate() at app/Http/Controllers/NoteController.php:73
 /// - $request->file() at app/Http/Controllers/NoteController.php:74
 /// - ->getClientOriginalName() at app/Http/Controllers/NoteController.php:75
 /// - undefined variable at app/Http/Controllers/NoteController.php:83
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn attach(Params(note_key): Params<i64>) -> laravel::Result<Response> {
+pub async fn attach(Params(note_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let note = match Note::find(note_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NoteController.php:73, isn't translated (see cognate/report.json)"));
+    let cognate_valid0 = crate::http::rules::validate::<NoteAttachInput>(&mut request, &[]).await?;
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NoteController.php:74, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\NoteController@preview` (app/Http/Controllers/NoteController.php:36).

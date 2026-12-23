@@ -3579,6 +3579,7 @@ impl Builder {
                     body::login::open(&mut f, &mut guard, key);
                     inputs::name_validated(&mut f.body);
                     form_request::read_fields(&mut f, uri_params);
+                    form_request::read_input(&mut f, uri_params);
                     app.guard.replace(guard);
                     // Inputs for every validate() in the body.
                     let calls = inputs::validate_calls(&f.body);
@@ -3589,10 +3590,12 @@ impl Builder {
                         // it, and the translated body asks it.
                         let form = form.as_ref().filter(|_| i == 0);
                         let auth = match (inputs::authorization(&routes), form) {
-                            (Authorization::Undecided { .. }, Some(o)) => Authorization::FormRequest {
-                                class: o.class.clone(),
-                                authorize: o.authorize.clone(),
-                            },
+                            (Authorization::Undecided { .. }, Some(o)) => {
+                                Authorization::FormRequest {
+                                    class: o.class.clone(),
+                                    authorize: o.authorize.clone(),
+                                }
+                            }
                             (auth, _) => auth,
                         };
                         let input_module = format!("{module}_inputs");

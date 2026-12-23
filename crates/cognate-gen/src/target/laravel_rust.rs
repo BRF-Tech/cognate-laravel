@@ -398,9 +398,10 @@ impl Target for LaravelRust {
                 let tests = views
                     .find("\n#[cfg(test)]\nmod tests")
                     .unwrap_or(views.len());
+                let major = format!("LARAVEL_MAJOR: Option<u64> = {:?};", app.laravel_major);
                 format!(
                     "{}\n{}{}",
-                    &views[..tests],
+                    views[..tests].replacen("LARAVEL_MAJOR: Option<u64> = None;", &major, 1),
                     include_str!("../../templates/laravel-rust/view_compare.rs"),
                     &views[tests..]
                 )

@@ -3,4 +3,5 @@
 
 //! Validated inputs, from the PHP app's inline `validate()` calls.
 
+pub mod ping_controller_inputs;
 pub mod scabbard_controller_inputs;

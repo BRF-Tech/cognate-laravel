@@ -41,8 +41,9 @@ pub async fn dispatch_notes_post(method: laravel::http::Method, Params(segments)
         LazyLock::new(|| Regex::new(r"(?s)^(?P<post>[a-z-]+)$").expect("cognate compiled this regex"));
     // GET|HEAD api/notes/{post:slug}
     if chosen == Some("GET|HEAD api/notes/{post:slug}")
-        && C1_POST.is_match(segment(&segments, "post")) {
-        return super::keyed_controller::post().await;
+        && let Some(c1_post) = C1_POST.captures(segment(&segments, "post")) {
+        let p1 = c1_post.name("post").map_or("", |m| m.as_str()).to_owned();
+        return super::keyed_controller::post(Params(p1)).await;
     }
     // GET|HEAD api/notes/{note}
     if chosen == Some("GET|HEAD api/notes/{note}") {

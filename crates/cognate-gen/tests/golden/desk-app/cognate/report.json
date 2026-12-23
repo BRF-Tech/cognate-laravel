@@ -50,6 +50,7 @@
     "total": 3,
     "registered": 3,
     "complete": 2,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: session key the code doesn't prove (a decision: see cognate/review.json)": 1
@@ -317,6 +318,7 @@
     },
     "unwired": {}
   },
+  "session": "php",
   "needs_php": [
     {
       "part": "handler:App\\Http\\Controllers\\DeskController@cover",

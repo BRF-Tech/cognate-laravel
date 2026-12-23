@@ -66,6 +66,7 @@
     "total": 11,
     "registered": 11,
     "complete": 10,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {},
     "route_gaps": []

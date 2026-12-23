@@ -6,6 +6,7 @@ package phprt
 import (
 	"bytes"
 	"encoding/hex"
+	"strconv"
 	"strings"
 
 	"app/php"

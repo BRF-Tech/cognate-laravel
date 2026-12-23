@@ -11,13 +11,19 @@ use laravel::prelude::*;
 use crate::models::*;
 
 /// Count the trashlets that are not deleted.
-///
-/// cognate: `handle()` not translated:
-/// - Trashlet::query()->count() at app/Console/Commands/CountTrashlets.php:17: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the command fails.
 #[command("trashlets:count")]
 #[allow(unused_variables)]
 pub async fn count_trashlets(
+    console: &mut Console,
 ) -> laravel::Result<u8> {
-    Err(crate::php::not_translated("App\\Console\\Commands\\CountTrashlets::handle() isn't translated (see cognate/report.json)"))
+    run(&mut crate::console_php::Out::Console(console)).await
+}
+
+/// cognate: translated by rules from `handle()`; `out` is the command's output.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn run(
+    out: &mut crate::console_php::Out<'_>,
+) -> laravel::Result<u8> {
+    out.line(None, &format!("Live: {}", i64::try_from(Trashlet::query().filter(Trashlet::deleted_at.is_null()).count().await?).unwrap_or(i64::MAX)));
+    Ok(0)
 }

@@ -13,6 +13,8 @@ import (
 	"sync"
 	"unicode"
 	"unicode/utf8"
+
+	"go.laravel.com/hash"
 )
 
 // The rules, as Illuminate/Validation/Concerns/ValidatesAttributes.php answers them (Laravel 13.46
@@ -33,6 +35,7 @@ var ruleNames = map[string]string{
 	"Between":         "between",
 	"Boolean":         "boolean",
 	"Confirmed":       "confirmed",
+	"CurrentPassword": "current_password",
 	"Date":            "date",
 	"DateEquals":      "date_equals",
 	"DateFormat":      "date_format",
@@ -168,6 +171,7 @@ var ruleMessages = map[string]string{
 	"required_if":       "The :attribute field is required when :other is :value.",
 	"required_with":     "The :attribute field is required when :values is present.",
 	"required_without":  "The :attribute field is required when :values is not present.",
+	"current_password":  "The password is incorrect.",
 	"same":              "The :attribute field must match :other.",
 	"size.array":        "The :attribute field must contain :size items.",
 	"size.numeric":      "The :attribute field must be :size.",
@@ -372,6 +376,8 @@ func (v *validator) passes(call ruleCall, key string, value any, present bool) b
 		return !isArray && isIPv6(Str(value))
 	case "MacAddress":
 		return !isArray && macPattern.MatchString(Str(value))
+	case "CurrentPassword":
+		return isPassword(call, value)
 	case "Exists", "Unique":
 		return v.rows(call, key, value)
 	case "Json":
@@ -1107,4 +1113,30 @@ func (e *RuleEnum) has(call ruleCall, value any) bool {
 	untranslatedValue(call, value)
 
 	return false
+}
+
+// theUsers is the first parameter of a `current_password` rule the call gave the user's hash; a
+// guard's name is another text.
+const theUsers = "the user's"
+
+// isPassword is validateCurrentPassword(): nobody logged in, or a user without a password, is a
+// wrong one. PHP refuses a hash that isn't bcrypt's $2y$ with an exception.
+func isPassword(call ruleCall, value any) bool {
+	if len(call.params) != 2 || call.params[0] != theUsers {
+		untranslatedRule(call)
+	}
+	given, isText := value.(string)
+	switch v := value.(type) {
+	case int64:
+		given, isText = strconv.FormatInt(v, 10), true
+	case json.Number:
+		_, err := v.Int64()
+		given, isText = v.String(), err == nil
+	}
+	hashed := call.params[1]
+	if !isText || strings.Contains(given, "\x00") || hashed != "" && (!strings.HasPrefix(hashed, "$2y$") || len(hashed) != 60) {
+		untranslatedRule(call)
+	}
+
+	return hashed != "" && hash.Check(given, hashed)
 }

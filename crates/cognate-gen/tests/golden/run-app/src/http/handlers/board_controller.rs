@@ -18,7 +18,7 @@ use crate::http::inputs::board_controller_inputs::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn flags(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "preview": (crate::php::json_finite(&(crate::php::filter_bool(crate::http::middleware::input_text(&mut request, "preview").await?)))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "preview": (crate::php::json_finite(&(crate::php::filter_bool(crate::http::middleware::input_scalar(&mut request, "preview").await?)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\BoardController@store` (app/Http/Controllers/BoardController.php:32).

@@ -157,8 +157,10 @@ pub async fn plain_forced(Params(code): Params<String>) -> laravel::Result<Respo
     let mut row = match Plain::query().filter(Plain::label.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Plain", Vec::new())) };
     {
         let cognate_v0 = 2_i64;
-        laravel::model::update!(Plain::query().filter(Plain::id.eq(row.id)) { hits: cognate_v0.clone() }).await?;
-        row.hits = cognate_v0.into();
+        if cognate_v0 != row.hits {
+            laravel::model::update!(Plain::query().filter(Plain::id.eq(row.id)) { hits: cognate_v0.clone() }).await?;
+            row.hits = cognate_v0;
+        }
     }
     Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(i64::try_from(Plain::query().filter(Plain::label.eq(code.clone())).count().await?).unwrap_or(i64::MAX)))?), "created": (crate::php::json_finite(&(i64::try_from(Plain::query().filter(Plain::label.eq(code.clone())).filter(Plain::created_at.is_not_null()).count().await?).unwrap_or(i64::MAX)))?), "updated": (crate::php::json_finite(&(i64::try_from(Plain::query().filter(Plain::label.eq(code.clone())).filter(Plain::updated_at.is_not_null()).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
@@ -378,10 +380,12 @@ pub async fn stamped_forced(Params(code): Params<String>) -> laravel::Result<Res
     let mut row = match Stamped::query().filter(Stamped::label.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Stamped", Vec::new())) };
     {
         let cognate_v0 = 2_i64;
-        let cognate_v1 = crate::clock::db_time(crate::clock::now());
-        laravel::model::update!(Stamped::query().filter(Stamped::id.eq(row.id)) { hits: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        row.hits = cognate_v0.into();
-        row.updated_at = cognate_v1.into();
+        if cognate_v0 != row.hits {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Stamped::query().filter(Stamped::id.eq(row.id)) { hits: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            row.hits = cognate_v0;
+            row.updated_at = cognate_now;
+        }
     }
     Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(i64::try_from(Stamped::query().filter(Stamped::label.eq(code.clone())).count().await?).unwrap_or(i64::MAX)))?), "created": (crate::php::json_finite(&(i64::try_from(Stamped::query().filter(Stamped::label.eq(code.clone())).filter(Stamped::created_at.is_not_null()).count().await?).unwrap_or(i64::MAX)))?), "updated": (crate::php::json_finite(&(i64::try_from(Stamped::query().filter(Stamped::label.eq(code.clone())).filter(Stamped::updated_at.is_not_null()).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
@@ -693,8 +697,10 @@ pub async fn undated_forced(Params(code): Params<String>) -> laravel::Result<Res
     let mut row = match Undated::query().filter(Undated::label.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Undated", Vec::new())) };
     {
         let cognate_v0 = 2_i64;
-        laravel::model::update!(Undated::query().filter(Undated::id.eq(row.id)) { hits: cognate_v0.clone() }).await?;
-        row.hits = cognate_v0.into();
+        if cognate_v0 != row.hits {
+            laravel::model::update!(Undated::query().filter(Undated::id.eq(row.id)) { hits: cognate_v0.clone() }).await?;
+            row.hits = cognate_v0;
+        }
     }
     Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(i64::try_from(Undated::query().filter(Undated::label.eq(code.clone())).count().await?).unwrap_or(i64::MAX)))?), "created": (crate::php::json_finite(&(i64::try_from(Undated::query().filter(Undated::label.eq(code.clone())).filter(Undated::created_at.is_not_null()).count().await?).unwrap_or(i64::MAX)))?), "updated": (crate::php::json_finite(&(i64::try_from(Undated::query().filter(Undated::label.eq(code.clone())).filter(Undated::updated_at.is_not_null()).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }

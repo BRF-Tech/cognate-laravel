@@ -27,7 +27,8 @@
   "summary": {
     "units": 41,
     "by_status": {
-      "generated": 24,
+      "forwarded": 1,
+      "generated": 23,
       "partial": 17
     },
     "by_kind": {
@@ -55,7 +56,8 @@
         "generated": 4
       },
       "route": {
-        "generated": 7,
+        "forwarded": 1,
+        "generated": 6,
         "partial": 7
       }
     }
@@ -63,7 +65,8 @@
   "routes": {
     "total": 14,
     "registered": 14,
-    "complete": 7,
+    "complete": 6,
+    "forwarded": 1,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: call of `ApiaryController::openFromCentral()`, not translated": 1,
@@ -203,7 +206,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD tenancy/assets/{path?}",
-      "status": "generated",
+      "status": "forwarded",
       "reasons": [
         "`Stancl\\Tenancy\\Controllers\\TenantAssetsController` belongs to `stancl/tenancy`; its controller is package code (the bridge can call exposed PHP methods, not package controllers). PHP must handle the entire request"
       ],

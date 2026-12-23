@@ -411,8 +411,24 @@ pub const LARAVEL_MAJOR: Option<u64> = Some(13);
 
 /// The routes that read their input before the handler's body runs: (methods, URI, domain).
 pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
+    (&["GET", "HEAD"], "/flash/back", None),
+    (&["GET", "HEAD"], "/flash/facade", None),
+    (&["GET", "HEAD"], "/flash/helper", None),
+    (&["GET", "HEAD"], "/flash/input", None),
+    (&["GET", "HEAD"], "/flash/intended", None),
+    (&["GET", "HEAD"], "/flash/message", None),
+    (&["GET", "HEAD"], "/flash/named/{who}", None),
+    (&["GET", "HEAD"], "/flash/plain-back", None),
+    (&["GET", "HEAD"], "/flash/refuse", None),
+    (&["GET", "HEAD"], "/flash/store", None),
+    (&["POST"], "/ledger", None),
+    (&["GET", "HEAD"], "/ledger-counted", None),
+    (&["GET", "HEAD"], "/ledger-crews", None),
+    (&["GET", "HEAD"], "/ledger-crews/short", None),
+    (&["GET", "HEAD"], "/ledger-form", None),
     (&["PATCH"], "/api/barges/{barge}", None),
     (&["PATCH"], "/api/barges/{barge}/chests/{chest}", None),
+    (&["PATCH"], "/api/barges/{barge}/load", None),
     (&["PATCH"], "/api/barges/{barge}/seal", None),
     (&["PATCH"], "/api/barges/{barge}/tons/{tons}", None),
     (&["POST"], "/api/chests", None),
@@ -431,6 +447,147 @@ pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
     (&["PUT"], "/route-methods/skiffs", None),
     (&["POST"], "/route-methods/skiffs/docs", None),
 ];
+
+#[laravel::query]
+struct CsrfQuery {
+    _token: Option<serde_json::Value>,
+}
+
+/// PHP takes the body key even when its value is null. The framework builds a form or
+/// JSON object's transformed input lazily, so force the tree before consulting the query.
+/// The flag means the native field reader cannot see this query value.
+async fn csrf_input(request: &mut Request) -> laravel::Result<(serde_json::Value, bool)> {
+    use serde_json::Value;
+
+    request.load_input().await?;
+    let mut input = request.parse::<serde_json::Map<String, Value>>()?;
+    if let Some(field) = input.remove("_token") {
+        return Ok((field, false));
+    }
+    if request.uri().query().is_none() {
+        return Ok((Value::Null, false));
+    }
+    // There is no input tree for a text body, empty JSON or a JSON list. As in
+    // merge_input, query() only reads the URI and runs the input transforms.
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    let mut probe = std::pin::pin!(request.query::<CsrfQuery>());
+    let std::task::Poll::Ready(query) = std::future::Future::poll(probe.as_mut(), &mut cx) else {
+        return Err(crate::php::not_translated("reading the CSRF token from the query"));
+    };
+    let field = query?._token;
+    let from_query = field.is_some();
+    Ok((field.unwrap_or(Value::Null), from_query))
+}
+
+#[cfg(test)]
+pub async fn check_csrf_sources(app: &laravel::Application) {
+    use laravel::testing::MakesHttpRequests;
+
+    let form = "application/x-www-form-urlencoded";
+    let json = "application/json";
+    let good = "cognate-boot-token";
+    // Query, body type, body, X-CSRF-TOKEN and the expected status. An explicit falsey
+    // field suppresses the query key even when the header then supplies the token.
+    for (query, kind, body, header, expected) in [
+        (good, "text/plain", "hello", "bad", 200_u16),
+        ("bad", "text/plain", "", good, 419),
+        (good, json, "[]", "bad", 200),
+        (good, json, "{}", "bad", 200),
+        (good, json, r#"{"_token":"bad"}"#, good, 419),
+        ("bad", json, r#"{"_token":"cognate-boot-token"}"#, "bad", 200),
+        (good, json, r#"{"_token":null}"#, "bad", 419),
+        ("bad", json, r#"{"_token":false}"#, good, 200),
+        ("bad", json, r#"{"_token":1}"#, good, 419),
+        ("bad", json, r#"{"_token":["value"]}"#, good, 419),
+        ("bad", form, "_token=cognate-boot-token", "bad", 200),
+        (good, form, "_token=bad", good, 419),
+        (good, form, "_token=", "bad", 419),
+        ("bad", form, "_token=0", good, 200),
+        ("bad", form, "_token=00", good, 419),
+        (good, form, "other=x", "bad", 200),
+    ] {
+        let response = app
+            .post(format!("/cognate-boot-csrf?_token={query}"))
+            .with_session(serde_json::json!({ "_token": good }))
+            .header("sec-fetch-site", "cross-site")
+            .header("accept", "application/json")
+            .header("content-type", kind)
+            .header("x-csrf-token", header)
+            .body(body)
+            .await;
+        response.assert_status(expected).assert_header_missing("x-csrf-error");
+        if expected == 200 {
+            assert_eq!(response.text(), "accepted");
+        }
+    }
+    app.post("/cognate-boot-csrf?_token=cognate-boot-token")
+        .with_session(serde_json::json!({ "_token": good }))
+        .header("sec-fetch-site", "cross-site")
+        .await
+        .assert_status(200_u16);
+}
+
+use laravel::http::Middleware;
+
+/// Keep the native web session and its cookie. Laravel 12 always requires a token for
+/// writes. Laravel 13 checks the origin first. Unknown majors require the token too.
+pub(crate) struct NativeCsrf(pub(crate) Option<u64>);
+
+impl Middleware for NativeCsrf {
+    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
+        use laravel::http::middleware::{PreventRequestForgery, TokenMismatch};
+        use subtle::ConstantTimeEq;
+
+        let guard = PreventRequestForgery::new();
+        let same_origin = request.header("sec-fetch-site") == Some("same-origin");
+        if matches!(*request.method(), Method::HEAD | Method::GET | Method::OPTIONS)
+            || (self.0 == Some(13) && same_origin)
+        {
+            return guard.handle(request, next).await;
+        }
+
+        here(&request)?;
+        let (field, query_only) = csrf_input(&mut request).await?;
+        let header = request.headers().get("x-csrf-token").map(|value| value.as_bytes());
+        // A truthy non-string wins over both headers and fails PHP's is_string check.
+        if crate::php::json_truthy(&field) && !field.is_string() {
+            return Err(TokenMismatch.into());
+        }
+        // Delegate whenever the native checker would select the same credential.
+        // PHP's ?: also skips "0", and a non-text header must never fall through.
+        if !same_origin && !query_only && field.as_str() != Some("0")
+            && header != Some(b"0".as_slice())
+            && request.headers().get("x-csrf-token").is_none_or(|h| h.to_str().is_ok())
+        {
+            return guard.handle(request, next).await;
+        }
+
+        let token = if let Some(value) = field.as_str().filter(|s| !s.is_empty() && *s != "0") {
+            value.as_bytes().to_vec()
+        } else if let Some(value) = header.filter(|v| !v.is_empty() && *v != b"0") {
+            value.to_vec()
+        } else {
+            let Some(encrypted) = request.header("x-xsrf-token") else {
+                return Err(TokenMismatch.into());
+            };
+            // The framework verifies the cookie name with the current and previous keys.
+            let Some(value) = laravel_http::cookie::decrypt_value("XSRF-TOKEN", encrypted, request.encrypter()?) else {
+                return Err(TokenMismatch.into());
+            };
+            value.into_bytes()
+        };
+        let Some(session) = request.extension::<laravel::session::Session>() else {
+            return Err(TokenMismatch.into());
+        };
+        if token.is_empty() || !bool::from(token.as_slice().ct_eq(session.token().as_bytes())) {
+            return Err(TokenMismatch.into());
+        }
+        // Already verified against this request's session. Only this invocation skips the
+        // second check so the native cookie and Precognition handling stay intact.
+        let path = request.path().to_owned();
+        guard.except([path]).handle(request, next).await
+    }
+}
 
 /// The rules above on laravel-rust itself (the version this app pins): which source PHP reads
 /// per shape, laravel-rust's input tree as PHP's `input()` in every order the readers may come

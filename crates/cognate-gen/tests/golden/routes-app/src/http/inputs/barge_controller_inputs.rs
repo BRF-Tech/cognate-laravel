@@ -58,6 +58,31 @@ impl Input for BargeMoveInput {
     };
 }
 
+/// From `$request->validate([...])` in `App\Http\Controllers\BargeController@load` (app/Http/Requests/BargeLoadRequest.php:14).
+///
+/// cognate: who may submit it is `App\Http\Requests\BargeLoadRequest::authorize()`'s answer (app/Http/Requests/BargeLoadRequest.php:9), which the handler asks
+/// before these rules run.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
+#[laravel::input]
+#[validate(anyone)]
+pub struct BargeLoadInput {
+    pub name: Option<serde_json::Value>,
+}
+
+impl Input for BargeLoadInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
+}
+
 /// From `$request->validate([...])` in `App\Http\Controllers\BargeController@rig` (app/Http/Controllers/BargeController.php:49).
 ///
 /// cognate: decision `D-8` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the

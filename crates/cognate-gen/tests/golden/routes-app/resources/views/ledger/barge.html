@@ -1,0 +1,7 @@
+{% from "components/layout.html" import x_layout %}{% call x_layout() %}
+    <h1>{{ (barge.name)|php }}</h1>
+    <a href="{{ (php_route("/ledger-barges/{barge}", {"barge": "id"}, [barge]))|php }}">By model</a>
+    <a href="{{ (php_route("/ledger-barges/{barge}", {"barge": "id"}, [barge.id]))|php }}">By key</a>
+    <p>{{ (php_date(barge.created_at, "d M Y, D", false))|php }} and {{ (php_date(barge.created_at, "l jS F y", false))|php }}</p>
+    <p>{{ (php_date(barge.updated_at, "Y-m-d", true))|php }}</p>
+{% endcall %}

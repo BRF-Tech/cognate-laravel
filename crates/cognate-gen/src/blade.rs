@@ -2156,7 +2156,10 @@ impl Conv<'_> {
                 "nextPageUrl" => return Some(read(self, "next_url")),
                 "hasPages" => return Some(read(self, "has_pages")),
                 "hasMorePages" => return Some(read(self, "has_more_pages")),
-                "onFirstPage" => return Some(format!("({} <= 1)", read(self, "current_page"))),
+                "onFirstPage" => {
+                    let page = read(self, "current_page");
+                    return Some(format!("php_compare(\"<=\", {page}, 1)"));
+                }
                 "count" => return Some(format!("({})|length", read(self, "items"))),
                 "isEmpty" => return Some(format!("(({})|length == 0)", read(self, "items"))),
                 "isNotEmpty" => return Some(format!("(({})|length != 0)", read(self, "items"))),
@@ -3068,7 +3071,10 @@ mod tests {
         for (body, optional) in [
             ("@props([])@isset($side){{ $side }}@endisset", true),
             ("@props([]){{ $side ?? '' }}", true),
-            ("@props([])@isset($side)<i>a</i>@else{{ $side }}@endisset", false),
+            (
+                "@props([])@isset($side)<i>a</i>@else{{ $side }}@endisset",
+                false,
+            ),
             ("@props([])@isset($side)<i>a</i>@endisset{{ $side }}", false),
         ] {
             let c = convert_component(body, "components.card", &BTreeMap::new(), &find);

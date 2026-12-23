@@ -455,7 +455,10 @@ impl T<'_, '_> {
         if let Some(Some(on)) = self.carried.get_mut(&var) {
             on.extend(names.iter().flat_map(|p| [head(p), p.clone()]));
         }
-        let on = self.load_order.entry(var).or_insert_with(|| Some(Vec::new()));
+        let on = self
+            .load_order
+            .entry(var)
+            .or_insert_with(|| Some(Vec::new()));
         if let Some(on) = on {
             on.extend(paths.iter().map(dotted));
         }
@@ -475,7 +478,12 @@ impl T<'_, '_> {
         for p in wanted {
             let steps = self.relation_steps(model, p)?;
             for (m, field) in &steps {
-                let r = self.app()?.model(m)?.relations.iter().find(|r| &r.field == field)?;
+                let r = self
+                    .app()?
+                    .model(m)?
+                    .relations
+                    .iter()
+                    .find(|r| &r.field == field)?;
                 if !matches!(
                     r.kind,
                     RelationKind::HasMany | RelationKind::HasOne | RelationKind::BelongsTo
@@ -544,9 +552,7 @@ impl T<'_, '_> {
                     let under = |p: &String| p.strip_prefix(&under).map(str::to_owned);
                     Some(of.iter().filter_map(under).collect())
                 }
-                AppE::RefMut { var, .. } => {
-                    self.load_order(&E::Var(var.clone(), Ty::Null))
-                }
+                AppE::RefMut { var, .. } => self.load_order(&E::Var(var.clone(), Ty::Null)),
                 AppE::Call { function, args, .. } => {
                     let Some(loads) = self.app().and_then(|a| a.loads_of(function)) else {
                         return Some(Vec::new());
@@ -588,12 +594,7 @@ impl T<'_, '_> {
     /// A model passed to one of the app's functions that makes it JSON. The function is
     /// translated once and doesn't know what its callers loaded: its JSON has the relations as
     /// the class declares them.
-    pub(super) fn order_passed(
-        &self,
-        param: &super::app::FnParam,
-        f: &super::app::AppFn,
-        v: &E,
-    ) {
+    pub(super) fn order_passed(&self, param: &super::app::FnParam, f: &super::app::AppFn, v: &E) {
         let name = names::ident(&param.name);
         if !f.loads.order_shown.contains(&name) {
             return;
@@ -610,9 +611,8 @@ impl T<'_, '_> {
             let loads_more = || {
                 let m = self.app().and_then(|a| a.model(model));
                 let on = f.loads.params.get(&name);
-                m.zip(on).is_some_and(|(m, on)| {
-                    m.relations.iter().any(|r| on.contains(&r.php_name))
-                })
+                m.zip(on)
+                    .is_some_and(|(m, on)| m.relations.iter().any(|r| on.contains(&r.php_name)))
             };
             given.is_empty() || (self.as_declared(model, &given) && !loads_more())
         });
@@ -630,10 +630,7 @@ impl T<'_, '_> {
 
     fn set_order(&mut self, name: String, order: Option<Vec<String>>) {
         let branch = !self.scopes.is_empty();
-        let on = self
-            .load_order
-            .entry(name)
-            .or_insert_with(|| order.clone());
+        let on = self.load_order.entry(name).or_insert_with(|| order.clone());
         if *on != order {
             // Only one of the branches runs.
             *on = if branch { None } else { order };

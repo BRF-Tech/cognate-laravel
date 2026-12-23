@@ -308,11 +308,43 @@ func FillsControllerNarrowForceCreate(r *web.Request, params []string) *web.Resp
 //
 // Routes: `GET|HEAD api/fills/{code}/narrowForced`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a forceFill() value of another type: rank: Opt(Int)
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FillsControllerNarrowForced(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Narrow]().Where("label", "=", code), "App\\Models\\Narrow")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := php.Ptr(int64(7))
+	cognate_go2["rank"] = cognate_go5
+	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Rank)
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Narrow]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Rank = cognate_go5
+		row.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code).Where("note", "=", "n"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go9, err := php.Count(r, model.Query[models.Narrow]().Where("label", "=", code).Where("rank", "=", int64(7)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go7}, {Key: "noted", Value: cognate_go8}, {Key: "ranked", Value: cognate_go9}}, 200)
 }
 
 // FillsControllerNarrowInserted is PHP's `App\Http\Controllers\FillsController@narrowInserted` (app/Http/Controllers/FillsController.php:244).

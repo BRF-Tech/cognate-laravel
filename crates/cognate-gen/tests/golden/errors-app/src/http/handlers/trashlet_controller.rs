@@ -9,16 +9,15 @@
 use laravel::prelude::*;
 
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\TrashletController@index` (app/Http/Controllers/TrashletController.php:11).
 ///
 /// Routes: `GET|HEAD scoped/trashlets`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::all()).
-/// - Trashlet::all() at app/Http/Controllers/TrashletController.php:13: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@index isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Trashlet::query().filter(Trashlet::deleted_at.is_null()).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@appMethod` (app/Http/Controllers/TrashletController.php:16).
@@ -26,7 +25,7 @@ pub async fn index() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD scoped/trashlets/app-method`.
 ///
 /// cognate: body not translated (not translated yet: call of `Trashlet::codeRows()`, not translated).
-/// - call of `Trashlet::codeRows()`, not translated at app/Http/Controllers/TrashletController.php:18: ->…->get() at app/Models/Trashlet.php:17: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
+/// - call of `Trashlet::codeRows()`, not translated at app/Http/Controllers/TrashletController.php:18: value of another type than expected at app/Models/Trashlet.php:17: Models("Trashlet") where Null is expected
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn app_method() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@appMethod isn't translated (see cognate/report.json)"))
@@ -36,8 +35,8 @@ pub async fn app_method() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD scoped/trashlets/bound-trashed/{trashlet}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:21: `App\Models\Trashlet $trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
+/// cognate: body not translated (not translated yet: route model binding with soft-deleted models).
+/// - route model binding with soft-deleted models at app/Http/Controllers/TrashletController.php:21: `{trashlet}` (App\Models\Trashlet): `withTrashed()`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bind_trashed() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@bindTrashed isn't translated (see cognate/report.json)"))
@@ -47,83 +46,95 @@ pub async fn bind_trashed() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD scoped/trashlets/bound/{trashlet}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:26: `App\Models\Trashlet $trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn bind() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@bind isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn bind(Params(trashlet_key): Params<i64>) -> laravel::Result<Response> {
+    let trashlet = match Trashlet::query().filter(Trashlet::id.eq(trashlet_key)).filter(Trashlet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key))),
+    };
+    Ok(Json(crate::php::json_finite(&(trashlet.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@delete` (app/Http/Controllers/TrashletController.php:31).
 ///
 /// Routes: `POST scoped/trashlets/bound/{trashlet}/delete`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:31: `App\Models\Trashlet $trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->delete() at app/Http/Controllers/TrashletController.php:33
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn delete() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@delete isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn delete(Params(trashlet_key): Params<i64>) -> laravel::Result<Response> {
+    let mut trashlet = match Trashlet::query().filter(Trashlet::id.eq(trashlet_key)).filter(Trashlet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key))),
+    };
+    let cognate_deleted_at33 = crate::clock::now();
+    let _ = i64::try_from(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)).update_values(laravel::db::Values::new().set(Trashlet::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at33.clone()))).set(Trashlet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    trashlet.deleted_at = Some(crate::clock::db_time(cognate_deleted_at33.clone()));
+    trashlet.updated_at = Some(crate::clock::db_time(cognate_deleted_at33.clone()));
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@forceDelete` (app/Http/Controllers/TrashletController.php:38).
 ///
 /// Routes: `POST scoped/trashlets/bound/{trashlet}/force-delete`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:38: `App\Models\Trashlet $trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->forceDelete() at app/Http/Controllers/TrashletController.php:40
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn force_delete() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@forceDelete isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn force_delete(Params(trashlet_key): Params<i64>) -> laravel::Result<Response> {
+    let trashlet = match Trashlet::query().filter(Trashlet::id.eq(trashlet_key)).filter(Trashlet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key))),
+    };
+    let _ = i64::try_from(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)).delete().await?).unwrap_or(i64::MAX);
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@save` (app/Http/Controllers/TrashletController.php:45).
 ///
 /// Routes: `POST scoped/trashlets/bound/{trashlet}/save`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:45: `App\Models\Trashlet $trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - assignment to a property or array element at app/Http/Controllers/TrashletController.php:47: only `$var = ...` is translated so far
-/// - ->save() at app/Http/Controllers/TrashletController.php:48
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn save() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@save isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn save(Params(trashlet_key): Params<i64>) -> laravel::Result<Response> {
+    let mut trashlet = match Trashlet::query().filter(Trashlet::id.eq(trashlet_key)).filter(Trashlet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key))),
+    };
+    let cognate_was_trashlet_code = trashlet.code.clone();
+    trashlet.code = "b".to_owned();
+    if trashlet.code != cognate_was_trashlet_code {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)) { code: trashlet.code.clone(), updated_at: cognate_now.clone() }).await?;
+        trashlet.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@trashed` (app/Http/Controllers/TrashletController.php:53).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/bound/{trashlet}/trashed`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:53: `App\Models\Trashlet $trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->trashed() at app/Http/Controllers/TrashletController.php:55
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn trashed() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@trashed isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn trashed(Params(trashlet_key): Params<i64>) -> laravel::Result<Response> {
+    let trashlet = match Trashlet::query().filter(Trashlet::id.eq(trashlet_key)).filter(Trashlet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key))),
+    };
+    Ok(Json(serde_json::json!({ "t": (crate::php::json_finite(&(crate::clock::at(trashlet.deleted_at).is_some()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@count` (app/Http/Controllers/TrashletController.php:58).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/count`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::count()).
-/// - Trashlet::count() at app/Http/Controllers/TrashletController.php:60: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn count() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@count isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Trashlet::query().filter(Trashlet::deleted_at.is_null()).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@create` (app/Http/Controllers/TrashletController.php:63).
 ///
 /// Routes: `POST scoped/trashlets/create`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::create()).
-/// - Trashlet::create() at app/Http/Controllers/TrashletController.php:65: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - Trashlet::create() at app/Http/Controllers/TrashletController.php:65: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn create() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@create isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&((laravel::model::create!(Trashlet { code: "a".to_owned(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?).id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@destroy` (app/Http/Controllers/TrashletController.php:68).
@@ -132,7 +143,7 @@ pub async fn create() -> laravel::Result<Response> {
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:70` (its first write); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Trashlet::destroy() at app/Http/Controllers/TrashletController.php:70
+/// - Eloquent `Trashlet::destroy()` at app/Http/Controllers/TrashletController.php:70
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TrashletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
@@ -143,200 +154,188 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 ///
 /// Routes: `GET|HEAD scoped/trashlets/exists`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::where()->exists()).
-/// - Trashlet::where()->exists() at app/Http/Controllers/TrashletController.php:75: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn exists() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@exists isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "e": (crate::php::json_finite(&(Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::code.eq("a".to_owned())).exists().await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@fail` (app/Http/Controllers/TrashletController.php:78).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/fail/{id}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:80` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Trashlet::findOrFail() at app/Http/Controllers/TrashletController.php:80
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TrashletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:80, isn't translated (see cognate/report.json)"));
+    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", cognate_find_ids)) } }))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@find` (app/Http/Controllers/TrashletController.php:83).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/find/{id}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:85` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Trashlet::find() at app/Http/Controllers/TrashletController.php:85
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn find(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TrashletController::find(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:85, isn't translated (see cognate/report.json)"));
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::id.eq(id)).first().await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@first` (app/Http/Controllers/TrashletController.php:88).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/first`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::query()->first()).
-/// - Trashlet::query()->first() at app/Http/Controllers/TrashletController.php:90: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn first() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@first isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Trashlet::query().filter(Trashlet::deleted_at.is_null()).first().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@firstOrCreate` (app/Http/Controllers/TrashletController.php:93).
 ///
 /// Routes: `POST scoped/trashlets/first-or-create`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::firstOrCreate()).
-/// - Trashlet::firstOrCreate() at app/Http/Controllers/TrashletController.php:95: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - Trashlet::firstOrCreate() at app/Http/Controllers/TrashletController.php:95: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
+/// cognate: body not translated (not translated yet: firstOrCreate() on a filtered query).
+/// - firstOrCreate() on a filtered query at app/Http/Controllers/TrashletController.php:95: PHP's find takes the query's clauses and its create doesn't
+/// - firstOrCreate() on a filtered query at app/Http/Controllers/TrashletController.php:95: PHP's find takes the query's clauses and its create doesn't
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn first_or_create() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@firstOrCreate isn't translated (see cognate/report.json)"))
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@relationQuery` (app/Http/Controllers/TrashletController.php:98).
+/// PHP: `App\Http\Controllers\TrashletController@relationPage` (app/Http/Controllers/TrashletController.php:98).
+///
+/// Routes: `GET|HEAD scoped/trashlets/holdlet-page/{holdlet}`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn relation_page(Params(holdlet_key): Params<i64>) -> laravel::Result<Response> {
+    let holdlet = match Holdlet::find(holdlet_key).await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
+    };
+    Ok(laravel::view::view("holdlet", serde_json::json!({ "holdlet": (crate::php::view_float(&({ let mut cognate_of = holdlet.clone(); cognate_of.load_missing(Holdlet::trashlets.query(|cognate_q| cognate_q.filter(Trashlet::deleted_at.is_null()))).await?; cognate_of }))?) })).into_response())
+}
+
+/// PHP: `App\Http\Controllers\TrashletController@relationQuery` (app/Http/Controllers/TrashletController.php:103).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/holdlet-query/{holdlet}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:100` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - query on a relation to a model PHP keeps at app/Http/Controllers/TrashletController.php:100
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result<Response> {
     let holdlet = match Holdlet::find(holdlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:100, isn't translated (see cognate/report.json)"));
+    Ok(Json(crate::php::json_finite(&(Trashlet::query().filter(Trashlet::holdlet_id.eq(holdlet.id)).filter(Trashlet::deleted_at.is_null()).order_by(Trashlet::id).get().await?))?).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@relation` (app/Http/Controllers/TrashletController.php:103).
+/// PHP: `App\Http\Controllers\TrashletController@relation` (app/Http/Controllers/TrashletController.php:108).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/holdlet/{id}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:105` (its first gap); from there it answers
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:110` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - read of a relation to a model PHP keeps at app/Http/Controllers/TrashletController.php:105
+/// - ->…->get() at app/Http/Controllers/TrashletController.php:110
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TrashletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:105, isn't translated (see cognate/report.json)"));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:110, isn't translated (see cognate/report.json)"));
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@relationWith` (app/Http/Controllers/TrashletController.php:108).
+/// PHP: `App\Http\Controllers\TrashletController@relationWith` (app/Http/Controllers/TrashletController.php:113).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/holdlets-with`.
 ///
-/// cognate: body not translated (not translated yet: with() of a relation to a model PHP keeps).
-/// - with() of a relation to a model PHP keeps at app/Http/Controllers/TrashletController.php:110: `Holdlet::trashlets()` -> `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@relationWith isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Holdlet::query().order_by(Holdlet::id).with(Holdlet::trashlets.query(|cognate_q| cognate_q.filter(Trashlet::deleted_at.is_null()))).get().await?))?).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@onlyTrashed` (app/Http/Controllers/TrashletController.php:113).
+/// PHP: `App\Http\Controllers\TrashletController@onlyTrashed` (app/Http/Controllers/TrashletController.php:118).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/only-trashed`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::onlyTrashed()->get()).
-/// - Trashlet::onlyTrashed()->get() at app/Http/Controllers/TrashletController.php:115: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn only_trashed() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@onlyTrashed isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Trashlet::query().filter(Trashlet::deleted_at.is_not_null()).get().await?))?).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@pluck` (app/Http/Controllers/TrashletController.php:118).
+/// PHP: `App\Http\Controllers\TrashletController@pluck` (app/Http/Controllers/TrashletController.php:123).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/pluck`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::pluck()).
-/// - Trashlet::pluck() at app/Http/Controllers/TrashletController.php:120: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
+/// cognate: body not translated (not translated yet: Eloquent `Trashlet::pluck()`).
+/// - Eloquent `Trashlet::pluck()` at app/Http/Controllers/TrashletController.php:125: this query builder method isn't translated yet
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@pluck isn't translated (see cognate/report.json)"))
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@queryDelete` (app/Http/Controllers/TrashletController.php:123).
+/// PHP: `App\Http\Controllers\TrashletController@queryDelete` (app/Http/Controllers/TrashletController.php:128).
 ///
 /// Routes: `POST scoped/trashlets/query-delete`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::where()->delete()).
-/// - Trashlet::where()->delete() at app/Http/Controllers/TrashletController.php:125: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@queryDelete isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Trashlet::deleted_at.name(), Some(crate::clock::db_time(crate::clock::now()))).set(Trashlet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@queryForceDelete` (app/Http/Controllers/TrashletController.php:128).
+/// PHP: `App\Http\Controllers\TrashletController@queryForceDelete` (app/Http/Controllers/TrashletController.php:133).
 ///
 /// Routes: `POST scoped/trashlets/query-force-delete`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::where()->forceDelete()).
-/// - Trashlet::where()->forceDelete() at app/Http/Controllers/TrashletController.php:130: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_force_delete() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@queryForceDelete isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::code.eq("a".to_owned())).delete().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@queryRestore` (app/Http/Controllers/TrashletController.php:133).
+/// PHP: `App\Http\Controllers\TrashletController@queryRestore` (app/Http/Controllers/TrashletController.php:138).
 ///
 /// Routes: `POST scoped/trashlets/query-restore`.
 ///
-/// cognate: body not translated (not translated yet: ->…->restore()).
-/// - ->…->restore() at app/Http/Controllers/TrashletController.php:135: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_restore() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@queryRestore isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Trashlet::query().filter(Trashlet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Trashlet::deleted_at.name(), crate::php::none::<crate::clock::DbTime>()).set(Trashlet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@queryUpdate` (app/Http/Controllers/TrashletController.php:138).
+/// PHP: `App\Http\Controllers\TrashletController@queryUpdate` (app/Http/Controllers/TrashletController.php:143).
 ///
 /// Routes: `POST scoped/trashlets/query-update`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::where()->update()).
-/// - Trashlet::where()->update() at app/Http/Controllers/TrashletController.php:140: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_update() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@queryUpdate isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Trashlet::code.name(), "b".to_owned()).set(Trashlet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@restore` (app/Http/Controllers/TrashletController.php:143).
+/// PHP: `App\Http\Controllers\TrashletController@restore` (app/Http/Controllers/TrashletController.php:148).
 ///
 /// Routes: `POST scoped/trashlets/restore/{id}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/TrashletController.php:145` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Trashlet::withTrashed()->findOrFail() at app/Http/Controllers/TrashletController.php:145
-/// - ->restore() at app/Http/Controllers/TrashletController.php:146
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TrashletController::restore(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:145, isn't translated (see cognate/report.json)"));
+    let mut trashlet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Trashlet::query().filter(Trashlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", cognate_find_ids)) } };
+    let cognate_was_trashlet_deleted_at = trashlet.deleted_at.clone();
+    trashlet.deleted_at = crate::php::none::<crate::clock::DbTime>();
+    if crate::php::time_changed_opt(trashlet.deleted_at, cognate_was_trashlet_deleted_at) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)) { deleted_at: trashlet.deleted_at.clone(), updated_at: cognate_now.clone() }).await?;
+        trashlet.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@where` (app/Http/Controllers/TrashletController.php:151).
+/// PHP: `App\Http\Controllers\TrashletController@where` (app/Http/Controllers/TrashletController.php:156).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/where`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::where()->get()).
-/// - Trashlet::where()->get() at app/Http/Controllers/TrashletController.php:153: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn where_() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@where isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::code.eq("a".to_owned())).get().await?))?).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\TrashletController@withTrashed` (app/Http/Controllers/TrashletController.php:156).
+/// PHP: `App\Http\Controllers\TrashletController@withTrashed` (app/Http/Controllers/TrashletController.php:161).
 ///
 /// Routes: `GET|HEAD scoped/trashlets/with-trashed`.
 ///
-/// cognate: body not translated (not translated yet: Trashlet::withTrashed()->get()).
-/// - Trashlet::withTrashed()->get() at app/Http/Controllers/TrashletController.php:158: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn with_trashed() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@withTrashed isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Trashlet::query().get().await?))?).checked()?.into_response())
 }

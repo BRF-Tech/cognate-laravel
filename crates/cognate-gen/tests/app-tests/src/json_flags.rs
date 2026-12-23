@@ -36,9 +36,33 @@ fn json_flags_write_what_php_writes() {
             same(format!("a service's, {f}"), encoded(&service, *f | THROW), want);
         }
         same("@json".to_owned(), php::php_json_encode_flags(&value, php::JSON_BLADE), &case["blade"]);
-        same("Js::from()".to_owned(), php::js_from(&value), &case["js"]);
+        same("Js::from()".to_owned(), php::js_from(&value, Some(13)).unwrap(), &case["js"]);
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Laravel 12 escapes the text `Js::from()` writes; without the app's version only text that both
+/// write alike is answered.
+#[test]
+fn js_from_writes_what_each_laravel_writes() {
+    let old: Value = serde_json::from_str(include_str!("../../fixtures/json-js-12.json")).unwrap();
+    let new: Value = serde_json::from_str(include_str!("../../fixtures/json-flags.json")).unwrap();
+    let (old, new) = (old["cases"].as_array().unwrap(), new["cases"].as_array().unwrap());
+    assert_eq!((old.len(), new.len()), (19, 19));
+    let mut differ = 0;
+    for (old, new) in old.iter().zip(new) {
+        assert_eq!(old["value"], new["value"]);
+        let value: Value = serde_json::from_str(old["value"].as_str().unwrap()).unwrap();
+        assert_eq!(old["js"], php::js_from(&value, Some(12)).unwrap());
+        let unknown = php::js_from(&value, None);
+        if old["js"] == new["js"] {
+            assert_eq!(old["js"], unknown.unwrap());
+        } else {
+            differ += 1;
+            assert!(unknown.is_none(), "{value}");
+        }
+    }
+    assert_eq!(differ, 3);
 }
 
 /// Flags the encoder doesn't follow (`JSON_NUMERIC_CHECK`, `JSON_PARTIAL_OUTPUT_ON_ERROR`,

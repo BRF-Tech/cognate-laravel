@@ -8,6 +8,8 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -15,71 +17,153 @@ import (
 //
 // Routes: `GET|HEAD scoped/heaplets`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Heaplet::all()).
-// - Heaplet::all() at app/Http/Controllers/HeapletController.php:13
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerIndex(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Heaplet]().WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // HeapletControllerBind is PHP's `App\Http\Controllers\HeapletController@bind` (app/Http/Controllers/HeapletController.php:16).
 //
 // Routes: `GET|HEAD scoped/heaplets/bound/{heaplet}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/HeapletController.php:16
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerBind(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	heaplet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Heaplet", params[0]))
+	}
+	_ = heaplet_key
+	cognate_go1, err := php.First(r, model.Query[models.Heaplet]().Where("id", "=", heaplet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Heaplet", heaplet_key))
+	}
+	cognate_go2 := *cognate_go1
+	heaplet := cognate_go2
+	_ = heaplet
+	return php.JSONResponse(heaplet, 200)
 }
 
 // HeapletControllerDelete is PHP's `App\Http\Controllers\HeapletController@delete` (app/Http/Controllers/HeapletController.php:21).
 //
 // Routes: `POST scoped/heaplets/bound/{heaplet}/delete`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/HeapletController.php:21
-// - ->delete() at app/Http/Controllers/HeapletController.php:23
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerDelete(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	heaplet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Heaplet", params[0]))
+	}
+	_ = heaplet_key
+	cognate_go1, err := php.First(r, model.Query[models.Heaplet]().Where("id", "=", heaplet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Heaplet", heaplet_key))
+	}
+	cognate_go2 := *cognate_go1
+	heaplet := cognate_go2
+	_ = heaplet
+	cognateDeletedAt23 := php.Now(r)
+	_ = cognateDeletedAt23
+	cognate_go3 := php.Ptr(php.DBTime(cognateDeletedAt23))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := model.Query[models.Heaplet]().Where("id", "=", heaplet.ID).Update(r, db.Values{"deleted_at": cognate_go3, "updated_at": cognate_go4})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go5
+	heaplet.DeletedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt23)))
+	heaplet.UpdatedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt23)))
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
 // HeapletControllerForceDelete is PHP's `App\Http\Controllers\HeapletController@forceDelete` (app/Http/Controllers/HeapletController.php:28).
 //
 // Routes: `POST scoped/heaplets/bound/{heaplet}/force-delete`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/HeapletController.php:28
-// - ->forceDelete() at app/Http/Controllers/HeapletController.php:30
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerForceDelete(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	heaplet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Heaplet", params[0]))
+	}
+	_ = heaplet_key
+	cognate_go1, err := php.First(r, model.Query[models.Heaplet]().Where("id", "=", heaplet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Heaplet", heaplet_key))
+	}
+	cognate_go2 := *cognate_go1
+	heaplet := cognate_go2
+	_ = heaplet
+	cognate_go3, err := model.Query[models.Heaplet]().Where("id", "=", heaplet.ID).Delete(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go3
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
 // HeapletControllerSave is PHP's `App\Http\Controllers\HeapletController@save` (app/Http/Controllers/HeapletController.php:35).
 //
 // Routes: `POST scoped/heaplets/bound/{heaplet}/save`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/HeapletController.php:35
-// - assignment to a property or array element at app/Http/Controllers/HeapletController.php:37
-// - ->save() at app/Http/Controllers/HeapletController.php:38
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerSave(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	heaplet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Heaplet", params[0]))
+	}
+	_ = heaplet_key
+	cognate_go1, err := php.First(r, model.Query[models.Heaplet]().Where("id", "=", heaplet_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Heaplet", heaplet_key))
+	}
+	cognate_go2 := *cognate_go1
+	heaplet := cognate_go2
+	_ = heaplet
+	cognate_go3 := heaplet.Code
+	_ = cognate_go3
+	heaplet.Code = "b"
+	if php.Changed(heaplet.Code, cognate_go3) {
+		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go5, err := model.Query[models.Heaplet]().Where("id", "=", heaplet.ID).Update(r, db.Values{"code": heaplet.Code, "updated_at": cognate_go4})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go5
+		heaplet.UpdatedAt = php.FromDB(cognate_go4)
+	}
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
 // HeapletControllerCreate is PHP's `App\Http\Controllers\HeapletController@create` (app/Http/Controllers/HeapletController.php:43).
 //
 // Routes: `POST scoped/heaplets/create`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Heaplet::create()).
-// - Heaplet::create() at app/Http/Controllers/HeapletController.php:45
-// - Heaplet::create() at app/Http/Controllers/HeapletController.php:45
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerCreate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Heaplet](r, "heaplets", db.Values{"code": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: cognate_go4.ID}}, 200)
 }
 
 // HeapletControllerDestroy is PHP's `App\Http\Controllers\HeapletController@destroy` (app/Http/Controllers/HeapletController.php:48).
@@ -104,8 +188,7 @@ func HeapletControllerDestroy(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD scoped/heaplets/fail/{id}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/HeapletController.php:55` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerFail(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -115,15 +198,19 @@ func HeapletControllerFail(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	return php.NotTranslated()
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Heaplet]().WhereNull("deleted_at"), cognate_go2, cognate_go2, "App\\Models\\Heaplet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go3, 200)
 }
 
 // HeapletControllerRelationQuery is PHP's `App\Http\Controllers\HeapletController@relationQuery` (app/Http/Controllers/HeapletController.php:58).
 //
 // Routes: `GET|HEAD scoped/heaplets/holdlet-query/{holdlet}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/HeapletController.php:60` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerRelationQuery(r *web.Request, params []string) *web.Response {
 	holdlet_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -136,7 +223,11 @@ func HeapletControllerRelationQuery(r *web.Request, params []string) *web.Respon
 	}
 	holdlet := cognate_go1
 	_ = holdlet
-	return php.NotTranslated()
+	cognate_go2, err := php.Get(r, model.Query[models.Heaplet]().Where("holdlet_id", "=", holdlet.ID).WhereNotNull("holdlet_id").WhereNull("deleted_at").OrderBy("id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go2, 200)
 }
 
 // HeapletControllerRelation is PHP's `App\Http\Controllers\HeapletController@relation` (app/Http/Controllers/HeapletController.php:63).
@@ -161,30 +252,38 @@ func HeapletControllerRelation(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD scoped/heaplets/holdlets-with`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: with() of a relation to a model PHP keeps).
-// - with() of a relation to a model PHP keeps at app/Http/Controllers/HeapletController.php:70
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerRelationWith(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Holdlet]().OrderBy("id").WithWhere("heaplets", func(q *model.Builder[models.Heaplet]) *model.Builder[models.Heaplet] {
+		return q.WhereNull("deleted_at")
+	}))
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoaded(cognate_go1, "heaplets")
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // HeapletControllerQueryDelete is PHP's `App\Http\Controllers\HeapletController@queryDelete` (app/Http/Controllers/HeapletController.php:73).
 //
 // Routes: `POST scoped/heaplets/query-delete`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Heaplet::where()->delete()).
-// - Heaplet::where()->delete() at app/Http/Controllers/HeapletController.php:75
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerQueryDelete(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3, err := model.Query[models.Heaplet]().WhereNull("deleted_at").Where("code", "=", "a").Update(r, db.Values{"deleted_at": cognate_go1, "updated_at": cognate_go2})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "n", Value: cognate_go3}}, 200)
 }
 
 // HeapletControllerRestore is PHP's `App\Http\Controllers\HeapletController@restore` (app/Http/Controllers/HeapletController.php:78).
 //
 // Routes: `POST scoped/heaplets/restore/{id}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/HeapletController.php:80` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerRestore(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -194,16 +293,37 @@ func HeapletControllerRestore(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	return php.NotTranslated()
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Heaplet](), cognate_go2, cognate_go2, "App\\Models\\Heaplet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	heaplet := cognate_go3
+	_ = heaplet
+	cognate_go4 := heaplet.DeletedAt
+	_ = cognate_go4
+	heaplet.DeletedAt = nil
+	if php.OptTimeChanged(heaplet.DeletedAt, cognate_go4) {
+		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go6, err := model.Query[models.Heaplet]().Where("id", "=", heaplet.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(heaplet.DeletedAt), "updated_at": cognate_go5})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go6
+		heaplet.UpdatedAt = php.FromDB(cognate_go5)
+	}
+	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)
 }
 
 // HeapletControllerWithTrashed is PHP's `App\Http\Controllers\HeapletController@withTrashed` (app/Http/Controllers/HeapletController.php:86).
 //
 // Routes: `GET|HEAD scoped/heaplets/with-trashed`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Heaplet::withTrashed()->get()).
-// - Heaplet::withTrashed()->get() at app/Http/Controllers/HeapletController.php:88
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeapletControllerWithTrashed(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Heaplet]())
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }

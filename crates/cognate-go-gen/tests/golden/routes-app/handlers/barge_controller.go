@@ -79,12 +79,33 @@ func BargeControllerMove(r *web.Request, params []string) *web.Response {
 //
 // Routes: `PATCH api/barges/{barge}/load`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: form request parameter).
-// - form request parameter at app/Http/Controllers/BargeController.php:54
-// - $request->validated() at app/Http/Controllers/BargeController.php:56
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func BargeControllerLoad(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	barge_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
+	}
+	_ = barge_key
+	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go1
+	_ = barge
+	if !(!php.SameOpt(php.InputText(r, "crew"), php.Ptr("none"))) {
+		return php.Abort(403, "This action is unauthorized.")
+	}
+	cognate_go2, err := inputs.ValidateBargeLoadInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	validated := cognate_go2
+	_ = validated
+	cognate_go3 := "barge=" + php.Str(barge.ID) + " name=" + php.InputExact[string](validated, "name", false)
+	return php.HTMLResponse(cognate_go3, 200)
 }
 
 // BargeControllerRig is PHP's `App\Http\Controllers\BargeController@rig` (app/Http/Controllers/BargeController.php:47).
@@ -122,7 +143,7 @@ func BargeControllerSeal(r *web.Request, params []string) *web.Response {
 	if barge.Name == "sealed" {
 		return php.Abort(409, "already sealed")
 	}
-	if !(php.FilterBool(php.InputText(r, "open"))) {
+	if !(php.FilterBool(php.InputScalar(r, "open"))) {
 		return php.Abort(400, "not open")
 	}
 	cognate_go2, err := inputs.ValidateBargeSealInput(r)

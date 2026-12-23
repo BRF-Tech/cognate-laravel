@@ -1,0 +1,21 @@
+{{/*cognate-go:component views/components/layout.tmpl*/}}{{startSlot}}
+    {{if (jtruthy (phpTruthy (errors "any")))}}        <p>{{out (php (errors "count"))}}: {{out (php (errors "first"))}}</p>
+        <ul>
+            {{range $error := (iter (errors "all"))}}                <li>{{out (php $error)}}</li>
+            {{end}}        </ul>
+    {{end}}    <p>{{out (raw (nl2br (e (get $ "note"))))}}</p>
+    <p>{{out (raw (given "input.tab"))}}|{{out (raw "<b class=\"x\" title='y'>A &amp; B & C</b>")}}|{{out (php "<b class=\"x\" title='y'>A &amp; B & C</b>")}}</p>
+    <p>{{out (raw "<i>\"R\" & 'D'</i>")}}|{{out (raw (given "input.tab"))}}</p>
+    <p>{{out (raw (json (get $ "kinds")))}} {{out (raw (json (get $ "note")))}} {{out (raw (json (given "input.tab")))}} {{out (php (jsonPlain (get $ "note")))}}</p>
+    <p>{{out (raw (js (get $ "kinds")))}} {{out (raw (js (get $ "note")))}} {{out (raw (js (given "input.tab")))}}</p>
+    <p>{{out (php (limit (get $ "note") 28 "..."))}}, {{out (php (limit (get $ "note") 5 ">"))}}, {{out (php (limit (get $ "note") 100 "..."))}}</p>
+    <p>{{out (php (given "input.tab"))}} {{out (php (given "input.tab.Str(\"no \\\"tab\\\"\")"))}} {{out (php (given "query.tab"))}}</p>
+    <form method="POST" action="{{out (php (url "/ledger"))}}">
+        <input name="name" value="{{out (php (old "name" "none"))}}">
+        {{if (jtruthy (errors "has" "name"))}}{{range $message := (list (errors "first" "name"))}}            <span>{{out (php $message)}}</span>
+        {{end}}{{end}}        <select name="kind">
+            {{range $kind := (iter (get $ "kinds"))}}                <option value="{{out (php $kind)}}" {{if (jtruthy (jcmp "==" (old "kind") $kind))}}selected{{end}}>{{out (php $kind)}}</option>
+            {{end}}        </select>
+        {{if (jtruthy (phpTruthy (errors "has" "kind")))}}            <span>{{out (php (errors "first" "kind"))}}</span>
+        {{end}}    </form>
+{{component "views/components/layout.tmpl" "title" "New &amp; empty"}}

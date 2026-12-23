@@ -6,6 +6,7 @@
 package bootstrap
 
 import (
+	"fmt"
 	"net/url"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 // Options is the application's configuration (laravel.Run(bootstrap.Options())).
 func Options() laravel.Options {
 	php.CognateRoutes = routes.Cognate
+	php.OwnSession = true
 	php.Views = resources.Views
 	php.ErrorViews["401"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["402"] = php.ErrorView{Before: "\n\n", After: "\n"}
@@ -80,14 +82,24 @@ func configure(cfg *config.Config, env *config.Env) {
 	// on (db/sqlite/sqlite.go:67).
 	cfg.Database.Init = append(cfg.Database.Init, "PRAGMA journal_mode = DELETE")
 	cfg.Database.MaxConnections = 1
+	php.DefaultLocale = env.String("APP_LOCALE", "en")
+	php.FallbackLocale = env.String("APP_FALLBACK_LOCALE", "en")
 	if zone, err := time.LoadLocation(env.String("APP_TIMEZONE", "UTC")); err == nil {
 		php.Zone = zone
 	}
 }
 
-// databaseURL is the URL of PHP's default connection (config/database.php's defaults).
+// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another
+// connection's name keeps the app from starting: it isn't taken for SQLite.
 func databaseURL(env *config.Env) string {
-	if env.String("DB_CONNECTION", "sqlite") == "pgsql" {
+	connection := env.Value("DB_CONNECTION", "sqlite", func(name string) (string, error) {
+		if name == "sqlite" || name == "pgsql" {
+			return name, nil
+		}
+
+		return "", fmt.Errorf("the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)", name)
+	})
+	if connection == "pgsql" {
 		u := url.URL{
 			Scheme: "postgres",
 			User:   url.UserPassword(env.String("DB_USERNAME", "root"), env.String("DB_PASSWORD", "")),
@@ -132,4 +144,5 @@ func stacks(m *laravel.Middleware, _ *config.Config) {
 		m.Replace(middleware.ValidateCSRFToken{Except: []string{"*"}})
 		m.Proxies = []string{"127.0.0.1", "::1"}
 	}
+	php.WrapNativeCSRF(m.Web)
 }

@@ -1,0 +1,2 @@
+{% macro x_note(kind) %}{% set slot = php_slot(caller()) %}<p class="{{ (kind)|php_echo }}">{{ (slot)|php_echo }}</p>
+{% endmacro %}

@@ -2174,14 +2174,24 @@ fn json_encode_text(s: &str, flags: i64, out: &mut String) {
 /// string as its JSON between single quotes, `[]` and `{}` as they are, another array as
 /// `JSON.parse('..')` of its JSON encoded again (`:140`), a number, a boolean or null as its JSON;
 /// every `json_encode` with [`JSON_JS`] (the first one also `JSON_INVALID_UTF8_SUBSTITUTE`,
-/// `:121`, which changes nothing for Rust text).
-pub fn js_from(v: &Value) -> String {
-    let json = php_json_encode_flags(v, JSON_JS);
+/// `:121`, which changes nothing for Rust text). Laravel 12 escapes text other than ASCII, so
+/// `None` when the text depends on it and the app's `major` isn't known.
+pub fn js_from(v: &Value, major: Option<u64>) -> Option<String> {
+    let plain = js_from_with(v, JSON_JS);
+    if major == Some(13) {
+        return Some(plain);
+    }
+    let escaped = js_from_with(v, JSON_BLADE);
+    (major == Some(12) || escaped == plain).then_some(escaped)
+}
+
+fn js_from_with(v: &Value, flags: i64) -> String {
+    let json = php_json_encode_flags(v, flags);
     match v {
         Value::String(_) => format!("'{}'", &json[1..json.len() - 1]),
         _ if json == "[]" || json == "{}" => json,
         Value::Array(_) | Value::Object(_) => {
-            let again = php_json_encode_flags(&Value::String(json), JSON_JS);
+            let again = php_json_encode_flags(&Value::String(json), flags);
             format!("JSON.parse('{}')", &again[1..again.len() - 1])
         }
         _ => json,
@@ -3214,7 +3224,7 @@ mod tests {
             JSON_PRESERVE_ZERO_FRACTION,
         ];
         for (value, expected) in &cases {
-            assert_eq!(js_from(value), expected[0], "Js::from({value})");
+            assert_eq!(js_from(value, Some(13)).unwrap(), expected[0], "Js::from({value})");
             for (i, f) in all.iter().enumerate() {
                 assert_eq!(php_json_encode_flags(value, *f), expected[i + 1], "json_encode({value}, {f})");
             }

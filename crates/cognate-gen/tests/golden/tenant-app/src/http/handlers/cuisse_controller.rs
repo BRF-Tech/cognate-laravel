@@ -17,7 +17,9 @@ use crate::models::*;
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/CuisseController.php:13` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - Cuisse::findOrFail() at app/Http/Controllers/CuisseController.php:13
-/// - Gate::authorize() at app/Http/Controllers/CuisseController.php:14
+/// - the logged-in user at app/Http/Controllers/CuisseController.php:14
+/// - what the logged-in user may do at app/Http/Controllers/CuisseController.php:14
+/// - what the logged-in user may do at app/Http/Controllers/CuisseController.php:14
 /// - undefined variable at app/Http/Controllers/CuisseController.php:16
 /// - undefined variable at app/Http/Controllers/CuisseController.php:16
 #[allow(unused_variables, unused_mut, unreachable_code)]

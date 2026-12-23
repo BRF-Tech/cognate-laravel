@@ -5,9 +5,9 @@
 //! `AppQuery::soft_with`). A read that hasn't got it would show a deleted row, so each
 //! translated statement is walked: one that reads such a model without it is a gap.
 
-use super::walk::{Visit, each_call_in_stmts};
 use super::app::AppS;
 use super::tx::WriteKind;
+use super::walk::{Visit, each_call_in_stmts};
 use super::{S, T, Ty};
 use crate::ir;
 use crate::php::{Arg, ArrayItem, AssignOp, BinOp, Expr, Stmt};
@@ -152,12 +152,7 @@ impl T<'_, '_> {
 
     /// `$var->restore()`: `deleted_at` null and `save()`, between the `restoring` and `restored`
     /// observers.
-    pub(super) fn soft_restore(
-        &mut self,
-        line: u32,
-        m: &ir::Model,
-        var: &str,
-    ) -> Option<Vec<S>> {
+    pub(super) fn soft_restore(&mut self, line: u32, m: &ir::Model, var: &str) -> Option<Vec<S>> {
         let calls = self.write_observers(line, &m.class, WriteKind::Restore)?;
         let mut out = self.stmt(&set(line, prop(var, DELETED_AT), Expr::Null))?;
         let save = call(Expr::Var(var.to_owned()), "save", Vec::new());
@@ -187,11 +182,7 @@ impl T<'_, '_> {
     }
 
     /// The eager loads of a query the targets add the condition to. `None`: one can't take it.
-    pub(super) fn soft_loads(
-        &self,
-        model: &str,
-        with: &[String],
-    ) -> Option<Vec<(String, String)>> {
+    pub(super) fn soft_loads(&self, model: &str, with: &[String]) -> Option<Vec<(String, String)>> {
         let app = self.ctx.app?;
         let mut out: Vec<(String, String)> = Vec::new();
         for path in with {
