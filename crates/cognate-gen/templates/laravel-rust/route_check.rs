@@ -174,7 +174,7 @@ fn cache_headers(facts: &RequestFacts, checked: bool, response: &mut Response) {
         );
         let status = response.status().as_u16();
         crate::php::php_empty_headers(status, response.headers_mut());
-        crate::php::php_cookie_expiry(crate::clock::now().as_second(), response.headers_mut());
+        crate::php::php_cookies(crate::clock::now().as_second(), response.headers_mut());
     }
 }
 
