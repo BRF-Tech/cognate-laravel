@@ -668,9 +668,10 @@ fn field(key: &str, rules: &[String], untranslated: &mut Vec<String>) -> ir::Inp
     };
     let presence = match (has("required"), has("nullable"), has("sometimes")) {
         (true, true, _) => Presence::PresentNullable,
-        (true, false, _) => Presence::Required,
+        // `sometimes|required`: given when it is sent, and the request may leave it out.
+        (true, false, false) => Presence::Required,
         (false, true, _) => Presence::Nullable,
-        (false, false, _) => Presence::Sometimes,
+        (_, false, _) => Presence::Sometimes,
     };
     let mut out = Vec::new();
     let num = |a: Option<&str>| a.and_then(|a| a.trim().parse::<f64>().ok());
@@ -1051,6 +1052,10 @@ mod tests {
             &mut u,
         );
         assert_eq!(f.rules, [Rule::Required, Rule::MaxLength(64)]);
+        assert_eq!(f.presence, Presence::Required);
+        // `validated()` has no such key when the request didn't send it.
+        let rules = ["sometimes".into(), "required".into(), "string".into()];
+        assert_eq!(field("ref", &rules, &mut u).presence, Presence::Sometimes);
         let f = field("mode", &["nullable".into(), "in:demo,live".into()], &mut u);
         assert_eq!(f.rules, [Rule::OneOf(vec!["demo".into(), "live".into()])]);
         assert!(u.is_empty());
