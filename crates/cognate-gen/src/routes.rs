@@ -2303,14 +2303,19 @@ fn map_middleware(m: &str) -> Option<MiddlewareRef> {
         "signed" | "Illuminate\\Routing\\Middleware\\ValidateSignature" if params.is_empty() => {
             Some(MiddlewareRef::ValidateSignature)
         }
-        "throttle" | "Illuminate\\Routing\\Middleware\\ThrottleRequests" => {
-            let mut p = params.split(',');
-            let n: u32 = p.next()?.trim().parse().ok()?;
-            let minutes = p.next().map(str::trim).unwrap_or("1");
-            (minutes == "1" && p.next().is_none()).then_some(MiddlewareRef::ThrottlePerMinute(n))
-        }
         _ => None,
     }
+}
+
+/// Whether a middleware is Laravel's rate limiter: `throttle:60,1`, `throttle:api`, or the
+/// `ThrottleRequests` / `ThrottleRequestsWithRedis` class, with or without parameters.
+pub(crate) fn is_throttle(m: &str) -> bool {
+    matches!(
+        m.split(':').next().unwrap_or(m).trim_start_matches('\\'),
+        "throttle"
+            | "Illuminate\\Routing\\Middleware\\ThrottleRequests"
+            | "Illuminate\\Routing\\Middleware\\ThrottleRequestsWithRedis"
+    )
 }
 
 /// Where an app middleware starts stancl/tenancy (`tenancy()->initialize(..)`,
@@ -2525,9 +2530,9 @@ fn stub_reason(class: &str) -> (String, GapClass) {
             format!("authentication on the `{}` guard: only the default guard is mapped so far", class.split(':').nth(1).unwrap_or("?")),
             GapClass::NotYet,
         ),
-        "throttle" | "Illuminate\\Routing\\Middleware\\ThrottleRequests" => (
-            "a named rate limiter or a window other than one minute: `throttle:N` and `throttle:N,1` are mapped so far".to_owned(),
-            GapClass::NotYet,
+        _ if is_throttle(name) => (
+            "PHP's rate limiter counts in a fixed window and refuses every request over the limit until the window ends (`Illuminate\\Cache\\RateLimiter`). The target framework's limiter is a token bucket, which gives requests back one at a time within the window: a client would get its 429 answers at other times, with another `Retry-After`".to_owned(),
+            GapClass::NoEquivalent,
         ),
         _ if name.starts_with("App\\") || name.starts_with("Modules\\") => (
             "the app's own middleware: middleware bodies aren't translated yet".to_owned(),

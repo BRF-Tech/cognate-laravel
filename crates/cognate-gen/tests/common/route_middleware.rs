@@ -10,7 +10,7 @@ use cognate_gen::report::{Kind, Status, Unit};
 use serde_json::{Value, json};
 
 /// The route the single-route cases change; both targets generate it in full otherwise.
-const ROUTE: &str = "route:GET|HEAD api/orders/queue";
+pub const ROUTE: &str = "route:GET|HEAD api/orders/queue";
 /// An app middleware both targets translate, copied from bridge-app: 403 without the role.
 const ROLE: &str = "App\\Http\\Middleware\\EnsureRole";
 /// One of a package.
@@ -27,10 +27,10 @@ pub enum Then {
 pub struct Case {
     pub what: &'static str,
     /// Changes the facts: `laravel.http_middleware`, then `ROUTE`'s entry.
-    change: fn(&mut Value, &mut Value),
+    pub change: fn(&mut Value, &mut Value),
     /// Every route, not only `ROUTE`.
-    all: bool,
-    then: Then,
+    pub all: bool,
+    pub then: Then,
 }
 
 pub const CASES: &[Case] = &[
@@ -134,7 +134,7 @@ pub struct Target {
     pub applies: fn(&str) -> String,
 }
 
-fn push(list: &mut Value, middleware: &str) {
+pub fn push(list: &mut Value, middleware: &str) {
     list.as_array_mut().unwrap().push(middleware.into());
 }
 
@@ -218,7 +218,7 @@ fn text(v: &Value) -> &str {
     v.as_str().unwrap()
 }
 
-fn route_units(g: &Generated) -> BTreeMap<&str, &Unit> {
+pub fn route_units(g: &Generated) -> BTreeMap<&str, &Unit> {
     g.report
         .units
         .iter()
@@ -239,7 +239,7 @@ fn registration<'a>(g: &'a Generated, target: &Target) -> &'a str {
     &rest[..end]
 }
 
-fn copy(from: &Path, to: &Path) {
+pub fn copy(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap().flatten() {
         let (path, target) = (entry.path(), to.join(entry.file_name()));

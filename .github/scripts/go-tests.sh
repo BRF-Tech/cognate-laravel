@@ -47,7 +47,7 @@ case "$name" in
       start_test_postgres driver
       : "${COGNATE_TEST_PG_URL:?PostgreSQL is mandatory for the app tests}"
     fi
-    if [[ -n ${COGNATE_TEST_PG_URL:-} ]]; then required+=(apptests:TestValuesOnPostgreSQL); fi
+    if [[ -n ${COGNATE_TEST_PG_URL:-} ]]; then required+=(apptests:TestValuesOnPostgreSQL apptests:TestALostConnectionRetriesOutsideATransaction); fi
     ;;
 esac
 
@@ -94,7 +94,7 @@ fi
 passed=$(jq -r --arg pg "${COGNATE_TEST_PG_URL:+yes}" '
   select(.Test != null) |
   if .Action == "skip" then
-    if $pg == "" and .Package == "apptests" and .Test == "TestValuesOnPostgreSQL"
+    if $pg == "" and .Package == "apptests" and (.Test | IN("TestValuesOnPostgreSQL", "TestALostConnectionRetriesOutsideATransaction"))
     then empty else error("Skipped \(.Package):\(.Test)") end
   elif .Action == "pass" and (.Test | contains("/") | not) then "\(.Package):\(.Test)"
   else empty end

@@ -917,7 +917,6 @@ pub enum MiddlewareRef {
     RedirectIfAuthenticated,
     RequireVerifiedEmail,
     ValidateSignature,
-    ThrottlePerMinute(u32),
     /// A generated middleware function: `module::function`.
     Stub(String),
 }

@@ -3,7 +3,7 @@
 #
 #   docker build -t cognate-go-dev:1 docker/cognate-go-dev
 #
-# go.laravel.com v0.4.0 requires Go 1.27. This image pins a patch release
+# go.laravel.com v0.5.0 requires Go 1.27. This image pins a patch release
 # and verifies the archive against the checksum published at go.dev/dl.
 FROM cognate-dev:1
 

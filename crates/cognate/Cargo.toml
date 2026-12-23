@@ -27,7 +27,7 @@ postgres = ["database", "laravel-rust/database-postgres"]
 
 [dependencies]
 # No default features: Inertia, MiniJinja and SQLx aren't needed.
-laravel-rust = { version = "0.4.0", default-features = false, optional = true }
+laravel-rust = { version = "0.5.0", default-features = false, optional = true }
 # The client: HTTP/1.1 over a Unix socket or TCP, with a keep-alive pool.
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio", "client-legacy", "http1"] }
