@@ -918,6 +918,95 @@
             "trashed": false
           }
         ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger/{page}",
+        "name": "ledger.show",
+        "action": "App\\Http\\Controllers\\LedgerController@show",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:10",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 52,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-barges/{barge}",
+        "name": "ledger.barge",
+        "action": "App\\Http\\Controllers\\LedgerController@barge",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:19",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 53,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-form",
+        "name": "ledger.form",
+        "action": "App\\Http\\Controllers\\LedgerController@form",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:24",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 54,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "ledger",
+        "name": "ledger.store",
+        "action": "App\\Http\\Controllers\\LedgerController@store",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:29",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 55,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [

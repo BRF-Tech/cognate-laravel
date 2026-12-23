@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::blade::{self, Compared, Converted, ViewCall};
+use crate::blade::{self, Compared, Component, Converted, RouteUrl, ViewCall};
 use crate::facts::Facts;
 use crate::report::{Gap, GapClass};
 
@@ -31,13 +31,17 @@ pub struct ViewEntry {
     /// Where the view or a view it uses reads PHP's flash (php-session-csrf, `flash.rs`):
     /// `resources/views/sky.blade.php:12: old('target')`.
     pub flash: Vec<String>,
+    /// The view or a view it uses reads who is logged in.
+    pub uses_user: bool,
 }
 
 pub struct Views<'f> {
     facts: &'f Facts,
     converted: RefCell<BTreeMap<String, Option<(String, Converted)>>>,
-    /// The app's named routes (name -> URI), for `route('name')` in a view.
-    route_names: BTreeMap<String, String>,
+    /// The app's named routes, for `route('name')` in a view.
+    route_names: BTreeMap<String, RouteUrl>,
+    /// The components being converted, outermost first.
+    open: RefCell<Vec<String>>,
     /// The app's own view namespaces (`loadViewsFrom`, v0.11): namespace -> directories.
     namespaces: BTreeMap<String, Vec<String>>,
     /// The model method calls the converted views make (generators v0.12), by number.
@@ -63,8 +67,19 @@ impl<'f> Views<'f> {
             route_names: facts
                 .routes
                 .iter()
-                .filter_map(|r| Some((r.name.clone()?, r.uri.clone())))
+                .filter(|r| r.domain.is_none())
+                .filter_map(|r| {
+                    let keys = r
+                        .bindings
+                        .iter()
+                        .flatten()
+                        .filter_map(|b| Some((b.parameter.clone(), b.field.clone()?)))
+                        .collect();
+                    let uri = r.uri.clone();
+                    Some((r.name.clone()?, RouteUrl { uri, keys }))
+                })
                 .collect(),
+            open: RefCell::new(Vec::new()),
             namespaces: crate::view_ns::namespaces(facts),
             calls: RefCell::new(Vec::new()),
             vite_gap: vite_gap(facts),
@@ -141,10 +156,26 @@ impl<'f> Views<'f> {
         if let Some(c) = self.converted.borrow().get(name) {
             return c.clone();
         }
-        let out = self.path(name).and_then(|rel| {
+        // A component's view (`blade::component_view`).
+        let component = name.strip_prefix('<').and_then(|n| n.strip_suffix('>'));
+        let out = self.path(component.unwrap_or(name)).and_then(|rel| {
             let text = std::fs::read_to_string(self.facts.app_dir.join(&rel)).ok()?;
-            let mut calls = self.calls.borrow_mut();
-            let mut c = blade::convert_with_calls(&text, &self.route_names, &mut calls);
+            let find = |tag: &str| self.component(tag);
+            let mut c = match component {
+                Some(view) => blade::convert_component(&text, view, &self.route_names, &find),
+                None => {
+                    let mut calls = self.calls.borrow_mut();
+                    blade::convert_with_calls(&text, &self.route_names, &mut calls, &find)
+                }
+            };
+            if component.is_none() && name.starts_with("components.") {
+                c.gaps.push(blade::BladeGap {
+                    line: 1,
+                    class: GapClass::NotYet,
+                    construct: "a component's view rendered without its tag".to_owned(),
+                    evidence: format!("`{name}`"),
+                });
+            }
             if self.vite_navigate {
                 c.template = c.template.replace("{{ php_vite(", "{{ php_vite_navigate(");
             }
@@ -164,6 +195,58 @@ impl<'f> Views<'f> {
             .borrow_mut()
             .insert(name.to_owned(), out.clone());
         out
+    }
+
+    /// The anonymous component of the tag `<x-tag>` (Laravel 13 `ComponentTagCompiler::componentClass`):
+    /// `components.tag`, `components.tag.index` or `components.a.b.b`, when no class of the app
+    /// takes the tag first.
+    fn component(&self, tag: &str) -> Result<Component, String> {
+        if tag.contains("::") {
+            return Err("a component of a package".to_owned());
+        }
+        if tag == "dynamic-component" {
+            return Err("a component whose name is computed".to_owned());
+        }
+        let studly: Vec<String> = tag
+            .split('.')
+            .map(|part| {
+                part.split(['-', '_'])
+                    .map(|w| {
+                        let mut c = w.chars();
+                        c.next()
+                            .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+                            .unwrap_or_default()
+                    })
+                    .collect()
+            })
+            .collect();
+        let class = format!("app/View/Components/{}", studly.join("/"));
+        let last = studly.last().cloned().unwrap_or_default();
+        for file in [format!("{class}.php"), format!("{class}/{last}.php")] {
+            if self.facts.app_dir.join(&file).is_file() {
+                return Err(format!("a component with a class ({file})"));
+            }
+        }
+        let last = tag.rsplit('.').next().unwrap_or(tag);
+        let view = [
+            format!("components.{tag}"),
+            format!("components.{tag}.index"),
+            format!("components.{tag}.{last}"),
+        ]
+        .into_iter()
+        .find(|v| self.path(v).is_some())
+        .ok_or_else(|| "its view isn't in the app".to_owned())?;
+        if self.open.borrow().contains(&view) {
+            return Err("a component that renders itself".to_owned());
+        }
+        self.open.borrow_mut().push(view.clone());
+        let converted = self.convert(&blade::component_view(&view));
+        self.open.borrow_mut().pop();
+        let (_, c) = converted.ok_or_else(|| "its view can't be read".to_owned())?;
+        Ok(Component {
+            view,
+            params: c.params,
+        })
     }
 
     /// A view and the views it uses, with every gap.
@@ -199,6 +282,7 @@ impl<'f> Views<'f> {
         let mut uses_locale = false;
         let mut calls = Vec::new();
         let mut uses_vite = false;
+        let mut uses_user = false;
         let mut flash = Vec::new();
         // Each view with the variables the views around it set (a call on one of them isn't on
         // the handler's value) and the Blade files around it.
@@ -223,6 +307,7 @@ impl<'f> Views<'f> {
                     props.extend(c.props.iter().cloned());
                     compares.extend(c.compares.iter().cloned());
                     uses_locale |= c.uses_locale;
+                    uses_user |= c.uses_user;
                     for (line, what) in &c.flash {
                         flash.push(format!("{rel}:{line}: {what}"));
                     }
@@ -284,6 +369,7 @@ impl<'f> Views<'f> {
             calls,
             uses_vite,
             flash,
+            uses_user,
         })
     }
 
@@ -299,6 +385,7 @@ impl<'f> Views<'f> {
             if let Some((_, c)) = c
                 && c.gaps.is_empty()
             {
+                let name = name.trim_matches(['<', '>']);
                 let path = match name.split_once("::") {
                     Some((ns, rest)) => format!("{}/{}", namespace_dir(ns), blade::view_file(rest)),
                     None => format!("resources/views/{}", blade::view_file(name)),

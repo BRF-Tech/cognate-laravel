@@ -1,4 +1,4 @@
-/// A value `<`, `<=`, `>` and `>=` compare in a view.
+/// A value `==`, `!=`, `<`, `<=`, `>` and `>=` compare in a view.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Scalar<'a> {
     Null,
@@ -122,6 +122,8 @@ fn zend_compare(a: Scalar, b: Scalar) -> i32 {
 /// shows.
 pub(crate) fn compares(op: &str, a: Scalar, b: Scalar) -> bool {
     match op {
+        "==" => zend_compare(a, b) == 0,
+        "!=" => zend_compare(a, b) != 0,
         "<" => zend_compare(a, b) < 0,
         "<=" => zend_compare(a, b) <= 0,
         ">" => zend_compare(b, a) < 0,

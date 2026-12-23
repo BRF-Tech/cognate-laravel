@@ -4,6 +4,7 @@ use App\Http\Controllers\AnchorController;
 use App\Http\Controllers\DefaultsController;
 use App\Http\Controllers\HookController;
 use App\Http\Controllers\KiteController;
+use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\MapController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\ParamsController;
@@ -73,4 +74,12 @@ Route::middleware('api')->group(function () {
     Route::post('api/chests', [\App\Http\Controllers\ChestController::class, 'store']);
     Route::put('api/chests/{chest}', [\App\Http\Controllers\ChestController::class, 'update']);
     Route::put('api/chests/{chest}/move', [\App\Http\Controllers\ChestController::class, 'move']);
+});
+
+// Pages: anonymous components, slots, `compact()`, `route()` with parameters, `@error`.
+Route::middleware('web')->group(function () {
+    Route::get('ledger/{page}', [LedgerController::class, 'show'])->name('ledger.show');
+    Route::get('ledger-barges/{barge}', [LedgerController::class, 'barge'])->name('ledger.barge');
+    Route::get('ledger-form', [LedgerController::class, 'form'])->name('ledger.form');
+    Route::post('ledger', [LedgerController::class, 'store'])->name('ledger.store');
 });

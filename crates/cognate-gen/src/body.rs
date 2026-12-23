@@ -546,6 +546,37 @@ impl E {
     }
 }
 
+/// `view()`'s data, with `compact('a', 'b')` as the array it makes of those variables.
+fn view_data(args: &[php::Arg]) -> Option<Expr> {
+    let data = Expr::positional(args, 1)?;
+    let Expr::Call(name, names) = data else {
+        return Some(data.clone());
+    };
+    if name != "compact" {
+        return Some(data.clone());
+    }
+    let mut items = Vec::new();
+    for name in names {
+        let list = match &name.value {
+            Expr::Array(list) if list.iter().all(|i| i.key.is_none() && !i.spread) => {
+                list.iter().map(|i| &i.value).collect()
+            }
+            one => vec![one],
+        };
+        for name in list {
+            let Expr::Str(var) = name else {
+                return Some(data.clone());
+            };
+            items.push(php::ArrayItem {
+                key: Some(Expr::Str(var.clone())),
+                value: Expr::Var(var.clone()),
+                spread: false,
+            });
+        }
+    }
+    Some(Expr::Array(items))
+}
+
 /// The models a view's data gives it, and those their relations reach.
 fn view_models<'a>(app: &'a AppCtx<'_>, tys: &[Ty]) -> Vec<&'a crate::ir::Model> {
     fn models_of(ty: &Ty, out: &mut Vec<String>) {
@@ -4732,9 +4763,10 @@ impl T<'_, '_> {
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
         let mut times = std::collections::BTreeSet::new();
+        let given = view_data(args);
         let mut ok = entry.gaps.is_empty();
         self.gaps.extend(entry.gaps.iter().cloned());
-        match Expr::positional(args, 1) {
+        match given.as_ref() {
             None => {}
             Some(Expr::Array(items))
                 if items
@@ -4811,6 +4843,15 @@ impl T<'_, '_> {
                 return None;
             }
         }
+        if entry.uses_user {
+            match self.view_user(line, &entry.reads) {
+                Some((v, ty)) => {
+                    data.push((crate::blade::VIEW_USER.to_owned(), v));
+                    data_tys.push(ty);
+                }
+                None => ok = false,
+            }
+        }
         if !self.view_reads_left_out(line, &data_tys, &entry.props) {
             ok = false;
         }
@@ -4826,7 +4867,7 @@ impl T<'_, '_> {
         let calls = if entry.calls.is_empty() {
             Vec::new()
         } else {
-            match self.view_calls(line, &entry.calls, Expr::positional(args, 1)) {
+            match self.view_calls(line, &entry.calls, given.as_ref()) {
                 Some(c) => c,
                 None => {
                     ok = false;
@@ -4840,6 +4881,47 @@ impl T<'_, '_> {
             calls,
             vite: entry.uses_vite,
         })
+    }
+
+    /// The logged-in user a view reads (`@auth`, `auth()->user()->name`), as its data.
+    fn view_user(
+        &mut self,
+        line: u32,
+        reads: &std::collections::BTreeSet<(String, String)>,
+    ) -> Option<(E, Ty)> {
+        let call = |object: Expr| Expr::MethodCall {
+            object: Box::new(object),
+            method: "user".to_owned(),
+            args: Vec::new(),
+            nullsafe: false,
+        };
+        let user = call(Expr::Call("auth".to_owned(), Vec::new()));
+        let (v, ty) = self.expr(line, &user)?;
+        let model = match &ty {
+            Ty::Model(m) | Ty::OptModel(m) => Some(m),
+            Ty::Opt(t) => match &**t {
+                Ty::Model(m) => Some(m),
+                _ => None,
+            },
+            _ => None,
+        };
+        let fields = model
+            .and_then(|m| self.ctx.fields.get(m).cloned())
+            .unwrap_or_default();
+        for (var, prop) in reads {
+            if var == crate::blade::VIEW_USER
+                && !fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+            {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "view reads something of the logged-in user that isn't a column",
+                    format!("`auth()->user()->{prop}`"),
+                );
+                return None;
+            }
+        }
+        Some((self.json(v, &ty), ty))
     }
 
     /// The view reads a property (`->name`, `['name']`, anywhere in it) named like a column that
@@ -5056,6 +5138,7 @@ impl T<'_, '_> {
         let mut props = std::collections::BTreeSet::new();
         let mut compares = std::collections::BTreeSet::new();
         let mut uses_locale = false;
+        let mut uses_user = false;
         for c in &candidates {
             match views.load(c) {
                 Ok(entry) if entry.gaps.is_empty() => {
@@ -5063,6 +5146,7 @@ impl T<'_, '_> {
                     props.extend(entry.props.iter().cloned());
                     compares.extend(entry.compares.iter().cloned());
                     uses_locale |= entry.uses_locale;
+                    uses_user |= entry.uses_user;
                     converted.push(c.clone());
                     entries.push((c.clone(), entry.calls, entry.uses_vite));
                 }
@@ -5095,11 +5179,12 @@ impl T<'_, '_> {
             );
             return None;
         }
+        let given = view_data(args);
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
         let mut times = std::collections::BTreeSet::new();
         let mut ok = true;
-        match Expr::positional(args, 1) {
+        match given.as_ref() {
             None => {}
             Some(Expr::Array(items))
                 if items
@@ -5174,6 +5259,15 @@ impl T<'_, '_> {
                 return None;
             }
         }
+        if uses_user {
+            match self.view_user(line, &reads) {
+                Some((v, ty)) => {
+                    data.push((crate::blade::VIEW_USER.to_owned(), v));
+                    data_tys.push(ty);
+                }
+                None => ok = false,
+            }
+        }
         if !self.view_reads_left_out(line, &data_tys, &props) {
             ok = false;
         }
@@ -5196,7 +5290,7 @@ impl T<'_, '_> {
                 continue;
             }
             let mark = self.gaps.len();
-            match self.view_calls(line, &view_calls, Expr::positional(args, 1)) {
+            match self.view_calls(line, &view_calls, given.as_ref()) {
                 Some(c) => calls.push((view, c)),
                 None => {
                     self.gaps_to_runtime(mark);

@@ -11,10 +11,13 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
 
+	"go.laravel.com/config"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 )
 
@@ -26,7 +29,7 @@ var Views fs.FS
 // it prints as "" and is false, and `is defined` tells it apart from null.
 type Undefined struct{}
 
-var markerPattern = regexp.MustCompile(`\{\{/\*cognate-go:(extends|include) ([^*]+)\*/\}\}`)
+var markerPattern = regexp.MustCompile(`\{\{/\*cognate-go:(extends|include|component) ([^*]+)\*/\}\}`)
 
 // viewPath is where a view's converted template is: `errors::404` in errors/, the rest in
 // views/ with dots as directories.
@@ -71,7 +74,29 @@ func RenderView(r *web.Request, name string, data Object) (string, error) {
 		}
 		current = parent
 	}
-	t := template.New(chain[0]).Funcs(funcs(r)).Option("missingkey=zero")
+	w := &viewWriter{open: []*strings.Builder{{}}}
+	m := funcs(r)
+	t := template.New(chain[0]).Option("missingkey=zero")
+	m["user"] = func() (any, error) {
+		if user, ok := data.Get("cognate::user"); ok {
+			return plain(user), nil
+		}
+		return nil, NotTranslatedHere("a view that wasn't given the logged-in user")
+	}
+	m["startSlot"] = func() string {
+		w.open = append(w.open, &strings.Builder{})
+		return ""
+	}
+	m["endSlot"] = w.slot
+	// component renders an anonymous component's view with the slot just written: it sees its own
+	// data, not the variables of the view around it.
+	m["component"] = func(path string, pairs ...any) (SafeHTML, error) {
+		own := append(dict(pairs...), Pair{Key: "slot", Value: w.slot()})
+		w.open = append(w.open, &strings.Builder{})
+		err := t.ExecuteTemplate(w, path, own)
+		return SafeHTML(w.close()), err
+	}
+	t.Funcs(m)
 	for i, p := range chain {
 		target := t
 		if i > 0 {
@@ -81,7 +106,9 @@ func RenderView(r *web.Request, name string, data Object) (string, error) {
 			return "", err
 		}
 	}
-	for _, p := range includes {
+	for len(includes) > 0 {
+		p := includes[0]
+		includes = includes[1:]
 		if t.Lookup(p) != nil {
 			continue
 		}
@@ -92,13 +119,170 @@ func RenderView(r *web.Request, name string, data Object) (string, error) {
 		if _, err := t.New(p).Parse(string(raw)); err != nil {
 			return "", err
 		}
+		for _, m := range markerPattern.FindAllStringSubmatch(string(raw), -1) {
+			includes = append(includes, m[2])
+		}
 	}
-	var out strings.Builder
-	if err := t.ExecuteTemplate(&out, chain[0], data); err != nil {
+	if err := t.ExecuteTemplate(w, chain[0], data); err != nil {
 		return "", err
 	}
 
-	return out.String(), nil
+	return w.close(), nil
+}
+
+// viewWriter is where a view writes: the page, or the slot open now, as PHP's output buffers.
+type viewWriter struct{ open []*strings.Builder }
+
+func (w *viewWriter) Write(p []byte) (int, error) { return w.open[len(w.open)-1].Write(p) }
+
+func (w *viewWriter) close() string {
+	last := len(w.open) - 1
+	text := w.open[last].String()
+	w.open = w.open[:last]
+
+	return text
+}
+
+// slot closes a component's slot: its text as Blade keeps it, trim(ob_get_clean()).
+func (w *viewWriter) slot() SafeHTML { return SafeHTML(strings.Trim(w.close(), " \t\n\r\x00\x0b")) }
+
+// viewErrors is `$errors->method($field)` of the default bag.
+func viewErrors(r *web.Request, method string, field ...any) (any, error) {
+	var bag validation.Errors
+	if r != nil && r.HasSession() {
+		bag = r.Session().Errors("default")
+	}
+	var messages []string
+	if len(field) > 0 {
+		key := Str(plain(field[0]))
+		if strings.Contains(key, "*") {
+			return nil, NotTranslatedHere("an error's field with a `*` in a view")
+		}
+		messages = bag.Messages(key)
+	} else {
+		for _, failed := range bag {
+			messages = append(messages, failed.Messages...)
+		}
+	}
+	first := ""
+	if len(messages) > 0 {
+		first = messages[0]
+	}
+	switch method {
+	case "any", "isNotEmpty":
+		return len(messages) > 0, nil
+	case "isEmpty":
+		return len(messages) == 0, nil
+	case "count":
+		return int64(len(messages)), nil
+	case "first":
+		return first, nil
+	case "has":
+		return first != "", nil
+	}
+	list := make([]any, len(messages))
+	for i, message := range messages {
+		list[i] = message
+	}
+
+	return list, nil
+}
+
+// viewRoute is `route($name, $values)`: the absolute URL of the route uri, as RouteUrlGenerator
+// writes it. values is a list, or an array by parameter; keys has the column a model stands for.
+func viewRoute(r *web.Request, uri string, keys Object, values any) (string, error) {
+	var named Object
+	var listed []any
+	switch v := values.(type) {
+	case Object:
+		named = append(named, v...)
+	case []any:
+		listed = v
+	}
+	text := func(name string, v any) (string, error) {
+		switch v = plain(v); v.(type) {
+		case Arrayable, Object, map[string]any:
+			key, _ := keys.Get(name)
+			v = get(v, key)
+			if key == nil || !isDefined(v) {
+				return "", NotTranslatedHere("route() with a value that has no route key")
+			}
+			v = plain(v)
+		case []any:
+			return "", NotTranslatedHere("route() with a list as a value")
+		}
+		return Str(v), nil
+	}
+	path := ""
+	for segment := range strings.SplitSeq(strings.Trim(uri, "/"), "/") {
+		name, isParameter := strings.CutPrefix(segment, "{")
+		if !isParameter {
+			if strings.Contains(segment, "{") {
+				return "", NotTranslatedHere("route() with a parameter inside a segment")
+			}
+			path += "/" + routeEncode(segment)
+			continue
+		}
+		name, optional := strings.CutSuffix(strings.TrimSuffix(name, "}"), "?")
+		var value any
+		if at := slices.IndexFunc(named, func(p Pair) bool { return p.Key == name }); at >= 0 {
+			value = named[at].Value
+			named = slices.Delete(named, at, at+1)
+		} else if len(listed) > 0 {
+			value, listed = listed[0], listed[1:]
+		}
+		s, err := text(name, value)
+		if err != nil {
+			return "", err
+		}
+		if s != "" {
+			path += "/" + routeEncode(s)
+		} else if !optional {
+			return "", fmt.Errorf("Missing required parameter for [URI: %s] [Missing parameter: %s].", strings.Trim(uri, "/"), name)
+		}
+	}
+	if len(listed) > 0 {
+		return "", NotTranslatedHere("route() with more values than parameters")
+	}
+	// The values left are the query string (http_build_query, RFC 3986); a null is left out.
+	var query []string
+	for _, p := range named {
+		value := plain(p.Value)
+		switch v := value.(type) {
+		case nil:
+			continue
+		case bool:
+			value = int64(0)
+			if v {
+				value = int64(1)
+			}
+		case int64, float64, string:
+		default:
+			return "", NotTranslatedHere("route() with this kind of value in its query")
+		}
+		query = append(query, rawURLEncode(p.Key)+"="+rawURLEncode(Str(value)))
+	}
+	url := URL(r, path)
+	if len(query) > 0 {
+		url += "?" + strings.Join(query, "&")
+	}
+
+	return url, nil
+}
+
+// routeEncode is a named route's path: rawurlencode, with the characters Laravel puts back
+// (RouteUrlGenerator::$dontEncode).
+func routeEncode(s string) string {
+	var b strings.Builder
+	for i := range len(s) {
+		if strings.IndexByte("/@:;,=+!*|?&#%", s[i]) >= 0 {
+			b.WriteByte(s[i])
+		} else {
+			b.WriteString(rawURLEncode(s[i : i+1]))
+		}
+	}
+
+	return b.String()
 }
 
 // funcs are the functions the converted views call, for one request.
@@ -151,6 +335,44 @@ func funcs(r *web.Request) template.FuncMap {
 	}
 	m["safe"] = func(v any) any { return v }
 	m["out"] = out
+	m["phpEcho"] = func(v any) (SafeHTML, error) {
+		if html, ok := plain(v).(SafeHTML); ok {
+			return html, nil
+		}
+		s, err := out(v)
+
+		return SafeHTML(s), err
+	}
+	m["length"] = func(v any) int64 { return int64(len(iter(v))) }
+	m["items"] = viewItems
+	m["scope"] = func(data Object, pairs ...any) Object {
+		all := append(Object{}, data...)
+		for _, p := range dict(pairs...) {
+			all.Set(p.Key, p.Value)
+		}
+		return all
+	}
+	m["appName"] = func() string { return config.From(r).App.Name }
+	m["url"] = func(path any) string { return URL(r, Str(plain(path))) }
+	m["route"] = func(uri string, keys Object, values any) (string, error) { return viewRoute(r, uri, keys, values) }
+	m["errors"] = func(method string, field ...any) (any, error) { return viewErrors(r, method, field...) }
+	m["session"] = func(key string) (any, error) {
+		if r == nil || !r.HasSession() {
+			return nil, NotTranslatedHere("session() in a view without a session")
+		}
+		return r.Session().Get(key), nil
+	}
+	m["old"] = func(key any, otherwise ...any) any {
+		if r != nil && r.HasSession() {
+			if v, ok := r.Session().OldInput(Str(plain(key))); ok {
+				return v
+			}
+		}
+		if len(otherwise) > 0 {
+			return otherwise[0]
+		}
+		return nil
+	}
 	m["list"] = func(items ...any) []any { return items }
 	m["dict"] = dict
 	m["iter"] = iter
@@ -321,7 +543,7 @@ func looseEqual(a, b any) bool {
 	return reflect.DeepEqual(a, b)
 }
 
-// viewCompare is PHP 8's <, <=, > and >= in a view (Blade's `$a < $b`): of null, bools, numbers
+// viewCompare is PHP 8's ==, !=, <, <=, > and >= in a view (Blade's `$a < $b`): of null, bools, numbers
 // and text as PHP compares them (phpCompare), and of two dates by instant, as PHP compares two
 // Carbon objects. An array or any other value fails closed (NotTranslatedHere, a 501). PHP
 // compiles > and >= as < and <= with the operands swapped, which NAN shows.
@@ -335,6 +557,10 @@ func viewCompare(op string, a, b any) (bool, error) {
 		return false, NotTranslatedHere("a comparison in a view of a value other than null, a bool, a number or text")
 	}
 	switch op {
+	case "==":
+		return c == 0, nil
+	case "!=":
+		return c != 0, nil
 	case "<", ">":
 		return c < 0, nil
 	case "<=", ">=":
@@ -525,6 +751,27 @@ func dict(pairs ...any) Object {
 	}
 
 	return o
+}
+
+// viewItems is what `foreach ($x as $k => $v)` walks: pairs of a key and a value.
+func viewItems(v any) []any {
+	v = plain(v)
+	if model, ok := v.(Arrayable); ok {
+		v = model.PHPArray()
+	}
+	var out []any
+	if object, ok := v.(Object); ok {
+		for _, p := range object {
+			out = append(out, []any{p.Key, p.Value})
+		}
+
+		return out
+	}
+	for i, item := range iter(v) {
+		out = append(out, []any{int64(i), item})
+	}
+
+	return out
 }
 
 // iter is what `{% for x in xs %}` walks: an array's values, in order.

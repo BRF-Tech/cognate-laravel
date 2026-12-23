@@ -58,6 +58,7 @@ pub(super) fn convert(source: &str) -> Result<Converted, String> {
         saved: Vec::new(),
         extends: false,
         needs: Vec::new(),
+        macros: BTreeMap::new(),
     };
     if source.contains("{% extends") || source.contains("{%- extends") {
         c.extends = true;
@@ -134,6 +135,8 @@ struct Conv {
     /// The template extends another: its top-level blocks are definitions.
     extends: bool,
     needs: Vec<String>,
+    /// The components imported (`{% from .. import x_name %}`): macro name -> template path.
+    macros: BTreeMap<String, String>,
 }
 
 impl Conv {
@@ -145,6 +148,17 @@ impl Conv {
         self.out.push_str(if trim_left { "{{- " } else { "{{" });
         self.out.push_str(inner);
         self.out.push_str(if trim_right { " -}}" } else { "}}" });
+    }
+
+    fn assign(&mut self, var: &str, code: &str, tl: bool, tr: bool) {
+        if self.local(var) {
+            self.action(&format!("${var} = {code}"), tl, tr);
+        } else {
+            self.action(&format!("${var} := {code}"), tl, tr);
+            if let Some(scope) = self.scopes.last_mut() {
+                scope.insert(var.to_owned());
+            }
+        }
     }
 
     fn local(&self, name: &str) -> bool {
@@ -190,6 +204,21 @@ impl Conv {
                     .split_once(" in ")
                     .ok_or_else(|| format!("a `for` tag I can't read: {rest}"))?;
                 let var = var.trim();
+                if let Some((key, value)) = var.split_once(',')
+                    && let (key, value) = (key.trim(), value.trim())
+                    && is_name(key)
+                    && is_name(value)
+                    && let Some(items) = iter.trim().strip_suffix("|php_items")
+                {
+                    let items = self.emit(&parse_expr(items)?)?;
+                    self.action(&format!("range $cognatePair := (items {items})"), tl, false);
+                    self.action(&format!("${key} := index $cognatePair 0"), false, false);
+                    self.action(&format!("${value} := index $cognatePair 1"), false, tr);
+                    self.scopes
+                        .push(BTreeSet::from([key.to_owned(), value.to_owned()]));
+                    self.stack.push(("for".to_owned(), true));
+                    return Ok(());
+                }
                 if !is_name(var) {
                     return Err(format!("a `for` over more than one variable: {var}"));
                 }
@@ -198,6 +227,105 @@ impl Conv {
                 self.action(&format!("range ${var} := (iter {iter})"), tl, tr);
                 self.scopes.push(BTreeSet::from([var.to_owned()]));
                 self.stack.push(("for".to_owned(), true));
+            }
+            "set" if is_name(rest) => {
+                self.action("startSlot", tl, tr);
+                self.stack.push((format!("set {rest}"), false));
+            }
+            "endset" => {
+                let (open, _) = self.stack.pop().unwrap_or_default();
+                let var = open
+                    .strip_prefix("set ")
+                    .ok_or("`endset` without its tag")?;
+                self.assign(var, "endSlot", tl, tr);
+            }
+            "with" => {
+                let mut p = P {
+                    toks: lex(rest)?,
+                    at: 0,
+                };
+                let mut names = BTreeSet::new();
+                let mut count = 0;
+                loop {
+                    let (name, value) = p.named()?;
+                    let value = self.emit(&value)?;
+                    self.action(&format!("range ${name} := (list {value})"), tl, tr);
+                    names.insert(name);
+                    count += 1;
+                    if !p.is_op(",") {
+                        break;
+                    }
+                    p.at += 1;
+                }
+                if p.at != p.toks.len() {
+                    return Err(format!("a `with` tag I can't read: {rest}"));
+                }
+                self.scopes.push(names);
+                self.stack.push((format!("with {count}"), true));
+            }
+            "endwith" => {
+                let (open, _) = self.stack.pop().unwrap_or_default();
+                let count: usize = open
+                    .strip_prefix("with ")
+                    .and_then(|n| n.parse().ok())
+                    .ok_or("`endwith` without its tag")?;
+                self.scopes.pop();
+                for _ in 0..count {
+                    self.action("end", tl, tr);
+                }
+            }
+            // A component's file is one macro: its body is the template, and the data has its
+            // parameters (php/views.go `component`).
+            "macro" => self.stack.push(("macro".to_owned(), false)),
+            "endmacro" => {
+                if self.stack.pop().is_none_or(|(open, _)| open != "macro") {
+                    return Err("`endmacro` without its tag".to_owned());
+                }
+            }
+            "from" => {
+                let (file, name) = rest
+                    .split_once(" import ")
+                    .ok_or_else(|| format!("a `from` tag I can't read: {rest}"))?;
+                let Ex::Str(file) = parse_expr(file)? else {
+                    return Err("`from` of a computed name".to_owned());
+                };
+                let path = template_path(&file)
+                    .ok_or_else(|| format!("`from` of {file} (a namespace the target doesn't embed)"))?;
+                self.needs.push(path.clone());
+                self.out
+                    .push_str(&format!("{{{{/*cognate-go:component {path}*/}}}}"));
+                self.macros.insert(name.trim().to_owned(), path);
+            }
+            "call" => {
+                let (name, args) = rest
+                    .split_once('(')
+                    .ok_or_else(|| format!("a `call` tag I can't read: {rest}"))?;
+                let path = self
+                    .macros
+                    .get(name.trim())
+                    .cloned()
+                    .ok_or_else(|| format!("`call` of `{name}`, which isn't a component"))?;
+                let mut p = P {
+                    toks: lex(args)?,
+                    at: 0,
+                };
+                let mut code = format!("component {}", quote(&path));
+                while !p.is_op(")") {
+                    let (name, value) = p.named()?;
+                    code.push_str(&format!(" {} {}", quote(&name), self.emit(&value)?));
+                    if p.is_op(",") {
+                        p.at += 1;
+                    }
+                }
+                self.action("startSlot", tl, tr);
+                self.stack.push((format!("call {code}"), false));
+            }
+            "endcall" => {
+                let (open, _) = self.stack.pop().unwrap_or_default();
+                let code = open
+                    .strip_prefix("call ")
+                    .ok_or("`endcall` without its tag")?;
+                self.action(code, tl, tr);
             }
             "set" => {
                 let (var, value) = rest
@@ -209,14 +337,7 @@ impl Conv {
                 }
                 let e = parse_expr(value.trim())?;
                 let code = self.emit(&e)?;
-                if self.local(var) {
-                    self.action(&format!("${var} = {code}"), tl, tr);
-                } else {
-                    self.action(&format!("${var} := {code}"), tl, tr);
-                    if let Some(scope) = self.scopes.last_mut() {
-                        scope.insert(var.to_owned());
-                    }
-                }
+                self.assign(var, &code, tl, tr);
             }
             "block" => {
                 let name = rest.trim();
@@ -251,7 +372,17 @@ impl Conv {
                 self.out
                     .push_str(&format!("{{{{/*cognate-go:{word} {path}*/}}}}"));
                 if word == "include" {
-                    self.action(&format!("template {} $", quote(&path)), tl, tr);
+                    // The variables around it, which the included view reads too.
+                    let mut data = "$".to_owned();
+                    let around: BTreeSet<&String> = self.scopes.iter().flatten().collect();
+                    if !around.is_empty() {
+                        data = "(scope $".to_owned();
+                        for name in around {
+                            data.push_str(&format!(" {} ${name}", quote(name)));
+                        }
+                        data.push(')');
+                    }
+                    self.action(&format!("template {} {data}", quote(&path)), tl, tr);
                 }
             }
             other => return Err(format!("the `{other}` tag")),
@@ -272,6 +403,10 @@ impl Conv {
             Ex::Name(n) => {
                 if self.local(n) {
                     format!("${n}")
+                } else if n == "app_name" {
+                    "(appName)".to_owned()
+                } else if n == "app_url" {
+                    return Err("`config('app.url')`".to_owned());
                 } else {
                     format!("(get $ {})", quote(n))
                 }
@@ -295,6 +430,24 @@ impl Conv {
                 ("csrf_token", 0) => "(csrf_token)".to_owned(),
                 ("csrf_field", 0) => "(csrf_field)".to_owned(),
                 ("php_locale", 0) => "(locale)".to_owned(),
+                ("php_user", 0) => "(user)".to_owned(),
+                ("php_slot", 1) if args[0] == Ex::Call("caller".to_owned(), Vec::new()) => {
+                    "(get $ \"slot\")".to_owned()
+                }
+                ("php_slot", 1) => self.emit(&args[0])?,
+                ("url" | "session", 1) | ("old" | "php_errors", 1..=2) | ("php_route", 3) => {
+                    let parts: Result<Vec<String>, String> =
+                        args.iter().map(|a| self.emit(a)).collect();
+                    format!(
+                        "({} {})",
+                        match name.as_str() {
+                            "php_errors" => "errors",
+                            "php_route" => "route",
+                            other => other,
+                        },
+                        parts?.join(" ")
+                    )
+                }
                 ("php_trans", 1..=3) | ("php_trans_choice", 2..=4) => {
                     let f = if name == "php_trans" {
                         "trans"
@@ -318,6 +471,9 @@ impl Conv {
                 let v = self.emit(x)?;
                 match (name.as_str(), args.len()) {
                     ("php", 0) => format!("(php {v})"),
+                    ("php_echo", 0) => format!("(phpEcho {v})"),
+                    ("php_values", 0) => v,
+                    ("length", 0) => format!("(length {v})"),
                     ("php_truthy", 0) => format!("(phpTruthy {v})"),
                     ("safe", 0) => v,
                     ("php_iso8601", 0) => format!("(iso8601 {v})"),
@@ -469,7 +625,7 @@ fn lex(s: &str) -> Result<Vec<Tok>, String> {
             i += 2;
             continue;
         }
-        if "()[]{}.,:|~+-*/%<>".contains(c) {
+        if "()[]{}.,:|~+-*/%<>=".contains(c) {
             out.push(Tok::Op(c.to_string()));
             i += 1;
             continue;
@@ -655,6 +811,16 @@ impl P {
                 return Ok(e);
             }
         }
+    }
+
+    /// `name = value`.
+    fn named(&mut self) -> Result<(String, Ex), String> {
+        let Some(Tok::Name(name)) = self.peek().cloned() else {
+            return Err("a name expected".to_owned());
+        };
+        self.at += 1;
+        self.expect("=")?;
+        Ok((name, self.cond()?))
     }
 
     fn args(&mut self, close: &str) -> Result<Vec<Ex>, String> {
