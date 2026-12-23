@@ -60,7 +60,8 @@ async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
     let mut exact = 0;
     for set in table["sets"].as_array().unwrap() {
         let mut fields: Vec<(&str, &[Rule])> = Vec::new();
-        for (key, rules) in set["rules"].as_object().unwrap() {
+        // PHP writes no rules as `[]`.
+        for (key, rules) in set["rules"].as_object().into_iter().flatten() {
             let list: Vec<Rule> = match rules {
                 Value::String(s) => s.split('|').map(|r| Rule::Text(leak(r))).collect(),
                 rules => rules
@@ -110,7 +111,7 @@ async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
     for (why, count) in &left {
         println!("LEFT {count} {why}");
     }
-    for line in wrong.iter().take(400) {
+    for line in wrong.iter().take(2000) {
         println!("WRONG {line}");
     }
     assert!(wrong.is_empty(), "{} answers that aren't PHP's", wrong.len());
