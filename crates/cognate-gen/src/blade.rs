@@ -161,7 +161,11 @@ fn component_macro(view: &str) -> String {
 /// `Str::camel`: `post-id` -> `postId`.
 fn camel(name: &str) -> String {
     let mut out = String::new();
-    for (i, part) in name.split(['-', '_', ' ']).filter(|p| !p.is_empty()).enumerate() {
+    for (i, part) in name
+        .split(['-', '_', ' '])
+        .filter(|p| !p.is_empty())
+        .enumerate()
+    {
         let mut chars = part.chars();
         let Some(first) = chars.next() else { continue };
         if i == 0 {
@@ -399,7 +403,13 @@ pub fn convert_with_calls(
     calls: &mut Vec<ViewCall>,
     components: Components<'_>,
 ) -> Converted {
-    convert_full(source, Mode::default(), routes, Some(calls), Some(components))
+    convert_full(
+        source,
+        Mode::default(),
+        routes,
+        Some(calls),
+        Some(components),
+    )
 }
 
 /// Converts the view of an anonymous component (`components.alert`) into a MiniJinja macro, the
@@ -555,8 +565,9 @@ fn convert_full(
                         result.gaps.push(BladeGap {
                             line: 1,
                             class: GapClass::NotYet,
-                            construct: "component that reads a variable that isn't one of its props"
-                                .to_owned(),
+                            construct:
+                                "component that reads a variable that isn't one of its props"
+                                    .to_owned(),
                             evidence: format!("`${name}`"),
                         });
                     }
@@ -737,7 +748,11 @@ impl Conv<'_> {
             .collect();
         let after = from + name.len();
         let gap = |t: &mut Self, why: String| {
-            t.gap(GapClass::NotYet, "Blade component tag", format!("`<x-{name}>`: {why}"));
+            t.gap(
+                GapClass::NotYet,
+                "Blade component tag",
+                format!("`<x-{name}>`: {why}"),
+            );
             t.out.push_str(&rest[..after]);
             t.pos += after;
         };
@@ -921,7 +936,11 @@ impl Conv<'_> {
     /// default too (`$type = $type ?? 'info'`).
     fn read_props(&mut self, a: &str) -> String {
         let Some(Expr::Array(items)) = self.parse_expr(a) else {
-            self.gap(GapClass::NotYet, "@props with a computed list", a.to_owned());
+            self.gap(
+                GapClass::NotYet,
+                "@props with a computed list",
+                a.to_owned(),
+            );
             return String::new();
         };
         let mut out = String::new();
@@ -931,7 +950,11 @@ impl Conv<'_> {
                 (Some(Expr::Str(name)), value) => (name, Some(value)),
                 (None, Expr::Str(name)) if !item.spread => (name, None),
                 _ => {
-                    self.gap(GapClass::NotYet, "@props with a computed list", a.to_owned());
+                    self.gap(
+                        GapClass::NotYet,
+                        "@props with a computed list",
+                        a.to_owned(),
+                    );
                     return String::new();
                 }
             };
@@ -1085,7 +1108,8 @@ impl Conv<'_> {
                 }
             }
             "auth" | "guest" if a.is_empty() => {
-                self.stack.push(if name == "auth" { "auth" } else { "guest" });
+                self.stack
+                    .push(if name == "auth" { "auth" } else { "guest" });
                 if !self.needs_user() {
                     return "{% if false %}".to_owned();
                 }
@@ -1098,7 +1122,8 @@ impl Conv<'_> {
             }
             // `@can('update', $post)`: `Gate::allows()`, which the handler asks.
             "can" | "cannot" => {
-                self.stack.push(if name == "can" { "can" } else { "cannot" });
+                self.stack
+                    .push(if name == "can" { "can" } else { "cannot" });
                 let not = if name == "can" { "" } else { "not " };
                 match self.can_call(&a) {
                     Some(given) => format!("{{% if {not}{given} %}}"),
@@ -1572,7 +1597,9 @@ impl Conv<'_> {
                     );
                     return None;
                 } else {
-                    if ![&self.loop_vars, &self.scoped].iter().any(|s| s.contains(v))
+                    if ![&self.loop_vars, &self.scoped]
+                        .iter()
+                        .any(|s| s.contains(v))
                         && !self.php_vars.contains(v)
                     {
                         self.result.free.insert(v.clone());
@@ -1619,7 +1646,9 @@ impl Conv<'_> {
                 self.result.props.insert(name.clone());
                 let o = self.jinja(object)?;
                 if o == "php_user()" {
-                    self.result.reads.insert((VIEW_USER.to_owned(), name.clone()));
+                    self.result
+                        .reads
+                        .insert((VIEW_USER.to_owned(), name.clone()));
                 }
                 format!("{o}.{name}")
             }
@@ -1777,8 +1806,10 @@ impl Conv<'_> {
                 {
                     let known = matches!(
                         (method.as_str(), args.len()),
-                        ("any" | "isEmpty" | "isNotEmpty" | "all" | "count" | "first", 0)
-                            | ("has" | "first" | "get", 1)
+                        (
+                            "any" | "isEmpty" | "isNotEmpty" | "all" | "count" | "first",
+                            0
+                        ) | ("has" | "first" | "get", 1)
                     );
                     let field = match args.first() {
                         None => String::new(),
@@ -1844,7 +1875,7 @@ impl Conv<'_> {
                         Some(Expr::Str(f)) => {
                             if let Some(c) = f.chars().find(|c| {
                                 c.is_ascii_alphabetic()
-                                    && !crate::body_app::PHP_DATE_LETTERS.contains(*c)
+                                    && !crate::body::app::PHP_DATE_LETTERS.contains(*c)
                             }) {
                                 self.gap(
                                     GapClass::NotYet,
@@ -1885,7 +1916,9 @@ impl Conv<'_> {
                 class,
                 method,
                 args,
-            } if class.trim_start_matches('\\').trim_start_matches("Illuminate\\Support\\Facades\\")
+            } if class
+                .trim_start_matches('\\')
+                .trim_start_matches("Illuminate\\Support\\Facades\\")
                 == "Auth"
                 && args.is_empty()
                 && matches!(method.as_str(), "user" | "id" | "check" | "guest") =>
@@ -1896,7 +1929,9 @@ impl Conv<'_> {
                 class,
                 method,
                 args,
-            } if class.trim_start_matches('\\').trim_start_matches("Illuminate\\Support\\Facades\\")
+            } if class
+                .trim_start_matches('\\')
+                .trim_start_matches("Illuminate\\Support\\Facades\\")
                 == "Route"
                 && method == "has"
                 && matches!(args.as_slice(), [a] if matches!(a.value, Expr::Str(_))) =>
@@ -1908,11 +1943,15 @@ impl Conv<'_> {
                 class,
                 method,
                 args,
-            } if matches!(class.trim_start_matches('\\'), "Str" | "Illuminate\\Support\\Str")
-                && method == "limit"
+            } if matches!(
+                class.trim_start_matches('\\'),
+                "Str" | "Illuminate\\Support\\Str"
+            ) && method == "limit"
                 && matches!(args.len(), 1..=3)
                 && args.iter().all(|a| a.name.is_none() && !a.spread)
-                && args.get(1).is_none_or(|a| matches!(a.value, Expr::Int(n) if n >= 0))
+                && args
+                    .get(1)
+                    .is_none_or(|a| matches!(a.value, Expr::Int(n) if n >= 0))
                 && args.get(2).is_none_or(|a| matches!(a.value, Expr::Str(_))) =>
             {
                 let text = self.jinja(&args[0].value)?;
@@ -2184,10 +2223,12 @@ impl Conv<'_> {
             return None;
         }
         let key = match args {
-            [php::Arg {
-                value: Expr::Str(name),
-                ..
-            }] => format!("{method}.{name}"),
+            [
+                php::Arg {
+                    value: Expr::Str(name),
+                    ..
+                },
+            ] => format!("{method}.{name}"),
             [
                 php::Arg {
                     value: Expr::Str(name),
@@ -2929,7 +2970,12 @@ mod tests {
             ("note", "tag", 2)
         );
         // Another view's calls get their own numbers.
-        let d = convert_with_calls("{{ $note->summary() }}", &BTreeMap::new(), &mut calls, &none);
+        let d = convert_with_calls(
+            "{{ $note->summary() }}",
+            &BTreeMap::new(),
+            &mut calls,
+            &none,
+        );
         assert_eq!(d.template, "{{ (cognate_call(2))|php }}");
         // Not on a loop variable, a variable `@php` sets, or with computed arguments; without the
         // app's registry (an error view) a method call stays a gap.
