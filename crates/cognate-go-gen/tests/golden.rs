@@ -14,6 +14,8 @@ use cognate_gen::{Options, SchemaSource};
 
 #[path = "../../cognate-gen/tests/common/framework_routes.rs"]
 mod framework_routes;
+#[path = "../../cognate-gen/tests/common/form_requests.rs"]
+mod form_requests;
 #[path = "../../cognate-gen/tests/common/login.rs"]
 mod login;
 #[path = "../../cognate-gen/tests/common/model_json.rs"]
@@ -7654,6 +7656,21 @@ fn a_handler_reads_the_user_and_logs_in_and_out() {
         cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
     };
     login::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+/// A form request is the `authorize()` and `validate()` its class says, and named in the report where
+/// the class does more.
+#[test]
+fn a_form_request_validates_before_its_handler() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    form_requests::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

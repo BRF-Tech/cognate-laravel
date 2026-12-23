@@ -158,6 +158,8 @@ use cognate_gen::{Options, SchemaSource};
 
 #[path = "common/framework_routes.rs"]
 mod framework_routes;
+#[path = "common/form_requests.rs"]
+mod form_requests;
 #[path = "common/login.rs"]
 mod login;
 #[path = "common/model_json.rs"]
@@ -11466,6 +11468,19 @@ fn a_handler_reads_the_user_and_logs_in_and_out() {
         cognate_gen::generate(&opts).unwrap()
     };
     login::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+/// A form request is the `authorize()` and `validate()` its class says, and named in the report where
+/// the class does more.
+#[test]
+fn a_form_request_validates_before_its_handler() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    form_requests::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.
