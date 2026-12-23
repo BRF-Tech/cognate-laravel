@@ -28,6 +28,14 @@ pub struct Loads {
     pub params: Touched,
     /// What it loads on the model or models it returns.
     pub returned: BTreeSet<String>,
+    /// The variables it makes JSON that it didn't create, its parameters among them.
+    pub shown: BTreeSet<String>,
+    /// The model it returns when it created it.
+    pub created: Option<super::created::Held>,
+    /// Whether the model it returns is one it created.
+    pub recent: super::created::Recent,
+    /// Whether it returns one of its parameters.
+    pub returns_param: bool,
 }
 
 /// The relation a `load()` path starts with: `author.team:id` is `author`.
@@ -282,6 +290,7 @@ impl T<'_, '_> {
         Loads {
             params: params_out,
             returned: out,
+            ..Loads::default()
         }
     }
 

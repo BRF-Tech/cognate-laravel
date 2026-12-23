@@ -87,6 +87,10 @@ pub struct TxScope {
     pub declared: Option<Ty>,
     /// The types its `return`s gave.
     pub returns: Vec<Ty>,
+    /// The model each `return` gave when the body created it (`body_created.rs`), and whether the
+    /// request did.
+    pub held: Vec<Option<super::created::Held>>,
+    pub recent: Vec<super::created::Recent>,
     /// The closure runs inside a transaction: a `DB::transaction()` callback, or a tenant's
     /// `run()` callback inside one.
     pub in_tx: bool,
@@ -473,6 +477,7 @@ impl T<'_, '_> {
                 let Some((x, ty)) = self.expr(line, v) else {
                     return Some(None);
                 };
+                self.tx_held(&x);
                 let Some((x, ty)) = self.tx_value(line, x, ty) else {
                     return Some(None);
                 };
@@ -481,6 +486,15 @@ impl T<'_, '_> {
             }
         };
         Some(Some(vec![S::App(Box::new(out))]))
+    }
+
+    /// The model a transaction's closure returns, when the body created it.
+    fn tx_held(&mut self, x: &E) {
+        let (held, recent) = (self.held_by(x), self.recent_of(x));
+        if let Some(t) = self.tx.as_mut() {
+            t.held.push(held);
+            t.recent.push(recent);
+        }
     }
 
     /// A value a transaction's closure returns, as its declared type.
@@ -585,6 +599,8 @@ impl T<'_, '_> {
         let outer = self.tx.replace(TxScope {
             declared: declared.clone(),
             returns: Vec::new(),
+            held: Vec::new(),
+            recent: Vec::new(),
             in_tx,
             run: matches!(runner, Runner::Tenant(_)),
         });
@@ -631,6 +647,13 @@ impl T<'_, '_> {
                 }
             }
         };
+        let held = super::created::one_held(&scope.held, "closure");
+        let recent = scope
+            .recent
+            .iter()
+            .copied()
+            .reduce(super::created::Recent::or)
+            .unwrap_or_default();
         let falls_through = !super::leaves(&body);
         if ret != Ty::Null && falls_through {
             self.gap(
@@ -674,6 +697,7 @@ impl T<'_, '_> {
                     }
                 };
                 self.vars.insert(name.clone(), ret.clone());
+                self.hold_as(&name, held, recent);
                 Some(vec![tx(Some(name), assign)])
             }
             Bind::Return => {
@@ -683,6 +707,8 @@ impl T<'_, '_> {
                 }
                 let var = "cognate_tx".to_owned();
                 let value = E::Var(var.clone(), ret.clone());
+                self.set_in.remove(&var);
+                self.hold_as(&var, held, recent);
                 let end = self.return_value(line, value, ret.clone())?;
                 Some(vec![tx(Some(var), false), end])
             }
@@ -712,6 +738,7 @@ impl T<'_, '_> {
     /// `return $value;` where the statement stands: a transaction's closure or a function.
     fn return_value(&mut self, line: u32, value: E, ty: Ty) -> Option<S> {
         if self.tx.is_some() {
+            self.tx_held(&value);
             let (x, ty) = self.tx_value(line, value, ty)?;
             self.tx.as_mut()?.returns.push(ty);
             return Some(S::App(Box::new(AppS::Return(x))));
@@ -726,6 +753,7 @@ impl T<'_, '_> {
             return None;
         }
         let want = self.ctx.returns.clone().unwrap_or(Ty::Null);
+        self.held_return(&value);
         let x = self.coerce(line, value, &ty, &want)?;
         Some(S::App(Box::new(AppS::Return(x))))
     }
@@ -1313,7 +1341,8 @@ pub fn queue_config(facts: &crate::facts::Facts) -> Result<QueueConfig, String> 
     Err("neither config/queue.php nor Laravel's copy in vendor/ is there".to_owned())
 }
 
-/// The variables whose `wasRecentlyCreated` a PHP body reads.
+/// The variables whose `wasRecentlyCreated` a PHP body reads, and those of an upsert whose JSON
+/// depends on it (`body_created.rs`).
 pub fn created_reads(body: &[Stmt]) -> std::collections::BTreeSet<String> {
     let mut out = std::collections::BTreeSet::new();
     for s in body {
@@ -1326,6 +1355,7 @@ pub fn created_reads(body: &[Stmt]) -> std::collections::BTreeSet<String> {
             }
         });
     }
+    out.extend(super::created::upserts_shown(body));
     out
 }
 
@@ -1805,6 +1835,8 @@ impl T<'_, '_> {
             );
             return None;
         }
+        self.carry(name, &v);
+        self.hold(name, &v);
         self.vars.insert(name.to_owned(), ty);
         self.created_vars.insert(name.to_owned(), created);
         Some(vec![S::App(Box::new(AppS::LetCreated {
@@ -2367,6 +2399,8 @@ impl T<'_, '_> {
             );
             return Some(None);
         }
+        self.carry(&name, &v);
+        self.hold(&name, &v);
         self.vars.insert(name.clone(), ty);
         let mut out = vec![S::Let {
             name: name.clone(),

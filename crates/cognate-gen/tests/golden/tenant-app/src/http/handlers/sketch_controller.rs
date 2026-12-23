@@ -17,7 +17,7 @@ use crate::php::Json;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store() -> laravel::Result<Response> {
-    let sketch = laravel::model::create!(Sketch { title: "made".to_owned(), layers: crate::php::opt_php_json(serde_json::json!({ "grid": (true), "marks": [(1_i64), (2_i64)] })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let sketch = { let cognate_j0 = crate::php::opt_php_json(serde_json::json!({ "grid": (true), "marks": [(1_i64), (2_i64)] })); let mut cognate_row = laravel::model::create!(Sketch { title: "made".to_owned(), layers: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.layers = cognate_j0; cognate_row };
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(sketch.id))?) })).checked()?.into_response())
 }
 

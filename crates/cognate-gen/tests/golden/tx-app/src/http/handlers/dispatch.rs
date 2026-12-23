@@ -38,8 +38,7 @@ pub async fn dispatch_orders_number_reopen(Params(segments): Params<HashMap<Stri
     }
     // POST api/orders/{number}/reopen
     if chosen == Some("POST api/orders/{number}/reopen") {
-        let p1 = segment(&segments, "number").to_owned();
-        return super::order_controller::reopen(Params(p1)).await;
+        return super::order_controller::reopen().await;
     }
     Err(crate::route_check::not_found())
 }

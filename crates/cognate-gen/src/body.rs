@@ -24,6 +24,8 @@ pub mod hooks;
 pub mod http;
 #[path = "body_island.rs"]
 pub mod island;
+#[path = "body_created.rs"]
+pub mod created;
 #[path = "body_loads.rs"]
 pub mod loads;
 #[path = "body_loops.rs"]
@@ -1248,6 +1250,19 @@ struct T<'c, 'a> {
     touched: loads::Touched,
     /// Variable -> the eager loads its model is known to carry; `None`: any.
     carried: BTreeMap<String, Option<std::collections::BTreeSet<String>>>,
+    /// Variable -> what PHP's model holds of one the body created, and the block it was bound in
+    /// (`body_created.rs`).
+    created: BTreeMap<String, (created::Held, u32)>,
+    /// Variable -> the block that set it last.
+    set_in: BTreeMap<String, u32>,
+    /// The variables made JSON that this body didn't create: its parameters' callers may have.
+    shown: std::cell::RefCell<std::collections::BTreeSet<String>>,
+    /// What each `return` of a function gives, and the variables returned.
+    returns_held: Vec<Option<created::Held>>,
+    returns_recent: Vec<created::Recent>,
+    /// Variable -> whether the request created its model.
+    recent: BTreeMap<String, created::Recent>,
+    returns_vars: std::collections::BTreeSet<String>,
     /// The time columns without a date cast (or whose cast status is unknown) a model value
     /// made JSON shows (`T::note_left_out_json`): the statement answers 501 naming them.
     json_uncast_time: std::cell::RefCell<Vec<String>>,
@@ -2944,6 +2959,13 @@ impl<'c, 'a> T<'c, 'a> {
             json_extras: std::cell::RefCell::new(Vec::new()),
             touched: loads::Touched::new(),
             carried: BTreeMap::new(),
+            created: BTreeMap::new(),
+            set_in: BTreeMap::new(),
+            shown: std::cell::RefCell::new(std::collections::BTreeSet::new()),
+            returns_held: Vec::new(),
+            returns_recent: Vec::new(),
+            recent: BTreeMap::new(),
+            returns_vars: std::collections::BTreeSet::new(),
             json_uncast_time: std::cell::RefCell::new(Vec::new()),
             json_sqlite_dates: std::cell::RefCell::new(Vec::new()),
             sqlite_tiny_reads: std::cell::RefCell::new(Vec::new()),
@@ -3665,6 +3687,9 @@ impl T<'_, '_> {
     fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
         let calls = self.tenant_calls;
         let out = self.stmt_rules(s);
+        if let Some(out) = &out {
+            self.held_stmt(s, out);
+        }
         let serialized = std::mem::take(&mut *self.json_gaps.borrow_mut());
         let left_out = std::mem::take(&mut *self.json_left_out.borrow_mut());
         let extras = std::mem::take(&mut *self.json_extras.borrow_mut());
@@ -3880,17 +3905,7 @@ impl T<'_, '_> {
                     return None;
                 };
                 let (v, ty) = self.expr(line, value)?;
-                // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
-                self.carry(name, &v);
-                self.loaded.remove(name);
-                if let Some(paths) = app::eager_paths(&v) {
-                    self.loaded.insert(name.clone(), paths);
-                }
-                // A model a query read keeps the table's column order (v0.12).
-                self.changes.read_rows.remove(name);
-                if changes::read_row(&v) {
-                    self.changes.read_rows.insert(name.clone());
-                }
+                self.assigned(name, &v);
                 if let Some(prev) = self.vars.get(name).cloned() {
                     if prev != ty {
                         self.gap(
@@ -4661,9 +4676,13 @@ impl T<'_, '_> {
                         text("json_text", v)
                     }
                     _ => {
+                        let status = match &ty {
+                            Ty::Model(_) | Ty::OptModel(_) => self.model_status(line, &v)?,
+                            _ => 200,
+                        };
                         return Some(E::JsonResponse {
                             value: Box::new(self.json(v, &ty)),
-                            status: 200,
+                            status,
                         });
                     }
                 };
@@ -5584,9 +5603,28 @@ impl T<'_, '_> {
     }
 
     /// A value as JSON for a response body.
+    /// `$name = v`: what is known of the variable's model from here on.
+    fn assigned(&mut self, name: &str, v: &E) {
+        // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
+        self.carry(name, v);
+        self.hold(name, v);
+        self.loaded.remove(name);
+        if let Some(paths) = app::eager_paths(v) {
+            self.loaded.insert(name.to_owned(), paths);
+        }
+        // A model a query read keeps the table's column order (v0.12).
+        self.changes.read_rows.remove(name);
+        if changes::read_row(v) {
+            self.changes.read_rows.insert(name.to_owned());
+        }
+    }
+
     fn json(&self, v: E, ty: &Ty) -> E {
         self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
+        if let Some(held) = self.held_json(&v, ty) {
+            return held;
+        }
         // An enum case is comparable by value, but its native representation
         // cannot be written as PHP JSON. Its explicit backing value is scalar.
         if let Some(class) = ty.service_class() {
@@ -6189,6 +6227,7 @@ impl T<'_, '_> {
             return None;
         };
         let (o, ty) = self.expr(line, object)?;
+        self.held_field(&o, name);
         match ty {
             Ty::Model(m) => {
                 let fields = self.ctx.fields.get(&m).cloned().unwrap_or_default();

@@ -3597,7 +3597,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                     let (m, _) = self.upsert(u)?;
                     (m, Ty::Model(u.model.clone()))
                 }
-                AppE::Create { model, fields } => self.create(model, fields)?,
+                AppE::Create { model, fields, .. } => self.create(model, fields)?,
+                AppE::Held {
+                    of,
+                    columns,
+                    left,
+                    when,
+                } => self.held(of, columns, left, when.as_deref())?,
                 // Auth::guard('x')->check() / guest() / id() on a guard only the PHP app logs
                 // users in to: PHP finds the user from the browser's cookies (bridge auth/user).
                 AppE::PhpGuard { guard, ask } => {
@@ -4618,6 +4624,46 @@ impl<'a, 'c> Gen<'a, 'c> {
         result?;
         self.line("}");
         Ok(())
+    }
+
+    /// JSON of a model the request created (Cognate's `AppE::Held`): the attributes PHP's model
+    /// has, in its order, then the relations loaded on it.
+    fn held(
+        &mut self,
+        of: &E,
+        columns: &[String],
+        left: &[String],
+        when: Option<&E>,
+    ) -> R<(String, Ty)> {
+        let (code, flag) = match of {
+            E::App(a) if when.is_none() => match &**a {
+                AppE::Upsert(u) => {
+                    let (m, made) = self.upsert(u)?;
+                    (m, Some(made))
+                }
+                _ => (self.expr(of)?.0, None),
+            },
+            _ => (self.expr(of)?.0, None),
+        };
+        let flag = match (flag, when) {
+            (None, Some(w)) => Some(self.expr(w)?.0),
+            (f, _) => f,
+        };
+        self.uses("app/php");
+        let list = |l: &[String]| {
+            let l: Vec<String> = l.iter().map(|c| quote(c)).collect();
+            format!("[]string{{{}}}", l.join(", "))
+        };
+        Ok((
+            format!(
+                "php.Held({}, {}, {}, {})",
+                bare(code),
+                flag.map_or_else(|| "true".to_owned(), bare),
+                list(columns),
+                list(left)
+            ),
+            Ty::Json,
+        ))
     }
 
     /// `Model::create([...])`: the given columns and the timestamps written (Eloquent's insert:

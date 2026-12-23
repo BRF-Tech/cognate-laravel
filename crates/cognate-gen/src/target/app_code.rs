@@ -1091,15 +1091,70 @@ pub fn app_expr(e: &AppE) -> String {
                 )
             }
         }
-        AppE::Create { model, fields } => {
+        AppE::Create { model, fields, .. } => {
+            // A JSON column's value stays as given on PHP's model; `jsonb` reorders its keys.
+            let mut json = Vec::new();
             let parts: Vec<String> = fields
                 .iter()
-                .map(|(f, v)| format!("{f}: {}", top(v)))
+                .map(|(f, v)| {
+                    if keeps_order(v) {
+                        json.push((f, top(v)));
+                        format!("{f}: cognate_j{}.clone()", json.len() - 1)
+                    } else {
+                        format!("{f}: {}", top(v))
+                    }
+                })
                 .collect();
-            format!(
+            let create = format!(
                 "laravel::model::create!({model} {{ {}, .. }}).await?",
                 parts.join(", ")
-            )
+            );
+            if json.is_empty() {
+                return create;
+            }
+            let lets: String = json
+                .iter()
+                .enumerate()
+                .map(|(i, (_, v))| format!("let cognate_j{i} = {v}; "))
+                .collect();
+            let sets: String = json
+                .iter()
+                .enumerate()
+                .map(|(i, (f, _))| format!("cognate_row.{f} = cognate_j{i}; "))
+                .collect();
+            format!("{{ {lets}let mut cognate_row = {create}; {sets}cognate_row }}")
+        }
+        AppE::Held {
+            of,
+            columns,
+            left,
+            when,
+        } => {
+            let list = |l: &[String]| {
+                let l: Vec<String> = l.iter().map(|c| lit(c)).collect();
+                format!("&[{}]", l.join(", "))
+            };
+            let held = |m: &str| {
+                format!(
+                    "crate::php::json_held(&{m}, {}, {})?",
+                    list(columns),
+                    list(left)
+                )
+            };
+            match (&**of, when) {
+                (E::App(a), None) if matches!(&**a, AppE::Upsert(_)) => format!(
+                    "{{ let (cognate_row, cognate_made) = {}; if cognate_made {{ {} }} else {{ crate::php::json_finite(&cognate_row)? }} }}",
+                    expr(of),
+                    held("cognate_row")
+                ),
+                (_, Some(w)) => format!(
+                    "(if {} {{ {} }} else {{ crate::php::json_finite(&{})? }})",
+                    expr(w),
+                    held(&expr(of)),
+                    expr(of)
+                ),
+                _ => held(&format!("({})", expr(of))),
+            }
         }
         AppE::Upsert(u) => super::upsert::upsert(u),
         AppE::Column { value, col } => column(value, col),
@@ -1398,6 +1453,11 @@ fn null_of(ty: &FieldType) -> Option<String> {
         FieldType::MorphType(_) => return None,
     };
     Some(format!("crate::php::none::<{name}>()"))
+}
+
+/// A value given to a JSON column: PHP's model keeps its keys in the order given.
+fn keeps_order(v: &E) -> bool {
+    matches!(v, E::App(a) if matches!(&**a, AppE::Column { value, col } if col.ty == FieldType::Json && !is_null(value)))
 }
 
 /// A value converted into a column's Rust type.

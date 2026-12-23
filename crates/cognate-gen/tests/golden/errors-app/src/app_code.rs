@@ -13,12 +13,12 @@ use crate::models::*;
 
 /// PHP: `App\Observers\HeirletObserver::created` (app/Observers/HeirletObserver.php:11).
 pub async fn heirlet_observer_created(mut heirlet: Heirlet, mut cognate_attributes: serde_json::Value) -> laravel::Result<()> {
-    let _ = laravel::model::create!(Heirlog { kind: "created".to_owned(), noted: crate::php::opt_php_json(cognate_attributes.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = { let cognate_j0 = crate::php::opt_php_json(cognate_attributes.clone()); let mut cognate_row = laravel::model::create!(Heirlog { kind: "created".to_owned(), noted: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.noted = cognate_j0; cognate_row };
     return Ok(());
 }
 
 /// PHP: `App\Observers\HeirletObserver::updated` (app/Observers/HeirletObserver.php:16).
 pub async fn heirlet_observer_updated(mut heirlet: Heirlet) -> laravel::Result<()> {
-    let _ = laravel::model::create!(Heirlog { kind: "updated".to_owned(), noted: crate::php::opt_php_json(serde_json::json!({ "code": (crate::php::json_leaf(&(heirlet.code.clone()))?) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = { let cognate_j0 = crate::php::opt_php_json(serde_json::json!({ "code": (crate::php::json_leaf(&(heirlet.code.clone()))?) })); let mut cognate_row = laravel::model::create!(Heirlog { kind: "updated".to_owned(), noted: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.noted = cognate_j0; cognate_row };
     return Ok(());
 }

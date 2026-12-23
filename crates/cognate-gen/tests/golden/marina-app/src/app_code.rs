@@ -64,7 +64,7 @@ pub async fn warden_observer_creating(mut warden: Warden) -> laravel::Result<()>
     if warden.email.clone() == "closed@quay.test".to_owned() {
         return Err(laravel::Error::new(422_u16, laravel::validation::InvalidInput::new().with("email".to_owned(), "That address is closed to new wardens.".to_owned()).with("email".to_owned(), "Ask the harbour office.".to_owned())));
     }
-    let _ = laravel::model::create!(LogLine { kind: "creating".to_owned(), subject: {
+    let _ = { let cognate_j0 = crate::php::opt_php_json(serde_json::json!({ "email": (crate::php::json_leaf(&(warden.email.clone()))?) })); let mut cognate_row = laravel::model::create!(LogLine { kind: "creating".to_owned(), subject: {
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
             use crate::php_rt;
@@ -72,36 +72,36 @@ pub async fn warden_observer_creating(mut warden: Warden) -> laravel::Result<()>
         })()
         .map_err(crate::errors::Exception::php)?;
         crate::errors::php_text(&cognate_value)?
-    }, subject_id: 0_i64, changes: crate::php::opt_php_json(serde_json::json!({ "email": (crate::php::json_leaf(&(warden.email.clone()))?) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    }, subject_id: 0_i64, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }
 
 /// PHP: `App\Support\Logbook::write<Beacon>` (app/Support/Logbook.php:12).
 pub async fn logbook_write_beacon(mut kind: String, mut subject: Beacon, mut noted: serde_json::Value) -> laravel::Result<()> {
-    let _ = laravel::model::create!(LogLine { kind: kind.clone(), subject: "App\\Models\\Beacon".to_owned(), subject_id: subject.id, changes: crate::php::opt_php_json(noted.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = { let cognate_j0 = crate::php::opt_php_json(noted.clone()); let mut cognate_row = laravel::model::create!(LogLine { kind: kind.clone(), subject: "App\\Models\\Beacon".to_owned(), subject_id: subject.id, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }
 
 /// PHP: `App\Support\Logbook::write<Hull>` (app/Support/Logbook.php:12).
 pub async fn logbook_write_hull(mut kind: String, mut subject: Hull, mut noted: serde_json::Value) -> laravel::Result<()> {
-    let _ = laravel::model::create!(LogLine { kind: kind.clone(), subject: "App\\Models\\Hull".to_owned(), subject_id: subject.id, changes: crate::php::opt_php_json(noted.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = { let cognate_j0 = crate::php::opt_php_json(noted.clone()); let mut cognate_row = laravel::model::create!(LogLine { kind: kind.clone(), subject: "App\\Models\\Hull".to_owned(), subject_id: subject.id, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }
 
 /// PHP: `App\Support\Logbook::write<Mooring>` (app/Support/Logbook.php:12).
 pub async fn logbook_write_mooring(mut kind: String, mut subject: Mooring, mut noted: serde_json::Value) -> laravel::Result<()> {
-    let _ = laravel::model::create!(LogLine { kind: kind.clone(), subject: "App\\Models\\Mooring".to_owned(), subject_id: subject.id, changes: crate::php::opt_php_json(noted.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = { let cognate_j0 = crate::php::opt_php_json(noted.clone()); let mut cognate_row = laravel::model::create!(LogLine { kind: kind.clone(), subject: "App\\Models\\Mooring".to_owned(), subject_id: subject.id, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }
 
 /// PHP: `App\Support\Logbook::write<Quay>` (app/Support/Logbook.php:12).
 pub async fn logbook_write_quay(mut kind: String, mut subject: Quay, mut noted: serde_json::Value) -> laravel::Result<()> {
-    let _ = laravel::model::create!(LogLine { kind: kind.clone(), subject: "App\\Models\\Quay".to_owned(), subject_id: subject.id, changes: crate::php::opt_php_json(noted.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = { let cognate_j0 = crate::php::opt_php_json(noted.clone()); let mut cognate_row = laravel::model::create!(LogLine { kind: kind.clone(), subject: "App\\Models\\Quay".to_owned(), subject_id: subject.id, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }
 
 /// PHP: `App\Support\Logbook::write<Warden>` (app/Support/Logbook.php:12).
 pub async fn logbook_write_warden(mut kind: String, mut subject: Warden, mut noted: serde_json::Value) -> laravel::Result<()> {
-    let _ = laravel::model::create!(LogLine { kind: kind.clone(), subject: "App\\Models\\Warden".to_owned(), subject_id: subject.id, changes: crate::php::opt_php_json(noted.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = { let cognate_j0 = crate::php::opt_php_json(noted.clone()); let mut cognate_row = laravel::model::create!(LogLine { kind: kind.clone(), subject: "App\\Models\\Warden".to_owned(), subject_id: subject.id, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }

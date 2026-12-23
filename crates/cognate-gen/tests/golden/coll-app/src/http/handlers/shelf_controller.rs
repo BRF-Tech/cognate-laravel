@@ -29,7 +29,7 @@ pub async fn card(Params(code): Params<String>) -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn note(Params(code): Params<String>) -> laravel::Result<Response> {
     let book = match Book::query().filter(Book::title.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Book", Vec::new())) };
-    let entry = laravel::model::create!(TrailEntry { action: "noted".to_owned(), actor: "api".to_owned(), changes: crate::php::opt_php_json(serde_json::json!({ "title": (crate::php::json_leaf(&(book.title.clone()))?), "path": ("a/b".to_owned()), "price": (crate::php::json_leaf(&(book.price))?) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let entry = { let cognate_j0 = crate::php::opt_php_json(serde_json::json!({ "title": (crate::php::json_leaf(&(book.title.clone()))?), "path": ("a/b".to_owned()), "price": (crate::php::json_leaf(&(book.price))?) })); let mut cognate_row = laravel::model::create!(TrailEntry { action: "noted".to_owned(), actor: "api".to_owned(), changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(entry.id))?), "changes": (crate::php::json_finite(&(crate::php::json_of(entry.changes.clone())))?) })).checked()?.with_status(201))
 }
 

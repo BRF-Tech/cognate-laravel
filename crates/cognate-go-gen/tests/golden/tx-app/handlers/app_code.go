@@ -53,25 +53,3 @@ func AppCheckoutBump(r *web.Request, order *models.Order) error {
 	}
 	return nil
 }
-
-// AppCheckoutReopen is PHP's `App\Services\Checkout::reopen` (app/Services/Checkout.php:30), one of the app's own methods its handlers call.
-func AppCheckoutReopen(r *web.Request, number string) (models.Order, error) {
-	cognate_go1 := number
-	cognate_go2 := int64(0)
-	cognate_go3 := "open"
-	cognate_go4, cognate_go5, err := php.FirstOrCreate[models.Order](r, "orders", db.Values{"number": cognate_go1}, db.Values{"total": cognate_go2, "status": cognate_go3, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))})
-	if err != nil {
-		return models.Order{}, err
-	}
-	_ = cognate_go5
-	order := cognate_go4
-	_ = order
-	cognate_created_order := cognate_go5
-	_ = cognate_created_order
-	if !(cognate_created_order) {
-		if err := AppCheckoutBump(r, &order); err != nil {
-			return models.Order{}, err
-		}
-	}
-	return order, nil
-}

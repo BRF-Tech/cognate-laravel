@@ -2737,6 +2737,26 @@ That isn't generated: JSON that shows such a relation answers 501.
 A column whose name the generated code can't use for a field (`key`, `load`, `first`, `get`) has
 another field name (`key_column`); JSON, queries and writes use the column's own.
 
+### JSON of a model the request created
+
+`create()` gives PHP a model with the attributes it was given and what Eloquent adds: a relation's
+foreign key, a `HasUuids` key, `updated_at`, `created_at`, the new `id`, in that order. Columns the
+request didn't give aren't in its JSON, not even as null. The generated model is the whole row, so
+its JSON is written from the list of columns PHP's model has; `refresh()` and `fresh()` have every
+column in both. A row `firstOrCreate()` or `updateOrCreate()` found shows every column, one it
+created only what it was given.
+
+JSON of a created model answers 501 where the generator doesn't know that list, or PHP keeps the
+given value in another form until the row is read again: `create()` with an array built at run time
+(`$request->validated()`), a model with `$attributes` defaults, a model
+`firstOrNew()` gave, an attribute set in a branch, a variable set in two branches, a second name for
+the same model, and a model another function returns after it changed it. Reading a column the
+create wasn't given is null in PHP; where the table has a default for it, the read answers 501.
+
+A model returned from a route (`return $post;`) answers 201 when the request created it and 200
+otherwise, as PHP's router does. Where it may be either (`return Post::firstOrCreate(..)`) the route
+answers 501.
+
 ### What Eloquent adds to a write, and leaves out
 
 A model's write is translated only when what Eloquent does around the given values is known. The

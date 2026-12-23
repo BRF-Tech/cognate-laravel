@@ -1633,6 +1633,30 @@ pub fn json_finite<T: ?Sized + serde::Serialize>(v: &T) -> laravel::Result<Value
         .map_err(|e| laravel::Error::new(laravel::http::StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
+/// A created model's JSON: the attributes PHP's model holds, `columns` in their order, without
+/// the row's other columns (`left`), then the relations loaded on it.
+pub fn json_held<T: ?Sized + serde::Serialize>(
+    model: &T,
+    columns: &[&str],
+    left: &[&str],
+) -> laravel::Result<Value> {
+    let Value::Object(mut row) = json_finite(model)? else {
+        return Err(not_translated("a model whose JSON isn't an object"));
+    };
+    let mut out = serde_json::Map::new();
+    for c in columns {
+        if let Some(v) = row.get_mut(*c) {
+            out.insert((*c).to_owned(), v.take());
+        }
+    }
+    for (k, v) in row {
+        if !columns.contains(&k.as_str()) && !left.contains(&k.as_str()) {
+            out.insert(k, v);
+        }
+    }
+    Ok(Value::Object(out))
+}
+
 /// PHP's `json_encode($value)` with no flags (v0.11): `/` escaped as `\\/`, every non-ASCII
 /// character as `\\uXXXX` (UTF-16), integers as written, floats with `serialize_precision=-1`
 /// (the shortest text that reads back the same, no `.0` for a whole number). What Eloquent

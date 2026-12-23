@@ -11,6 +11,7 @@ import (
 	"io"
 	"math"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -53,6 +54,29 @@ func (o *Object) Set(key string, value any) {
 // Arrayable is a value with its own array form, as Eloquent's toArray() gives a model's.
 type Arrayable interface {
 	PHPArray() Object
+}
+
+// Held is a created model's array: the attributes PHP's model holds, columns in their order,
+// without the row's other columns (left), then the relations loaded on it. A model the request
+// found (created is false) has every column.
+func Held(model Arrayable, created bool, columns, left []string) Object {
+	row := model.PHPArray()
+	if !created {
+		return row
+	}
+	out := make(Object, 0, len(row))
+	for _, c := range columns {
+		if v, ok := row.Get(c); ok {
+			out = append(out, Pair{Key: c, Value: v})
+		}
+	}
+	for _, p := range row {
+		if !slices.Contains(columns, p.Key) && !slices.Contains(left, p.Key) {
+			out = append(out, p)
+		}
+	}
+
+	return out
 }
 
 // JSONColumn is a JSON column as Eloquent's `array` cast reads it (fromJson(): null for an empty

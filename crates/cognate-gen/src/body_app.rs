@@ -896,6 +896,17 @@ pub enum AppE {
     Create {
         model: String,
         fields: Vec<(String, E)>,
+        /// What PHP's model holds after it (`body_created.rs`).
+        held: Option<super::created::Held>,
+    },
+    /// JSON of a model the body created: PHP's attributes, `columns` in their order, without the
+    /// model's other columns (`left`), then its loaded relations. `when`: a flag, only when it is
+    /// true; an upsert as `of` gives its own.
+    Held {
+        of: Box<E>,
+        columns: Vec<String>,
+        left: Vec<String>,
+        when: Option<Box<E>>,
     },
     /// A model passed to a function that writes it: `&mut`, as PHP passes the object.
     RefMut { var: String, model: String },
@@ -1395,6 +1406,7 @@ impl T<'_, '_> {
                     }
                     Some(v) => {
                         let (x, ty) = self.expr(line, v)?;
+                        self.held_return(&x);
                         let x = self.coerce(line, x, &ty, &ret)?;
                         Some(Some(vec![S::App(Box::new(AppS::Return(x)))]))
                     }
@@ -1504,6 +1516,7 @@ impl T<'_, '_> {
                 };
                 let rewritten = Expr::Binary(BinOp::Coalesce, target.clone(), value.clone());
                 let (v, ty) = self.expr(line, &rewritten)?;
+                self.assigned(name, &v);
                 let prev = self.vars.get(name).cloned();
                 // `$locale ??= app()->getLocale();` on a nullable parameter (v0.11): from here on
                 // the variable holds the value, never null; at the body's top level a new binding
@@ -1594,6 +1607,7 @@ impl T<'_, '_> {
                 // `$x = <value of another type>` on a variable that exists: widened to it.
                 let prev = self.vars.get(name).cloned()?;
                 let (v, ty) = self.expr(line, value)?;
+                self.assigned(name, &v);
                 if ty == prev {
                     return Some(Some(vec![S::Assign {
                         name: name.clone(),
@@ -3978,6 +3992,7 @@ impl T<'_, '_> {
                 );
                 return Some(None);
             }
+            self.held_field(&o, name);
             if f.sqlite_tiny {
                 self.sqlite_tiny_reads
                     .borrow_mut()
@@ -4830,14 +4845,17 @@ impl T<'_, '_> {
                     }
                     self.force_mut.insert(var.clone());
                     self.passed(&p.name, &f.loads, &a.value);
-                    out.push(E::App(Box::new(AppE::RefMut {
+                    let passed = E::App(Box::new(AppE::RefMut {
                         var: var.clone(),
                         model: m.clone(),
-                    })));
+                    }));
+                    self.held_passed(p, &f, &passed);
+                    out.push(passed);
                 }
                 Some(a) => {
                     let (v, ty) = self.expr(line, &a.value)?;
                     self.passed(&p.name, &f.loads, &a.value);
+                    self.held_passed(p, &f, &v);
                     let v = self.coerce(line, v, &ty, &p.ty)?;
                     out.push(v);
                 }
@@ -5288,7 +5306,8 @@ impl T<'_, '_> {
         }
         app.busy.borrow_mut().remove(&key);
         let counts = t.counts;
-        let loads = t.body_loads(&params, &m.body);
+        let mut loads = t.body_loads(&params, &m.body);
+        t.held_loads(&params, &mut loads);
         let tenant = t.starts_tenant;
         let locale = t.uses_locale;
         let runtime_gaps = t.runtime_gaps.clone();
@@ -8811,6 +8830,9 @@ impl T<'_, '_> {
                     let (f, v) = self.column_value(line, m, k, &item.value)?;
                     fields.push((f, v));
                 }
+                let fk: Vec<String> = q.filters.iter().map(|(f, _, _)| f.clone()).collect();
+                let held =
+                    self.held_after_create(line, m, &items.iter().collect::<Vec<_>>(), &fk, false);
                 if wants_raw && let Ok(r) = &mut raw {
                     // The foreign key a relation's create sets after the fill, then
                     // `performInsert`'s `updated_at`, `created_at` and the new key.
@@ -8871,6 +8893,7 @@ impl T<'_, '_> {
                 *create = Some(E::App(Box::new(AppE::Create {
                     model: m.name.clone(),
                     fields,
+                    held: Some(held),
                 })));
                 *ty = Ty::Model(m.name.clone());
                 *ended = true;
