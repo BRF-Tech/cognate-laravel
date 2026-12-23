@@ -500,7 +500,8 @@ fn cargo_toml(app: &App) -> String {
          {cognate}\
          {http}\
          serde = {{ version = \"1\", features = [\"derive\"] }}\n\
-         serde_json = \"1\"\n\
+         # PHP's json_decode() reads a number to the nearest float; serde_json does with this feature.\n\
+         serde_json = {{ version = \"1\", features = [\"float_roundtrip\"] }}\n\
          {csrf}\
          {body_util}\
          # src/clock.rs: the request's frozen time is a task-local value.\n\
@@ -1147,6 +1148,9 @@ fn php_rs(app: &App) -> String {
         s.push_str(include_str!("../../templates/laravel-rust/sqlite_date.rs"));
     } else {
         s.push_str("\npub type DateColumn = laravel::time::civil::Date;\n");
+        if app.models.iter().any(|m| m.fields.iter().any(date_cast)) {
+            s.push_str(include_str!("../../templates/laravel-rust/date_cast.rs"));
+        }
     }
     s.push_str(php_rt_section("Numeric strings"));
     s.push_str(php_rt_section("Float formatting"));
@@ -1790,7 +1794,8 @@ fn field_type(t: &FieldType) -> String {
         FieldType::Bool => "bool".into(),
         FieldType::Text => "String".into(),
         FieldType::Uuid => "Uuid".into(),
-        FieldType::Json => "serde_json::Value".into(),
+        // PHP's text of an `array` cast (src/php.rs).
+        FieldType::Json => "crate::php::PhpJson".into(),
         // The column time: PHP's write and read of a time column (src/clock.rs).
         FieldType::Timestamp => "DbTime".into(),
         FieldType::Date => "Date".into(),
@@ -1803,6 +1808,11 @@ fn field_type(t: &FieldType) -> String {
         FieldType::Enum(n) => n.clone(),
         FieldType::MorphType(n) => format!("MorphType<{n}>"),
     }
+}
+
+/// A `date` column with its cast, which PHP's JSON shows as a time.
+fn date_cast(f: &Field) -> bool {
+    f.ty == FieldType::Date && f.uncast_time.is_none()
 }
 
 fn model(app: &App, m: &Model) -> String {
@@ -1931,6 +1941,18 @@ fn model(app: &App, m: &Model) -> String {
         }
         if f.hidden {
             s.push_str("    #[serde(skip)]\n");
+        } else {
+            if let Some(col) = &f.column {
+                // PHP's JSON names the column.
+                let _ = writeln!(s, "    #[serde(rename = {})]", lit(col));
+            }
+            match app.driver {
+                Driver::Postgres if date_cast(f) => s.push_str(
+                    "    #[serde(serialize_with = \"crate::php::date_cast_json\")]\n",
+                ),
+                // `SqliteDate` writes the time itself.
+                Driver::Postgres | Driver::Sqlite => {}
+            }
         }
         let ty = match (&f.ty, app.driver) {
             (_, Driver::Sqlite) if f.sqlite_tiny => {
@@ -5111,7 +5133,7 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
                 })
                 .collect();
             match model {
-                Some(m) => keyed_update(s, &var, m, &values, &[], &ind),
+                Some(m) => keyed_update(s, &var, m, &values, &[], &[], &ind),
                 None => {
                     let sets: Vec<String> =
                         values.iter().map(|(f, v)| format!("{f}: {v}")).collect();
@@ -5134,17 +5156,23 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
 /// the same values on the model variable: laravel-rust's query update keeps an `updated_at` the
 /// values set (`laravel-rust-database` `src/model/update.rs`), where a model-level `update!`
 /// replaces one that didn't change with its own clock. `arith`: `field += n` / `-=` columns.
+///
+/// `row_only`: columns the row gets and the model doesn't.
 fn keyed_update(
     s: &mut String,
     var: &str,
     model: &str,
     values: &[(String, String)],
+    row_only: &[(String, String)],
     arith: &[(String, &str, String)],
     ind: &str,
 ) {
     let _ = writeln!(s, "{ind}{{");
     for (i, (_, v)) in values.iter().enumerate() {
         let _ = writeln!(s, "{ind}    let cognate_v{i} = {v};");
+    }
+    for (i, (_, v)) in row_only.iter().enumerate() {
+        let _ = writeln!(s, "{ind}    let cognate_r{i} = {v};");
     }
     for (i, (_, _, v)) in arith.iter().enumerate() {
         let _ = writeln!(s, "{ind}    let cognate_a{i} = {v};");
@@ -5154,6 +5182,12 @@ fn keyed_update(
         .enumerate()
         .map(|(i, (f, _))| format!("{f}: cognate_v{i}.clone()"))
         .collect();
+    sets.extend(
+        row_only
+            .iter()
+            .enumerate()
+            .map(|(i, (f, _))| format!("{f}: cognate_r{i}")),
+    );
     sets.extend(
         arith
             .iter()
@@ -5425,6 +5459,11 @@ fn is_time(ty: &Ty) -> bool {
     }
 }
 
+/// A model's JSON field: [`crate::php::PhpJson`] in the generated model.
+fn is_json(ty: &Ty) -> bool {
+    matches!(ty, Ty::Json) || matches!(ty, Ty::Opt(inner) if **inner == Ty::Json)
+}
+
 fn json_of_value(code: String) -> String {
     if code.starts_with('{') {
         format!("serde_json::json!(&{code})")
@@ -5582,6 +5621,8 @@ fn expr(e: &E) -> String {
             } else if is_time(ty) {
                 // A model's time field holds the column time: its point in time.
                 format!("crate::clock::at({base}.{f})")
+            } else if is_json(ty) {
+                format!("crate::php::json_of({base}.{f}.clone())")
             } else {
                 format!("{base}.{f}.clone()")
             }
@@ -5666,7 +5707,7 @@ fn expr(e: &E) -> String {
                 QueryEnd::GetFields(fields) => {
                     let parts: Vec<String> = fields
                         .iter()
-                        .map(|f| format!("{}: (crate::php::json_leaf(&row.{f})?)", lit(f)))
+                        .map(|(f, c)| format!("{}: (crate::php::json_leaf(&row.{f})?)", lit(c)))
                         .collect();
                     format!(
                         "{q}.get().await?.into_iter().map(|row| Ok(serde_json::json!({{ {} }}))).collect::<laravel::Result<Vec<_>>>()?",

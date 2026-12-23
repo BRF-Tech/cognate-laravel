@@ -110,6 +110,8 @@ pub struct AppCtx<'a> {
     fns: RefCell<BTreeMap<String, AppFn>>,
     names: RefCell<BTreeSet<String>>,
     busy: RefCell<BTreeSet<String>>,
+    /// The names strings of the app's source hold, for an eager load's (`body_loads.rs`).
+    pub(super) eager_names: std::cell::OnceCell<BTreeSet<String>>,
 }
 
 /// Eloquent's base class: a parameter of this type takes any of the app's models.
@@ -142,6 +144,8 @@ pub struct AppFn {
     /// `tenancy()->initialize()`, or a call of a function that may. PHP's `tenancy()` keeps
     /// a tenant for the rest of the request, so the code after the call runs in it.
     pub tenant: bool,
+    /// The relations it loads on the models it takes and returns.
+    pub loads: super::loads::Loads,
     pub counts: Counts,
 }
 
@@ -206,6 +210,7 @@ impl<'a> AppCtx<'a> {
             fns: RefCell::new(BTreeMap::new()),
             names: RefCell::new(BTreeSet::new()),
             busy: RefCell::new(BTreeSet::new()),
+            eager_names: std::cell::OnceCell::new(),
         }
     }
 
@@ -264,6 +269,15 @@ impl<'a> AppCtx<'a> {
 
     pub(super) fn model(&self, name: &str) -> Option<&ir::Model> {
         self.models.get(name)
+    }
+
+    /// The function `rust` (its generated name), what it loads.
+    pub(super) fn loads_of(&self, rust: &str) -> Option<super::loads::Loads> {
+        self.fns
+            .borrow()
+            .values()
+            .find(|f| f.rust == rust)
+            .map(|f| f.loads.clone())
     }
 
     /// The relation `relation` of the generated model `model` (a Rust struct) when it points at
@@ -825,6 +839,8 @@ pub enum AppE {
         of: Box<E>,
         keys: Vec<String>,
     },
+    /// No value yet of a variable of this optional type.
+    NoneOf(Ty),
     /// An object the container gives a body: a container singleton the app's service providers
     /// fill, as they left it (`booted`: its `cognate_booted()`), or a new object (its constructor
     /// without arguments).
@@ -877,6 +893,7 @@ pub enum AppE {
         widen: bool,
         /// A time field: the Rust target reads the column time's point in time.
         time: bool,
+        json: bool,
     },
     /// A field of a model that may be missing, read without `?->`: PHP's warning on null
     /// (`ErrorException`) when it is.
@@ -889,6 +906,7 @@ pub enum AppE {
         nullable: bool,
         /// A time field: the Rust target reads the column time's point in time.
         time: bool,
+        json: bool,
     },
     /// A field of a model, widened to `i64` (`i16`/`i32` columns).
     Widen(Box<E>, bool),
@@ -909,6 +927,23 @@ pub enum AppE {
     Create {
         model: String,
         fields: Vec<(String, E)>,
+        /// What PHP's model holds after it (`body_created.rs`).
+        held: Option<super::created::Held>,
+        /// The fields written only when the request sent them (`body_mass.rs`).
+        sent: super::mass::Sent,
+    },
+    /// JSON of a model the body created: PHP's attributes, `columns` in their order, without the
+    /// model's other columns (`left`), then its loaded relations. `when`: a flag, only when it is
+    /// true; an upsert as `of` gives its own.
+    Held {
+        of: Box<E>,
+        columns: Vec<String>,
+        left: Vec<String>,
+        when: Option<Box<E>>,
+        /// The columns it has only when the request sent them.
+        sent: super::mass::Sent,
+        /// The ones that stand later when it didn't.
+        moved: super::mass::Moved,
     },
     /// A model passed to a function that writes it: `&mut`, as PHP passes the object.
     RefMut { var: String, model: String },
@@ -1002,8 +1037,9 @@ pub enum QEnd {
     /// `pluck()` of a column whose cast PHP runs on each value: `"decrypt"` (`encrypted`),
     /// `"hash"` (`hashed`).
     PluckCast(String, &'static str),
-    /// `get(['id', 'title'])`: only those fields, as JSON objects.
-    GetFields(Vec<String>),
+    /// `get(['id', 'title'])`: only those fields, as JSON objects: each field and its column, the
+    /// JSON's key.
+    GetFields(Vec<(String, String)>),
     /// `delete()` on a query: the rows it matches deleted, how many (v0.11).
     Delete,
     /// `update([...])` on a query: `(field, value)` written to every row it matches, `updated_at`
@@ -1031,7 +1067,8 @@ pub enum AppS {
     /// A variable assigned in every branch of the `if` that follows.
     /// `mutable`: written again after the branches (an island writes it back).
     Declare { name: String, ty: Ty, mutable: bool },
-    /// Writes to a model variable (`increment()`, `decrement()`), the variable refreshed.
+    /// Writes to a model variable (`increment()`, `decrement()`), the variable refreshed but for
+    /// a [`ROW_ONLY`] column.
     /// `update([...])` is `Fill`, with its change check.
     Write {
         var: String,
@@ -1143,6 +1180,8 @@ pub enum AppS {
         on_updated: Vec<E>,
         /// As `Save`'s (v0.12).
         changes: Option<E>,
+        /// The fields filled only when the request sent them.
+        sent: super::mass::Sent,
     },
 }
 
@@ -1186,7 +1225,7 @@ impl T<'_, '_> {
         Some(out)
     }
 
-    fn app(&self) -> Option<&AppCtx<'_>> {
+    pub(super) fn app(&self) -> Option<&AppCtx<'_>> {
         self.ctx.app
     }
 
@@ -1350,6 +1389,9 @@ impl T<'_, '_> {
         if let Some(out) = self.console_stmt(s) {
             return Some(out);
         }
+        if let Some(out) = self.mass_stmt(s) {
+            return Some(out);
+        }
         if let Some(out) = self.try_stmt(s) {
             return Some(out);
         }
@@ -1396,6 +1438,9 @@ impl T<'_, '_> {
         if let Some(out) = self.observed_create_stmt(s) {
             return Some(out);
         }
+        if let Some(out) = self.delete_stmt(s) {
+            return Some(out);
+        }
         if let Some(out) = self.model_attr_stmt(s) {
             return Some(out);
         }
@@ -1424,14 +1469,16 @@ impl T<'_, '_> {
                 let ignored = self.ignored(line, &name)?;
                 self.input_fields.extend(fields);
                 self.vars.insert(var.clone(), Ty::Input(name.clone()));
-                Some(Some(vec![S::Let {
+                let mut out = vec![S::Let {
                     name: var.clone(),
                     value: E::App(Box::new(AppE::Validated {
                         path: format!("crate::http::inputs::{module}::{name}"),
                         ignored,
                     })),
                     mutable: false,
-                }]))
+                }];
+                out.extend(self.mass_input(var, &name));
+                Some(Some(out))
             }
             Stmt::Expr(_, Expr::Throw(x)) => {
                 let ex = self.exception(line, x)?;
@@ -1447,6 +1494,7 @@ impl T<'_, '_> {
                     }
                     Some(v) => {
                         let (x, ty) = self.expr(line, v)?;
+                        self.held_return(&x);
                         let x = self.coerce(line, x, &ty, &ret)?;
                         Some(Some(vec![S::App(Box::new(AppS::Return(x)))]))
                     }
@@ -1556,6 +1604,7 @@ impl T<'_, '_> {
                 };
                 let rewritten = Expr::Binary(BinOp::Coalesce, target.clone(), value.clone());
                 let (v, ty) = self.expr(line, &rewritten)?;
+                self.assigned(name, &v);
                 let prev = self.vars.get(name).cloned();
                 // `$locale ??= app()->getLocale();` on a nullable parameter (v0.11): from here on
                 // the variable holds the value, never null; at the body's top level a new binding
@@ -1646,6 +1695,7 @@ impl T<'_, '_> {
                 // `$x = <value of another type>` on a variable that exists: widened to it.
                 let prev = self.vars.get(name).cloned()?;
                 let (v, ty) = self.expr(line, value)?;
+                self.assigned(name, &v);
                 if ty == prev {
                     return Some(Some(vec![S::Assign {
                         name: name.clone(),
@@ -2260,6 +2310,9 @@ impl T<'_, '_> {
     pub(super) fn app_expr(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
         self.app()?;
         if let Some(out) = self.record_expr(line, e) {
+            return Some(out);
+        }
+        if let Some(out) = self.mass_expr(line, e) {
             return Some(out);
         }
         if let Some(out) = self.draft_prop(line, e) {
@@ -3886,6 +3939,12 @@ impl T<'_, '_> {
         if let Expr::Index(arr, Some(k)) = l
             && let Expr::Str(key) = &**k
         {
+            // A key of an array of attributes (`body_mass.rs`).
+            if self.mass_changed(arr) {
+                let (lv, lt) = self.expr(line, l)?;
+                let (rv, rt) = self.expr(line, r)?;
+                return Some(self.unwrap_or(line, lv, lt, rv, rt));
+            }
             let (a, at) = self.expr(line, arr)?;
             // A JSON column that may be null: `null['key'] ?? $d` is `$d` in PHP (no warning).
             let (a, at) = match &at {
@@ -4102,6 +4161,7 @@ impl T<'_, '_> {
                 );
                 return Some(None);
             }
+            self.held_field(&o, name);
             if f.sqlite_tiny {
                 self.sqlite_tiny_reads
                     .borrow_mut()
@@ -4135,6 +4195,7 @@ impl T<'_, '_> {
             let widen = matches!(f.ty, FieldType::I16 | FieldType::I32);
             let copy = matches!(base, Ty::Int | Ty::Float | Ty::Bool | Ty::Time);
             let time = base == Ty::Time;
+            let json = base == Ty::Json;
             if optional {
                 if !nullsafe {
                     let t = if f.nullable {
@@ -4150,6 +4211,7 @@ impl T<'_, '_> {
                             copy,
                             nullable: f.nullable,
                             time,
+                            json,
                         })),
                         t,
                     )));
@@ -4161,6 +4223,7 @@ impl T<'_, '_> {
                         nullable: f.nullable,
                         widen,
                         time,
+                        json,
                     })),
                     Ty::Opt(Box::new(base)),
                 )));
@@ -4555,7 +4618,7 @@ impl T<'_, '_> {
 }
 
 /// The column a field stands for.
-fn column_of(f: &ir::Field) -> &str {
+pub(super) fn column_of(f: &ir::Field) -> &str {
     f.column.as_deref().unwrap_or(&f.name)
 }
 
@@ -4675,6 +4738,9 @@ pub(super) fn eager_paths(v: &E) -> Option<std::collections::BTreeSet<String>> {
     }
     Some(out)
 }
+
+/// `AppS::Write`'s operator for a column the row gets and the model variable doesn't.
+pub const ROW_ONLY: &str = "row=";
 
 /// Whether a method's body calls `->getAttributes()`.
 fn reads_attributes(body: &[Stmt]) -> bool {
@@ -4947,13 +5013,18 @@ impl T<'_, '_> {
                         return None;
                     }
                     self.force_mut.insert(var.clone());
-                    out.push(E::App(Box::new(AppE::RefMut {
+                    self.passed(&p.name, &f.loads, &a.value);
+                    let passed = E::App(Box::new(AppE::RefMut {
                         var: var.clone(),
                         model: m.clone(),
-                    })));
+                    }));
+                    self.held_passed(p, &f, &passed);
+                    out.push(passed);
                 }
                 Some(a) => {
                     let (v, ty) = self.expr(line, &a.value)?;
+                    self.passed(&p.name, &f.loads, &a.value);
+                    self.held_passed(p, &f, &v);
                     let v = self.coerce(line, v, &ty, &p.ty)?;
                     out.push(v);
                 }
@@ -5323,6 +5394,7 @@ impl T<'_, '_> {
                 runtime_gaps: Vec::new(),
                 tx_runtime_gaps: Vec::new(),
                 tenant: false,
+                loads: super::loads::Loads::default(),
                 counts: Counts::default(),
             });
         }
@@ -5348,13 +5420,18 @@ impl T<'_, '_> {
             host_params: Vec::new(),
         };
         app.busy.borrow_mut().insert(key.clone());
+        let writes = super::mass::rewritten_body(&m, &ctx);
+        let m = writes.as_ref().unwrap_or(&m);
         let mut t = T::new(&ctx, vars);
         t.created_reads = super::tx::created_reads(&m.body);
+        t.mass_vars = super::mass::mass_vars(&m.body);
+        t.shown_models = super::mass::shown(&m.body, &t.number_columns());
+        t.touched = super::loads::touched(&m.body);
         t.foldable = super::foldable_vars(&m.body);
         t.request_var = request_var;
         t.originals = super::stmt_addresses(&m.body);
         // A private method's text parameters bound to the literals its calls pass (v0.12).
-        t.param_values = super::views::param_literals(&c, &m, &file);
+        t.param_values = super::views::param_literals(&c, m, &file);
         t.declared = (
             format!("{owner}::{}", m.name),
             m.returns.clone().unwrap_or_default(),
@@ -5402,6 +5479,8 @@ impl T<'_, '_> {
         }
         app.busy.borrow_mut().remove(&key);
         let counts = t.counts;
+        let mut loads = t.body_loads(&params, &m.body);
+        t.held_loads(&params, &mut loads);
         let tenant = t.starts_tenant;
         let locale = t.uses_locale;
         let runtime_gaps = t.runtime_gaps.clone();
@@ -5458,6 +5537,7 @@ impl T<'_, '_> {
             runtime_gaps,
             tx_runtime_gaps,
             tenant,
+            loads,
             counts,
         })
     }
@@ -6034,14 +6114,16 @@ impl T<'_, '_> {
         let mut sets = Vec::new();
         match method {
             "update" => {
-                let Some(Expr::Array(items)) = Expr::positional(args, 0) else {
-                    self.app_gap(line, "update() with a computed array", String::new());
+                let Some((items, sent, _)) =
+                    self.write_items(line, &m, "update()", Expr::positional(args, 0))
+                else {
                     return Some(None);
                 };
-                let Some(filled) = self.fill_items(line, &m, "update()", items) else {
+                let Some(filled) = self.fill_items(line, &m, "update()", &items) else {
                     return Some(None);
                 };
                 let items = &filled;
+                let sent = Self::sent_fields(&m, &sent, items);
                 for item in items {
                     let Some(Expr::Str(k)) = &item.key else {
                         self.app_gap(line, "update() with a computed key", String::new());
@@ -6102,6 +6184,14 @@ impl T<'_, '_> {
                         .then(|| self.now_for(&m, "updated_at"));
                         // `getChanges()` in an `updated` observer (v0.12): what the update
                         // changed, in the row's column order.
+                        if !sent.is_empty() && self.updated_reads_changes(&updated) {
+                            self.app_gap(
+                                line,
+                                "getChanges() after a key the request may leave out",
+                                format!("`{}`", m.name),
+                            );
+                            return Some(None);
+                        }
                         let changes = if self.updated_reads_changes(&updated) {
                             let mut kinds = Ok(Vec::new());
                             for item in items {
@@ -6149,6 +6239,7 @@ impl T<'_, '_> {
                             touch,
                             on_updated,
                             changes,
+                            sent,
                         }))];
                         match self.observer_effects(line, var, &saved) {
                             Some(effects) => out.extend(effects),
@@ -6181,6 +6272,18 @@ impl T<'_, '_> {
                     self.app_gap(line, "increment() of a computed column", String::new());
                     return Some(None);
                 };
+                // The third argument's columns: PHP writes them to the row and sets them on the
+                // model, through its casts and `updating` observers.
+                if let Some(extra) = Expr::positional(args, 2)
+                    && !matches!(extra, Expr::Array(items) if items.is_empty())
+                {
+                    self.app_gap(
+                        line,
+                        "increment() that writes other columns too",
+                        format!("`{method}(..)`'s third argument"),
+                    );
+                    return Some(None);
+                }
                 let by = match Expr::positional(args, 1) {
                     None => E::Int(1),
                     Some(x) => {
@@ -6233,7 +6336,13 @@ impl T<'_, '_> {
             }
         }
         if m.stamps("updated_at") && !sets.iter().any(|(f, _, _)| f == "updated_at") {
-            sets.push(("updated_at".to_owned(), "=", self.now_for(&m, "updated_at")));
+            // Eloquent's query sets the column in the row only: the model keeps the value it had
+            // (Laravel 13 `Builder::increment`, `addUpdatedAtColumn`).
+            sets.push((
+                "updated_at".to_owned(),
+                ROW_ONLY,
+                self.now_for(&m, "updated_at"),
+            ));
         }
         let mut out = vec![S::App(Box::new(AppS::Write {
             var: var.to_owned(),
@@ -7181,7 +7290,14 @@ impl T<'_, '_> {
             }
         };
         let (v, ty) = self.expr(line, value)?;
-        let v = v.for_column();
+        // `"7"` is written to an integer column as 7, but PHP's model keeps the text until the
+        // row is read again: where the body shows the model, only a value of the column's own
+        // type is written.
+        let v = if self.shows_write && matches!(self.field_cast(m, column), Ok(None)) {
+            v
+        } else {
+            v.for_column()
+        };
         // Text into a `date`-cast attribute (v0.12): PostgreSQL's `date` column keeps the day of
         // the `Y-m-d H:i:s` text Eloquent stores; on another driver the generated code fails
         // closed at run time (`crate::php::date_cast_from_text`). A model pinned to a
@@ -7295,6 +7411,17 @@ impl T<'_, '_> {
                 }
             },
         };
+        if f.json_text
+            && !(matches!(&ty, Ty::Str | Ty::Null)
+                || matches!(&ty, Ty::Opt(inner) if **inner == Ty::Str))
+        {
+            self.app_gap(
+                line,
+                "write of a value that isn't text into a JSON column without a cast",
+                format!("`{}::{column}`", m.name),
+            );
+            return None;
+        }
         let (v, from_opt) = match &ty {
             t if *t == want => (v, false),
             Ty::Opt(inner) if **inner == want && f.nullable => (v, true),
@@ -7611,6 +7738,9 @@ impl T<'_, '_> {
             },
             _ => every(),
         };
+        self.json_extras
+            .borrow_mut()
+            .extend(self.relations_shown(v, name));
         let mut shown: BTreeSet<String> = BTreeSet::from([name.clone()]);
         for path in &loads {
             let mut cur = vec![name.clone()];
@@ -8751,7 +8881,8 @@ impl T<'_, '_> {
                         return None;
                     }
                     self.sqlite_date_projection(m, &f);
-                    cols.push(f.name);
+                    let column = column_of(&f).to_owned();
+                    cols.push((f.name, column));
                 }
                 q.end = QEnd::GetFields(cols);
                 *ty = Ty::Json;
@@ -8853,16 +8984,40 @@ impl T<'_, '_> {
                 *ty = Ty::Int;
                 *ended = true;
             }
-            ("create", 1) if last => {
+            ("create", 1 | 2) if last => {
                 self.observed_create(line, &m.class, false)?;
                 if self.write_rules_gap(line, m, Write::Insert) {
                     return None;
                 }
-                let Some(Expr::Array(items)) = pos(0) else {
-                    self.app_gap(line, "create() with a computed array", String::new());
-                    return None;
-                };
-                let items = &self.fill_items(line, m, "create()", items)?;
+                let (items, sent, mut moved) = self.write_items(line, m, "create()", pos(0))?;
+                let items = &self.fill_items(line, m, "create()", &items)?;
+                // The attributes the body sets on the new model, one by one.
+                let mut items = items.clone();
+                if let Some(Expr::Array(set)) = pos(1) {
+                    for i in set {
+                        let key = i.key.as_ref().and_then(Expr::as_str).unwrap_or_default();
+                        if let Some((_, there)) = sent.iter().find(|(k, _)| k == key) {
+                            let before = items.iter().filter_map(|x| x.key.as_ref()?.as_str());
+                            moved.push((
+                                key.to_owned(),
+                                before.map(str::to_owned).collect(),
+                                there.clone(),
+                            ));
+                        }
+                        match items.iter_mut().find(|x| x.key == i.key) {
+                            Some(x) => *x = i.clone(),
+                            None => items.push(i.clone()),
+                        }
+                    }
+                }
+                let sent: super::mass::Sent = sent
+                    .into_iter()
+                    .filter(|(k, _)| {
+                        !matches!(pos(1), Some(Expr::Array(set)) if set.iter().any(|i| i.key.as_ref().and_then(Expr::as_str) == Some(k)))
+                    })
+                    .collect();
+                let items = &items;
+                let sent_fields = Self::sent_fields(m, &sent, items);
                 let mut fields = Vec::new();
                 // A relation's create sets the foreign key.
                 for (f, op, v) in &q.filters {
@@ -8889,8 +9044,23 @@ impl T<'_, '_> {
                         }
                     }
                     let (f, v) = self.column_value(line, m, k, &item.value)?;
+                    // The relation's foreign key is set after the array's.
+                    if fields.iter().any(|(x, _)| *x == f) && self.computes_nothing(&item.value) {
+                        continue;
+                    }
                     fields.push((f, v));
                 }
+                let fk: Vec<String> = q.filters.iter().map(|(f, _, _)| f.clone()).collect();
+                let mut held =
+                    self.held_after_create(line, m, &items.iter().collect::<Vec<_>>(), &fk, false);
+                held.sent = sent
+                    .into_iter()
+                    .filter(|(k, _)| held.columns.contains(k) && !fk.iter().any(|f| column_of_name(m, f) == *k))
+                    .collect();
+                held.moved = moved
+                    .into_iter()
+                    .filter(|(k, _, _)| held.columns.contains(k) && !fk.iter().any(|f| column_of_name(m, f) == *k))
+                    .collect();
                 if wants_raw && let Ok(r) = &mut raw {
                     // The foreign key a relation's create sets after the fill, then
                     // `performInsert`'s `updated_at`, `created_at` and the new key.
@@ -8936,6 +9106,9 @@ impl T<'_, '_> {
                         r.push(("id".to_owned(), "id".to_owned(), "int"));
                     }
                 }
+                if wants_raw && !sent_fields.is_empty() {
+                    raw = Err("a key the request may leave out".to_owned());
+                }
                 if wants_raw {
                     self.created_raw = Some(raw);
                 }
@@ -8951,6 +9124,8 @@ impl T<'_, '_> {
                 *create = Some(E::App(Box::new(AppE::Create {
                     model: m.name.clone(),
                     fields,
+                    held: Some(held),
+                    sent: sent_fields,
                 })));
                 *ty = Ty::Model(m.name.clone());
                 *ended = true;

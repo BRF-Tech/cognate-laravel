@@ -1,0 +1,9 @@
+{
+    "name": "cognate/yard-fixture",
+    "description": "What a model's JSON shows and what its JSON columns hold: each cast of a JSON column, relations loaded on a model and many-to-many ones, increment(), columns named after query methods, one route per case. Never installed.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

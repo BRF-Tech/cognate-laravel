@@ -13,7 +13,7 @@ pub struct Shelf {
     pub id: i64,
     pub name: String,
     pub category: Option<String>,
-    pub labels: Option<serde_json::Value>,
+    pub labels: Option<crate::php::PhpJson>,
     pub opens_at: Option<DbTime>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,

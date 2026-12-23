@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd};
+use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd, ROW_ONLY};
 use cognate_gen::body::login::{LoginE, Via};
 use cognate_gen::body::upsert::{Cmp, Upsert};
 use cognate_gen::body::walk;
@@ -1325,41 +1325,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
             let mut dirty = Vec::new();
-            for ((f, _, nullable, held, ty), cmp) in written.iter().zip(&u.compare) {
+            for ((f, _, _, held, ty), cmp) in written.iter().zip(&u.compare) {
                 self.check_tiny(m, f, &mv);
                 let go_field = format!("{mv}.{}", model_field(self.model(&model)?, f));
-                let plain = matches!(ty, Ty::Str | Ty::Int | Ty::Float | Ty::Bool);
-                let opt = matches!(ty, Ty::Opt(inner) if matches!(**inner, Ty::Str | Ty::Int | Ty::Float | Ty::Bool));
-                match cmp {
-                    Cmp::Eq if plain && !nullable => dirty.push(format!("{held} != {go_field}")),
-                    Cmp::Eq if opt && *nullable => {
-                        dirty.push(format!("!php.SameOpt({held}, {go_field})"))
-                    }
-                    Cmp::Json if is_json(f) && *ty == Ty::Str && !nullable => {
-                        dirty.push(format!("php.JSONChanged({held}, {go_field})"))
-                    }
-                    Cmp::JsonOpt
-                        if is_json(f) && *ty == Ty::Opt(Box::new(Ty::Str)) && *nullable =>
-                    {
-                        dirty.push(format!("php.JSONChangedPtr({held}, {go_field})"))
-                    }
-                    // A date attribute: the value is held as it is written (php.DBTime), the
-                    // model's attribute as Eloquent reads it.
-                    Cmp::Time if *ty == Ty::Time && !nullable => {
-                        dirty.push(format!("php.HeldTimeChanged({held}, {go_field})"))
-                    }
-                    Cmp::TimeOpt
-                        if *nullable && matches!(ty, Ty::Opt(inner) if **inner == Ty::Time) =>
-                    {
-                        dirty.push(format!("php.OptHeldTimeChanged({held}, {go_field})"))
-                    }
-                    _ => {
-                        return unsupported(
-                            "an updateOrCreate() value whose change check isn't generated",
-                            format!("{f}: {ty:?} ({cmp:?})"),
-                        );
-                    }
-                }
+                let Some(field) = m.fields.iter().find(|x| x.name == *f) else {
+                    return unsupported("a model field the IR doesn't list", f.clone());
+                };
+                dirty.push(change_check(field, ty, *cmp, held, &go_field)?);
             }
             self.line(&format!("if !{cv} && ({}) {{", dirty.join(" || ")));
             self.depth += 1;
@@ -1486,6 +1458,131 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.line(&format!("{target}.{field} = {held}"));
             }
         }
+        Ok(())
+    }
+
+    /// `$m->update([...])` (Cognate's `AppS::Fill`): Eloquent's `fill()->save()`. When a value
+    /// differs from its attribute (isDirty()), the values and `updated_at` are written by the
+    /// model's key and the variable takes them, then the `updated` observers run. A key the
+    /// request may have left out (`sent`) neither counts nor is written when it did.
+    fn fill(
+        &mut self,
+        var: &str,
+        model: &str,
+        sets: &[(String, E, Cmp)],
+        sent: &[(String, E)],
+        touch: Option<&E>,
+        on_updated: &[E],
+    ) -> R<()> {
+        let (m, target) = self.model_var(var, "update() of a value that isn't a model")?;
+        let Some(key) = m.fields.iter().find(|f| f.name == "id" || f.key) else {
+            return unsupported("update() of a model without a key", model.to_owned());
+        };
+        self.uses("app/php");
+        self.uses("go.laravel.com/db");
+        let values = self.hold("db.Values{}".to_owned());
+        let dirty = self.hold("false".to_owned());
+        // How the model takes each value, run where the row was written.
+        let mut takes = Vec::new();
+        for (f, v, cmp) in sets {
+            let Some(field) = m.fields.iter().find(|x| x.name == *f) else {
+                return unsupported("a model field the IR doesn't list", f.clone());
+            };
+            self.check_tiny(m, f, &target);
+            let has = match sent.iter().find(|(x, _)| x == f) {
+                Some((_, c)) => {
+                    let has = bare(self.expr(c)?.0);
+                    Some(self.hold(has))
+                }
+                None => None,
+            };
+            let go_field = format!("{target}.{}", model_field(m, f));
+            let kept = self.temp();
+            if let Some(has) = &has {
+                self.line(&format!("{kept} := {go_field}"));
+                self.line(&format!("if {has} {{"));
+                self.depth += 1;
+                self.push_scope(BTreeMap::new());
+            }
+            let done = (|| -> R<String> {
+                let (code, ty) = self.field_value(m, f, v)?;
+                if writes_array(&ty) {
+                    return unsupported(
+                        "an update() of an array value (PHP's insert flattens it)",
+                        format!("{f}: {ty:?}"),
+                    );
+                }
+                let held = self.hold(bare(code));
+                let differs = change_check(field, &ty, *cmp, &held, &go_field)?;
+                let bound = self.float_param(held.clone(), &ty);
+                self.line(&format!("{values}[{}] = {bound}", quote(&model_column(m, f))));
+                self.line(&format!("{dirty} = {dirty} || {differs}"));
+                // A time as Eloquent reads back what it wrote (php.FromDB).
+                let takes = if is_time(&ty) {
+                    format!("php.FromDB({held})")
+                } else {
+                    held
+                };
+                Ok(takes)
+            })();
+            if has.is_some() {
+                self.pop_scope();
+            }
+            let taken = done?;
+            if has.is_some() {
+                self.line(&format!("{kept} = {taken}"));
+                self.depth -= 1;
+                self.line("}");
+                takes.push(format!("{go_field} = {kept}"));
+            } else {
+                takes.push(format!("{go_field} = {taken}"));
+            }
+        }
+        self.line(&format!("if {dirty} {{"));
+        self.depth += 1;
+        self.push_scope(BTreeMap::new());
+        let result = (|| -> R<()> {
+            if let Some(t) = touch {
+                let (code, ty) = self.expr(t)?;
+                if !is_time(&ty) {
+                    return unsupported("an updated_at that isn't a time", format!("{ty:?}"));
+                }
+                let now = self.hold(bare(code));
+                self.line(&format!(
+                    "{values}[{}] = {now}",
+                    quote(&model_column(m, "updated_at"))
+                ));
+                takes.push(format!(
+                    "{target}.{} = php.FromDB({now})",
+                    model_field(m, "updated_at")
+                ));
+            }
+            let stamp = touch.map(|_| format!("{}: ", quote("updated_at")));
+            let rows = self.rows_to_update(m, stamp.as_slice());
+            self.line(&format!(
+                "if _, err := {rows}.Where({}, \"=\", {target}.{}).Update(r, {values}); err != nil {{",
+                quote(&model_column(m, &key.name)),
+                model_field(m, &key.name)
+            ));
+            self.depth += 1;
+            self.fail_line("err");
+            self.depth -= 1;
+            self.line("}");
+            for t in &takes {
+                self.line(t);
+            }
+            for e in on_updated {
+                let (code, _) = self.expr(e)?;
+                if !is_plain_name(&code) || code.starts_with("cognate_go") {
+                    self.line(&format!("_ = {}", bare(code)));
+                }
+            }
+            Ok(())
+        })();
+        self.pop_scope();
+        self.depth -= 1;
+        result?;
+        self.line("}");
         Ok(())
     }
 
@@ -1808,19 +1905,21 @@ impl<'a, 'c> Gen<'a, 'c> {
             let Some(field) = m.fields.iter().find(|x| &x.name == f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
             };
-            if !matches!(*op, "=" | "+=" | "-=" | "+=?" | "-=?") {
+            if !matches!(*op, "=" | ROW_ONLY | "+=" | "-=" | "+=?" | "-=?") {
                 return unsupported("a model write of this operator", format!("{f} {op}"));
             }
             let (code, ty) = self.expr(v)?;
             let held = self.hold(bare(code));
-            if *op == "=" {
+            if matches!(*op, "=" | ROW_ONLY) {
                 let time = matches!(
                     field.ty,
                     FieldType::Timestamp | FieldType::DateTime | FieldType::Date
                 );
                 let bound = self.float_param(held.clone(), &ty);
                 columns.push(format!("{}: {bound}", quote(&model_column(m, f))));
-                values.push((model_field(m, f), held, time));
+                if *op == "=" {
+                    values.push((model_field(m, f), held, time));
+                }
             } else {
                 self.check_tiny(m, f, &target);
                 arith.push((model_column(m, f), model_field(m, f), *op, held));
@@ -2695,6 +2794,20 @@ impl<'a, 'c> Gen<'a, 'c> {
                 AppS::SetRequestLocale(e) => self.set_locale(e)?,
                 AppS::Try(t) => self.try_stmt(t)?,
                 AppS::Write { var, model, sets } => self.write(var, model, sets)?,
+                AppS::Fill {
+                    var,
+                    model,
+                    sets,
+                    touch,
+                    on_updated,
+                    changes,
+                    sent,
+                } => {
+                    if changes.is_some() {
+                        return unsupported("getChanges() in an observer of update()", model.clone());
+                    }
+                    self.fill(var, model, sets, sent, touch.as_ref(), on_updated)?;
+                }
                 AppS::Snapshot { var, field } => self.snapshot(var, field)?,
                 AppS::SetField {
                     var,
@@ -3707,8 +3820,48 @@ impl<'a, 'c> Gen<'a, 'c> {
                     let (m, _) = self.upsert(u)?;
                     (m, Ty::Model(u.model.clone()))
                 }
-                AppE::Create { model, fields } => self.create(model, fields)?,
                 AppE::Login(l) => self.login(l)?,
+                AppE::Create {
+                    model,
+                    fields,
+                    sent,
+                    ..
+                } => self.create(model, fields, sent)?,
+                AppE::NoneOf(ty) => {
+                    let t = self.typ(ty)?;
+                    (format!("({t})(nil)"), ty.clone())
+                }
+                AppE::Held {
+                    of,
+                    columns,
+                    left,
+                    when,
+                    sent,
+                    moved,
+                } => {
+                    let (mut code, ty) = self.held(of, columns, left, when.as_deref())?;
+                    for (c, before, e) in moved {
+                        let before: Vec<String> = before.iter().map(|b| quote(b)).collect();
+                        let there = bare(self.expr(e)?.0);
+                        code = format!(
+                            "php.HeldMoved({code}, {}, []string{{{}}}, {there})",
+                            quote(c),
+                            before.join(", ")
+                        );
+                    }
+                    let mut out = Vec::new();
+                    for (c, e) in sent {
+                        out.push(format!("{}: {}", quote(c), bare(self.expr(e)?.0)));
+                    }
+                    if out.is_empty() {
+                        (code, ty)
+                    } else {
+                        (
+                            format!("php.HeldSent({code}, map[string]bool{{{}}})", out.join(", ")),
+                            ty,
+                        )
+                    }
+                }
                 // Auth::guard('x')->check() / guest() / id() on a guard only the PHP app logs
                 // users in to: PHP finds the user from the browser's cookies (bridge auth/user).
                 AppE::PhpGuard { guard, ask } => {
@@ -3912,6 +4065,15 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let ty = Ty::OptModel(x.clone());
                 self.uses("app/php");
                 (format!("php.OrElse({}, {})", code(0), code(1)), ty)
+            }
+            ("json_has", [Ty::Json, Ty::Str]) => {
+                self.uses("app/php");
+                (format!("php.JSONHas({}, {})", code(0), code(1)), Ty::Bool)
+            }
+            ("sent", [Ty::Opt(x)]) => {
+                let ty = (**x).clone();
+                self.uses("app/php");
+                (self.fallible(format!("php.Sent({})", code(0))), ty)
             }
             ("json_or", [Ty::Json, Ty::Json]) => {
                 self.uses("app/php");
@@ -4697,10 +4859,55 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(())
     }
 
+    /// JSON of a model the request created (Cognate's `AppE::Held`): the attributes PHP's model
+    /// has, in its order, then the relations loaded on it.
+    fn held(
+        &mut self,
+        of: &E,
+        columns: &[String],
+        left: &[String],
+        when: Option<&E>,
+    ) -> R<(String, Ty)> {
+        let (code, flag) = match of {
+            E::App(a) if when.is_none() => match &**a {
+                AppE::Upsert(u) => {
+                    let (m, made) = self.upsert(u)?;
+                    (m, Some(made))
+                }
+                _ => (self.expr(of)?.0, None),
+            },
+            _ => (self.expr(of)?.0, None),
+        };
+        let flag = match (flag, when) {
+            (None, Some(w)) => Some(self.expr(w)?.0),
+            (f, _) => f,
+        };
+        self.uses("app/php");
+        let list = |l: &[String]| {
+            let l: Vec<String> = l.iter().map(|c| quote(c)).collect();
+            format!("[]string{{{}}}", l.join(", "))
+        };
+        Ok((
+            format!(
+                "php.Held({}, {}, {}, {})",
+                bare(code),
+                flag.map_or_else(|| "true".to_owned(), bare),
+                list(columns),
+                list(left)
+            ),
+            Ty::Json,
+        ))
+    }
+
     /// `Model::create([...])`: the given columns and the timestamps written (Eloquent's insert:
     /// the columns it was given, `created_at` and `updated_at` at one time), the stored row read
     /// back (php.Create), with a JSON column's text as the `array` cast wrote it.
-    fn create(&mut self, model: &str, fields: &[(String, E)]) -> R<(String, Ty)> {
+    fn create(
+        &mut self,
+        model: &str,
+        fields: &[(String, E)],
+        sent: &[(String, E)],
+    ) -> R<(String, Ty)> {
         let m = self.model(model)?;
         let key = m.fields.iter().find(|f| f.name == "id" || f.key);
         if let Some(k) = key
@@ -4716,6 +4923,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         let mut values = Vec::new();
         let mut json = Vec::new();
         for (f, v) in fields {
+            if sent.iter().any(|(x, _)| x == f) {
+                continue;
+            }
             let Some(field) = m.fields.iter().find(|x| &x.name == f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
             };
@@ -4740,7 +4950,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
             let bound = self.float_param(bare(code), &ty);
-            let held = self.hold(bound);
+            let held = if bound == "nil" {
+                bound
+            } else {
+                self.hold(bound)
+            };
             values.push(format!("{}: {held}", quote(&model_column(m, f))));
             if field.ty == FieldType::Json {
                 json.push((model_field(m, f), held));
@@ -4749,11 +4963,45 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.uses("app/php");
         self.uses("app/models");
         self.uses("go.laravel.com/db");
+        let mut values = format!("db.Values{{{}}}", values.join(", "));
+        if !sent.is_empty() {
+            // A key the request left out isn't written: the column takes its default.
+            values = self.hold(values);
+            for (f, v) in fields {
+                let Some((_, has)) = sent.iter().find(|(x, _)| x == f) else {
+                    continue;
+                };
+                if m.fields.iter().any(|x| &x.name == f && x.ty == FieldType::Json) {
+                    return unsupported(
+                        "a create() of a JSON column the request may leave out",
+                        f.clone(),
+                    );
+                }
+                let has = bare(self.expr(has)?.0);
+                self.line(&format!("if {has} {{"));
+                self.depth += 1;
+                self.push_scope(BTreeMap::new());
+                let bound = (|| -> R<String> {
+                    let (code, ty) = self.field_value(m, f, v)?;
+                    if writes_array(&ty) {
+                        return unsupported(
+                            "a create() of an array value (PHP's insert flattens it)",
+                            format!("{f}: {ty:?}"),
+                        );
+                    }
+                    Ok(self.float_param(bare(code), &ty))
+                })();
+                self.pop_scope();
+                let bound = bound?;
+                self.line(&format!("{values}[{}] = {bound}", quote(&model_column(m, f))));
+                self.depth -= 1;
+                self.line("}");
+            }
+        }
         // The IR gives every timestamp PHP stamps among the fields.
         let t = self.fallible(format!(
-            "php.Create[models.{model}](r, {}, db.Values{{{}}}, nil)",
-            quote(&m.table),
-            values.join(", ")
+            "php.Create[models.{model}](r, {}, {values}, nil)",
+            quote(&m.table)
         ));
         // A JSON column's text as PHP's model keeps it (the column may store it otherwise:
         // `jsonb` reorders the keys).
@@ -5767,7 +6015,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.temp();
                 let mut parts = Vec::new();
-                for f in fields {
+                for (f, column) in fields {
                     if !m.fields.iter().any(|x| &x.name == f) {
                         return unsupported("get() of a column the model doesn't have", f.clone());
                     }
@@ -5776,7 +6024,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                         Some(slot) => format!("row.{slot}.JSON(row.{field})"),
                         None => format!("row.{field}"),
                     };
-                    parts.push(format!("{{Key: {}, Value: {value}}}", quote(f)));
+                    parts.push(format!("{{Key: {}, Value: {value}}}", quote(column)));
                 }
                 self.line(&format!("{t} := make([]any, 0, len({rows}))"));
                 self.line(&format!("for _, row := range {rows} {{"));
@@ -5788,6 +6036,36 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.depth -= 1;
                 self.line("}");
                 (t, Ty::Json)
+            }
+            QEnd::Delete => {
+                let rows = self.fallible(format!("{b}.Delete(r)"));
+                (rows, Ty::Int)
+            }
+            QEnd::Update(sets) => {
+                self.uses("go.laravel.com/db");
+                let mut values = Vec::new();
+                for (f, v) in sets {
+                    let (code, ty) = self.field_value(m, f, v)?;
+                    if writes_array(&ty) {
+                        return unsupported(
+                            "an update() of an array value (PHP's insert flattens it)",
+                            format!("{f}: {ty:?}"),
+                        );
+                    }
+                    let held = self.hold(bare(code));
+                    let bound = self.float_param(held, &ty);
+                    values.push(format!("{}: {bound}", quote(&model_column(m, f))));
+                }
+                // Laravel Go stamps the rows itself where the values don't.
+                if self.rows_to_update(m, &values).starts_with("db.") {
+                    return unsupported(
+                        "a query's update() of a model PHP doesn't stamp",
+                        m.class.clone(),
+                    );
+                }
+                let rows =
+                    self.fallible(format!("{b}.Update(r, db.Values{{{}}})", values.join(", ")));
+                (rows, Ty::Int)
             }
             other => {
                 return unsupported(
@@ -5998,7 +6276,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.temp();
                 let mut parts = Vec::new();
-                for f in fields {
+                for (f, column) in fields {
                     if !m.fields.iter().any(|x| &x.name == f) {
                         return unsupported("get() of a column the model doesn't have", f.clone());
                     }
@@ -6007,7 +6285,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                         Some(slot) => format!("row.{slot}.JSON(row.{field})"),
                         None => format!("row.{field}"),
                     };
-                    parts.push(format!("{{Key: {}, Value: {value}}}", quote(f)));
+                    parts.push(format!("{{Key: {}, Value: {value}}}", quote(column)));
                 }
                 self.line(&format!("{t} := make([]any, 0, len({rows}))"));
                 self.line(&format!("for _, row := range {rows} {{"));
@@ -6221,6 +6499,45 @@ fn typed_literal_needed(ty: &Ty) -> bool {
     // An array value is `any`: a literal (`[]any{..}`, `php.Object{..}`) or a constant would
     // give the variable a narrower Go type than a later assignment (an island's result).
     matches!(ty, Ty::Json)
+}
+
+/// Whether a written value (`held`, as it is written) differs from the model's attribute, as
+/// Eloquent's `isDirty()` compares them.
+fn change_check(
+    field: &cognate_gen::ir::Field,
+    ty: &Ty,
+    cmp: Cmp,
+    held: &str,
+    attribute: &str,
+) -> R<String> {
+    let nullable = field.nullable;
+    let json = field.ty == FieldType::Json;
+    let plain = matches!(ty, Ty::Str | Ty::Int | Ty::Float | Ty::Bool);
+    let opt = matches!(ty, Ty::Opt(inner) if matches!(**inner, Ty::Str | Ty::Int | Ty::Float | Ty::Bool));
+    Ok(match cmp {
+        Cmp::Eq if plain && !nullable => format!("{held} != {attribute}"),
+        Cmp::Eq if opt && nullable => format!("!php.SameOpt({held}, {attribute})"),
+        Cmp::Json if json && *ty == Ty::Str && !nullable => {
+            format!("php.JSONChanged({held}, {attribute})")
+        }
+        Cmp::JsonOpt if json && *ty == Ty::Opt(Box::new(Ty::Str)) && nullable => {
+            format!("php.JSONChangedPtr({held}, {attribute})")
+        }
+        // A date attribute: the value is held as it is written (php.DBTime), the model's
+        // attribute as Eloquent reads it.
+        Cmp::Time if *ty == Ty::Time && !nullable => {
+            format!("php.HeldTimeChanged({held}, {attribute})")
+        }
+        Cmp::TimeOpt if nullable && matches!(ty, Ty::Opt(inner) if **inner == Ty::Time) => {
+            format!("php.OptHeldTimeChanged({held}, {attribute})")
+        }
+        _ => {
+            return unsupported(
+                "an update() value whose change check isn't generated",
+                format!("{}: {ty:?} ({cmp:?})", field.name),
+            );
+        }
+    })
 }
 
 /// A value PHP writes as an array: Eloquent's insert flattens it (Query\Builder::insert,

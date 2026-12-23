@@ -2,7 +2,7 @@
 //! PHP stamps, touches from or fills in a way that isn't known answers 501, and a key mass
 //! assignment drops is left out of the generated write.
 
-use super::T;
+use super::{T, Ty};
 use crate::ir;
 use crate::model_writes::Fill;
 use crate::php::{ArrayItem, Expr};
@@ -128,6 +128,13 @@ impl T<'_, '_> {
             | Expr::Null
             | Expr::ClassName(_) => true,
             Expr::Var(v) => self.vars.contains_key(v),
+            // A key of a validated array.
+            Expr::Index(a, Some(k)) => {
+                matches!((&**a, &**k), (Expr::Var(v), Expr::Str(_)) if matches!(self.vars.get(v), Some(Ty::Input(_))))
+            }
+            Expr::Call(f, args) if super::mass::INTERNAL.contains(&f.as_str()) => {
+                args.iter().all(|a| self.computes_nothing(&a.value))
+            }
             Expr::Call(f, args) => f == "now" && args.is_empty(),
             Expr::Array(items) => items.iter().all(|i| {
                 !i.spread

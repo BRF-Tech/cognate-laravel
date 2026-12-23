@@ -753,6 +753,10 @@ pub struct Field {
     pub real4: bool,
     /// Rust defers a SQLite tinyint(1) storage-class check until the value is read.
     pub sqlite_tiny: bool,
+    /// A `json` or `jsonb` column without a cast: PHP's attribute is the column's text. An array
+    /// given to it is `json_encode()`d by an update and refused by an insert, which isn't
+    /// generated.
+    pub json_text: bool,
 }
 
 /// A time or `date` column without a date cast, or whose cast status is unknown

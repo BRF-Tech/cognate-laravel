@@ -150,6 +150,7 @@ pub async fn store_rstamp() -> laravel::Result<Response> {
 ///
 /// cognate: body not translated (not translated yet: JSON of a model with a column the model leaves out).
 /// - JSON of a model with a column the model leaves out at app/Http/Controllers/TimeletController.php:55: `timelets.mstamp` (PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated): PHP's JSON of the model can show it, and the generated model doesn't hold it
+/// - JSON of a model the request created at app/Http/Controllers/TimeletController.php:55: `Timelet`: `ustamp`: PHP keeps a Opt(Str) given to a Timestamp column as given
 /// - JSON of a model with a time column without a date cast at app/Http/Controllers/TimeletController.php:55: `timelets.ustamp` (no date cast), `timelets.rstamp` (no date cast), `timelets.udate` (no date cast): PHP shows the text as stored, and the generated model holds a point in time
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_shown() -> laravel::Result<Response> {

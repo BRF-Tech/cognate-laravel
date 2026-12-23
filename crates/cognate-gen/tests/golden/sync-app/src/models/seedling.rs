@@ -15,7 +15,7 @@ pub struct Seedling {
     pub tag: String,
     pub species: String,
     pub height_mm: i64,
-    pub traits: Option<serde_json::Value>,
+    pub traits: Option<crate::php::PhpJson>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 

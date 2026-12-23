@@ -160,6 +160,10 @@ use cognate_gen::{Options, SchemaSource};
 mod framework_routes;
 #[path = "common/login.rs"]
 mod login;
+#[path = "common/model_json.rs"]
+mod model_json;
+#[path = "common/model_rows.rs"]
+mod model_rows;
 #[path = "common/model_events.rs"]
 mod model_events;
 #[path = "common/model_writes.rs"]
@@ -215,6 +219,8 @@ const FIXTURES: &[&str] = &[
     "handles-app",
     "keyed-app",
     "writes-app",
+    "yard-app",
+    "cellar-app",
 ];
 
 fn root() -> PathBuf {
@@ -273,6 +279,8 @@ fn options(fixture: &str) -> Options {
             "keyed-fixture-rust",
         ),
         "writes-app" => (fixtures.join("app"), "writes-fixture-rust"),
+        "yard-app" => (fixtures.join("app"), "yard-fixture-rust"),
+        "cellar-app" => (fixtures.join("app"), "cellar-fixture-rust"),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
     Options {
@@ -1955,7 +1963,7 @@ fn the_v0_11_collection_and_view_rules() {
     );
     assert!(out.contains_key("resources/views-ns/catalog/cover.html"));
     assert!(out.contains_key("resources/views-ns/catalog/spine.html"));
-    assert!(genres.contains("crate::php::php_json_encode"), "{genres}");
+    assert!(genres.contains("crate::php::PhpJson::text"), "{genres}");
     let shelves = &out["src/http/handlers/shelf_controller.rs"];
     assert!(
         shelves.contains(".with(Shelf::books.with(Book::shelf))"),
@@ -4956,7 +4964,7 @@ fn json_columns_and_nullsafe_chains() {
 /// has no attributes for them. tenant-app's Sketch declares the cast in its own `$casts` and
 /// extends Eloquent's `Model` with no trait, so its cast set is provable: the Rust target renders
 /// a read of `layers`, the model as JSON and create() as it renders any `jsonb` column, the field
-/// holding a `serde_json::Value`, with no gap. Mural takes the cast from a trait's casts(), so its
+/// holding a `crate::php::PhpJson`, with no gap. Mural takes the cast from a trait's casts(), so its
 /// cast set isn't provable and the same three answer 501
 /// (`a_model_whose_cast_set_isn_t_provable_leaves_out_the_columns_model_show_didn_t_list`). The
 /// Go target's tests are golden.rs' `a_json_column_cast_only_in_the_model_s_own_source_renders`
@@ -4983,7 +4991,7 @@ fn a_json_cast_model_show_doesn_t_report_renders_only_on_a_provable_cast_set() {
         .expect("src/models/sketch.rs")
         .contents;
     assert!(
-        code.contains("pub layers: Option<serde_json::Value>,"),
+        code.contains("pub layers: Option<crate::php::PhpJson>,"),
         "{code}"
     );
 }
@@ -6363,8 +6371,8 @@ const TRAIT_CAST_PATHS: &[(&str, &str, &str, &[&str])] = &[
 /// `hashed` column, bumps `updated_at` and calls the `updated` observer exactly when the hash
 /// changed, as `originalIsEquivalent` compares the hashes (php/tests/fixtures/secure-casts.json's
 /// `dirty`: the same plain text is a new hash, a hash is kept); an `encrypted` one answers 501. A
-/// value cached with a collection cast from a trait (cache-app `Galley`) answers 501: PHP caches
-/// the collection object.
+/// column with a collection cast from a trait (cache-app `Galley`) is left out, and caching it
+/// answers 501.
 #[test]
 fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
     let out = outputs("errors-app");
@@ -6372,7 +6380,7 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
     let mut bad = cast_path_rows(&report, TRAIT_CAST_PATHS);
     let body = |m: &str| handler_fn(&out, "HeirletController", m).unwrap_or_default();
     // `firstOrCreate()`'s model is `cognate_upserted`, the others' `heirlet`.
-    let list = ".hlist.as_ref().map(crate::php::php_json_encode)));";
+    let list = ".hlist.as_ref().map(crate::php::PhpJson::text)));";
     for (method, part) in [
         ("freshList", list),
         ("keepList", list),
@@ -6443,23 +6451,22 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
         Some(u) if u["status"] != "generated" => {}
         other => bad.push(format!("command:ferry:galley: {other:?}")),
     }
-    let named = units
-        .iter()
-        .filter(|u| {
-            u["id"]
-                .as_str()
-                .is_some_and(|id| id.contains("Galley") || id == "command:ferry:galley")
-        })
-        .flat_map(|u| u["gaps"].as_array().into_iter().flatten())
-        .any(|g| {
-            g["evidence"]
-                .as_str()
-                .is_some_and(|e| e.contains("Galley::$stores") && e.contains("AsCollection"))
-        });
-    if !named {
-        bad.push(
-            "ferry:galley: no gap naming `Galley::$stores` and its `AsCollection` cast".to_owned(),
-        );
+    // The model leaves the column out, naming its cast; the command's read of it names the column.
+    for (id, words) in [
+        ("command:ferry:galley", ["Galley::$stores", "Cache::rememberForever"]),
+        ("model:App\\Models\\Galley", ["`galleys.stores`", "AsCollection"]),
+    ] {
+        let named = units
+            .iter()
+            .filter(|u| u["id"] == id)
+            .flat_map(|u| u["gaps"].as_array().into_iter().flatten())
+            .any(|g| {
+                let text = g.to_string();
+                words.iter().all(|w| text.contains(w))
+            });
+        if !named {
+            bad.push(format!("{id}: no gap naming {words:?}"));
+        }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
@@ -9777,6 +9784,33 @@ fn a_route_is_not_complete_when_an_interface_reaches_an_untranslated_method() {
 #[test]
 fn the_calls_followed_by_name_still_count_against_a_route() {
     let bad = stub_reach_rows(stub_reach::GUARDS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// yard-app: a model's JSON and its JSON columns are PHP's, or the handler answers 501 naming why
+/// (`common/model_json.rs`).
+#[test]
+fn a_model_s_json_is_php_s_or_a_named_501() {
+    let out = outputs("yard-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = model_json::check("rust", &report);
+    let tile = &out["src/models/tile.rs"];
+    for column in ["key", "load", "first", "get"] {
+        let rename = format!("#[serde(rename = \"{column}\")]");
+        if !tile.contains(&rename) {
+            bad.push(format!("tile.rs: no {rename}\n{tile}"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// cellar-app: a validated array given to a model and a model's delete() do what PHP does, or the
+/// handler answers 501 naming why (`common/model_rows.rs`).
+#[test]
+fn a_model_s_whole_writes_and_deletes_are_php_s_or_a_named_501() {
+    let out = outputs("cellar-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = model_rows::check("rust", &report);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 

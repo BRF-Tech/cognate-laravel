@@ -16,6 +16,10 @@ use cognate_gen::{Options, SchemaSource};
 mod framework_routes;
 #[path = "../../cognate-gen/tests/common/login.rs"]
 mod login;
+#[path = "../../cognate-gen/tests/common/model_json.rs"]
+mod model_json;
+#[path = "../../cognate-gen/tests/common/model_rows.rs"]
+mod model_rows;
 #[path = "../../cognate-gen/tests/common/model_events.rs"]
 mod model_events;
 #[path = "../../cognate-gen/tests/common/model_writes.rs"]
@@ -64,6 +68,8 @@ const FIXTURES: &[&str] = &[
     "handles-app",
     "keyed-app",
     "writes-app",
+    "yard-app",
+    "cellar-app",
 ];
 
 /// The fixtures whose app is a whole Laravel app under Cognate's `php/tests/fixtures/<name>`
@@ -1927,31 +1933,25 @@ fn json_columns_and_nullsafe_chains_render() {
     }
 }
 
-/// A JSON column whose cast isn't `array` or `json` answers 501 on the Go target (coll-app's
-/// Locker: a `collection` cast, which reads a Collection): create() of a Locker, whose column is
-/// hidden (`LockerController@store`). Badge's `object` cast, which reads `{}` as an object where
-/// `array` reads a list, isn't modelled exactly on a JSON column on either target, so the model
-/// leaves the column out: a read of it (`@perks`) and a Badge as JSON, whose toArray() shows it
-/// (`@badge`), answer 501 naming the column and the cast.
+/// A JSON column whose cast isn't `array` or `json` isn't modelled exactly on either target, so
+/// the model leaves the column out (coll-app): create() of a Locker with one (a `collection` cast,
+/// which reads a Collection; the column is hidden, `LockerController@store`), and of Badge's
+/// (`object`, which reads `{}` as an object where `array` reads a list) a read (`@perks`) and the
+/// model as JSON, whose toArray() shows it (`@badge`), answer 501 naming the column and the cast.
 #[test]
 fn a_json_column_of_another_cast_answers_501() {
     let out = outputs("coll-app");
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
     let units = report["units"].as_array().unwrap();
-    let store = "handler:App\\Http\\Controllers\\LockerController@store";
-    let guarded = unit_gaps(units, store).iter().any(|g| {
-        g["construct"].as_str().is_some_and(|c| {
-            c.starts_with("laravel-go:") && c.contains("cast isn't `array` or `json`")
-        })
-    });
-    assert!(guarded, "{store}: {:?}", unit_gaps(units, store));
-    for id in [
-        "handler:App\\Http\\Controllers\\LockerController@perks",
-        "handler:App\\Http\\Controllers\\LockerController@badge",
+    for (id, column, cast) in [
+        ("store", "`Locker::contents`", "cast `collection`"),
+        ("perks", "`badges.perks`", "cast `object`"),
+        ("badge", "`badges.perks`", "cast `object`"),
     ] {
+        let id = &format!("handler:App\\Http\\Controllers\\LockerController@{id}");
         let named = unit_gaps(units, id).iter().any(|g| {
             let evidence = g["evidence"].as_str().unwrap_or("");
-            evidence.contains("`badges.perks`") && evidence.contains("cast `object`")
+            evidence.contains(column) && evidence.contains(cast)
         });
         assert!(named, "{id}: {:?}", unit_gaps(units, id));
     }
@@ -6358,6 +6358,26 @@ fn no_generated_go_route_reaches_a_policy_ability() {
             .collect();
         bad.extend(policy_reach::check_code(fixture, &files, &names));
     }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// yard-app: a model's JSON and its JSON columns are PHP's, or the handler answers 501 naming why
+/// (`common/model_json.rs`).
+#[test]
+fn a_model_s_json_is_php_s_or_a_named_501_on_go() {
+    let out = outputs("yard-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = model_json::check("go", &report);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// cellar-app: a validated array given to a model and a model's delete() do what PHP does, or the
+/// handler answers 501 naming why (`common/model_rows.rs`).
+#[test]
+fn a_model_s_whole_writes_and_deletes_are_php_s_or_a_named_501_on_go() {
+    let out = outputs("cellar-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = model_rows::check("go", &report);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 

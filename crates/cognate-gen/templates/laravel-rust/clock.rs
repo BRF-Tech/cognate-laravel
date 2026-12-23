@@ -378,10 +378,11 @@ impl laravel::db::Decode for DbTime {
     }
 }
 
-/// As a `Timestamp` serializes: a model's JSON doesn't change.
+/// PHP's JSON of a model's time (`HasAttributes::serializeDate()`): `Carbon::toJSON()`, always with
+/// six digits of a fraction, which a `Timestamp` leaves out when there is none.
 impl serde::Serialize for DbTime {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        serde::Serialize::serialize(&self.0, s)
+        serde::Serialize::serialize(&crate::php::time_json(self.0), s)
     }
 }
 
@@ -822,6 +823,7 @@ mod tests {
             }
             let read = from_db_text_in(stored, &tz).unwrap();
             assert_eq!(crate::php::time_json(read.at()).as_str(), Some(array), "{case}");
+            assert_eq!(serde_json::to_value(read).unwrap().as_str(), Some(array), "{case}");
             checked += 1;
         }
         assert_eq!(checked, 60);

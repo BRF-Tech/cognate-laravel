@@ -1685,12 +1685,182 @@ pub fn json_finite<T: ?Sized + serde::Serialize>(v: &T) -> laravel::Result<Value
         .map_err(|e| laravel::Error::new(laravel::http::StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
+/// A created model's JSON: the attributes PHP's model holds, `columns` in their order, without
+/// the row's other columns (`left`), then the relations loaded on it.
+pub fn json_held<T: ?Sized + serde::Serialize>(
+    model: &T,
+    columns: &[&str],
+    left: &[&str],
+) -> laravel::Result<Value> {
+    let Value::Object(mut row) = json_finite(model)? else {
+        return Err(not_translated("a model whose JSON isn't an object"));
+    };
+    let mut out = serde_json::Map::new();
+    for c in columns {
+        if let Some(v) = row.get_mut(*c) {
+            out.insert((*c).to_owned(), v.take());
+        }
+    }
+    for (k, v) in row {
+        if !columns.contains(&k.as_str()) && !left.contains(&k.as_str()) {
+            out.insert(k, v);
+        }
+    }
+    Ok(Value::Object(out))
+}
+
 /// PHP's `json_encode($value)` with no flags (v0.11): `/` escaped as `\\/`, every non-ASCII
 /// character as `\\uXXXX` (UTF-16), integers as written, floats with `serialize_precision=-1`
 /// (the shortest text that reads back the same, no `.0` for a whole number). What Eloquent
 /// stores for an `array` cast (`castAttributeAsJson`).
 pub fn php_json_encode(v: &Value) -> String {
     php_json_encode_flags(v, 0)
+}
+
+/// A JSON column's value under Eloquent's `array` or `json` cast. The column holds
+/// [`php_json_encode`]'s text (`castAttributeAsJson`) and the attribute is what
+/// `json_decode($text, true)` gives of it (`fromJson`), so a value written reads back as PHP
+/// reads it: `{}` is `[]`, keys `0..n` in order are a list, `1.0` is the integer 1. Text
+/// `json_decode` refuses is null.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PhpJson(Value);
+
+impl PhpJson {
+    /// The text PHP writes for it.
+    pub fn text(&self) -> String {
+        php_json_encode(&self.0)
+    }
+
+    /// `json_decode($text, true)`. Arrays nested deeper than serde_json reads answer 501.
+    fn read(text: &str) -> laravel::Result<Self> {
+        match serde_json::from_str(text) {
+            Ok(v) => Ok(Self(php_array(v))),
+            Err(e) if e.to_string().starts_with("recursion limit exceeded") => {
+                Err(not_translated("a JSON column nested deeper than 128 levels isn't read"))
+            }
+            Err(e) if e.to_string().starts_with("number out of range") => {
+                Err(not_translated("a JSON column's number past a float's range isn't read"))
+            }
+            Err(_) => Ok(Self(Value::Null)),
+        }
+    }
+}
+
+/// A decoded JSON value as PHP's arrays hold it.
+fn php_array(v: Value) -> Value {
+    match v {
+        Value::Number(n) if n.is_u64() && n.as_i64().is_none() => {
+            Value::from(n.as_f64().unwrap_or_default())
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(php_array).collect()),
+        Value::Object(map) => {
+            if map.keys().enumerate().all(|(i, k)| *k == i.to_string()) {
+                Value::Array(map.into_iter().map(|(_, x)| php_array(x)).collect())
+            } else {
+                Value::Object(map.into_iter().map(|(k, x)| (k, php_array(x))).collect())
+            }
+        }
+        other => other,
+    }
+}
+
+impl From<Value> for PhpJson {
+    fn from(v: Value) -> Self {
+        let v = php_array(v);
+        // As the attribute reads back; what can't be read back is kept as given.
+        Self::read(&php_json_encode(&v)).unwrap_or(Self(v))
+    }
+}
+
+/// A value given to a nullable column of an `array` cast, which leaves null as it is.
+pub fn opt_php_json(v: Value) -> Option<PhpJson> {
+    (!v.is_null()).then(|| PhpJson::from(v))
+}
+
+impl std::ops::Deref for PhpJson {
+    type Target = Value;
+
+    fn deref(&self) -> &Value {
+        &self.0
+    }
+}
+
+/// A model's JSON attribute as translated code holds it: the value, or an optional one.
+pub trait JsonOf {
+    type Out;
+    fn json_of(self) -> Self::Out;
+}
+
+impl JsonOf for PhpJson {
+    type Out = Value;
+    fn json_of(self) -> Value {
+        self.0
+    }
+}
+
+impl JsonOf for Option<PhpJson> {
+    type Out = Option<Value>;
+    fn json_of(self) -> Option<Value> {
+        self.map(|v| v.0)
+    }
+}
+
+/// [`JsonOf`] as a function.
+pub fn json_of<T: JsonOf>(v: T) -> T::Out {
+    v.json_of()
+}
+
+impl laravel::db::Nullable for PhpJson {
+    fn null() -> laravel::db::Value<'static> {
+        <String as laravel::db::Nullable>::null()
+    }
+}
+
+impl From<PhpJson> for laravel::db::Value<'_> {
+    fn from(v: PhpJson) -> Self {
+        (&v).into()
+    }
+}
+
+impl From<&PhpJson> for laravel::db::Value<'_> {
+    fn from(v: &PhpJson) -> Self {
+        if v.0.is_null() {
+            <String as laravel::db::Nullable>::null()
+        } else {
+            v.text().into()
+        }
+    }
+}
+
+impl From<&&PhpJson> for laravel::db::Value<'_> {
+    fn from(v: &&PhpJson) -> Self {
+        (*v).into()
+    }
+}
+
+impl laravel::db::Decode for PhpJson {
+    fn decode(row: &laravel::db::Row, index: usize) -> laravel::Result<Self> {
+        // SQLite may hold the text as a blob.
+        let text = String::decode(row, index).or_else(|e| {
+            Vec::<u8>::decode(row, index)
+                .ok()
+                .and_then(|b| String::from_utf8(b).ok())
+                .ok_or(e)
+        })?;
+        Self::read(&text)
+    }
+}
+
+impl serde::Serialize for PhpJson {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for PhpJson {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Value::deserialize(d).map(Self::from)
+    }
 }
 
 /// `json_encode`'s flags this encoder follows, with PHP's values (ext/json `php_json.h`).

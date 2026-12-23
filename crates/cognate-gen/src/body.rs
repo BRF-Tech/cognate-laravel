@@ -16,6 +16,8 @@ pub mod changes;
 pub mod coll;
 #[path = "body_resolve.rs"]
 pub mod computed;
+#[path = "body_deletes.rs"]
+pub mod deletes;
 #[path = "body_events.rs"]
 pub mod events;
 #[path = "body_gate.rs"]
@@ -28,8 +30,14 @@ pub mod http;
 pub mod island;
 #[path = "body_login.rs"]
 pub mod login;
+#[path = "body_created.rs"]
+pub mod created;
+#[path = "body_loads.rs"]
+pub mod loads;
 #[path = "body_loops.rs"]
 pub mod loops;
+#[path = "body_mass.rs"]
+pub mod mass;
 #[path = "body_methods.rs"]
 pub mod methods;
 #[path = "body_seed.rs"]
@@ -1016,8 +1024,9 @@ pub enum E {
 #[derive(Debug, Clone, PartialEq)]
 pub enum QueryEnd {
     Get,
-    /// `get(['id', 'title'])`: only those fields, as JSON objects.
-    GetFields(Vec<String>),
+    /// `get(['id', 'title'])`: only those fields, as JSON objects: each field and its column, the
+    /// JSON's key.
+    GetFields(Vec<(String, String)>),
     First,
     FirstOrFail,
     Count,
@@ -1327,6 +1336,33 @@ struct T<'c, 'a> {
     /// methods, a call in its own source that changes what it shows; `T::json_extras`), as
     /// (gap construct, evidence): the statement fails closed (`T::stmt`).
     json_extras: std::cell::RefCell<Vec<(&'static str, String)>>,
+    /// What PHP reads or loads on each variable's model (`body_loads.rs`).
+    touched: loads::Touched,
+    /// Variable -> the eager loads its model is known to carry; `None`: any.
+    carried: BTreeMap<String, Option<std::collections::BTreeSet<String>>>,
+    /// Variable -> what PHP's model holds of one the body created, and the block it was bound in
+    /// (`body_created.rs`).
+    created: BTreeMap<String, (created::Held, u32)>,
+    /// Variable -> the block that set it last.
+    set_in: BTreeMap<String, u32>,
+    /// The variables made JSON that this body didn't create: its parameters' callers may have.
+    shown: std::cell::RefCell<std::collections::BTreeSet<String>>,
+    /// What each `return` of a function gives, and the variables returned.
+    returns_held: Vec<Option<created::Held>>,
+    returns_recent: Vec<created::Recent>,
+    /// The variables whose array a model's write takes, and the arrays they hold (`body_mass.rs`).
+    mass_vars: std::collections::BTreeSet<String>,
+    /// The variables whose model the body shows (`mass::shown`).
+    shown_models: std::collections::BTreeSet<String>,
+    /// Whether the statement shows the model it writes: PHP's model then holds the values the
+    /// request gave, text of a number among them, which the generated one can't.
+    shows_write: bool,
+    mass: BTreeMap<String, mass::Mass>,
+    mass_cells: Vec<mass::Cell>,
+    mass_seq: u32,
+    /// Variable -> whether the request created its model.
+    recent: BTreeMap<String, created::Recent>,
+    returns_vars: std::collections::BTreeSet<String>,
     /// The time columns without a date cast (or whose cast status is unknown) a model value
     /// made JSON shows (`T::note_left_out_json`): the statement answers 501 naming them.
     json_uncast_time: std::cell::RefCell<Vec<String>>,
@@ -1626,8 +1662,13 @@ pub fn translate(
     input: Option<(&str, &str, &ir::Input)>,
     binds: &RouteBinds,
 ) -> (Body, Counts) {
+    let writes = mass::rewritten_body(f, ctx);
+    let f = writes.as_ref().unwrap_or(f);
     let mut t = T::new(ctx, BTreeMap::new());
     t.created_reads = tx::created_reads(&f.body);
+    t.mass_vars = mass::mass_vars(&f.body);
+    t.shown_models = mass::shown(&f.body, &t.number_columns());
+    t.touched = loads::touched(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
     for s in &f.body {
@@ -1906,6 +1947,7 @@ pub fn translate(
                 mutable: false,
             });
             t.vars.insert(name.clone(), Ty::Model(model.clone()));
+            t.carry_bound(name, &Ty::Model(model.clone()));
         }
     }
     let coerces = !int_lets.is_empty();
@@ -1965,6 +2007,7 @@ pub fn translate(
             t.input = Some((module.to_owned(), name.to_owned(), var.clone()));
             t.credit_stmt(s);
             let _ = input;
+            stmts.extend(t.mass_input(var, name));
             continue;
         }
         if let Some(r) = t.tenant_rest(s, &f.body[i + 1..]) {
@@ -2261,7 +2304,12 @@ fn translate_unit_with(
     f: &php::FunctionLike,
 ) -> (Result<Vec<S>, Vec<Gap>>, Counts) {
     let ctx = t.ctx;
+    let writes = mass::rewritten_body(f, ctx);
+    let f = writes.as_ref().unwrap_or(f);
     t.created_reads = tx::created_reads(&f.body);
+    t.mass_vars = mass::mass_vars(&f.body);
+    t.shown_models = mass::shown(&f.body, &t.number_columns());
+    t.touched = loads::touched(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
     for s in &f.body {
@@ -3036,6 +3084,21 @@ impl<'c, 'a> T<'c, 'a> {
             json_gaps: std::cell::RefCell::new(Vec::new()),
             json_left_out: std::cell::RefCell::new(Vec::new()),
             json_extras: std::cell::RefCell::new(Vec::new()),
+            touched: loads::Touched::new(),
+            carried: BTreeMap::new(),
+            created: BTreeMap::new(),
+            set_in: BTreeMap::new(),
+            shown: std::cell::RefCell::new(std::collections::BTreeSet::new()),
+            returns_held: Vec::new(),
+            returns_recent: Vec::new(),
+            mass_vars: std::collections::BTreeSet::new(),
+            shown_models: std::collections::BTreeSet::new(),
+            shows_write: true,
+            mass: BTreeMap::new(),
+            mass_cells: Vec::new(),
+            mass_seq: 0,
+            recent: BTreeMap::new(),
+            returns_vars: std::collections::BTreeSet::new(),
             json_uncast_time: std::cell::RefCell::new(Vec::new()),
             json_sqlite_dates: std::cell::RefCell::new(Vec::new()),
             sqlite_tiny_reads: std::cell::RefCell::new(Vec::new()),
@@ -3756,7 +3819,12 @@ impl T<'_, '_> {
     /// whole value, so the targets can run the statements after it in the tenant.
     fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
         let calls = self.tenant_calls;
+        let shows = std::mem::replace(&mut self.shows_write, mass::shows_write(s, &self.shown_models));
         let out = self.stmt_rules(s);
+        self.shows_write = shows;
+        if let Some(out) = &out {
+            self.held_stmt(s, out);
+        }
         let serialized = std::mem::take(&mut *self.json_gaps.borrow_mut());
         let left_out = std::mem::take(&mut *self.json_left_out.borrow_mut());
         let extras = std::mem::take(&mut *self.json_extras.borrow_mut());
@@ -3978,16 +4046,7 @@ impl T<'_, '_> {
                     return None;
                 };
                 let (v, ty) = self.expr(line, value)?;
-                // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
-                self.loaded.remove(name);
-                if let Some(paths) = app::eager_paths(&v) {
-                    self.loaded.insert(name.clone(), paths);
-                }
-                // A model a query read keeps the table's column order (v0.12).
-                self.changes.read_rows.remove(name);
-                if changes::read_row(&v) {
-                    self.changes.read_rows.insert(name.clone());
-                }
+                self.assigned(name, &v);
                 if let Some(prev) = self.vars.get(name).cloned() {
                     if prev != ty {
                         self.gap(
@@ -4174,6 +4233,7 @@ impl T<'_, '_> {
                 };
                 let saved = self.vars.clone();
                 self.vars.insert(var.clone(), Ty::Model(m));
+                self.carry_item(var, subject);
                 // A Rust `for`: its body's `break` / `continue` are this loop's.
                 self.jump_ok = true;
                 let b = self.block(body);
@@ -4757,9 +4817,13 @@ impl T<'_, '_> {
                         text("json_text", v)
                     }
                     _ => {
+                        let status = match &ty {
+                            Ty::Model(_) | Ty::OptModel(_) => self.model_status(line, &v)?,
+                            _ => 200,
+                        };
                         return Some(E::JsonResponse {
                             value: Box::new(self.json(v, &ty)),
-                            status: 200,
+                            status,
                         });
                     }
                 };
@@ -5844,10 +5908,29 @@ impl T<'_, '_> {
         Some(E::Format(parts))
     }
 
+    /// `$name = v`: what is known of the variable's model from here on.
+    fn assigned(&mut self, name: &str, v: &E) {
+        // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
+        self.carry(name, v);
+        self.hold(name, v);
+        self.loaded.remove(name);
+        if let Some(paths) = app::eager_paths(v) {
+            self.loaded.insert(name.to_owned(), paths);
+        }
+        // A model a query read keeps the table's column order (v0.12).
+        self.changes.read_rows.remove(name);
+        if changes::read_row(v) {
+            self.changes.read_rows.insert(name.to_owned());
+        }
+    }
+
     /// A value as JSON for a response body.
     fn json(&self, v: E, ty: &Ty) -> E {
         self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
+        if let Some(held) = self.held_json(&v, ty) {
+            return held;
+        }
         // An enum case is comparable by value, but its native representation
         // cannot be written as PHP JSON. Its explicit backing value is scalar.
         if let Some(class) = ty.service_class() {
@@ -6472,6 +6555,7 @@ impl T<'_, '_> {
             return None;
         };
         let (o, ty) = self.expr(line, object)?;
+        self.held_field(&o, name);
         match ty {
             Ty::Model(m) => {
                 let fields = self.ctx.fields.get(&m).cloned().unwrap_or_default();
@@ -7271,7 +7355,12 @@ impl T<'_, '_> {
                     };
                     let mut cols = Vec::new();
                     for item in items {
-                        cols.push(field(self, &item.value, false)?);
+                        let name = field(self, &item.value, false)?;
+                        // `field` takes a literal only: the column as PHP names it.
+                        let Expr::Str(column) = &item.value else {
+                            return None;
+                        };
+                        cols.push((name, column.clone()));
                     }
                     terminal = Some(QueryEnd::GetFields(cols));
                 }

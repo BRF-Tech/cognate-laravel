@@ -202,6 +202,7 @@ func TimeletControllerStoreRstamp(r *web.Request, params []string) *web.Response
 //
 // cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a column the model leaves out).
 // - JSON of a model with a column the model leaves out at app/Http/Controllers/TimeletController.php:55
+// - JSON of a model the request created at app/Http/Controllers/TimeletController.php:55
 // - JSON of a model with a time column without a date cast at app/Http/Controllers/TimeletController.php:55
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func TimeletControllerStoreShown(r *web.Request, params []string) *web.Response {

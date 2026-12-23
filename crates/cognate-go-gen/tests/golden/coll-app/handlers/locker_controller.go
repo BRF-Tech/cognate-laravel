@@ -52,8 +52,10 @@ func LockerControllerPerks(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/lockers/{code}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a write to a JSON column whose cast isn't `array` or `json`: App\Models\Locker::contents: collection
+// cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
+// - write of a column the model doesn't map at app/Http/Controllers/LockerController.php:27
+// - undefined variable at app/Http/Controllers/LockerController.php:29
+// - undefined variable at app/Http/Controllers/LockerController.php:29
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerStore(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

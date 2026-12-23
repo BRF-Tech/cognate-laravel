@@ -1,0 +1,3 @@
+{{/*cognate-go:extends errors/minimal.tmpl*/}}
+
+{{define "title"}}{{out (php "Forbidden")}}{{end}}{{define "code"}}{{out (php "403")}}{{end}}{{define "message"}}{{out (php (cond (phpTruthy (get (get $ "exception") "message")) (get (get $ "exception") "message") "Forbidden"))}}{{end}}
