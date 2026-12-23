@@ -130,7 +130,11 @@ pub fn input(
     let mut taken = BTreeSet::new();
     let mut php_rules = ir::PhpRules::default();
     php_rules.messages = texts(call.messages.as_ref(), "messages", &mut php_rules.unread);
-    php_rules.attributes = texts(call.attributes.as_ref(), "attributes", &mut php_rules.unread);
+    php_rules.attributes = texts(
+        call.attributes.as_ref(),
+        "attributes",
+        &mut php_rules.unread,
+    );
     for item in items {
         let Some(Expr::Str(key)) = &item.key else {
             return Err("a rule key that isn't a string literal".to_owned());

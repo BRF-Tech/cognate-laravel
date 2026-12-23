@@ -374,7 +374,10 @@ impl Target for LaravelRust {
         }
         add("src/http/inputs/mod.rs", inputs_mod(app));
         for m in &app.inputs {
-            add(&format!("src/http/inputs/{}.rs", m.module), input_module(m, validation_lines(app)));
+            add(
+                &format!("src/http/inputs/{}.rs", m.module),
+                input_module(m, validation_lines(app)),
+            );
         }
         let mut models = models_mod(app);
         app_code::refresh_helpers(&mut models, app, &out);
@@ -2804,6 +2807,10 @@ fn inputs_mod(app: &App) -> String {
         let _ = writeln!(s, "pub mod {};", m.module);
     }
     s
+}
+
+fn strings(list: &[String]) -> String {
+    list.iter().map(|v| lit(v)).collect::<Vec<_>>().join(", ")
 }
 
 /// Whether the input says who may submit it with `#[validate(..)]` (no `authorize` function).
