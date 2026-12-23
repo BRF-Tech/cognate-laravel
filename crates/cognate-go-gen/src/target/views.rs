@@ -462,6 +462,7 @@ impl Conv {
                     };
                     format!("({name} {})", parts?.join(" "))
                 }
+                ("php_is", 2) => format!("(is {} {})", self.emit(&args[0])?, self.emit(&args[1])?),
                 ("php_enum", 4) => {
                     let parts: Result<Vec<String>, String> =
                         args.iter().map(|a| self.emit(a)).collect();

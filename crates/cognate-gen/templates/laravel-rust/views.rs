@@ -40,6 +40,11 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_function("php_nl2br", |value: Value| php(value).map(|text| nl2br(&text)));
     environment.add_function("php_limit", php_limit);
     environment.add_function("php_enum", php_enum);
+    environment.add_function("php_is", |kind: &str, value: Value| match value.kind() {
+        ValueKind::String => kind == "string",
+        ValueKind::Seq | ValueKind::Map | ValueKind::Iterable => kind == "array",
+        _ => false,
+    });
     environment.add_function("php_date", php_date);
     environment.add_function("php_diff_for_humans", php_diff_for_humans);
     environment.add_function("cognate_given", cognate_given);

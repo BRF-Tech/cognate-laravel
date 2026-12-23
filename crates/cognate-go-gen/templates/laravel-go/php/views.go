@@ -380,6 +380,15 @@ func funcs(r *web.Request) template.FuncMap {
 		return nil
 	}
 	m["enum"] = viewEnum
+	m["is"] = func(kind string, v any) bool {
+		switch plain(v).(type) {
+		case string:
+			return kind == "string"
+		case []any, Object:
+			return kind == "array"
+		}
+		return false
+	}
 	m["e"] = func(v any) string { return E(plain(v)) }
 	m["nl2br"] = func(v any) string { return nl2br(Str(plain(v))) }
 	m["limit"] = func(v any, limit int, end string) (string, error) { return viewLimit(Str(plain(v)), limit, end) }
