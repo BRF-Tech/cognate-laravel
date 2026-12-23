@@ -5,6 +5,7 @@ mod api_not_found;
 mod driver_values;
 mod http_settings;
 mod in_rule;
+mod redirect_flash;
 mod stalled_body;
 mod symfony_page;
 mod validate_order;

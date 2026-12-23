@@ -637,6 +637,7 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "BargeRigInput",
                     "BargeSealInput",
                     "BargeWeighInput",
+                    "FlashStoreInput",
                     "RaftShowInput",
                     "SkiffAttachInput",
                     "SkiffStoreInput"
@@ -752,6 +753,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "BargeRigInput",
             "BargeSealInput",
             "BargeWeighInput",
+            "FlashStoreInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
         ]
@@ -785,6 +787,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:BargeRigInput",
             "input:BargeSealInput",
             "input:BargeWeighInput",
+            "input:FlashStoreInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
         ],
@@ -797,7 +800,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 7, "{warned:?}");
+    assert_eq!(warned.len(), 8, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"

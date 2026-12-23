@@ -28,6 +28,8 @@ pub mod island;
 pub mod loops;
 #[path = "body_methods.rs"]
 pub mod methods;
+#[path = "body_redirect.rs"]
+pub mod redirect;
 #[path = "body_seed.rs"]
 pub mod seed;
 #[path = "body_session.rs"]
@@ -800,6 +802,8 @@ pub enum E {
     Redirect {
         to: Box<E>,
         status: u16,
+        /// What it leaves in the session for the next page, in PHP's order.
+        flash: Vec<redirect::Flash>,
     },
     NoContent,
     /// `Some(x)` for an `Option` slot.
@@ -4616,12 +4620,7 @@ impl T<'_, '_> {
                     }
                 }
             }
-            Expr::Call(name, args) if name == "redirect" || name == "to_route" => {
-                self.redirect(line, e, name, args)
-            }
-            Expr::MethodCall { object, .. } if matches!(&**object, Expr::Call(n, _) if n == "redirect") => {
-                self.redirect_chain(line, e)
-            }
+            e if redirect::is_redirect(e) => self.redirect_response(line, e),
             Expr::Call(name, args) if name == "view" => self.view(line, args),
             Expr::Call(name, _) if name == "abort" => {
                 self.gap(line, GapClass::NotYet, "abort() as a value", String::new());
@@ -5262,171 +5261,6 @@ impl T<'_, '_> {
                     line,
                     GapClass::NotYet,
                     "computed response status",
-                    String::new(),
-                );
-                None
-            }
-        }
-    }
-
-    fn redirect(&mut self, line: u32, e: &Expr, name: &str, args: &[php::Arg]) -> Option<E> {
-        if name == "to_route" {
-            return self.route_redirect(line, args);
-        }
-        if args.is_empty() {
-            self.gap(
-                line,
-                GapClass::NotYet,
-                "redirect() without a destination",
-                self.describe(e),
-            );
-            return None;
-        }
-        let to = Expr::positional(args, 0);
-        let status = self.status(line, Expr::positional(args, 1))?;
-        let status = if args.len() > 1 { status } else { 302 };
-        match to {
-            Some(dest) if args.len() <= 2 => {
-                let to = self.destination(line, dest)?;
-                Some(E::Redirect {
-                    to: Box::new(to),
-                    status,
-                })
-            }
-            _ => {
-                self.gap(
-                    line,
-                    GapClass::NotYet,
-                    "redirect() with headers or named arguments",
-                    String::new(),
-                );
-                None
-            }
-        }
-    }
-
-    /// A redirect destination: text, literal or computed.
-    fn destination(&mut self, line: u32, dest: &Expr) -> Option<E> {
-        let (to, ty) = self.expr(line, dest)?;
-        if ty != Ty::Str {
-            self.gap(
-                line,
-                GapClass::NotYet,
-                "redirect to a destination that isn't text",
-                String::new(),
-            );
-            return None;
-        }
-        Some(to)
-    }
-
-    fn redirect_chain(&mut self, line: u32, e: &Expr) -> Option<E> {
-        let Expr::MethodCall { method, args, .. } = e else {
-            return None;
-        };
-        match method.as_str() {
-            "to" | "away" => match (Expr::positional(args, 0), args.len()) {
-                (Some(dest), 1) => {
-                    let to = self.destination(line, dest)?;
-                    // `away()` (Laravel 13 `Redirector::away`) answers with the path as given; `to()`
-                    // makes it absolute (`UrlGenerator::to`).
-                    let to = if method.as_str() == "away" {
-                        E::Func("redirect_away".to_owned(), vec![to])
-                    } else {
-                        to
-                    };
-                    Some(E::Redirect {
-                        to: Box::new(to),
-                        status: 302,
-                    })
-                }
-                (Some(dest), 2) => {
-                    let status = self.status(line, Expr::positional(args, 1))?;
-                    let to = self.destination(line, dest)?;
-                    let to = if method.as_str() == "away" {
-                        E::Func("redirect_away".to_owned(), vec![to])
-                    } else {
-                        to
-                    };
-                    Some(E::Redirect {
-                        to: Box::new(to),
-                        status,
-                    })
-                }
-                _ => {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "redirect()->to() with headers or named arguments",
-                        String::new(),
-                    );
-                    None
-                }
-            },
-            "route" => self.route_redirect(line, args),
-            other => {
-                self.gap(
-                    line,
-                    GapClass::NotYet,
-                    &format!("redirect()->{other}()"),
-                    String::new(),
-                );
-                None
-            }
-        }
-    }
-
-    fn route_redirect(&mut self, line: u32, args: &[php::Arg]) -> Option<E> {
-        if let (Some(Expr::Str(name)), 2, Some(params)) = (
-            Expr::positional(args, 0),
-            args.len(),
-            Expr::positional(args, 1),
-        ) {
-            let Some(uri) = self.ctx.route_names.get(name).cloned() else {
-                self.gap(
-                    line,
-                    GapClass::NotYet,
-                    "redirect to an unknown route name",
-                    format!("`{name}`"),
-                );
-                return None;
-            };
-            let to = self.route_path(line, name, &uri, params)?;
-            return Some(E::Redirect {
-                to: Box::new(to),
-                status: 302,
-            });
-        }
-        match (Expr::positional(args, 0), args.len()) {
-            (Some(Expr::Str(name)), 1) => match self.ctx.route_names.get(name) {
-                Some(uri) if !uri.contains('{') => Some(E::Redirect {
-                    to: Box::new(E::Str(uri.clone())),
-                    status: 302,
-                }),
-                Some(_) => {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "redirect to a named route with parameters",
-                        format!("`{name}`"),
-                    );
-                    None
-                }
-                None => {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "redirect to an unknown route name",
-                        format!("`{name}`"),
-                    );
-                    None
-                }
-            },
-            _ => {
-                self.gap(
-                    line,
-                    GapClass::NotYet,
-                    "redirect to a named route with parameters",
                     String::new(),
                 );
                 None

@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use cognate_gen::body::redirect::Flash;
 use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd};
 use cognate_gen::body::upsert::{Cmp, Upsert};
 use cognate_gen::body::walk;
@@ -5963,6 +5964,37 @@ impl<'a, 'c> Gen<'a, 'c> {
         })
     }
 
+    /// What a redirect leaves in the session.
+    fn flash(&mut self, flash: &Flash) -> R<String> {
+        Ok(match flash {
+            Flash::With { key, value } => {
+                let v = self.json_value(value)?;
+                format!("php.FlashWith({}, {v})", quote(key))
+            }
+            Flash::Errors(fields) => {
+                self.uses("go.laravel.com/validation");
+                let mut parts = Vec::new();
+                for (key, messages) in fields {
+                    let mut list = Vec::new();
+                    for m in messages {
+                        list.push(bare(self.text(m)?));
+                    }
+                    parts.push(format!(
+                        "validation.FieldError{{Field: {}, Messages: []string{{{}}}}}",
+                        quote(key),
+                        list.join(", ")
+                    ));
+                }
+                format!("php.FlashErrors({})", parts.join(", "))
+            }
+            Flash::Input(only) => {
+                self.reads_input = true;
+                let keys: Vec<String> = only.iter().flatten().map(|k| quote(k)).collect();
+                format!("php.FlashInput({})", keys.join(", "))
+            }
+        })
+    }
+
     /// The response a body returns: PHP's response objects, and Laravel's conversion of
     /// anything else (text as HTML, arrays and models as JSON).
     fn response(&mut self, e: &E) -> R<String> {
@@ -5976,16 +6008,27 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let v = self.text(value)?;
                 format!("php.HTMLResponse({}, {status})", bare(v))
             }
-            E::Redirect { to, status } => match &**to {
-                E::Func(name, args) if name == "redirect_away" && args.len() == 1 => {
-                    let v = self.text(&args[0])?;
-                    format!("php.RedirectAway({}, {status})", bare(v))
+            E::Redirect { to, status, flash } => {
+                let response = match &**to {
+                    E::Func(name, args) if name == "redirect_away" && args.len() == 1 => {
+                        let v = self.text(&args[0])?;
+                        format!("php.RedirectAway({}, {status})", bare(v))
+                    }
+                    E::Func(name, _) if name == cognate_gen::body::redirect::BACK => {
+                        format!("php.RedirectBack(r, {status})")
+                    }
+                    other => {
+                        let v = self.text(other)?;
+                        format!("php.Redirect(r, {}, {status})", bare(v))
+                    }
+                };
+                if flash.is_empty() {
+                    response
+                } else {
+                    let flash: R<Vec<String>> = flash.iter().map(|f| self.flash(f)).collect();
+                    format!("php.Flashed(r, {response}, {})", flash?.join(", "))
                 }
-                other => {
-                    let v = self.text(other)?;
-                    format!("php.Redirect(r, {}, {status})", bare(v))
-                }
-            },
+            }
             E::NoContent => "php.NoContent()".to_owned(),
             E::View {
                 name,

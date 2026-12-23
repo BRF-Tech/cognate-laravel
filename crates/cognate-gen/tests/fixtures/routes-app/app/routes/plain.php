@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AnchorController;
 use App\Http\Controllers\DefaultsController;
+use App\Http\Controllers\FlashController;
 use App\Http\Controllers\HookController;
 use App\Http\Controllers\KiteController;
 use App\Http\Controllers\MapController;
@@ -69,4 +70,18 @@ Route::middleware('api')->group(function () {
     Route::patch('api/barges/{barge}/seal', [\App\Http\Controllers\BargeController::class, 'seal']);
     Route::patch('api/barges/{barge}/rig/{rig}', [\App\Http\Controllers\BargeController::class, 'rig']);
     Route::patch('api/barges/{barge}/load', [\App\Http\Controllers\BargeController::class, 'load']);
+});
+
+// Redirects that read and write the session.
+Route::middleware('web')->controller(FlashController::class)->group(function (): void {
+    Route::get('flash/done', 'done')->name('flash.done');
+    Route::get('flash/named/{who}', 'named');
+    Route::get('flash/helper', 'helper');
+    Route::get('flash/facade', 'facade');
+    Route::get('flash/back', 'back');
+    Route::get('flash/plain-back', 'plainBack');
+    Route::get('flash/input', 'input');
+    Route::get('flash/refuse', 'refuse');
+    Route::get('flash/message', 'message');
+    Route::get('flash/store', 'store');
 });

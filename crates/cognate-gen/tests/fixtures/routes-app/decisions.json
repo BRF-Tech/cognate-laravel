@@ -112,6 +112,20 @@
         }
       },
       "note": "synthetic: a test fixture's answer for the barges routes (a bound model and a validated body), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-9",
+      "unit": "input:FlashStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/FlashController.php",
+          "sha256": "89eec683f248a0bf2bce66e9987ba4a87cf7d3611f1c1dad2eb8d4ff512f059d"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for a page whose failed validation goes back with its input, so the route takes requests from anyone"
     }
   ]
 }

@@ -85,6 +85,10 @@ pub struct AppCtx<'a> {
     pub guard_attributes: RefCell<BTreeSet<String>>,
     /// A translated function reads the request it runs in (`crate::request_context`).
     pub request_context: std::cell::Cell<bool>,
+    /// The web routes keep PHP's session through the bridge (`target::bridge::php_session_used`).
+    pub php_session: bool,
+    /// A handler's redirect reads or writes the session (`body_redirect.rs`).
+    pub redirect_session: std::cell::Cell<bool>,
     /// The provider model classes of the PHP guards whose users translated bodies read.
     pub guard_classes: RefCell<BTreeSet<String>>,
     /// A body sends a request with Laravel's `Http` client (`body_http.rs`): the crate gets
@@ -185,6 +189,8 @@ impl<'a> AppCtx<'a> {
             tenant_used: std::cell::Cell::new(false),
             guard_attributes: RefCell::new(BTreeSet::new()),
             request_context: std::cell::Cell::new(false),
+            php_session: false,
+            redirect_session: std::cell::Cell::new(false),
             records: RefCell::new(BTreeMap::new()),
             guard_classes: RefCell::new(BTreeSet::new()),
             http_client: std::cell::Cell::new(false),
