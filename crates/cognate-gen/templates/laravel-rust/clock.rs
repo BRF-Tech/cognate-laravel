@@ -85,8 +85,8 @@ pub fn php_format(at: Timestamp, format: &str) -> String {
             }
             'd' => out.push_str(&format!("{:02}", z.day())),
             'j' => out.push_str(&z.day().to_string()),
-            'D' => out.push_str(&weekday(&z)[..3]),
-            'l' => out.push_str(weekday(&z)),
+            'D' => out.push_str(&weekday(z.weekday().to_monday_zero_offset())[..3]),
+            'l' => out.push_str(weekday(z.weekday().to_monday_zero_offset())),
             'S' => out.push_str(match z.day() {
                 1 | 21 | 31 => "st",
                 2 | 22 => "nd",
@@ -94,8 +94,8 @@ pub fn php_format(at: Timestamp, format: &str) -> String {
                 _ => "th",
             }),
             'm' => out.push_str(&format!("{:02}", z.month())),
-            'M' => out.push_str(&month(&z)[..3]),
-            'F' => out.push_str(month(&z)),
+            'M' => out.push_str(&month(z.month())[..3]),
+            'F' => out.push_str(month(z.month())),
             'n' => out.push_str(&z.month().to_string()),
             'Y' => out.push_str(&z.year().to_string()),
             'y' => out.push_str(&format!("{:02}", z.year().rem_euclid(100))),
@@ -128,17 +128,17 @@ pub fn php_format(at: Timestamp, format: &str) -> String {
     out
 }
 
-fn weekday(z: &laravel::time::Zoned) -> &'static str {
+fn weekday(from_monday: i8) -> &'static str {
     const DAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-    DAYS[usize::try_from(z.weekday().to_monday_zero_offset()).unwrap_or(0)]
+    DAYS[usize::try_from(from_monday).unwrap_or(0)]
 }
 
-fn month(z: &laravel::time::Zoned) -> &'static str {
+fn month(number: i8) -> &'static str {
     const MONTHS: [&str; 12] = [
         "January", "February", "March", "April", "May", "June", "July", "August", "September",
         "October", "November", "December",
     ];
-    MONTHS[usize::try_from(z.month() - 1).unwrap_or(0)]
+    MONTHS[usize::try_from(number - 1).unwrap_or(0)]
 }
 
 /// Carbon's `$at->diffForHumans()` at `now`, in English: the largest unit, cut.
