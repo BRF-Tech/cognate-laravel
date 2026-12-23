@@ -1995,6 +1995,9 @@ impl Conv<'_> {
             return None;
         }
         let elements = self.page_read(v, "elements");
+        for own in ["paginator", "elements"] {
+            self.result.sets.insert(own.to_owned());
+        }
         let mut parts = Vec::new();
         for view in ["tailwind", "simple-tailwind"] {
             let name = format!("{PAGINATION}{view}");
