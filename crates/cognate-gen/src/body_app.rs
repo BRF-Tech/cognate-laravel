@@ -5204,12 +5204,14 @@ impl T<'_, '_> {
                         model: m.clone(),
                     }));
                     self.held_passed(p, &f, &passed);
+                    self.order_passed(p, &f, &passed);
                     out.push(passed);
                 }
                 Some(a) => {
                     let (v, ty) = self.expr(line, &a.value)?;
                     self.passed(&p.name, &f.loads, &a.value);
                     self.held_passed(p, &f, &v);
+                    self.order_passed(p, &f, &v);
                     let v = self.coerce(line, v, &ty, &p.ty)?;
                     out.push(v);
                 }
