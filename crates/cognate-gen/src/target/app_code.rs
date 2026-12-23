@@ -1583,7 +1583,7 @@ fn query(q: &AppQuery) -> String {
             // Outside a request, propagate the first failure out of the iterator.
             let parts: Vec<String> = fields
                 .iter()
-                .map(|f| format!("{}: (crate::php::json_leaf(&row.{f})?)", lit(f)))
+                .map(|(f, c)| format!("{}: (crate::php::json_leaf(&row.{f})?)", lit(c)))
                 .collect();
             format!(
                 "serde_json::Value::Array({s}.get().await?.into_iter().map(|row| Ok(serde_json::json!({{ {} }}))).collect::<laravel::Result<Vec<_>>>()?)",
@@ -1720,7 +1720,10 @@ mod tests {
             "serde_json::json!(crate::php::json_leaf(Packet::query().pluck(Packet::weight).await?)?)"
         );
         let fields = query(&packets(
-            QEnd::GetFields(vec!["weight".into(), "cost".into()]),
+            QEnd::GetFields(vec![
+                ("weight".into(), "weight".into()),
+                ("cost".into(), "cost".into()),
+            ]),
             vec![],
             None,
         ));

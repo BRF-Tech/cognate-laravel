@@ -5694,7 +5694,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.temp();
                 let mut parts = Vec::new();
-                for f in fields {
+                for (f, column) in fields {
                     if !m.fields.iter().any(|x| &x.name == f) {
                         return unsupported("get() of a column the model doesn't have", f.clone());
                     }
@@ -5703,7 +5703,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                         Some(slot) => format!("row.{slot}.JSON(row.{field})"),
                         None => format!("row.{field}"),
                     };
-                    parts.push(format!("{{Key: {}, Value: {value}}}", quote(f)));
+                    parts.push(format!("{{Key: {}, Value: {value}}}", quote(column)));
                 }
                 self.line(&format!("{t} := make([]any, 0, len({rows}))"));
                 self.line(&format!("for _, row := range {rows} {{"));
@@ -5925,7 +5925,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.temp();
                 let mut parts = Vec::new();
-                for f in fields {
+                for (f, column) in fields {
                     if !m.fields.iter().any(|x| &x.name == f) {
                         return unsupported("get() of a column the model doesn't have", f.clone());
                     }
@@ -5934,7 +5934,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                         Some(slot) => format!("row.{slot}.JSON(row.{field})"),
                         None => format!("row.{field}"),
                     };
-                    parts.push(format!("{{Key: {}, Value: {value}}}", quote(f)));
+                    parts.push(format!("{{Key: {}, Value: {value}}}", quote(column)));
                 }
                 self.line(&format!("{t} := make([]any, 0, len({rows}))"));
                 self.line(&format!("for _, row := range {rows} {{"));

@@ -1905,6 +1905,9 @@ fn model(app: &App, m: &Model) -> String {
         }
         if f.hidden {
             s.push_str("    #[serde(skip)]\n");
+        } else if let Some(col) = &f.column {
+            // PHP's JSON names the column.
+            let _ = writeln!(s, "    #[serde(rename = {})]", lit(col));
         }
         let ty = match (&f.ty, app.driver) {
             (_, Driver::Sqlite) if f.sqlite_tiny => {
@@ -5612,7 +5615,7 @@ fn expr(e: &E) -> String {
                 QueryEnd::GetFields(fields) => {
                     let parts: Vec<String> = fields
                         .iter()
-                        .map(|f| format!("{}: (crate::php::json_leaf(&row.{f})?)", lit(f)))
+                        .map(|(f, c)| format!("{}: (crate::php::json_leaf(&row.{f})?)", lit(c)))
                         .collect();
                     format!(
                         "{q}.get().await?.into_iter().map(|row| Ok(serde_json::json!({{ {} }}))).collect::<laravel::Result<Vec<_>>>()?",

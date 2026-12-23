@@ -989,8 +989,9 @@ pub enum QEnd {
     /// `pluck()` of a column whose cast PHP runs on each value: `"decrypt"` (`encrypted`),
     /// `"hash"` (`hashed`).
     PluckCast(String, &'static str),
-    /// `get(['id', 'title'])`: only those fields, as JSON objects.
-    GetFields(Vec<String>),
+    /// `get(['id', 'title'])`: only those fields, as JSON objects: each field and its column, the
+    /// JSON's key.
+    GetFields(Vec<(String, String)>),
     /// `delete()` on a query: the rows it matches deleted, how many (v0.11).
     Delete,
     /// `update([...])` on a query: `(field, value)` written to every row it matches, `updated_at`
@@ -8669,7 +8670,8 @@ impl T<'_, '_> {
                         return None;
                     }
                     self.sqlite_date_projection(m, &f);
-                    cols.push(f.name);
+                    let column = column_of(&f).to_owned();
+                    cols.push((f.name, column));
                 }
                 q.end = QEnd::GetFields(cols);
                 *ty = Ty::Json;

@@ -6424,23 +6424,22 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
         Some(u) if u["status"] != "generated" => {}
         other => bad.push(format!("command:ferry:galley: {other:?}")),
     }
-    let named = units
-        .iter()
-        .filter(|u| {
-            u["id"]
-                .as_str()
-                .is_some_and(|id| id.contains("Galley") || id == "command:ferry:galley")
-        })
-        .flat_map(|u| u["gaps"].as_array().into_iter().flatten())
-        .any(|g| {
-            g["evidence"]
-                .as_str()
-                .is_some_and(|e| e.contains("Galley::$stores") && e.contains("AsCollection"))
-        });
-    if !named {
-        bad.push(
-            "ferry:galley: no gap naming `Galley::$stores` and its `AsCollection` cast".to_owned(),
-        );
+    // The model leaves the column out, naming its cast; the command's read of it names the column.
+    for (id, words) in [
+        ("command:ferry:galley", ["Galley::$stores", "Cache::rememberForever"]),
+        ("model:App\\Models\\Galley", ["`galleys.stores`", "AsCollection"]),
+    ] {
+        let named = units
+            .iter()
+            .filter(|u| u["id"] == id)
+            .flat_map(|u| u["gaps"].as_array().into_iter().flatten())
+            .any(|g| {
+                let text = g.to_string();
+                words.iter().all(|w| text.contains(w))
+            });
+        if !named {
+            bad.push(format!("{id}: no gap naming {words:?}"));
+        }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

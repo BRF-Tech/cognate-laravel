@@ -147,7 +147,7 @@ pub async fn stock(Params(name): Params<String>) -> laravel::Result<Response> {
     let cognate_was_shelf_updated_at = shelf.updated_at.clone();
     #[allow(unused_mut, unused_variables, unused_assignments)]
     let mut cognate_set_shelf_updated_at = false;
-    shelf.labels = Some(serde_json::json!({ "en": (crate::php::json_leaf(&(name.clone()))?), "path": ("a/b".to_owned()) }));
+    shelf.labels = crate::php::opt_php_json(serde_json::json!({ "en": (crate::php::json_leaf(&(name.clone()))?), "path": ("a/b".to_owned()) }));
     cognate_set_shelf_labels = true;
     if !cognate_exists_shelf {
         shelf.category = Some("new".to_owned());

@@ -928,8 +928,9 @@ pub enum E {
 #[derive(Debug, Clone, PartialEq)]
 pub enum QueryEnd {
     Get,
-    /// `get(['id', 'title'])`: only those fields, as JSON objects.
-    GetFields(Vec<String>),
+    /// `get(['id', 'title'])`: only those fields, as JSON objects: each field and its column, the
+    /// JSON's key.
+    GetFields(Vec<(String, String)>),
     First,
     FirstOrFail,
     Count,
@@ -6973,7 +6974,12 @@ impl T<'_, '_> {
                     };
                     let mut cols = Vec::new();
                     for item in items {
-                        cols.push(field(self, &item.value, false)?);
+                        let name = field(self, &item.value, false)?;
+                        // `field` takes a literal only: the column as PHP names it.
+                        let Expr::Str(column) = &item.value else {
+                            return None;
+                        };
+                        cols.push((name, column.clone()));
                     }
                     terminal = Some(QueryEnd::GetFields(cols));
                 }

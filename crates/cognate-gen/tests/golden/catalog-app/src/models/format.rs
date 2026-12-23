@@ -12,6 +12,7 @@ use super::*;
 pub struct Format {
     pub id: i64,
     #[column("key")]
+    #[serde(rename = "key")]
     pub key_column: String,
     pub label: String,
     pub revision: String,

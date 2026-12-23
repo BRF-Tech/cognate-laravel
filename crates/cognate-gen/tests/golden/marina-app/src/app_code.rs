@@ -72,7 +72,7 @@ pub async fn warden_observer_creating(mut warden: Warden) -> laravel::Result<()>
         })()
         .map_err(crate::errors::Exception::php)?;
         crate::errors::php_text(&cognate_value)?
-    }, subject_id: 0_i64, changes: Some(serde_json::json!({ "email": (crate::php::json_leaf(&(warden.email.clone()))?) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    }, subject_id: 0_i64, changes: crate::php::opt_php_json(serde_json::json!({ "email": (crate::php::json_leaf(&(warden.email.clone()))?) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     return Ok(());
 }
 

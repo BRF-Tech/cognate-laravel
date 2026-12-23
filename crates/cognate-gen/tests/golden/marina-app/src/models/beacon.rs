@@ -12,6 +12,7 @@ use super::*;
 pub struct Beacon {
     pub id: i64,
     #[column("key")]
+    #[serde(rename = "key")]
     pub key_column: String,
     pub title: String,
     pub revision: String,
