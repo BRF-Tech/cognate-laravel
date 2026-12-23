@@ -519,12 +519,19 @@ impl Conv {
                 Ex::Filter(inner, php, _) if php == "php" => {
                     format!("(raw {})", self.emit(inner)?)
                 }
+                // `@json($x)` and `Js::from($x)`.
+                Ex::Filter(_, json, _) if json == "php_json" || json == "php_js" => {
+                    format!("(raw {})", self.emit(x)?)
+                }
                 _ => return Err("the `safe` filter".to_owned()),
             },
             Ex::Filter(x, name, args) => {
                 let v = self.emit(x)?;
                 match (name.as_str(), args.len()) {
                     ("php", 0) => format!("(php {v})"),
+                    ("php_json", 0) => format!("(json {v})"),
+                    ("php_json_plain", 0) => format!("(jsonPlain {v})"),
+                    ("php_js", 0) => format!("(js {v})"),
                     ("php_echo", 0) => format!("(phpEcho {v})"),
                     ("php_values", 0) => v,
                     ("length", 0) => format!("(length {v})"),

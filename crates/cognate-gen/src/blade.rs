@@ -673,7 +673,7 @@ impl Conv<'_> {
                     self.out.push_str(&links);
                     continue;
                 }
-                match echoed.and_then(|e| self.jinja(&e)) {
+                match echoed.and_then(|e| self.jinja(html_string_arg(&e).unwrap_or(&e))) {
                     Some(j) => self.out.push_str(&format!("{{{{ ({j})|php|safe }}}}")),
                     None => self.out.push_str("{{ \"\" }}"),
                 }
@@ -693,6 +693,10 @@ impl Conv<'_> {
                 let echo = echoed.and_then(|e| match js_from_arg(&e) {
                     // `e()` prints an `Htmlable` as its `toHtml()`, unescaped.
                     Some(arg) => Some(format!("{{{{ ({})|php_js|safe }}}}", self.jinja(arg)?)),
+                    None if html_string_arg(&e).is_some() => Some(format!(
+                        "{{{{ ({})|php|safe }}}}",
+                        self.jinja(html_string_arg(&e)?)?
+                    )),
                     // A slot is an `Htmlable` too.
                     None if self.mode.component && matches!(e, Expr::Var(_)) => {
                         Some(format!("{{{{ ({})|php_echo }}}}", self.jinja(&e)?))
@@ -2570,6 +2574,19 @@ fn js_from_arg(e: &Expr) -> Option<&Expr> {
             && !args[0].spread =>
         {
             Some(&args[0].value)
+        }
+        _ => None,
+    }
+}
+
+/// `new \Illuminate\Support\HtmlString($x)`: `$x`, which an echo prints as it is.
+fn html_string_arg(e: &Expr) -> Option<&Expr> {
+    match e {
+        Expr::New { class, args }
+            if class.trim_start_matches('\\') == "Illuminate\\Support\\HtmlString"
+                && args.len() == 1 =>
+        {
+            Expr::positional(args, 0)
         }
         _ => None,
     }
