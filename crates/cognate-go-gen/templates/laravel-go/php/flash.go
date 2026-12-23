@@ -6,6 +6,7 @@ package php
 import (
 	"encoding/json"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -78,6 +79,19 @@ func Flashed(r *web.Request, res *web.Response, flash ...Flash) *web.Response {
 // RedirectBack is back($status) and redirect()->back().
 func RedirectBack(r *web.Request, status int) *web.Response {
 	return RedirectResponse(previousURL(r), status)
+}
+
+// rememberIntended is what redirect()->guest() keeps for intended(): the page asked for, or for any
+// request but a GET of a page the one before it.
+func rememberIntended(r *web.Request) {
+	if !OwnSession || !r.HasSession() {
+		return
+	}
+	url := previousURL(r)
+	if r.Method == http.MethodGet && !ExpectsJSON(r) {
+		url = phpURL(r.FullURL())
+	}
+	r.Session().Put("url.intended", url)
 }
 
 // RedirectIntended is redirect()->intended($fallback): to the page a guest was sent to the login

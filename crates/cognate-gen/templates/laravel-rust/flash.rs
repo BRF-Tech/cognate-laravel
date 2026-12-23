@@ -22,6 +22,20 @@ pub fn previous(request: &Request) -> String {
     }
 }
 
+/// What `redirect()->guest()` keeps for `intended()`: the page asked for, or for any request but a
+/// `GET` of a page the one before it.
+pub fn remember_intended(request: &Request, wants_page: bool) {
+    let Ok(session) = request.session() else {
+        return;
+    };
+    let url = if wants_page && request.method().as_str() == "GET" {
+        php_url(&request.full_url())
+    } else {
+        previous(request)
+    };
+    session.put("url.intended", url);
+}
+
 /// `redirect()->intended($fallback)`: the page a guest was sent to the login from, once.
 pub fn intended(request: &Request, fallback: &str) -> laravel::Result<String> {
     Ok(match request.session()?.pull::<String>("url.intended") {
