@@ -83,7 +83,7 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | Service classes, Blade views, language files | Translated by rules; other constructs answer 501 | Fewer constructs than Rust |
 | Blade components (`<x-...>`), component layouts too | 501 | 501 |
 | Jobs and console commands | Translated by rules | Not yet |
-| Gates and policies (`can:`, `Gate::authorize()`, `$this->authorize()`) | 501 | 501 |
+| Policies (`Gate::authorize()`, `$user->can()`, `@can`) | Yes, for the policy Laravel finds by the model's name; `before()`, any other gate and the `can:` middleware answer 501 | The same |
 | Laravel's HTTP client | Yes | Not yet |
 | Package calls inside a handler | Some, through the bridge | Not yet |
 | Package routes (Filament, Livewire, Horizon) | Forwarded to PHP | Forwarded to PHP |
