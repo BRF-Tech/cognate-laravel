@@ -154,15 +154,20 @@ func middlewareTenantFromAccessKey(r *web.Request, next web.Next) *web.Response 
 	if cognate_go10.RevokedAt != nil {
 		return php.Abort(403, "This access key was revoked.")
 	}
-	cognate_go11 := php.Now(r)
-	cognate_go12 := php.Now(r)
-	cognate_go13, err := model.Query[models.AccessKey]().Where("id", "=", cognate_go10.ID).Update(r, db.Values{"last_used_at": php.DBTime(cognate_go11), "updated_at": php.DBTime(cognate_go12)})
-	if err != nil {
-		return web.Fail(err)
+	cognate_go11 := db.Values{}
+	cognate_go12 := false
+	cognate_go14 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go11["last_used_at"] = cognate_go14
+	cognate_go12 = cognate_go12 || php.OptHeldTimeChanged(cognate_go14, cognate_go10.LastUsedAt)
+	if cognate_go12 {
+		cognate_go15 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go11["updated_at"] = cognate_go15
+		if _, err := model.Query[models.AccessKey]().Where("id", "=", cognate_go10.ID).Update(r, cognate_go11); err != nil {
+			return web.Fail(err)
+		}
+		cognate_go10.LastUsedAt = php.FromDB(cognate_go14)
+		cognate_go10.UpdatedAt = php.FromDB(cognate_go15)
 	}
-	_ = cognate_go13
-	cognate_go10.LastUsedAt = php.Ptr(php.ModelTime(cognate_go11))
-	cognate_go10.UpdatedAt = php.Ptr(php.ModelTime(cognate_go12))
 	r = php.SetAttribute(r, "accessKey", cognate_go10)
 	return next(r)
 }

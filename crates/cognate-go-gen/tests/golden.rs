@@ -12,10 +12,10 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
-#[path = "../../cognate-gen/tests/common/framework_routes.rs"]
-mod framework_routes;
 #[path = "../../cognate-gen/tests/common/form_requests.rs"]
 mod form_requests;
+#[path = "../../cognate-gen/tests/common/framework_routes.rs"]
+mod framework_routes;
 #[path = "../../cognate-gen/tests/common/load_order.rs"]
 mod load_order;
 #[path = "../../cognate-gen/tests/common/login.rs"]
@@ -5192,7 +5192,11 @@ fn model_rows(
 /// A model PHP soft-deletes is queried with its scope's condition, on Go (`common/soft_deletes.rs`).
 #[test]
 fn a_query_of_a_soft_deleted_model_leaves_the_deleted_rows_out_on_go() {
-    soft_deletes::check(r#"WhereNull("deleted_at")"#, r#"WhereNotNull("deleted_at")"#, &[]);
+    soft_deletes::check(
+        r#"WhereNull("deleted_at")"#,
+        r#"WhereNotNull("deleted_at")"#,
+        &[],
+    );
 }
 
 /// A model with an app or package global scope stays in PHP, and every handler, job and command
@@ -5573,36 +5577,20 @@ fn route_model_binding_queries_the_column_php_does() {
         ("seal", "route model binding a model resolves itself"),
         ("stamp", "route parameter a router binder resolves"),
         ("token", "route parameter a router binder resolves"),
+        ("authorPost", "scoped route model binding"),
+        ("archived", "route model binding with soft-deleted models"),
+        (
+            "raw",
+            "route model binding on a route without `SubstituteBindings`",
+        ),
     ] {
         let found = gaps(method);
         assert!(found.iter().any(|c| c == construct), "{method}: {found:?}");
     }
-    // Each route binding `Post` answers 501, naming the scope.
-    for method in ["post", "byId", "authorPost", "archived", "raw"] {
-        let id = format!("handler:App\\Http\\Controllers\\KeyedController@{method}");
-        let units: Vec<&serde_json::Value> = report["units"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|u| u["id"] == id.as_str())
-            .collect();
-        assert!(!units.is_empty(), "{method}");
-        for u in units {
-            let gaps = u["gaps"].to_string();
-            assert!(
-                u["status"] != "generated"
-                    && gaps.contains("global scope")
-                    && gaps.contains("Eloquent\\\\SoftDeletes"),
-                "{u}"
-            );
-        }
-    }
 }
 
-/// keyed-app with a scope-free `Post`, written under `dir`: `Post` uses `SoftDeletes`, which keeps
-/// it in PHP (`route_model_binding_queries_the_column_php_does`), so the bindings of its routes the
-/// generator can't follow aren't reached. The copy's `Post` doesn't use `SoftDeletes`, and its
-/// php-facts drop the `datetime` cast `SoftDeletes` gives `deleted_at` (model:show lists it so).
+/// keyed-app with a scope-free `Post`, written under `dir`: the copy's `Post` doesn't use
+/// `SoftDeletes`, and its php-facts drop the `datetime` cast `SoftDeletes` gives `deleted_at` (model:show lists it so).
 fn keyed_with_scope_free_post(dir: &Path) -> Options {
     let mut opts = options("keyed-app");
     let app = dir.join("app");
@@ -7239,18 +7227,8 @@ const FLOAT_GAP_PATHS: &[(&str, &str, &str, &[&str])] = &[
         "501",
         &["declares no PHP range"],
     ),
-    (
-        "FathomletController",
-        "castView",
-        "exact",
-        &[],
-    ),
-    (
-        "FathomletController",
-        "castModelView",
-        "exact",
-        &[],
-    ),
+    ("FathomletController", "castView", "exact", &[]),
+    ("FathomletController", "castModelView", "exact", &[]),
 ];
 
 #[test]

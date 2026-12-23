@@ -12,7 +12,7 @@ import (
 
 // Activity is `App\Models\Activity` (table `activities`).
 //
-// cognate-go: PHP's `subject()` (MorphTo) isn't a field yet: the Laravel Go target loads belongs-to, has-one and has-many relations without an order.
+// cognate-go: PHP's `subject()` (MorphTo) isn't a field yet: the Laravel Go target loads belongs-to, has-one, has-many and many-to-many relations.
 type Activity struct {
 	ID               int64      `db:"id"`
 	SubjectType      string     `db:"subject_type"`

@@ -14,9 +14,9 @@ import (
 //
 // Routes: `GET|HEAD api/v1/pings/{id}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: form request parameter).
-// - form request parameter at app/Http/Controllers/PingController.php:10
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func PingControllerShow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	id_text := params[0]
+	_ = id_text
+	return php.Abort(403, "This action is unauthorized.")
 }

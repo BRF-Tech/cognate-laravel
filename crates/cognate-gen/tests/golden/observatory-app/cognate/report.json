@@ -56,10 +56,11 @@
     "total": 15,
     "registered": 15,
     "complete": 12,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "not translated yet: ->…->get()": 1,
-      "not translated yet: redirect()->with()": 1
+      "not translated yet: ->with() on a redirect with the PHP app's session": 1,
+      "not translated yet: ->…->get()": 1
     },
     "route_gaps": []
   },
@@ -316,14 +317,14 @@
       "id": "handler:App\\Http\\Controllers\\SkyController@flash",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: redirect()->with()"
+        "501 stub: not translated yet: ->with() on a redirect with the PHP app's session"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "redirect()->with()",
+          "construct": "->with() on a redirect with the PHP app's session",
           "location": "app/Http/Controllers/SkyController.php:72",
-          "evidence": ""
+          "evidence": "the web routes keep PHP's session through the bridge"
         }
       ],
       "file": "src/http/handlers/sky_controller.rs",
@@ -569,15 +570,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "->…->get()",
+      "construct": "->with() on a redirect with the PHP app's session",
       "count": 1,
-      "first": "app/Http/Controllers/SkyController.php:57"
+      "first": "app/Http/Controllers/SkyController.php:72"
     },
     {
       "class": "not_yet",
-      "construct": "redirect()->with()",
+      "construct": "->…->get()",
       "count": 1,
-      "first": "app/Http/Controllers/SkyController.php:72"
+      "first": "app/Http/Controllers/SkyController.php:57"
     }
   ],
   "bridge": {
@@ -596,6 +597,7 @@
     },
     "unwired": {}
   },
+  "session": "php",
   "needs_php": [
     {
       "part": "handler:App\\Http\\Controllers\\SkyController@leave",

@@ -259,12 +259,7 @@ impl T<'_, '_> {
         Some(at)
     }
 
-    fn token_step(
-        &self,
-        s: &S,
-        at: &mut TokenPath,
-        found: &mut Option<(SessionWrite, String)>,
-    ) {
+    fn token_step(&self, s: &S, at: &mut TokenPath, found: &mut Option<(SessionWrite, String)>) {
         let s = std::slice::from_ref(s);
         let mut all = Vec::new();
         writes(s, &mut all);
@@ -298,7 +293,9 @@ impl T<'_, '_> {
             }
         }
         if let Some(name) = renders.untranslated.first() {
-            return Some(format!("the view `{name}`, which isn't converted, may print"));
+            return Some(format!(
+                "the view `{name}`, which isn't converted, may print"
+            ));
         }
         for function in renders.calls {
             if !seen.insert(function.clone()) {

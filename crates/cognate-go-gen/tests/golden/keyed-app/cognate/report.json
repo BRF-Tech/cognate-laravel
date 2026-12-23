@@ -26,9 +26,8 @@
   "summary": {
     "units": 45,
     "by_status": {
-      "generated": 20,
-      "kept-in-PHP": 1,
-      "partial": 24
+      "generated": 28,
+      "partial": 17
     },
     "by_kind": {
       "error_pages": {
@@ -38,61 +37,54 @@
         "generated": 1
       },
       "handler": {
-        "generated": 6,
-        "partial": 10
+        "generated": 9,
+        "partial": 7
       },
       "migration": {
         "generated": 1
       },
       "model": {
-        "generated": 6,
-        "kept-in-PHP": 1,
-        "partial": 1
+        "generated": 8
       },
       "route": {
-        "generated": 5,
-        "partial": 13
+        "generated": 8,
+        "partial": 10
       }
     }
   },
   "routes": {
     "total": 18,
     "registered": 18,
-    "complete": 5,
+    "complete": 8,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: getRouteKeyName() that doesn't return a literal column": 1,
       "not translated yet: laravel-go: a route dispatcher": 2,
       "not translated yet: route model binding a model resolves itself": 1,
+      "not translated yet: route model binding on a route without `SubstituteBindings`": 1,
+      "not translated yet: route model binding with soft-deleted models": 1,
       "not translated yet: route parameter a router binder resolves": 2,
-      "not translated yet: route parameter of an unsupported type": 6
+      "not translated yet: scoped route model binding": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 14,
-    "methods_translated": 4,
+    "methods_translated": 7,
     "expressions_total": 60,
-    "expressions_translated": 15
+    "expressions_translated": 30
   },
   "units": [
     {
       "kind": "model",
       "id": "model:App\\Models\\Author",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "relation to a model that wasn't generated",
-          "location": "app/Models/Author.php",
-          "evidence": "`Author::posts()` -> `App\\Models\\Post`"
-        }
-      ],
+      "status": "generated",
       "file": "models/author.go",
       "source": "app/Models/Author.php",
       "details": {
         "fields": 4,
-        "relations": 0
+        "relations": 1
       }
     },
     {
@@ -131,11 +123,16 @@
     {
       "kind": "model",
       "id": "model:App\\Models\\Post",
-      "status": "kept-in-PHP",
+      "status": "generated",
       "reasons": [
-        "a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
+        "PHP applies `SoftDeletes` to this model. The generated queries leave out the rows whose `deleted_at` is set; do the same in the ones you write."
       ],
-      "source": "app/Models/Post.php"
+      "file": "models/post.go",
+      "source": "app/Models/Post.php",
+      "details": {
+        "fields": 7,
+        "relations": 1
+      }
     },
     {
       "kind": "model",
@@ -261,13 +258,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/drafts/{post?}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/drafts/{post?}",
         "php": "App\\Http\\Controllers\\KeyedController@draft"
       }
@@ -294,9 +288,6 @@
       "kind": "route",
       "id": "route:GET|HEAD api/notes/{post:slug}",
       "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
       "gaps": [
         {
           "class": "not_yet",
@@ -315,13 +306,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/posts-by-id/{post}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/posts-by-id/{post}",
         "php": "App\\Http\\Controllers\\KeyedController@byId"
       }
@@ -329,13 +317,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/posts/{post:slug}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/posts/{post:slug}",
         "php": "App\\Http\\Controllers\\KeyedController@post"
       }
@@ -436,14 +421,14 @@
       "id": "handler:App\\Http\\Controllers\\KeyedController@archived",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: route parameter of an unsupported type"
+        "501 stub: not translated yet: route model binding with soft-deleted models"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "route parameter of an unsupported type",
+          "construct": "route model binding with soft-deleted models",
           "location": "app/Http/Controllers/KeyedController.php:76",
-          "evidence": "`App\\Models\\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
+          "evidence": "`{post}` (App\\Models\\Post): `withTrashed()`"
         },
         {
           "class": "not_yet",
@@ -466,14 +451,14 @@
       "id": "handler:App\\Http\\Controllers\\KeyedController@authorPost",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: route parameter of an unsupported type"
+        "501 stub: not translated yet: scoped route model binding"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "route parameter of an unsupported type",
+          "construct": "scoped route model binding",
           "location": "app/Http/Controllers/KeyedController.php:71",
-          "evidence": "`App\\Models\\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
+          "evidence": "`{post}` (App\\Models\\Post): PHP resolves it through the parent model's relation"
         },
         {
           "class": "not_yet",
@@ -537,31 +522,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\KeyedController@byId",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: route parameter of an unsupported type"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "route parameter of an unsupported type",
-          "location": "app/Http/Controllers/KeyedController.php:26",
-          "evidence": "`App\\Models\\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "property read on a non-model",
-          "location": "app/Http/Controllers/KeyedController.php:28",
-          "evidence": "`->slug`"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/keyed_controller.go",
       "source": "app/Http/Controllers/KeyedController.php:26",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0,
+        "expressions_translated": 4,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -580,31 +548,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\KeyedController@draft",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: route parameter of an unsupported type"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "route parameter of an unsupported type",
-          "location": "app/Http/Controllers/KeyedController.php:21",
-          "evidence": "`App\\Models\\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "->title",
-          "location": "app/Http/Controllers/KeyedController.php:23",
-          "evidence": ""
-        }
-      ],
+      "status": "generated",
       "file": "handlers/keyed_controller.go",
       "source": "app/Http/Controllers/KeyedController.php:21",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0,
+        "expressions_translated": 4,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -623,31 +574,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\KeyedController@post",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: route parameter of an unsupported type"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "route parameter of an unsupported type",
-          "location": "app/Http/Controllers/KeyedController.php:16",
-          "evidence": "`App\\Models\\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "property read on a non-model",
-          "location": "app/Http/Controllers/KeyedController.php:18",
-          "evidence": "`->id`"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/keyed_controller.go",
       "source": "app/Http/Controllers/KeyedController.php:16",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0,
+        "expressions_translated": 7,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -655,14 +589,14 @@
       "id": "handler:App\\Http\\Controllers\\KeyedController@raw",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: route parameter of an unsupported type"
+        "501 stub: not translated yet: route model binding on a route without `SubstituteBindings`"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "route parameter of an unsupported type",
+          "construct": "route model binding on a route without `SubstituteBindings`",
           "location": "app/Http/Controllers/KeyedController.php:81",
-          "evidence": "`App\\Models\\Post $post`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
+          "evidence": "`GET|HEAD api/raw/{post}` doesn't run `SubstituteBindings`: PHP's handler gets no bound model"
         },
         {
           "class": "not_yet",
@@ -856,14 +790,8 @@
     {
       "class": "not_yet",
       "construct": "property read on a non-model",
-      "count": 8,
-      "first": "app/Http/Controllers/KeyedController.php:78"
-    },
-    {
-      "class": "not_yet",
-      "construct": "route parameter of an unsupported type",
       "count": 6,
-      "first": "app/Http/Controllers/KeyedController.php:76"
+      "first": "app/Http/Controllers/KeyedController.php:78"
     },
     {
       "class": "not_yet",
@@ -879,27 +807,33 @@
     },
     {
       "class": "not_yet",
-      "construct": "->title",
-      "count": 1,
-      "first": "app/Http/Controllers/KeyedController.php:23"
-    },
-    {
-      "class": "not_yet",
       "construct": "getRouteKeyName() that doesn't return a literal column",
       "count": 1,
       "first": "app/Http/Controllers/KeyedController.php:46"
     },
     {
       "class": "not_yet",
-      "construct": "relation to a model that wasn't generated",
-      "count": 1,
-      "first": "app/Models/Author.php"
-    },
-    {
-      "class": "not_yet",
       "construct": "route model binding a model resolves itself",
       "count": 1,
       "first": "app/Http/Controllers/KeyedController.php:51"
+    },
+    {
+      "class": "not_yet",
+      "construct": "route model binding on a route without `SubstituteBindings`",
+      "count": 1,
+      "first": "app/Http/Controllers/KeyedController.php:81"
+    },
+    {
+      "class": "not_yet",
+      "construct": "route model binding with soft-deleted models",
+      "count": 1,
+      "first": "app/Http/Controllers/KeyedController.php:76"
+    },
+    {
+      "class": "not_yet",
+      "construct": "scoped route model binding",
+      "count": 1,
+      "first": "app/Http/Controllers/KeyedController.php:71"
     }
   ],
   "bridge": {

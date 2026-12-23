@@ -6,7 +6,10 @@
 package handlers
 
 import (
+	"app/models"
 	"app/php"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -14,21 +17,25 @@ import (
 //
 // Routes: `POST api/v1/shelves/label`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Shelf::create()).
-// - Shelf::create() at app/Http/Controllers/ShelfController.php:27
-// - undefined variable at app/Http/Controllers/ShelfController.php:29
-// - undefined variable at app/Http/Controllers/ShelfController.php:29
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerStoreLabel(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := php.Ptr("made")
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Shelf](r, "shelves", db.Values{"label": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go4
+	_ = shelf
+	return php.JSONResponse(php.Object{{Key: "id", Value: shelf.ID}}, 200)
 }
 
 // ShelfControllerShow is PHP's `App\Http\Controllers\ShelfController@show` (app/Http/Controllers/ShelfController.php:10).
 //
 // Routes: `GET|HEAD api/v1/shelves/{id}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ShelfController.php:12` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerShow(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -38,15 +45,19 @@ func ShelfControllerShow(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	return php.NotTranslated()
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Shelf]().WhereNull("deleted_at"), cognate_go2, cognate_go2, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go3, 200)
 }
 
 // ShelfControllerCreatedAt is PHP's `App\Http\Controllers\ShelfController@createdAt` (app/Http/Controllers/ShelfController.php:20).
 //
 // Routes: `GET|HEAD api/v1/shelves/{id}/created-at`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ShelfController.php:22` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerCreatedAt(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -56,15 +67,19 @@ func ShelfControllerCreatedAt(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	return php.NotTranslated()
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Shelf]().WhereNull("deleted_at"), cognate_go2, cognate_go2, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go3.CreatedAt}}, 200)
 }
 
 // ShelfControllerDeletedAt is PHP's `App\Http\Controllers\ShelfController@deletedAt` (app/Http/Controllers/ShelfController.php:15).
 //
 // Routes: `GET|HEAD api/v1/shelves/{id}/deleted-at`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ShelfController.php:17` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerDeletedAt(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -74,5 +89,10 @@ func ShelfControllerDeletedAt(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	return php.NotTranslated()
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Shelf]().WhereNull("deleted_at"), cognate_go2, cognate_go2, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go3.DeletedAt}}, 200)
 }

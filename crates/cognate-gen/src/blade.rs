@@ -3068,7 +3068,10 @@ mod tests {
         for (body, optional) in [
             ("@props([])@isset($side){{ $side }}@endisset", true),
             ("@props([]){{ $side ?? '' }}", true),
-            ("@props([])@isset($side)<i>a</i>@else{{ $side }}@endisset", false),
+            (
+                "@props([])@isset($side)<i>a</i>@else{{ $side }}@endisset",
+                false,
+            ),
             ("@props([])@isset($side)<i>a</i>@endisset{{ $side }}", false),
         ] {
             let c = convert_component(body, "components.card", &BTreeMap::new(), &find);

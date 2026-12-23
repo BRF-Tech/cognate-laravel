@@ -170,11 +170,22 @@ func FathomletControllerCastEncoded(r *web.Request, params []string) *web.Respon
 //
 // Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-model-view`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a view the target didn't convert: fathomlets.model
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FathomletControllerCastModelView(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\FathomletController::castModelView(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Fathomlet](), cognate_go2, cognate_go2, "App\\Models\\Fathomlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.View(r, "fathomlets.model", php.Object{{Key: "row", Value: cognate_go3}})
 }
 
 // FathomletControllerCastReturn is PHP's `App\Http\Controllers\FathomletController@castReturn` (app/Http/Controllers/FathomletController.php:116).
@@ -237,11 +248,24 @@ func FathomletControllerCastText(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-view`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a view the target didn't convert: fathomlets.cast
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FathomletControllerCastView(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\FathomletController::castView(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Fathomlet](), cognate_go2, cognate_go2, "App\\Models\\Fathomlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go3
+	_ = row
+	return php.View(r, "fathomlets.cast", php.Object{{Key: "value", Value: row.Fcast}})
 }
 
 // FathomletControllerCastWords is PHP's `App\Http\Controllers\FathomletController@castWords` (app/Http/Controllers/FathomletController.php:128).

@@ -9,5 +9,5 @@ import "embed"
 
 // Views holds the converted views.
 //
-//go:embed errors
+//go:embed views errors
 var Views embed.FS

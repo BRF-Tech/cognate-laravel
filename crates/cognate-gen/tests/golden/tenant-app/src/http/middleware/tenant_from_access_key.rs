@@ -37,11 +37,13 @@ pub async fn tenant_from_access_key(mut request: Request, next: Next) -> laravel
             return Err(crate::errors::Exception::http(403, "This access key was revoked.".to_owned()));
         }
         {
-            let cognate_v0 = crate::clock::db_time(crate::clock::now());
-            let cognate_v1 = crate::clock::db_time(crate::clock::now());
-            laravel::model::update!(AccessKey::query().filter(AccessKey::id.eq(key.id)) { last_used_at: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-            key.last_used_at = cognate_v0.into();
-            key.updated_at = cognate_v1.into();
+            let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
+            if crate::php::time_changed_opt(cognate_v0, key.last_used_at) {
+                let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+                laravel::model::update!(AccessKey::query().filter(AccessKey::id.eq(key.id)) { last_used_at: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+                key.last_used_at = cognate_v0;
+                key.updated_at = cognate_now;
+            }
         }
         crate::http::middleware::set_attribute(&mut request, "accessKey", key.clone());
         Ok(next.run(request).await)

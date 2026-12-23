@@ -6,7 +6,9 @@
 package handlers
 
 import (
+	"app/models"
 	"app/php"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -14,7 +16,8 @@ import (
 //
 // Routes: `GET|HEAD api/v1/bevors/index`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: view reads a column a model of its data leaves out).
+// cognate-go: body not translated by Cognate (not translated yet: view reads a model attribute that isn't a field or a generated relation).
+// - view reads a model attribute that isn't a field or a generated relation at app/Http/Controllers/BevorController.php:12
 // - view reads a column a model of its data leaves out at app/Http/Controllers/BevorController.php:12
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func BevorControllerIndex(r *web.Request, params []string) *web.Response {
@@ -25,9 +28,11 @@ func BevorControllerIndex(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/bevors/labels`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a view the target didn't convert: bevors.labels
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func BevorControllerLabels(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Bevor]())
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.View(r, "bevors.labels", php.Object{{Key: "bevors", Value: cognate_go1}})
 }

@@ -27,7 +27,8 @@
   "summary": {
     "units": 30,
     "by_status": {
-      "generated": 25,
+      "forwarded": 1,
+      "generated": 24,
       "partial": 5
     },
     "by_kind": {
@@ -57,7 +58,8 @@
         "generated": 3
       },
       "route": {
-        "generated": 7,
+        "forwarded": 1,
+        "generated": 6,
         "partial": 2
       },
       "service": {
@@ -68,7 +70,8 @@
   "routes": {
     "total": 9,
     "registered": 9,
-    "complete": 7,
+    "complete": 6,
+    "forwarded": 1,
     "body_only": 1,
     "stub_categories": {
       "guard prefix": 1
@@ -236,7 +239,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD tenancy/assets/{path?}",
-      "status": "generated",
+      "status": "forwarded",
       "reasons": [
         "`Stancl\\Tenancy\\Controllers\\TenantAssetsController` belongs to `stancl/tenancy`; its controller is package code (the bridge can call exposed PHP methods, not package controllers). PHP must handle the entire request"
       ],

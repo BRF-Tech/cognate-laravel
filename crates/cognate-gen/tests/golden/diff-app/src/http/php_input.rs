@@ -418,6 +418,7 @@ pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
     (&["POST", "PUT", "PATCH", "DELETE"], "/old-notes/{note}", None),
     (&["POST", "PUT", "PATCH", "DELETE"], "/start", None),
     (&["PATCH"], "/api/notes/{note}", None),
+    (&["POST"], "/api/notes/{note}/attachments", None),
 ];
 
 #[laravel::query]

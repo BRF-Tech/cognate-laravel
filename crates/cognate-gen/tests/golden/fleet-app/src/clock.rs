@@ -88,7 +88,17 @@ pub fn php_format(at: Timestamp, format: &str) -> String {
             }
             'd' => out.push_str(&format!("{:02}", z.day())),
             'j' => out.push_str(&z.day().to_string()),
+            'D' => out.push_str(&weekday(z.weekday().to_monday_zero_offset())[..3]),
+            'l' => out.push_str(weekday(z.weekday().to_monday_zero_offset())),
+            'S' => out.push_str(match z.day() {
+                1 | 21 | 31 => "st",
+                2 | 22 => "nd",
+                3 | 23 => "rd",
+                _ => "th",
+            }),
             'm' => out.push_str(&format!("{:02}", z.month())),
+            'M' => out.push_str(&month(z.month())[..3]),
+            'F' => out.push_str(month(z.month())),
             'n' => out.push_str(&z.month().to_string()),
             'Y' => out.push_str(&z.year().to_string()),
             'y' => out.push_str(&format!("{:02}", z.year().rem_euclid(100))),
@@ -119,6 +129,46 @@ pub fn php_format(at: Timestamp, format: &str) -> String {
         }
     }
     out
+}
+
+fn weekday(from_monday: i8) -> &'static str {
+    const DAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    DAYS[usize::try_from(from_monday).unwrap_or(0)]
+}
+
+fn month(number: i8) -> &'static str {
+    const MONTHS: [&str; 12] = [
+        "January", "February", "March", "April", "May", "June", "July", "August", "September",
+        "October", "November", "December",
+    ];
+    MONTHS[usize::try_from(number - 1).unwrap_or(0)]
+}
+
+/// Carbon's `$at->diffForHumans()` at `now`, in English: the largest unit, cut.
+pub fn diff_for_humans(at: Timestamp, now: Timestamp) -> String {
+    diff_for_humans_in(at, now, timezone())
+}
+
+fn diff_for_humans_in(at: Timestamp, now: Timestamp, tz: &TimeZone) -> String {
+    let (from, to) = if at <= now { (at, now) } else { (now, at) };
+    let (a, b) = (wall_in(from, tz), wall_in(to, tz));
+    let months = (b[0] * 12 + b[1]) - (a[0] * 12 + a[1]) - i64::from(b[2..] < a[2..]);
+    let days = days_from_civil(b[0], b[1], b[2]) - days_from_civil(a[0], a[1], a[2]) - i64::from(b[3..] < a[3..]);
+    let seconds = (micros(to) - micros(from)).div_euclid(1_000_000);
+    let (count, unit) = [
+        (months / 12, "year"),
+        (months, "month"),
+        (days / 7, "week"),
+        (days, "day"),
+        (seconds / 3600, "hour"),
+        (seconds / 60, "minute"),
+    ]
+    .into_iter()
+    .find(|(count, _)| *count > 0)
+    .unwrap_or((seconds, "second"));
+    let s = if count == 1 { "" } else { "s" };
+    let when = if at <= now { "ago" } else { "from now" };
+    format!("{count} {unit}{s} {when}")
 }
 
 // --- The column time (`DbTime`): begin.

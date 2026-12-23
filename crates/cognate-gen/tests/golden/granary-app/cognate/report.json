@@ -56,6 +56,7 @@
     "total": 12,
     "registered": 12,
     "complete": 11,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: query value of another type than its column": 1

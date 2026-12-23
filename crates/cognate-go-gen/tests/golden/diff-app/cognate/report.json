@@ -59,20 +59,21 @@
     "total": 21,
     "registered": 21,
     "complete": 8,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 3,
-      "not translated yet: call of `NoteController::create()`, not translated": 2,
+      "guard prefix": 4,
       "not translated yet: config() in an app without translated services": 1,
-      "not translated yet: laravel-go: Laravel's HTTP client": 1
+      "not translated yet: laravel-go: Laravel's HTTP client": 1,
+      "not translated yet: the logged-in user": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 14,
     "methods_translated": 6,
-    "expressions_total": 224,
-    "expressions_translated": 66
+    "expressions_total": 230,
+    "expressions_translated": 85
   },
   "units": [
     {
@@ -660,15 +661,9 @@
       "id": "handler:App\\Http\\Controllers\\NoteController@attach",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/NoteController.php:73 (its first gap), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/NoteController.php:74 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "$request->validate()",
-          "location": "app/Http/Controllers/NoteController.php:73",
-          "evidence": ""
-        },
         {
           "class": "not_yet",
           "construct": "$request->file()",
@@ -691,10 +686,10 @@
       "file": "handlers/note_controller.go",
       "source": "app/Http/Controllers/NoteController.php:71",
       "details": {
-        "cut": "app/Http/Controllers/NoteController.php:73",
+        "cut": "app/Http/Controllers/NoteController.php:74",
         "cut_reason": "gap",
-        "expressions": 37,
-        "expressions_translated": 0,
+        "expressions": 39,
+        "expressions_translated": 7,
         "methods": 1,
         "methods_translated": 0
       }
@@ -783,9 +778,15 @@
       "id": "handler:App\\Http\\Controllers\\NoteController@store",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: call of `NoteController::create()`, not translated"
+        "501 stub: not translated yet: the logged-in user"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "the logged-in user",
+          "location": "app/Http/Controllers/NoteController.php:47",
+          "evidence": "`POST api/notes` has no session to find a user in"
+        },
         {
           "class": "not_yet",
           "construct": "call of `NoteController::create()`, not translated",
@@ -802,7 +803,7 @@
       "file": "handlers/note_controller.go",
       "source": "app/Http/Controllers/NoteController.php:44",
       "details": {
-        "expressions": 32,
+        "expressions": 34,
         "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
@@ -865,7 +866,7 @@
       "id": "handler:App\\Http\\Controllers\\NotePageController@store",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: call of `NoteController::create()`, not translated"
+        "guard prefix: translated up to app/Http/Controllers/NotePageController.php:21 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -890,8 +891,10 @@
       "file": "handlers/note_page_controller.go",
       "source": "app/Http/Controllers/NotePageController.php:18",
       "details": {
-        "expressions": 20,
-        "expressions_translated": 0,
+        "cut": "app/Http/Controllers/NotePageController.php:21",
+        "cut_reason": "write",
+        "expressions": 22,
+        "expressions_translated": 12,
         "methods": 1,
         "methods_translated": 0
       }
@@ -1172,12 +1175,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "$request->validate()",
-      "count": 1,
-      "first": "app/Http/Controllers/NoteController.php:73"
-    },
-    {
-      "class": "not_yet",
       "construct": "->getClientOriginalName()",
       "count": 1,
       "first": "app/Http/Controllers/NoteController.php:75"
@@ -1208,6 +1205,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "the logged-in user",
+      "count": 1,
+      "first": "app/Http/Controllers/NoteController.php:47"
+    },
+    {
+      "class": "not_yet",
       "construct": "trim() with these argument types",
       "count": 1,
       "first": "app/Http/Controllers/NoteController.php:91"
@@ -1219,6 +1222,7 @@
     "wired": {},
     "unwired": {}
   },
+  "session": "own",
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",

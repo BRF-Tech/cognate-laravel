@@ -71,6 +71,7 @@
     "total": 20,
     "registered": 20,
     "complete": 3,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 15,

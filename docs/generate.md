@@ -945,7 +945,10 @@ routes) isn't translated: those routes are forwarded whole and PHP runs it there
   null when missing or empty; 501 for `false`, a list or an object, which PHP keeps as they are).
   The body is read and put back for the rest of the request
   (`crate::http::middleware::input_text`). `$a ?: $b` is lazy, so the body is only read when PHP
-  reads it;
+  reads it. An answer has the value as it was sent, `7` or `true` as well as text, with a
+  default of any type after `??` or `?:`. In a handler `$request->key` and `$request['key']` read
+  the same, unless the app takes a file in that field, the route has a parameter of that name or the
+  handler changes the input: those answer 501;
 - `$this->service->method(...)` on a constructor-injected app class that the services generator
   translated ([below](#application-services)): the service is constructed with `new()` and called
   with text, integers, floats and booleans; its `php_rt::Value` result is a JSON value, as PHP's

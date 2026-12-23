@@ -181,10 +181,12 @@ pub async fn narrow_forced(Params(code): Params<String>) -> laravel::Result<Resp
     let mut row = match Narrow::query().filter(Narrow::label.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Narrow", Vec::new())) };
     {
         let cognate_v0 = Some(7_i64);
-        let cognate_v1 = crate::clock::db_time(crate::clock::now());
-        laravel::model::update!(Narrow::query().filter(Narrow::id.eq(row.id)) { rank: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        row.rank = cognate_v0.into();
-        row.updated_at = cognate_v1.into();
+        if cognate_v0 != row.rank {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Narrow::query().filter(Narrow::id.eq(row.id)) { rank: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            row.rank = cognate_v0;
+            row.updated_at = cognate_now;
+        }
     }
     Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).count().await?).unwrap_or(i64::MAX)))?), "noted": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::note.eq("n".to_owned())).count().await?).unwrap_or(i64::MAX)))?), "ranked": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::rank.eq(7_i64)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }

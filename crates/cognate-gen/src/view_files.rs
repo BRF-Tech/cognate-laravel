@@ -371,8 +371,8 @@ impl<'f> Views<'f> {
                     compares.extend(c.compares.iter().cloned());
                     uses_locale |= c.uses_locale;
                     uses_user |= c.uses_user;
-                    prints_token |= c.template.contains("csrf_token()")
-                        || c.template.contains("csrf_field()");
+                    prints_token |=
+                        c.template.contains("csrf_token()") || c.template.contains("csrf_field()");
                     cases.extend(c.cases.iter().cloned());
                     let theirs = |v: &&String| !set.contains(*v);
                     pages.extend(c.pages.iter().filter(theirs).cloned());

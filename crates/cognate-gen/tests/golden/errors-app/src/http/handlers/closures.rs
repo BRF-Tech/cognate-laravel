@@ -24,6 +24,7 @@ pub async fn get_root() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD boom`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_boom() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(500, String::new()));
 }
@@ -33,6 +34,7 @@ pub async fn get_boom() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD forbidden`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_forbidden() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(403, "No entry here".to_owned()));
 }
@@ -42,6 +44,7 @@ pub async fn get_forbidden() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD forbidden-plain`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_forbidden_plain() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(403, String::new()));
 }
@@ -51,6 +54,7 @@ pub async fn get_forbidden_plain() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD missing`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_missing() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(404, String::new()));
 }
@@ -82,6 +86,7 @@ pub async fn get_notes_note(Params(note_key): Params<i64>) -> laravel::Result<Re
 /// Routes: `GET|HEAD payment`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_payment() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(402, String::new()));
 }
@@ -91,6 +96,7 @@ pub async fn get_payment() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD teapot`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_teapot() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(418, String::new()));
 }
@@ -100,6 +106,7 @@ pub async fn get_teapot() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD too-many`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_too_many() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(429, String::new()));
 }
@@ -109,6 +116,7 @@ pub async fn get_too_many() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD tr/boom`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_tr_boom() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(500, String::new()));
 }
@@ -118,6 +126,7 @@ pub async fn get_tr_boom() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD tr/forbidden`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_tr_forbidden() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(403, "No entry here".to_owned()));
 }
@@ -127,6 +136,7 @@ pub async fn get_tr_forbidden() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD tr/missing`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_tr_missing() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(404, String::new()));
 }
@@ -136,6 +146,7 @@ pub async fn get_tr_missing() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD unauthorized`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_unauthorized() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(401, String::new()));
 }
@@ -145,6 +156,7 @@ pub async fn get_unauthorized() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD unavailable`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
 pub async fn get_unavailable() -> laravel::Result<Response> {
     return Err(crate::errors::Exception::http(503, String::new()));
 }
