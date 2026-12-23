@@ -2873,6 +2873,9 @@ impl php_rt::PhpObject for Siren {
     fn clone_value(&self) -> php_rt::Value {
         php_rt::Value::object(*self)
     }
+    fn enum_case(&self) -> Option<&'static str> {
+        Some(self.case_name())
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3107,6 +3110,9 @@ impl php_rt::PhpObject for Tone {
     }
     fn clone_value(&self) -> php_rt::Value {
         php_rt::Value::object(*self)
+    }
+    fn enum_case(&self) -> Option<&'static str> {
+        Some(self.case_name())
     }
 }
 

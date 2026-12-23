@@ -57,7 +57,7 @@ pub(crate) async fn run(
     cognate_value
 }));
         let _ = laravel::model::create!(Bed { label: format!("B{}", n), sown_on: crate::clock::php_format(sown.clone(), "Y-m-d"), ripe_on: crate::clock::php_format(ripe.clone(), "Y-m-d"), overdue: crate::clock::lt(ripe.clone(), today.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-        out.line(None, &format!("bed {}: {} months, {} days, vigour {}, {}", n, crate::php::float_text(months), crate::php::float_text(days), crate::php::float_text(vigour), {
+        out.line(None, &format!("bed {}: {} months, {} days, vigour {}, {}", n, crate::php::float_text(months)?, crate::php::float_text(days)?, crate::php::float_text(vigour)?, {
     let n = n;
     #[allow(unused_parens)]
     let cognate_value = (|| -> crate::php_rt::Result<_> {

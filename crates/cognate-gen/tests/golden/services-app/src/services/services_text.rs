@@ -39,14 +39,14 @@ impl Cleaner {
         let mut map = php_rt::Value::empty_array();
         for (_, __option) in php_rt::entries(&options)? {
             option = __option;
-            php_rt::set_path(&mut map, &[Some(php_rt::get(&option, &php_rt::Value::Str(php_rt::Str::from("value")))?)], match php_rt::get_opt(&option, &php_rt::Value::Str(php_rt::Str::from("label"))) { Some(v) => v, None => php_rt::Value::Str(php_rt::to_str(&php_rt::get(&option, &php_rt::Value::Str(php_rt::Str::from("value")))?)?) })?;
+            php_rt::set_path(&mut map, &[Some(php_rt::get(&option, &php_rt::Value::Str(php_rt::Str::from("value")))?)], match php_rt::get_opt(&option, &php_rt::Value::Str(php_rt::Str::from("label")))? { Some(v) => v, None => php_rt::Value::Str(php_rt::to_str(&php_rt::get(&option, &php_rt::Value::Str(php_rt::Str::from("value")))?)?) })?;
         }
         return Ok(map.clone());
     }
 
     /// PHP: `->text()` (app/Services/Text/Cleaner.php:13).
     pub fn text(&self, mut value: php_rt::Value) -> php_rt::Result<Option<php_rt::Str>> {
-        value = php_rt::Value::Str(php_rt::trim(&php_rt::to_str(&value)?, None));
+        value = php_rt::Value::Str(php_rt::trim(&php_rt::to_str(&value)?, None)?);
         return Ok(php_rt::expect_opt((if php_rt::identical(&value, &php_rt::Value::Str(php_rt::Str::from(""))) { php_rt::Value::Null } else { value.clone() }), |v| Ok(php_rt::expect_str(v)?))?);
     }
 }
@@ -92,7 +92,7 @@ impl Formatter {
 
     /// PHP: `->format()` (app/Services/Text/Formatter.php:15).
     pub fn format(&self, word: php_rt::Str) -> php_rt::Result<php_rt::Str> {
-        return Ok(self.wrap(php_rt::trim(&word.clone(), None))?);
+        return Ok(self.wrap(php_rt::trim(&word.clone(), None)?)?);
     }
 
     /// PHP: `->wrap()` (app/Services/Text/Formatter.php:25).
@@ -142,7 +142,7 @@ impl LoudFormatter {
 
     /// PHP: `->cognateParent_Formatter_format()` (app/Services/Text/Formatter.php:15).
     pub fn cognate_parent_formatter_format(&self, word: php_rt::Str) -> php_rt::Result<php_rt::Str> {
-        return Ok(self.wrap(php_rt::trim(&word.clone(), None))?);
+        return Ok(self.wrap(php_rt::trim(&word.clone(), None)?)?);
     }
 
     /// PHP: `->cognateParent_Formatter_wrap()` (app/Services/Text/Formatter.php:25).

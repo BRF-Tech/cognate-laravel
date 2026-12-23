@@ -8,7 +8,6 @@
 
 use laravel::prelude::*;
 
-use super::PHP_WHITESPACE;
 use crate::models::*;
 use crate::php::Json;
 
@@ -121,7 +120,7 @@ pub async fn cast_model_view(Params(id_text): Params<String>) -> laravel::Result
 pub async fn cast_return(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::castReturn(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
-    Ok(laravel::view::Html::raw(crate::php::opt_float_text(row.fcast.clone())).into_response())
+    Ok(laravel::view::Html::raw(crate::php::opt_float_text(row.fcast.clone())?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@castText` (app/Http/Controllers/FathomletController.php:122).

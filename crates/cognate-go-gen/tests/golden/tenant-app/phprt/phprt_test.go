@@ -322,6 +322,10 @@ func TestJsonEncodeKeepsTheServiceFailureValue(t *testing.T) {
 
 // Expectations from PHP 8.4 (`php -r`).
 func TestHexdecDechexAndJSONDecodeAsPHP(t *testing.T) {
+	// From PHP 8.6 hexdec() of a number no int holds throws.
+	versions := php.Versions
+	t.Cleanup(func() { php.Versions = versions })
+	php.Versions = []int{83, 84, 85}
 	for in, want := range map[string]Value{
 		"ff":               int64(255),
 		"zz1g":             int64(1),
@@ -368,9 +372,6 @@ func TestHexdecDechexAndJSONDecodeAsPHP(t *testing.T) {
 		if got := php.JSONInt(in); got != want {
 			t.Fatalf("(int) %q = %d, want %d", in, got, want)
 		}
-	}
-	if got := php.JSONInt(1.9e19); got != 553255926290448384 {
-		t.Fatalf("(int) 1.9e19 = %d", got)
 	}
 }
 
@@ -463,5 +464,26 @@ func TestRoundFollowsTheAppsPHPRange(t *testing.T) {
 	var e *php.Exception
 	if !errors.As(err, &e) || e.InstanceOf("Throwable") || !e.InstanceOf(php.NotTranslatedClass) || e.Message != roundingGap {
 		t.Errorf("round() of a value the versions round differently: %v, want the guard", err)
+	}
+}
+
+// A `..` in a list that names no range is PHP's warning, which Laravel throws.
+func TestABadRangeOfTrimsListIsPHPsWarning(t *testing.T) {
+	for list, why := range map[string]string{
+		"..a":     ", no character to the left of '..'",
+		"...":     ", no character to the left of '..'",
+		"a..":     ", no character to the right of '..'",
+		"b..a":    ", '..'-range needs to be incrementing",
+		"a..b..c": "",
+	} {
+		_, err := Catch(func() string { return Ltrim("abc", &list) })
+		var e *php.Exception
+		if !errors.As(err, &e) || !e.InstanceOf("ErrorException") || e.Message != "ltrim(): Invalid '..'-range"+why {
+			t.Errorf("%s: %v", list, err)
+		}
+	}
+	list := "a..c."
+	if got := Trim("cab.b", &list); got != "" {
+		t.Errorf("trim() = %q", got)
 	}
 }

@@ -5,7 +5,6 @@ package php
 
 import (
 	"context"
-	"strconv"
 	"strings"
 
 	"go.laravel.com/crypt"
@@ -80,9 +79,9 @@ func DecryptOpt(ctx context.Context, payload *string) (*string, error) {
 }
 
 // PasswordInfo is what password_get_info() reads of a hash: bcrypt (`$2y$`, 60 bytes, with its
-// cost) or Argon2 (`$argon2i$`, `$argon2id$`, no cost here). ok is false for anything else,
+// cost, bcryptCost) or Argon2 (`$argon2i$`, `$argon2id$`, no cost here). ok is false for anything else,
 // `$2a$` and `$2b$` included: PHP doesn't call those hashed.
-func PasswordInfo(value string) (algo string, cost int, ok bool) {
+func PasswordInfo(value string) (algo string, cost int64, ok bool) {
 	rest, found := strings.CutPrefix(value, "$")
 	if !found {
 		return "", 0, false
@@ -93,20 +92,9 @@ func PasswordInfo(value string) (algo string, cost int, ok bool) {
 	}
 	switch ident {
 	case "2y":
-		if len(value) != 60 {
-			return "", 0, false
+		if cost, ok := bcryptCost(value); ok {
+			return "bcrypt", cost, true
 		}
-		digits := value[4:]
-		n := 0
-		for n < len(digits) && digits[n] >= '0' && digits[n] <= '9' {
-			n++
-		}
-		c, err := strconv.Atoi(digits[:n])
-		if err != nil {
-			return "bcrypt", -1, true
-		}
-
-		return "bcrypt", c, true
 	case "argon2i", "argon2id":
 		return ident, -1, true
 	}
@@ -136,7 +124,7 @@ func hashedCast(h hash.Hasher, value string) (string, error) {
 		if rounds == 0 {
 			rounds = 12
 		}
-		if algo == "bcrypt" && cost >= 0 && cost <= rounds {
+		if algo == "bcrypt" && cost <= int64(rounds) {
 			return value, nil
 		}
 

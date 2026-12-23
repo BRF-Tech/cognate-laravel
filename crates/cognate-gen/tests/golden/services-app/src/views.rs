@@ -47,6 +47,19 @@ fn php_str_replace(subject: Value, search: &str, replace: &str) -> Result<String
     })
 }
 
+/// NAN about to become a `to`: PHP 8.5 and later warn, which a view raises; where the app's PHP
+/// versions differ, the request stops (`crate::php_version`).
+fn float_to(to: &str, f: f64) -> Result<f64, Error> {
+    match crate::php_version::float_to(to, f) {
+        Ok(()) => Ok(f),
+        Err(crate::php_version::Stop::Warns(message)) => Err(raise(message)),
+        Err(crate::php_version::Stop::Unsettled(why)) => {
+            crate::php::stop_request(crate::php_version::WHY);
+            Err(raise(why))
+        }
+    }
+}
+
 /// PHP's `echo`: null and false print nothing, true prints `1`, a float prints with PHP's
 /// `precision` (14 significant digits, `crate::php::float_to_string`).
 fn php(value: Value) -> Result<String, Error> {
@@ -57,7 +70,7 @@ fn php(value: Value) -> Result<String, Error> {
             if value.is_integer() {
                 value.to_string()
             } else {
-                crate::php::float_to_string(f64::try_from(value)?)
+                crate::php::float_to_string(float_to("string", f64::try_from(value)?)?)
             }
         }
         ValueKind::String => value.as_str().unwrap_or_default().to_owned(),
@@ -67,14 +80,17 @@ fn php(value: Value) -> Result<String, Error> {
 }
 
 /// PHP's truthiness: null, false, 0, 0.0, "", "0" and empty arrays are false.
-fn php_truthy(value: Value) -> bool {
-    match value.kind() {
+fn php_truthy(value: Value) -> Result<bool, Error> {
+    Ok(match value.kind() {
         ValueKind::Undefined | ValueKind::None => false,
         ValueKind::String => !matches!(value.as_str(), Some("" | "0")),
-        ValueKind::Number => f64::try_from(value).is_ok_and(|f| f != 0.0),
+        ValueKind::Number => match f64::try_from(value) {
+            Ok(f) => float_to("bool", f)? != 0.0,
+            Err(_) => false,
+        },
         ValueKind::Seq | ValueKind::Map => value.len().is_some_and(|n| n > 0),
         _ => value.is_true(),
-    }
+    })
 }
 
 fn json_of(value: &Value) -> Result<serde_json::Value, Error> {

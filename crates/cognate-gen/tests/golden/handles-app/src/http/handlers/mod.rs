@@ -7,7 +7,3 @@ pub mod copies_controller;
 pub mod identity_controller;
 pub mod nested_controller;
 pub mod parents_controller;
-
-/// The characters PHP's `trim()` strips.
-#[allow(dead_code)]
-pub(crate) const PHP_WHITESPACE: &[char] = &[' ', '\t', '\n', '\r', '\0', '\x0B'];

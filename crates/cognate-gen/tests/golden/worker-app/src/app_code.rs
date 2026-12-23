@@ -9,7 +9,6 @@
 
 use laravel::prelude::*;
 
-use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Services\OrderStats::countOpen` (app/Services/OrderStats.php:10).

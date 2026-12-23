@@ -31,7 +31,7 @@ impl ExpressPricer {
 
     /// PHP: `->capFor()` (app/Shipping/BasePricer.php:39).
     pub(crate) fn cap_for(&self, zone: php_rt::Str) -> php_rt::Result<Option<i64>> {
-        return Ok(php_rt::expect_opt(match php_rt::get_opt(&crate::services::shipping::BasePricer::const_caps()?, &php_rt::Value::Str(zone.clone())) { Some(v) => v, None => php_rt::Value::Null }, |v| Ok(php_rt::expect_int(v)?))?);
+        return Ok(php_rt::expect_opt(match php_rt::get_opt(&crate::services::shipping::BasePricer::const_caps()?, &php_rt::Value::Str(zone.clone()))? { Some(v) => v, None => php_rt::Value::Null }, |v| Ok(php_rt::expect_int(v)?))?);
     }
 
     /// PHP: `->perGram()` (app/Shipping/Pricers/ExpressPricer.php:11).
@@ -53,7 +53,7 @@ impl ExpressPricer {
     /// PHP: `->rounderFor()` (app/Shipping/BasePricer.php:29).
     pub(crate) fn rounder_for(&self, zone: php_rt::Str) -> php_rt::Result<Box<dyn Rounder>> {
         let class = php_rt::config(&php_rt::concat(&[php_rt::Str::from("shipping.rounding."), zone.clone()]), php_rt::Value::Null)?;
-        if !php_rt::to_bool(&class) {
+        if !php_rt::to_bool(&class)? {
             return Err(php_rt::Throwable::thrown("InvalidArgumentException", php_rt::concat(&[php_rt::Str::from("Unknown zone "), zone.clone()])));
         }
         return Ok({
@@ -111,7 +111,7 @@ impl FlatPricer {
 
     /// PHP: `->capFor()` (app/Shipping/BasePricer.php:39).
     pub(crate) fn cap_for(&self, zone: php_rt::Str) -> php_rt::Result<Option<i64>> {
-        return Ok(php_rt::expect_opt(match php_rt::get_opt(&crate::services::shipping::BasePricer::const_caps()?, &php_rt::Value::Str(zone.clone())) { Some(v) => v, None => php_rt::Value::Null }, |v| Ok(php_rt::expect_int(v)?))?);
+        return Ok(php_rt::expect_opt(match php_rt::get_opt(&crate::services::shipping::BasePricer::const_caps()?, &php_rt::Value::Str(zone.clone()))? { Some(v) => v, None => php_rt::Value::Null }, |v| Ok(php_rt::expect_int(v)?))?);
     }
 
     /// PHP: `->perGram()` (app/Shipping/Pricers/FlatPricer.php:11).
@@ -133,7 +133,7 @@ impl FlatPricer {
     /// PHP: `->rounderFor()` (app/Shipping/BasePricer.php:29).
     pub(crate) fn rounder_for(&self, zone: php_rt::Str) -> php_rt::Result<Box<dyn Rounder>> {
         let class = php_rt::config(&php_rt::concat(&[php_rt::Str::from("shipping.rounding."), zone.clone()]), php_rt::Value::Null)?;
-        if !php_rt::to_bool(&class) {
+        if !php_rt::to_bool(&class)? {
             return Err(php_rt::Throwable::thrown("InvalidArgumentException", php_rt::concat(&[php_rt::Str::from("Unknown zone "), zone.clone()])));
         }
         return Ok({

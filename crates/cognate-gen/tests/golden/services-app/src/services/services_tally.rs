@@ -132,7 +132,7 @@ impl Turnstile {
     /// PHP: The next pass's label, or `$none` for the first: one pass either way.
     /// PHP: `->label()` (app/Services/Tally/Turnstile.php:39).
     pub fn label(&mut self, none: php_rt::Str) -> php_rt::Result<php_rt::Str> {
-        return Ok({ let __elvis = self.numbered()?; if php_rt::to_bool(&php_rt::Value::Str(__elvis.clone())) { __elvis.clone() } else { none.clone() } });
+        return Ok({ let __elvis = self.numbered()?; if php_rt::to_bool(&php_rt::Value::Str(__elvis.clone()))? { __elvis.clone() } else { none.clone() } });
     }
 
     /// PHP: Without a return type, falling off returns null.

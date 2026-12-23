@@ -188,6 +188,26 @@ pub enum Rounding {
     Both(String),
 }
 
+/// The PHP minors the runtime's `php_version` has the rules of (`src/php_version.rs`,
+/// `php/versions.go`), measured on PHP 8.3.37, 8.4.28, 8.5.14 and 8.6.1.
+pub const RUNTIME_MINORS: &[Minor] = &[(8, 3), (8, 4), (8, 5), (8, 6)];
+
+/// The PHP versions the runtime answers for ([`Range::versions`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Versions {
+    /// Some of [`RUNTIME_MINORS`], in its order; never empty.
+    pub minors: Vec<Minor>,
+    /// Why an answer they don't all give alike isn't given.
+    pub why: String,
+}
+
+/// An app whose range nobody read.
+impl Default for Versions {
+    fn default() -> Self {
+        Range::Missing("nothing read it".to_owned()).versions()
+    }
+}
+
 /// The PHP versions an app declares it runs on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Range {
@@ -268,6 +288,56 @@ fn minor_of(version: &str) -> Option<Minor> {
 }
 
 impl Range {
+    /// The versions the runtime's `php_version` answers for: the ones the range admits. A range
+    /// that isn't known, or one that admits a version nobody measured, stands for every measured
+    /// one: then only what they all answer alike is answered.
+    pub fn versions(&self) -> Versions {
+        let known = |m: &Minor| RUNTIME_MINORS.contains(m);
+        let differ = |minors: &[Minor]| format!("PHP {} don't all answer that alike", list(minors));
+        let (minors, range) = match self {
+            Range::Declared { text, minors } if !minors.is_empty() => {
+                let measured = if minors.iter().all(known) {
+                    minors.as_slice()
+                } else {
+                    RUNTIME_MINORS
+                };
+                (
+                    measured,
+                    format!(
+                        "the app's PHP range `{text}` (composer.json require.php) admits PHP {}",
+                        list(minors)
+                    ),
+                )
+            }
+            Range::Declared { text, .. } => (
+                RUNTIME_MINORS,
+                format!(
+                    "the app's PHP range `{text}` (composer.json require.php) admits no PHP version released by {RELEASED_MINORS_CHECKED}"
+                ),
+            ),
+            Range::Missing(why) => (
+                RUNTIME_MINORS,
+                format!("the app declares no PHP range: {why}"),
+            ),
+            Range::Unreadable { text, why } => (
+                RUNTIME_MINORS,
+                format!(
+                    "the app's PHP range `{text}` (composer.json require.php) can't be read: {why}"
+                ),
+            ),
+            Range::Unlisted { php } => (
+                RUNTIME_MINORS,
+                format!(
+                    "the facts were taken with PHP {php}, newer than every PHP minor the generator lists (last checked {RELEASED_MINORS_CHECKED})"
+                ),
+            ),
+        };
+        Versions {
+            minors: minors.to_vec(),
+            why: format!("{}, and {range}", differ(minors)),
+        }
+    }
+
     /// Which rule of [`ROUNDING`] the app's PHP versions follow, or why that isn't known, as a
     /// gap's evidence.
     pub fn rounding(&self) -> Result<Rounding, String> {
@@ -706,6 +776,26 @@ mod tests {
         }
         let missing = Range::Missing("there is no composer.json".to_owned());
         assert!(!missing.rounding().unwrap_err().is_empty());
+    }
+
+    #[test]
+    fn the_runtime_has_the_versions_a_range_admits_or_every_measured_one() {
+        let of = |text: &str| {
+            Range::Declared {
+                text: text.to_owned(),
+                minors: admitted(text).unwrap(),
+            }
+            .versions()
+        };
+        assert_eq!(of("~8.3.0").minors, [(8, 3)]);
+        assert_eq!(of("^8.4").minors, [(8, 4), (8, 5), (8, 6)]);
+        for text in ["^8.3", "^8.2", "~8.2.0", ">=9"] {
+            assert_eq!(of(text).minors, RUNTIME_MINORS, "{text}");
+            assert!(of(text).why.contains(text), "{text}");
+        }
+        let missing = Range::Missing("there is no composer.json".to_owned()).versions();
+        assert_eq!(missing.minors, RUNTIME_MINORS);
+        assert!(missing.why.contains("there is no composer.json"));
     }
 
     #[test]

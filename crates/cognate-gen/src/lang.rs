@@ -772,7 +772,7 @@ mod tests {
             tables: &TABLES,
             locale,
             fallback: "en",
-            unsettled: std::cell::Cell::new(false),
+            unsettled: std::cell::Cell::new(None),
         }
     }
 
@@ -887,7 +887,7 @@ mod tests {
         ] {
             let t = t("en");
             t.get(key, &[("name", Arg::from(value))], None, true);
-            assert_eq!(t.unsettled.get(), unsettled, "{key} {value:?}");
+            assert_eq!(t.unsettled.get().is_some(), unsettled, "{key} {value:?}");
         }
     }
 

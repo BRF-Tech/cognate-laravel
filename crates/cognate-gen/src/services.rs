@@ -3651,10 +3651,9 @@ impl<'w> Tr<'w> {
         match m.func.returns.as_deref() {
             None => pi::FallOff::Null(self.world.ir_ty(&m.ret)),
             Some(h) if h.eq_ignore_ascii_case("void") => pi::FallOff::Nothing,
-            Some(h) if h.eq_ignore_ascii_case("never") => pi::FallOff::TypeError(format!(
-                "{class}::{}(): never-returning method must not implicitly return",
-                m.php
-            )),
+            Some(h) if h.eq_ignore_ascii_case("never") => {
+                pi::FallOff::Never(format!("{class}::{}", m.php))
+            }
             Some(h) => pi::FallOff::TypeError(format!(
                 "{class}::{}(): Return value must be of type {h}, none returned",
                 m.php
@@ -6076,6 +6075,17 @@ impl<'w> Tr<'w> {
                     _ => RtFn::Base64Encode,
                 };
                 rt(f, vec![a!(0, T::Str)], T::Str)
+            }
+            // PHP's warning about a bad `..` range names `chop()`, the runtime's `rtrim()`.
+            "chop"
+                if arg(1).is_some_and(
+                    |list| !matches!(list, Expr::Str(list) if !list.contains("..")),
+                ) =>
+            {
+                self.not_yet(
+                    "chop() with a list that isn't a text without `..`",
+                    String::new(),
+                )
             }
             "trim" | "rtrim" | "ltrim" | "chop" => {
                 let f = match name {

@@ -9,7 +9,6 @@
 
 use laravel::prelude::*;
 
-use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Http\Controllers\AdmitController::summary` (app/Http/Controllers/AdmitController.php:37).

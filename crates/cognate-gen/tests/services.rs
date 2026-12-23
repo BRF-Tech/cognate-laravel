@@ -58,15 +58,17 @@ fn build_driver(dir: &Path) -> PathBuf {
     let src = dir.join("src");
     std::fs::create_dir_all(src.join("services")).unwrap();
     for f in &g.files {
-        if matches!(f.path.as_str(), "src/php_rt.rs" | "src/php_round.rs")
-            || f.path.starts_with("src/services/")
+        if matches!(
+            f.path.as_str(),
+            "src/php_rt.rs" | "src/php_round.rs" | "src/php_version.rs"
+        ) || f.path.starts_with("src/services/")
         {
             std::fs::write(dir.join(&f.path), &f.contents).unwrap();
         }
     }
     std::fs::write(
         src.join("main.rs"),
-        "mod php_round;\nmod php_rt;\nmod services;\n\nuse std::io::{Read, Write};\n\nfn main() {\n    let mut input = Vec::new();\n    std::io::stdin().read_to_end(&mut input).unwrap();\n    let out = php_rt::run(&services::Api, &input);\n    std::io::stdout().write_all(&out).unwrap();\n}\n",
+        "mod php_round;\nmod php_rt;\nmod php_version;\nmod services;\n\nuse std::io::{Read, Write};\n\nfn main() {\n    let mut input = Vec::new();\n    std::io::stdin().read_to_end(&mut input).unwrap();\n    let out = php_rt::run(&services::Api, &input);\n    std::io::stdout().write_all(&out).unwrap();\n}\n",
     )
     .unwrap();
     let exe = dir.join(if cfg!(windows) {

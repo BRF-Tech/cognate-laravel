@@ -39,9 +39,12 @@ case "$name" in
       apptests:TestPostgresRequiresAnExplicitTarget
       apptests:TestValuesOnSQLite
       apptests:TestDefaultConnectionSticky
+      apptests:TestATransactionFailsWithoutAServer
       apptests:TestValuesInAndNotInAListAnswerAsPHP
       apptests:TestABodyThatStallsIsWaitedFor
       apptests:TestRoundAnswersAsPHP
+      apptests:TestVersionRulesAnswerAsPHP
+      apptests:TestATryBlockCatchesWhatAnExpressionRaises
     )
     if [[ ${GITHUB_ACTIONS:-} == true ]]; then
       start_test_postgres driver

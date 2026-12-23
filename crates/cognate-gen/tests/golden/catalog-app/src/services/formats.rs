@@ -87,7 +87,7 @@ impl FormatShelf {
 
     /// PHP: `->has()` (app/Formats/FormatShelf.php:24).
     pub fn has(&self, key: php_rt::Str) -> php_rt::Result<bool> {
-        return Ok(php_rt::get_opt(&self.formats, &php_rt::Value::Str(key.clone())).is_some());
+        return Ok(php_rt::get_opt(&self.formats, &php_rt::Value::Str(key.clone()))?.is_some());
     }
 }
 

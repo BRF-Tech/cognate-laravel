@@ -364,7 +364,7 @@ impl P {
         match &x.ty {
             Ty::Bool | Ty::Never => code,
             Ty::Int => format!("({code} != 0)"),
-            Ty::Float => format!("({code} != 0)"),
+            Ty::Float => format!("phprt.ToBool({code})"),
             Ty::Str | Ty::Value => format!("phprt.ToBool({code})"),
             Ty::Null | Ty::Void => "false".to_owned(),
             Ty::Obj(_) => "true".to_owned(),
@@ -1286,6 +1286,12 @@ impl P {
                 self.line(
                     &mut out,
                     &format!("panic(phprt.Thrown(\"TypeError\", {}))", quote(message)),
+                );
+            }
+            Some(FallOff::Never(method)) => {
+                self.line(
+                    &mut out,
+                    &format!("panic(phprt.NeverReturned({}))", quote(method)),
                 );
             }
             _ => {

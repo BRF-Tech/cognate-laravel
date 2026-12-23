@@ -830,7 +830,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     }
 
     /// `DB::transaction(fn () => ...)`: the callback's statements in a closure run inside a
-    /// transaction on the request's connection (db.TransactionValue): its queries join it, an
+    /// transaction on the request's connection (php.TransactionValue): its queries join it, an
     /// error rolls it back and ends the body; its value is bound to `bind`.
     fn transaction(
         &mut self,
@@ -875,10 +875,10 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.reads_input |= sub.reads_input;
         self.uses("context");
-        self.uses("go.laravel.com/db");
+        self.uses("app/php");
         match &go {
             None => {
-                self.line("if err := db.Transaction(r, func(ctx context.Context) error {");
+                self.line("if err := php.Transaction(r, func(ctx context.Context) error {");
                 self.out.push_str(&sub.out);
                 self.line("}); err != nil {");
                 self.depth += 1;
@@ -892,7 +892,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             Some(go) => {
                 let t = self.temp();
                 self.line(&format!(
-                    "{t}, err := db.TransactionValue(r, func(ctx context.Context) ({go}, error) {{"
+                    "{t}, err := php.TransactionValue(r, func(ctx context.Context) ({go}, error) {{"
                 ));
                 self.out.push_str(&sub.out);
                 self.line("})");
@@ -1074,7 +1074,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         // The error goes by the IR's name for it (`TryS::error`): `throw $e` of a caught
         // exception (AppE::Rethrow) returns it as it came.
         let err = local(&t.error);
-        self.line(&format!("if {err} := func() error {{"));
+        self.line(&format!("if {err} := func() (cognate_raised error) {{"));
+        self.line("\tdefer php.Raised(&cognate_raised)");
         self.out.push_str(&sub.out);
         self.line(&format!("}}(); {err} != nil {{"));
         self.depth += 1;

@@ -367,9 +367,10 @@ pub struct Translator<'a> {
     pub locale: &'a str,
     /// `config('app.fallback_locale')`.
     pub fallback: &'a str,
-    /// A `:Key` or `:KEY` of an answer needed a case mapping PHP 8.3 to 8.6 don't all agree on
-    /// (`crate::php_case`): the answer isn't to be used.
-    pub unsettled: Cell<bool>,
+    /// Why the answer isn't to be used: a `:Key` or `:KEY` needed a case mapping PHP 8.3 to 8.6
+    /// don't all agree on (`crate::php_case`), or a choice a `trim()` the app's PHP versions don't
+    /// (`crate::php_version`).
+    pub unsettled: Cell<Option<&'static str>>,
 }
 
 impl<'a> Translator<'a> {
@@ -496,12 +497,16 @@ impl<'a> Translator<'a> {
             Some(_) => {}
             None => replace.push(("count", number.into())),
         }
-        self.replace(&choose(&line, number, locale), &replace)
+        let line = choose(&line, number, locale).unwrap_or_else(|_| {
+            self.unsettled.set(Some(crate::php_version::WHY));
+            String::new()
+        });
+        self.replace(&line, &replace)
     }
 
     fn replace(&self, line: &str, replace: &[(&str, Arg)]) -> String {
         if !replacements_settled(line, replace) {
-            self.unsettled.set(true);
+            self.unsettled.set(Some(crate::php_case::GAP));
         }
         make_replacements(line, replace)
     }
@@ -632,11 +637,6 @@ pub fn strtr(text: &str, pairs: &[(String, String)]) -> String {
     String::from_utf8(out).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
 }
 
-/// PHP's `trim()`.
-fn php_trim(s: &str) -> &str {
-    s.trim_matches([' ', '\t', '\n', '\r', '\0', '\u{b}'])
-}
-
 /// `MessageSelector`'s condition prefix: `{n}` or `[a,b]`, as
 /// `/^[\{\[]([-?\d|*,\.*]*)[\}\]](.*)/s`. Returns (condition, rest).
 fn condition(part: &str) -> Option<(&str, &str)> {
@@ -671,11 +671,11 @@ fn extract_from_string(part: &str, number: Number) -> Option<&str> {
 }
 
 /// `MessageSelector::choose`.
-pub fn choose(line: &str, number: Number, locale: &str) -> String {
+pub fn choose(line: &str, number: Number, locale: &str) -> crate::php_version::Answer<String> {
     let segments: Vec<&str> = line.split('|').collect();
     for part in &segments {
         if let Some(value) = extract_from_string(part, number) {
-            return php_trim(value).to_owned();
+            return crate::php_version::trim(value, true, true).map(str::to_owned);
         }
     }
     let stripped: Vec<&str> = segments
@@ -683,11 +683,11 @@ pub fn choose(line: &str, number: Number, locale: &str) -> String {
         .map(|part| condition(part).map_or(*part, |(_, rest)| rest))
         .collect();
     let index = plural_index(locale, number);
-    if stripped.len() == 1 || index >= stripped.len() {
+    Ok(if stripped.len() == 1 || index >= stripped.len() {
         stripped[0].to_owned()
     } else {
         stripped[index].to_owned()
-    }
+    })
 }
 
 /// `MessageSelector::getPluralIndex`, locale by locale as Laravel 13 lists them.

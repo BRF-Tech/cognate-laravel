@@ -1,7 +1,8 @@
 package apptests
 
-// What Laravel Go does with a query whose PostgreSQL connection the server closed: outside a
-// transaction it runs once more on a new connection, as PHP's does, and inside one it fails.
+// What the app does with a query whose PostgreSQL connection the server closed: outside a
+// transaction it runs once more on a new connection, as PHP's does, and inside one it fails. A
+// transaction whose BEGIN met the closed connection starts on a new one (app/php).
 // It runs when COGNATE_TEST_PG_URL names a database the test may write a table to.
 
 import (
@@ -11,6 +12,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
+
+	"app/php"
 )
 
 func TestALostConnectionRetriesOutsideATransaction(t *testing.T) {
@@ -27,8 +30,8 @@ func TestALostConnectionRetriesOutsideATransaction(t *testing.T) {
 	} {
 		t.Setenv(name, "")
 	}
-	open := func() context.Context {
-		conn, err := db.Open(db.Config{URL: url, MaxConnections: 1}, postgres.Driver)
+	openPool := func(connections int) context.Context {
+		conn, err := db.Open(db.Config{URL: url, MaxConnections: connections}, postgres.Driver)
 		if err != nil {
 			t.Fatal("Cannot open the PostgreSQL test database. Check COGNATE_TEST_PG_URL.")
 		}
@@ -36,7 +39,7 @@ func TestALostConnectionRetriesOutsideATransaction(t *testing.T) {
 
 		return conn.Context(context.Background())
 	}
-	ctx, admin := open(), open()
+	ctx, admin := openPool(1), openPool(1)
 	run := func(ctx context.Context, query string, args ...any) {
 		t.Helper()
 		if _, err := db.Exec(ctx, query, args...); err != nil {
@@ -78,7 +81,9 @@ func TestALostConnectionRetriesOutsideATransaction(t *testing.T) {
 		t.Errorf("the write stored %d rows", rows)
 	}
 
-	err := db.Transaction(ctx, func(ctx context.Context) error {
+	calls := 0
+	err := php.Transaction(ctx, func(ctx context.Context) error {
+		calls++
 		run(ctx, "INSERT INTO lost_connections (n) VALUES (?)", 2)
 		lose(ctx)
 		_, err := db.Exec(ctx, "INSERT INTO lost_connections (n) VALUES (?)", 3)
@@ -88,7 +93,108 @@ func TestALostConnectionRetriesOutsideATransaction(t *testing.T) {
 	if err == nil {
 		t.Error("a transaction on a lost connection committed")
 	}
+	if calls != 1 {
+		t.Errorf("the body of the failed transaction ran %d times", calls)
+	}
 	if rows := one(admin, "SELECT count(*) FROM lost_connections WHERE n > 1"); rows != 0 {
 		t.Errorf("the failed transaction stored %d rows", rows)
+	}
+
+	// The pool holds two connections, and the server closes both.
+	pool := openPool(2)
+	twoLost := func() {
+		t.Helper()
+		var pids [2]int64
+		err := db.Transaction(pool, func(tx context.Context) error {
+			pids[0] = one(tx, "SELECT pg_backend_pid()::bigint")
+			pids[1] = one(pool, "SELECT pg_backend_pid()::bigint")
+
+			return nil
+		})
+		if err != nil || pids[0] == pids[1] {
+			t.Fatalf("the pool didn't open two connections (%T)", err)
+		}
+		for _, pid := range pids {
+			run(admin, "SELECT pg_terminate_backend(?::int, 5000)", pid)
+		}
+	}
+	for name, begin := range map[string]func(){
+		"one": func() { lose(ctx) },
+		"two": twoLost,
+	} {
+		on := ctx
+		if name == "two" {
+			on = pool
+		}
+		begin()
+		calls = 0
+		err = php.Transaction(on, func(ctx context.Context) error {
+			calls++
+			_, err := db.Exec(ctx, "INSERT INTO lost_connections (n) VALUES (?)", 4)
+
+			return err
+		})
+		if err != nil || calls != 1 {
+			t.Errorf("%s lost: a transaction ran its body %d times (%T)", name, calls, err)
+		}
+		begin()
+		value, err := php.TransactionValue(on, func(ctx context.Context) (int64, error) {
+			_, err := db.Exec(ctx, "INSERT INTO lost_connections (n) VALUES (?)", 5)
+
+			return 5, err
+		})
+		if err != nil || value != 5 {
+			t.Errorf("%s lost: a transaction gave %d (%T)", name, value, err)
+		}
+		if rows := one(admin, "SELECT count(*) FROM lost_connections WHERE n > 3"); rows != 2 {
+			t.Errorf("%s lost: two transactions stored %d rows", name, rows)
+		}
+		run(admin, "DELETE FROM lost_connections WHERE n > 3")
+	}
+
+	// A savepoint is inside a transaction: the connection took both with it.
+	outer, inner := 0, 0
+	err = php.Transaction(ctx, func(ctx context.Context) error {
+		outer++
+		lose(ctx)
+
+		return php.Transaction(ctx, func(context.Context) error {
+			inner++
+
+			return nil
+		})
+	})
+	if err == nil || outer != 1 || inner != 0 {
+		t.Errorf("a lost savepoint: the outer body ran %d times, the inner %d (%T)", outer, inner, err)
+	}
+
+	// A context that has ended starts nothing.
+	lose(ctx)
+	ended, cancel := context.WithCancel(ctx)
+	cancel()
+	err = php.Transaction(ended, func(context.Context) error {
+		t.Error("a transaction ran after its context ended")
+
+		return nil
+	})
+	if err == nil {
+		t.Error("a transaction started after its context ended")
+	}
+}
+
+// Without a server the first BEGIN's error comes back, and the body never runs.
+func TestATransactionFailsWithoutAServer(t *testing.T) {
+	conn, err := db.Open(db.Config{URL: "postgresql://nobody@127.0.0.1:1/none?sslmode=disable"}, postgres.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	err = php.Transaction(conn.Context(context.Background()), func(context.Context) error {
+		t.Error("the body ran without a connection")
+
+		return nil
+	})
+	if db.FailureOf(err) != db.ConnectionFailure {
+		t.Errorf("%v (%T)", db.FailureOf(err), err)
 	}
 }

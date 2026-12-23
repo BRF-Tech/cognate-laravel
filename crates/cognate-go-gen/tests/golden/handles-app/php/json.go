@@ -751,7 +751,7 @@ func FloatString(f float64) string {
 // PDO::PARAM_STR). PostgreSQL parses it as the column's type. SQLite applies
 // affinity to that same text and keeps NAN, INF and -INF as text.
 func FloatParam(f float64) string {
-	return FloatString(f)
+	return FloatText(f)
 }
 
 // OptFloatParam keeps a nullable float's SQL NULL.

@@ -139,6 +139,7 @@ impl Target for LaravelRust {
             "src/php_case.rs",
             include_str!("../../templates/laravel-rust/php_case.rs").to_owned(),
         );
+        add("src/php_version.rs", php_version(app));
         if !app.app_fns.is_empty() {
             add("src/app_code.rs", app_code::module(app));
         }
@@ -550,7 +551,7 @@ fn lib_rs(app: &App) -> String {
         s.push_str("pub mod app_code;\n");
     }
     s.push_str(
-        "pub mod clock;\npub mod route_check;\npub mod errors;\npub mod php;\npub mod php_case;\n",
+        "pub mod clock;\npub mod route_check;\npub mod errors;\npub mod php;\npub mod php_case;\npub mod php_version;\n",
     );
     if super::bridge::php_session_used(app) {
         s.push_str("pub mod php_session;\n");
@@ -593,6 +594,27 @@ mod tests {
     }
 }
 "#;
+
+/// `src/php_version.rs`: the rules PHP changed, for the app's PHP versions.
+fn php_version(app: &App) -> String {
+    let versions = &app.php_versions;
+    let minors: Vec<String> = versions
+        .minors
+        .iter()
+        .map(|(major, minor)| format!("{major}{minor}"))
+        .collect();
+    include_str!("../../templates/laravel-rust/php_version.rs")
+        .replacen(
+            "PHP: &[u32] = &[83, 84, 85, 86];",
+            &format!("PHP: &[u32] = &[{}];", minors.join(", ")),
+            1,
+        )
+        .replacen(
+            "\"PHP 8.3 to 8.6 don't all answer that alike\"",
+            &lit(&versions.why),
+            1,
+        )
+}
 
 /// `src/php_round.rs`: PHP's rounding, with the rule of the app's PHP versions.
 fn php_round(app: &App) -> String {
@@ -669,13 +691,17 @@ fn php_literal(v: &crate::ir::PhpLiteral) -> String {
             let value = php_literal(inner);
             match cast {
                 PhpCast::Int => {
-                    format!("crate::php_rt::Value::Int(crate::php_rt::to_int(&{value}))")
+                    format!(
+                        "crate::php_rt::Value::Int(crate::php_rt::to_int(&{value}).unwrap_or_default())"
+                    )
                 }
                 PhpCast::Float => {
                     format!("crate::php_rt::Value::Float(crate::php_rt::to_float(&{value}))")
                 }
                 PhpCast::Bool => {
-                    format!("crate::php_rt::Value::Bool(crate::php_rt::to_bool(&{value}))")
+                    format!(
+                        "crate::php_rt::Value::Bool(crate::php_rt::to_bool(&{value}).unwrap_or_default())"
+                    )
                 }
             }
         }
@@ -1121,6 +1147,10 @@ fn clock_rs(app: &App) -> String {
 /// so no app code takes it for its own error.
 const PHP_ERRORS: &[(&str, &[&str])] = &[
     ("Error", &["Error", "Throwable"]),
+    (
+        "UnhandledMatchError",
+        &["UnhandledMatchError", "Error", "Throwable"],
+    ),
     ("TypeError", &["TypeError", "Error", "Throwable"]),
     ("ValueError", &["ValueError", "Error", "Throwable"]),
     (
@@ -2293,7 +2323,7 @@ pub fn attribute<T: Clone + 'static>(request: &laravel::http::Request, name: &st
 /// A middleware whose `handle()` was translated in full.
 fn middleware_translated(m: &MiddlewareStub, stmts: &[S]) -> String {
     let mut s = format!(
-        "{HEADER}\n#![allow(unused_imports)]\n\nuse laravel::http::{{Next, Request, Response, middleware}};\nuse laravel::prelude::*;\n\nuse crate::http::handlers::PHP_WHITESPACE;\nuse crate::models::*;\n\n"
+        "{HEADER}\n#![allow(unused_imports)]\n\nuse laravel::http::{{Next, Request, Response, middleware}};\nuse laravel::prelude::*;\n\nuse crate::models::*;\n\n"
     );
     let _ = writeln!(
         s,
@@ -2869,18 +2899,12 @@ fn handlers_mod(app: &App) -> String {
     for m in modules {
         let _ = writeln!(s, "pub mod {m};");
     }
-    s.push_str(concat!(
-        "\n/// The characters PHP's `trim()` strips.\n",
-        "#[allow(dead_code)]\n",
-        r"pub(crate) const PHP_WHITESPACE: &[char] = &[' ', '\t', '\n', '\r', '\0', '\x0B'];",
-        "\n"
-    ));
     s
 }
 
 fn handler_module(app: &App, m: &HandlerModule) -> String {
     let mut s = format!(
-        "{HEADER}\n//! Handlers for `{}`.\n\n// A guard prefix may stop right after a value is assigned.\n#![allow(unused_imports, unused_variables, unused_assignments)]\n\nuse laravel::prelude::*;\n\nuse super::PHP_WHITESPACE;\nuse crate::models::*;\n",
+        "{HEADER}\n//! Handlers for `{}`.\n\n// A guard prefix may stop right after a value is assigned.\n#![allow(unused_imports, unused_variables, unused_assignments)]\n\nuse laravel::prelude::*;\n\nuse crate::models::*;\n",
         m.php_class
     );
     let input_module = app
@@ -3867,7 +3891,7 @@ fn health_module(h: &Health) -> String {
                 s.push_str("    page.push_str(&php_e(&laravel::config().app.name));\n");
             }
             HealthPart::ElapsedMs => {
-                s.push_str("    page.push_str(&crate::php::float_text((started.elapsed().as_secs_f64() * 1000.0).round()));\n");
+                s.push_str("    page.push_str(&crate::php::float_text((started.elapsed().as_secs_f64() * 1000.0).round())?);\n");
             }
         }
     }
@@ -5345,10 +5369,8 @@ fn expr(e: &E) -> String {
         E::Func(name, args) => {
             let a: Vec<String> = args.iter().map(expr).collect();
             match (name.as_str(), a.as_slice()) {
-                // PHP's trim() strips " \t\n\r\0\x0B" only, not all Unicode whitespace.
-                ("trim", [x]) => format!("{x}.trim_matches(PHP_WHITESPACE).to_owned()"),
-                ("ltrim", [x]) => format!("{x}.trim_start_matches(PHP_WHITESPACE).to_owned()"),
-                ("rtrim", [x]) => format!("{x}.trim_end_matches(PHP_WHITESPACE).to_owned()"),
+                // The app's PHP versions say which blanks (`src/php_version.rs`).
+                ("trim" | "ltrim" | "rtrim", [x]) => format!("crate::php::{name}(&{x})?"),
                 ("strtolower", [x]) => format!("{x}.to_ascii_lowercase()"),
                 ("strtoupper", [x]) => format!("{x}.to_ascii_uppercase()"),
                 // PHP 8's mbstring: Unicode's full case mapping; lower case with the Greek final sigma

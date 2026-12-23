@@ -9,7 +9,6 @@
 
 use laravel::prelude::*;
 
-use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Observers\LogbookObserver::created<Beacon>` (app/Observers/LogbookObserver.php:11).

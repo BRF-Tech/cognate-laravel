@@ -28,7 +28,8 @@ func TryControllerAborted(r *web.Request, params []string) *web.Response {
 	_ = id
 	var packet models.Packet
 	_ = packet
-	if cognate_error_109 := func() error {
+	if cognate_error_109 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
 		if id > int64(100) {
 			return php.HTTP(403, "Too far.")
 		}
@@ -77,7 +78,8 @@ func TryControllerAnything(r *web.Request, params []string) *web.Response {
 	_ = id
 	var packet models.Packet
 	_ = packet
-	if cognate_error_138 := func() error {
+	if cognate_error_138 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
 		cognate_go2 := id
 		cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go2, cognate_go2, "App\\Models\\Packet")
 		if err != nil {
@@ -131,7 +133,8 @@ func TryControllerExact(r *web.Request, params []string) *web.Response {
 	_ = id
 	var packet models.Packet
 	_ = packet
-	if cognate_error_21 := func() error {
+	if cognate_error_21 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
 		cognate_go2 := id
 		cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go2, cognate_go2, "App\\Models\\Packet")
 		if err != nil {
@@ -168,7 +171,8 @@ func TryControllerMulti(r *web.Request, params []string) *web.Response {
 	_ = id
 	var packet models.Packet
 	_ = packet
-	if cognate_error_61 := func() error {
+	if cognate_error_61 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
 		cognate_go2 := id
 		cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go2, cognate_go2, "App\\Models\\Packet")
 		if err != nil {
@@ -209,7 +213,8 @@ func TryControllerOrder(r *web.Request, params []string) *web.Response {
 	_ = id
 	var packet models.Packet
 	_ = packet
-	if cognate_error_45 := func() error {
+	if cognate_error_45 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
 		cognate_go2 := id
 		cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go2, cognate_go2, "App\\Models\\Packet")
 		if err != nil {
@@ -259,7 +264,8 @@ func TryControllerParent(r *web.Request, params []string) *web.Response {
 	_ = id
 	var packet models.Packet
 	_ = packet
-	if cognate_error_33 := func() error {
+	if cognate_error_33 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
 		cognate_go2 := id
 		cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go2, cognate_go2, "App\\Models\\Packet")
 		if err != nil {
@@ -303,7 +309,8 @@ func TryControllerReplace(r *web.Request, params []string) *web.Response {
 	_ = id
 	var packet models.Packet
 	_ = packet
-	if cognate_error_97 := func() error {
+	if cognate_error_97 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
 		cognate_go2 := id
 		cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go2, cognate_go2, "App\\Models\\Packet")
 		if err != nil {
@@ -340,7 +347,8 @@ func TryControllerRethrow(r *web.Request, params []string) *web.Response {
 	_ = id
 	var packet models.Packet
 	_ = packet
-	if cognate_error_85 := func() error {
+	if cognate_error_85 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
 		cognate_go2 := id
 		cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go2, cognate_go2, "App\\Models\\Packet")
 		if err != nil {
@@ -377,7 +385,8 @@ func TryControllerUncaught(r *web.Request, params []string) *web.Response {
 	_ = id
 	var packet models.Packet
 	_ = packet
-	if cognate_error_73 := func() error {
+	if cognate_error_73 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
 		cognate_go2 := id
 		cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go2, cognate_go2, "App\\Models\\Packet")
 		if err != nil {

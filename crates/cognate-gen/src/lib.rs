@@ -53,6 +53,9 @@ pub mod php;
 mod php_case;
 pub mod php_ir;
 pub mod php_range;
+/// The generated crate's PHP rules that differ between versions, as the translator needs them.
+#[path = "../templates/laravel-rust/php_version.rs"]
+mod php_version;
 mod relation_keys;
 pub mod report;
 pub mod resolve;
@@ -713,6 +716,7 @@ fn analyze_with_models(
         request_context,
         laravel_major: csrf::laravel_major(&facts),
         rounding: facts.php_range.rounding().ok(),
+        php_versions: facts.php_range.versions(),
         guards: guards::Guards::default(),
         records,
         http_client: r.http_client,
