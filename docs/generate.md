@@ -605,8 +605,15 @@ to PHP as before.
 
 **Whether the app needs PHP.** `needs_php` in `cognate/report.json`, printed after the coverage,
 lists every route, handler, guard and tenant the generated app answers through the PHP app. With
-an empty list it runs on its own, with its own session. With any entry, the `web` routes use PHP's
-session and need the PHP app running. Changing or removing the listed parts makes it independent.
+an empty list it runs on its own. With any entry it needs the PHP app running. Changing or removing
+the listed parts makes it independent.
+
+**Whose session it uses.** `session` in the same report is `php` or `own`, and is left out of an app
+without `web` routes. The `web` routes use PHP's session where PHP answers a forwarded page that has
+one, logs in the users of another guard, resolves the tenant or reads a key the app writes. A call of
+a package and a forwarded route without a session leave the app its own. Behind the connector an app
+with its own session answers every route that has one, or none
+([connector.md](connector.md#compilation)).
 
 **Middleware** with a Laravel Rust counterpart is mapped: `auth` (default guard) →
 `Authenticate`, `guest` → `RedirectIfAuthenticated`, `verified` → `RequireVerifiedEmail`,
@@ -1103,7 +1110,7 @@ password and an unknown email give the same answer, after the same work.
 
 These answer `501`, and the report says why:
 
-- an app that still needs the PHP app and has `web` routes: it shares PHP's session, and a login of its own would
+- an app whose `web` routes use PHP's session (`session` in the report is `php`): a login of its own would
   be a second one. The report's `needs_php` lists what to change;
 - a route without a session, or behind another guard (`auth:sanctum`);
 - credentials other than an email and a password. A condition such as `'active' => 1` is never dropped;

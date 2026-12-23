@@ -146,6 +146,14 @@ A placement file (`{"format": "cognate.placement/1", "routes": {"<route id>": "p
 can give such a route to the target explicitly or move a route back to PHP; it can never give a
 target a route the target didn't register.
 
+**A visitor's session has one owner.** An app with a session of its own (`session` in its report is
+`own`) owns every route that starts one, or none: when PHP answers a single one of them, PHP gets
+them all, and the routes without a session stay where they were. Split, a login on one side would be a
+guest on the other, a flashed message would never show, and a form's token would be refused. A
+placement that asks for the split is an error. An app that uses PHP's session through the bridge
+(`php`) has no such limit. A report that doesn't name the session comes from an older generator:
+the table asks to generate the app again when the routes would be split.
+
 **Throttled routes stay PHP's.** A generated app answers `501` on a throttled route, because its
 framework's limiter doesn't count requests as PHP's does ([generate.md](generate.md#routes)).
 A route whose resolved middleware (php-facts' `middleware_expanded`) names

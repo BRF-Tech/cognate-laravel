@@ -376,7 +376,7 @@ fn analyze_with_models(
     // redirect that needs the session, and the framework's own login (`body_login.rs`), are gaps.
     if (r.redirect_session || r.own_login)
         && !r.routes.web.is_empty()
-        && r.wiring(&facts).is_used()
+        && r.wiring(&facts).shares_session()
     {
         r = analyze_routes(true);
     }
@@ -535,7 +535,7 @@ fn analyze_with_models(
     // The `web` group's CSRF middleware, as the app configures it. It matters where the
     // generated app answers the group's requests with PHP's session: a bridge app.
     let csrf_settings = csrf_config(&facts, &r.routes);
-    let php_session = bridge.is_used() && !r.routes.web.is_empty();
+    let php_session = bridge.shares_session() && !r.routes.web.is_empty();
     bridge_package_config(&mut units, &bridge);
     let mut coverage = r.coverage;
     for f in &r.app_fns {
@@ -797,6 +797,7 @@ fn analyze_with_models(
         routes: r.summary,
         coverage,
         lang: lang_summary,
+        session: (!app.routes.web.is_empty()).then_some(if php_session { "php" } else { "own" }),
         needs_php: report::NeedsPhp::of(&app.bridge, &units),
         units,
         needs_decision: r.decisions,
@@ -1211,7 +1212,11 @@ pub fn summary(report: &Report) -> String {
     if report.needs_php.is_empty() {
         s.push_str("needs the PHP app: no, the generated app runs on its own\n");
     } else {
-        s.push_str("needs the PHP app: yes, and web routes use its session. The app runs on its own once these are changed or removed:\n");
+        s.push_str("needs the PHP app: yes");
+        if report.session == Some("php") {
+            s.push_str(", and web routes use its session");
+        }
+        s.push_str(". The app runs on its own once these are changed or removed:\n");
         for n in &report.needs_php {
             let _ = writeln!(s, "  {}: {}", n.part, n.why);
         }

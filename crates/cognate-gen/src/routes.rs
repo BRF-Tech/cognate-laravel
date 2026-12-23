@@ -139,6 +139,27 @@ pub fn is_web(middleware: &[String]) -> bool {
         .any(|m| m == "web" || WEB_MEMBERS.contains(&m.as_str()))
 }
 
+/// Whether PHP starts a session for a route, Sanctum's for a page of the app's own included. Without the resolved middleware (`middleware_expanded`)
+/// a group or an alias this doesn't know may hold `StartSession`: it counts as one that does.
+pub fn starts_session(r: &PhpRoute) -> bool {
+    match &r.middleware_expanded {
+        Some(expanded) => expanded.iter().any(|m| {
+            let class = m.split_once(':').map_or(m.as_str(), |(class, _)| class);
+            m == "web"
+                || matches!(
+                    class.rsplit('\\').next(),
+                    Some("StartSession" | "EnsureFrontendRequestsAreStateful")
+                )
+        }),
+        None => {
+            is_web(&r.middleware)
+                || r.middleware
+                    .iter()
+                    .any(|m| !m.contains('\\') && m != "api" && m != "Closure")
+        }
+    }
+}
+
 /// Middleware both groups run (route model binding happens in the handler in Laravel Rust).
 const GROUP_NEUTRAL: &[&str] = &[
     "Illuminate\\Routing\\Middleware\\SubstituteBindings",
@@ -892,6 +913,7 @@ pub(crate) fn analyze_with_tables(
                 prefix,
                 packages: packages.into_iter().collect(),
                 routes: 1,
+                session: starts_session(r),
             });
             continue;
         }
@@ -1570,6 +1592,9 @@ fn forward_prefixes(
             continue;
         };
         prefix_of.insert(label.clone(), top.clone());
+        let session = routes
+            .iter()
+            .any(|r| r.label() == *label && starts_session(r));
         let package = owners
             .get(label)
             .map(|(p, _)| p.clone())
@@ -1577,6 +1602,7 @@ fn forward_prefixes(
         match out.iter_mut().find(|f| &f.prefix == top) {
             Some(f) => {
                 f.routes += 1;
+                f.session |= session;
                 if !f.packages.contains(&package) {
                     f.packages.push(package);
                     f.packages.sort();
@@ -1586,6 +1612,7 @@ fn forward_prefixes(
                 prefix: top.clone(),
                 packages: vec![package],
                 routes: 1,
+                session,
             }),
         }
     }
