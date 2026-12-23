@@ -1007,6 +1007,9 @@ pub struct AppQuery {
     /// The eager loads whose related model PHP soft-deletes: (the path of the relations' fields,
     /// the related model). `None`: not known.
     pub soft_with: Option<Vec<(String, String)>>,
+    /// `withCount()`: each relation's field and, where PHP soft-deletes the related model, that
+    /// model: its deleted rows aren't counted.
+    pub counts: Vec<(String, Option<String>)>,
 }
 
 /// The binding of `findOrFail()`'s key as the app gave it ([`AppQuery::find_key`]).
@@ -1036,6 +1039,16 @@ pub enum QEnd {
     Update(Vec<(String, E)>),
     /// `pluck('col')` a loop goes over: the column's values in its own type (v0.11).
     PluckList(String),
+}
+
+impl QEnd {
+    /// Whether the query gives models, which hold what it loads and counts.
+    pub fn gives_models(&self) -> bool {
+        matches!(
+            self,
+            QEnd::Get | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
+        )
+    }
 }
 
 /// App-level statements (`S::App`).
@@ -4511,6 +4524,7 @@ impl T<'_, '_> {
                                     | "updateOrCreate"
                                     | "firstOrNew"
                                     | "with"
+                                    | "withCount"
                                     | "find"
                                     | "findOrFail"
                                     | "count"
@@ -4726,6 +4740,7 @@ const APP_QUERY: &[&str] = &[
     "sharedLock",
     "lock",
     "with",
+    "withCount",
     "get",
     "first",
     "firstOrFail",
@@ -8128,6 +8143,7 @@ impl T<'_, '_> {
             find_key: None,
             soft: m.soft,
             soft_with: None,
+            counts: Vec::new(),
         };
         // PHP's `SoftDeletingScope`, which `withTrashed()` and `onlyTrashed()` replace.
         let trashed = |l: &(&str, &[php::Arg])| {
@@ -8201,6 +8217,9 @@ impl T<'_, '_> {
             return None;
         }
         q.soft_with = self.soft_loads(&m.name, &q.with);
+        if !self.counts_in_order(line, &m, &q) {
+            return None;
+        }
         if let Some(app) = self.app()
             && app.kept_models.contains_key(&m.class)
         {
@@ -8320,6 +8339,7 @@ impl T<'_, '_> {
                 find_key: None,
                 soft: true,
                 soft_with: None,
+                counts: Vec::new(),
             };
             let (mut ended, mut create, mut ty) = (false, None, Ty::Models(m.name.clone()));
             self.query_link(
@@ -8751,6 +8771,10 @@ impl T<'_, '_> {
                     return None;
                 }
             },
+            ("withCount", _) => {
+                let counted = self.counted(line, m, args)?;
+                q.counts.extend(counted);
+            }
             // Eager loading: relation reads query where they stand in the generated code, so a
             // load ahead changes nothing PHP shows, nested (`items.product`) or not, as long as
             // every segment is a relation of the model before it. A constrained load (a closure)
