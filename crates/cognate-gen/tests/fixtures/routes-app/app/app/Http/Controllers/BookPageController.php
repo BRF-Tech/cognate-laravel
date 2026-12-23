@@ -32,4 +32,14 @@ class BookPageController
     {
         return BookResource::collection(Book::where('pages', '>', 100)->orderBy('id')->paginate(1)->onEachSide(1)->withQueryString());
     }
+
+    public function simple()
+    {
+        return Book::orderBy('id')->simplePaginate(8)->withQueryString();
+    }
+
+    public function rest(Request $request)
+    {
+        return BookResource::collection(Book::with('shelf')->orderBy('id')->simplePaginate($request->integer('per_page')));
+    }
 }

@@ -1,4 +1,4 @@
-//! `->paginate()`: the page's models in the variable itself and what the paginator knows besides
+//! `->paginate()` and `->simplePaginate()`: the page's models in the variable itself and what the paginator knows besides
 //! them (the total, the page, the size, the path, the query) in a second one, as JSON
 //! (`page.rs` / `page.go` read it). What the paginator hasn't here is a gap: the variable's type is
 //! [`Ty::Page`], which no other rule takes (laravel-framework 12.78 and 13.46,
@@ -19,7 +19,7 @@ fn state_of(var: &str) -> String {
 /// The methods that change a paginator and give it back.
 const FLUENT: &[&str] = &["withQueryString", "appends", "onEachSide"];
 
-/// A `->paginate(..)` chain: the call, and the paginator methods after it, in order.
+/// A `->paginate(..)` or `->simplePaginate(..)` chain: the call, and the paginator methods after it, in order.
 struct Chain<'a> {
     call: &'a Expr,
     after: Vec<(&'a str, &'a [php::Arg])>,
@@ -31,7 +31,7 @@ fn chain(e: &Expr) -> Option<Chain<'_>> {
     loop {
         match at {
             Expr::MethodCall { method, .. } | Expr::StaticCall { method, .. }
-                if method == "paginate" =>
+                if matches!(method.as_str(), "paginate" | "simplePaginate") =>
             {
                 after.reverse();
                 return Some(Chain { call: at, after });
@@ -171,8 +171,10 @@ impl T<'_, '_> {
                 format!("`${name}`"),
             );
         }
-        let args = match chain.call {
-            Expr::MethodCall { args, .. } | Expr::StaticCall { args, .. } => args.as_slice(),
+        let (args, simple) = match chain.call {
+            Expr::MethodCall { args, method, .. } | Expr::StaticCall { args, method, .. } => {
+                (args.as_slice(), method == "simplePaginate")
+            }
             _ => return None,
         };
         let per_page = match args {
@@ -232,7 +234,7 @@ impl T<'_, '_> {
         total.with.clear();
         total.with_rust.clear();
         let known = E::Var(state.clone(), Ty::Json);
-        page.end = QEnd::Page(Box::new(known.clone()));
+        page.end = QEnd::Page(Box::new(known), simple);
 
         let mut sides = 3;
         let mut query = false;
@@ -258,7 +260,7 @@ impl T<'_, '_> {
         self.needs_request = true;
         self.app()?.pages.set(true);
         let value = E::App(Box::new(AppE::PageState {
-            total: Box::new(E::App(count)),
+            total: Box::new(if simple { E::Int(-1) } else { E::App(count) }),
             per_page: Box::new(per_page),
             sides,
             query,
@@ -276,7 +278,7 @@ impl T<'_, '_> {
             S::Let {
                 name: state,
                 value,
-                mutable: false,
+                mutable: simple,
             },
             S::Let {
                 name: name.to_owned(),

@@ -35,6 +35,8 @@ Route::middleware('api')->controller(BookPageController::class)->group(function 
     Route::get('api/pages/own', 'own');
     Route::get('api/pages/shelves/{shelf}', 'json');
     Route::get('api/pages/kept', 'kept');
+    Route::get('api/pages/simple', 'simple');
+    Route::get('api/pages/rest', 'rest');
 });
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 
@@ -52,6 +54,8 @@ foreach ([
     'api/pages/shelves/1', 'api/pages/shelves/2', 'api/pages/shelves/9',
     'api/pages/shelves/1?b=2&a=%20x%20&page=2&c=&d=%C3%A9%2F~+z', 'api/pages/shelves/1?q=1&q=2',
     'api/pages/kept?sort=name&page=12', 'api/pages/kept?page=27', 'api/pages/kept?page=5',
+    'api/pages/simple', 'api/pages/simple?page=2&a=1', 'api/pages/simple?page=4', 'api/pages/simple?page=5',
+    'api/pages/rest', 'api/pages/rest?page=2', 'api/pages/rest?per_page=30',
 ] as $path) {
     $request = Illuminate\Http\Request::create('/'.$path, 'GET', server: ['HTTP_ACCEPT' => 'application/json']);
     $response = $kernel->handle($request);

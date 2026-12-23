@@ -1045,7 +1045,7 @@ impl T<'_, '_> {
             if last
                 && !matches!(
                     method,
-                    "get" | "paginate" | "all" | "first" | "firstOrFail" | "find" | "findOrFail" | "sole"
+                    "get" | "paginate" | "simplePaginate" | "all" | "first" | "firstOrFail" | "find" | "findOrFail" | "sole"
                 )
             {
                 return Held::unsure(format!("the model comes from `{method}()`"));

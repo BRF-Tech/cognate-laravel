@@ -1279,6 +1279,48 @@
         ],
         "explicit_bindings": [],
         "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/pages/simple",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookPageController@simple",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookPageController.php:36",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 64,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/pages/rest",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BookPageController@rest",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BookPageController.php:41",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 65,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [

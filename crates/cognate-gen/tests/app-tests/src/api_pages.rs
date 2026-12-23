@@ -32,7 +32,7 @@ async fn a_page_answers_as_php(app: laravel::Application) -> laravel::Result<()>
     }
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/api-pages.json")).unwrap();
-    assert_eq!(cases.len(), 26);
+    assert_eq!(cases.len(), 33);
 
     let mut wrong = Vec::new();
     for case in &cases {

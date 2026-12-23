@@ -653,7 +653,7 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
     }
     match end {
         QEnd::Get => {}
-        QEnd::Page(x) => each_call(x, f),
+        QEnd::Page(x, _) => each_call(x, f),
         QEnd::First => {}
         QEnd::FirstOrFail => {}
         QEnd::Count => {}

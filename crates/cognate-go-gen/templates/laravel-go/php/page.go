@@ -14,15 +14,15 @@ import (
 	"go.laravel.com/web"
 )
 
-// PageState is what PHP's length-aware paginator knows besides its models: the total rows, the
+// PageState is what PHP's paginator knows besides its models: the total rows (-1: not counted), the
 // call's $perPage (0: the model's own 15), the request's page and URL, and its query when the
 // paginator carries it (LengthAwarePaginator, PaginationState).
 func PageState(r *web.Request, total, perPage, sides int64, withQuery bool, previous, next string) (any, error) {
 	if perPage == 0 {
 		perPage = 15
 	}
-	if perPage < 0 {
-		return nil, NotTranslatedHere("a page of a negative size")
+	if perPage < 0 || perPage == math.MaxInt64 {
+		return nil, NotTranslatedHere("a page of this size")
 	}
 	page := pageNumber(InputOpt(r, "page"))
 	if page == math.MaxInt64 || page-1 > math.MaxInt64/perPage {
@@ -35,16 +35,9 @@ func PageState(r *web.Request, total, perPage, sides int64, withQuery bool, prev
 			return nil, err
 		}
 	}
-	last := total / perPage
-	if total%perPage > 0 {
-		last++
-	}
-
-	return Object{
-		{Key: "total", Value: total},
+	known := Object{
 		{Key: "per_page", Value: perPage},
 		{Key: "current_page", Value: page},
-		{Key: "last_page", Value: max(last, 1)},
 		{Key: "on_each_side", Value: sides},
 		{Key: "path", Value: strings.TrimRight(Root(r)+r.URL.EscapedPath(), "/")},
 		{Key: "page_name", Value: "page"},
@@ -52,7 +45,41 @@ func PageState(r *web.Request, total, perPage, sides int64, withQuery bool, prev
 		{Key: "fragment", Value: nil},
 		{Key: "previous", Value: previous},
 		{Key: "next", Value: next},
-	}, nil
+	}
+	// Without a count, SimplePage says whether a page follows.
+	if total >= 0 {
+		last := total / perPage
+		if total%perPage > 0 {
+			last++
+		}
+		known.Set("total", total)
+		known.Set("last_page", max(last, 1))
+	}
+
+	return known, nil
+}
+
+// SimplePage is a simplePaginate()'s page without the row read past it, and what the paginator
+// knows with whether a page follows.
+func SimplePage[M any](state any, rows []M) (any, []M) {
+	known, _ := state.(Object)
+	size := pageInt(state, "per_page")
+	more := int64(len(rows)) > size
+	known.Set("has_more", more)
+	if more {
+		rows = rows[:size]
+	}
+
+	return known, rows
+}
+
+// pageFollows says whether a page follows.
+func pageFollows(state any) bool {
+	if more, ok := pageValue(state, "has_more").(bool); ok {
+		return more
+	}
+
+	return pageInt(state, "current_page") < pageInt(state, "last_page")
 }
 
 // pageNumber is filter_var($page, FILTER_VALIDATE_INT), 1 for what isn't a page's number.
@@ -142,8 +169,12 @@ func PageOffset(state any) int {
 	return int((pageInt(state, "current_page") - 1) * pageInt(state, "per_page"))
 }
 
-// PageLimit is the most rows of a page.
+// PageLimit is the rows to read for a page: one more where the paginator doesn't count them.
 func PageLimit(state any) int {
+	if pageValue(state, "total") == nil {
+		return int(pageInt(state, "per_page")) + 1
+	}
+
 	return int(pageInt(state, "per_page"))
 }
 
@@ -222,8 +253,22 @@ func PageArray(state, data any, count int) any {
 		first := (page-1)*perPage + 1
 		from, to = first, first+int64(count)-1
 	}
-	next, _ := pageLink(state, page < last, page+1)
+	next, _ := pageLink(state, pageFollows(state), page+1)
 	previous, _ := pageLink(state, page > 1, page-1)
+	if pageValue(state, "total") == nil {
+		return Object{
+			{Key: "current_page", Value: page},
+			{Key: "current_page_url", Value: PageURL(state, page)},
+			{Key: "data", Value: data},
+			{Key: "first_page_url", Value: PageURL(state, 1)},
+			{Key: "from", Value: from},
+			{Key: "next_page_url", Value: next},
+			{Key: "path", Value: pageValue(state, "path")},
+			{Key: "per_page", Value: perPage},
+			{Key: "prev_page_url", Value: previous},
+			{Key: "to", Value: to},
+		}
+	}
 
 	return Object{
 		{Key: "current_page", Value: page},

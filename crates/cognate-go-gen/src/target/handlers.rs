@@ -5635,16 +5635,20 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.uses("app/models");
         let marks = with.join(", ");
         Ok(match &q.end {
-            QEnd::Get | QEnd::Page(_) => {
+            QEnd::Get | QEnd::Page(..) => {
                 self.uses("app/php");
                 let b = match &q.end {
-                    QEnd::Page(state) => {
+                    QEnd::Page(state, _) => {
                         let (state, _) = self.expr(state)?;
                         format!("{b}.Offset(php.PageOffset({state})).Limit(php.PageLimit({state}))")
                     }
                     _ => b,
                 };
                 let t = self.fallible(format!("php.Get(r, {b})"));
+                if let QEnd::Page(state, true) = &q.end {
+                    let (state, _) = self.expr(state)?;
+                    self.line(&format!("{state}, {t} = php.SimplePage({state}, {t})"));
+                }
                 if !with.is_empty() {
                     self.uses("app/php");
                     for l in mark_lines(&t, "rows", &marks, &paths) {
@@ -5893,8 +5897,8 @@ impl<'a, 'c> Gen<'a, 'c> {
             | QEnd::PluckCast(..)
             | QEnd::GetFields(_)
             | QEnd::Get
-            | QEnd::Page(_) => {
-                let empty = if matches!(q.end, QEnd::Get | QEnd::Page(_)) {
+            | QEnd::Page(..) => {
+                let empty = if matches!(q.end, QEnd::Get | QEnd::Page(..)) {
                     format!("{go}{{}}")
                 } else {
                     "[]any{}".to_owned()

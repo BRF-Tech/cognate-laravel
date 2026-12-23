@@ -60,8 +60,8 @@ func TestAPageAnswersAsPHP(t *testing.T) {
 		Body   string `json:"body"`
 	}
 	read("api-pages.json", &cases)
-	if len(cases) != 26 {
-		t.Fatalf("%d cases, want 26", len(cases))
+	if len(cases) != 33 {
+		t.Fatalf("%d cases, want 33", len(cases))
 	}
 	app := routesApp(t)
 	for _, c := range cases {

@@ -92,4 +92,6 @@ Route::middleware('api')->controller(\App\Http\Controllers\BookPageController::c
     Route::get('api/pages/own', 'own');
     Route::get('api/pages/shelves/{shelf}', 'json');
     Route::get('api/pages/kept', 'kept');
+    Route::get('api/pages/simple', 'simple');
+    Route::get('api/pages/rest', 'rest');
 });

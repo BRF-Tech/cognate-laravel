@@ -1504,21 +1504,26 @@ fn query(q: &AppQuery) -> String {
     if !q.with_rust.is_empty()
         && matches!(
             q.end,
-            QEnd::Get | QEnd::Page(_) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
+            QEnd::Get | QEnd::Page(..) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
         )
     {
         let _ = write!(s, ".with({})", eager_tree(&q.with_rust));
     }
     let run = match &q.end {
         QEnd::Get => format!("{s}.get().await?"),
-        QEnd::Page(state) => {
+        QEnd::Page(state, simple) => {
             let state = match &**state {
-                E::Var(name, _) => format!("&{name}"),
-                other => format!("&{}", expr(other)),
+                E::Var(name, _) => name.clone(),
+                other => expr(other),
             };
-            format!(
-                "{s}.offset(crate::http::page::offset({state})).limit(crate::http::page::limit({state})).get().await?"
-            )
+            let rows = format!(
+                "{s}.offset(crate::http::page::offset(&{state})).limit(crate::http::page::limit(&{state})).get().await?"
+            );
+            if *simple {
+                format!("crate::http::page::simple(&mut {state}, {rows})")
+            } else {
+                rows
+            }
         }
         QEnd::First => format!("{s}.first().await?"),
         QEnd::FirstOrFail => found_or_missing(&format!("{s}.first().await?"), &q.class, false),
@@ -1571,7 +1576,7 @@ fn query(q: &AppQuery) -> String {
     let mut run = run;
     for (binding, value, _) in q.guards.iter().rev() {
         let empty = match &q.end {
-            QEnd::Get | QEnd::Page(_) => "Vec::new()".to_owned(),
+            QEnd::Get | QEnd::Page(..) => "Vec::new()".to_owned(),
             QEnd::First | QEnd::Find(_, false) => "None".to_owned(),
             QEnd::Count => "0_i64".to_owned(),
             QEnd::Exists => "false".to_owned(),

@@ -5,7 +5,7 @@
 use laravel::http::Request;
 use serde_json::{Map, Value, json};
 
-/// What the paginator knows: `total` rows, `$perPage` of the call (0: the model's own 15), the
+/// What the paginator knows: `total` rows (-1: not counted), `$perPage` of the call (0: the model's own 15), the
 /// request's page and URL, and its query when the paginator carries it.
 pub async fn state(
     request: &mut Request,
@@ -17,8 +17,8 @@ pub async fn state(
     next: String,
 ) -> laravel::Result<Value> {
     let per_page = if per_page == 0 { 15 } else { per_page };
-    if per_page < 0 {
-        return Err(crate::php::not_translated("a page of a negative size"));
+    if per_page < 0 || per_page == i64::MAX {
+        return Err(crate::php::not_translated("a page of this size"));
     }
     let page = page_number(crate::http::middleware::input_value(request, "page").await?);
     if (page - 1).checked_mul(per_page).is_none() || page == i64::MAX {
@@ -30,11 +30,9 @@ pub async fn state(
         Vec::new()
     };
     let path = format!("{}{}", request.origin(), request.path());
-    Ok(json!({
-        "total": total,
+    let mut known = json!({
         "per_page": per_page,
         "current_page": page,
-        "last_page": (total / per_page + i64::from(total % per_page > 0)).max(1),
         "on_each_side": sides,
         "path": path.trim_end_matches('/'),
         "page_name": "page",
@@ -42,7 +40,29 @@ pub async fn state(
         "fragment": null,
         "previous": previous,
         "next": next,
-    }))
+    });
+    // Without a count, `simple()` says whether a page follows.
+    if total >= 0 {
+        known["total"] = json!(total);
+        known["last_page"] = json!((total / per_page + i64::from(total % per_page > 0)).max(1));
+    }
+    Ok(known)
+}
+
+/// The rows of a `simplePaginate()`'s page, without the one read past it.
+#[allow(dead_code)]
+pub fn simple<M>(state: &mut Value, mut rows: Vec<M>) -> Vec<M> {
+    let size = usize::try_from(int(state, "per_page")).unwrap_or(usize::MAX);
+    state["has_more"] = json!(rows.len() > size);
+    rows.truncate(size);
+    rows
+}
+
+/// Whether a page follows.
+fn more(state: &Value) -> bool {
+    state["has_more"]
+        .as_bool()
+        .unwrap_or_else(|| int(state, "current_page") < int(state, "last_page"))
 }
 
 /// `filter_var($page, FILTER_VALIDATE_INT)`, 1 for what isn't a page's number.
@@ -119,9 +139,10 @@ pub fn offset(state: &Value) -> u64 {
     u64::try_from((int(state, "current_page") - 1) * int(state, "per_page")).unwrap_or(0)
 }
 
-/// The most rows of a page.
+/// The rows to read for a page: one more where the paginator doesn't count them.
 pub fn limit(state: &Value) -> u64 {
-    u64::try_from(int(state, "per_page")).unwrap_or(0)
+    let more = i64::from(state["total"].is_null());
+    u64::try_from(int(state, "per_page").saturating_add(more)).unwrap_or(0)
 }
 
 /// `$paginator->page_url($page)`.
@@ -202,19 +223,37 @@ pub fn page_array(state: Value, data: Value) -> Value {
     );
     let count = data.as_array().map_or(0, |rows| rows.len() as i64);
     let from = (page - 1) * per_page + 1;
+    let next = more(&state).then(|| page_url(&state, page + 1));
+    let previous = (page > 1).then(|| page_url(&state, page - 1));
+    let to = (count > 0).then_some(from + count - 1);
+    let from = (count > 0).then_some(from);
+    if state["total"].is_null() {
+        return json!({
+            "current_page": page,
+            "current_page_url": page_url(&state, page),
+            "data": data,
+            "first_page_url": page_url(&state, 1),
+            "from": from,
+            "next_page_url": next,
+            "path": state["path"],
+            "per_page": per_page,
+            "prev_page_url": previous,
+            "to": to,
+        });
+    }
     json!({
         "current_page": page,
         "data": data,
         "first_page_url": page_url(&state, 1),
-        "from": (count > 0).then_some(from),
+        "from": from,
         "last_page": last,
         "last_page_url": page_url(&state, last),
         "links": links(&state),
-        "next_page_url": (page < last).then(|| page_url(&state, page + 1)),
+        "next_page_url": next,
         "path": state["path"],
         "per_page": per_page,
-        "prev_page_url": (page > 1).then(|| page_url(&state, page - 1)),
-        "to": (count > 0).then_some(from + count - 1),
+        "prev_page_url": previous,
+        "to": to,
         "total": state["total"],
     })
 }

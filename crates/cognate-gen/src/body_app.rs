@@ -817,7 +817,7 @@ pub enum AppE {
     /// (`crate::http::middleware::input_value`).
     InputValue(String),
     /// What `->paginate()`'s paginator knows besides its models, as JSON (`body_page.rs`): the
-    /// total rows, the call's `$perPage` (0: the model's own), the pages beside the current one,
+    /// total rows (-1: a `simplePaginate()`, which doesn't count), the call's `$perPage` (0: the model's own), the pages beside the current one,
     /// whether it carries the request's query, and its links' words.
     PageState {
         total: Box<E>,
@@ -996,8 +996,9 @@ pub enum QEnd {
     Update(Vec<(String, E)>),
     /// `pluck('col')` a loop goes over: the column's values in its own type (v0.11).
     PluckList(String),
-    /// The page's rows (`PageState`): `offset(..)->limit(..)->get()`.
-    Page(Box<E>),
+    /// The page's rows (`PageState`): `offset(..)->limit(..)->get()`. With `true`, a
+    /// `simplePaginate()`: one row more is read, which only tells that another page follows.
+    Page(Box<E>, bool),
 }
 
 /// App-level statements (`S::App`).
@@ -4534,7 +4535,7 @@ pub(super) fn eager_paths(v: &E) -> Option<std::collections::BTreeSet<String>> {
         || q.with_rust.len() != q.with.len()
         || !matches!(
             q.end,
-            QEnd::Get | QEnd::Page(_) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
+            QEnd::Get | QEnd::Page(..) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
         )
         || !q.guards.is_empty()
     {
