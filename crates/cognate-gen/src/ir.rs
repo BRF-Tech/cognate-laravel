@@ -134,7 +134,12 @@ pub struct HttpSettings {
     pub login: Option<String>,
     /// Where the `guest` middleware sends a logged-in user.
     pub home: String,
+    /// The input the app leaves out of `TrimStrings` ([`TRIM_EXCEPT`] aside), as `Str::is()` takes it.
+    pub trim_except: Vec<String>,
 }
+
+/// The input Laravel's `TrimStrings` leaves as it is.
+pub const TRIM_EXCEPT: &[&str] = &["current_password", "password", "password_confirmation"];
 
 impl Default for HttpSettings {
     fn default() -> Self {
@@ -143,6 +148,7 @@ impl Default for HttpSettings {
             proxies: Vec::new(),
             login: None,
             home: "/".to_owned(),
+            trim_except: Vec::new(),
         }
     }
 }

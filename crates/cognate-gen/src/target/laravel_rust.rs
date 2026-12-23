@@ -1079,6 +1079,17 @@ mod service_guard_tests {
 fn php_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
     s.push_str(include_str!("../../templates/laravel-rust/php.rs"));
+    let except: Vec<String> = crate::ir::TRIM_EXCEPT
+        .iter()
+        .copied()
+        .chain(app.http.trim_except.iter().map(String::as_str))
+        .map(lit)
+        .collect();
+    let _ = write!(
+        s,
+        "\n/// The input `TrimStrings` leaves as it is: Laravel's own and the app's (`*` for any text).\nconst TRIM_EXCEPT: &[&str] = &[{}];\n",
+        except.join(", ")
+    );
     s.push_str(match app.driver {
         Driver::Postgres => "\npub use self::float_param as db_float_param;\n",
         Driver::Sqlite => "\npub use self::sqlite_float_param as db_float_param;\n",
@@ -2370,7 +2381,7 @@ pub async fn input_value(
         .get(key)
         .cloned()
         .or_else(|| bracketed(&tree, key))
-        .map(input_clean))
+        .map(|v| crate::php::cleaned(key, v)))
 }
 
 /// The values of the keys `key[..]` in order, when there are any: an array.
@@ -2386,25 +2397,6 @@ fn bracketed(
     (!values.is_empty()).then_some(serde_json::Value::Array(values))
 }
 
-/// What `TrimStrings` and `ConvertEmptyStringsToNull` make of an input value.
-fn input_clean(v: serde_json::Value) -> serde_json::Value {
-    match v {
-        serde_json::Value::String(s) => {
-            let t = s.trim_matches(|c: char| c.is_whitespace() || matches!(c, '\u{feff}' | '\u{200b}' | '\u{200e}'));
-            if t.is_empty() {
-                serde_json::Value::Null
-            } else {
-                serde_json::Value::String(t.to_owned())
-            }
-        }
-        serde_json::Value::Array(a) => serde_json::Value::Array(a.into_iter().map(input_clean).collect()),
-        serde_json::Value::Object(o) => {
-            serde_json::Value::Object(o.into_iter().map(|(k, v)| (k, input_clean(v))).collect())
-        }
-        other => other,
-    }
-}
-
 /// `$request->validate([...])`'s array, as Laravel's `Validator::validated()` builds it: each
 /// rule's key the request's input has (PHP's `input()`, src/http/php_input.rs), in the rules'
 /// order, as the global `TrimStrings` and `ConvertEmptyStringsToNull` left it (text trimmed, `""`
@@ -2418,7 +2410,7 @@ pub async fn validated_json(
     let mut out = serde_json::Map::new();
     for key in keys {
         if let Some(v) = tree.get(*key) {
-            out.insert((*key).to_owned(), input_clean(v.clone()));
+            out.insert((*key).to_owned(), crate::php::cleaned(key, v.clone()));
         }
     }
     Ok(serde_json::Value::Object(out))
@@ -2530,10 +2522,7 @@ pub fn query_text(request: &laravel::http::Request, key: &str) -> Option<String>
         }
     }
     found
-        .map(|s| {
-            s.trim_matches(|c: char| c.is_whitespace() || matches!(c, '\u{feff}' | '\u{200b}' | '\u{200e}'))
-                .to_owned()
-        })
+        .map(|s| crate::php::trimmed(key, &s).to_owned())
         .filter(|s| !s.is_empty())
 }
 
@@ -4689,9 +4678,9 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
             // request and validates it first, where the `Valid<T>` extractor did.
             HParam::Valid { var, input, .. } => {
                 args.push("mut request: laravel::http::Request".to_owned());
-                let _ = write!(
+                let _ = writeln!(
                     valid_prelude,
-                    "    let {} = crate::http::rules::validate::<{input}>(&mut request).await?;\n",
+                    "    let {} = crate::http::rules::validate::<{input}>(&mut request).await?;",
                     names::ident(var)
                 );
             }

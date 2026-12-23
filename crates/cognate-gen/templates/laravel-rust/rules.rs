@@ -108,42 +108,24 @@ where
     }
 }
 
-/// The input after `TrimStrings` (which leaves the password fields) and
-/// `ConvertEmptyStringsToNull`, its JSON objects as PHP's arrays.
+/// The input as PHP's `TrimStrings` and `ConvertEmptyStringsToNull` leave it, its JSON objects as
+/// PHP's arrays.
 pub fn input(tree: Map<String, Value>) -> Map<String, Value> {
     tree.into_iter()
         .map(|(key, value)| {
-            let trims = !matches!(key.as_str(), "current_password" | "password" | "password_confirmation");
-            let value = php_value(value, trims);
+            let value = php_value(crate::php::cleaned(&key, value));
             (key, value)
         })
         .collect()
 }
 
-/// The characters `Str::trim()` takes off: `\s`, `INVISIBLE_CHARACTERS` and PHP's own `trim()`'s.
-fn trims_off(c: char) -> bool {
-    c.is_whitespace()
-        || matches!(c,
-            '\0' | '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180e}'
-            | '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2065}' | '\u{206a}'..='\u{206f}' | '\u{2800}' | '\u{3164}'
-            | '\u{feff}' | '\u{ffa0}' | '\u{1d159}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0020}')
-}
-
-fn php_value(v: Value, trims: bool) -> Value {
+fn php_value(v: Value) -> Value {
     match v {
-        Value::String(s) => {
-            let t = if trims {
-                s.trim_matches(trims_off)
-            } else {
-                s.as_str()
-            };
-            if t.is_empty() { Value::Null } else { Value::String(t.to_owned()) }
-        }
-        Value::Array(a) => Value::Array(a.into_iter().map(|v| php_value(v, true)).collect()),
+        Value::Array(a) => Value::Array(a.into_iter().map(php_value).collect()),
         Value::Object(o) => {
             // PHP has one array type: the keys 0, 1, .. in order are a list, and `{}` is `[]`.
             let list = o.keys().enumerate().all(|(i, k)| *k == i.to_string());
-            let mut entries = o.into_iter().map(|(k, v)| (k, php_value(v, true)));
+            let mut entries = o.into_iter().map(|(k, v)| (k, php_value(v)));
             if list {
                 Value::Array(entries.by_ref().map(|(_, v)| v).collect())
             } else {
@@ -1817,11 +1799,12 @@ pub fn column_float(key: &str, v: Value) -> laravel::Result<f64> {
 
 pub fn opt_column_float(key: &str, v: Value) -> laravel::Result<Option<f64>> {
     match &v {
-        Value::Number(n) if n.as_i64().is_some_and(|i| i.unsigned_abs() < 1 << 53) => Ok(n.as_f64()),
+        Value::Number(n) if n.as_i64().is_some_and(|i| i.unsigned_abs() < 100_000_000_000_000) => Ok(n.as_f64()),
         Value::String(s) => {
             let body = s.strip_prefix('-').unwrap_or(s);
             let (int, frac) = body.split_once('.').unwrap_or((body, "0"));
-            if digits(int) && digits(frac) && body.len() <= 16 {
+            // What PHP binds as text the driver binds as a float, which keeps 14 digits.
+            if digits(int) && digits(frac) && int.len() + frac.len() <= 14 {
                 return Ok(s.parse().ok());
             }
             Err(other_type(key))
