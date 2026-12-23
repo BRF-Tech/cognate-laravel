@@ -8,7 +8,12 @@ use app::http::rules::{Rule, Rules, check, input};
 use serde_json::{Map, Value};
 
 fn app() -> laravel::Application {
-    crate::routes_app(&[])
+    crate::routes_app(&[
+        ("DB_CONNECTION", "orders"),
+        ("DATABASE_URL", "sqlite::memory:"),
+        ("DB_WRITE_URL", ""),
+        ("DB_READ_HOSTS", ""),
+    ])
 }
 
 /// PHP's `===` on what the answers hold: `7` and `7.0` differ.
@@ -47,6 +52,18 @@ fn leak(text: &str) -> &'static str {
 #[laravel::test(app = app)]
 async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
     let _ = &app;
+    // The rows rules.php has.
+    for sql in [
+        "CREATE TABLE barges (id INTEGER PRIMARY KEY, name VARCHAR NOT NULL)",
+        "INSERT INTO barges (id, name) VALUES (1, 'rope'), (7, 'tin')",
+    ] {
+        laravel::db::default_connection()
+            .unwrap()
+            .query(laravel::db::AssertSqlSafe(sql.to_owned()))
+            .unprepared()
+            .await
+            .unwrap();
+    }
     let table: Value = serde_json::from_str(include_str!("../../fixtures/rules.json")).unwrap();
     let bodies: Vec<Map<String, Value>> = table["bodies"]
         .as_array()
@@ -91,7 +108,10 @@ async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
             let php = &answers[at(1).unwrap()];
             let ours = match check(&rules, data, &Vec::new(), &[]).await {
                 Err(error) => {
-                    assert_eq!(error.status().as_u16(), 501, "{error}");
+                    if error.status().as_u16() != 501 {
+                        wrong.push(format!("{} {}: {error}", set["rules"], Value::from(data.clone())));
+                        continue;
+                    }
                     *left.entry(error.to_string()).or_default() += 1;
                     continue;
                 }
