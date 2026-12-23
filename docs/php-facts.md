@@ -16,8 +16,8 @@ PHP can produce come from `vendor/bin/cognate-facts`, a command in the Composer 
   (`middleware_expanded`, from `Router::gatherRouteMiddleware`: a throttle inside a group, such
   as the one `throttleApi()` puts in the `api` group, shows only there), all read from the
   booted app's router by `php/src/Audit/Facts/route-wheres.php`. The router knows the groups
-  once the HTTP kernel is built, so the script builds it (its constructor only: no request, no
-  middleware); a route whose list still names an unresolved group or alias gets no
+  once the HTTP kernel is built, so the script builds it, before the providers boot as a web
+  request does (its constructor only: no request, no middleware); a route whose list still names an unresolved group or alias gets no
   `middleware_expanded`, and when the kernel can't be built no route gets it and the facts carry
   a warning. Each route also carries its handler's route model bindings (`bindings`: per
   parameter the router binds implicitly, the model class, the column the binding queries and
@@ -34,7 +34,15 @@ PHP can produce come from `vendor/bin/cognate-facts`, a command in the Composer 
   booted app loaded, in the order it registered them (`php/src/Audit/Facts/providers.php`), and
   the listeners the booted app's event dispatcher holds for each of the app's own event classes,
   in the order it calls them (`php/src/Audit/Facts/events.php`), and whether the booted app lifts
-  mass assignment's guards or makes a dropped key throw (`php/src/Audit/Facts/mass-assignment.php`);
+  mass assignment's guards or makes a dropped key throw (`php/src/Audit/Facts/mass-assignment.php`),
+  and the middleware a route runs without `route:list` naming it: the HTTP kernel's global list,
+  every group's members and what each alias stands for (`http_middleware`,
+  `php/src/Audit/Facts/http-middleware.php`), whoever set them: `bootstrap/app.php`,
+  `app/Http/Kernel.php`, a service provider or a package. The app is booted as for a web request,
+  the HTTP kernel first and then the providers, with `APP_ENV=production`, so what a package adds
+  for local development only isn't there. No request is handled: a middleware that a provider
+  or another middleware adds only for some requests (`if (request()->is('admin*'))`) isn't
+  there either, and neither the facts nor the generator can see it;
 - **models** from `php artisan model:show --json`, one call per model;
 - **lazy loading** (optional) recorded while the app's test suite runs.
 
@@ -70,7 +78,7 @@ the PHP binary that runs it for every child process; `--php` picks another.
 | `setup` | copy the app, write a throwaway `.env`, `composer install --no-scripts`, `composer require --dev` brf-tech/cognate-laravel and Larastan into the copy, `php artisan package:discover` | nothing else can run if the copy or the install fails; if only Larastan can't be added (status `partial`) the artisan stages still run |
 | `phpstan` | PHPStan with Larastan and the Cognate collectors over the app's own autoloaded code | `types` stays empty |
 | `migrate` | `php artisan migrate --force` on the copy's empty SQLite database, so `model:show` sees columns; then the tenant migrations, one file at a time, on a second one (see [Tenant migrations](#tenant-migrations)) | warning; `model:show` sees the tables that did get created. A failed tenant migration is a warning naming the file, and the files after it still run |
-| `route:list` | `php artisan route:list --json`, then `route-wheres.php`, `providers.php`, `events.php` and `mass-assignment.php` in the booted app | `laravel.routes` stays empty; a failure of one of the scripts is a warning (`laravel.providers`, `laravel.events` or `laravel.mass_assignment` is left out) |
+| `route:list` | `php artisan route:list --json`, then `route-wheres.php`, `providers.php`, `events.php`, `mass-assignment.php` and `http-middleware.php` in the booted app | `laravel.routes` stays empty; a failure of one of the scripts is a warning (`laravel.providers`, `laravel.events` or `laravel.mass_assignment` is left out), but one of `http-middleware.php` an error: `laravel.http_middleware` is left out, the stage is `partial`, and the generators answer 501 on every route |
 | `model:show` | `php artisan model:show <class> --json` for every non-abstract model, in parallel (`--jobs`); a second time against the tenant database when tenant migrations ran | a database error is retried once on the copy's SQLite connection (see below); otherwise the model is left out of `laravel.models` and the failure names it in `errors[].subject` |
 | `lazy_loading` | only with `--run-tests` or `--lazy-loading-log` | `lazy_loading.recorded` stays `false` |
 
@@ -318,6 +326,11 @@ laravel
                 the app has booted (`Model::unguard()`,
                 `Model::preventSilentlyDiscardingAttributes()`); absent when mass-assignment.php
                 didn't run
+  http_middleware {global: [class], groups: {name: [class, alias or group]}, aliases: {name:
+                class}}: what the HTTP kernel and the router of the booted app hold, `global` in
+                the order PHP runs it, parameters kept (`throttle:api`), a closure as `Closure`.
+                Absent when http-middleware.php didn't run, and in facts from before the field:
+                `cargo cognate generate` then answers 501 on every route
 lazy_loading    {recorded, violations[{model, relation, count}]}
 errors[]        {stage: phpstan|route:list|model:show|lazy_loading, message}
 ```

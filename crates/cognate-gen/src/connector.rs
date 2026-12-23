@@ -1400,6 +1400,7 @@ mod tests {
             defaults: Some(Vec::new()),
             explicit_bindings: None,
             bindings: None,
+            unapplied: Vec::new(),
         }
     }
 
@@ -1511,6 +1512,7 @@ mod tests {
             defaults: Some(Vec::new()),
             explicit_bindings: None,
             bindings: None,
+            unapplied: Vec::new(),
         }
     }
 

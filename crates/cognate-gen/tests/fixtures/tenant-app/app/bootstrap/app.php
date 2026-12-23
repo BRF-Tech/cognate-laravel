@@ -32,4 +32,4 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return response()->json(['problem' => ['reason' => $reason, 'text' => config('app.debug') ? $text : "{$reason}: {$status}", ...$details]], $status);
         });
-    })->create();
+    })->withMiddleware()->create();

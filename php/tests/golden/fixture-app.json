@@ -1155,7 +1155,7 @@
                 "class": "App\\Providers\\AppServiceProvider",
                 "name": "register",
                 "file": "app/Providers/AppServiceProvider.php",
-                "line": 14,
+                "line": 16,
                 "visibility": "public",
                 "static": false,
                 "abstract": false,
@@ -1173,7 +1173,7 @@
                 "class": "App\\Providers\\AppServiceProvider",
                 "name": "boot",
                 "file": "app/Providers/AppServiceProvider.php",
-                "line": 22,
+                "line": 24,
                 "visibility": "public",
                 "static": false,
                 "abstract": false,
@@ -1794,7 +1794,8 @@
                 "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
-                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings",
+                    "Illuminate\\Http\\Middleware\\SetCacheHeaders"
                 ],
                 "explicit_bindings": [],
                 "bindings": []
@@ -3019,6 +3020,47 @@
         "mass_assignment": {
             "unguarded": false,
             "prevents_silent_discards": false
+        },
+        "http_middleware": {
+            "global": [
+                "Illuminate\\Http\\Middleware\\ValidatePathEncoding",
+                "Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks",
+                "Illuminate\\Http\\Middleware\\TrustProxies",
+                "Illuminate\\Http\\Middleware\\HandleCors",
+                "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestsDuringMaintenance",
+                "Illuminate\\Http\\Middleware\\ValidatePostSize",
+                "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings",
+                "Illuminate\\Foundation\\Http\\Middleware\\ConvertEmptyStringsToNull"
+            ],
+            "groups": {
+                "web": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "api": [
+                    "throttle:api",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings",
+                    "Illuminate\\Http\\Middleware\\SetCacheHeaders"
+                ]
+            },
+            "aliases": {
+                "auth": "Illuminate\\Auth\\Middleware\\Authenticate",
+                "auth.basic": "Illuminate\\Auth\\Middleware\\AuthenticateWithBasicAuth",
+                "auth.session": "Illuminate\\Session\\Middleware\\AuthenticateSession",
+                "cache.headers": "Illuminate\\Http\\Middleware\\SetCacheHeaders",
+                "can": "Illuminate\\Auth\\Middleware\\Authorize",
+                "guest": "Illuminate\\Auth\\Middleware\\RedirectIfAuthenticated",
+                "password.confirm": "Illuminate\\Auth\\Middleware\\RequirePassword",
+                "precognitive": "Illuminate\\Foundation\\Http\\Middleware\\HandlePrecognitiveRequests",
+                "signed": "Illuminate\\Routing\\Middleware\\ValidateSignature",
+                "throttle": "Illuminate\\Routing\\Middleware\\ThrottleRequests",
+                "verified": "Illuminate\\Auth\\Middleware\\EnsureEmailIsVerified",
+                "fixture.cache": "Illuminate\\Http\\Middleware\\SetCacheHeaders"
+            }
         }
     },
     "lazy_loading": {
@@ -3141,7 +3183,8 @@
             "router": 16,
             "providers": 1,
             "events": 1,
-            "mass_assignment": "read"
+            "mass_assignment": "read",
+            "http_middleware": "read"
         },
         "model:show": {
             "status": "ok",

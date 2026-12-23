@@ -91,8 +91,6 @@ const WEB_MEMBERS: &[&str] = &[
     "Illuminate\\Foundation\\Http\\Middleware\\VerifyCsrfToken",
     "Illuminate\\Foundation\\Http\\Middleware\\ValidateCsrfToken",
     "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
-    "App\\Http\\Middleware\\VerifyCsrfToken",
-    "App\\Http\\Middleware\\EncryptCookies",
 ];
 
 /// Whether a route's middleware is the `web` group (or one of its members, such as
@@ -269,12 +267,13 @@ pub(crate) fn analyze_with_tables(
         .filter(|d| d.unit.starts_with("resolve:") || d.unit.starts_with("cache:"))
         .cloned()
         .collect();
-    // The app's global middleware (`$middleware->append(X::class)` in `bootstrap/app.php`): run
-    // before every route of the Rust app, in PHP's order; one that isn't translated fails closed.
+    // The app's global middleware, whoever added it: run before every route of the Rust app, in
+    // PHP's order; one that isn't translated fails closed.
     let globals: Vec<String> = global_middleware(facts);
     let mut global_refs: Vec<MiddlewareRef> = Vec::new();
+    let mut global_stubbed: Vec<(String, String, GapClass)> = Vec::new();
     for g in &globals {
-        let (module_fn, _reason, _class, _translated) = b.stub(
+        let (module_fn, reason, class, translated) = b.stub(
             g,
             facts,
             &MiddlewareCtx {
@@ -288,7 +287,16 @@ pub(crate) fn analyze_with_tables(
             },
         );
         global_refs.push(MiddlewareRef::Stub(module_fn));
+        if !translated {
+            global_stubbed.push((g.clone(), reason, class));
+        }
     }
+    // The CSRF middleware of the `web` group as `csrf.rs` read it, when the booted app agrees.
+    let csrf_class = crate::csrf::analyze(facts).config.class;
+    let csrf_agrees = facts
+        .http_middleware
+        .as_ref()
+        .is_none_or(|http| http.web_runs_csrf(csrf_class.as_deref()));
     // An app middleware that only package routes run (a panel's tenancy or locale middleware)
     // runs in the PHP app with them: those routes are forwarded whole (`http_forward`), so it
     // needs no Rust counterpart. One that a route of the Rust app's own runs is translated.
@@ -297,6 +305,7 @@ pub(crate) fn analyze_with_tables(
             || m == "api"
             || WEB_MEMBERS.contains(&m)
             || GROUP_NEUTRAL.contains(&m)
+            || csrf_class.as_deref() == Some(m)
             || map_middleware(m).is_some()
             || !(m.starts_with("App\\") || m.starts_with("Modules\\")))
     };
@@ -431,8 +440,12 @@ pub(crate) fn analyze_with_tables(
             continue;
         }
 
-        // Laravel's health route: the page PHP renders, from the app's own template.
+        // Laravel's health route: the page PHP renders, from the app's own template. It runs the
+        // global middleware as any route does; one without its page can't.
         if !refused
+            && r.unapplied.is_empty()
+            && global_stubbed.is_empty()
+            && (global_refs.is_empty() || crate::health::page(facts).is_ok())
             && r.action == "Closure"
             && r.middleware.is_empty()
             && r.methods.iter().any(|m| m == "GET")
@@ -452,7 +465,7 @@ pub(crate) fn analyze_with_tables(
                         php_uri: r.uri.clone(),
                         domain: r.domain.clone(),
                         name: r.name.clone(),
-                        middleware: Vec::new(),
+                        middleware: global_refs.clone(),
                         target: RouteTarget::Handler {
                             module: "health".to_owned(),
                             function: page.function.clone(),
@@ -498,11 +511,18 @@ pub(crate) fn analyze_with_tables(
         let is_api = !is_web && r.middleware.iter().any(|m| m == "api");
         let mut middleware = global_refs.clone();
         let mut stubbed = Vec::new();
+        let csrf = (is_web && !csrf_agrees).then(csrf_unread);
+        for u in r.unapplied.iter().chain(&csrf) {
+            let module_fn = b.refused_stub(&u.name, &names::ident(&u.name), &u.why);
+            stubbed.push((u.name.clone(), u.why.clone(), GapClass::NotYet));
+            middleware.push(MiddlewareRef::Stub(module_fn));
+        }
         for m in &r.middleware {
             if m == "web"
                 || m == "api"
                 || WEB_MEMBERS.contains(&m.as_str())
                 || GROUP_NEUTRAL.contains(&m.as_str())
+                || csrf_class.as_ref() == Some(m)
             {
                 continue;
             }
@@ -775,6 +795,14 @@ pub(crate) fn analyze_with_tables(
         } else {
             body_ok
         };
+        for (m, reason, class) in &global_stubbed {
+            b.summary.route_gaps.push(RouteGap {
+                route: label.clone(),
+                gap: format!("global middleware `{m}` is a stub that answers 501: {reason}"),
+                class: *class,
+            });
+        }
+        stubbed.extend(global_stubbed.iter().cloned());
         let status = if body_ok && stubbed.is_empty() && unit_gaps.is_empty() {
             b.summary.complete += 1;
             Status::Generated
@@ -2296,52 +2324,27 @@ struct MiddlewareCtx<'a> {
     services: Option<&'a crate::services::Catalog>,
     /// The app-level rules (the request's query, values known at translation time).
     app: Option<&'a body::AppCtx<'a>>,
-    /// The app's global middleware classes (`bootstrap/app.php`).
+    /// The app's global middleware classes.
     global: &'a [String],
 }
 
-/// The app's own global middleware, in the order PHP runs them: `$middleware->prepend(X::class)`
-/// and `$middleware->append(X::class)` in `bootstrap/app.php`'s `withMiddleware` closure (after
-/// Laravel's own defaults, which the Rust app's kernel covers).
+/// The global middleware the PHP app runs on every request, in PHP's order, without what the
+/// generated app needs nothing for (`http_middleware::GLOBAL_KNOWN`). Empty with php-facts that
+/// don't record it: every route then answers 501 (`PhpRoute::unapplied`).
 fn global_middleware(facts: &Facts) -> Vec<String> {
-    let Some(parsed) = facts.parse("bootstrap/app.php") else {
-        return Vec::new();
-    };
-    let mut prepend = Vec::new();
-    let mut append = Vec::new();
-    for s in &parsed.statements {
-        php::visit_stmt(s, &mut |e| {
-            if let Expr::MethodCall { method, args, .. } = e
-                && (method == "append" || method == "prepend")
-            {
-                for a in args {
-                    let classes: Vec<String> = match &a.value {
-                        Expr::ClassName(c) => vec![c.clone()],
-                        Expr::Array(items) => items
-                            .iter()
-                            .filter_map(|i| match &i.value {
-                                Expr::ClassName(c) => Some(c.clone()),
-                                _ => None,
-                            })
-                            .collect(),
-                        _ => Vec::new(),
-                    };
-                    for c in classes {
-                        let c = c.trim_start_matches('\\').to_owned();
-                        if c.starts_with("App\\") || c.starts_with("Modules\\") {
-                            if method == "prepend" {
-                                prepend.push(c);
-                            } else {
-                                append.push(c);
-                            }
-                        }
-                    }
-                }
-            }
-        });
+    facts
+        .http_middleware
+        .as_ref()
+        .map(crate::http_middleware::HttpMiddleware::global_own)
+        .unwrap_or_default()
+}
+
+/// The `web` group's CSRF middleware isn't what the app's code says (`csrf.rs`).
+fn csrf_unread() -> crate::http_middleware::Unapplied {
+    crate::http_middleware::Unapplied {
+        name: "web CSRF middleware".to_owned(),
+        why: "the booted PHP app's `web` group runs another CSRF middleware than bootstrap/app.php configures, or none: a service provider, a package or app/Http/Kernel.php changed it".to_owned(),
     }
-    prepend.extend(append);
-    prepend
 }
 
 /// The app's middleware `class`: `handle()` translated, or the gaps that stopped it. `None` for a
@@ -2378,7 +2381,10 @@ fn translate_middleware(
         app: mctx.app,
         class: Some(class.to_owned()),
         returns: None,
-        global: mctx.global.contains(&class.to_owned()),
+        global: mctx
+            .global
+            .iter()
+            .any(|g| g.split(':').next() == Some(class)),
         tenant_routes: true,
         host_params: Vec::new(),
     };
@@ -2716,13 +2722,18 @@ impl Builder {
     /// has no session guard (`why`): its path, as `stub` gives it.
     fn guardless_stub(&mut self, class: &str, why: &str) -> String {
         let key = class.split(':').next().unwrap_or(class).to_owned();
+        let function = names::ident(&format!("{}_without_guard", names::basename(&key)));
+        self.refused_stub(class, &function, why)
+    }
+
+    /// The 501 stub, called `function`, of the middleware `class` or of what the PHP app does
+    /// with a route's middleware that the generated app can't (`PhpRoute::unapplied`).
+    fn refused_stub(&mut self, class: &str, function: &str, why: &str) -> String {
+        let key = class.split(':').next().unwrap_or(class).to_owned();
         if let Some(s) = self.stubs.get(&key) {
             return middleware_path(s, class);
         }
-        let function = names::unique(
-            names::ident(&format!("{}_without_guard", names::basename(&key))),
-            &mut self.stub_names,
-        );
+        let function = names::unique(function.to_owned(), &mut self.stub_names);
         let stub = ir::MiddlewareStub {
             module: function.clone(),
             function: function.clone(),
@@ -3752,6 +3763,7 @@ mod php_order_tests {
             defaults: Some(Vec::new()),
             explicit_bindings: None,
             bindings: None,
+            unapplied: Vec::new(),
         }
     }
 

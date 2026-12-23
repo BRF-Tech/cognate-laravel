@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 use serde_json::Value;
 
+use crate::http_middleware::HttpMiddleware;
 use crate::model_events::ModelEvents;
 use crate::php;
 use crate::{Error, Result};
@@ -20,6 +21,8 @@ pub struct PhpRoute {
     pub uri: String,
     pub name: Option<String>,
     pub action: String,
+    /// `route:list`'s, with the members its groups have in this app
+    /// ([`crate::http_middleware::HttpMiddleware::apply`]).
     pub middleware: Vec<String>,
     /// `routes/web.php:6` for closures (php-facts adds it).
     pub path: Option<String>,
@@ -50,6 +53,9 @@ pub struct PhpRoute {
     /// `None` with php-facts files from before the field, and where php-facts couldn't read the
     /// handler's signature: the route's bindings are then unknown.
     pub bindings: Option<Vec<RouteBinding>>,
+    /// What the route's middleware does in the PHP app that the generated app can't do: the
+    /// route answers 501 ([`crate::http_middleware`]).
+    pub unapplied: Vec<crate::http_middleware::Unapplied>,
 }
 
 /// A handler parameter implicit route model binding resolves (php-facts `bindings`).
@@ -265,6 +271,9 @@ pub struct Facts {
     /// The mass assignment switches of the booted app (`laravel.mass_assignment`, php-facts'
     /// mass-assignment.php). `None` with older php-facts.
     pub mass_assignment: Option<MassAssignment>,
+    /// The middleware the app's HTTP kernel and router hold (`laravel.http_middleware`, php-facts'
+    /// http-middleware.php). `None` with older php-facts: every route then answers 501.
+    pub http_middleware: Option<HttpMiddleware>,
     pub audit: Option<Value>,
     /// PSR-4 prefixes (`App\`) and their directories, longest first.
     psr4: Vec<(String, PathBuf)>,
@@ -307,7 +316,7 @@ fn string(v: &Value) -> Option<String> {
 
 /// The routes of a php-facts document (`laravel.routes`), in the order `route:list` prints them.
 pub fn routes_of(facts: &Value) -> Vec<PhpRoute> {
-    facts["laravel"]["routes"]
+    let mut routes = facts["laravel"]["routes"]
         .as_array()
         .map(|routes| {
             routes
@@ -361,10 +370,13 @@ pub fn routes_of(facts: &Value) -> Vec<PhpRoute> {
                     bindings: r["bindings"]
                         .as_array()
                         .map(|b| b.iter().map(route_binding).collect()),
+                    unapplied: Vec::new(),
                 })
                 .collect::<Vec<_>>()
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    HttpMiddleware::apply(HttpMiddleware::of(facts).as_ref(), &mut routes);
+    routes
 }
 
 /// One entry of a route's php-facts `bindings`.
@@ -509,6 +521,7 @@ impl Facts {
                 .collect(),
             model_event_sites: std::cell::OnceCell::new(),
             mass_assignment: mass_assignment(&facts["laravel"]["mass_assignment"]),
+            http_middleware: HttpMiddleware::of(&facts),
             routes,
             models,
             audit,

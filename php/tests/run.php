@@ -122,6 +122,52 @@ $check(RouteMiddleware::expand(new class
         throw new RuntimeException('no');
     }
 }, $route) === null, 'middleware: a router that throws leaves the route without middleware_expanded');
+$router = new class
+{
+    public function getMiddlewareGroups(): array
+    {
+        return ['api' => ['throttle:api', static fn () => null], 'empty' => []];
+    }
+
+    public function getMiddleware(): array
+    {
+        return [];
+    }
+};
+$expected = '{"global":["Acme\\\\First","Closure"],"groups":{"api":["throttle:api","Closure"],"empty":[]},"aliases":{}}';
+$check(json_encode(RouteMiddleware::http(new class
+{
+    public function getGlobalMiddleware(): array
+    {
+        return [3 => 'Acme\\First', 7 => static fn () => null];
+    }
+}, $router)) === $expected, 'middleware: the global list, the groups and the aliases, with no alias still an object');
+$check(json_encode(RouteMiddleware::http(new class
+{
+    protected $middleware = ['Acme\\First', 'Closure'];
+}, $router)) === $expected, "middleware: Laravel 10's kernel has no getter for its global list");
+
+// 1b3. http-middleware.php in an app that doesn't boot: one line that says why, no facts, and
+// never Laravel's own fatal error. What it prints is read only when it finished.
+$broken = $tmp.'/broken';
+mkdir($broken.'/vendor', 0777, true);
+mkdir($broken.'/bootstrap');
+file_put_contents($broken.'/vendor/autoload.php', '<?php');
+$boot = static function (string $app) use ($broken, $root): array {
+    file_put_contents($broken.'/bootstrap/app.php', $app);
+    $process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', $root.'/php/src/Audit/Facts/http-middleware.php'], [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $broken);
+    $stdout = (string) stream_get_contents($pipes[1]);
+    $stderr = (string) stream_get_contents($pipes[2]);
+
+    return [proc_close($process), $stdout, $stderr];
+};
+[$exit, $stdout, $stderr] = $boot("<?php\nnew Acme\\Gone();");
+$check($exit === 1 && $stdout === '' && str_starts_with($stderr, 'the app did not boot as for a web request: Error: Class "Acme\\Gone" not found (') && substr_count($stderr, "\n") === 1, 'http middleware: an app that throws while it boots is one line and exit code 1 (got '.$exit.': '.trim($stderr).')');
+[$exit, $stdout, $stderr] = $boot("<?php\nfunction twice() {}\nfunction twice() {}");
+$check($exit !== 0 && $stdout === '' && str_contains($stderr, 'Cannot redeclare') && FactsCommand::httpMiddleware($exit, $stdout) === null, 'http middleware: a fatal error while the app boots gives no facts');
+$printed = '{"global":["Acme\\\\First"],"groups":{},"aliases":{}}';
+$check(json_encode(FactsCommand::httpMiddleware(0, "a line of the app's\n".$printed)) === $printed, 'http middleware: what the script prints is read');
+$check(FactsCommand::httpMiddleware(255, $printed) === null && FactsCommand::httpMiddleware(0, '') === null && FactsCommand::httpMiddleware(0, substr($printed, 0, -1)) === null && FactsCommand::httpMiddleware(0, '{"global":[],"groups":{}}') === null, 'http middleware: an exit code, an empty, a cut or another output is no facts');
 
 // 1c. Workspace
 $source = $tmp.'/source';
@@ -405,6 +451,9 @@ if (is_array($facts)) {
     $check(($facts['laravel']['providers'] ?? null) === ['App\Providers\AppServiceProvider'], "golden: the app's own service providers, in registration order (packages' left out)");
     $digest = ['class' => 'App\Listeners\QueuePostDigest', 'method' => 'handle', 'queued' => false];
     $check(($facts['laravel']['events']['events']['App\Events\PostPublished'] ?? null) === [$digest, $digest] && ($facts['laravel']['events']['wildcards'] ?? null) === [], "golden: an app event's listeners as the dispatcher holds them (found by discovery and registered with Event::listen(): twice)");
+    $http = $facts['laravel']['http_middleware'] ?? [];
+    $check(in_array('Illuminate\\Foundation\\Http\\Middleware\\TrimStrings', $http['global'] ?? [], true) && ($http['aliases']['auth'] ?? null) === 'Illuminate\\Auth\\Middleware\\Authenticate', "golden: the booted app's global middleware and aliases");
+    $check(($http['groups']['api'] ?? null) === ['throttle:api', 'Illuminate\\Routing\\Middleware\\SubstituteBindings', 'Illuminate\\Http\\Middleware\\SetCacheHeaders'] && isset($http['aliases']['fixture.cache']), "golden: a group's members as bootstrap/app.php and then a service provider set them");
     $check(($facts['laravel']['mass_assignment'] ?? null) === ['unguarded' => false, 'prevents_silent_discards' => false], "golden: the booted app's mass assignment switches");
 
     // Route model binding, read from the router: a `{x:col}` field (route:list prints it in a
