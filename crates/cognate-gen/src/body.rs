@@ -1160,7 +1160,7 @@ fn handler_stops(ctx: &Ctx<'_>, f: &php::FunctionLike) -> Vec<Gap> {
     let mut gaps = crate::attributes::gaps(&unread, &at);
     for (prop, class) in &ctx.injected {
         let app_class = class.starts_with("App\\") || class.starts_with("Modules\\");
-        if !(app_class || class == FORM_REQUEST)
+        if !(app_class || class == form_request::FORM_REQUEST)
             || ctx.structs.contains_key(class)
             || app.kept_models.contains_key(class)
         {
