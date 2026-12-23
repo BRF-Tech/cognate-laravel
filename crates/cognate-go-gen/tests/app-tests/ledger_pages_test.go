@@ -59,13 +59,13 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cases []struct {
-		Method   string  `json:"method"`
-		Path     string  `json:"path"`
-		Form     string  `json:"form"`
-		Public map[string]string `json:"public"`
-		Status   int     `json:"status"`
-		Location *string `json:"location"`
-		Body     *string `json:"body"`
+		Method   string            `json:"method"`
+		Path     string            `json:"path"`
+		Form     string            `json:"form"`
+		Public   map[string]string `json:"public"`
+		Status   int               `json:"status"`
+		Location *string           `json:"location"`
+		Body     *string           `json:"body"`
 	}
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
