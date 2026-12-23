@@ -3299,7 +3299,6 @@ impl Builder {
         names::unique(names::ident(wanted), set)
     }
 
-    #[allow(clippy::too_many_arguments)]
     /// The app's session guard on every route of `r`'s action.
     fn guard_of(&self, facts: &Facts, r: &PhpRoute) -> body::login::Guard {
         let mut guard = body::login::Guard {
