@@ -109,6 +109,7 @@ foreach ([
     ['GET', '/ledger-anchors', ''],
     ['GET', '/ledger-barges/7/anchors', ''],
     ['GET', '/ledger-form?tab=a%3Cb+c', ''],
+    ['GET', '/ledger-form?tab=%3C/script%3E%22%27%26%E2%80%A8', ''],
     ['POST', '/ledger', 'name=&kind=sideways'],
     ['GET', '/ledger-form', ''],
     ['GET', '/ledger-form', ''],

@@ -5048,6 +5048,10 @@ impl T<'_, '_> {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
                                     || self.counts_on(&i.value, prop)
+                                    || loaded.contains(prop)
+                                    // `deep` loads every relation the view reads, one whose
+                                    // definition orders it too.
+                                    || !deep.is_empty() && self.relation_reach(m, prop)
                                 {
                                     continue;
                                 }
@@ -5837,6 +5841,10 @@ impl T<'_, '_> {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
                                     || self.counts_on(&i.value, prop)
+                                    || loaded.contains(prop)
+                                    // `deep` loads every relation the view reads, one whose
+                                    // definition orders it too.
+                                    || !deep.is_empty() && self.relation_reach(m, prop)
                                 {
                                     continue;
                                 }

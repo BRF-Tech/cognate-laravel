@@ -2889,7 +2889,10 @@ URLs keep PHP's form, and `withQueryString()` adds the request's other query val
 
 These answer 501: `cursorPaginate()`, `appends()`, `fragment()`, `withPath()`, `through()`, the
 other arguments of `paginate()`, a page of a many-to-many relation or of a limited or locked query,
-a model with a `$perPage` of its own, and a paginator in a view.
+and a model with a `$perPage` of its own.
+
+In a view, a page is looped over and `links()` prints Laravel's own Tailwind view. An app that
+publishes a pagination view of its own or calls `Paginator::useBootstrap()` gets a 501 there.
 
 **Measured.** 33 requests against Laravel 13.46.0 and 12.78.0
 (`crates/cognate-gen/tests/fixtures/api-pages.php`): status and JSON body on both targets.
@@ -3530,7 +3533,9 @@ rules, with the views it includes and extends:
   (`Illuminate/Support/Js.php:73-97`, `:133-144`): a string as its JSON between single quotes,
   `[]` and `{}` as they are, another array as `JSON.parse('..')` of its JSON encoded again, a
   number, boolean or null as its JSON; every encoding with `REQUIRED_FLAGS` (`JSON_HEX_TAG |
-  JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE`, `:26-32`). `{{ }}` doesn't
+  JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE`, `:26-32`; Laravel 12's
+  has no `JSON_UNESCAPED_UNICODE`, so the app's version in php-facts decides, and without one text
+  other than ASCII answers 501). `{{ }}` doesn't
   escape it: Blade's `e()` prints an `Htmlable` as its `toHtml()`. Inside another expression
   (`'a'.Js::from($x)`) it is text and is escaped, as in PHP. A second argument (flags) is a gap.
 - `@php($x = ..)` and `@php ... @endphp` whose statements are assignments to variables →
@@ -3582,9 +3587,14 @@ rules, with the views it includes and extends:
 - Whitespace is Blade's: a directive drops the newline after it (PHP drops the newline after
   `?>`), an echo keeps it.
 
-What isn't converted is a gap of the handler that renders the view, with the view's file and
-line: Livewire and Filament directives `third_party`, Blade components (`<x-...>`), the block form
-`@lang ... @endlang` and other directives `not_yet`.
+An anonymous component (`resources/views/components`) becomes a template of its own: its `@props`
+with their defaults, the attributes a tag passes for them, the default slot and named slots. A class
+component, `<x-dynamic-component>`, a component that reads `$attributes` and one of a package are
+gaps of the handler that renders the view.
+
+What isn't converted is a gap of that handler too, with the view's file and line: Livewire and
+Filament directives `third_party`, the block form `@lang ... @endlang` and other directives
+`not_yet`.
 
 ## Localization
 
@@ -4137,7 +4147,9 @@ same nodes.
   `array_fill`, `array_merge`, ...), numbers (`round`, `intdiv`, `min`/`max`, `abs`, ...),
   `hash`/`hash_hmac` (SHA-256), `hash_equals`, `base64_*`, `bin2hex`, `hexdec`, `json_encode`,
   `json_decode(.., true)`, `mt_srand`/`mt_rand`, `random_int`/`random_bytes`, `config()`,
-  `time()` and `Carbon::now()->getTimestamp()`.
+  `time()` and `Carbon::now()->getTimestamp()`. `json_encode()` follows `JSON_HEX_*`,
+  `JSON_FORCE_OBJECT`, `JSON_PRETTY_PRINT`, `JSON_PRESERVE_ZERO_FRACTION`, `JSON_UNESCAPED_*` and
+  `JSON_THROW_ON_ERROR`; a constant of another flag is a gap, and a number that sets one answers 501.
 - A parameter the body assigns is a `mut` binding; `$a ?? $b` evaluates `$b` only when `$a` is
   null (a `match`, so `$b` may throw).
 - A method is translated in full or not at all. One that isn't returns `Cognate\NotTranslated`

@@ -70,8 +70,8 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 31 {
-		t.Fatalf("%d cases, want 31", len(cases))
+	if len(cases) != 32 {
+		t.Fatalf("%d cases, want 32", len(cases))
 	}
 	app := routesApp(t)
 	cookies := map[string]string{}

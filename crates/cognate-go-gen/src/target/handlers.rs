@@ -3848,6 +3848,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     (format!("{t}.{go_field}"), ty)
                 }
                 AppE::ModelColl(op) => self.coll(op)?,
+                AppE::Coll(c) => self.coll_size(c)?,
                 AppE::Related {
                     of,
                     of_optional,
@@ -4931,6 +4932,25 @@ impl<'a, 'c> Gen<'a, 'c> {
             other => {
                 return unsupported("a value of this type in an array", format!("{other:?}"));
             }
+        })
+    }
+
+    /// `count()`, `isEmpty()` and `isNotEmpty()` of a list of models.
+    fn coll_size(&mut self, c: &cognate_gen::body::loops::CollE) -> R<(String, Ty)> {
+        use cognate_gen::body::loops::CollE;
+        let (CollE::Count(list) | CollE::IsEmpty(list) | CollE::IsNotEmpty(list)) = c;
+        let (code, ty) = self.expr(list)?;
+        if !matches!(ty, Ty::Models(_)) {
+            return unsupported(
+                "the size of a collection that isn't a list of models",
+                format!("{ty:?}"),
+            );
+        }
+        let code = bare(code);
+        Ok(match c {
+            CollE::Count(_) => (format!("int64(len({code}))"), Ty::Int),
+            CollE::IsEmpty(_) => (format!("(len({code}) == 0)"), Ty::Bool),
+            CollE::IsNotEmpty(_) => (format!("(len({code}) != 0)"), Ty::Bool),
         })
     }
 

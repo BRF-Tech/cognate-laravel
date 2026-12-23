@@ -457,6 +457,11 @@ fn decoded_path(request: &Request) -> Vec<u8> {
     raw_url_decode(if path.is_empty() { "/" } else { path })
 }
 
+/// PHP's `rawurldecode`: `%XX` a byte, `+` itself.
+fn raw_url_decode(text: &str) -> Vec<u8> {
+    decode(text, false)
+}
+
 /// `Request::fullUrl()` (Http/Request.php): the URL without trailing `/`, then `?` (`/?` at the
 /// root) and the query string as Symfony normalizes it (`Request::normalizeQueryString`).
 fn full_url(request: &Request) -> String {

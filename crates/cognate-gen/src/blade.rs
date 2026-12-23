@@ -2156,7 +2156,10 @@ impl Conv<'_> {
                 "nextPageUrl" => return Some(read(self, "next_url")),
                 "hasPages" => return Some(read(self, "has_pages")),
                 "hasMorePages" => return Some(read(self, "has_more_pages")),
-                "onFirstPage" => return Some(format!("({} <= 1)", read(self, "current_page"))),
+                "onFirstPage" => {
+                    let page = read(self, "current_page");
+                    return Some(format!("php_compare(\"<=\", {page}, 1)"));
+                }
                 "count" => return Some(format!("({})|length", read(self, "items"))),
                 "isEmpty" => return Some(format!("(({})|length == 0)", read(self, "items"))),
                 "isNotEmpty" => return Some(format!("(({})|length != 0)", read(self, "items"))),
