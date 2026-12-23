@@ -7686,14 +7686,16 @@ fn a_missing_model_answers_before_the_middleware_after_the_bindings() {
 #[test]
 fn a_read_package_middleware_is_left_out_and_another_version_refused() {
     let target = package_middleware::Target {
-        files: &[
+        files: &["php/inertia.go", "php/inertia_test.go"],
+        web_files: &[
             "php/filament_notifications.go",
             "php/filament_notifications_test.go",
         ],
-        registers: (
-            "bootstrap/app.go",
+        registers: "bootstrap/app.go",
+        lines: [
+            "m.Global.Append(php.InertiaGetOnRedirect)",
             "m.Web.Prepend(php.FilamentNotifications)",
-        ),
+        ],
     };
     for (fixture, web) in [("tx-app", false), ("bridge-app", true)] {
         let opts = options(fixture);
@@ -7705,6 +7707,20 @@ fn a_read_package_middleware_is_left_out_and_another_version_refused() {
             cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
         });
     }
+}
+
+/// What `defer()` queues runs in PHP after the answer, and Inertia's `EnsureDeferredCallbacksRun`
+/// decides whether: no handler that queues it is translated.
+#[test]
+fn a_handler_that_defers_is_not_translated() {
+    let opts = options("tx-app");
+    package_middleware::check_defers(&opts.app_dir, &opts.php_facts, &|app, facts| {
+        let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app, facts);
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    });
 }
 
 /// A route that runs PHP's rate limiter, on its own or through a group or the global middleware,

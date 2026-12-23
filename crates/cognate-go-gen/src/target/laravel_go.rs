@@ -127,6 +127,18 @@ const FILAMENT_NOTIFICATIONS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Inertia's `EnsureGetOnRedirect` (`App::inertia_redirects`).
+const INERTIA: &[(&str, &str)] = &[
+    (
+        "php/inertia.go",
+        include_str!("../../templates/laravel-go/php/inertia.go"),
+    ),
+    (
+        "php/inertia_test.go",
+        include_str!("../../templates/laravel-go/php/inertia_test.go"),
+    ),
+];
+
 /// The PHP behaviour runtime and the entry point. Only the replay shim varies by app.
 const RUNTIME: &[(&str, &str)] = &[
     (
@@ -317,8 +329,11 @@ impl Target for LaravelGo {
             add(path, source);
         }
         add("php/versions.go", php_versions(app));
-        if app.filament_notifications {
-            for (path, text) in FILAMENT_NOTIFICATIONS {
+        for (when, files) in [
+            (app.filament_notifications, FILAMENT_NOTIFICATIONS),
+            (app.inertia_redirects, INERTIA),
+        ] {
+            for (path, text) in files.iter().filter(|_| when) {
                 add(path, (*text).to_owned());
             }
         }
@@ -2592,6 +2607,9 @@ fn bootstrap(
         let _ = writeln!(s, "\tm.Web.Append(auth.Session[models.{}]{{}})", u.name);
     }
     s.push_str("\tm.Global.Append(php.Localized)\n");
+    if app.inertia_redirects {
+        s.push_str("\t// Inertia's EnsureGetOnRedirect (php/inertia.go).\n\tm.Global.Append(php.InertiaGetOnRedirect)\n");
+    }
     // PHP's session and CSRF check on the web routes, where PHP's web group runs them.
     let csrf = if php_sessions(app) && !app.routes.web.is_empty() {
         // The app's CSRF configuration as Cognate read it from its code (ir::CsrfConfig):

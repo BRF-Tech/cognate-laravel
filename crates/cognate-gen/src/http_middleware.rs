@@ -91,6 +91,11 @@ pub const GLOBAL_SKIPPED: &[(&str, &str)] = &[
 #[derive(Debug)]
 pub struct ReadSource {
     pub class: &'static str,
+    /// Its Composer package, and the versions that were read.
+    package: &'static str,
+    versions: &'static str,
+    /// The generated app does what it does; the others are left out.
+    pub applied: bool,
     /// What it does and what the generated app goes without, for the report.
     pub what: &'static str,
     /// The files that decide it, with the SHA-256 of each version read.
@@ -102,11 +107,17 @@ pub struct ReadSource {
 pub const FILAMENT_NOTIFICATIONS: &str =
     "Filament\\Notifications\\Http\\Middleware\\PublishNotifications";
 
-/// Every tagged version with the class was read: Nightwatch 1.1.2 to 1.30.7, and Filament 4.15.2
-/// to 4.17.7 and 5.10.2 to 5.12.7 (the ones before have no global middleware).
+/// Inertia's: the generated app applies it (`ir::App::inertia_redirects`).
+pub const INERTIA_REDIRECTS: &str = "Inertia\\Middleware\\EnsureGetOnRedirect";
+
+/// Every tagged version with the class was read, up to the last in `versions`. The ones before
+/// have no such global middleware.
 pub const GLOBAL_READ: &[ReadSource] = &[
     ReadSource {
         class: "Laravel\\Nightwatch\\Hooks\\GlobalMiddleware",
+        package: "laravel/nightwatch",
+        versions: "1.1.2 to 1.30.7",
+        applied: false,
         // `handle()` returns `$next($request)` as it is on every path; `terminate()` runs after
         // the answer.
         what: "it times the request for Nightwatch and never changes an answer; what the generated app answers isn't monitored",
@@ -124,6 +135,9 @@ pub const GLOBAL_READ: &[ReadSource] = &[
     },
     ReadSource {
         class: FILAMENT_NOTIFICATIONS,
+        package: "filament/notifications",
+        versions: "4.15.2 to 4.17.7 and 5.10.2 to 5.12.7",
+        applied: false,
         // The package's provider also runs `InitializeNotificationMailbox` on every route
         // (`RouteMatched`), which `route:list` can't show: it writes the mailbox's name into the
         // session, and the next request PHP answers writes a missing one.
@@ -154,7 +168,88 @@ pub const GLOBAL_READ: &[ReadSource] = &[
             ),
         ],
     },
+    ReadSource {
+        class: INERTIA_REDIRECTS,
+        package: "inertiajs/inertia-laravel",
+        versions: "3.0.5 to 3.8.0",
+        applied: true,
+        what: "a 302 to an Inertia request (`X-Inertia`) that is a PUT, PATCH or DELETE is a 303",
+        files: &[
+            (
+                "vendor/inertiajs/inertia-laravel/src/Middleware/EnsureGetOnRedirect.php",
+                &["82144e83745b10ff2676b3e8ec2c1e33f35de56edd98b317afc330058a92ca34"],
+            ),
+            (
+                "vendor/inertiajs/inertia-laravel/src/Support/Header.php",
+                &[
+                    // 3.0.5, then 3.2.0 on.
+                    "f86602e899945c5eb0f743e2128c8ea36b12a1a8aa540ea250b85d1180d1b7cc",
+                    "2e253f658bb43c050362717e45a3ca0bfb53e8ecacbb58b9fd4a0713a8270c55",
+                ],
+            ),
+        ],
+    },
+    ReadSource {
+        class: "Inertia\\Middleware\\EnsureDeferredCallbacksRun",
+        package: "inertiajs/inertia-laravel",
+        versions: "3.4.0 to 3.8.0",
+        applied: false,
+        // On a 409 that sends the client elsewhere it marks what `defer()` queued, so that
+        // `InvokeDeferredCallbacks` runs it. Laravel 11 to 13 queue there from `defer()`,
+        // `Cache::flexible()`, `Concurrency::defer()` and a deferred HTTP batch, and none of them
+        // is translated, and from the `deferred` and `background` queue drivers, whose jobs the
+        // generated app sends whatever the answer.
+        what: "it lets what `defer()` queued run after a 409 redirect of Inertia's, and never changes an answer; a handler that queues with `defer()` isn't translated",
+        files: &[
+            (
+                "vendor/inertiajs/inertia-laravel/src/Middleware/EnsureDeferredCallbacksRun.php",
+                &["1f1d67d39a5884faeb3ab45a7474625527ec1d63348746b9232f339e3cc58c66"],
+            ),
+            (
+                "vendor/inertiajs/inertia-laravel/src/Support/Header.php",
+                &[
+                    // 3.0.5, then 3.2.0 on.
+                    "f86602e899945c5eb0f743e2128c8ea36b12a1a8aa540ea250b85d1180d1b7cc",
+                    "2e253f658bb43c050362717e45a3ca0bfb53e8ecacbb58b9fd4a0713a8270c55",
+                ],
+            ),
+        ],
+    },
 ];
+
+impl ReadSource {
+    /// Why the app's copy isn't one of the versions that were read, and what can be done; `None`
+    /// when it is.
+    fn unread(&self, app_dir: &Path) -> Option<String> {
+        let ReadSource {
+            package, versions, ..
+        } = self;
+        for (file, read) in self.files {
+            let Some(sha) = crate::decisions::file_sha256(app_dir, file) else {
+                return Some(format!(
+                    "`{package}` adds it, and what it does depends on the version, but `{file}` isn't in the app directory: run `composer install` there and generate again. Versions Cognate knows: {versions}"
+                ));
+            };
+            if !read.contains(&sha.as_str()) {
+                let installed =
+                    installed(app_dir, package).map_or(String::new(), |v| format!(" {v}"));
+                return Some(format!(
+                    "`{package}`{installed} adds it, and Cognate doesn't know what this version does to an answer: `{file}` isn't as in the versions it knows ({versions}). Install one of those, take a Cognate release that knows this one, or let PHP answer the app's routes until then"
+                ));
+            }
+        }
+        None
+    }
+}
+
+/// The version of `package` in the app's `vendor/`, as Composer recorded it.
+fn installed(app_dir: &Path, package: &str) -> Option<String> {
+    let text = std::fs::read_to_string(app_dir.join("vendor/composer/installed.json")).ok()?;
+    let json: Value = serde_json::from_str(&text).ok()?;
+    let packages = json["packages"].as_array().or_else(|| json.as_array())?;
+    let entry = packages.iter().find(|p| p["name"] == package)?;
+    entry["version"].as_str().map(str::to_owned)
+}
 
 pub(crate) const TRIM: &str = "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings";
 pub(crate) const EMPTY_TO_NULL: &str =
@@ -237,6 +332,8 @@ pub struct HttpMiddleware {
     pub settings: Value,
     /// The global middleware [`Self::read_sources`] knows, in PHP's order.
     pub read: Vec<&'static ReadSource>,
+    /// The ones it doesn't, with the reason.
+    unread: BTreeMap<String, String>,
 }
 
 /// Whether a route runs a middleware one of its groups holds or it names.
@@ -260,25 +357,30 @@ impl HttpMiddleware {
             aliases,
             settings: v["settings"].clone(),
             read: Vec::new(),
+            unread: BTreeMap::new(),
         })
     }
 
     /// Looks up the app's [`GLOBAL_READ`] middleware in its `vendor/`. Without the files, or with
     /// others than were read, the class stays one the generated app answers 501 for.
     pub fn read_sources(mut self, app_dir: &Path) -> Self {
-        let known = |s: &&ReadSource| {
-            s.files.iter().all(|(file, versions)| {
-                crate::decisions::file_sha256(app_dir, file)
-                    .is_some_and(|sha| versions.contains(&sha.as_str()))
-            })
-        };
-        self.read = self
-            .global
-            .iter()
-            .filter_map(|m| GLOBAL_READ.iter().find(|s| s.class == m))
-            .filter(known)
-            .collect();
+        for m in &self.global {
+            let Some(source) = GLOBAL_READ.iter().find(|s| s.class == m) else {
+                continue;
+            };
+            match source.unread(app_dir) {
+                None => self.read.push(source),
+                Some(why) => {
+                    self.unread.insert(m.clone(), why);
+                }
+            }
+        }
         self
+    }
+
+    /// Why the global [`GLOBAL_READ`] middleware `class` isn't one that was read.
+    pub fn unread(&self, class: &str) -> Option<&str> {
+        self.unread.get(class).map(String::as_str)
     }
 
     /// Whether the app runs the [`GLOBAL_READ`] middleware `class` in a version that was read.

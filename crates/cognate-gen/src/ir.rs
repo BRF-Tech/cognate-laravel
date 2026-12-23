@@ -75,6 +75,9 @@ pub struct App {
     /// (`http_middleware::FILAMENT_NOTIFICATIONS`): the `web` routes refuse the answers it may
     /// change.
     pub filament_notifications: bool,
+    /// PHP runs Inertia's `EnsureGetOnRedirect` on every request
+    /// (`http_middleware::INERTIA_REDIRECTS`), and so does the generated app.
+    pub inertia_redirects: bool,
     /// The app's Laravel major, when the facts name it: PHP's `isJson()` differs between majors
     /// (`src/http/php_input.rs`).
     pub laravel_major: Option<u64>,

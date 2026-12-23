@@ -11264,11 +11264,13 @@ fn a_missing_model_answers_before_the_middleware_after_the_bindings() {
 #[test]
 fn a_read_package_middleware_is_left_out_and_another_version_refused() {
     let target = package_middleware::Target {
-        files: &["src/filament_notifications.rs", "src/lib.rs"],
-        registers: (
-            "src/app.rs",
+        files: &["src/inertia.rs", "src/lib.rs"],
+        web_files: &["src/filament_notifications.rs"],
+        registers: "src/app.rs",
+        lines: [
+            "middleware.append(crate::inertia::get_on_redirect);",
             "web.prepend(crate::filament_notifications::livewire_answers);",
-        ),
+        ],
     };
     for (fixture, web) in [("tx-app", false), ("bridge-app", true)] {
         let opts = options(fixture);
@@ -11278,6 +11280,18 @@ fn a_read_package_middleware_is_left_out_and_another_version_refused() {
             cognate_gen::generate(&opts).unwrap()
         });
     }
+}
+
+/// What `defer()` queues runs in PHP after the answer, and Inertia's `EnsureDeferredCallbacksRun`
+/// decides whether: no handler that queues it is translated.
+#[test]
+fn a_handler_that_defers_is_not_translated() {
+    let opts = options("tx-app");
+    package_middleware::check_defers(&opts.app_dir, &opts.php_facts, &|app, facts| {
+        let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app, facts);
+        cognate_gen::generate(&opts).unwrap()
+    });
 }
 
 /// A route that runs PHP's rate limiter, on its own or through a group or the global middleware,

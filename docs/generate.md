@@ -616,16 +616,21 @@ provider or a package put it there, and `src/http_middleware.rs` gives each rout
   that says so: sentry-laravel adds `SetRequestMiddleware`, `SetRequestIpMiddleware`,
   `FlushEventsMiddleware` and its tracing `Middleware` when a DSN is set, and each returns the
   answer as it is. What the generated app answers isn't monitored.
-- **A global middleware of Nightwatch or Filament** is left out when its source in the app's
+- **A global middleware of Nightwatch, Filament or Inertia 3** is known when its source in the app's
   `vendor/` is a version Cognate was checked against (`GLOBAL_READ`, by SHA-256: Nightwatch 1.1.2
-  to 1.30.7, Filament 4.15.2 to 4.17.7 and 5.10.2 to 5.12.7), and the report has a `skipped` unit
-  for it. Another version, or an app without `vendor/`, answers `501` on every route: generate from
-  the installed app. Nightwatch's `GlobalMiddleware` never changes an answer. Filament's
+  to 1.30.7, Filament 4.15.2 to 4.17.7 and 5.10.2 to 5.12.7, Inertia 3.0.5 to 3.8.0), and the
+  report has a `skipped` or `applied` unit for it. With another version, or without `vendor/`,
+  every route answers `501`, and the report names the package, the installed version and what to
+  do. Nightwatch's `GlobalMiddleware` never changes an answer. Filament's
   `PublishNotifications` changes one kind: when a request with an `X-Livewire` header gets a JSON
   object whose `components` is a list, it adds the notifications waiting in PHP's session. On its
   `web` routes the generated app answers `501` there, and to every such request that isn't a
   `GET`, `HEAD` or `OPTIONS`, before the handler runs. Routes outside `web` have no session and no
-  such check, and forwarded routes stay PHP's.
+  such check, and forwarded routes stay PHP's. Inertia's `EnsureGetOnRedirect` is applied: a `302`
+  to a `PUT`, `PATCH` or `DELETE` with an `X-Inertia` header is a `303`. Its
+  `EnsureDeferredCallbacksRun` is left out: it only decides whether what `defer()` queued runs
+  after a `409`, and a handler that queues that way isn't translated. The app's
+  `HandleInertiaRequests` is a middleware of the `web` group and stays a stand-in there.
 - **An alias** counts as Laravel's only while it stands for Laravel's class: `can` that the app
   points at `App\Http\Middleware\Can` is that class. An alias of an app middleware, with its
   parameters (`role:manager`), is translated as the class is. An app class that extends a framework

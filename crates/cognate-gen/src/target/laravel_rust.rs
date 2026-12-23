@@ -142,6 +142,15 @@ impl Target for LaravelRust {
                 ),
             );
         }
+        if app.inertia_redirects {
+            add(
+                "src/inertia.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/inertia.rs")
+                ),
+            );
+        }
         add("src/clock.rs", clock_rs(app));
         add("src/php.rs", php_rs(app));
         add(
@@ -567,6 +576,9 @@ fn lib_rs(app: &App) -> String {
     );
     if app.filament_notifications {
         s.push_str("pub mod filament_notifications;\n");
+    }
+    if app.inertia_redirects {
+        s.push_str("pub mod inertia;\n");
     }
     if super::bridge::php_session_used(app) {
         s.push_str("pub mod php_session;\n");
@@ -1584,6 +1596,11 @@ fn app_rs(app: &App) -> String {
         // (src/php_cache.rs).
         s.push_str(
             "\n        .with_middleware(|middleware, _| {\n            middleware.append(crate::php_cache::scope);\n        })",
+        );
+    }
+    if app.inertia_redirects {
+        s.push_str(
+            "\n        // Inertia's EnsureGetOnRedirect (src/inertia.rs).\n        .with_middleware(|middleware, _| {\n            middleware.append(crate::inertia::get_on_redirect);\n        })",
         );
     }
     if app.request_context {

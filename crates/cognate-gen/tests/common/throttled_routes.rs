@@ -112,7 +112,7 @@ pub fn check_attempts(got: &Generated) {
     assert!(text.contains("RateLimiter"), "{text}");
 }
 
-fn replace(file: &Path, from: &str, to: &str) {
+pub fn replace(file: &Path, from: &str, to: &str) {
     let text = std::fs::read_to_string(file).unwrap().replace("\r\n", "\n");
     assert_eq!(text.matches(from).count(), 1, "{}", file.display());
     std::fs::write(file, text.replace(from, to)).unwrap();
