@@ -16,7 +16,9 @@
 //! (`crate::bridge::SessionWrites::finish`): PHP changes its session in memory and
 //! `StartSession` saves it once, after the action, whatever the action returned or threw.
 
-use super::{E, Mode, S, T, Ty};
+use std::collections::BTreeSet;
+
+use super::{E, Mode, S, T, Ty, leaves, walk};
 use crate::decisions::{Binds, FileHash, file_sha256};
 use crate::php::{self, BinOp, Expr};
 use crate::report::{Decision, GapClass, Review};
@@ -159,6 +161,23 @@ pub fn ends_tenant(stmts: &[S]) -> bool {
     found
 }
 
+/// What a path through a handler has done: the session write that gives PHP's session a new
+/// token, and the page that prints a token.
+#[derive(Clone, Default)]
+struct TokenPath {
+    renewed: Option<SessionWrite>,
+    page: Option<String>,
+}
+
+impl TokenPath {
+    fn or(self, other: Self) -> Self {
+        Self {
+            renewed: self.renewed.or(other.renewed),
+            page: self.page.or(other.page),
+        }
+    }
+}
+
 /// PHP's `sha1()`: lowercase hex.
 pub fn sha1_hex(text: &str) -> String {
     use sha1::Digest as _;
@@ -167,6 +186,134 @@ pub fn sha1_hex(text: &str) -> String {
 }
 
 impl T<'_, '_> {
+    /// A handler that gives PHP's session a new CSRF token and renders a page that prints one:
+    /// PHP renders it after the action, with the new token. The bridge sends the write with the
+    /// response, so the page would have the old one, and its form would be answered 419. A gap,
+    /// and the line of the write.
+    pub(super) fn renewed_token(&mut self, stmts: &[S]) -> Option<u32> {
+        let mut found = None;
+        self.token_paths(stmts, TokenPath::default(), &mut found);
+        let (write, page) = found?;
+        let line = write
+            .location
+            .rsplit(':')
+            .next()
+            .and_then(|n| n.parse().ok())?;
+        self.gap(
+            line,
+            GapClass::NotYet,
+            "a page with the CSRF token that the request changed",
+            format!(
+                "`{}` gives PHP's session a new token, and {page} the one it had",
+                write.construct
+            ),
+        );
+        Some(line)
+    }
+
+    /// What the paths that go on after `stmts` have done; `None` when none does.
+    fn token_paths(
+        &self,
+        stmts: &[S],
+        mut at: TokenPath,
+        found: &mut Option<(SessionWrite, String)>,
+    ) -> Option<TokenPath> {
+        for s in stmts {
+            match s {
+                S::If {
+                    branches,
+                    otherwise,
+                } => {
+                    let mut after: Option<TokenPath> = None;
+                    let mut go_on = |path: Option<TokenPath>| {
+                        after = match (after.take(), path) {
+                            (Some(a), Some(b)) => Some(a.or(b)),
+                            (a, b) => a.or(b),
+                        };
+                    };
+                    for (condition, body) in branches {
+                        self.token_step(&S::Expr(condition.clone()), &mut at, found);
+                        go_on(self.token_paths(body, at.clone(), found));
+                    }
+                    go_on(match otherwise {
+                        Some(body) => self.token_paths(body, at.clone(), found),
+                        None => Some(at.clone()),
+                    });
+                    at = after?;
+                }
+                S::LetSome {
+                    value, otherwise, ..
+                } => {
+                    self.token_step(&S::Expr(value.clone()), &mut at, found);
+                    self.token_paths(otherwise, at.clone(), found);
+                }
+                // The other blocks count as one step.
+                _ => {
+                    self.token_step(s, &mut at, found);
+                    if leaves(std::slice::from_ref(s)) {
+                        return None;
+                    }
+                }
+            }
+        }
+        Some(at)
+    }
+
+    fn token_step(
+        &self,
+        s: &S,
+        at: &mut TokenPath,
+        found: &mut Option<(SessionWrite, String)>,
+    ) {
+        let s = std::slice::from_ref(s);
+        let mut all = Vec::new();
+        writes(s, &mut all);
+        let renews = |w: &SessionWrite| {
+            let new = |op: &SessionOp| matches!(op, SessionOp::Regenerate { .. });
+            w.ops.iter().any(new)
+        };
+        if at.renewed.is_none() {
+            at.renewed = all.into_iter().find(renews);
+        }
+        if at.page.is_none() {
+            at.page = self.token_page(s, &mut BTreeSet::new());
+        }
+        if found.is_none()
+            && let (Some(write), Some(page)) = (&at.renewed, &at.page)
+        {
+            *found = Some((write.clone(), page.clone()));
+        }
+    }
+
+    /// The page with a CSRF token that `stmts` render, or one that may have it.
+    fn token_page(&self, stmts: &[S], seen: &mut BTreeSet<String>) -> Option<String> {
+        let renders = walk::renders(stmts);
+        for name in &renders.views {
+            match self.ctx.views.map(|v| v.load(name)) {
+                Some(Ok(view)) if view.gaps.is_empty() && !view.prints_token => {}
+                Some(Ok(view)) if view.prints_token => {
+                    return Some(format!("the view `{name}` prints"));
+                }
+                _ => return Some(format!("the view `{name}`, which isn't read, may print")),
+            }
+        }
+        if let Some(name) = renders.untranslated.first() {
+            return Some(format!("the view `{name}`, which isn't converted, may print"));
+        }
+        for function in renders.calls {
+            if !seen.insert(function.clone()) {
+                continue;
+            }
+            let Some(body) = self.ctx.app.and_then(|a| a.body_of(&function)) else {
+                return Some(format!("a page of `{function}()` may print"));
+            };
+            if let Some(page) = self.token_page(&body, seen) {
+                return Some(page);
+            }
+        }
+        None
+    }
+
     /// `$request->session()->forget('key')` and the other writes the bridge carries: queued for
     /// the handler's `crate::bridge::SessionWrites`.
     pub(super) fn session_write_stmt(

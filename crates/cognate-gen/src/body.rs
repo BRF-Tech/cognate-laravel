@@ -2118,6 +2118,9 @@ pub fn translate(
         }
     }
     stmts.append(&mut int_lets);
+    if ok && t.gaps.is_empty() {
+        first_gap = t.renewed_token(&stmts).map(|line| (line, 0, 0));
+    }
     let counts = t.counts;
     // The body needs the request itself, or the handler coerces an `int` parameter (PHP does
     // that at the call, before the body's validate() runs; a `Valid<T>` would validate first):

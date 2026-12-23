@@ -34,6 +34,8 @@ mod objects;
 mod output_terms;
 #[path = "../../cognate-gen/tests/common/package_middleware.rs"]
 mod package_middleware;
+#[path = "../../cognate-gen/tests/common/page_token.rs"]
+mod page_token;
 #[path = "../../cognate-gen/tests/common/policy_reach.rs"]
 mod policy_reach;
 #[path = "../../cognate-gen/tests/common/queue_drivers.rs"]
@@ -7511,6 +7513,20 @@ fn a_handler_reads_the_user_and_logs_in_and_out() {
         cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
     };
     login::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+/// PHP prints the token its session has after the action; the bridge has the one before it.
+#[test]
+fn a_page_with_the_token_the_request_changed_answers_501() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    page_token::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// A form request is the `authorize()` and `validate()` its class says, and named in the report where

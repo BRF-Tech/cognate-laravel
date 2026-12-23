@@ -280,6 +280,13 @@ impl<'a> AppCtx<'a> {
         self.models.get(name)
     }
 
+    /// The body of the function `rust` (its generated name), if it is translated.
+    pub(super) fn body_of(&self, rust: &str) -> Option<Vec<S>> {
+        let fns = self.fns.borrow();
+        let f = fns.values().find(|f| f.rust == rust)?;
+        f.body.as_ref().ok().cloned()
+    }
+
     /// The function `rust` (its generated name), what it loads.
     pub(super) fn loads_of(&self, rust: &str) -> Option<super::loads::Loads> {
         self.fns
