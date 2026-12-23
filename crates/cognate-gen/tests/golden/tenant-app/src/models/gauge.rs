@@ -18,6 +18,7 @@ pub struct Gauge {
     pub caption: Option<String>,
     pub armed: Option<bool>,
     pub logged_at: Option<DbTime>,
+    #[serde(serialize_with = "crate::php::date_cast_json")]
     pub logged_on: Option<Date>,
     pub ballast: Option<Decimal>,
 }

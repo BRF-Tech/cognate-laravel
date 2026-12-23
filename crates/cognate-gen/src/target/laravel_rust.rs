@@ -1148,6 +1148,9 @@ fn php_rs(app: &App) -> String {
         s.push_str(include_str!("../../templates/laravel-rust/sqlite_date.rs"));
     } else {
         s.push_str("\npub type DateColumn = laravel::time::civil::Date;\n");
+        if app.models.iter().any(|m| m.fields.iter().any(date_cast)) {
+            s.push_str(include_str!("../../templates/laravel-rust/date_cast.rs"));
+        }
     }
     s.push_str(php_rt_section("Numeric strings"));
     s.push_str(php_rt_section("Float formatting"));
@@ -1807,6 +1810,11 @@ fn field_type(t: &FieldType) -> String {
     }
 }
 
+/// A `date` column with its cast, which PHP's JSON shows as a time.
+fn date_cast(f: &Field) -> bool {
+    f.ty == FieldType::Date && f.uncast_time.is_none()
+}
+
 fn model(app: &App, m: &Model) -> String {
     let mut uses: BTreeSet<&str> = BTreeSet::new();
     let mut model_uses: BTreeSet<&str> = BTreeSet::from(["model"]);
@@ -1933,9 +1941,18 @@ fn model(app: &App, m: &Model) -> String {
         }
         if f.hidden {
             s.push_str("    #[serde(skip)]\n");
-        } else if let Some(col) = &f.column {
-            // PHP's JSON names the column.
-            let _ = writeln!(s, "    #[serde(rename = {})]", lit(col));
+        } else {
+            if let Some(col) = &f.column {
+                // PHP's JSON names the column.
+                let _ = writeln!(s, "    #[serde(rename = {})]", lit(col));
+            }
+            match app.driver {
+                Driver::Postgres if date_cast(f) => s.push_str(
+                    "    #[serde(serialize_with = \"crate::php::date_cast_json\")]\n",
+                ),
+                // `SqliteDate` writes the time itself.
+                Driver::Postgres | Driver::Sqlite => {}
+            }
         }
         let ty = match (&f.ty, app.driver) {
             (_, Driver::Sqlite) if f.sqlite_tiny => {
