@@ -71,6 +71,10 @@ pub struct App {
     pub queue: Option<QueueConfig>,
     /// A translated function reads the request it runs in (`src/request_context.rs`).
     pub request_context: bool,
+    /// PHP runs Filament's `PublishNotifications` on every request
+    /// (`http_middleware::FILAMENT_NOTIFICATIONS`): the `web` routes refuse the answers it may
+    /// change.
+    pub filament_notifications: bool,
     /// The app's Laravel major, when the facts name it: PHP's `isJson()` differs between majors
     /// (`src/http/php_input.rs`).
     pub laravel_major: Option<u64>,

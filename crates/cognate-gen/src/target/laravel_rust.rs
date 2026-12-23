@@ -133,6 +133,15 @@ impl Target for LaravelRust {
                 ),
             );
         }
+        if app.filament_notifications {
+            add(
+                "src/filament_notifications.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/filament_notifications.rs")
+                ),
+            );
+        }
         add("src/clock.rs", clock_rs(app));
         add("src/php.rs", php_rs(app));
         add(
@@ -556,6 +565,9 @@ fn lib_rs(app: &App) -> String {
     s.push_str(
         "pub mod clock;\npub mod route_check;\npub mod errors;\npub mod php;\npub mod php_case;\npub mod php_version;\n",
     );
+    if app.filament_notifications {
+        s.push_str("pub mod filament_notifications;\n");
+    }
     if super::bridge::php_session_used(app) {
         s.push_str("pub mod php_session;\n");
     }
@@ -1554,6 +1566,12 @@ fn app_rs(app: &App) -> String {
         // it. The routes outside the groups run it after the route check (src/routes/plain.rs).
         s.push_str(
             "\n        // The input check on the routes that read their input, right after the route check\n        // and before sessions and CSRF read the body (src/http/php_input.rs).\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.prepend(crate::http::php_input::input_check);\n            });\n            middleware.api(|api| {\n                api.prepend(crate::http::php_input::input_check);\n            });\n        })",
+        );
+    }
+    if app.filament_notifications {
+        // Prepended before the route check is, so it runs right after it.
+        s.push_str(
+            "\n        // The answers Filament's PublishNotifications may change\n        // (src/filament_notifications.rs).\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.prepend(crate::filament_notifications::livewire_answers);\n            });\n        })",
         );
     }
     // The connector's route check (src/route_check.rs): first in both groups, before sessions; the

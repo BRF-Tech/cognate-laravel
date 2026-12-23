@@ -523,7 +523,7 @@ impl Facts {
                 .collect(),
             model_event_sites: std::cell::OnceCell::new(),
             mass_assignment: mass_assignment(&facts["laravel"]["mass_assignment"]),
-            http_middleware: HttpMiddleware::of(&facts),
+            http_middleware: HttpMiddleware::of(&facts).map(|http| http.read_sources(app_dir)),
             http_settings: crate::ir::HttpSettings::default(),
             routes,
             models,

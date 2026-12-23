@@ -616,6 +616,16 @@ provider or a package put it there, and `src/http_middleware.rs` gives each rout
   that says so: sentry-laravel adds `SetRequestMiddleware`, `SetRequestIpMiddleware`,
   `FlushEventsMiddleware` and its tracing `Middleware` when a DSN is set, and each returns the
   answer as it is. What the generated app answers isn't monitored.
+- **A global middleware of Nightwatch or Filament** is left out when its source in the app's
+  `vendor/` is a version Cognate was checked against (`GLOBAL_READ`, by SHA-256: Nightwatch 1.1.2
+  to 1.30.7, Filament 4.15.2 to 4.17.7 and 5.10.2 to 5.12.7), and the report has a `skipped` unit
+  for it. Another version, or an app without `vendor/`, answers `501` on every route: generate from
+  the installed app. Nightwatch's `GlobalMiddleware` never changes an answer. Filament's
+  `PublishNotifications` changes one kind: when a request with an `X-Livewire` header gets a JSON
+  object whose `components` is a list, it adds the notifications waiting in PHP's session. On its
+  `web` routes the generated app answers `501` there, and to every such request that isn't a
+  `GET`, `HEAD` or `OPTIONS`, before the handler runs. Routes outside `web` have no session and no
+  such check, and forwarded routes stay PHP's.
 - **An alias** counts as Laravel's only while it stands for Laravel's class: `can` that the app
   points at `App\Http\Middleware\Can` is that class. An alias of an app middleware, with its
   parameters (`role:manager`), is translated as the class is. An app class that extends a framework
@@ -675,8 +685,9 @@ has a warning for each such line, with the middleware collected for the route wh
 its URI.
 
 Known limits: a condition inside a package or in a controller's own `middleware()` isn't reported, a
-middleware added only for some requests isn't in the facts, and a request no route matches (`404`,
-`405`) doesn't run the app's global middleware.
+middleware added only for some requests, or by a listener once the route is matched
+(`RouteMatched`), isn't in the facts, and a request no route matches (`404`, `405`) doesn't run the
+app's global middleware.
 
 **The settings of Laravel's middleware.**
 

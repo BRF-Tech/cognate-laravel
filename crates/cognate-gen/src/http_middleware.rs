@@ -13,6 +13,7 @@
 //! the route answers 501. With php-facts from before the field, that is every route.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde_json::Value;
 
@@ -83,6 +84,76 @@ pub const GLOBAL_SKIPPED: &[(&str, &str)] = &[
         "Sentry\\Laravel\\Tracing\\Middleware",
         "it times the request for Sentry's traces",
     ),
+];
+
+/// A package's global middleware whose source was read: [`HttpMiddleware::read_sources`] takes the
+/// class for this one only while each of `files` in the app's `vendor/` is a version that was.
+#[derive(Debug)]
+pub struct ReadSource {
+    pub class: &'static str,
+    /// What it does and what the generated app goes without, for the report.
+    pub what: &'static str,
+    /// The files that decide it, with the SHA-256 of each version read.
+    files: &'static [(&'static str, &'static [&'static str])],
+}
+
+/// Filament's: it can change an answer of the `web` routes, which the generated app refuses
+/// (`ir::App::filament_notifications`).
+pub const FILAMENT_NOTIFICATIONS: &str =
+    "Filament\\Notifications\\Http\\Middleware\\PublishNotifications";
+
+/// Every tagged version with the class was read: Nightwatch 1.1.2 to 1.30.7, and Filament 4.15.2
+/// to 4.17.7 and 5.10.2 to 5.12.7 (the ones before have no global middleware).
+pub const GLOBAL_READ: &[ReadSource] = &[
+    ReadSource {
+        class: "Laravel\\Nightwatch\\Hooks\\GlobalMiddleware",
+        // `handle()` returns `$next($request)` as it is on every path; `terminate()` runs after
+        // the answer.
+        what: "it times the request for Nightwatch and never changes an answer; what the generated app answers isn't monitored",
+        files: &[(
+            "vendor/laravel/nightwatch/src/Hooks/GlobalMiddleware.php",
+            &[
+                // 1.1.2, 1.3.0, 1.7.2, 1.8.4 and 1.20.0 on.
+                "4e14fc0f8b9a636d368f5e04f8b61058bd4f59bdb405b596fba5b862db3b5347",
+                "607860b46dd69180c7b0a264b414fafb750b37f7d3bcd7264d0db7441299d6ab",
+                "3d4787bc890c0eb873934eea9592e6ac656bdb9a6116c84c010647272e835b40",
+                "f531b86f19a55b2b03f5741577aa40fbfb10c5be349eb52ef08827950daa4918",
+                "672eaeb1a7695a1a6ee1bf2cb86ee8819c96c94d361ff15662114988f3a4e070",
+            ],
+        )],
+    },
+    ReadSource {
+        class: FILAMENT_NOTIFICATIONS,
+        // The package's provider also runs `InitializeNotificationMailbox` on every route
+        // (`RouteMatched`), which `route:list` can't show: it writes the mailbox's name into the
+        // session, and the next request PHP answers writes a missing one.
+        what: "it adds the session's notifications to an answer to a Livewire request (`X-Livewire`) and changes no other; on a `web` route the generated app answers 501 to a request whose answer it may change",
+        files: &[
+            (
+                "vendor/filament/notifications/src/Http/Middleware/PublishNotifications.php",
+                &[
+                    // 4.15.2 and 5.10.2, 4.15.3 on, 5.10.3 on.
+                    "46c15ce457c6e69991cbe051b1189c2f3a6e97e705015fd0a171073007b09bcf",
+                    "092ea7507967b58dd99d6704e39370a2bf2dd7e4821413f8a43042bd04a43a15",
+                    "b5084714d4c81ad2858eea043cbcd403722e153e82a0aef4f1ba0f147d2ed45c",
+                ],
+            ),
+            (
+                "vendor/filament/notifications/src/Http/Middleware/InitializeNotificationMailbox.php",
+                &["2ac3d71001f2c4ee3ac0eba500bb2d865157940ebfd9f10bb85540d215ae4810"],
+            ),
+            (
+                "vendor/filament/notifications/src/NotificationMailbox.php",
+                &[
+                    // 4.15.2, 4.15.3, 4.16.0 and 4.16.1 on; 5.10.2, 5.10.3, 5.11.0 and 5.11.1 on.
+                    "9dad1d17a6a59dfc39c4be2b6b64a23491ba935e435b6313e0bf2a84a5594e15",
+                    "04dcd8a10411ccdd0d4a554979d19237dca41fe5ac0445d6890ffa0ebea2fcc5",
+                    "15cabc02f07fd562d80a6b5af4140a91328279b427cb0f37891a4e4d42159d0c",
+                    "c168f5b2486c8cae725e8c270c76ec1c9c7a43ea38ea0ac4d2b82ec5288de598",
+                ],
+            ),
+        ],
+    },
 ];
 
 pub(crate) const TRIM: &str = "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings";
@@ -164,6 +235,8 @@ pub struct HttpMiddleware {
     /// How the app configures them, as php-facts has it ([`crate::http_settings`]); null with
     /// php-facts from before the field.
     pub settings: Value,
+    /// The global middleware [`Self::read_sources`] knows, in PHP's order.
+    pub read: Vec<&'static ReadSource>,
 }
 
 /// Whether a route runs a middleware one of its groups holds or it names.
@@ -186,7 +259,31 @@ impl HttpMiddleware {
             groups,
             aliases,
             settings: v["settings"].clone(),
+            read: Vec::new(),
         })
+    }
+
+    /// Looks up the app's [`GLOBAL_READ`] middleware in its `vendor/`. Without the files, or with
+    /// others than were read, the class stays one the generated app answers 501 for.
+    pub fn read_sources(mut self, app_dir: &Path) -> Self {
+        let known = |s: &&ReadSource| {
+            s.files.iter().all(|(file, versions)| {
+                crate::decisions::file_sha256(app_dir, file)
+                    .is_some_and(|sha| versions.contains(&sha.as_str()))
+            })
+        };
+        self.read = self
+            .global
+            .iter()
+            .filter_map(|m| GLOBAL_READ.iter().find(|s| s.class == m))
+            .filter(known)
+            .collect();
+        self
+    }
+
+    /// Whether the app runs the [`GLOBAL_READ`] middleware `class` in a version that was read.
+    pub fn reads(&self, class: &str) -> bool {
+        self.read.iter().any(|s| s.class == class)
     }
 
     /// The global middleware the generated app must run or answer 501 for, in PHP's order.
@@ -195,7 +292,7 @@ impl HttpMiddleware {
             .iter()
             .filter(|m| {
                 let mut known = GLOBAL_KNOWN.iter().chain(GLOBAL_SKIPPED);
-                !known.any(|(known, _)| known == m)
+                !known.any(|(known, _)| known == m) && !self.reads(m)
             })
             .cloned()
             .collect()

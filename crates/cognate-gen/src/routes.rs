@@ -321,6 +321,11 @@ pub(crate) fn analyze_with_tables(
             ),
         );
     }
+    for s in facts.http_middleware.iter().flat_map(|http| &http.read) {
+        let id = format!("middleware:{}", s.class);
+        let unit = Unit::new(Kind::Middleware, id, Status::KeptInPhp);
+        b.units.push(unit.reason(format!("skipped: {}", s.what)));
+    }
     // The CSRF middleware of the `web` group as `csrf.rs` read it, when the booted app agrees.
     let csrf_class = crate::csrf::analyze(facts).config.class;
     let csrf_agrees = facts
@@ -2472,8 +2477,8 @@ struct MiddlewareCtx<'a> {
 }
 
 /// The global middleware the PHP app runs on every request, in PHP's order, without what the
-/// generated app needs nothing for (`http_middleware::GLOBAL_KNOWN`). Empty with php-facts that
-/// don't record it: every route then answers 501 (`PhpRoute::unapplied`).
+/// generated app needs nothing for (`http_middleware::GLOBAL_KNOWN`, `GLOBAL_SKIPPED` and `GLOBAL_READ`). Empty with
+/// php-facts that don't record it: every route then answers 501 (`PhpRoute::unapplied`).
 fn global_middleware(facts: &Facts) -> Vec<String> {
     facts
         .http_middleware
@@ -2634,6 +2639,15 @@ fn tenancy_point(facts: &Facts, class: &str) -> Option<String> {
 /// Why a PHP middleware has no mapping: the reason and its class.
 fn stub_reason(class: &str) -> (String, GapClass) {
     let name = class.split(':').next().unwrap_or(class);
+    if crate::http_middleware::GLOBAL_READ
+        .iter()
+        .any(|s| s.class == name)
+    {
+        return (
+            "its source in the app's `vendor/` isn't one of the versions the generator knows as a global middleware that needs nothing (docs/generate.md, Middleware), or `vendor/` isn't there: generate from the installed app".to_owned(),
+            GapClass::ThirdParty,
+        );
+    }
     for (prefix, package) in [
         ("Filament\\", "filament/filament"),
         ("Livewire\\", "livewire/livewire"),

@@ -527,6 +527,11 @@ fn analyze_with_models(
         end_tenant: r.ends_tenant,
     };
     let request_context = r.request_context;
+    let filament_notifications = !r.routes.web.is_empty()
+        && facts
+            .http_middleware
+            .as_ref()
+            .is_some_and(|http| http.reads(http_middleware::FILAMENT_NOTIFICATIONS));
     let records = r.records.clone();
     // The `web` group's CSRF middleware, as the app configures it. It matters where the
     // generated app answers the group's requests with PHP's session: a bridge app.
@@ -718,6 +723,7 @@ fn analyze_with_models(
             .collect(),
         queue: r.queue.clone(),
         request_context,
+        filament_notifications,
         laravel_major: csrf::laravel_major(&facts),
         rounding: facts.php_range.rounding().ok(),
         php_versions: facts.php_range.versions(),
