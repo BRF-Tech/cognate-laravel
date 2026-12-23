@@ -147,11 +147,9 @@ fn writes_nothing(facts: &Facts, stub: &ir::MiddlewareStub) -> bool {
     };
     let injected = crate::body::injected(class);
     walk::renders(stmts).calls.is_empty()
-        && class.method("handle").is_some_and(|h| {
-            !h.body
-                .iter()
-                .any(|s| crate::body::php_writes(s, &injected))
-        })
+        && class
+            .method("handle")
+            .is_some_and(|h| !h.body.iter().any(|s| crate::body::php_writes(s, &injected)))
 }
 
 struct Analysis<'a, 'v> {

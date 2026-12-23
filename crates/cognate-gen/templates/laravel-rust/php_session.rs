@@ -154,7 +154,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     crate::php::check_json_gap()?;
     // Only a refused form leaves a flash here: a translated redirect that flashes needs PHP's
     // session, and answers `501` before this.
-    if response.status().is_redirection() && response.extensions().get::<laravel::session::Flash>().is_some() {
+    if response.status().is_redirection() && form.first.any() {
         match form.refused() {
             InvalidForm::Own => {}
             InvalidForm::Reroute(nonce) => {
@@ -531,11 +531,19 @@ impl FirstRefusal {
         use std::sync::atomic::Ordering::Relaxed;
         if let Some(first) = request.extension::<FirstRefusal>() {
             let _ = first.0.compare_exchange(0, if refused { 1 } else { 2 }, Relaxed, Relaxed);
+            if refused {
+                let _ = first.0.compare_exchange(2, 3, Relaxed, Relaxed);
+            }
         }
     }
 
     fn refused(&self) -> bool {
         self.0.load(std::sync::atomic::Ordering::Relaxed) == 1
+    }
+
+    /// Any validation refused the request, the first or a later one.
+    fn any(&self) -> bool {
+        matches!(self.0.load(std::sync::atomic::Ordering::Relaxed), 1 | 3)
     }
 }
 

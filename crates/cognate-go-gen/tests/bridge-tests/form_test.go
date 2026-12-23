@@ -26,7 +26,7 @@ const (
 
 var token = strings.Repeat("t", 40)
 
-// php is the PHP app's session/touch.
+// php is the PHP app's health and session/touch.
 func php(t *testing.T) string {
 	t.Helper()
 	key, err := bridge.DeriveKey(appKey)
@@ -34,12 +34,17 @@ func php(t *testing.T) string {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/_cognate-bridge/session/touch" {
+		var body string
+		switch r.URL.Path {
+		case "/_cognate-bridge/health":
+			body = `{"ok":true,"result":{"protocol":"` + bridge.Protocol + `","max_execution_time":30,"session_cookie":"php_session"}}`
+		case "/_cognate-bridge/session/touch":
+			body = `{"ok":true,"result":{"id":"` + strings.Repeat("i", 40) + `","token":"` + token + `","started":false,"config":{"cookie":"php_session","lifetime":120,"expire_on_close":false,"path":"/","domain":null,"secure":null,"http_only":true,"same_site":"lax","partitioned":false},"xsrf":true}}`
+		default:
 			http.NotFound(w, r)
 
 			return
 		}
-		body := `{"ok":true,"result":{"id":"` + strings.Repeat("i", 40) + `","token":"` + token + `","started":false,"config":{"cookie":"php_session","lifetime":120,"expire_on_close":false,"path":"/","domain":null,"secure":null,"http_only":true,"same_site":"lax","partitioned":false},"xsrf":true}}`
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set(bridge.HeaderSignature, key.Sign(bridge.ResponsePayload(r.Header.Get(bridge.HeaderNonce), http.StatusOK, []byte(body))))
 		_, _ = io.WriteString(w, body)

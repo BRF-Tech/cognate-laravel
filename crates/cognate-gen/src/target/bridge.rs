@@ -156,7 +156,9 @@ pub fn php_session_module(app: &App) -> String {
 pub fn first_refusal(app: &App, rules: &str) -> String {
     let told = |refused: bool| {
         if php_session_used(app) {
-            format!("            crate::php_session::FirstRefusal::validated(request, {refused});\n")
+            format!(
+                "            crate::php_session::FirstRefusal::validated(request, {refused});\n"
+            )
         } else {
             String::new()
         }
