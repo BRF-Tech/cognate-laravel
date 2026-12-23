@@ -384,6 +384,9 @@ const DIRECTIVES: &[&str] = &[
 
 /// The view data key of the logged-in user, which no template variable can name.
 pub const VIEW_USER: &str = "cognate::user";
+/// What a view reads of [`VIEW_USER`] when it takes the user whole (`{{ auth()->user() }}`), not
+/// a property of it.
+pub const WHOLE_USER: &str = "";
 
 pub fn is_directive(name: &str) -> bool {
     DIRECTIVES.contains(&name)
@@ -673,7 +676,7 @@ impl Conv<'_> {
                     self.out.push_str(&links);
                     continue;
                 }
-                match echoed.and_then(|e| self.jinja(&e)) {
+                match echoed.and_then(|e| self.jinja(html_string_arg(&e).unwrap_or(&e))) {
                     Some(j) => self.out.push_str(&format!("{{{{ ({j})|php|safe }}}}")),
                     None => self.out.push_str("{{ \"\" }}"),
                 }
@@ -693,6 +696,10 @@ impl Conv<'_> {
                 let echo = echoed.and_then(|e| match js_from_arg(&e) {
                     // `e()` prints an `Htmlable` as its `toHtml()`, unescaped.
                     Some(arg) => Some(format!("{{{{ ({})|php_js|safe }}}}", self.jinja(arg)?)),
+                    None if html_string_arg(&e).is_some() => Some(format!(
+                        "{{{{ ({})|php|safe }}}}",
+                        self.jinja(html_string_arg(&e)?)?
+                    )),
                     // A slot is an `Htmlable` too.
                     None if self.mode.component && matches!(e, Expr::Var(_)) => {
                         Some(format!("{{{{ ({})|php_echo }}}}", self.jinja(&e)?))
@@ -1676,8 +1683,13 @@ impl Conv<'_> {
                     self.result.reads.insert((v.clone(), name.clone()));
                 }
                 self.result.props.insert(name.clone());
+                let whole = (VIEW_USER.to_owned(), WHOLE_USER.to_owned());
+                let whole_before = self.result.reads.contains(&whole);
                 let o = self.jinja(object)?;
                 if o == "php_user()" {
+                    if !whole_before {
+                        self.result.reads.remove(&whole);
+                    }
                     self.result
                         .reads
                         .insert((VIEW_USER.to_owned(), name.clone()));
@@ -2028,7 +2040,16 @@ impl Conv<'_> {
             "guest" => "(php_user() is none)",
             _ => return None,
         };
-        self.needs_user().then(|| out.to_owned())
+        if !self.needs_user() {
+            return None;
+        }
+        if method == "user" {
+            // A property read of it takes this back.
+            self.result
+                .reads
+                .insert((VIEW_USER.to_owned(), WHOLE_USER.to_owned()));
+        }
+        Some(out.to_owned())
     }
 
     /// The handler passes the user; an error page has none to read it from.
@@ -2575,6 +2596,19 @@ fn js_from_arg(e: &Expr) -> Option<&Expr> {
     }
 }
 
+/// `new \Illuminate\Support\HtmlString($x)`: `$x`, which an echo prints as it is.
+fn html_string_arg(e: &Expr) -> Option<&Expr> {
+    match e {
+        Expr::New { class, args }
+            if class.trim_start_matches('\\') == "Illuminate\\Support\\HtmlString"
+                && args.len() == 1 =>
+        {
+            Expr::positional(args, 0)
+        }
+        _ => None,
+    }
+}
+
 /// A literal: text, a number, a boolean or null.
 fn is_literal(e: &Expr) -> bool {
     match e {
@@ -2832,6 +2866,34 @@ mod tests {
             "<title>{{ (note.title)|php }}</title>\n{% if (open)|php_truthy %}<b>{{ (html)|php|safe }}</b>\n{% endif %}<i>@x</i>\n"
         );
         assert!(c.reads.contains(&("note".to_owned(), "title".to_owned())));
+    }
+
+    #[test]
+    fn a_property_of_the_user_isnt_the_whole_user() {
+        let whole = (VIEW_USER.to_owned(), WHOLE_USER.to_owned());
+        for (page, is) in [
+            ("@auth\n{{ auth()->user()->name }}\n@endauth", false),
+            ("{{ auth()->user() }}", true),
+            ("{{ auth()->user()['tags'] }}", true),
+            ("{{ auth()->user() }}{{ auth()->user()->name }}", true),
+            ("{{ auth()->user()->name }}{{ auth()->user() }}", true),
+        ] {
+            let c = convert(page);
+            assert!(c.uses_user, "{page}");
+            assert_eq!(c.reads.contains(&whole), is, "{page}");
+        }
+        // Handed on, what is read of it isn't known here: it is whole, or the page a gap.
+        for page in [
+            "@include('card', ['user' => auth()->user()])",
+            "<x-card :user=\"auth()->user()\" />",
+            "@foreach ([auth()->user()] as $user)\n{{ $user->name }}\n@endforeach",
+            "@php($user = auth()->user())\n{{ $user->name }}",
+            "{{ json_encode(auth()->user()) }}",
+            "{{ badge(auth()->user()) }}",
+        ] {
+            let c = convert(page);
+            assert!(c.reads.contains(&whole) || !c.gaps.is_empty(), "{page}");
+        }
     }
 
     #[test]

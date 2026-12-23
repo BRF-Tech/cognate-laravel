@@ -5467,7 +5467,11 @@ impl T<'_, '_> {
         let fields = model
             .and_then(|m| self.ctx.fields.get(m).cloned())
             .unwrap_or_default();
-        for (var, prop) in reads {
+        let whole = (
+            crate::blade::VIEW_USER.to_owned(),
+            crate::blade::WHOLE_USER.to_owned(),
+        );
+        for (var, prop) in reads.iter().filter(|r| **r != whole) {
             if var == crate::blade::VIEW_USER
                 && !fields.iter().any(|(f, _, _)| *f == names::ident(prop))
             {
@@ -5480,7 +5484,12 @@ impl T<'_, '_> {
                 return None;
             }
         }
-        Some((self.json(v, &ty), ty))
+        let at = self.json_extras.borrow().len();
+        let json = self.json(v, &ty);
+        if !reads.contains(&whole) {
+            self.only_columns_read(at);
+        }
+        Some((json, ty))
     }
 
     /// The view reads a property (`->name`, `['name']`, anywhere in it) named like a column that

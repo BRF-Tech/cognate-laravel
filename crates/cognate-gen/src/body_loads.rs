@@ -354,6 +354,18 @@ impl T<'_, '_> {
         out
     }
 
+    /// Forgets what [`relations_shown`](Self::relations_shown) found since `at`: the JSON is a
+    /// view's data, and the view reads only columns of it.
+    pub(super) fn only_columns_read(&self, at: usize) {
+        let mut extras = self.json_extras.borrow_mut();
+        let since = extras.split_off(at);
+        extras.extend(
+            since
+                .into_iter()
+                .filter(|(what, _)| *what != LOADED_JSON && *what != PIVOT_JSON),
+        );
+    }
+
     /// The many-to-many relations along eager paths of a model.
     fn pivots_on(&self, name: &str, paths: &BTreeSet<String>) -> Vec<String> {
         let mut out = Vec::new();
