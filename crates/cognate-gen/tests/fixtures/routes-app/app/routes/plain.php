@@ -74,3 +74,18 @@ Route::middleware('api')->group(function () {
     Route::put('api/chests/{chest}', [\App\Http\Controllers\ChestController::class, 'update']);
     Route::put('api/chests/{chest}/move', [\App\Http\Controllers\ChestController::class, 'move']);
 });
+
+// Redirects that read and write the session.
+Route::middleware('web')->controller(\App\Http\Controllers\FlashController::class)->group(function (): void {
+    Route::get('flash/done', 'done')->name('flash.done');
+    Route::get('flash/named/{who}', 'named');
+    Route::get('flash/helper', 'helper');
+    Route::get('flash/facade', 'facade');
+    Route::get('flash/back', 'back');
+    Route::get('flash/plain-back', 'plainBack');
+    Route::get('flash/input', 'input');
+    Route::get('flash/refuse', 'refuse');
+    Route::get('flash/message', 'message');
+    Route::get('flash/store', 'store');
+    Route::get('flash/intended', 'intended');
+});

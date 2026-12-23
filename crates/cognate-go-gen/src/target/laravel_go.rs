@@ -170,6 +170,10 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/storage.go"),
     ),
     (
+        "php/flash.go",
+        include_str!("../../templates/laravel-go/php/flash.go"),
+    ),
+    (
         "php/session.go",
         include_str!("../../templates/laravel-go/php/session.go"),
     ),
@@ -2493,6 +2497,8 @@ fn bootstrap(
     s.push_str("\tphp.CognateRoutes = routes.Cognate\n");
     if php_sessions(app) {
         s.push_str("\tphp.FlashReaders = routes.FlashReaders\n");
+    } else if !app.routes.web.is_empty() {
+        s.push_str("\tphp.OwnSession = true\n");
     }
     if views {
         s.push_str("\tphp.Views = resources.Views\n");

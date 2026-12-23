@@ -651,6 +651,7 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "ChestMoveInput",
                     "ChestStoreInput",
                     "ChestUpdateInput",
+                    "FlashStoreInput",
                     "RaftShowInput",
                     "SkiffAttachInput",
                     "SkiffStoreInput"
@@ -769,6 +770,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "ChestMoveInput",
             "ChestStoreInput",
             "ChestUpdateInput",
+            "FlashStoreInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
         ]
@@ -805,6 +807,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:ChestMoveInput",
             "input:ChestStoreInput",
             "input:ChestUpdateInput",
+            "input:FlashStoreInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
         ],
@@ -817,7 +820,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 10, "{warned:?}");
+    assert_eq!(warned.len(), 11, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"

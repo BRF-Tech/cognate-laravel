@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 121,
+    "units": 144,
     "by_status": {
-      "generated": 111,
+      "generated": 134,
       "partial": 10
     },
     "by_kind": {
@@ -37,11 +37,11 @@
         "generated": 1
       },
       "handler": {
-        "generated": 47,
+        "generated": 58,
         "partial": 4
       },
       "input": {
-        "generated": 11
+        "generated": 12
       },
       "migration": {
         "generated": 1
@@ -50,7 +50,7 @@
         "generated": 2
       },
       "route": {
-        "generated": 46,
+        "generated": 57,
         "partial": 6
       },
       "service": {
@@ -59,9 +59,9 @@
     }
   },
   "routes": {
-    "total": 52,
-    "registered": 52,
-    "complete": 46,
+    "total": 63,
+    "registered": 63,
+    "complete": 57,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: form request parameter": 1,
@@ -72,10 +72,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 51,
-    "methods_translated": 47,
-    "expressions_total": 373,
-    "expressions_translated": 330
+    "methods_total": 62,
+    "methods_translated": 58,
+    "expressions_total": 453,
+    "expressions_translated": 410
   },
   "units": [
     {
@@ -129,6 +129,138 @@
         "body": "translated",
         "diff_key": "DELETE route-methods/kites/{kite}",
         "php": "App\\Http\\Controllers\\KiteController@destroy"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/back",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:31",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/back",
+        "php": "App\\Http\\Controllers\\FlashController@back"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/done",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:11",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/done",
+        "php": "App\\Http\\Controllers\\FlashController@done"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/facade",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:26",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/facade",
+        "php": "App\\Http\\Controllers\\FlashController@facade"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/helper",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:21",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/helper",
+        "php": "App\\Http\\Controllers\\FlashController@helper"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/input",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:46",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/input",
+        "php": "App\\Http\\Controllers\\FlashController@input"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/intended",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:41",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/intended",
+        "php": "App\\Http\\Controllers\\FlashController@intended"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/message",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:56",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/message",
+        "php": "App\\Http\\Controllers\\FlashController@message"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/named/{who}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:16",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/named/{who}",
+        "php": "App\\Http\\Controllers\\FlashController@named"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/plain-back",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/plain-back",
+        "php": "App\\Http\\Controllers\\FlashController@plainBack"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/refuse",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:51",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/refuse",
+        "php": "App\\Http\\Controllers\\FlashController@refuse"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/store",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:61",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/store",
+        "php": "App\\Http\\Controllers\\FlashController@store"
       }
     },
     {
@@ -1101,6 +1233,149 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@back",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:31",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@done",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:11",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@facade",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:26",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@helper",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:21",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@input",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:46",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@intended",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:41",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@message",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:56",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@named",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:16",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@plainBack",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:36",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@refuse",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:51",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@store",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:61",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 17,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\HookController@knot",
       "status": "generated",
       "file": "src/http/handlers/hook_controller.rs",
@@ -1568,7 +1843,7 @@
       "id": "input:ChestMoveInput",
       "status": "generated",
       "reasons": [
-        "authorization from decision `D-11` (fixture at 2026-12-23): anyone"
+        "authorization from decision `D-12` (fixture at 2026-12-23): anyone"
       ],
       "file": "src/http/inputs/chest_controller_inputs.rs",
       "source": "app/Http/Controllers/ChestController.php:38",
@@ -1581,7 +1856,7 @@
       "id": "input:ChestStoreInput",
       "status": "generated",
       "reasons": [
-        "authorization from decision `D-9` (fixture at 2026-12-23): anyone"
+        "authorization from decision `D-10` (fixture at 2026-12-23): anyone"
       ],
       "file": "src/http/inputs/chest_controller_inputs.rs",
       "source": "app/Http/Controllers/ChestController.php:16",
@@ -1594,12 +1869,25 @@
       "id": "input:ChestUpdateInput",
       "status": "generated",
       "reasons": [
-        "authorization from decision `D-10` (fixture at 2026-12-23): anyone"
+        "authorization from decision `D-11` (fixture at 2026-12-23): anyone"
       ],
       "file": "src/http/inputs/chest_controller_inputs.rs",
       "source": "app/Http/Controllers/ChestController.php:29",
       "details": {
         "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:FlashStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-9` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "src/http/inputs/flash_controller_inputs.rs",
+      "source": "app/Http/Controllers/FlashController.php:63",
+      "details": {
+        "fields": 2
       }
     },
     {
@@ -1739,21 +2027,28 @@
     },
     {
       "unit": "input:ChestMoveInput",
-      "decision": "D-11",
+      "decision": "D-12",
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-23"
     },
     {
       "unit": "input:ChestStoreInput",
-      "decision": "D-9",
+      "decision": "D-10",
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-23"
     },
     {
       "unit": "input:ChestUpdateInput",
-      "decision": "D-10",
+      "decision": "D-11",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:FlashStoreInput",
+      "decision": "D-9",
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-23"
@@ -1871,9 +2166,10 @@
     "decision `D-8` (fixture at 2026-12-23) lets anyone submit `input:BargeRigInput`: an explicit human answer, never a default",
     "decision `D-7` (fixture at 2026-12-23) lets anyone submit `input:BargeSealInput`: an explicit human answer, never a default",
     "decision `D-6` (fixture at 2026-12-23) lets anyone submit `input:BargeWeighInput`: an explicit human answer, never a default",
-    "decision `D-9` (fixture at 2026-12-23) lets anyone submit `input:ChestStoreInput`: an explicit human answer, never a default",
-    "decision `D-10` (fixture at 2026-12-23) lets anyone submit `input:ChestUpdateInput`: an explicit human answer, never a default",
-    "decision `D-11` (fixture at 2026-12-23) lets anyone submit `input:ChestMoveInput`: an explicit human answer, never a default",
+    "decision `D-10` (fixture at 2026-12-23) lets anyone submit `input:ChestStoreInput`: an explicit human answer, never a default",
+    "decision `D-11` (fixture at 2026-12-23) lets anyone submit `input:ChestUpdateInput`: an explicit human answer, never a default",
+    "decision `D-12` (fixture at 2026-12-23) lets anyone submit `input:ChestMoveInput`: an explicit human answer, never a default",
+    "decision `D-9` (fixture at 2026-12-23) lets anyone submit `input:FlashStoreInput`: an explicit human answer, never a default",
     "decision `D-1` (fixture at 2026-12-10) lets anyone submit `input:RaftShowInput`: an explicit human answer, never a default",
     "decision `D-2` (fixture at 2026-12-10) lets anyone submit `input:SkiffStoreInput`: an explicit human answer, never a default",
     "decision `D-3` (fixture at 2026-12-10) lets anyone submit `input:SkiffAttachInput`: an explicit human answer, never a default",

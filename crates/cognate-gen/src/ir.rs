@@ -71,6 +71,8 @@ pub struct App {
     pub queue: Option<QueueConfig>,
     /// A translated function reads the request it runs in (`src/request_context.rs`).
     pub request_context: bool,
+    /// A handler's redirect reads or writes the session (`body_redirect.rs`): `src/http/flash.rs`.
+    pub redirect_session: bool,
     /// PHP runs Filament's `PublishNotifications` on every request
     /// (`http_middleware::FILAMENT_NOTIFICATIONS`): the `web` routes refuse the answers it may
     /// change.

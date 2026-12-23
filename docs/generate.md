@@ -750,7 +750,6 @@ What differs:
 - Neither framework reads `X-Forwarded-Port` and `X-Forwarded-Prefix`. Behind a trusted proxy that
   sends one, PHP's absolute URLs have the port or the prefix, and the generated app's don't. A port
   in `X-Forwarded-Host` is kept.
-- The page a guest asked for isn't remembered: `redirect()->intended()` goes to its default.
 - On Forge's and Vapor's own domains (`*.on-forge.com`, `*.on-vapor.com`) newer Laravel releases
   trust the platform's proxy when the app names none. Set `TRUSTED_PROXIES` there, or `ip()` is the
   proxy's address and URLs start with `http`. On Laravel Cloud the generated app trusts it as PHP
@@ -1295,8 +1294,8 @@ summary.
 above), laravel-rust's own previous URL, the flash laravel-rust writes for its own validation
 redirect (the errors and old input a converted view reads back), and its guard's login. What the
 PHP app reads is read and written in PHP's session through the bridge (`session/write`, the
-guards). Two things are gaps that fail closed with `501`: `redirect()->with(..)` (a flash into
-PHP's session) and `session()` in a view.
+guards). Two things are gaps that fail closed with `501`: `redirect()->with(..)`, `withErrors()` and
+`withInput()` (a flash into PHP's session) and `session()` in a view.
 
 **PHP's flash: fail closed.** When PHP redirects with a flash (a failed validation's errors and
 old input, `->with('status', ..)`), the next request of the `web` group consumes it: PHP's
@@ -2945,6 +2944,14 @@ translated and refused forms, with PHP's answers on Laravel 12 and 13.
   (`setTargetUrl()`), `text/html; charset=utf-8` and `Location` (`crate::php::redirect_response`;
   laravel-rust's `Redirect` has no body). `redirect()->away($url)` keeps the URL as given;
   `redirect($path)` and `->to()` make it absolute (`UrlGenerator::to`).
+- **`back()`, `redirect()->intended()`, and what a redirect leaves for the next page**: `with()`
+  with a key and value or an array, `withErrors()` with messages by field (and a bag's name),
+  `withInput()` and `onlyInput()`, as Laravel leaves them in the session: the generated app's own.
+  `back()` goes to the `Referer`, then to the session's previous page, then to `/`. A computed or
+  dotted key, a flashed object, headers and `exceptInput()` are gaps. After a failed `validate()`,
+  Rust answers 501 where the old input would have query values or the request names an error bag
+  (`_error_bag`). Measured with 22 requests in
+  order against Laravel 13.46.0 and 12.78.0 (`crates/cognate-gen/tests/fixtures/redirect-flash.php`).
 - **`getAttributes()` in a `created` observer after `firstOrCreate()`, `updateOrCreate()` (also
   through a relation) and `firstOrNew()` + `save()`**: the attributes the create leaves, in PHP's
   order: the find's keys, then the values' new keys (`array_merge`), or for `firstOrNew()` the

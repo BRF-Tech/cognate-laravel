@@ -25,7 +25,10 @@ pub fn php_session_used(app: &App) -> bool {
 pub fn php_session_module(app: &App) -> String {
     let mut s = format!(
         "{HEADER}\n{}",
-        include_str!("../../templates/laravel-rust/php_session.rs")
+        include_str!("../../templates/laravel-rust/php_session.rs").replace(
+            "// cognate: query_string.rs\n",
+            include_str!("../../templates/laravel-rust/query_string.rs")
+        )
     );
     s.push_str(include_str!("../../templates/laravel-rust/csrf_input.rs"));
     let c = &app.csrf;

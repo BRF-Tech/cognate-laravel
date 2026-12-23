@@ -10,7 +10,7 @@ use crate::http::rules::{Input, Rule, Rules};
 
 /// From `$request->validate([...])` in `App\Http\Controllers\ChestController@store` (app/Http/Controllers/ChestController.php:16).
 ///
-/// cognate: decision `D-9` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
+/// cognate: decision `D-10` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
 ///
 /// The struct holds what a multipart form sends, for its files; the rules run in
@@ -42,7 +42,7 @@ impl Input for ChestStoreInput {
 
 /// From `$request->validate([...])` in `App\Http\Controllers\ChestController@update` (app/Http/Controllers/ChestController.php:29).
 ///
-/// cognate: decision `D-10` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
+/// cognate: decision `D-11` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
 ///
 /// The struct holds what a multipart form sends, for its files; the rules run in
@@ -67,7 +67,7 @@ impl Input for ChestUpdateInput {
 
 /// From `$request->validate([...])` in `App\Http\Controllers\ChestController@move` (app/Http/Controllers/ChestController.php:38).
 ///
-/// cognate: decision `D-11` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
+/// cognate: decision `D-12` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
 ///
 /// The struct holds what a multipart form sends, for its files; the rules run in
