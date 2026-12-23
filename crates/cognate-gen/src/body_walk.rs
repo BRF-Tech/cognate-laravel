@@ -706,6 +706,17 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
                 each_call(w, f);
             }
         }
+        // Its targets load without a condition on soft-deleted rows.
+        AppE::ViewLoad {
+            value,
+            many: _,
+            paths,
+        } => {
+            for (model, path) in paths.iter().flatten() {
+                f(Visit::Loads { model, path });
+            }
+            each_call(value, f);
+        }
         AppE::RefMut { var: _, model: _ } => {}
         AppE::Upsert(u) => each_call_in_upsert(u, f),
         AppE::Column { value, col: _ } => each_call(value, f),

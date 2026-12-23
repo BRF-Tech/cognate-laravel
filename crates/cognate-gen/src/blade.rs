@@ -62,6 +62,16 @@ pub struct Converted {
     /// The variables whose items it reads as an enum's cases (`$status->label()` in a loop over
     /// `$statuses`), with what it reads: the handler passes `X::cases()`.
     pub cases: BTreeSet<(String, String)>,
+    /// What it reads through relations, from a variable of the handler (`post`, `comments.user`):
+    /// a loop's variable is an item of what the loop runs over.
+    pub paths: BTreeSet<(String, String)>,
+    /// The properties it reads on a value whose origin isn't known here: a component's own
+    /// variable, one the view sets, an item of a computed list.
+    pub untraced: BTreeSet<String>,
+    /// The variables it reads as a paginator (`$posts->links()`): the handler passes one.
+    pub pages: BTreeSet<String>,
+    /// Those whose `total()` or `lastPage()` it reads, which `simplePaginate()` has none of.
+    pub counted_pages: BTreeSet<String>,
     /// The variables it reads that it doesn't set itself.
     pub free: BTreeSet<String>,
     /// An anonymous component's parameters: (name, whether a tag may leave it out).
@@ -457,6 +467,50 @@ struct Mode {
     component: bool,
 }
 
+/// The view name of Laravel's own pagination links (`tailwind`, `simple-tailwind`).
+pub const PAGINATION: &str = "pagination::";
+
+/// The methods only a paginator has, as a view reads them.
+const PAGE_METHODS: &[&str] = &[
+    "links",
+    "hasPages",
+    "hasMorePages",
+    "onFirstPage",
+    "currentPage",
+    "lastPage",
+    "perPage",
+    "total",
+    "firstItem",
+    "lastItem",
+    "previousPageUrl",
+    "nextPageUrl",
+    "withQueryString",
+];
+
+/// The variables a view calls a paginator's method on.
+fn page_vars(source: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for (at, _) in source.match_indices("->") {
+        let rest = &source[at + 2..];
+        if !PAGE_METHODS
+            .iter()
+            .any(|m| rest.strip_prefix(m).is_some_and(|r| r.starts_with('(')))
+        {
+            continue;
+        }
+        let before = &source[..at];
+        let name: String = before
+            .chars()
+            .rev()
+            .take_while(|c| c.is_alphanumeric() || *c == '_')
+            .collect();
+        if !name.is_empty() && before[..before.len() - name.len()].ends_with('$') {
+            out.insert(name.chars().rev().collect());
+        }
+    }
+    out
+}
+
 fn convert_with(source: &str, mode: Mode, routes: &BTreeMap<String, RouteUrl>) -> Converted {
     convert_full(source, mode, routes, None, None)
 }
@@ -488,7 +542,13 @@ fn convert_full(
         props: None,
         scoped: Vec::new(),
         loops: Vec::new(),
+        pages: if mode.component || mode.error_view {
+            BTreeSet::new()
+        } else {
+            page_vars(&source)
+        },
     };
+    c.result.pages = c.pages.clone();
     c.run();
     let props = c.props.take();
     let mut result = c.result;
@@ -550,8 +610,11 @@ struct Conv<'s> {
     props: Option<Vec<(String, bool)>>,
     /// Variables a loop's key or an `@error` sets here.
     scoped: Vec<String>,
-    /// What each loop runs over, when that is a variable of the view's data.
-    loops: Vec<Option<String>>,
+    /// What each loop runs over, when that is a variable of the view's data, or what a relation
+    /// of one gives: the variable and the relations.
+    loops: Vec<Option<(String, String)>>,
+    /// The variables that are paginators.
+    pages: BTreeSet<String>,
 }
 
 impl Conv<'_> {
@@ -599,7 +662,12 @@ impl Conv<'_> {
                 };
                 let inner = rest[3..end].trim().to_owned();
                 self.pos += end + 3;
-                match self.expr_source(&inner) {
+                let echoed = self.parse_expr(&inner);
+                if let Some(links) = echoed.as_ref().and_then(|e| self.page_links(e)) {
+                    self.out.push_str(&links);
+                    continue;
+                }
+                match echoed.and_then(|e| self.jinja(&e)) {
                     Some(j) => self.out.push_str(&format!("{{{{ ({j})|php|safe }}}}")),
                     None => self.out.push_str("{{ \"\" }}"),
                 }
@@ -611,7 +679,12 @@ impl Conv<'_> {
                 };
                 let inner = rest[2..end].trim().to_owned();
                 self.pos += end + 2;
-                let echo = self.parse_expr(&inner).and_then(|e| match js_from_arg(&e) {
+                let echoed = self.parse_expr(&inner);
+                if let Some(links) = echoed.as_ref().and_then(|e| self.page_links(e)) {
+                    self.out.push_str(&links);
+                    continue;
+                }
+                let echo = echoed.and_then(|e| match js_from_arg(&e) {
                     // `e()` prints an `Htmlable` as its `toHtml()`, unescaped.
                     Some(arg) => Some(format!("{{{{ ({})|php_js|safe }}}}", self.jinja(arg)?)),
                     // A slot is an `Htmlable` too.
@@ -1372,18 +1445,12 @@ impl Conv<'_> {
             return "{% for _ in [] %}".to_owned();
         };
         let parsed = self.parse_expr(subject.trim());
-        let over = match &parsed {
-            Some(Expr::Var(v))
-                if !self.loop_vars.contains(v)
-                    && !self.scoped.contains(v)
-                    && !self.php_vars.contains(v)
-                    && !self.mode.component =>
-            {
-                Some(v.clone())
-            }
-            _ => None,
+        let over = parsed.as_ref().and_then(|e| self.path_of(e));
+        let subject = match &parsed {
+            Some(Expr::Var(v)) if self.is_page(v) => Some(self.page_read(v, "items")),
+            Some(e) => self.jinja(e),
+            None => None,
         };
-        let subject = parsed.and_then(|e| self.jinja(&e));
         self.loops.push(over);
         let vars = vars.trim();
         let (key, value) = match vars.split_once("=>") {
@@ -1511,6 +1578,14 @@ impl Conv<'_> {
             Expr::Float(f) => format!("{f:?}"),
             Expr::Bool(b) => b.to_string(),
             Expr::Null => "none".to_owned(),
+            Expr::Var(v) if self.is_page(v) => {
+                self.gap(
+                    GapClass::NotYet,
+                    "a paginator used as a value in a view",
+                    format!("`${v}`"),
+                );
+                return None;
+            }
             Expr::Var(v) => {
                 if v == "loop" && !self.loop_vars.is_empty() {
                     "loop".to_owned()
@@ -1552,6 +1627,14 @@ impl Conv<'_> {
                             None
                         }
                     };
+                }
+                match self.path_of(e) {
+                    Some(path) => {
+                        self.result.paths.insert(path);
+                    }
+                    None => {
+                        self.result.untraced.insert(name.clone());
+                    }
                 }
                 // `$post->status->value` of a column cast to an enum.
                 if let Some(read) = self.enum_read(object, name, false) {
@@ -1703,6 +1786,11 @@ impl Conv<'_> {
                 nullsafe,
             } => {
                 let described = crate::body::describe(e);
+                if let Expr::Var(v) = &**object
+                    && self.is_page(v)
+                {
+                    return self.page_method(v, method, args, &described);
+                }
                 if self.mode.error_view
                     && args.is_empty()
                     && matches!(&**object, Expr::Var(v) if v == "exception")
@@ -1769,7 +1857,8 @@ impl Conv<'_> {
                     }
                     if let Expr::Var(v) = &**object
                         && let Some(at) = self.loop_vars.iter().rposition(|l| l == v)
-                        && let Some(Some(over)) = self.loops.get(at)
+                        && let Some(Some((over, path))) = self.loops.get(at)
+                        && path.is_empty()
                     {
                         self.result.cases.insert((over.clone(), what.clone()));
                         return Some(format!("{v}[{}]", jinja_str(&what)));
@@ -1916,6 +2005,115 @@ impl Conv<'_> {
         }
         self.result.uses_user = true;
         true
+    }
+
+    /// The handler's variable that `e` starts at, and the properties read from it, a loop's
+    /// variable being an item of what the loop runs over.
+    fn path_of(&self, e: &Expr) -> Option<(String, String)> {
+        match e {
+            Expr::Var(v) => {
+                if let Some(at) = self.loop_vars.iter().rposition(|l| l == v) {
+                    return self.loops.get(at)?.clone();
+                }
+                let own = self.mode.component || self.scoped.contains(v) || self.php_vars.contains(v);
+                (!own).then(|| (v.clone(), String::new()))
+            }
+            Expr::Prop { object, name, .. } => {
+                let (var, path) = self.path_of(object)?;
+                let dot = if path.is_empty() { "" } else { "." };
+                Some((var, format!("{path}{dot}{name}")))
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether `$name` is a paginator here.
+    fn is_page(&self, name: &str) -> bool {
+        let own = [&self.loop_vars, &self.scoped]
+            .iter()
+            .any(|s| s.iter().any(|v| v == name));
+        self.pages.contains(name) && !own && !self.php_vars.contains(name)
+    }
+
+    /// What the handler's paginator (`page_view`) has under `key`.
+    fn page_read(&mut self, var: &str, key: &str) -> String {
+        self.result.free.insert(var.to_owned());
+        format!("{var}[{}]", jinja_str(key))
+    }
+
+    /// `{{ $posts->links() }}`: Laravel's own view of the links, with what
+    /// `LengthAwarePaginator::render()` or `Paginator::render()` gives it.
+    fn page_links(&mut self, e: &Expr) -> Option<String> {
+        let Expr::MethodCall {
+            object,
+            method,
+            args,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        let Expr::Var(v) = &**object else {
+            return None;
+        };
+        if method != "links" || !args.is_empty() || !self.is_page(v) {
+            return None;
+        }
+        let elements = self.page_read(v, "elements");
+        for own in ["paginator", "elements"] {
+            self.result.sets.insert(own.to_owned());
+        }
+        let mut parts = Vec::new();
+        for view in ["tailwind", "simple-tailwind"] {
+            let name = format!("{PAGINATION}{view}");
+            parts.push(format!(
+                "{{% with paginator = {v}, elements = {elements} %}}{{% include {} %}}{{% endwith %}}",
+                jinja_str(&pagination_file(view))
+            ));
+            self.result.views.push(name);
+        }
+        Some(format!(
+            "{{% if ({elements} is not none) %}}{}{{% else %}}{}{{% endif %}}",
+            parts[0], parts[1]
+        ))
+    }
+
+    fn page_method(
+        &mut self,
+        var: &str,
+        method: &str,
+        args: &[php::Arg],
+        described: &str,
+    ) -> Option<String> {
+        let read = |c: &mut Self, key: &str| c.page_read(var, key);
+        if args.is_empty() {
+            match method {
+                "currentPage" => return Some(read(self, "current_page")),
+                "perPage" => return Some(read(self, "per_page")),
+                "firstItem" => return Some(read(self, "from")),
+                "lastItem" => return Some(read(self, "to")),
+                "previousPageUrl" => return Some(read(self, "previous_url")),
+                "nextPageUrl" => return Some(read(self, "next_url")),
+                "hasPages" => return Some(read(self, "has_pages")),
+                "hasMorePages" => return Some(read(self, "has_more_pages")),
+                "onFirstPage" => return Some(format!("({} <= 1)", read(self, "current_page"))),
+                "count" => return Some(format!("({})|length", read(self, "items"))),
+                "isEmpty" => return Some(format!("(({})|length == 0)", read(self, "items"))),
+                "isNotEmpty" => return Some(format!("(({})|length != 0)", read(self, "items"))),
+                "total" | "lastPage" => {
+                    self.result.counted_pages.insert(var.to_owned());
+                    let key = if method == "total" { method } else { "last_page" };
+                    return Some(read(self, key));
+                }
+                _ => {}
+            }
+        }
+        self.gap(
+            GapClass::NotYet,
+            "this call on a paginator in a view",
+            described.to_owned(),
+        );
+        None
     }
 
     /// What a view reads (`value`, `label()`) of `$model->column` when the column is cast to an
@@ -2171,6 +2369,24 @@ impl Conv<'_> {
                 );
                 return None;
             }
+            // `file_exists(public_path('build/manifest.json'))`, as Laravel's welcome page asks.
+            "file_exists" => {
+                if let [a] = args
+                    && let Expr::Call(f, of) = &a.value
+                    && f == "public_path"
+                    && let [p] = of.as_slice()
+                    && p.name.is_none()
+                    && let Expr::Str(path) = &p.value
+                {
+                    return Some(format!("php_public_file({})", jinja_str(path)));
+                }
+                self.gap(
+                    GapClass::NotYet,
+                    "file_exists() of a computed path in a view",
+                    String::new(),
+                );
+                return None;
+            }
             "csrf_token" if args.is_empty() => return Some("csrf_token()".to_owned()),
             "csrf_field" if args.is_empty() => return Some("csrf_field()".to_owned()),
             "config" => {
@@ -2200,6 +2416,8 @@ impl Conv<'_> {
         Some(match (name, vals.as_slice()) {
             ("url" | "asset", [p]) => format!("url({p})"),
             ("count", [x]) => format!("({x})|length"),
+            ("is_string", [x]) => format!("php_is(\"string\", {x})"),
+            ("is_array", [x]) => format!("php_is(\"array\", {x})"),
             ("json_encode", [x]) => format!("({x})|php_json_plain"),
             ("e", [x]) => format!("php_e({x})"),
             ("nl2br", [x]) => format!("php_nl2br({x})"),
@@ -2350,6 +2568,11 @@ fn is_boolean(e: &Expr) -> bool {
 /// A string literal PHP never reads as a number, so `==` with it compares strings.
 fn is_plain_string(e: &Expr) -> bool {
     matches!(e, Expr::Str(s) if s.trim().parse::<f64>().is_err())
+}
+
+/// The template of one of Laravel's own pagination views.
+pub fn pagination_file(view: &str) -> String {
+    view_file(&format!("vendor.pagination.{view}"))
 }
 
 /// A MiniJinja string literal.

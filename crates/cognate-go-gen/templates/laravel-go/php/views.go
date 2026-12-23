@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io/fs"
 	"math"
+	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -380,9 +382,25 @@ func funcs(r *web.Request) template.FuncMap {
 		return nil
 	}
 	m["enum"] = viewEnum
+	m["is"] = func(kind string, v any) bool {
+		switch plain(v).(type) {
+		case string:
+			return kind == "string"
+		case []any, Object:
+			return kind == "array"
+		}
+		return false
+	}
 	m["e"] = func(v any) string { return E(plain(v)) }
 	m["nl2br"] = func(v any) string { return nl2br(Str(plain(v))) }
 	m["limit"] = func(v any, limit int, end string) (string, error) { return viewLimit(Str(plain(v)), limit, end) }
+	m["publicFile"] = func(name string) (bool, error) {
+		if r == nil {
+			return false, NotTranslatedHere("a public file in a view without a request")
+		}
+		_, err := os.Stat(filepath.Join(config.From(r).App.PublicPath(), filepath.FromSlash(name)))
+		return err == nil, nil
+	}
 	m["list"] = func(items ...any) []any { return items }
 	m["dict"] = dict
 	m["iter"] = iter

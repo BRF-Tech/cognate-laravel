@@ -939,6 +939,14 @@ pub enum AppE {
         /// A belongs-to whose field isn't optional (`BelongsTo<T>`): wrapped in `Some`.
         wrap: bool,
     },
+    /// A model, or a list of them, with the relations a view reads on it that weren't loaded yet:
+    /// PHP loads each where the view reads it.
+    ViewLoad {
+        value: Box<E>,
+        many: bool,
+        /// Each relation path as its steps: the model and the relation's field.
+        paths: Vec<Vec<(String, String)>>,
+    },
     /// `Model::create([...])`, `$parent->rel()->create([...])`.
     Create {
         model: String,
@@ -1673,10 +1681,40 @@ impl T<'_, '_> {
             }
             // `$model->load(..)` / `loadMissing(..)`: relation reads query where they stand, so
             // loading ahead changes nothing PHP would show.
-            Stmt::Expr(_, Expr::MethodCall { object, method, .. })
-                if matches!(method.as_str(), "load" | "loadMissing")
-                    && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
+            Stmt::Expr(
+                _,
+                Expr::MethodCall {
+                    object,
+                    method,
+                    args,
+                    ..
+                },
+            ) if matches!(method.as_str(), "load" | "loadMissing")
+                && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
             {
+                let constrained = |a: &php::Arg| match &a.value {
+                    Expr::Array(items) => items.iter().any(|i| i.key.is_some()),
+                    _ => false,
+                };
+                if args.iter().any(constrained) {
+                    self.app_gap(line, "load() with a constraint", format!("`{method}()`"));
+                    return Some(None);
+                }
+                if let Expr::Var(v) = &**object {
+                    self.load_statements.insert(v.clone());
+                }
+                if let (Expr::Var(v), Some(scope)) = (&**object, self.scopes.last().copied())
+                    && !self.reassigned(v)
+                {
+                    let names = args.iter().flat_map(|a| match &a.value {
+                        Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
+                        one => vec![one],
+                    });
+                    let names: Vec<String> =
+                        names.filter_map(|n| n.as_str().map(str::to_owned)).collect();
+                    self.php_loaded
+                        .extend(names.into_iter().map(|n| (v.clone(), scope, n)));
+                }
                 Some(Some(Vec::new()))
             }
             Stmt::Expr(_, e) => {
@@ -7135,7 +7173,7 @@ impl T<'_, '_> {
     }
 
     /// `a.b.c` on `model` as laravel-rust relation steps: `(struct, field)` per segment.
-    fn relation_steps(&self, model: &str, path: &str) -> Option<Vec<(String, String)>> {
+    pub(super) fn relation_steps(&self, model: &str, path: &str) -> Option<Vec<(String, String)>> {
         let app = self.app()?;
         let mut cur = model.to_owned();
         let mut out = Vec::new();
@@ -7170,7 +7208,7 @@ impl T<'_, '_> {
     }
 
     /// Whether `a.b.c` names a relation of `model`, then one of the related model, and so on.
-    fn relation_path(&self, model: &str, path: &str) -> bool {
+    pub(super) fn relation_path(&self, model: &str, path: &str) -> bool {
         let Some(app) = self.app() else {
             return false;
         };

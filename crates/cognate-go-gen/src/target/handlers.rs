@@ -3975,6 +3975,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     many,
                     ..
                 } => self.loaded(of, *of_optional, field, *many)?,
+                AppE::ViewLoad { value, many, paths } => self.view_load(value, *many, paths)?,
                 AppE::Fresh { model, of } => self.fresh(model, of)?,
                 AppE::MapModels { list, var, body } => self.map_models(list, var, body)?,
                 other => {
@@ -4610,6 +4611,52 @@ impl<'a, 'c> Gen<'a, 'c> {
         item?;
         self.line("}");
         Ok((out, Ty::Json))
+    }
+
+    /// A model, or a list of them, with the relations a view reads on it (`AppE::ViewLoad`).
+    fn view_load(
+        &mut self,
+        value: &E,
+        many: bool,
+        paths: &[Vec<(String, String)>],
+    ) -> R<(String, Ty)> {
+        let (v, ty) = self.expr(value)?;
+        if !matches!((&ty, many), (Ty::Model(_), false) | (Ty::Models(_), true)) {
+            return unsupported(
+                "relations a view reads on a value of this type",
+                format!("{ty:?}"),
+            );
+        }
+        let mut names = Vec::new();
+        let mut steps = Vec::new();
+        for path in paths {
+            for (model, field) in path {
+                let m = self.model(model)?;
+                let Some(rel) = m
+                    .relations
+                    .iter()
+                    .find(|x| &x.field == field)
+                    .filter(|x| super::models::viewable(x))
+                else {
+                    return unsupported(
+                        "loading a relation of this kind",
+                        format!("{}::{field}", m.class),
+                    );
+                };
+                self.tiny_json(&Ty::Model(rel.target.clone()));
+            }
+            let fields: Vec<&str> = path.iter().map(|(_, f)| f.as_str()).collect();
+            names.push(quote(&fields.join(".")));
+            steps.push(path.iter().map(|(_, f)| (f.clone(), pascal(f))).collect());
+        }
+        self.uses("app/php");
+        let marks = names.join(", ");
+        let call = if many { "LoadManyMissing" } else { "LoadMissing" };
+        let t = self.fallible(format!("php.{call}(r, {}, {marks})", bare(v)));
+        for l in mark_lines(&t, if many { "rows" } else { "val" }, &marks, &steps) {
+            self.line(&l);
+        }
+        Ok((t, ty))
     }
 
     /// A relation an eager load (`with()`) filled, read (`AppE::Loaded`, Cognate v0.11): the

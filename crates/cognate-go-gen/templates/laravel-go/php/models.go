@@ -657,6 +657,24 @@ func Load[T any](ctx context.Context, m T, relations ...string) (T, error) {
 	return readDB(m, false)
 }
 
+// LoadMissing is a model as a view reads it: the relations it reads, loaded where they weren't.
+func LoadMissing[T any](ctx context.Context, m T, relations ...string) (T, error) {
+	if err := model.LoadMissing(ctx, &m, relations...); err != nil {
+		return m, err
+	}
+
+	return readDB(m, false)
+}
+
+// LoadManyMissing is LoadMissing for a list of models.
+func LoadManyMissing[T any](ctx context.Context, rows []T, relations ...string) ([]T, error) {
+	if err := model.LoadManyMissing(ctx, rows, relations...); err != nil {
+		return rows, err
+	}
+
+	return readDB(rows, false)
+}
+
 // MarkLoaded records relations a query's with() loaded on each of its models.
 func MarkLoaded[T any](rows []T, relations ...string) {
 	for i := range rows {

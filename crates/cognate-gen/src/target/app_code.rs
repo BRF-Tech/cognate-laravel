@@ -1163,6 +1163,18 @@ pub fn app_expr(e: &AppE) -> String {
                 )
             }
         }
+        AppE::ViewLoad { value, many, paths } => {
+            let list = if *many {
+                "use laravel::model::ModelList as _; "
+            } else {
+                ""
+            };
+            format!(
+                "{{ {list}let mut cognate_of = {}; cognate_of.load_missing({}).await?; cognate_of }}",
+                expr(value),
+                eager_tree(paths)
+            )
+        }
         AppE::Create { model, fields, sent, .. } => {
             // A JSON column's value stays as given on PHP's model; `jsonb` reorders its keys.
             let mut json = Vec::new();

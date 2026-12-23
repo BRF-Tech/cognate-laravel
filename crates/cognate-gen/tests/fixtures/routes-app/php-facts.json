@@ -10,8 +10,20 @@
   "types": {
     "models": [
       {
+        "class": "App\\Models\\Anchor",
+        "file": "app/Models/Anchor.php",
+        "line": 7,
+        "abstract": false
+      },
+      {
         "class": "App\\Models\\Barge",
         "file": "app/Models/Barge.php",
+        "line": 7,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Port",
+        "file": "app/Models/Port.php",
         "line": 7,
         "abstract": false
       },
@@ -1499,9 +1511,134 @@
         "middleware_expanded": null,
         "explicit_bindings": [],
         "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-fleet",
+        "name": "ledger.fleet",
+        "action": "App\\Http\\Controllers\\LedgerController@fleet",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:41",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 56,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-anchors",
+        "name": "ledger.anchors",
+        "action": "App\\Http\\Controllers\\LedgerController@anchors",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:46",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 57,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-barges/{barge}/anchors",
+        "name": "ledger.barge.anchors",
+        "action": "App\\Http\\Controllers\\LedgerController@moored",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:51",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 58,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       }
     ],
     "models": [
+      {
+        "class": "App\\Models\\Anchor",
+        "raw": {
+          "class": "App\\Models\\Anchor",
+          "database": "sqlite",
+          "table": "anchors",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "barge_id",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "name",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [
+            {
+              "name": "barge",
+              "type": "BelongsTo",
+              "related": "App\\Models\\Barge"
+            }
+          ],
+          "events": [],
+          "observers": []
+        }
+      },
       {
         "class": "App\\Models\\Barge",
         "raw": {
@@ -1556,6 +1693,54 @@
               "hidden": false,
               "appended": null,
               "cast": "datetime"
+            }
+          ],
+          "relations": [
+            {
+              "name": "anchors",
+              "type": "HasMany",
+              "related": "App\\Models\\Anchor"
+            },
+            {
+              "name": "ports",
+              "type": "BelongsToMany",
+              "related": "App\\Models\\Port"
+            }
+          ],
+          "events": [],
+          "observers": []
+        }
+      },
+      {
+        "class": "App\\Models\\Port",
+        "raw": {
+          "class": "App\\Models\\Port",
+          "database": "sqlite",
+          "table": "ports",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "name",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
             }
           ],
           "relations": [],

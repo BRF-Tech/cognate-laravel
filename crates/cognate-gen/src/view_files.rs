@@ -38,6 +38,15 @@ pub struct ViewEntry {
     pub asks: BTreeMap<String, blade::AskedExpr>,
     /// The variables they read as an enum's cases (`blade::Converted::cases`).
     pub cases: BTreeSet<(String, String)>,
+    /// What they read through relations (`blade::Converted::paths`).
+    pub paths: BTreeSet<(String, String)>,
+    /// What they read on values of unknown origin (`blade::Converted::untraced`), and through a
+    /// variable that a view sets for the one it includes.
+    pub untraced: BTreeSet<String>,
+    /// The variables they read as a paginator (`blade::Converted::pages`), and those whose rows
+    /// they count.
+    pub pages: BTreeSet<String>,
+    pub counted_pages: BTreeSet<String>,
 }
 
 pub struct Views<'f> {
@@ -55,6 +64,8 @@ pub struct Views<'f> {
     calls: RefCell<Vec<ViewCall>>,
     /// Why the app's `@vite` can't be reproduced, if it can't (`vite_gap`).
     vite_gap: Option<String>,
+    /// Where the app forbids lazy loading (`Model::shouldBeStrict()`), if it does.
+    strict: Option<String>,
     /// Livewire's SupportNavigate adds `data-navigate-track="reload"` to Vite's tags
     /// (`livewire_navigate`).
     vite_navigate: bool,
@@ -91,8 +102,15 @@ impl<'f> Views<'f> {
             namespaces: crate::view_ns::namespaces(facts),
             calls: RefCell::new(Vec::new()),
             vite_gap: vite_gap(facts),
+            strict: app_calls(facts, "Model", &["preventLazyLoading", "shouldBeStrict"]),
             vite_navigate: livewire_navigate(&facts.app_dir),
         }
+    }
+
+    /// Where the app forbids lazy loading, if it does: PHP throws on a relation a view reads of a
+    /// row that came with others and wasn't loaded.
+    pub fn strict(&self) -> Option<&str> {
+        self.strict.as_deref()
     }
 
     /// The cases of the app's enum `class`, for a view.
@@ -152,6 +170,18 @@ impl<'f> Views<'f> {
 
     /// The Blade file of a view name (`notes.show`), if the app has it.
     fn path(&self, name: &str) -> Option<String> {
+        // Laravel's own pagination links, unless the app has its own or picks others.
+        if let Some(view) = name.strip_prefix(blade::PAGINATION) {
+            let own = format!("resources/views/vendor/pagination/{view}.blade.php");
+            let laravel = format!(
+                "vendor/laravel/framework/src/Illuminate/Pagination/resources/views/{view}.blade.php"
+            );
+            let picks = || app_calls(self.facts, "Paginator", PAGINATION_CHOICES).is_some();
+            return (!self.facts.app_dir.join(own).is_file()
+                && self.facts.app_dir.join(&laravel).is_file()
+                && !picks())
+            .then_some(laravel);
+        }
         // One of the app's own namespaces (v0.11): its directories in Laravel's order.
         if let Some((ns, rest)) = name.split_once("::") {
             let dirs = self.namespaces.get(ns)?;
@@ -297,6 +327,12 @@ impl<'f> Views<'f> {
         let mut uses_user = false;
         let mut asks = BTreeMap::new();
         let mut cases = BTreeSet::new();
+        let mut pages: BTreeSet<String> = BTreeSet::new();
+        let mut counted_pages = BTreeSet::new();
+        let mut paths = BTreeSet::new();
+        let mut untraced = BTreeSet::new();
+        // What each view reads of the handler's variables that isn't a paginator to it.
+        let mut others: Vec<(String, BTreeSet<String>)> = Vec::new();
         let mut flash = Vec::new();
         // Each view with the variables the views around it set (a call on one of them isn't on
         // the handler's value) and the Blade files around it.
@@ -323,6 +359,20 @@ impl<'f> Views<'f> {
                     uses_locale |= c.uses_locale;
                     uses_user |= c.uses_user;
                     cases.extend(c.cases.iter().cloned());
+                    let theirs = |v: &&String| !set.contains(*v);
+                    pages.extend(c.pages.iter().filter(theirs).cloned());
+                    counted_pages.extend(c.counted_pages.iter().filter(theirs).cloned());
+                    let rest = c.free.iter().filter(theirs);
+                    let rest = rest.filter(|v| !c.pages.contains(*v)).cloned().collect();
+                    others.push((rel.clone(), rest));
+                    untraced.extend(c.untraced.iter().cloned());
+                    for (v, path) in &c.paths {
+                        if set.contains(v) {
+                            untraced.extend(path.split('.').map(str::to_owned));
+                        } else {
+                            paths.insert((v.clone(), path.clone()));
+                        }
+                    }
                     for (key, asked) in &c.asks {
                         if let Some(v) = asked.about().filter(|v| set.contains(*v)) {
                             gaps.push(Gap {
@@ -386,6 +436,17 @@ impl<'f> Views<'f> {
                 }),
             }
         }
+        for (rel, reads) in &others {
+            for v in reads.intersection(&pages) {
+                gaps.push(Gap {
+                    class: GapClass::NotYet,
+                    construct: "a paginator used as a value in a view".to_owned(),
+                    location: Some(rel.clone()),
+                    evidence: format!("`${v}`, whose links another view of the page prints"),
+                    bridge: None,
+                });
+            }
+        }
         Ok(ViewEntry {
             source,
             gaps,
@@ -399,6 +460,10 @@ impl<'f> Views<'f> {
             uses_user,
             asks,
             cases,
+            pages,
+            counted_pages,
+            paths,
+            untraced,
         })
     }
 
@@ -414,6 +479,11 @@ impl<'f> Views<'f> {
             if let Some((_, c)) = c
                 && c.gaps.is_empty()
             {
+                if let Some(view) = name.strip_prefix(blade::PAGINATION) {
+                    let path = format!("resources/views/{}", blade::pagination_file(view));
+                    out.push((path, c.template.clone()));
+                    continue;
+                }
                 let name = name.trim_matches(['<', '>']);
                 let path = match name.split_once("::") {
                     Some((ns, rest)) => format!("{}/{}", namespace_dir(ns), blade::view_file(rest)),
@@ -435,6 +505,18 @@ impl blade::ViewApp for Views<'_> {
         self.enums.get(name).cloned()
     }
 }
+
+/// What makes `links()` render another view, or other links.
+const PAGINATION_CHOICES: &[&str] = &[
+    "useTailwind",
+    "useBootstrap",
+    "useBootstrapThree",
+    "useBootstrapFour",
+    "useBootstrapFive",
+    "defaultView",
+    "defaultSimpleView",
+    "viewFactoryResolver",
+];
 
 /// Why the app's `@vite` output can't be reproduced by `crate::views::php_vite` (Laravel 13
 /// `Illuminate/Foundation/Vite.php`, its defaults), if it can't: a `public/hot` file (the dev
@@ -463,6 +545,12 @@ fn vite_gap(facts: &Facts) -> Option<String> {
     if facts.app_dir.join("public/hot").is_file() {
         return Some("public/hot: the app ships a Vite dev server's hot file".to_owned());
     }
+    app_calls(facts, "Vite", CUSTOMIZE)
+        .map(|call| format!("{call}: an app-level Vite customization"))
+}
+
+/// The first of the app's own files that names `class` and calls one of `methods`: "`m()` in f".
+fn app_calls(facts: &Facts, class: &str, methods: &[&str]) -> Option<String> {
     let mut stack: Vec<std::path::PathBuf> = ["app", "bootstrap", "config", "routes", "Modules"]
         .iter()
         .map(|d| facts.app_dir.join(d))
@@ -486,17 +574,17 @@ fn vite_gap(facts: &Facts) -> Option<String> {
             let Ok(text) = std::fs::read_to_string(&path) else {
                 continue;
             };
-            if !text.contains("Vite") {
+            if !text.contains(class) {
                 continue;
             }
-            for m in CUSTOMIZE {
+            for m in methods {
                 if text.contains(&format!("::{m}(")) || text.contains(&format!("->{m}(")) {
                     let rel = path
                         .strip_prefix(&facts.app_dir)
                         .unwrap_or(&path)
                         .to_string_lossy()
                         .replace('\\', "/");
-                    return Some(format!("`{m}()` in {rel}: an app-level Vite customization"));
+                    return Some(format!("`{m}()` in {rel}"));
                 }
             }
         }
