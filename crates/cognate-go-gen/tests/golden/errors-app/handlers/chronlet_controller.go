@@ -6,6 +6,8 @@
 package handlers
 
 import (
+	"time"
+
 	"app/models"
 	"app/php"
 	"go.laravel.com/db"
@@ -572,7 +574,7 @@ func ChronletControllerUpdateJstampNull(r *web.Request, params []string) *web.Re
 	_ = chronlet
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
-	cognate_go5 := nil
+	var cognate_go5 *time.Time
 	cognate_go2["jstamp"] = cognate_go5
 	cognate_go3 = cognate_go3 || php.OptHeldTimeChanged(cognate_go5, chronlet.Jstamp)
 	if cognate_go3 {

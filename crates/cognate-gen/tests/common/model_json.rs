@@ -80,11 +80,16 @@ const EXACT: &[&str] = &[
     "kTxArrow",
     "kTxModel",
     "kMapped",
+    // `update([...])` as a statement, a validated array.
+    "basinUpdate",
+    "deckUpdate",
+    "tileFill",
+    "set",
+    "kValid",
 ];
 
-/// Translated in full by the Laravel Rust target only: `update([...])` as a statement, `count()` of
-/// a loaded relation.
-const RUST_ONLY: &[&str] = &["basinUpdate", "deckUpdate", "tileFill", "eager", "set"];
+/// Translated in full by the Laravel Rust target only: `count()` of a loaded relation.
+const RUST_ONLY: &[&str] = &["eager"];
 
 const LEFT_OUT: &str = "the model leaves";
 const UNCAST: &str = "write of a value that isn't text into a JSON column without a cast";
@@ -130,7 +135,6 @@ const GAPS: &[(&str, &str)] = &[
     ("kFirst", MAYBE_NEW),
     ("kElse", MAYBE_NEW),
     ("kLoaded", LOADED),
-    ("kValid", "create() with a computed array"),
     ("kText", "write of a value of another type than its column"),
     ("kResource", "new KegResource"),
     ("pMake", "a time column without a date cast"),
