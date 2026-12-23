@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd, ROW_ONLY};
+use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, LoadPath, QEnd, ROW_ONLY};
 use cognate_gen::body::login::{LoginE, Via};
 use cognate_gen::body::redirect::Flash;
 use cognate_gen::body::upsert::{Cmp, Upsert};
@@ -3870,6 +3870,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                         _ => (t, Ty::Input(name.to_owned())),
                     }
                 }
+                AppE::ValidatedPick { of, keys } => {
+                    let keys: Vec<String> = keys.iter().map(|k| quote(k)).collect();
+                    let of = self.expr(of)?.0;
+                    (format!("{of}.Only({})", keys.join(", ")), Ty::Json)
+                }
                 AppE::Upsert(u) => {
                     let (m, _) = self.upsert(u)?;
                     (m, Ty::Model(u.model.clone()))
@@ -3971,6 +3976,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                     many,
                     ..
                 } => self.loaded(of, *of_optional, field, *many)?,
+                AppE::ViewLoad {
+                    value,
+                    many,
+                    paths,
+                    clauses,
+                } => self.view_load(value, *many, paths, clauses)?,
                 AppE::Fresh { model, of } => self.fresh(model, of)?,
                 AppE::MapModels { list, var, body } => self.map_models(list, var, body)?,
                 other => {
@@ -4650,6 +4661,81 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok((out, Ty::Json))
     }
 
+    /// A model, or a list of them, with the relations a view reads on it (`AppE::ViewLoad`).
+    fn view_load(
+        &mut self,
+        value: &E,
+        many: bool,
+        paths: &[LoadPath],
+        clauses: &[(LoadPath, AppQuery)],
+    ) -> R<(String, Ty)> {
+        let (v, ty) = self.expr(value)?;
+        if !matches!((&ty, many), (Ty::Model(_), false) | (Ty::Models(_), true)) {
+            return unsupported(
+                "relations a view reads on a value of this type",
+                format!("{ty:?}"),
+            );
+        }
+        let mut names = Vec::new();
+        let mut steps = Vec::new();
+        for path in paths {
+            for (model, field) in path {
+                let m = self.model(model)?;
+                let Some(rel) = m
+                    .relations
+                    .iter()
+                    .find(|x| &x.field == field)
+                    .filter(|x| super::models::viewable(x))
+                else {
+                    return unsupported(
+                        "loading a relation of this kind",
+                        format!("{}::{field}", m.class),
+                    );
+                };
+                self.tiny_json(&Ty::Model(rel.target.clone()));
+            }
+            let fields: Vec<&str> = path.iter().map(|(_, f)| f.as_str()).collect();
+            names.push(quote(&fields.join(".")));
+            steps.push(path.iter().map(|(_, f)| (f.clone(), pascal(f))).collect());
+        }
+        self.uses("app/php");
+        let marks = names.join(", ");
+        let mut held = bare(v).to_owned();
+        // A relation whose query has an order or a condition, before those read through it.
+        let mut clauses: Vec<_> = clauses.iter().collect();
+        clauses.sort_by_key(|(path, _)| path.len());
+        for (path, q) in &clauses {
+            let m = self.model(&q.model)?;
+            let chain = self.builder_clauses(m, q)?;
+            let steps: Vec<&str> = path.iter().map(|(_, f)| f.as_str()).collect();
+            self.uses("go.laravel.com/model");
+            self.uses("app/models");
+            let call = if many { "LoadManyWhere" } else { "LoadWhere" };
+            held = self.fallible(format!(
+                "php.{call}(r, {held}, {}, func(q *model.Builder[models.{1}]) *model.Builder[models.{1}] {{ return q{chain} }})",
+                quote(&steps.join(".")),
+                q.model
+            ));
+        }
+        let whole = |p: &LoadPath| clauses.iter().any(|(c, _)| c == p);
+        let plain: Vec<&str> = paths
+            .iter()
+            .zip(&names)
+            .filter(|(p, _)| !whole(p))
+            .map(|(_, n)| n.as_str())
+            .collect();
+        let t = if plain.is_empty() {
+            held
+        } else {
+            let call = if many { "LoadManyMissing" } else { "LoadMissing" };
+            self.fallible(format!("php.{call}(r, {held}, {})", plain.join(", ")))
+        };
+        for l in mark_lines(&t, if many { "rows" } else { "val" }, &marks, &steps) {
+            self.line(&l);
+        }
+        Ok((t, ty))
+    }
+
     /// A relation an eager load (`with()`) filled, read (`AppE::Loaded`, Cognate v0.11): the
     /// relation field Laravel Go's `With` filled (models.rs). PHP hands out the object the
     /// parent holds, and so does the Go pointer (a belongs-to or has-one, nil when there is
@@ -4671,7 +4757,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 format!("{}::{field}", source.class),
             );
         };
-        if !super::models::loadable(rel) || many != (rel.kind == RelationKind::HasMany) {
+        if !super::models::viewable(rel) || many != (rel.kind == RelationKind::HasMany) {
             return unsupported(
                 "reading a loaded relation of this kind",
                 format!("{}::{field}", source.class),
@@ -5968,32 +6054,10 @@ impl<'a, 'c> Gen<'a, 'c> {
         })
     }
 
-    /// A query of the app-level rules (`AppE::Query`): its clauses, groups, order, limit, row
-    /// lock and eager loads, and what it returns.
-    fn app_query(&mut self, q: &AppQuery) -> R<(String, Ty)> {
-        if let Some(c) = &q.connection {
-            // stancl/tenancy's CentralConnection: config('tenancy.database.central_connection'),
-            // the app's central (default) database.
-            let central_key = c == "config:tenancy.database.central_connection";
-            if c != self.default_connection() && !central_key {
-                return unsupported(
-                    "a query on a connection other than the app's default",
-                    format!("{} ({c})", q.model),
-                );
-            }
-            // The model's own connection is the app's default one: inside a tenant it is the
-            // central database (php.OnCentral).
-            let mut central = q.clone();
-            central.connection = None;
-            return self.central(&E::App(Box::new(AppE::Query(Box::new(central)))));
-        }
-        if !q.guards.is_empty() {
-            return self.guarded_query(q);
-        }
-        let m = self.model(&q.model)?;
-        let class = m.class.clone();
-        let model = q.model.clone();
-        let mut b = format!("model.Query[models.{model}]()");
+    /// A query's conditions and order, as calls on its builder.
+    fn builder_clauses(&mut self, m: &Model, q: &AppQuery) -> R<String> {
+        let model = &q.model;
+        let mut b = String::new();
         for (f, op, v) in &q.filters {
             let c = self.clause(m, f, op, v, false)?;
             b.push_str(&c);
@@ -6020,6 +6084,36 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let _ = write!(b, ".OrderBy({col})");
             }
         }
+        Ok(b)
+    }
+
+    /// A query of the app-level rules (`AppE::Query`): its clauses, groups, order, limit, row
+    /// lock and eager loads, and what it returns.
+    fn app_query(&mut self, q: &AppQuery) -> R<(String, Ty)> {
+        if let Some(c) = &q.connection {
+            // stancl/tenancy's CentralConnection: config('tenancy.database.central_connection'),
+            // the app's central (default) database.
+            let central_key = c == "config:tenancy.database.central_connection";
+            if c != self.default_connection() && !central_key {
+                return unsupported(
+                    "a query on a connection other than the app's default",
+                    format!("{} ({c})", q.model),
+                );
+            }
+            // The model's own connection is the app's default one: inside a tenant it is the
+            // central database (php.OnCentral).
+            let mut central = q.clone();
+            central.connection = None;
+            return self.central(&E::App(Box::new(AppE::Query(Box::new(central)))));
+        }
+        if !q.guards.is_empty() {
+            return self.guarded_query(q);
+        }
+        let m = self.model(&q.model)?;
+        let class = m.class.clone();
+        let model = q.model.clone();
+        let mut b = format!("model.Query[models.{model}]()");
+        b.push_str(&self.builder_clauses(m, q)?);
         if let Some(n) = q.limit {
             let _ = write!(b, ".Limit({n})");
         }
@@ -6599,11 +6693,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 name,
                 data,
                 calls,
-                vite,
+                ..
             } => {
-                if *vite {
-                    return unsupported("a view that calls @vite", name.clone());
-                }
                 if !calls.is_empty() {
                     return unsupported("a view that calls model methods", name.clone());
                 }

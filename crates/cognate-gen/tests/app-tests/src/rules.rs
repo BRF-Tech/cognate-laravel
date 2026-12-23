@@ -179,3 +179,37 @@ fn input_is_trimmed_as_php_trims_it() {
         assert_eq!(Value::Object(left), case["output"], "{case}");
     }
 }
+
+/// `current_password`: the hash is PHP's (`password_hash()`), the message Laravel's own.
+#[tokio::test]
+async fn a_current_password_is_the_users() {
+    const HASH: &str = "$2y$04$sYPRp0L75v7aI0Hay8/04./sYjhpyZKFAaT3gJ.nKqoep0PsXlnJe";
+    let rules = |at| [Rule::Text("required"), Rule::Ignoring { rule: "current_password", column: "", at }];
+    for (hash, sent, want) in [
+        (HASH, "correct horse", Some(true)),
+        (HASH, "Correct horse", Some(false)),
+        // Nobody is logged in.
+        ("", "correct horse", Some(false)),
+        ("$2a$04$sYPRp0L75v7aI0Hay8/04./sYjhpyZKFAaT3gJ.nKqoep0PsXlnJe", "correct horse", None),
+    ] {
+        let list = rules(0);
+        let rules = Rules {
+            fields: &[("password", &list)],
+            messages: &[],
+            attributes: &[],
+            unread: None,
+            lines: None,
+        };
+        let data = Map::from_iter([("password".to_owned(), Value::from(sent))]);
+        let got = check(&rules, &data, &Vec::new(), &[hash.to_owned()]).await;
+        match want {
+            None => assert_eq!(got.err().unwrap().status().as_u16(), 501),
+            Some(true) => assert!(got.unwrap().is_ok(), "{hash} {sent}"),
+            Some(false) => assert_eq!(
+                serde_json::to_value(got.unwrap().unwrap_err().errors()).unwrap(),
+                serde_json::json!({"password": ["The password is incorrect."]}),
+                "{hash} {sent}"
+            ),
+        }
+    }
+}

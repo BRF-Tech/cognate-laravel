@@ -218,6 +218,10 @@ const RUNTIME: &[(&str, &str)] = &[
         "php/views.go",
         include_str!("../../templates/laravel-go/php/views.go"),
     ),
+    (
+        "php/vite.go",
+        include_str!("../../templates/laravel-go/php/vite.go"),
+    ),
     // Keep InputSource's refusal reasons aligned with the Rust input tests.
     (
         "php/input.go",

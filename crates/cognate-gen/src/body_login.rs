@@ -269,7 +269,9 @@ pub fn open(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
         requests,
         authorizes: !guard.own_authorize,
     };
-    let reads = |e: &Expr| ask(e, &by).is_some();
+    // `current_password` compares with the user's own hash.
+    let password = guard.model.is_some();
+    let reads = |e: &Expr| ask(e, &by).is_some() || password && crate::inputs::asks_password(e);
     let Some(first) = f.body.iter().position(|s| any(s, reads)) else {
         return;
     };
@@ -333,7 +335,26 @@ pub fn open(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
     guard.user = Some(name.clone());
     let line = f.body[first].line();
     f.body.retain(|s| alias(s).is_none());
+    let hash = {
+        let of = |nullsafe| Expr::Prop {
+            object: Box::new(Expr::Var(name.clone())),
+            name: "password".to_owned(),
+            nullsafe,
+        };
+        if guard.required {
+            of(false)
+        } else {
+            Expr::Binary(
+                BinOp::Coalesce,
+                Box::new(of(true)),
+                Box::new(Expr::Str(String::new())),
+            )
+        }
+    };
     let put = |e: &mut Expr| {
+        if password {
+            crate::inputs::give_password(e, &hash);
+        }
         if let Some(asked) = ask(e, &by) {
             *e = of_user(asked, e, &name, key, guard.required);
         }

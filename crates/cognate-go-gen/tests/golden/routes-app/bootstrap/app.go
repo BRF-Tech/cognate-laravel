@@ -25,7 +25,6 @@ import (
 // Options is the application's configuration (laravel.Run(bootstrap.Options())).
 func Options() laravel.Options {
 	php.CognateRoutes = routes.Cognate
-	php.OwnSession = true
 	php.Views = resources.Views
 	php.ErrorViews["401"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["402"] = php.ErrorView{Before: "\n\n", After: "\n"}
@@ -133,5 +132,4 @@ func stacks(m *laravel.Middleware, _ *config.Config) {
 		m.Replace(middleware.ValidateCSRFToken{Except: []string{"*"}})
 		m.Proxies = []string{"127.0.0.1", "::1"}
 	}
-	php.WrapNativeCSRF(m.Web)
 }

@@ -1143,7 +1143,8 @@ pub enum PhpRule {
     Text(String),
     /// `Rule::enum()`: the values of the enum's cases, `whole` when they are ints.
     Enum { values: Vec<String>, whole: bool },
-    /// `unique:posts,slug` but for the row whose `column` holds [`PhpRules::ignored`]`[at]`.
+    /// `unique:posts,slug` but for the row whose `column` holds [`PhpRules::ignored`]`[at]`; or
+    /// `current_password`, whose hash is that value.
     Ignoring {
         rule: String,
         column: String,
@@ -1250,8 +1251,8 @@ pub enum Rule {
     Unique(String, String),
 }
 
-/// Who may submit an input. Never `anyone` by default: it comes from the route's middleware, or
-/// it is a decision for a human.
+/// Who may submit an input. Never `anyone` by default: it comes from the route's middleware, from
+/// the app's own form request, or it is a decision for a human.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Authorization {
     Authenticated {
@@ -1273,6 +1274,13 @@ pub enum Authorization {
         middleware: Vec<String>,
         /// The proof, one line per middleware (`file:line`s).
         evidence: Vec<String>,
+    },
+    /// The app's form request answers: the body asks its `authorize()` before the rules run
+    /// (`form_request.rs`), and Laravel lets every request through where the class has none.
+    FormRequest {
+        class: String,
+        /// `authorize()`'s `file:line`; `None` when the class has none.
+        authorize: Option<String>,
     },
     /// A human answered (`--decisions`), and the answer still holds for the code.
     Decided {

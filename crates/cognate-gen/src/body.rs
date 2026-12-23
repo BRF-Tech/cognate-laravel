@@ -80,6 +80,7 @@ pub mod cache;
 #[path = "body_console.rs"]
 pub mod console;
 
+use crate::form_request;
 use crate::inputs;
 use crate::ir::{self, FieldType};
 use crate::names;
@@ -592,6 +593,50 @@ impl E {
         }
         matches!(self, E::InputField(..)).then(|| self.clone().input_as(InputRead::Raw, or_null))
     }
+}
+
+/// `view()`'s data, with `compact('a', 'b')` as the array it makes of those variables.
+fn view_data(args: &[php::Arg]) -> Option<Expr> {
+    let data = Expr::positional(args, 1)?;
+    let Expr::Call(name, names) = data else {
+        return Some(data.clone());
+    };
+    if name != "compact" {
+        return Some(data.clone());
+    }
+    let mut items = Vec::new();
+    for name in names {
+        let list = match &name.value {
+            Expr::Array(list) if list.iter().all(|i| i.key.is_none() && !i.spread) => {
+                list.iter().map(|i| &i.value).collect()
+            }
+            one => vec![one],
+        };
+        for name in list {
+            let Expr::Str(var) = name else {
+                return Some(data.clone());
+            };
+            items.push(php::ArrayItem {
+                key: Some(Expr::Str(var.clone())),
+                value: Expr::Var(var.clone()),
+                spread: false,
+            });
+        }
+    }
+    Some(Expr::Array(items))
+}
+
+/// Whether an enum's case, as a view has it, holds the answer of `what`.
+fn case_has(case: &Expr, what: &str) -> bool {
+    let Expr::Array(entries) = case else {
+        return false;
+    };
+    let has = |key: &str| {
+        entries
+            .iter()
+            .any(|e| matches!(&e.key, Some(Expr::Str(k)) if k == key))
+    };
+    has(crate::enums::CASE) && has(what)
 }
 
 /// The models a view's data gives it, and those their relations reach.
@@ -1120,10 +1165,6 @@ impl Ctx<'_> {
     }
 }
 
-/// Laravel's form request: the container runs its `authorize()` and `rules()` when it resolves
-/// one (`FormRequestServiceProvider::boot()`).
-const FORM_REQUEST: &str = "Illuminate\\Foundation\\Http\\FormRequest";
-
 /// The interface whose instances the container validates when it resolves them:
 /// `FormRequestServiceProvider::boot()` registers `afterResolving(ValidatesWhenResolved::class,
 /// fn ($resolved) => $resolved->validateResolved())`.
@@ -1143,11 +1184,11 @@ pub(crate) fn validated_when_resolved(
     let class = class.trim_start_matches('\\');
     let mut chain = vec![class.to_owned()];
     chain.extend(facts.ancestors(class));
-    if chain.iter().any(|c| c == FORM_REQUEST) {
+    if chain.iter().any(|c| c == form_request::FORM_REQUEST) {
         return Some((
             "form request parameter",
             format!(
-                "`{class}` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated yet"
+                "`{class}` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated for it"
             ),
         ));
     }
@@ -1222,7 +1263,7 @@ fn handler_stops(ctx: &Ctx<'_>, f: &php::FunctionLike) -> Vec<Gap> {
     let mut gaps = crate::attributes::gaps(&unread, &at);
     for (prop, class) in &ctx.injected {
         let app_class = class.starts_with("App\\") || class.starts_with("Modules\\");
-        if !(app_class || class == FORM_REQUEST)
+        if !(app_class || class == form_request::FORM_REQUEST)
             || ctx.structs.contains_key(class)
             || app.kept_models.contains_key(class)
         {
@@ -1457,6 +1498,15 @@ struct T<'c, 'a> {
     php_body: Option<Vec<Stmt>>,
     /// The expression being translated is an answer's JSON, where a paginator is its own array.
     shows_pages: bool,
+    /// The variables a `simplePaginate()` is in: it has no total.
+    uncounted: std::collections::BTreeSet<String>,
+    /// The `withCount()` keys on the models of a variable (`posts_count`).
+    row_counts: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+    /// What `$model->load(..)` loaded in PHP: the variable, the block (`scopes`) and the relation
+    /// path. The generated code loads it where it is read.
+    php_loaded: Vec<(String, u32, String)>,
+    /// The variables such a statement loaded relations on: PHP's JSON of one shows them.
+    load_statements: std::collections::BTreeSet<String>,
     /// A middleware's `$next` ran in `keep_tenant`: after it, the tenant is the one the request
     /// initialized (v0.11).
     kept_tenant: bool,
@@ -1728,6 +1778,11 @@ pub fn translate(
             if let Some((construct, why)) =
                 ctx.app.and_then(|a| validated_when_resolved(a.facts, hint))
             {
+                // `routes.rs` opened the form requests it could.
+                let why = match ctx.app.and_then(|a| form_request::open(a.facts, f)) {
+                    Some(Err(reason)) => format!("{why}: {reason}"),
+                    _ => why,
+                };
                 t.gap(
                     f.line,
                     GapClass::NotYet,
@@ -1963,7 +2018,16 @@ pub fn translate(
         }
     }
     let coerces = !int_lets.is_empty();
-    prelude.extend(int_lets);
+    // PHP resolves a form request, and so validates it, before it calls the handler and coerces
+    // its `int` parameters.
+    let resolved = if form_request::is_opened(f) {
+        f.body
+            .iter()
+            .position(|s| !inputs::validate_calls(std::slice::from_ref(s)).is_empty())
+    } else {
+        prelude.append(&mut int_lets);
+        None
+    };
     if let Some((_, _, input)) = input {
         t.input_fields.extend(input_types(input));
     }
@@ -1977,6 +2041,9 @@ pub fn translate(
     let mut first_write: Option<(u32, usize, usize)> = None;
     let mut first_gap: Option<(u32, usize, usize)> = None;
     for (i, s) in f.body.iter().enumerate() {
+        if resolved.is_some_and(|at| i == at + 1) {
+            stmts.append(&mut int_lets);
+        }
         if first_write.is_none() && php_writes(s, &ctx.effectful_injected()) {
             first_write = Some((s.line(), stmts.len(), t.gaps.len()));
         }
@@ -2041,6 +2108,7 @@ pub fn translate(
             }
         }
     }
+    stmts.append(&mut int_lets);
     let counts = t.counts;
     // The body needs the request itself, or the handler coerces an `int` parameter (PHP does
     // that at the call, before the body's validate() runs; a `Valid<T>` would validate first):
@@ -3138,6 +3206,10 @@ impl<'c, 'a> T<'c, 'a> {
             loaded: BTreeMap::new(),
             php_body: None,
             shows_pages: false,
+            uncounted: std::collections::BTreeSet::new(),
+            row_counts: std::collections::BTreeMap::new(),
+            php_loaded: Vec::new(),
+            load_statements: std::collections::BTreeSet::new(),
             kept_tenant: false,
             changes_why: None,
             changes: changes::State::default(),
@@ -4897,10 +4969,13 @@ impl T<'_, '_> {
         };
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
+        // Each value's name, whether it is a paginator, and one without a total.
+        let mut passed: Vec<(String, bool, bool)> = Vec::new();
         let mut times = std::collections::BTreeSet::new();
+        let given = view_data(args).map(|data| self.view_cases(data));
         let mut ok = entry.gaps.is_empty();
         self.gaps.extend(entry.gaps.iter().cloned());
-        match Expr::positional(args, 1) {
+        match given.as_ref() {
             None => {}
             Some(Expr::Array(items))
                 if items
@@ -4916,9 +4991,26 @@ impl T<'_, '_> {
                         continue;
                     };
                     data_tys.push(ty.clone());
+                    let uncounted =
+                        matches!(&i.value, Expr::Var(v) if self.uncounted.contains(v));
+                    passed.push((k.clone(), matches!(ty, Ty::Page(_)), uncounted));
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
+                    let deep = match self.view_paths(
+                        line,
+                        k,
+                        &i.value,
+                        &ty,
+                        &entry.paths,
+                        &entry.source,
+                    ) {
+                        Some(d) => d,
+                        None => {
+                            ok = false;
+                            Vec::new()
+                        }
+                    };
                     // The relations the view reads on this value.
                     let v = match &ty {
                         Ty::Model(m) => {
@@ -4929,15 +5021,17 @@ impl T<'_, '_> {
                             if self.view_uncast_times(line, m, k, &entry.reads) {
                                 ok = false;
                             }
+                            let loaded = self.loaded_of(&i.value).unwrap_or_default();
                             for (var, prop) in &entry.reads {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+                                    || self.counts_on(&i.value, prop)
                                 {
                                     continue;
                                 }
                                 match rels.get(prop) {
                                     Some(f) => {
-                                        if !load.contains(f) {
+                                        if !load.contains(f) && !loaded.contains(prop) {
                                             load.push(f.clone());
                                         }
                                     }
@@ -4952,7 +5046,9 @@ impl T<'_, '_> {
                                     }
                                 }
                             }
-                            if load.is_empty() {
+                            if !deep.is_empty() {
+                                self.view_load(line, v, false, deep)?
+                            } else if load.is_empty() {
                                 v
                             } else {
                                 E::Load {
@@ -4964,14 +5060,18 @@ impl T<'_, '_> {
                             }
                         }
                         Ty::Page(_) => {
-                            self.gap(
-                                line,
-                                GapClass::NotYet,
-                                "a paginator in a view",
-                                format!("`${k}`"),
-                            );
-                            ok = false;
-                            self.page_view(&v)?
+                            let (state, rows, model) = self.page_view(&v)?;
+                            let loaded = if deep.is_empty() {
+                                rows.clone()
+                            } else {
+                                self.view_load(line, rows.clone(), true, deep)?
+                            };
+                            let items = self.json(loaded, &Ty::Models(model));
+                            page::view_value(state, items, rows)
+                        }
+                        Ty::Models(_) if !deep.is_empty() => {
+                            let v = self.view_load(line, v, true, deep)?;
+                            self.json(v, &ty)
                         }
                         _ => self.json(v, &ty),
                     };
@@ -4988,6 +5088,19 @@ impl T<'_, '_> {
                 return None;
             }
         }
+        if entry.uses_user {
+            match self.view_user(line, &entry.reads) {
+                Some((v, ty)) => {
+                    data.push((crate::blade::VIEW_USER.to_owned(), v));
+                    data_tys.push(ty);
+                }
+                None => ok = false,
+            }
+        }
+        ok &= self.view_pages(line, &entry, &passed);
+        ok &= self.view_untraced(line, &data_tys, &entry.untraced);
+        ok &= self.view_reads_cases(line, &entry.cases, given.as_ref());
+        ok &= self.view_asks(line, &entry.asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &entry.props) {
             ok = false;
         }
@@ -5003,7 +5116,7 @@ impl T<'_, '_> {
         let calls = if entry.calls.is_empty() {
             Vec::new()
         } else {
-            match self.view_calls(line, &entry.calls, Expr::positional(args, 1)) {
+            match self.view_calls(line, &entry.calls, given.as_ref()) {
                 Some(c) => c,
                 None => {
                     ok = false;
@@ -5017,6 +5130,357 @@ impl T<'_, '_> {
             calls,
             vite: entry.uses_vite,
         })
+    }
+
+    /// Whether the models of the variable `value` hold `withCount()`'s `key`.
+    fn counts_on(&self, value: &Expr, key: &str) -> bool {
+        matches!(value, Expr::Var(v) if self.row_counts.get(v).is_some_and(|c| c.contains(key)))
+    }
+
+    /// Whether the handler passes a paginator where the view reads one, and nowhere else.
+    fn view_pages(
+        &mut self,
+        line: u32,
+        entry: &crate::view_files::ViewEntry,
+        given: &[(String, bool, bool)],
+    ) -> bool {
+        let mut wrong = Vec::new();
+        for v in &entry.pages {
+            match given.iter().find(|(k, ..)| k == v) {
+                Some((_, true, uncounted)) => {
+                    if *uncounted && entry.counted_pages.contains(v) {
+                        wrong.push(("the total of a simplePaginate() in a view", v));
+                    }
+                }
+                _ => wrong.push(("a paginator's method on another value in a view", v)),
+            }
+        }
+        for (v, page, _) in given {
+            if *page && !entry.pages.contains(v) {
+                wrong.push(("a paginator used as a value in a view", v));
+            }
+        }
+        for (construct, v) in &wrong {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                construct,
+                format!("`${v}` in {}", entry.source),
+            );
+        }
+        wrong.is_empty()
+    }
+
+    /// The relation paths a view reads on the data `key` that the handler didn't load, for
+    /// [`view_load`]: PHP loads each where the view reads it. Empty when all are loaded, and for
+    /// a model whose first level is all there is (`view()` loads that itself). `None` with a gap:
+    /// the view reads what the generated model has no field or relation for, or a relation that
+    /// can't be loaded ahead.
+    fn view_paths(
+        &mut self,
+        line: u32,
+        key: &str,
+        value: &Expr,
+        ty: &Ty,
+        paths: &std::collections::BTreeSet<(String, String)>,
+        source: &str,
+    ) -> Option<Vec<Vec<(String, String)>>> {
+        let (root, one) = match ty {
+            Ty::Model(m) | Ty::OptModel(m) => (m, true),
+            Ty::Models(m) | Ty::Page(m) => (m, false),
+            _ => return Some(Vec::new()),
+        };
+        let Some(app) = self.ctx.app else {
+            return Some(Vec::new());
+        };
+        let mut wanted = std::collections::BTreeSet::new();
+        let mut wrong = Vec::new();
+        for (_, path) in paths.iter().filter(|(v, _)| v == key) {
+            let mut cur = root.clone();
+            let mut done: Vec<&str> = Vec::new();
+            for seg in path.split('.') {
+                let Some(m) = app.model(&cur) else {
+                    break;
+                };
+                if let Some(r) = m.relations.iter().find(|r| r.php_name == seg) {
+                    done.push(seg);
+                    cur = r.target.clone();
+                    continue;
+                }
+                let known = self
+                    .ctx
+                    .fields
+                    .get(&cur)
+                    .is_some_and(|f| f.iter().any(|(f, _, _)| *f == names::ident(seg)))
+                    || done.is_empty() && self.counts_on(value, seg);
+                // `view()` answers for a model's own first level.
+                if !known && !(one && done.is_empty()) {
+                    wrong.push((
+                        "view reads a model attribute that isn't a field or a generated relation",
+                        format!("`${key}`: `{path}` in {source}"),
+                    ));
+                }
+                break;
+            }
+            if done.is_empty() {
+                continue;
+            }
+            let done = done.join(".");
+            if self.relation_reach(root, &done) || (one && !done.contains('.')) {
+                wanted.insert(done);
+            } else {
+                wrong.push((
+                    "view reads a relation that can't be loaded ahead of it",
+                    format!("`${key}`: `{done}` in {source}"),
+                ));
+            }
+        }
+        if let Some(loaded) = self.loaded_of(value) {
+            wanted.retain(|p| !loaded.contains(p));
+        }
+        if let Some(at) = self.ctx.views.and_then(|v| v.strict()) {
+            // PHP throws on a lazy load of a row that came with others.
+            for p in wanted.iter().filter(|p| !one || p.contains('.')) {
+                if !self.php_loads(value, p) {
+                    wrong.push((
+                        "view reads a relation that isn't loaded in an app that forbids lazy loading",
+                        format!("`${key}`: `{p}` in {source}; {at}"),
+                    ));
+                }
+            }
+        }
+        let mut linked = false;
+        for p in &wanted {
+            let steps = self.relation_steps(root, p).unwrap_or_default();
+            for (model, field) in &steps {
+                let Some(r) = app
+                    .model(model)
+                    .and_then(|m| m.relations.iter().find(|r| &r.field == field))
+                else {
+                    continue;
+                };
+                linked |= r.kind == crate::ir::RelationKind::BelongsToMany
+                    || !r.order.is_empty()
+                    || app.model(&r.target).is_some_and(|m| m.soft);
+            }
+        }
+        if wrong.is_empty() && *ty == Ty::OptModel(root.clone()) && !wanted.is_empty() {
+            wrong.push((
+                "view reads a relation of a model that may be null",
+                format!("`${key}` in {source}"),
+            ));
+        }
+        if !wrong.is_empty() {
+            for (construct, evidence) in wrong {
+                self.gap(line, GapClass::NotYet, construct, evidence);
+            }
+            return None;
+        }
+        if one && !linked && wanted.iter().all(|p| !p.contains('.')) {
+            return Some(Vec::new());
+        }
+        let longest = wanted
+            .iter()
+            .filter(|p| !wanted.iter().any(|q| q.starts_with(&format!("{p}."))));
+        longest.map(|p| self.relation_steps(root, p)).collect()
+    }
+
+    /// `value` with the relations of `paths` loaded on it for a view, each in the order its
+    /// definition gives.
+    fn view_load(
+        &mut self,
+        line: u32,
+        value: E,
+        many: bool,
+        paths: Vec<Vec<(String, String)>>,
+    ) -> Option<E> {
+        let clauses = self.relation_orders(line, &paths)?;
+        Some(E::App(Box::new(app::AppE::ViewLoad {
+            value: Box::new(value),
+            many,
+            paths,
+            clauses,
+        })))
+    }
+
+    /// Whether the handler's `$model->load(..)` loaded `path` on the variable `value`, in a block
+    /// that is still open.
+    fn php_loads(&self, value: &Expr, path: &str) -> bool {
+        let Expr::Var(var) = value else {
+            return false;
+        };
+        self.php_loaded.iter().any(|(v, scope, p)| {
+            v == var
+                && self.scopes.contains(scope)
+                && (p == path || p.starts_with(&format!("{path}.")))
+        })
+    }
+
+    /// A relation read on a value whose origin the view doesn't show (a component's own
+    /// variable, say): nothing tells whether it is loaded, so it is a gap (`false`).
+    fn view_untraced(
+        &mut self,
+        line: u32,
+        tys: &[Ty],
+        untraced: &std::collections::BTreeSet<String>,
+    ) -> bool {
+        let Some(app) = self.ctx.app else {
+            return true;
+        };
+        let mut found = std::collections::BTreeSet::new();
+        for m in view_models(app, tys) {
+            for r in m
+                .relations
+                .iter()
+                .filter(|r| untraced.contains(&r.php_name))
+            {
+                found.insert(format!("`{}::{}`", m.name, r.php_name));
+            }
+        }
+        for f in &found {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "view reads a relation on a value a component or the view itself sets",
+                f.clone(),
+            );
+        }
+        found.is_empty()
+    }
+
+    /// `view()`'s data with an enum's `cases()` as what a view reads of them.
+    fn view_cases(&self, mut data: Expr) -> Expr {
+        if let Expr::Array(items) = &mut data
+            && let Some(views) = self.ctx.views
+        {
+            for item in items {
+                if let Expr::StaticCall {
+                    class,
+                    method,
+                    args,
+                } = &item.value
+                    && method == "cases"
+                    && args.is_empty()
+                    && let Some(cases) = views.enum_cases(class)
+                {
+                    item.value = cases.list();
+                }
+            }
+        }
+        data
+    }
+
+    /// The view reads a method of a loop variable: the loop runs over an enum's cases, each of
+    /// which has its answer. Anything else is a gap (`false`).
+    fn view_reads_cases(
+        &mut self,
+        line: u32,
+        cases: &std::collections::BTreeSet<(String, String)>,
+        given: Option<&Expr>,
+    ) -> bool {
+        let mut ok = true;
+        for (var, what) in cases {
+            let known = match given {
+                Some(Expr::Array(items)) => items.iter().any(|i| {
+                    matches!(&i.key, Some(Expr::Str(k)) if k == var)
+                        && matches!(&i.value, Expr::Array(cases) if !cases.is_empty()
+                            && cases.iter().all(|c| case_has(&c.value, what)))
+                }),
+                _ => false,
+            };
+            if !known {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "method call on a loop variable in a view",
+                    format!("`->{what}` on an item of `${var}`"),
+                );
+                ok = false;
+            }
+        }
+        ok
+    }
+
+    /// What a view leaves to its handler (`request('search')`), as its data; `false` with gaps when
+    /// the handler can't compute it either.
+    fn view_asks(
+        &mut self,
+        line: u32,
+        asks: &std::collections::BTreeMap<String, crate::blade::AskedExpr>,
+        given: Option<&Expr>,
+        data: &mut Vec<(String, E)>,
+    ) -> bool {
+        let mut ok = true;
+        for (key, asked) in asks {
+            let value = asked.about().map(|var| match given {
+                Some(Expr::Array(items)) => items
+                    .iter()
+                    .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == var))
+                    .map(|i| &i.value)
+                    .filter(|v| matches!(v, Expr::Var(_))),
+                _ => None,
+            });
+            let e = match value {
+                None => asked.0.clone(),
+                Some(Some(value)) => asked.with(value),
+                Some(None) => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "@can about a value that isn't one of the handler's variables",
+                        format!("`{key}`"),
+                    );
+                    ok = false;
+                    continue;
+                }
+            };
+            match self.expr(line, &e) {
+                Some((v, ty)) => data.push((format!("cognate::{key}"), self.json(v, &ty))),
+                None => ok = false,
+            }
+        }
+        ok
+    }
+
+    /// The logged-in user a view reads (`@auth`, `auth()->user()->name`), as its data.
+    fn view_user(
+        &mut self,
+        line: u32,
+        reads: &std::collections::BTreeSet<(String, String)>,
+    ) -> Option<(E, Ty)> {
+        let call = |object: Expr| Expr::MethodCall {
+            object: Box::new(object),
+            method: "user".to_owned(),
+            args: Vec::new(),
+            nullsafe: false,
+        };
+        let user = call(Expr::Call("auth".to_owned(), Vec::new()));
+        let (v, ty) = self.expr(line, &user)?;
+        let model = match &ty {
+            Ty::Model(m) | Ty::OptModel(m) => Some(m),
+            Ty::Opt(t) => match &**t {
+                Ty::Model(m) => Some(m),
+                _ => None,
+            },
+            _ => None,
+        };
+        let fields = model
+            .and_then(|m| self.ctx.fields.get(m).cloned())
+            .unwrap_or_default();
+        for (var, prop) in reads {
+            if var == crate::blade::VIEW_USER
+                && !fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+            {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "view reads something of the logged-in user that isn't a column",
+                    format!("`auth()->user()->{prop}`"),
+                );
+                return None;
+            }
+        }
+        Some((self.json(v, &ty), ty))
     }
 
     /// The view reads a property (`->name`, `['name']`, anywhere in it) named like a column that
@@ -5233,13 +5697,38 @@ impl T<'_, '_> {
         let mut props = std::collections::BTreeSet::new();
         let mut compares = std::collections::BTreeSet::new();
         let mut uses_locale = false;
+        let mut uses_user = false;
+        let mut paths = std::collections::BTreeSet::new();
+        let mut untraced = std::collections::BTreeSet::new();
+        let mut asks = std::collections::BTreeMap::new();
+        let mut cases = std::collections::BTreeSet::new();
         for c in &candidates {
             match views.load(c) {
+                Ok(mut entry) if !entry.pages.is_empty() => {
+                    entry.gaps.push(Gap {
+                        class: GapClass::NotYet,
+                        construct: "a paginator in a view with a computed name".to_owned(),
+                        location: Some(entry.source),
+                        evidence: format!("`{c}`"),
+                        bridge: None,
+                    });
+                    for g in entry.gaps {
+                        if !self.runtime_gaps.contains(&g) {
+                            self.runtime_gaps.push(g);
+                        }
+                    }
+                    untranslated.push(c.clone());
+                }
                 Ok(entry) if entry.gaps.is_empty() => {
                     reads.extend(entry.reads.iter().cloned());
                     props.extend(entry.props.iter().cloned());
                     compares.extend(entry.compares.iter().cloned());
                     uses_locale |= entry.uses_locale;
+                    uses_user |= entry.uses_user;
+                    paths.extend(entry.paths);
+                    untraced.extend(entry.untraced);
+                    asks.extend(entry.asks);
+                    cases.extend(entry.cases);
                     converted.push(c.clone());
                     entries.push((c.clone(), entry.calls, entry.uses_vite));
                 }
@@ -5272,11 +5761,12 @@ impl T<'_, '_> {
             );
             return None;
         }
+        let given = view_data(args).map(|data| self.view_cases(data));
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
         let mut times = std::collections::BTreeSet::new();
         let mut ok = true;
-        match Expr::positional(args, 1) {
+        match given.as_ref() {
             None => {}
             Some(Expr::Array(items))
                 if items
@@ -5295,6 +5785,13 @@ impl T<'_, '_> {
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
+                    let deep = match self.view_paths(line, k, &i.value, &ty, &paths, "its views") {
+                        Some(d) => d,
+                        None => {
+                            ok = false;
+                            Vec::new()
+                        }
+                    };
                     let v = match &ty {
                         Ty::Model(m) => {
                             let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
@@ -5304,15 +5801,17 @@ impl T<'_, '_> {
                             if self.view_uncast_times(line, m, k, &reads) {
                                 ok = false;
                             }
+                            let loaded = self.loaded_of(&i.value).unwrap_or_default();
                             for (var, prop) in &reads {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+                                    || self.counts_on(&i.value, prop)
                                 {
                                     continue;
                                 }
                                 match rels.get(prop) {
                                     Some(f) => {
-                                        if !load.contains(f) {
+                                        if !load.contains(f) && !loaded.contains(prop) {
                                             load.push(f.clone());
                                         }
                                     }
@@ -5327,7 +5826,9 @@ impl T<'_, '_> {
                                     }
                                 }
                             }
-                            if load.is_empty() {
+                            if !deep.is_empty() {
+                                self.view_load(line, v, false, deep)?
+                            } else if load.is_empty() {
                                 v
                             } else {
                                 E::Load {
@@ -5337,6 +5838,10 @@ impl T<'_, '_> {
                                     relations: load,
                                 }
                             }
+                        }
+                        Ty::Models(_) if !deep.is_empty() => {
+                            let v = self.view_load(line, v, true, deep)?;
+                            self.json(v, &ty)
                         }
                         _ => self.json(v, &ty),
                     };
@@ -5352,6 +5857,18 @@ impl T<'_, '_> {
                 return None;
             }
         }
+        if uses_user {
+            match self.view_user(line, &reads) {
+                Some((v, ty)) => {
+                    data.push((crate::blade::VIEW_USER.to_owned(), v));
+                    data_tys.push(ty);
+                }
+                None => ok = false,
+            }
+        }
+        ok &= self.view_untraced(line, &data_tys, &untraced);
+        ok &= self.view_reads_cases(line, &cases, given.as_ref());
+        ok &= self.view_asks(line, &asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &props) {
             ok = false;
         }
@@ -5374,7 +5891,7 @@ impl T<'_, '_> {
                 continue;
             }
             let mark = self.gaps.len();
-            match self.view_calls(line, &view_calls, Expr::positional(args, 1)) {
+            match self.view_calls(line, &view_calls, given.as_ref()) {
                 Some(c) => calls.push((view, c)),
                 None => {
                     self.gaps_to_runtime(mark);
@@ -5623,6 +6140,14 @@ impl T<'_, '_> {
         // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
         self.carry(name, v);
         self.hold(name, v);
+        self.row_counts.remove(name);
+        if let E::App(a) = v
+            && let app::AppE::Query(q) = &**a
+            && !q.counts.is_empty()
+        {
+            let keys = q.counts.iter().map(|(field, _)| format!("{field}_count"));
+            self.row_counts.insert(name.to_owned(), keys.collect());
+        }
         self.loaded.remove(name);
         if let Some(paths) = app::eager_paths(v) {
             self.loaded.insert(name.to_owned(), paths);
@@ -5641,6 +6166,14 @@ impl T<'_, '_> {
         }
         self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
+        if let E::Var(name, _) = &v
+            && self.load_statements.contains(name)
+        {
+            self.json_extras.borrow_mut().push((
+                "JSON of a model whose relations a load() statement loaded",
+                format!("`${name}`"),
+            ));
+        }
         if let Some(held) = self.held_json(&v, ty) {
             return held;
         }

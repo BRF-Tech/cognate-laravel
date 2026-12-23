@@ -828,17 +828,6 @@ pub(crate) mod router_errors_tests {
 
 /// This app's routes: (methods, URI, domain, what answers).
 pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
-    (&["GET", "HEAD"], "/flash/back", None, Owner::Route("GET|HEAD flash/back")),
-    (&["GET", "HEAD"], "/flash/done", None, Owner::Route("GET|HEAD flash/done")),
-    (&["GET", "HEAD"], "/flash/facade", None, Owner::Route("GET|HEAD flash/facade")),
-    (&["GET", "HEAD"], "/flash/helper", None, Owner::Route("GET|HEAD flash/helper")),
-    (&["GET", "HEAD"], "/flash/input", None, Owner::Route("GET|HEAD flash/input")),
-    (&["GET", "HEAD"], "/flash/intended", None, Owner::Route("GET|HEAD flash/intended")),
-    (&["GET", "HEAD"], "/flash/message", None, Owner::Route("GET|HEAD flash/message")),
-    (&["GET", "HEAD"], "/flash/named/{who}", None, Owner::Route("GET|HEAD flash/named/{who}")),
-    (&["GET", "HEAD"], "/flash/plain-back", None, Owner::Route("GET|HEAD flash/plain-back")),
-    (&["GET", "HEAD"], "/flash/refuse", None, Owner::Route("GET|HEAD flash/refuse")),
-    (&["GET", "HEAD"], "/flash/store", None, Owner::Route("GET|HEAD flash/store")),
     (&["PATCH"], "/api/barges/{barge}", None, Owner::Route("PATCH api/barges/{barge}")),
     (&["PATCH"], "/api/barges/{barge}/chests/{chest}", None, Owner::Route("PATCH api/barges/{barge}/chests/{chest}")),
     (&["PATCH"], "/api/barges/{barge}/load", None, Owner::Route("PATCH api/barges/{barge}/load")),

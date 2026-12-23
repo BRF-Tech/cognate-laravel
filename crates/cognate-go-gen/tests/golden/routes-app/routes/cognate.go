@@ -7,17 +7,6 @@ import "app/php"
 
 // Cognate is this app's routes for the connector's route check (php/cognate.go).
 var Cognate = []php.CognateRoute{
-	{Methods: []string{"GET", "HEAD"}, URI: "/flash/back", Domain: "", PHP: "GET|HEAD flash/back"},
-	{Methods: []string{"GET", "HEAD"}, URI: "/flash/done", Domain: "", PHP: "GET|HEAD flash/done"},
-	{Methods: []string{"GET", "HEAD"}, URI: "/flash/facade", Domain: "", PHP: "GET|HEAD flash/facade"},
-	{Methods: []string{"GET", "HEAD"}, URI: "/flash/helper", Domain: "", PHP: "GET|HEAD flash/helper"},
-	{Methods: []string{"GET", "HEAD"}, URI: "/flash/input", Domain: "", PHP: "GET|HEAD flash/input"},
-	{Methods: []string{"GET", "HEAD"}, URI: "/flash/intended", Domain: "", PHP: "GET|HEAD flash/intended"},
-	{Methods: []string{"GET", "HEAD"}, URI: "/flash/message", Domain: "", PHP: "GET|HEAD flash/message"},
-	{Methods: []string{"GET", "HEAD"}, URI: "/flash/named/{who}", Domain: "", PHP: "GET|HEAD flash/named/{who}"},
-	{Methods: []string{"GET", "HEAD"}, URI: "/flash/plain-back", Domain: "", PHP: "GET|HEAD flash/plain-back"},
-	{Methods: []string{"GET", "HEAD"}, URI: "/flash/refuse", Domain: "", PHP: "GET|HEAD flash/refuse"},
-	{Methods: []string{"GET", "HEAD"}, URI: "/flash/store", Domain: "", PHP: "GET|HEAD flash/store"},
 	{Methods: []string{"PATCH"}, URI: "/api/barges/{barge}", Domain: "", PHP: "PATCH api/barges/{barge}"},
 	{Methods: []string{"PATCH"}, URI: "/api/barges/{barge}/chests/{chest}", Domain: "", PHP: "PATCH api/barges/{barge}/chests/{chest}"},
 	{Methods: []string{"PATCH"}, URI: "/api/barges/{barge}/load", Domain: "", PHP: "PATCH api/barges/{barge}/load"},

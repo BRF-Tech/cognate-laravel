@@ -1207,7 +1207,7 @@ const ROUTE_NAMES: &[(&str, Option<&str>, &str)] = &[
 /// flash was there, they answer `500` instead of a page without it. Unknown is a reader: each
 /// says why the generator can't prove it doesn't read the flash.
 const FLASH_READERS: &[(&[&str], &str, Option<&str>)] = &[
-    // its handler `App\Http\Controllers\SkyController@flash` isn't translated (not translated yet: ->with() on a redirect with the PHP app's session)
+    // its handler `App\Http\Controllers\SkyController@flash` isn't translated (not translated yet: redirect()->with())
     (&["GET", "HEAD"], "/notes/{text}", None),
     // its handler `App\Http\Controllers\SkyController@whoami` isn't translated (not translated yet: ->…->get())
     (&["GET", "HEAD"], "/whoami", None),

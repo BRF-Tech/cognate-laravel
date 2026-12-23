@@ -152,16 +152,15 @@ pub fn page_url(state: &Value, page: i64) -> String {
     )
 }
 
-/// `$paginator->linkCollection()`.
-fn links(state: &Value) -> Vec<Value> {
+/// `UrlWindow`: the ranges of pages, dots between them.
+fn ranges(state: &Value) -> Vec<(i64, i64)> {
     let (page, last, sides) = (
         int(state, "current_page"),
         int(state, "last_page"),
         int(state, "on_each_side"),
     );
-    // `UrlWindow`: the ranges of pages, dots between them.
     let window = sides + 4;
-    let ranges: Vec<(i64, i64)> = if last < sides * 2 + 8 {
+    if last < sides * 2 + 8 {
         vec![(1, last)]
     } else if page <= window {
         vec![(1, window + sides), (last - 1, last)]
@@ -169,14 +168,19 @@ fn links(state: &Value) -> Vec<Value> {
         vec![(1, 2), (last - (window + (sides - 1)), last)]
     } else {
         vec![(1, 2), (page - sides, page + sides), (last - 1, last)]
-    };
+    }
+}
+
+/// `$paginator->linkCollection()`.
+fn links(state: &Value) -> Vec<Value> {
+    let (page, last) = (int(state, "current_page"), int(state, "last_page"));
     let mut out = vec![json!({
         "url": (page > 1).then(|| page_url(state, page - 1)),
         "label": state["previous"],
         "page": (page > 1).then(|| page - 1),
         "active": false,
     })];
-    for (i, (from, to)) in ranges.into_iter().enumerate() {
+    for (i, (from, to)) in ranges(state).into_iter().enumerate() {
         if i > 0 {
             out.push(json!({"url": null, "label": "...", "active": false}));
         }
@@ -243,7 +247,8 @@ pub fn page_array(state: Value, data: Value) -> Value {
     })
 }
 
-/// What a view has of the paginator: what it knows, with `items`, `from` and `to`.
+/// What a view has of the paginator: what it knows, with `items` and what its methods give
+/// (`elements()`: null for one without a count).
 #[allow(dead_code)]
 pub fn page_view(mut state: Value, items: Value) -> Value {
     let from = (int(&state, "current_page") - 1) * int(&state, "per_page") + 1;
@@ -251,7 +256,33 @@ pub fn page_view(mut state: Value, items: Value) -> Value {
     state["from"] = json!((count > 0).then_some(from));
     state["to"] = json!((count > 0).then_some(from + count - 1));
     state["items"] = items;
+    let page = int(&state, "current_page");
+    let follows = more(&state);
+    state["has_pages"] = json!(page != 1 || follows);
+    state["has_more_pages"] = json!(follows);
+    state["previous_url"] = json!((page > 1).then(|| page_url(&state, page - 1)));
+    state["next_url"] = json!(follows.then(|| page_url(&state, page + 1)));
+    state["elements"] = if state["total"].is_null() {
+        Value::Null
+    } else {
+        elements(&state)
+    };
     state
+}
+
+/// `$paginator->elements()`: the URLs by page of each range, `...` between them.
+fn elements(state: &Value) -> Value {
+    let mut out = Vec::new();
+    for (i, (from, to)) in ranges(state).into_iter().enumerate() {
+        if i > 0 {
+            out.push(json!("..."));
+        }
+        let urls: Map<String, Value> = (from..=to)
+            .map(|n| (n.to_string(), json!(page_url(state, n))))
+            .collect();
+        out.push(Value::Object(urls));
+    }
+    Value::Array(out)
 }
 
 /// A resource collection of the page: `data`, and `links` and `meta` in place of the paginator's

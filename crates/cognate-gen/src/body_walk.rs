@@ -88,7 +88,7 @@ pub fn renders(stmts: &[S]) -> Renders {
             r.views.extend(views.iter().cloned());
             r.untranslated.extend(untranslated.iter().cloned());
         }
-            Visit::Service(_) | Visit::Reads(_) | Visit::Loads { .. } | Visit::Login => {}
+        Visit::Service(_) | Visit::Login | Visit::Reads(_) | Visit::Loads { .. } => {}
     });
     r
 }
@@ -120,9 +120,9 @@ pub fn reached(app: &crate::ir::App, body: &[S], stops: &dyn Fn(&str) -> bool) -
             }
             Visit::View(_)
             | Visit::ViewComputed { .. }
+            | Visit::Login
             | Visit::Reads(_)
-            | Visit::Loads { .. }
-            | Visit::Login => {}
+            | Visit::Loads { .. } => {}
         });
     }
     let mut next: Vec<String> = out.members.iter().cloned().collect();
@@ -613,6 +613,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             keys: _,
             ignored,
         } => each_call_in_list(ignored, f),
+        AppE::ValidatedPick { of, keys: _ } => each_call(of, f),
         AppE::NoneOf(_) => {}
         AppE::Booted { class, booted } => made(class, *booted, f),
         AppE::ClassDispatch {
@@ -712,6 +713,25 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             each_call(of, f);
             if let Some(w) = when {
                 each_call(w, f);
+            }
+        }
+        // A target PHP soft-deletes has its condition among the clauses.
+        AppE::ViewLoad {
+            value,
+            many: _,
+            paths,
+            clauses,
+        } => {
+            for path in paths {
+                for (n, (model, field)) in path.iter().enumerate() {
+                    if !clauses.iter().any(|(p, _)| p == &path[..=n]) {
+                        f(Visit::Loads { model, path: field });
+                    }
+                }
+            }
+            each_call(value, f);
+            for (_, q) in clauses {
+                each_call_in_query(q, f);
             }
         }
         AppE::RefMut { var: _, model: _ } => {}

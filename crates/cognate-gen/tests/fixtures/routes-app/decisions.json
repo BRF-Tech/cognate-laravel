@@ -185,6 +185,20 @@
     },
     {
       "id": "D-15",
+      "unit": "input:LedgerStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LedgerController.php",
+          "sha256": "0d1193c8db678ee642082c88a8a78e8bea664ab54e2d3fd7e042efee49d6cfa8"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the ledger pages (components, route() and validation errors in views), so the form takes requests from anyone"
+    },
+    {
+      "id": "D-9",
       "unit": "input:FlashStoreInput",
       "answer": "anyone",
       "by": "fixture",

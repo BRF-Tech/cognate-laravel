@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use cognate_gen::ir::{App, Driver, Field, FieldType, Model, Relation, RelationKind};
+use cognate_gen::names;
 use cognate_gen::schema::{Column, Table};
 
 use crate::golang::{self, quote};
@@ -29,21 +30,48 @@ fn count_field(r: &Relation) -> String {
     format!("{}Count", golang::pascal(&r.field))
 }
 
-/// Whether the Go target loads a relation (`php.Load`): belongs-to, has-one and has-many
-/// with the keys PHP joins on, unordered. Morphs and many-to-many aren't rendered yet.
+/// Whether the Go target loads a relation by its name (`php.Load`): belongs-to, has-one and
+/// has-many with the keys PHP joins on, unordered.
 pub(super) fn loadable(r: &Relation) -> bool {
+    keyed(r) && r.order.is_empty()
+}
+
+/// A belongs-to, has-one or has-many relation with the keys PHP joins on.
+fn keyed(r: &Relation) -> bool {
     matches!(
         r.kind,
         RelationKind::BelongsTo | RelationKind::HasOne | RelationKind::HasMany
     ) && r.keys.is_some()
-        && r.order.is_empty()
+}
+
+/// Whether the model has a field for a relation: those with their keys, in their definition's
+/// order when they are loaded with it, and many-to-many, which never reaches JSON here (PHP's
+/// shows a `pivot` with each related model). Morphs aren't rendered yet.
+pub(super) fn viewable(r: &Relation) -> bool {
+    keyed(r) || r.kind == RelationKind::BelongsToMany && r.order.is_empty()
+}
+
+/// A many-to-many relation's join table, and its columns of this model's key and the related one.
+fn join_table(m: &Model, r: &Relation) -> (String, String, String) {
+    let (own, other) = (names::snake(&m.name), names::snake(&r.target));
+    let mut pair = [own.clone(), other.clone()];
+    pair.sort();
+    let arg = |key: &str, default: String| {
+        let given = r.args.iter().find(|(k, _)| k == key);
+        given.map_or(default, |(_, v)| v.clone())
+    };
+    (
+        arg("table", pair.join("_")),
+        arg("foreign_join_key", format!("{own}_id")),
+        arg("related_join_key", format!("{other}_id")),
+    )
 }
 
 /// A getter for the root relation names retained by PHPLoaded, including
 /// relations loaded as nil or an empty slice. Fields and methods share a
 /// namespace in Go, so the handler and the model must choose the same name.
 pub(super) fn loaded_relations_method(m: &Model) -> Option<String> {
-    if !m.relations.iter().any(loadable) {
+    if !m.relations.iter().any(viewable) {
         return None;
     }
     let mut taken = m
@@ -53,7 +81,7 @@ pub(super) fn loaded_relations_method(m: &Model) -> Option<String> {
         .chain(
             m.relations
                 .iter()
-                .filter(|r| loadable(r))
+                .filter(|r| viewable(r))
                 .map(|r| golang::pascal(&r.field)),
         )
         .collect();
@@ -103,7 +131,7 @@ pub(super) fn auth_key(m: &Model) -> Result<&Field, &'static str> {
     if m.fields.iter().any(|f| conflicts(model_field(m, &f.name)))
         || m.relations
             .iter()
-            .any(|r| loadable(r) && conflicts(golang::pascal(&r.field)))
+            .any(|r| viewable(r) && conflicts(golang::pascal(&r.field)))
     {
         return Err("a user field conflicts with an authentication method");
     }
@@ -211,7 +239,18 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
         ]);
     }
     for r in &m.relations {
-        if !loadable(r) {
+        if r.kind == RelationKind::BelongsToMany && viewable(r) {
+            let (table, own, other) = join_table(m, r);
+            rows.push(vec![
+                golang::pascal(&r.field),
+                format!("[]{}", r.target),
+                format!(
+                    "`model:\"belongs_to_many,table={table},parent_column={own},related_column={other}\"`"
+                ),
+            ]);
+            continue;
+        }
+        if !viewable(r) {
             continue;
         }
         let Some((a, b)) = &r.keys else { continue };
@@ -257,10 +296,10 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
         let _ = write!(doc, "\n\n{n}");
     }
     for r in &m.relations {
-        if !loadable(r) {
+        if !viewable(r) {
             let _ = write!(
                 doc,
-                "\n\ncognate-go: PHP's `{}()` ({:?}) isn't a field yet: the Laravel Go target loads belongs-to, has-one and has-many relations without an order.",
+                "\n\ncognate-go: PHP's `{}()` ({:?}) isn't a field yet: the Laravel Go target loads belongs-to, has-one, has-many and many-to-many relations.",
                 r.php_name, r.kind
             );
         }
@@ -322,13 +361,13 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
             quote(&format!("{}_count", r.php_name))
         );
     }
-    let loaded: Vec<&Relation> = m.relations.iter().filter(|r| loadable(r)).collect();
+    let loaded: Vec<&Relation> = m.relations.iter().filter(|r| viewable(r)).collect();
     if !loaded.is_empty() {
         s.push_str("\tfor _, name := range m.cognate_goLoaded {\n\t\tswitch name {\n");
         for r in &loaded {
             let key = snake(&r.php_name);
             let field = golang::pascal(&r.field);
-            let value = if r.kind == RelationKind::HasMany {
+            let value = if matches!(r.kind, RelationKind::HasMany | RelationKind::BelongsToMany) {
                 format!("php.List(m.{field})")
             } else {
                 format!("m.{field}")

@@ -114,9 +114,6 @@ where
             if !request.expects_json() && !crate::http::php_input::merges_query(request) {
                 return Err(crate::http::php_input::not_here(request, "a validation redirect with old query input"));
             }
-            if !request.expects_json() && data.get("_error_bag").is_some_and(Value::is_string) {
-                return Err(crate::http::php_input::not_here(request, "a validation redirect into a named error bag"));
-            }
             Err(ValidationError::Invalid(invalid).into())
         }
     }

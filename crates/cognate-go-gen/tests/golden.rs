@@ -14,6 +14,8 @@ use cognate_gen::{Options, SchemaSource};
 
 #[path = "../../cognate-gen/tests/common/framework_routes.rs"]
 mod framework_routes;
+#[path = "../../cognate-gen/tests/common/form_requests.rs"]
+mod form_requests;
 #[path = "../../cognate-gen/tests/common/login.rs"]
 mod login;
 #[path = "../../cognate-gen/tests/common/model_events.rs"]
@@ -4498,25 +4500,19 @@ fn an_attribute_the_generator_doesn_t_read_stops_the_class_that_carries_it_on_go
 
 /// tenant-app's `PingController@show` takes an app form request (`PingRequest`) it never calls:
 /// PHP's container runs its `authorize()` and `rules()` when it resolves it, before the handler,
-/// so the handler answers 501 instead of skipping them, on Go.
+/// so the handler does, and this one refuses everybody, on Go.
 #[test]
-fn a_parameter_the_container_validates_when_it_resolves_it_answers_501_on_go() {
+fn a_form_request_the_handler_never_calls_still_refuses_on_go() {
     let out = outputs("tenant-app");
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
-    let bad = cast_path_rows(
-        &report,
-        &[(
-            "PingController",
-            "show",
-            "501",
-            &[
-                "form request parameter",
-                "`App\\Http\\Requests\\PingRequest $request`",
-                "is a `FormRequest`",
-            ],
-        )],
-    );
+    let bad = cast_path_rows(&report, &[("PingController", "show", "exact", &[])]);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let ping = out
+        .iter()
+        .find(|(name, _)| name.contains("ping_controller"))
+        .map(|(_, text)| text)
+        .expect("the handler's file");
+    assert!(ping.contains("This action is unauthorized."), "{ping}");
 }
 
 /// Relations keyed on a column the model leaves out: tenant-app's `Scabbard` and `Tassel` use the
@@ -4912,8 +4908,7 @@ const STAMP_GAP: &str = "write of a model whose timestamp column it leaves out";
 
 /// tenant-app's views of `Bevor`s, which leave out `rating` (model:show lists it hidden, with a
 /// `decimal:2` cast on `numeric(10,4)`), so their JSON doesn't need it: the view reading `->rating`
-/// inside a `@foreach` answers 501 naming the column. The one reading only `->label` is exact on
-/// the Rust target; the Go target doesn't convert it yet, and its row names that.
+/// inside a `@foreach` answers 501 naming the column. The one reading only `->label` is exact.
 const VIEW_LEFT_OUT_PATHS: &[(&str, &str, &str, &[&str])] = &[
     (
         "BevorController",
@@ -4924,12 +4919,7 @@ const VIEW_LEFT_OUT_PATHS: &[(&str, &str, &str, &[&str])] = &[
             "`bevors.rating`",
         ],
     ),
-    (
-        "BevorController",
-        "labels",
-        "501",
-        &["a view the target didn't convert"],
-    ),
+    ("BevorController", "labels", "exact", &[]),
 ];
 
 /// tenant-app's writes of `Scabbard`, which leaves out `sword_id`, with keys that aren't literal
@@ -7674,6 +7664,21 @@ fn a_handler_reads_the_user_and_logs_in_and_out() {
         cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
     };
     login::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+/// A form request is the `authorize()` and `validate()` its class says, and named in the report where
+/// the class does more.
+#[test]
+fn a_form_request_validates_before_its_handler() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    form_requests::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

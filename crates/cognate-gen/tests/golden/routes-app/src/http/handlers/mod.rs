@@ -10,7 +10,6 @@ pub mod chest_controller;
 pub mod closures;
 pub mod defaults_controller;
 pub mod dispatch;
-pub mod flash_controller;
 pub mod hook_controller;
 pub mod kite_controller;
 pub mod map_controller;

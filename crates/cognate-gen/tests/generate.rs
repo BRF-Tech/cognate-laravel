@@ -158,6 +158,8 @@ use cognate_gen::{Options, SchemaSource};
 
 #[path = "common/framework_routes.rs"]
 mod framework_routes;
+#[path = "common/form_requests.rs"]
+mod form_requests;
 #[path = "common/login.rs"]
 mod login;
 #[path = "common/model_events.rs"]
@@ -607,6 +609,11 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     .find(|u| u.id == format!("input:{input}"))
                     .unwrap_or_else(|| panic!("{fixture}/{path}: no unit for {input}"));
                 let source = unit.source.clone().unwrap_or_default();
+                // A form request's class says who may submit it, and the handler asks it.
+                if source.starts_with("app/Http/Requests/") {
+                    assert!(!expected.contains_key(&input), "{fixture}: {input}");
+                    continue;
+                }
                 // The decision binds this input's own file: the handler the input belongs to.
                 if let Some(file) = expected.get(&input) {
                     assert!(
@@ -655,6 +662,7 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "ChestStoreInput",
                     "ChestUpdateInput",
                     "FlashStoreInput",
+                    "LedgerStoreInput",
                     "RaftShowInput",
                     "ShelfRenameInput",
                     "ShelfStoreInput",
@@ -776,6 +784,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "ChestStoreInput",
             "ChestUpdateInput",
             "FlashStoreInput",
+            "LedgerStoreInput",
             "ShelfRenameInput",
             "ShelfStoreInput",
             "SkiffAttachInput",
@@ -814,6 +823,9 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:ChestMoveInput",
             "input:ChestStoreInput",
             "input:ChestUpdateInput",
+            "input:LedgerStoreInput",
+            "input:ShelfRenameInput",
+            "input:ShelfStoreInput",
             "input:FlashStoreInput",
             "input:ShelfRenameInput",
             "input:ShelfStoreInput",
@@ -829,7 +841,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 13, "{warned:?}");
+    assert_eq!(warned.len(), 14, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -7740,25 +7752,19 @@ fn an_attribute_the_generator_doesn_t_read_stops_the_class_that_carries_it() {
 
 /// tenant-app's `PingController@show` takes an app form request (`PingRequest`) it never calls:
 /// PHP's container runs its `authorize()` and `rules()` when it resolves it, before the handler,
-/// so the handler answers 501 instead of skipping them.
+/// so the handler does, and this one refuses everybody.
 #[test]
-fn a_parameter_the_container_validates_when_it_resolves_it_answers_501() {
+fn a_form_request_the_handler_never_calls_still_refuses() {
     let out = outputs("tenant-app");
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
-    let bad = cast_path_rows(
-        &report,
-        &[(
-            "PingController",
-            "show",
-            "501",
-            &[
-                "form request parameter",
-                "`App\\Http\\Requests\\PingRequest $request`",
-                "is a `FormRequest`",
-            ],
-        )],
-    );
+    let bad = cast_path_rows(&report, &[("PingController", "show", "exact", &[])]);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let ping = out
+        .iter()
+        .find(|(name, _)| name.contains("ping_controller"))
+        .map(|(_, text)| text)
+        .expect("the handler's file");
+    assert!(ping.contains("This action is unauthorized."), "{ping}");
 }
 
 /// Relations keyed on a column the model leaves out: tenant-app's `Scabbard` and `Tassel` use the
@@ -11525,6 +11531,19 @@ fn a_handler_reads_the_user_and_logs_in_and_out() {
         cognate_gen::generate(&opts).unwrap()
     };
     login::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+/// A form request is the `authorize()` and `validate()` its class says, and named in the report where
+/// the class does more.
+#[test]
+fn a_form_request_validates_before_its_handler() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    form_requests::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

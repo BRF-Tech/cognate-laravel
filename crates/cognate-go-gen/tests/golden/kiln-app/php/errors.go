@@ -443,14 +443,12 @@ func renderException(r *web.Request, err error) *web.Response {
 		if ShouldRenderJSON(r, e) {
 			return JSONResponse(Object{{Key: "message", Value: e.Message}, {Key: "errors", Value: phpValue(e.Errors)}}, http.StatusUnprocessableEntity)
 		}
-		return invalidRedirect(r, e)
+		return RedirectResponse(previousURL(r), http.StatusFound)
 	case e.InstanceOf(AuthenticationClasses[0]):
 		if ShouldRenderJSON(r, e) {
 			return JSONResponse(Object{{Key: "message", Value: e.Message}}, http.StatusUnauthorized)
 		}
 		if LoginURL != "" {
-			rememberIntended(r)
-
 			return RedirectResponse(URL(r, LoginURL), http.StatusFound)
 		}
 		e = &Exception{Classes: ErrorClasses, Message: "Server Error"}
@@ -542,4 +540,13 @@ func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 	page := LTrim(view.Before + html + view.After)
 	// Its cache headers come from RouteClaim (PageCacheControl, PrepareCacheHeaders).
 	return HTMLResponse(page, status), true
+}
+
+// previousURL is UrlGenerator::previous(): the Referer, else the root.
+func previousURL(r *web.Request) string {
+	if referer := r.Header.Get("Referer"); referer != "" {
+		return referer
+	}
+
+	return Root(r)
 }

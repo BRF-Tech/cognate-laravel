@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::body::{self, Body, Counts};
 use crate::facts::{Facts, PhpRoute};
+use crate::form_request;
 use crate::inputs;
 use crate::ir::{self, Authorization, MiddlewareRef, RouteTarget};
 use crate::names;
@@ -3298,7 +3299,6 @@ impl Builder {
         names::unique(names::ident(wanted), set)
     }
 
-    #[allow(clippy::too_many_arguments)]
     /// The app's session guard on every route of `r`'s action.
     fn guard_of(&self, facts: &Facts, r: &PhpRoute) -> body::login::Guard {
         let mut guard = body::login::Guard {
@@ -3345,6 +3345,7 @@ impl Builder {
         guard
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn handler(
         &mut self,
         facts: &Facts,
@@ -3506,22 +3507,38 @@ impl Builder {
                 })
             };
             match found {
-                Some((file, mut f)) => {
-                    let mut guard = self.guard_of(facts, r);
-                    let key = self.user_model.as_ref().map_or("id", |(_, key)| key);
-                    body::login::open(&mut f, &mut guard, key);
-                    app.guard.replace(guard);
+                Some((file, f)) => {
                     // A known controller's file already names its line.
                     source = Some(match &known {
                         Some(_) => file.clone(),
                         None => format!("{file}:{}", f.line),
                     });
+                    // A form request it takes, as the `validate()` it is.
+                    let (mut f, form) = match form_request::open(facts, &f) {
+                        Some(Ok(o)) => (o.handler.clone(), Some(o)),
+                        _ => (f, None),
+                    };
+                    let mut guard = self.guard_of(facts, r);
+                    let key = self.user_model.as_ref().map_or("id", |(_, key)| key);
+                    body::login::open(&mut f, &mut guard, key);
+                    inputs::name_validated(&mut f.body);
+                    form_request::read_fields(&mut f, uri_params);
+                    app.guard.replace(guard);
                     // Inputs for every validate() in the body.
                     let calls = inputs::validate_calls(&f.body);
                     let routes = reach.get(&r.action).cloned().unwrap_or_default();
                     let mut first_input: Option<(String, String, ir::Input)> = None;
                     for (i, call) in calls.iter().enumerate() {
-                        let auth = inputs::authorization(&routes);
+                        // The one `open()` put in front of the body: the class says who may submit
+                        // it, and the translated body asks it.
+                        let form = form.as_ref().filter(|_| i == 0);
+                        let auth = match (inputs::authorization(&routes), form) {
+                            (Authorization::Undecided { .. }, Some(o)) => Authorization::FormRequest {
+                                class: o.class.clone(),
+                                authorize: o.authorize.clone(),
+                            },
+                            (auth, _) => auth,
+                        };
                         let input_module = format!("{module}_inputs");
                         let mut name = format!(
                             "{}{}Input",
@@ -3541,7 +3558,7 @@ impl Builder {
                         match inputs::input(
                             name.clone(),
                             php_label.clone(),
-                            src.clone(),
+                            form.map_or_else(|| src.clone(), |o| format!("{}:{}", o.file, o.line)),
                             call,
                             auth.clone(),
                             facts,
@@ -4050,8 +4067,25 @@ impl Builder {
                 Status::Generated,
                 format!("authorization derived from {}", middleware.join(", ")),
             ),
+            Authorization::FormRequest { class, authorize } => (
+                if input.untranslated.is_empty() {
+                    Status::Generated
+                } else {
+                    Status::Partial
+                },
+                match authorize {
+                    Some(at) => format!("the app's `{class}::authorize()` answers ({at})"),
+                    None => format!(
+                        "the app's `{class}` has no `authorize()`: Laravel lets every request through"
+                    ),
+                },
+            ),
             Authorization::Decided { id, .. } => (
-                Status::Generated,
+                if input.untranslated.is_empty() {
+                    Status::Generated
+                } else {
+                    Status::Partial
+                },
                 format!("authorization from decision `{id}`"),
             ),
         };

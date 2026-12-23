@@ -55,6 +55,11 @@ fn a_view_compares_every_pair_as_php() {
         assert_eq!(row.len(), values.len());
         for (b, php) in values.iter().zip(row.chars()) {
             let php = php.to_digit(16).unwrap();
+            // Equal is neither smaller nor greater, but `<=` and `>=`.
+            let equal = php == 10;
+            if compares("==", *a, *b) != equal || compares("!=", *a, *b) == equal {
+                wrong.push(format!("{a:?} == {b:?} is {equal} in PHP"));
+            }
             for (op, bit) in [("<", 1), ("<=", 2), (">", 4), (">=", 8)] {
                 if compares(op, *a, *b) != (php & bit != 0) {
                     wrong.push(format!("{a:?} {op} {b:?} is {} in PHP", php & bit != 0));

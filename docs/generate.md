@@ -599,8 +599,8 @@ to a request that expects JSON. The generated page does the same. When the app l
 `DiagnosingHealth`, or the page can't be rendered by rules, that route goes to PHP.
 
 **`Route::view('/about', 'about')`** renders the converted view, and Sanctum's
-**`/sanctum/csrf-cookie`** answers PHP's empty `204` with the `web` group's `XSRF-TOKEN` cookie. A
-`Route::view()` with data, another status or headers, or whose view isn't converted in full, goes
+**`/sanctum/csrf-cookie`** answers PHP's empty `204` with the `web` group's `XSRF-TOKEN` cookie. The
+cookies the target's own session sends carry Symfony's `expires` beside `Max-Age`. A `Route::view()` with data, another status or headers, or whose view isn't converted in full, goes
 to PHP as before.
 
 **Whether the app needs PHP.** `needs_php` in `cognate/report.json`, printed after the coverage,
@@ -2186,6 +2186,8 @@ them as Laravel's validator does:
 - `date` and the comparisons with a date read `Y-m-d`, `Y-m-d H:i`, `Y-m-d H:i:s` and ISO 8601
   text; other text that `strtotime()` may read answers `501`.
 - `exists` and `unique` ask the default connection, for a column of a model the app has.
+- `current_password` compares with the hash of the user the handler's guard gives, where the app keeps the
+  session itself; with a guard's name (`current_password:api`) or in a bridged app it answers 501.
 - An app with validation lines in its own language files gets its accepted requests answered; a
   refused one answers `501`, because the message would be the app's.
 
@@ -2307,13 +2309,24 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   the key: sent empty or null, it is null, as in PHP.
   The handler passes the original request to
   [the generated validator](#validated-inputs) in `src/http/php_input.rs`.
-- **A parameter the container validates when it resolves it**: a form request of the app's (a
-  class extending `Illuminate\Foundation\Http\FormRequest`), or one implementing
-  `ValidatesWhenResolved`, in a handler's parameters or the controller's constructor, makes the
-  handler answer 501 (`form request parameter`): PHP's container runs its `authorize()` and
-  `rules()` (`FormRequestServiceProvider`) before the handler, which the generator doesn't
-  translate yet. So does an app class whose source the app hasn't got, or whose parents leave the
-  app at a class whose source it hasn't got: whether the container validates it isn't known.
+- **Form requests** (`src/form_request.rs`). A handler that takes a class extending
+  `Illuminate\Foundation\Http\FormRequest` is translated as the handler PHP runs: `authorize()`
+  first (PHP's 403 `This action is unauthorized.` where it says no), then `rules()` with the class's
+  `messages()` and `attributes()`, then the body. The route's models are found before both, and an
+  `int` parameter is read after them. `$this` in the class is the request, and
+  `$this->route('post')` the handler's bound `$post`. `$request->validated()`, `validated('key')`,
+  `safe()->only([..])`, `except([..])`, `all()` and `safe()->key` are the validated input.
+  `authorize()` is one `return` of a condition the generator translates, and the other three each
+  return one literal array; an app parent's methods count. Anything else in the class keeps the
+  handler at 501 (`form request parameter`), naming it: another method (`prepareForValidation()`,
+  `withValidator()`, `after()`, `failedValidation()`, one of the app's own), a property
+  (`$stopOnFirstFailure`, `$redirect`, `$errorBag`), a trait, an interface or an attribute, computed
+  rules, two form requests in one handler, one in a constructor, and an app that calls
+  `FormRequest::failOnUnknownFields()`.
+- **Another parameter the container validates when it resolves it**: a class implementing
+  `ValidatesWhenResolved` in a handler's parameters or the controller's constructor makes the
+  handler answer 501. So does an app class whose source the app hasn't got, or whose parents leave
+  the app at a class whose source it hasn't got: whether the container validates it isn't known.
 - **The app's own methods** (`src/app_code.rs`): `$this->helper(..)` on the controller or an app
   parent, `$this->service->method(..)` and a parameter the container resolves (`TokenIssuer
   $tokens`) when the services translator can't run the method (Eloquent, models in its
@@ -3470,8 +3483,8 @@ rules, with the views it includes and extends:
   it, and URLs from the same root as the views' `asset()`. It fails closed where Laravel throws:
   a missing manifest (`Vite manifest not found at: ..`) or entry (`Unable to locate file in Vite
   manifest: ..`) is the `ViewException` `CompilerEngine` raises, so the app's error page answers
-  500 as PHP's does; a `public/hot` file (the dev server) is an error at run time, or a gap when
-  the app ships one. Livewire's `data-navigate-track="reload"` is added only when the installed
+  500 as PHP's does. While `public/hot` names a dev server, it prints that server's tags
+  (`:389-396`). The Go target does the same (`php/vite.go`). Livewire's `data-navigate-track="reload"` is added only when the installed
   package proves it (`LivewireServiceProvider` boots `SupportNavigate`, which calls
   `Vite::useScriptTagAttributes` / `useStyleTagAttributes`). An app that customizes Vite
   (`useCspNonce`, `useScriptTagAttributes`, `useStyleTagAttributes`, `usePreloadTagAttributes`,
