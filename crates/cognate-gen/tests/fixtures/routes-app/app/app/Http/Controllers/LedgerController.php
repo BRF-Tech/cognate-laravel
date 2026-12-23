@@ -13,9 +13,8 @@ class LedgerController
     {
         $title = 'Page <'.$page.'>';
         $rows = ['tin' => 3, 'oak & elm' => 0];
-        $none = null;
 
-        return view('ledger.show', compact('page', 'title', 'rows', 'none'));
+        return view('ledger.show', ['page' => $page, 'title' => $title, 'rows' => $rows, 'gone' => null]);
     }
 
     public function barge(Barge $barge)

@@ -59,6 +59,7 @@ pub(super) fn convert(source: &str) -> Result<Converted, String> {
         extends: false,
         needs: Vec::new(),
         macros: BTreeMap::new(),
+        loops: source.contains("loop."),
     };
     if source.contains("{% extends") || source.contains("{%- extends") {
         c.extends = true;
@@ -135,6 +136,8 @@ struct Conv {
     /// The template extends another: its top-level blocks are definitions.
     extends: bool,
     needs: Vec<String>,
+    /// The template reads `loop`.
+    loops: bool,
     /// The components imported (`{% from .. import x_name %}`): macro name -> template path.
     macros: BTreeMap<String, String>,
 }
@@ -159,6 +162,17 @@ impl Conv {
                 scope.insert(var.to_owned());
             }
         }
+    }
+
+    /// `range` over `list`, with jinja's `loop` where the template reads it.
+    fn range(&mut self, var: &str, list: &str, scope: &mut BTreeSet<String>, tl: bool, tr: bool) {
+        if !self.loops {
+            return self.action(&format!("range ${var} := {list}"), tl, tr);
+        }
+        scope.insert("loop".to_owned());
+        self.action(&format!("range $cognateLoop := (loops {list})"), tl, false);
+        self.action("$loop := index $cognateLoop 0", false, false);
+        self.action(&format!("${var} := index $cognateLoop 1"), false, tr);
     }
 
     fn local(&self, name: &str) -> bool {
@@ -211,11 +225,11 @@ impl Conv {
                     && let Some(items) = iter.trim().strip_suffix("|php_items")
                 {
                     let items = self.emit(&parse_expr(items)?)?;
-                    self.action(&format!("range $cognatePair := (items {items})"), tl, false);
+                    let mut scope = BTreeSet::from([key.to_owned(), value.to_owned()]);
+                    self.range("cognatePair", &format!("(items {items})"), &mut scope, tl, false);
                     self.action(&format!("${key} := index $cognatePair 0"), false, false);
                     self.action(&format!("${value} := index $cognatePair 1"), false, tr);
-                    self.scopes
-                        .push(BTreeSet::from([key.to_owned(), value.to_owned()]));
+                    self.scopes.push(scope);
                     self.stack.push(("for".to_owned(), true));
                     return Ok(());
                 }
@@ -224,8 +238,9 @@ impl Conv {
                 }
                 let e = parse_expr(iter.trim())?;
                 let iter = self.emit(&e)?;
-                self.action(&format!("range ${var} := (iter {iter})"), tl, tr);
-                self.scopes.push(BTreeSet::from([var.to_owned()]));
+                let mut scope = BTreeSet::from([var.to_owned()]);
+                self.range(var, &format!("(iter {iter})"), &mut scope, tl, tr);
+                self.scopes.push(scope);
                 self.stack.push(("for".to_owned(), true));
             }
             "set" if is_name(rest) => {
@@ -398,7 +413,7 @@ impl Conv {
             Ex::Float(f) => f.clone(),
             Ex::Bool(b) => b.to_string(),
             Ex::None => "nil".to_owned(),
-            Ex::Name(n) if n == "loop" || n == "self" || n == "super" => {
+            Ex::Name(n) if (n == "loop" && !self.local(n)) || n == "self" || n == "super" => {
                 return Err(format!("unsupported template variable `{n}`"));
             }
             Ex::Name(n) => {
@@ -515,6 +530,8 @@ impl Conv {
                 match (name.as_str(), negated) {
                     ("defined", false) => format!("(defined {v})"),
                     ("defined", true) => format!("(jnot (defined {v}))"),
+                    ("even", false) => format!("(even {v})"),
+                    ("odd", false) => format!("(jnot (even {v}))"),
                     ("none", false) => format!("(isnone {v})"),
                     ("none", true) => format!("(notnone {v})"),
                     _ => return Err(format!("the `{name}` test")),
