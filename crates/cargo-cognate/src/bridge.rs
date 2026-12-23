@@ -382,7 +382,7 @@ fn confirms_no_adapters(data: &[u8]) -> bool {
             || unit.id.trim().is_empty()
             || !matches!(
                 unit.status.as_str(),
-                "generated" | "partial" | "kept-in-PHP" | "needs_decision"
+                "generated" | "forwarded" | "partial" | "kept-in-PHP" | "needs_decision"
             )
         {
             return false;

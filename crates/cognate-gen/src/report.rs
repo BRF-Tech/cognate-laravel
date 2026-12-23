@@ -11,6 +11,8 @@ pub const SCHEMA: &str = "cognate.generate/2";
 pub enum Status {
     /// Generated in full; still unaccepted until it passes the differential test.
     Generated,
+    /// A route the app sends to PHP whole: PHP answers it, and nothing of it is translated.
+    Forwarded,
     /// Generated with a missing part, a stub or a known behavior gap. The reasons say which.
     Partial,
     /// Not generated: stays in PHP. Only for units with no Laravel Rust target at all.
@@ -19,6 +21,16 @@ pub enum Status {
     /// Generated in a form that denies, until a human decides (see `needs_decision`).
     #[serde(rename = "needs_decision")]
     NeedsDecision,
+}
+
+impl Status {
+    /// The status once something of the unit isn't written after all.
+    pub fn with_gap(self) -> Status {
+        match self {
+            Status::Generated | Status::Forwarded => Status::Partial,
+            other => other,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -446,6 +458,9 @@ pub struct RouteSummary {
     /// Registered, with every middleware mapped and the body translated in full: the routes
     /// the differential test can judge.
     pub complete: usize,
+    /// Registered and forwarded to the PHP app, which answers them (`Status::Forwarded`).
+    /// None is counted complete.
+    pub forwarded: usize,
     /// The routes whose handler body this target translated in full and that a stubbed
     /// middleware keeps from being complete: each answers 501 until that middleware is
     /// translated, and none is counted complete (`Report::body_only`).
@@ -636,7 +651,7 @@ impl Report {
 
     /// The figures the units decide, counted from the units, so they are each target's own once
     /// a target has set its units' status and counts: the complete routes (the route units
-    /// generated), the body-only routes (`Report::body_only`), the coverage totals (the sums of
+    /// generated), the forwarded routes, the body-only routes (`Report::body_only`), the coverage totals (the sums of
     /// the units' own `methods`, `methods_translated`, `expressions` and
     /// `expressions_translated`) and the diff coverage's split of the judged routes by status.
     fn recount(&mut self) {
@@ -644,6 +659,11 @@ impl Report {
             .units
             .iter()
             .filter(|u| u.kind == Kind::Route && u.status == Status::Generated)
+            .count();
+        self.routes.forwarded = self
+            .units
+            .iter()
+            .filter(|u| u.status == Status::Forwarded)
             .count();
         self.routes.body_only = self.units.iter().filter(|u| Self::body_only(u)).count();
         let sum = |key: &str| -> usize {
