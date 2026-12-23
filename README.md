@@ -77,11 +77,12 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | `create([...])`, `update([...])` with the keys written out | Yes; some cases answer 501 | Yes; more cases answer 501 |
 | `create($data)`, `update($data)`, `fill($data)` with a whole array | Yes, for the array `$request->validate([...])` returned, changed or not; 501 for any other array | The same |
 | `$model->delete()`, `destroy($id)` | Yes; 501 when an observer listens to `deleting`, or its `deleted` can't be translated | The same |
-| `paginate()`, `simplePaginate()` in JSON answers | Yes; `cursorPaginate()`, `appends()` and a page in a view answer 501 | The same |
+| `paginate()`, `simplePaginate()` in JSON answers | Yes; `cursorPaginate()` and `appends()` answer 501 | The same |
+| `{{ $posts->links() }}` and a page in a view | Translated for Laravel's own Tailwind view; not compared with PHP yet | The same |
 | API resources (`new PostResource($post)`, `PostResource::collection($posts)`, `whenLoaded()`) | Yes, for a class with one `toArray()` that returns an array; `when()`, `mergeWhen()` and `ResourceCollection` classes answer 501 | The same |
 | `redirect()`, `back()`, `to_route()` with `with()`, `withErrors()`, `withInput()`, `onlyInput()` | Yes, in the generated app's own session; 501 where the app keeps PHP's session through the bridge | The same |
 | Service classes, Blade views, language files | Translated by rules; other constructs answer 501 | Fewer constructs than Rust |
-| Blade components (`<x-...>`), component layouts too | 501 | 501 |
+| Blade components (`<x-...>`), component layouts too | Yes, for anonymous components with attributes and a default slot; class components, `<x-dynamic-component>` and `$attributes` answer 501 | The same |
 | Jobs and console commands | Translated by rules | Not yet |
 | Policies (`Gate::authorize()`, `$user->can()`, `@can`) | Yes, for the policy Laravel finds by the model's name; `before()`, any other gate and the `can:` middleware answer 501 | The same |
 | Laravel's HTTP client | Yes | Not yet |

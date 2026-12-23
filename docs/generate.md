@@ -2889,7 +2889,10 @@ URLs keep PHP's form, and `withQueryString()` adds the request's other query val
 
 These answer 501: `cursorPaginate()`, `appends()`, `fragment()`, `withPath()`, `through()`, the
 other arguments of `paginate()`, a page of a many-to-many relation or of a limited or locked query,
-a model with a `$perPage` of its own, and a paginator in a view.
+and a model with a `$perPage` of its own.
+
+In a view, a page is looped over and `links()` prints Laravel's own Tailwind view. An app that
+publishes a pagination view of its own or calls `Paginator::useBootstrap()` gets a 501 there.
 
 **Measured.** 33 requests against Laravel 13.46.0 and 12.78.0
 (`crates/cognate-gen/tests/fixtures/api-pages.php`): status and JSON body on both targets.
@@ -3582,9 +3585,14 @@ rules, with the views it includes and extends:
 - Whitespace is Blade's: a directive drops the newline after it (PHP drops the newline after
   `?>`), an echo keeps it.
 
-What isn't converted is a gap of the handler that renders the view, with the view's file and
-line: Livewire and Filament directives `third_party`, Blade components (`<x-...>`), the block form
-`@lang ... @endlang` and other directives `not_yet`.
+An anonymous component (`resources/views/components`) becomes a template of its own: its `@props`
+with their defaults, the attributes a tag passes for them, the default slot and named slots. A class
+component, `<x-dynamic-component>`, a component that reads `$attributes` and one of a package are
+gaps of the handler that renders the view.
+
+What isn't converted is a gap of that handler too, with the view's file and line: Livewire and
+Filament directives `third_party`, the block form `@lang ... @endlang` and other directives
+`not_yet`.
 
 ## Localization
 
