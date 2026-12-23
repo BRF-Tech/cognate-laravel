@@ -746,7 +746,7 @@ func FirstOrCreate[T any](ctx context.Context, table string, find, values db.Val
 		return err
 	}
 	if db.From(ctx).InTransaction() {
-		err = db.Transaction(ctx, insert)
+		err = Transaction(ctx, insert)
 	} else {
 		err = insert(ctx)
 	}
