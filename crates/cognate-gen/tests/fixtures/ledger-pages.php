@@ -75,6 +75,16 @@ $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 
 $cases = [];
 $cookies = [];
+// The app's public directory, as each of the last requests finds it.
+$public = sys_get_temp_dir().'/ledger-public-'.getmypid();
+$app->usePublicPath($public);
+$manifest = json_encode([
+    '_shared-Ba1.js' => ['file' => 'assets/shared-Ba1.js', 'name' => 'shared', 'css' => ['assets/shared-Cs2.css'], 'imports' => ['_deep-De3.js']],
+    '_deep-De3.js' => ['file' => 'assets/deep-De3.js', 'name' => 'deep', 'imports' => ['_shared-Ba1.js']],
+    'resources/css/app.css' => ['file' => 'assets/app-Dq4.css', 'src' => 'resources/css/app.css', 'isEntry' => true, 'integrity' => 'sha384-abc'],
+    'resources/js/app.js' => ['file' => 'assets/app-Ef5.js', 'name' => 'app', 'src' => 'resources/js/app.js', 'isEntry' => true, 'imports' => ['_shared-Ba1.js'], 'css' => ['assets/app-Gh6.css']],
+    'resources/js/chart.js' => ['file' => 'assets/chart-Ij7.js', 'name' => 'chart', 'src' => 'resources/js/chart.js', 'isEntry' => true, 'imports' => ['_deep-De3.js']],
+], JSON_UNESCAPED_SLASHES);
 foreach ([
     ['GET', '/ledger/7', ''],
     ['GET', '/ledger-barges/7', ''],
@@ -89,7 +99,20 @@ foreach ([
     ['GET', '/ledger-form', ''],
     ['POST', '/ledger', 'name=tin&kind=out'],
     ['GET', '/ledger-form', ''],
-] as [$method, $path, $form]) {
+    ['GET', '/ledger-assets', '', []],
+    ['GET', '/ledger-assets', '', ['hot' => "http://[::1]:5173\n", 'build/manifest.json' => $manifest]],
+    ['GET', '/ledger-assets', '', ['build/manifest.json' => $manifest]],
+    ['GET', '/ledger-barges/7/anchors', '', ['build/manifest.json' => $manifest]],
+] as $sent) {
+    [$method, $path, $form] = $sent;
+    $files = $sent[3] ?? [];
+    foreach (['hot', 'build/manifest.json'] as $name) {
+        @unlink($public.'/'.$name);
+    }
+    foreach ($files as $name => $text) {
+        @mkdir(dirname($public.'/'.$name), recursive: true);
+        file_put_contents($public.'/'.$name, $text);
+    }
     parse_str($form, $fields);
     $request = Illuminate\Http\Request::create('http://localhost'.$path, $method, $fields, $cookies, server: [
         'HTTP_ACCEPT' => 'text/html',
@@ -100,12 +123,16 @@ foreach ([
     foreach ($response->headers->getCookies() as $cookie) {
         $cookies[$cookie->getName()] = $cookie->getValue();
     }
-    $case = ['method' => $method, 'path' => $path, 'form' => $form, 'status' => $response->getStatusCode()];
+    $case = ['method' => $method, 'path' => $path, 'form' => $form, 'public' => (object) $files, 'status' => $response->getStatusCode()];
     // A redirect's own page isn't compared, only where it goes.
     $cases[] = $case + ($response->isRedirection()
         ? ['location' => $response->headers->get('Location')]
         : ['body' => $response->getContent()]);
     $kernel->terminate($request, $response);
+}
+
+foreach (['/build/manifest.json', '/build', ''] as $name) {
+    is_dir($public.$name) ? rmdir($public.$name) : @unlink($public.$name);
 }
 
 echo json_encode($cases, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n";

@@ -6108,11 +6108,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 name,
                 data,
                 calls,
-                vite,
+                ..
             } => {
-                if *vite {
-                    return unsupported("a view that calls @vite", name.clone());
-                }
                 if !calls.is_empty() {
                     return unsupported("a view that calls model methods", name.clone());
                 }

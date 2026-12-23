@@ -52,4 +52,9 @@ class LedgerController
     {
         return view('ledger.moored', compact('barge'));
     }
+
+    public function assets()
+    {
+        return view('ledger.assets');
+    }
 }

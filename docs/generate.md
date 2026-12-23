@@ -3337,8 +3337,8 @@ rules, with the views it includes and extends:
   it, and URLs from the same root as the views' `asset()`. It fails closed where Laravel throws:
   a missing manifest (`Vite manifest not found at: ..`) or entry (`Unable to locate file in Vite
   manifest: ..`) is the `ViewException` `CompilerEngine` raises, so the app's error page answers
-  500 as PHP's does; a `public/hot` file (the dev server) is an error at run time, or a gap when
-  the app ships one. Livewire's `data-navigate-track="reload"` is added only when the installed
+  500 as PHP's does. While `public/hot` names a dev server, it prints that server's tags
+  (`:389-396`). The Go target does the same (`php/vite.go`). Livewire's `data-navigate-track="reload"` is added only when the installed
   package proves it (`LivewireServiceProvider` boots `SupportNavigate`, which calls
   `Vite::useScriptTagAttributes` / `useStyleTagAttributes`). An app that customizes Vite
   (`useCspNonce`, `useScriptTagAttributes`, `useStyleTagAttributes`, `usePreloadTagAttributes`,

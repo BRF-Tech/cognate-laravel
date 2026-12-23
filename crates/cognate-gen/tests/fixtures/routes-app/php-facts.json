@@ -1089,6 +1089,25 @@
             "trashed": false
           }
         ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-assets",
+        "name": "ledger.assets",
+        "action": "App\\Http\\Controllers\\LedgerController@assets",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:56",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 59,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [

@@ -54,6 +54,7 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		Method   string  `json:"method"`
 		Path     string  `json:"path"`
 		Form     string  `json:"form"`
+		Public map[string]string `json:"public"`
 		Status   int     `json:"status"`
 		Location *string `json:"location"`
 		Body     string  `json:"body"`
@@ -61,12 +62,25 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 13 {
-		t.Fatalf("%d cases, want 13", len(cases))
+	if len(cases) != 17 {
+		t.Fatalf("%d cases, want 17", len(cases))
 	}
 	app := routesApp(t)
 	cookies := map[string]string{}
+	public := filepath.Join(os.Getenv("APP_BASE_PATH"), "public")
 	for _, c := range cases {
+		if err := os.RemoveAll(public); err != nil {
+			t.Fatal(err)
+		}
+		for name, text := range c.Public {
+			file := filepath.Join(public, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
 		req := httptest.NewRequest(c.Method, "http://localhost"+c.Path, strings.NewReader(c.Form))
 		req.Header.Set("Accept", "text/html")
 		req.Header.Set("Referer", "http://localhost/ledger-form")
