@@ -156,6 +156,8 @@ use std::path::{Path, PathBuf};
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "common/framework_routes.rs"]
+mod framework_routes;
 #[path = "common/model_events.rs"]
 mod model_events;
 #[path = "common/model_writes.rs"]
@@ -11393,6 +11395,19 @@ fn a_broken_file_outside_the_running_app_changes_nothing() {
     let (expected, got) = (files(&expected), files(&generated));
     let difference = unparsed_files::first_difference(&expected, &got);
     assert!(difference.is_none(), "{difference:?}");
+}
+
+/// The framework's and Sanctum's own routes leave the app without a bridge where the generated app
+/// answers them, and go to PHP where it can't prove the answer.
+#[test]
+fn the_routes_laravel_registers_need_no_php_app() {
+    let opts = options("tx-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    framework_routes::check(&generate, &opts.app_dir, &opts.php_facts, "src/bridge.rs");
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

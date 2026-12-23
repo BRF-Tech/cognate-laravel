@@ -592,6 +592,20 @@ does between two PHP requests; the differential test's noise baseline filters it
 `DiagnosingHealth` listener, or an app name that isn't `env('APP_NAME', 'Laravel')`, keeps
 Laravel Rust's own `.health()` and a gap.
 
+Since Laravel 13.45 the route is the `HealthCheck` controller, which also answers `{"status": "up"}`
+to a request that expects JSON. The generated page does the same. When the app listens to
+`DiagnosingHealth`, or the page can't be rendered by rules, that route goes to PHP.
+
+**`Route::view('/about', 'about')`** renders the converted view, and Sanctum's
+**`/sanctum/csrf-cookie`** answers PHP's empty `204` with the `web` group's `XSRF-TOKEN` cookie. A
+`Route::view()` with data, another status or headers, or whose view isn't converted in full, goes
+to PHP as before.
+
+**Whether the app needs PHP.** `needs_php` in `cognate/report.json`, printed after the coverage,
+lists every route, handler, guard and tenant the generated app answers through the PHP app. With
+an empty list it runs on its own, with its own session. With any entry, the `web` routes use PHP's
+session and need the PHP app running. Changing or removing the listed parts makes it independent.
+
 **Middleware** with a Laravel Rust counterpart is mapped: `auth` (default guard) →
 `Authenticate`, `guest` → `RedirectIfAuthenticated`, `verified` → `RequireVerifiedEmail`,
 `signed` → `ValidateSignature`. The `web` group's members (cookies, session, CSRF) and
