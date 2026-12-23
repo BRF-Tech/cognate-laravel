@@ -1760,7 +1760,7 @@ impl Conv<'_> {
                     BinOp::Sub => "-",
                     _ => "*",
                 };
-                format!("({} {o} {})", self.jinja(l)?, self.jinja(r)?)
+                format!("php_arith(\"{o}\", {}, {})", self.jinja(l)?, self.jinja(r)?)
             }
             Expr::Unary(UnOp::Not, x) => format!("(not {})", self.cond(x)?),
             Expr::Ternary {
@@ -3006,8 +3006,8 @@ mod tests {
         for (body, optional) in [
             ("@props([])@isset($side){{ $side }}@endisset", true),
             ("@props([]){{ $side ?? '' }}", true),
-            ("@props([])@isset($side)a@else{{ $side }}@endisset", false),
-            ("@props([])@isset($side)a@endisset{{ $side }}", false),
+            ("@props([])@isset($side)<i>a</i>@else{{ $side }}@endisset", false),
+            ("@props([])@isset($side)<i>a</i>@endisset{{ $side }}", false),
         ] {
             let c = convert_component(body, "components.card", &BTreeMap::new(), &find);
             assert!(c.gaps.is_empty(), "{:?}", c.gaps);

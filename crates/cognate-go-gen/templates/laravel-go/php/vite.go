@@ -65,7 +65,7 @@ func viteTag(url string, chunk viteChunk, extra Object) string {
 // while `public/hot` names one, otherwise the tags of the build in `public/build`: preloads,
 // then stylesheets, then scripts, each once. A build that isn't there is an error, as in PHP.
 // flat is Laravel before 13.8.0, which stops at the imports a chunk names itself.
-func viteTags(r *web.Request, entries any, extra Object, flat bool) (string, error) {
+func viteTags(r *web.Request, entries any, extra Object, flat bool) (SafeHTML, error) {
 	if r == nil {
 		return "", NotTranslatedHere("@vite in a view without a request")
 	}
@@ -88,7 +88,7 @@ func viteTags(r *web.Request, entries any, extra Object, flat bool) (string, err
 		for _, name := range append([]string{"@vite/client"}, names...) {
 			out.WriteString(viteTag(server+"/"+name, viteChunk{}, extra))
 		}
-		return out.String(), nil
+		return SafeHTML(out.String()), nil
 	}
 
 	path := filepath.Join(public, "build", "manifest.json")
@@ -191,6 +191,6 @@ func viteTags(r *web.Request, entries any, extra Object, flat bool) (string, err
 		addCSS(chunk.texts("css"))
 	}
 
-	return strings.Join(cssPreloads, "") + strings.Join(jsPreloads, "") +
-		strings.Join(stylesheets, "") + strings.Join(scripts, ""), nil
+	return SafeHTML(strings.Join(cssPreloads, "") + strings.Join(jsPreloads, "") +
+		strings.Join(stylesheets, "") + strings.Join(scripts, "")), nil
 }

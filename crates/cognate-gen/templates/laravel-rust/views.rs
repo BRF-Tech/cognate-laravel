@@ -32,6 +32,7 @@ pub fn register(environment: &mut Environment<'static>) {
         if value.is_safe() { Ok(value) } else { php(value).map(Value::from) }
     });
     environment.add_function("php_compare", php_compare);
+    environment.add_function("php_arith", php_arith);
     environment.add_function("php_slot", php_slot);
     environment.add_function("php_errors", php_errors);
     environment.add_function("php_user", php_user);
@@ -398,6 +399,37 @@ fn php_compare(op: &str, a: Value, b: Value) -> Result<bool, Error> {
         }
     }
     Ok(compares(op, x, y))
+}
+
+/// `$a + $b`, `$a - $b` and `$a * $b` of numbers; any other value, and an integer result PHP makes
+/// a float, stops the request.
+fn php_arith(op: &str, a: Value, b: Value) -> Result<Value, Error> {
+    const WHY: &str = "arithmetic in a view on a value other than a number isn't translated";
+    let float = |x: Scalar<'_>| match x {
+        Scalar::Int(i) => Some(i as f64),
+        Scalar::Float(f) => Some(f),
+        _ => None,
+    };
+    let (x, y) = (scalar(&a)?, scalar(&b)?);
+    let result = match (x, y) {
+        (Scalar::Int(x), Scalar::Int(y)) => match op {
+            "+" => x.checked_add(y),
+            "-" => x.checked_sub(y),
+            _ => x.checked_mul(y),
+        }
+        .map(Value::from),
+        _ => float(x).zip(float(y)).map(|(x, y)| {
+            Value::from(match op {
+                "+" => x + y,
+                "-" => x - y,
+                _ => x * y,
+            })
+        }),
+    };
+    result.ok_or_else(|| {
+        crate::php::stop_request(WHY);
+        raise(WHY.to_owned())
+    })
 }
 
 fn scalar(value: &Value) -> Result<Scalar<'_>, Error> {
