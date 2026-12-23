@@ -2835,6 +2835,24 @@ The model's JSON shows only what was sent.
 The array may be changed on the way: `$data['user_id'] = ..`, `array_merge($data, [..])`,
 `[...$data, ..]`, `unset($data['x'])`. Any other way to build it answers 501.
 
+### Soft deletes
+
+Neither Laravel Go nor Laravel Rust has a query scope for `SoftDeletes`, so the generated code
+writes the condition into each query: `deleted_at` is null in route model binding, `find()`,
+`all()`, queries, `count()` and `exists()`, a relation's reads and queries, and eager loads.
+`withTrashed()`, `onlyTrashed()` and `withoutTrashed()` change it as in PHP. `delete()` sets
+`deleted_at` and `updated_at`, `restore()` clears the first, `forceDelete()` deletes the row, on a
+model and on a query; `trashed()` reads the column. The `unique` rule counts deleted rows, as
+PHP's does.
+
+Every translated statement is checked: one that reads such a model without the condition answers
+501, so a deleted row is never shown by a read the generator missed. That includes today
+`firstOrCreate()` and `updateOrCreate()`, `Model::destroy()`, `load()`, and the eager load of a
+parent that is soft-deleted. The model stays in PHP when it is the app's user, or when it renames
+`DELETED_AT` or has its own version of one of the trait's methods.
+
+Your own code in the generated app has to add the condition itself.
+
 These rules only take writes away. A write that fires a model event is translated only when the
 listeners of that event are known and translated too ([model events](#transactions-jobs-and-model-events)); a query's
 `update()` and `saveQuietly()` fire none.
@@ -3609,7 +3627,7 @@ command uses (`src/body_console.rs`, `target/console.rs`); each follows Laravel 
   casts (the values are bound as they are), and `update()` sets `updated_at`
   (`addUpdatedAtColumn`, `freshTimestampString()`) unless the array does. laravel-rust's
   `delete()` and `update_values()` run no hooks either. A model PHP soft-deletes
-  (`SoftDeletingScope`'s `onDelete`), a column whose model write would cast the value (`array`,
+  is updated instead ([soft deletes](#soft-deletes)). A column whose model write would cast the value (`array`,
   `json`, `hashed`, `encrypted`), an eager load or a row lock on the query is a gap.
 - **A `hashed` column written from text** (`'password' => 'secret'` in `create`, `firstOrCreate`,
   `updateOrCreate`, an attribute set): `HasAttributes::castAttributeAsHashedString`. A value
