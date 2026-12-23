@@ -724,6 +724,7 @@ impl T<'_, '_> {
             .reduce(Recent::or)
             .unwrap_or_default();
         loads.created = one_held(&self.returns_held, "function");
+        loads.order_shown = self.order_shown.borrow().clone();
         loads.order = match self.returns_order.as_slice() {
             [] => Some(Vec::new()),
             [first, rest @ ..] if rest.iter().all(|o| o == first) => first.clone(),

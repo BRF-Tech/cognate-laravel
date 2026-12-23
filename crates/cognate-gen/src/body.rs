@@ -1389,6 +1389,10 @@ struct T<'c, 'a> {
     set_in: BTreeMap<String, u32>,
     /// The variables made JSON that this body didn't create: its parameters' callers may have.
     shown: std::cell::RefCell<std::collections::BTreeSet<String>>,
+    /// The variables whose models are made JSON, for the order of the relations on them.
+    order_shown: std::cell::RefCell<std::collections::BTreeSet<String>>,
+    /// Variable -> the variable its model, or the model's owner, comes from.
+    order_from: BTreeMap<String, String>,
     /// What each `return` of a function gives, and the variables returned.
     returns_held: Vec<Option<created::Held>>,
     returns_recent: Vec<created::Recent>,
@@ -3161,6 +3165,8 @@ impl<'c, 'a> T<'c, 'a> {
             created: BTreeMap::new(),
             set_in: BTreeMap::new(),
             shown: std::cell::RefCell::new(std::collections::BTreeSet::new()),
+            order_shown: std::cell::RefCell::new(std::collections::BTreeSet::new()),
+            order_from: BTreeMap::new(),
             returns_held: Vec::new(),
             returns_recent: Vec::new(),
             returns_order: Vec::new(),

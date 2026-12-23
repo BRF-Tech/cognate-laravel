@@ -39,6 +39,8 @@ pub struct Loads {
     pub returns_param: bool,
     /// The relations it loads on what it returns, in that order; `None`: it differs by path.
     pub order: Option<Vec<String>>,
+    /// The variables whose models it makes JSON, its parameters among them.
+    pub order_shown: BTreeSet<String>,
 }
 
 /// The relation a `load()` path starts with: `author.team:id` is `author`.
@@ -432,6 +434,9 @@ impl T<'_, '_> {
         if let Some(order) = var(list).and_then(|v| self.load_order.get(&v).cloned()) {
             self.set_order(names::ident(item), order);
         }
+        if let Some(from) = var(list) {
+            self.order_from.insert(names::ident(item), from);
+        }
         let paths = var(list).and_then(|v| self.carried.get(&v).cloned().flatten());
         self.may_carry(names::ident(item), paths);
     }
@@ -539,10 +544,19 @@ impl T<'_, '_> {
                     let under = |p: &String| p.strip_prefix(&under).map(str::to_owned);
                     Some(of.iter().filter_map(under).collect())
                 }
-                AppE::Call { function, .. } => self
-                    .app()
-                    .and_then(|a| a.loads_of(function))
-                    .map_or_else(|| Some(Vec::new()), |l| l.order),
+                AppE::RefMut { var, .. } => {
+                    self.load_order(&E::Var(var.clone(), Ty::Null))
+                }
+                AppE::Call { function, args, .. } => {
+                    let Some(loads) = self.app().and_then(|a| a.loads_of(function)) else {
+                        return Some(Vec::new());
+                    };
+                    let given = |x: &E| self.load_order(x).is_none_or(|o| !o.is_empty());
+                    if loads.returns_param && args.iter().any(given) {
+                        return None;
+                    }
+                    loads.order
+                }
                 _ => Some(Vec::new()),
             },
             _ => Some(Vec::new()),
@@ -552,7 +566,66 @@ impl T<'_, '_> {
     /// `$name = v`: the order of the relations on it from here on.
     pub(super) fn order_loads(&mut self, name: &str, v: &E) {
         let order = self.load_order(v);
-        self.set_order(names::ident(name), order);
+        let name = names::ident(name);
+        if let Some(from) = owner(v)
+            && from != name
+        {
+            self.order_from.insert(name.clone(), from);
+        }
+        self.set_order(name, order);
+    }
+
+    /// The models of `$var` are made JSON: so are those of the variable they come from.
+    fn show_order(&self, var: String) {
+        let mut shown = self.order_shown.borrow_mut();
+        let mut at = Some(var);
+        while let Some(var) = at.filter(|v| !shown.contains(v)) {
+            at = self.order_from.get(&var).cloned();
+            shown.insert(var);
+        }
+    }
+
+    /// A model passed to one of the app's functions that makes it JSON. The function is
+    /// translated once and doesn't know what its callers loaded: its JSON has the relations as
+    /// the class declares them.
+    pub(super) fn order_passed(
+        &self,
+        param: &super::app::FnParam,
+        f: &super::app::AppFn,
+        v: &E,
+    ) {
+        let name = names::ident(&param.name);
+        if !f.loads.order_shown.contains(&name) {
+            return;
+        }
+        // This body's own parameter, perhaps: its callers are told.
+        if let Some(var) = owner(v) {
+            self.show_order(var);
+        }
+        let (Ty::Model(model) | Ty::OptModel(model) | Ty::Models(model)) = &param.ty else {
+            return;
+        };
+        let known = self.load_order(v).is_some_and(|paths| {
+            let given: Vec<&str> = paths.iter().map(String::as_str).collect();
+            let loads_more = || {
+                let m = self.app().and_then(|a| a.model(model));
+                let on = f.loads.params.get(&name);
+                m.zip(on).is_some_and(|(m, on)| {
+                    m.relations.iter().any(|r| on.contains(&r.php_name))
+                })
+            };
+            given.is_empty() || (self.as_declared(model, &given) && !loads_more())
+        });
+        if !known {
+            self.order_gap(model, format!("`{model}`: `{}` makes it JSON", f.key));
+        }
+    }
+
+    fn order_gap(&self, model: &str, why: String) {
+        let m = self.app().and_then(|a| a.model(model));
+        if m.is_some_and(|m| m.relations.len() > 1) {
+            self.json_extras.borrow_mut().push((ORDER_JSON, why));
+        }
     }
 
     fn set_order(&mut self, name: String, order: Option<Vec<String>>) {
@@ -573,10 +646,11 @@ impl T<'_, '_> {
         let (Ty::Model(model) | Ty::OptModel(model) | Ty::Models(model)) = ty else {
             return out;
         };
+        if let Some(var) = owner(v) {
+            self.show_order(var);
+        }
         let Some(paths) = self.load_order(v) else {
-            self.json_extras
-                .borrow_mut()
-                .push((ORDER_JSON, format!("`{model}`")));
+            self.order_gap(model, format!("`{model}`"));
             return out;
         };
         let given: Vec<&str> = paths.iter().map(String::as_str).collect();
@@ -620,6 +694,22 @@ impl T<'_, '_> {
 /// `AppE::Php`'s operator that puts a model's relations in the order they were loaded: the JSON
 /// and the paths, comma-separated. laravel-go's models remember the order themselves.
 const LOAD_ORDER: &str = "load_order";
+
+/// The variable a model comes from: the model itself, or what it is a relation of.
+fn owner(v: &E) -> Option<String> {
+    match v {
+        E::Var(name, _) => Some(names::ident(name)),
+        E::Load { value, .. } => owner(value),
+        E::Some(x) | E::OnConnection(_, x) => owner(x),
+        E::App(a) => match &**a {
+            AppE::ViewLoad { value, .. } => owner(value),
+            AppE::Loaded { of, .. } => owner(of),
+            AppE::RefMut { var, .. } => Some(names::ident(var)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
 
 /// A relation path by its fields.
 fn dotted(path: &LoadPath) -> String {
