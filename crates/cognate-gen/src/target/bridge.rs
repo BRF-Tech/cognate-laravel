@@ -135,7 +135,37 @@ pub fn php_session_module(app: &App) -> String {
         s.push('\n');
     }
     s.push_str("];\n");
+    s.push_str("\n/// The `web` routes that validate the request before anything else: when that refuses it,\n/// nothing has been written yet, and PHP can answer it instead.\nconst VALIDATES_FIRST: &[(&[&str], &str, Option<&str>)] = &[");
+    for r in &app.validates_first {
+        let _ = write!(
+            s,
+            "\n    (&[{}], {}, {}),",
+            strings(&r.methods),
+            lit(&r.uri),
+            option(r.domain.as_deref())
+        );
+    }
+    if !app.validates_first.is_empty() {
+        s.push('\n');
+    }
+    s.push_str("];\n");
     s
+}
+
+/// `src/http/rules.rs` with what it tells `src/php_session.rs`, in an app that has it.
+pub fn first_refusal(app: &App, rules: &str) -> String {
+    let told = |refused: bool| {
+        if php_session_used(app) {
+            format!(
+                "            crate::php_session::FirstRefusal::validated(request, {refused});\n"
+            )
+        } else {
+            String::new()
+        }
+    };
+    rules
+        .replace("            // cognate: passed\n", &told(false))
+        .replace("            // cognate: refused\n", &told(true))
 }
 
 /// `cognate/cognate-diff.toml`'s `[[ignore]]` of the app's own session cookie, when the app sends

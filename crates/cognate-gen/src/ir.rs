@@ -111,6 +111,8 @@ pub struct App {
     pub http: HttpSettings,
     /// The `web` routes that may show PHP's flash (php-session-csrf, fail closed: `flash.rs`).
     pub flash_readers: Vec<FlashReader>,
+    /// The `web` routes that validate the request before anything else.
+    pub validates_first: Vec<ValidatesFirst>,
 }
 
 impl App {
@@ -123,6 +125,7 @@ impl App {
         app.routes.plain = self.rust_order.plain.clone();
         app.dispatchers = self.rust_order.dispatchers.clone();
         app.flash_readers = self.rust_order.flash_readers.clone();
+        app.validates_first = self.rust_order.validates_first.clone();
         app
     }
 }
@@ -998,6 +1001,18 @@ pub struct RustOrder {
     pub not_here: Vec<(String, String)>,
     /// [`App::flash_readers`] for this registration.
     pub flash_readers: Vec<FlashReader>,
+    /// [`App::validates_first`] for this registration.
+    pub validates_first: Vec<ValidatesFirst>,
+}
+
+/// A `web` route whose handler validates the request before it does anything else, behind
+/// middleware that writes nothing: when its first validation refuses the request, nothing has been
+/// written yet, and PHP can answer the same request instead (`flash.rs`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatesFirst {
+    pub methods: Vec<String>,
+    pub uri: String,
+    pub domain: Option<String>,
 }
 
 /// A `web` route the Rust app answers that may show what PHP flashed for the request (php-session-csrf,

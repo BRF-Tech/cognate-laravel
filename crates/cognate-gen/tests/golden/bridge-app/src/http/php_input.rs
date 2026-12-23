@@ -411,6 +411,8 @@ pub const LARAVEL_MAJOR: Option<u64> = Some(13);
 
 /// The routes that read their input before the handler's body runs: (methods, URI, domain).
 pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
+    (&["POST"], "/notes", None),
+    (&["POST"], "/notes/stages", None),
     (&["GET", "HEAD"], "/staff", None),
     (&["GET", "HEAD"], "/staff/leave", None),
 ];

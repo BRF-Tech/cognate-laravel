@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 17,
+    "units": 28,
     "by_status": {
-      "generated": 7,
+      "generated": 18,
       "kept-in-PHP": 1,
       "partial": 9
     },
@@ -35,8 +35,11 @@
         "partial": 1
       },
       "handler": {
-        "generated": 2,
+        "generated": 6,
         "partial": 3
+      },
+      "input": {
+        "generated": 3
       },
       "middleware": {
         "generated": 2
@@ -48,15 +51,15 @@
         "kept-in-PHP": 1
       },
       "route": {
-        "generated": 2,
+        "generated": 6,
         "partial": 4
       }
     }
   },
   "routes": {
-    "total": 6,
-    "registered": 6,
-    "complete": 2,
+    "total": 10,
+    "registered": 10,
+    "complete": 6,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: route parameter of an unsupported type": 3
@@ -64,10 +67,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 7,
-    "methods_translated": 4,
-    "expressions_total": 77,
-    "expressions_translated": 56
+    "methods_total": 11,
+    "methods_translated": 8,
+    "expressions_total": 118,
+    "expressions_translated": 97
   },
   "units": [
     {
@@ -111,6 +114,30 @@
         "body": "stub",
         "diff_key": "GET audit/orders/{order}",
         "php": "App\\Http\\Controllers\\OrderController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD notes/list",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/NoteController.php:30",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET notes/list",
+        "php": "App\\Http\\Controllers\\NoteController@list"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD notes/new",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/NoteController.php:10",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET notes/new",
+        "php": "App\\Http\\Controllers\\NoteController@form"
       }
     },
     {
@@ -183,6 +210,30 @@
       }
     },
     {
+      "kind": "route",
+      "id": "route:POST notes",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/NoteController.php:15",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST notes",
+        "php": "App\\Http\\Controllers\\NoteController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST notes/stages",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/NoteController.php:22",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST notes/stages",
+        "php": "App\\Http\\Controllers\\NoteController@stages"
+      }
+    },
+    {
       "kind": "middleware",
       "id": "middleware:App\\Http\\Middleware\\EnsureRole",
       "status": "generated",
@@ -210,6 +261,58 @@
       "details": {
         "expressions": 20,
         "expressions_translated": 20,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\NoteController@form",
+      "status": "generated",
+      "file": "src/http/handlers/note_controller.rs",
+      "source": "app/Http/Controllers/NoteController.php:10",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\NoteController@list",
+      "status": "generated",
+      "file": "src/http/handlers/note_controller.rs",
+      "source": "app/Http/Controllers/NoteController.php:30",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\NoteController@stages",
+      "status": "generated",
+      "file": "src/http/handlers/note_controller.rs",
+      "source": "app/Http/Controllers/NoteController.php:22",
+      "details": {
+        "expressions": 23,
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\NoteController@store",
+      "status": "generated",
+      "file": "src/http/handlers/note_controller.rs",
+      "source": "app/Http/Controllers/NoteController.php:15",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
         "methods": 1,
         "methods_translated": 1
       }
@@ -345,6 +448,45 @@
       }
     },
     {
+      "kind": "input",
+      "id": "input:NoteStagesInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-2` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "src/http/inputs/note_controller_inputs.rs",
+      "source": "app/Http/Controllers/NoteController.php:24",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:NoteStagesInput2",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-3` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "src/http/inputs/note_controller_inputs.rs",
+      "source": "app/Http/Controllers/NoteController.php:25",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:NoteStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-1` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "src/http/inputs/note_controller_inputs.rs",
+      "source": "app/Http/Controllers/NoteController.php:17",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
       "kind": "error_pages",
       "id": "error_pages",
       "status": "partial",
@@ -389,6 +531,29 @@
     }
   ],
   "needs_decision": [],
+  "decided": [
+    {
+      "unit": "input:NoteStagesInput",
+      "decision": "D-2",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:NoteStagesInput2",
+      "decision": "D-3",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:NoteStoreInput",
+      "decision": "D-1",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    }
+  ],
   "gaps": [
     {
       "class": "not_yet",
@@ -467,6 +632,9 @@
     }
   ],
   "warnings": [
+    "decision `D-1` (fixture at 2026-12-23) lets anyone submit `input:NoteStoreInput`: an explicit human answer, never a default",
+    "decision `D-2` (fixture at 2026-12-23) lets anyone submit `input:NoteStagesInput`: an explicit human answer, never a default",
+    "decision `D-3` (fixture at 2026-12-23) lets anyone submit `input:NoteStagesInput2`: an explicit human answer, never a default",
     "no audit.json given: package routes and config files are recognised by namespace and name only"
   ]
 }

@@ -8,6 +8,10 @@ import "app/php"
 // Cognate is this app's routes for the connector's route check (php/cognate.go).
 var Cognate = []php.CognateRoute{
 	{Methods: []string{"GET", "HEAD"}, URI: "/audit/orders/{order}", Domain: "", PHP: "GET|HEAD audit/orders/{order}"},
+	{Methods: []string{"POST"}, URI: "/notes", Domain: "", PHP: "POST notes"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/notes/list", Domain: "", PHP: "GET|HEAD notes/list"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/notes/new", Domain: "", PHP: "GET|HEAD notes/new"},
+	{Methods: []string{"POST"}, URI: "/notes/stages", Domain: "", PHP: "POST notes/stages"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/orders/{order}", Domain: "", PHP: "GET|HEAD orders/{order}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/staff", Domain: "", PHP: "GET|HEAD staff"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/staff/leave", Domain: "", PHP: "GET|HEAD staff/leave"},

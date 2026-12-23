@@ -43,6 +43,15 @@
 //! reroute directive ([`reroute`]); the connector sends the same request to PHP, which shows the
 //! flash and ages it as it does on its own. Without the connector, or for a body it doesn't hold,
 //! the `500` above stays.
+//!
+//! A form PHP refuses (`Handler::invalid`) goes back to the page before it with its messages and
+//! its input in PHP's session, which this app can't write. When this app served that page to the
+//! browser ([`Served`]), laravel-rust's own session carries them to it. Any other page may be PHP's,
+//! which would show the form without a word (a route this app has may still be PHP's, where the
+//! connector's placement says so): behind the connector the same request goes to PHP
+//! ([`reroute`]), which redirects with its own session, as long as nothing has been written yet
+//! ([`VALIDATES_FIRST`]) and the connector holds the body. Everything else answers `501`
+//! ([`invalid_form`]).
 
 #![allow(dead_code)]
 
@@ -139,8 +148,29 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         token: Some(token.clone()),
         xsrf: touched.xsrf,
     });
+    let form = Form::of(&mut request, nonce);
+    let page = Served::of(&request);
     let mut response = next.run(request).await;
+    if let Some(page) = page.filter(|_| response.status().is_success()) {
+        page.remember();
+    }
     crate::php::check_json_gap()?;
+    // Only a refused form leaves a flash here: a translated redirect that flashes needs PHP's
+    // session, and answers `501` before this.
+    if response.status().is_redirection() && form.first.any() {
+        match form.refused() {
+            InvalidForm::Own => {}
+            InvalidForm::Reroute(nonce) => {
+                let app_key = laravel::config().app.key.clone().unwrap_or_default();
+                return reroute(&app_key, &nonce);
+            }
+            InvalidForm::NotHere => {
+                return Err(crate::php::not_translated(
+                    "a refused form whose messages and input belong in PHP's session",
+                ));
+            }
+        }
+    }
     // A session write that gave the session another ID (`regenerate()`, `migrate()`) sent its
     // cookie with the handler's response: the new ID's token comes from PHP, and this cookie
     // takes its place.
@@ -610,6 +640,143 @@ fn after_touch(touched: &cognate::SessionTouched, peek: bool, reader: bool) -> F
     Flash::Shown
 }
 
+/// Whether the request's first validation refused it, as `src/http/rules.rs` runs it: a refusal
+/// after one that passed isn't, since the app may have written something in between.
+#[derive(Debug, Clone, Default)]
+pub struct FirstRefusal(std::sync::Arc<std::sync::atomic::AtomicU8>);
+
+impl FirstRefusal {
+    pub fn validated(request: &Request, refused: bool) {
+        use std::sync::atomic::Ordering::Relaxed;
+        if let Some(first) = request.extension::<FirstRefusal>() {
+            let _ = first.0.compare_exchange(0, if refused { 1 } else { 2 }, Relaxed, Relaxed);
+            if refused {
+                let _ = first.0.compare_exchange(2, 3, Relaxed, Relaxed);
+            }
+        }
+    }
+
+    fn refused(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Relaxed) == 1
+    }
+
+    /// Any validation refused the request, the first or a later one.
+    fn any(&self) -> bool {
+        matches!(self.0.load(std::sync::atomic::Ordering::Relaxed), 1 | 3)
+    }
+}
+
+/// What `php_session` knows of a request before it runs, for a validation that refuses it.
+struct Form {
+    /// This app served the browser the page PHP sends it back to.
+    own: bool,
+    /// The connector's nonce, when PHP can answer the request after its first validation.
+    nonce: Option<String>,
+    first: FirstRefusal,
+}
+
+/// Where a refused form's messages and input go.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum InvalidForm {
+    /// This app's own session: its page shows them.
+    Own,
+    /// PHP answers the request, for the connector's nonce.
+    Reroute(String),
+    NotHere,
+}
+
+impl Form {
+    fn of(request: &mut Request, nonce: Option<String>) -> Form {
+        let first = FirstRefusal::default();
+        request.extensions_mut().insert(first.clone());
+        let pages: Option<String> = request
+            .extension::<laravel::session::Session>()
+            .and_then(|session| session.get(Served::KEY));
+        let referer = request.headers().get("referer").and_then(|v| v.to_str().ok());
+        let held = replayable(request) && validates_first(request);
+        Form {
+            own: Served::has(pages.as_deref().unwrap_or_default(), referer.unwrap_or_default()),
+            nonce: nonce.filter(|_| held),
+            first,
+        }
+    }
+
+    fn refused(self) -> InvalidForm {
+        invalid_form(self.own, self.first.refused(), self.nonce)
+    }
+}
+
+/// `first`: the request's first validation refused it, so nothing ran after one that passed.
+fn invalid_form(own: bool, first: bool, nonce: Option<String>) -> InvalidForm {
+    match nonce {
+        _ if own => InvalidForm::Own,
+        Some(nonce) if first => InvalidForm::Reroute(nonce),
+        _ => InvalidForm::NotHere,
+    }
+}
+
+/// A page this app serves the browser. The app's own session keeps the last of them, by a hash of
+/// the address the browser sends as the form's `Referer`; one spelled another way counts as another
+/// page, and so does one that is no longer kept.
+struct Served {
+    session: laravel::session::Session,
+    address: String,
+}
+
+impl Served {
+    const KEY: &str = "_cognate_pages";
+    const KEPT: usize = 20;
+
+    fn of(request: &Request) -> Option<Served> {
+        if *request.method() != Method::GET || request.ajax() || request.prefetch() {
+            return None;
+        }
+        request.current_route()?;
+        let query = request.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
+        Some(Served {
+            session: request.extension::<laravel::session::Session>()?.clone(),
+            address: format!("{}{}{query}", request.origin(), request.path()),
+        })
+    }
+
+    fn remember(self) {
+        let pages: String = self.session.get(Self::KEY).unwrap_or_default();
+        self.session.put(Self::KEY, Self::with(&pages, &self.address));
+    }
+
+    /// `pages` with this one last.
+    fn with(pages: &str, address: &str) -> String {
+        let page = Self::hash(address);
+        let mut kept: Vec<&str> = pages.split_whitespace().filter(|p| *p != page).collect();
+        kept.push(&page);
+        kept[kept.len().saturating_sub(Self::KEPT)..].join(" ")
+    }
+
+    fn has(pages: &str, address: &str) -> bool {
+        !address.is_empty() && pages.split_whitespace().any(|p| p == Self::hash(address))
+    }
+
+    /// FNV-1a.
+    fn hash(address: &str) -> String {
+        let hash = address.trim_end_matches('/').bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, b| {
+            (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+        });
+        format!("{hash:016x}")
+    }
+}
+
+/// The request's route validates before it writes anything ([`VALIDATES_FIRST`]).
+fn validates_first(request: &Request) -> bool {
+    request.current_route().is_some_and(|route| {
+        is_flash_reader(
+            VALIDATES_FIRST,
+            request.method().as_str(),
+            route.uri(),
+            route.domain(),
+        )
+    })
+}
+
 /// The connector's nonce for this request (`X-Cognate-Nonce`, one value), when it sent it.
 fn connector_nonce(request: &Request) -> Option<String> {
     let mut values = request.headers().get_all(HEADER_COGNATE_NONCE).iter();
@@ -962,6 +1129,34 @@ mod php_session_tests {
     }
 
     #[test]
+    fn a_refused_form_never_loses_its_messages() {
+        let nonce = || Some("0123456789abcdef0123456789abcdef".to_owned());
+        for first in [false, true] {
+            assert_eq!(invalid_form(true, first, nonce()), InvalidForm::Own);
+            assert_eq!(invalid_form(true, first, None), InvalidForm::Own);
+            assert_eq!(invalid_form(false, first, None), InvalidForm::NotHere);
+        }
+        assert_eq!(invalid_form(false, false, nonce()), InvalidForm::NotHere);
+        assert_eq!(invalid_form(false, true, nonce()), InvalidForm::Reroute(nonce().unwrap()));
+    }
+
+    #[test]
+    fn a_form_is_this_apps_when_the_app_served_its_page() {
+        let (form, other) = ("https://shop.test/orders/new", "https://shop.test/orders");
+        let pages = Served::with(&Served::with("", form), other);
+        assert!(Served::has(&pages, form) && Served::has(&pages, other));
+        assert!(!Served::has(&pages, "https://shop.test/orders/new?a=1"));
+        assert!(!Served::has(&pages, ""));
+        assert!(!Served::has("", form));
+        assert!(Served::has(&Served::with("", "https://shop.test/"), "https://shop.test"));
+        // The page again is kept once, and only the last pages are kept.
+        assert_eq!(Served::with(&pages, form).split(' ').count(), 2);
+        let many = (0..Served::KEPT).fold(pages, |pages, i| Served::with(&pages, &format!("{other}/{i}")));
+        assert_eq!(many.split(' ').count(), Served::KEPT);
+        assert!(!Served::has(&many, form) && Served::has(&many, "https://shop.test/orders/0"));
+    }
+
+    #[test]
     fn a_reroute_is_an_empty_409_signed_for_the_connectors_nonce() {
         let app_key = "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
         let nonce = "00112233445566778899aabbccddeeff";
@@ -1197,4 +1392,11 @@ const FLASH_READERS: &[(&[&str], &str, Option<&str>)] = &[
     (&["GET", "HEAD"], "/audit/orders/{order}", None),
     // its handler `App\Http\Controllers\OrderController@show` isn't translated (not translated yet: route parameter of an unsupported type)
     (&["GET", "HEAD"], "/orders/{order}", None),
+];
+
+/// The `web` routes that validate the request before anything else: when that refuses it,
+/// nothing has been written yet, and PHP can answer it instead.
+const VALIDATES_FIRST: &[(&[&str], &str, Option<&str>)] = &[
+    (&["POST"], "/notes", None),
+    (&["POST"], "/notes/stages", None),
 ];

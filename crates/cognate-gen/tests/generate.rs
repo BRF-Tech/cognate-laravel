@@ -3179,7 +3179,9 @@ fn flash_readers_fail_closed() {
         let table = module
             .split("const FLASH_READERS")
             .nth(1)
-            .and_then(|t| t.split_once("= &[").map(|(_, entries)| entries))
+            .and_then(|t| t.split_once("= &["))
+            .and_then(|(_, entries)| entries.split_once("];"))
+            .map(|(entries, _)| entries)
             .expect("FLASH_READERS");
         assert_eq!(
             table.matches("(&[").count(),
