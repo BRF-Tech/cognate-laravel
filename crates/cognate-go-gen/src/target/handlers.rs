@@ -5880,6 +5880,24 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
         }
+        if q.end.gives_models() {
+            for (field, soft) in &q.counts {
+                if !super::models::counted(m).any(|r| r.field == *field) {
+                    return unsupported(
+                        "withCount() of a relation of this kind",
+                        format!("{}::{field}", m.class),
+                    );
+                }
+                let _ = match soft {
+                    Some(target) => write!(
+                        b,
+                        ".WithCountWhere({}, func(q *model.Builder[models.{target}]) *model.Builder[models.{target}] {{ return q.WhereNull(\"deleted_at\") }})",
+                        quote(field)
+                    ),
+                    None => write!(b, ".WithCount({})", quote(field)),
+                };
+            }
+        }
         self.uses("go.laravel.com/model");
         self.uses("app/models");
         let marks = with.join(", ");

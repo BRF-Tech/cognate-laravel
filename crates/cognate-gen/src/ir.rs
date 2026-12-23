@@ -837,6 +837,8 @@ pub struct Relation {
     /// has-many read as a property) applies it; an eager load (`with()`) of an ordered relation
     /// is a gap, as laravel-rust loads relations unordered (v0.11).
     pub order: Vec<(String, bool)>,
+    /// The app counts it somewhere (`withCount('posts')`): Laravel Go's model needs a field for it.
+    pub counted: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

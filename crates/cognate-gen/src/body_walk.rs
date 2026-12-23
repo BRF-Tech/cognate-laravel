@@ -698,6 +698,7 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
         with_rust: _,
         soft,
         soft_with,
+        counts: _,
         end,
         guards,
         find_key,
