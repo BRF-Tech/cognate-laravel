@@ -356,12 +356,10 @@ impl T<'_, '_> {
                     );
                 }
             };
-            if out.iter().any(|(k, _)| *k == key) || (item.key.is_none() && items.iter().any(|i| i.key.is_some())) {
-                return self.redirect_gap(
-                    line,
-                    &format!("{what} with these keys"),
-                    String::new(),
-                );
+            if out.iter().any(|(k, _)| *k == key)
+                || (item.key.is_none() && items.iter().any(|i| i.key.is_some()))
+            {
+                return self.redirect_gap(line, &format!("{what} with these keys"), String::new());
             }
             let messages = match &item.value {
                 Expr::Array(list) => {

@@ -460,8 +460,8 @@ fn analyze_with_models(
             ));
         }
     }
-    units.extend(r.units);
     let bridge = r.wiring(&facts);
+    units.extend(r.units);
     let disks = r.disks;
     // `adapter_call`: each wired package call is `bridged` on its handler's unit.
     for a in &r.adapters {
