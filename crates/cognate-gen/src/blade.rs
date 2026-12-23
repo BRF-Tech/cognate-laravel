@@ -65,6 +65,9 @@ pub struct Converted {
     /// What it reads through relations, from a variable of the handler (`post`, `comments.user`):
     /// a loop's variable is an item of what the loop runs over.
     pub paths: BTreeSet<(String, String)>,
+    /// The properties it reads on a value whose origin isn't known here: a component's own
+    /// variable, one the view sets, an item of a computed list.
+    pub untraced: BTreeSet<String>,
     /// The variables it reads as a paginator (`$posts->links()`): the handler passes one.
     pub pages: BTreeSet<String>,
     /// Those whose `total()` or `lastPage()` it reads, which `simplePaginate()` has none of.
@@ -1598,8 +1601,13 @@ impl Conv<'_> {
                         }
                     };
                 }
-                if let Some(path) = self.path_of(e) {
-                    self.result.paths.insert(path);
+                match self.path_of(e) {
+                    Some(path) => {
+                        self.result.paths.insert(path);
+                    }
+                    None => {
+                        self.result.untraced.insert(name.clone());
+                    }
                 }
                 // `$post->status->value` of a column cast to an enum.
                 if let Some(read) = self.enum_read(object, name, false) {

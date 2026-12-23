@@ -40,6 +40,9 @@ pub struct ViewEntry {
     pub cases: BTreeSet<(String, String)>,
     /// What they read through relations (`blade::Converted::paths`).
     pub paths: BTreeSet<(String, String)>,
+    /// What they read on values of unknown origin (`blade::Converted::untraced`), and through a
+    /// variable that a view sets for the one it includes.
+    pub untraced: BTreeSet<String>,
     /// The variables they read as a paginator (`blade::Converted::pages`), and those whose rows
     /// they count.
     pub pages: BTreeSet<String>,
@@ -318,6 +321,7 @@ impl<'f> Views<'f> {
         let mut pages: BTreeSet<String> = BTreeSet::new();
         let mut counted_pages = BTreeSet::new();
         let mut paths = BTreeSet::new();
+        let mut untraced = BTreeSet::new();
         // What each view reads of the handler's variables that isn't a paginator to it.
         let mut others: Vec<(String, BTreeSet<String>)> = Vec::new();
         let mut flash = Vec::new();
@@ -352,7 +356,14 @@ impl<'f> Views<'f> {
                     let rest = c.free.iter().filter(theirs);
                     let rest = rest.filter(|v| !c.pages.contains(*v)).cloned().collect();
                     others.push((rel.clone(), rest));
-                    paths.extend(c.paths.iter().filter(|(v, _)| !set.contains(v)).cloned());
+                    untraced.extend(c.untraced.iter().cloned());
+                    for (v, path) in &c.paths {
+                        if set.contains(v) {
+                            untraced.extend(path.split('.').map(str::to_owned));
+                        } else {
+                            paths.insert((v.clone(), path.clone()));
+                        }
+                    }
                     for (key, asked) in &c.asks {
                         if let Some(v) = asked.about().filter(|v| set.contains(*v)) {
                             gaps.push(Gap {
@@ -443,6 +454,7 @@ impl<'f> Views<'f> {
             pages,
             counted_pages,
             paths,
+            untraced,
         })
     }
 

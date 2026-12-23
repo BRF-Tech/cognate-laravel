@@ -630,6 +630,11 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             many: _,
             wrap: _,
         } => each_call(of, f),
+        AppE::ViewLoad {
+            value,
+            many: _,
+            paths: _,
+        } => each_call(value, f),
         AppE::Create { model: _, fields } => each_call_in_pairs(fields, f),
         AppE::RefMut { var: _, model: _ } => {}
         AppE::Upsert(u) => each_call_in_upsert(u, f),

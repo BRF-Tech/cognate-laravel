@@ -898,6 +898,14 @@ pub enum AppE {
         /// A belongs-to whose field isn't optional (`BelongsTo<T>`): wrapped in `Some`.
         wrap: bool,
     },
+    /// A model, or a list of them, with the relations a view reads on it that weren't loaded yet:
+    /// PHP loads each where the view reads it.
+    ViewLoad {
+        value: Box<E>,
+        many: bool,
+        /// Each relation path as its steps: the model and the relation's field.
+        paths: Vec<Vec<(String, String)>>,
+    },
     /// `Model::create([...])`, `$parent->rel()->create([...])`.
     Create {
         model: String,
@@ -6920,7 +6928,7 @@ impl T<'_, '_> {
     }
 
     /// `a.b.c` on `model` as laravel-rust relation steps: `(struct, field)` per segment.
-    fn relation_steps(&self, model: &str, path: &str) -> Option<Vec<(String, String)>> {
+    pub(super) fn relation_steps(&self, model: &str, path: &str) -> Option<Vec<(String, String)>> {
         let app = self.app()?;
         let mut cur = model.to_owned();
         let mut out = Vec::new();
@@ -6955,7 +6963,7 @@ impl T<'_, '_> {
     }
 
     /// Whether `a.b.c` names a relation of `model`, then one of the related model, and so on.
-    fn relation_path(&self, model: &str, path: &str) -> bool {
+    pub(super) fn relation_path(&self, model: &str, path: &str) -> bool {
         let Some(app) = self.app() else {
             return false;
         };

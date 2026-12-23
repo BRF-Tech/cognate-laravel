@@ -598,6 +598,15 @@ fn case_has(case: &Expr, what: &str) -> bool {
     has(crate::enums::CASE) && has(what)
 }
 
+/// `value` with the relations of `paths` loaded on it for a view.
+fn view_load(value: E, many: bool, paths: Vec<Vec<(String, String)>>) -> E {
+    E::App(Box::new(app::AppE::ViewLoad {
+        value: Box::new(value),
+        many,
+        paths,
+    }))
+}
+
 /// The models a view's data gives it, and those their relations reach.
 fn view_models<'a>(app: &'a AppCtx<'_>, tys: &[Ty]) -> Vec<&'a crate::ir::Model> {
     fn models_of(ty: &Ty, out: &mut Vec<String>) {
@@ -4813,6 +4822,13 @@ impl T<'_, '_> {
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
+                    let deep = match self.view_paths(line, k, &i.value, &ty, &entry.paths, &entry.source) {
+                        Some(d) => d,
+                        None => {
+                            ok = false;
+                            Vec::new()
+                        }
+                    };
                     // The relations the view reads on this value.
                     let v = match &ty {
                         Ty::Model(m) => {
@@ -4846,7 +4862,9 @@ impl T<'_, '_> {
                                     }
                                 }
                             }
-                            if load.is_empty() {
+                            if !deep.is_empty() {
+                                view_load(v, false, deep)
+                            } else if load.is_empty() {
                                 v
                             } else {
                                 E::Load {
@@ -4855,6 +4873,9 @@ impl T<'_, '_> {
                                     relations: load,
                                 }
                             }
+                        }
+                        Ty::Models(_) if !deep.is_empty() => {
+                            self.json(view_load(v, true, deep), &ty)
                         }
                         _ => self.json(v, &ty),
                     };
@@ -4880,6 +4901,7 @@ impl T<'_, '_> {
                 None => ok = false,
             }
         }
+        ok &= self.view_untraced(line, &data_tys, &entry.untraced);
         ok &= self.view_reads_cases(line, &entry.cases, given.as_ref());
         ok &= self.view_asks(line, &entry.asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &entry.props) {
@@ -4911,6 +4933,121 @@ impl T<'_, '_> {
             calls,
             vite: entry.uses_vite,
         })
+    }
+
+    /// The relation paths a view reads on the data `key` that the handler didn't load, for
+    /// [`view_load`]: PHP loads each where the view reads it. Empty when all are loaded, and for
+    /// a model whose first level is all there is (`view()` loads that itself). `None` with a gap:
+    /// the view reads what the generated model has no field or relation for, or a relation that
+    /// can't be loaded ahead.
+    fn view_paths(
+        &mut self,
+        line: u32,
+        key: &str,
+        value: &Expr,
+        ty: &Ty,
+        paths: &std::collections::BTreeSet<(String, String)>,
+        source: &str,
+    ) -> Option<Vec<Vec<(String, String)>>> {
+        let (root, one) = match ty {
+            Ty::Model(m) | Ty::OptModel(m) => (m, true),
+            Ty::Models(m) => (m, false),
+            _ => return Some(Vec::new()),
+        };
+        let Some(app) = self.ctx.app else {
+            return Some(Vec::new());
+        };
+        let mut wanted = std::collections::BTreeSet::new();
+        let mut wrong = Vec::new();
+        for (_, path) in paths.iter().filter(|(v, _)| v == key) {
+            let mut cur = root.clone();
+            let mut done: Vec<&str> = Vec::new();
+            for seg in path.split('.') {
+                let Some(m) = app.model(&cur) else {
+                    break;
+                };
+                if let Some(r) = m.relations.iter().find(|r| r.php_name == seg) {
+                    done.push(seg);
+                    cur = r.target.clone();
+                    continue;
+                }
+                let known = self
+                    .ctx
+                    .fields
+                    .get(&cur)
+                    .is_some_and(|f| f.iter().any(|(f, _, _)| *f == names::ident(seg)));
+                // `view()` answers for a model's own first level.
+                if !known && !(one && done.is_empty()) {
+                    wrong.push((
+                        "view reads a model attribute that isn't a field or a generated relation",
+                        format!("`${key}`: `{path}` in {source}"),
+                    ));
+                }
+                break;
+            }
+            if done.is_empty() {
+                continue;
+            }
+            let done = done.join(".");
+            if self.relation_path(root, &done) || (one && !done.contains('.')) {
+                wanted.insert(done);
+            } else {
+                wrong.push((
+                    "view reads a relation that can't be loaded ahead of it",
+                    format!("`${key}`: `{done}` in {source}"),
+                ));
+            }
+        }
+        if let Some(loaded) = self.loaded_of(value) {
+            wanted.retain(|p| !loaded.contains(p));
+        }
+        if wrong.is_empty() && *ty == Ty::OptModel(root.clone()) && !wanted.is_empty() {
+            wrong.push((
+                "view reads a relation of a model that may be null",
+                format!("`${key}` in {source}"),
+            ));
+        }
+        if !wrong.is_empty() {
+            for (construct, evidence) in wrong {
+                self.gap(line, GapClass::NotYet, construct, evidence);
+            }
+            return None;
+        }
+        if one && wanted.iter().all(|p| !p.contains('.')) {
+            return Some(Vec::new());
+        }
+        let longest = wanted
+            .iter()
+            .filter(|p| !wanted.iter().any(|q| q.starts_with(&format!("{p}."))));
+        longest.map(|p| self.relation_steps(root, p)).collect()
+    }
+
+    /// A relation read on a value whose origin the view doesn't show (a component's own
+    /// variable, say): nothing tells whether it is loaded, so it is a gap (`false`).
+    fn view_untraced(
+        &mut self,
+        line: u32,
+        tys: &[Ty],
+        untraced: &std::collections::BTreeSet<String>,
+    ) -> bool {
+        let Some(app) = self.ctx.app else {
+            return true;
+        };
+        let mut found = std::collections::BTreeSet::new();
+        for m in view_models(app, tys) {
+            for r in m.relations.iter().filter(|r| untraced.contains(&r.php_name)) {
+                found.insert(format!("`{}::{}`", m.name, r.php_name));
+            }
+        }
+        for f in &found {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "view reads a relation on a value a component or the view itself sets",
+                f.clone(),
+            );
+        }
+        found.is_empty()
     }
 
     /// `view()`'s data with an enum's `cases()` as what a view reads of them.
@@ -5263,6 +5400,8 @@ impl T<'_, '_> {
         let mut compares = std::collections::BTreeSet::new();
         let mut uses_locale = false;
         let mut uses_user = false;
+        let mut paths = std::collections::BTreeSet::new();
+        let mut untraced = std::collections::BTreeSet::new();
         let mut asks = std::collections::BTreeMap::new();
         let mut cases = std::collections::BTreeSet::new();
         for c in &candidates {
@@ -5273,6 +5412,8 @@ impl T<'_, '_> {
                     compares.extend(entry.compares.iter().cloned());
                     uses_locale |= entry.uses_locale;
                     uses_user |= entry.uses_user;
+                    paths.extend(entry.paths);
+                    untraced.extend(entry.untraced);
                     asks.extend(entry.asks);
                     cases.extend(entry.cases);
                     converted.push(c.clone());
@@ -5331,6 +5472,13 @@ impl T<'_, '_> {
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
+                    let deep = match self.view_paths(line, k, &i.value, &ty, &paths, "its views") {
+                        Some(d) => d,
+                        None => {
+                            ok = false;
+                            Vec::new()
+                        }
+                    };
                     let v = match &ty {
                         Ty::Model(m) => {
                             let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
@@ -5363,7 +5511,9 @@ impl T<'_, '_> {
                                     }
                                 }
                             }
-                            if load.is_empty() {
+                            if !deep.is_empty() {
+                                view_load(v, false, deep)
+                            } else if load.is_empty() {
                                 v
                             } else {
                                 E::Load {
@@ -5372,6 +5522,9 @@ impl T<'_, '_> {
                                     relations: load,
                                 }
                             }
+                        }
+                        Ty::Models(_) if !deep.is_empty() => {
+                            self.json(view_load(v, true, deep), &ty)
                         }
                         _ => self.json(v, &ty),
                     };
@@ -5396,6 +5549,7 @@ impl T<'_, '_> {
                 None => ok = false,
             }
         }
+        ok &= self.view_untraced(line, &data_tys, &untraced);
         ok &= self.view_reads_cases(line, &cases, given.as_ref());
         ok &= self.view_asks(line, &asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &props) {
