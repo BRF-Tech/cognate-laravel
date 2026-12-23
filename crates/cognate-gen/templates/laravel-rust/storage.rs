@@ -348,7 +348,7 @@ fn query_value(query: &str, name: &str) -> Option<Value> {
         found = if array {
             Some(Value::Array)
         } else {
-            let value = laravel_trim(&urldecode(v));
+            let value = crate::php::trimmed(name, &urldecode(v)).to_owned();
             (!value.is_empty()).then_some(Value::Str(value))
         };
     }
@@ -368,12 +368,6 @@ fn raw_query_value(query: &str, name: &str) -> Option<Value> {
         }
     }
     found
-}
-
-/// Laravel's `Str::trim()` (TrimStrings).
-fn laravel_trim(s: &str) -> String {
-    let strip = |c: char| c.is_whitespace() || matches!(c, '\0' | '\u{FEFF}' | '\u{200B}' | '\u{200E}');
-    s.trim_matches(strip).to_owned()
 }
 
 fn is_json(headers: &HeaderMap) -> bool {
@@ -420,7 +414,7 @@ impl Input {
             return match v {
                 serde_json::Value::Bool(b) => *b,
                 serde_json::Value::Number(n) => filter_bool(&n.to_string()),
-                serde_json::Value::String(s) => filter_bool(&laravel_trim(s)),
+                serde_json::Value::String(s) => filter_bool(crate::php::trimmed(key, s)),
                 _ => false,
             };
         }

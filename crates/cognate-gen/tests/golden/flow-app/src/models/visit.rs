@@ -20,7 +20,7 @@ pub struct Visit {
     pub stamp: Option<String>,
     pub stamp_hash: Option<String>,
     pub note: Option<String>,
-    pub meta: Option<serde_json::Value>,
+    pub meta: Option<crate::php::PhpJson>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 

@@ -176,14 +176,13 @@ fn read(facts: &Facts, global: &[String], v: &Value, refused: &mut Refused) -> H
         }
     }
     if global.iter().any(|m| m == TRIM) {
-        if let Some(list) = some(&v["trim"]["except"]) {
-            refuse(
+        match strings(&v["trim"]["except"]) {
+            Some(list) => out.trim_except = list,
+            None => refuse(
                 Reach::All,
                 "input that isn't trimmed",
-                format!(
-                    "the app leaves {list} out of TrimStrings, and the generated app trims every input but Laravel's own exceptions"
-                ),
-            );
+                "what the app leaves out of TrimStrings isn't a list of strings".to_owned(),
+            ),
         }
         if v["trim"]["skip"] != 0 {
             refuse(
@@ -259,7 +258,7 @@ fn read(facts: &Facts, global: &[String], v: &Value, refused: &mut Refused) -> H
             Setting::Trim,
             Reach::All,
             "input that isn't trimmed",
-            left_out(&v["trim"]["except"]) && v["trim"]["skip"] == 0,
+            v["trim"]["skip"] == 0,
         ),
         (
             Setting::EmptyToNull,
@@ -903,6 +902,16 @@ mod tests {
     }
 
     #[test]
+    fn the_input_the_app_does_not_trim_is_kept() {
+        let file = bootstrap("$middleware->trimStrings(except: ['note', 'lines.*']);");
+        let (settings, refused) = app(&[(BOOTSTRAP, &file)], routes(), |v| {
+            v["trim"]["except"] = json!(["note", "lines.*"]);
+        });
+        assert_eq!(settings.trim_except, ["note", "lines.*"]);
+        assert!(refused.is_empty(), "{refused:?}");
+    }
+
+    #[test]
     fn a_setting_the_facts_do_not_have_is_a_501_everywhere() {
         let (_, refused) = app(&[], routes(), |v| *v = Value::Null);
         assert_eq!(refused, all("unknown HTTP middleware settings"));
@@ -917,7 +926,7 @@ mod tests {
         type Change = fn(&mut Value);
         let cases: &[(Change, Vec<(String, String)>)] = &[
             (
-                |v| v["trim"]["except"] = json!(["note"]),
+                |v| v["trim"]["except"] = json!([7]),
                 all("input that isn't trimmed"),
             ),
             (

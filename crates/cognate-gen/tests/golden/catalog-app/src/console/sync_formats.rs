@@ -90,7 +90,7 @@ pub(crate) async fn run(
     crate::errors::php_text(&cognate_value)?
 };
         cognate_set_row_revision = true;
-        row.meta = Some(serde_json::json!({ "reader": (crate::php::json_leaf(&({
+        row.meta = crate::php::opt_php_json(serde_json::json!({ "reader": (crate::php::json_leaf(&({
     let format = format.clone();
     #[allow(unused_parens)]
     let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -105,7 +105,7 @@ pub(crate) async fn run(
             row.active = true;
             cognate_set_row_active = true;
         }
-        if cognate_exists_row { if row.label != cognate_was_row_label || row.revision != cognate_was_row_revision || !crate::php::json_identical_opt(row.meta.as_ref(), cognate_was_row_meta.as_ref()) || row.active != cognate_was_row_active { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Format::query().filter(Format::id.eq(row.id)) { label: row.label.clone(), revision: row.revision.clone(), meta: row.meta.clone(), active: row.active.clone(), updated_at: cognate_now.clone() }).await?; row.updated_at = cognate_now; } } else { let mut cognate_create = Format::create(); cognate_create = cognate_create.key_column(row.key_column.clone()); if cognate_set_row_label { cognate_create = cognate_create.label(row.label.clone()); } if cognate_set_row_revision { cognate_create = cognate_create.revision(row.revision.clone()); } if cognate_set_row_meta { cognate_create = cognate_create.meta(row.meta.clone()); } if cognate_set_row_active { cognate_create = cognate_create.active(row.active.clone()); } cognate_create = cognate_create.created_at(Some(crate::clock::db_time(crate::clock::now()))); cognate_create = cognate_create.updated_at(Some(crate::clock::db_time(crate::clock::now()))); row = cognate_create.await?; }
+        if cognate_exists_row { if row.label != cognate_was_row_label || row.revision != cognate_was_row_revision || !crate::php::json_identical_opt(row.meta.as_deref(), cognate_was_row_meta.as_deref()) || row.active != cognate_was_row_active { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Format::query().filter(Format::id.eq(row.id)) { label: row.label.clone(), revision: row.revision.clone(), meta: row.meta.clone(), active: row.active.clone(), updated_at: cognate_now.clone() }).await?; row.updated_at = cognate_now; } } else { let mut cognate_create = Format::create(); cognate_create = cognate_create.key_column(row.key_column.clone()); if cognate_set_row_label { cognate_create = cognate_create.label(row.label.clone()); } if cognate_set_row_revision { cognate_create = cognate_create.revision(row.revision.clone()); } if cognate_set_row_meta { cognate_create = cognate_create.meta(row.meta.clone()); } if cognate_set_row_active { cognate_create = cognate_create.active(row.active.clone()); } cognate_create = cognate_create.created_at(Some(crate::clock::db_time(crate::clock::now()))); cognate_create = cognate_create.updated_at(Some(crate::clock::db_time(crate::clock::now()))); row = cognate_create.await?; }
     }
     for branch in Branch::query().get().await? {
         let _ = crate::app_code::branch_format_assign_all(branch.id).await?;

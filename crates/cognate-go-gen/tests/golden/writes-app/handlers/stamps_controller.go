@@ -634,7 +634,6 @@ func StampsControllerStampedIncrement(r *web.Request, params []string) *web.Resp
 		return web.Fail(err)
 	}
 	_ = cognate_go4
-	row.UpdatedAt = php.FromDB(cognate_go3)
 	row.Hits += cognate_go2
 	cognate_go5, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code))
 	if err != nil {

@@ -23,8 +23,8 @@
   "summary": {
     "units": 21,
     "by_status": {
-      "generated": 15,
-      "partial": 6
+      "generated": 14,
+      "partial": 7
     },
     "by_kind": {
       "command": {
@@ -48,7 +48,8 @@
         "generated": 1
       },
       "model": {
-        "generated": 4
+        "generated": 3,
+        "partial": 1
       },
       "service": {
         "generated": 1
@@ -106,11 +107,19 @@
     {
       "kind": "model",
       "id": "model:App\\Models\\Galley",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "cast not modelled on the column's type",
+          "location": "app/Models/Galley.php",
+          "evidence": "`galleys.stores`: its cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection` isn't modelled exactly on a `text` column; the field is left out"
+        }
+      ],
       "file": "src/models/galley.rs",
       "source": "app/Models/Galley.php",
       "details": {
-        "fields": 5,
+        "fields": 4,
         "relations": 0
       }
     },
@@ -159,7 +168,7 @@
           "class": "not_yet",
           "construct": "call of `Galley::storesKept()`, not translated",
           "location": "app/Console/Commands/GalleyStores.php:25",
-          "evidence": "Cache::rememberForever() whose value may not be a plain value at app/Models/Galley.php:23: an array that holds `App\\Models\\Galley::$stores` (cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection`). PHP's `serialize()` records the object's class. The generator cannot read or write that representation."
+          "evidence": "Cache::rememberForever() whose value may not be a plain value at app/Models/Galley.php:23: an array that holds `App\\Models\\Galley::$stores` isn't a column the model maps (an accessor or an attribute set at run time). PHP's `serialize()` records the object's class. The generator cannot read or write that representation."
         },
         {
           "class": "not_yet",
@@ -367,7 +376,7 @@
           "class": "not_yet",
           "construct": "Cache::rememberForever() whose value may not be a plain value",
           "location": "app/Models/Galley.php:23",
-          "evidence": "an array that holds `App\\Models\\Galley::$stores` (cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection`). PHP's `serialize()` records the object's class. The generator cannot read or write that representation."
+          "evidence": "an array that holds `App\\Models\\Galley::$stores` isn't a column the model maps (an accessor or an attribute set at run time). PHP's `serialize()` records the object's class. The generator cannot read or write that representation."
         }
       ],
       "file": "src/app_code.rs",
@@ -455,6 +464,12 @@
       "construct": "call of `Galley::storesKept()`, not translated",
       "count": 1,
       "first": "app/Console/Commands/GalleyStores.php:25"
+    },
+    {
+      "class": "not_yet",
+      "construct": "cast not modelled on the column's type",
+      "count": 1,
+      "first": "app/Models/Galley.php"
     }
   ],
   "bridge": {

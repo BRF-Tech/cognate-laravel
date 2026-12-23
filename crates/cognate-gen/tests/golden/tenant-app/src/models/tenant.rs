@@ -13,5 +13,5 @@ pub struct Tenant {
     pub id: String,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
-    pub data: Option<serde_json::Value>,
+    pub data: Option<crate::php::PhpJson>,
 }

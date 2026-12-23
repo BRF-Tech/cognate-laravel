@@ -16,7 +16,7 @@ pub struct TrailEntry {
     pub actor_name: Option<String>,
     pub subject: Option<String>,
     pub label: Option<String>,
-    pub changes: Option<serde_json::Value>,
+    pub changes: Option<crate::php::PhpJson>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

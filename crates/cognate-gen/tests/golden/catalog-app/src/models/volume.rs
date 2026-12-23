@@ -14,7 +14,7 @@ pub struct Volume {
     pub shelf_id: i64,
     pub isbn: String,
     pub title: String,
-    pub extra: Option<serde_json::Value>,
+    pub extra: Option<crate::php::PhpJson>,
     pub listed: bool,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,

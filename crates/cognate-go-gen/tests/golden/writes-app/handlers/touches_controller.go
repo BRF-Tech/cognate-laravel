@@ -115,7 +115,6 @@ func TouchesControllerPageIncrement(r *web.Request, params []string) *web.Respon
 		return web.Fail(err)
 	}
 	_ = cognate_go4
-	row.UpdatedAt = php.FromDB(cognate_go3)
 	row.Hits += cognate_go2
 	cognate_go5, err := php.Count(r, model.Query[models.Page]().Where("label", "=", code))
 	if err != nil {

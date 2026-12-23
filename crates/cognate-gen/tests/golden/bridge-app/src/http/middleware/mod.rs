@@ -110,10 +110,7 @@ pub fn query_text(request: &laravel::http::Request, key: &str) -> Option<String>
         }
     }
     found
-        .map(|s| {
-            s.trim_matches(|c: char| c.is_whitespace() || matches!(c, '\u{feff}' | '\u{200b}' | '\u{200e}'))
-                .to_owned()
-        })
+        .map(|s| crate::php::trimmed(key, &s).to_owned())
         .filter(|s| !s.is_empty())
 }
 
@@ -183,7 +180,7 @@ pub async fn input_value(
         .get(key)
         .cloned()
         .or_else(|| bracketed(&tree, key))
-        .map(input_clean))
+        .map(|v| crate::php::cleaned(key, v)))
 }
 
 /// The values of the keys `key[..]` in order, when there are any: an array.
@@ -199,25 +196,6 @@ fn bracketed(
     (!values.is_empty()).then_some(serde_json::Value::Array(values))
 }
 
-/// What `TrimStrings` and `ConvertEmptyStringsToNull` make of an input value.
-fn input_clean(v: serde_json::Value) -> serde_json::Value {
-    match v {
-        serde_json::Value::String(s) => {
-            let t = s.trim_matches(|c: char| c.is_whitespace() || matches!(c, '\u{feff}' | '\u{200b}' | '\u{200e}'));
-            if t.is_empty() {
-                serde_json::Value::Null
-            } else {
-                serde_json::Value::String(t.to_owned())
-            }
-        }
-        serde_json::Value::Array(a) => serde_json::Value::Array(a.into_iter().map(input_clean).collect()),
-        serde_json::Value::Object(o) => {
-            serde_json::Value::Object(o.into_iter().map(|(k, v)| (k, input_clean(v))).collect())
-        }
-        other => other,
-    }
-}
-
 /// `$request->validate([...])`'s array, as Laravel's `Validator::validated()` builds it: each
 /// rule's key the request's input has (PHP's `input()`, src/http/php_input.rs), in the rules'
 /// order, as the global `TrimStrings` and `ConvertEmptyStringsToNull` left it (text trimmed, `""`
@@ -231,7 +209,7 @@ pub async fn validated_json(
     let mut out = serde_json::Map::new();
     for key in keys {
         if let Some(v) = tree.get(*key) {
-            out.insert((*key).to_owned(), input_clean(v.clone()));
+            out.insert((*key).to_owned(), crate::php::cleaned(key, v.clone()));
         }
     }
     Ok(serde_json::Value::Object(out))

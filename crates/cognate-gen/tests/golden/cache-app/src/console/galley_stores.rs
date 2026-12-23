@@ -13,7 +13,7 @@ use crate::models::*;
 /// Print the first galley kept stores.
 ///
 /// cognate: `handle()` not translated:
-/// - call of `Galley::storesKept()`, not translated at app/Console/Commands/GalleyStores.php:25: Cache::rememberForever() whose value may not be a plain value at app/Models/Galley.php:23: an array that holds `App\Models\Galley::$stores` (cast `Illuminate\Database\Eloquent\Casts\AsCollection`). PHP's `serialize()` records the object's class. The generator cannot read or write that representation.
+/// - call of `Galley::storesKept()`, not translated at app/Console/Commands/GalleyStores.php:25: Cache::rememberForever() whose value may not be a plain value at app/Models/Galley.php:23: an array that holds `App\Models\Galley::$stores` isn't a column the model maps (an accessor or an attribute set at run time). PHP's `serialize()` records the object's class. The generator cannot read or write that representation.
 /// - count() at app/Console/Commands/GalleyStores.php:26
 /// Until it is, the command fails.
 #[command("ferry:galley")]
