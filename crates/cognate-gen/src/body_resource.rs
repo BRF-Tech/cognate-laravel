@@ -167,6 +167,95 @@ fn is_resource(ctx: &super::Ctx<'_>, class: &str) -> bool {
     base.is_some_and(|b| b.trim_start_matches('\\') == BASE)
 }
 
+/// A handler that loads relations of a model (`$post->load('user');`) and then answers with the
+/// model itself, whose JSON has them: the loaded model in a variable of its own.
+pub(super) fn shown_loads(f: &php::FunctionLike) -> Option<php::FunctionLike> {
+    let mut out: Option<php::FunctionLike> = None;
+    for at in 0..f.body.len() {
+        let body = &out.as_ref().unwrap_or(f).body;
+        let (Stmt::Expr(line, value), Some(Stmt::Return(_, Some(answer)))) =
+            (&body[at], body.last())
+        else {
+            continue;
+        };
+        let Expr::MethodCall {
+            object,
+            method,
+            args,
+            nullsafe: false,
+        } = value
+        else {
+            continue;
+        };
+        let Expr::Var(var) = &**object else {
+            continue;
+        };
+        if !matches!(method.as_str(), "load" | "loadMissing")
+            || names(args).is_none()
+            || !shows(answer, var)
+        {
+            continue;
+        }
+        let used_as_text = |s: &Stmt| {
+            let mut found = false;
+            php::visit_stmt(s, &mut |e| match e {
+                Expr::Closure(c) => found |= c.uses.iter().any(|u| u == var),
+                Expr::Call(name, _) => found |= name == "compact",
+                Expr::Assign { target, .. } => {
+                    found |= matches!(&**target, Expr::Var(v) if v == var)
+                }
+                _ => {}
+            });
+            found
+        };
+        if body[at + 1..].iter().any(used_as_text) {
+            continue;
+        }
+        let loaded = format!("cognate_{}_{at}", crate::names::ident(var));
+        let mut assigned = Stmt::Expr(
+            *line,
+            Expr::Assign {
+                op: php::AssignOp::Assign,
+                target: Box::new(Expr::Var(loaded.clone())),
+                value: Box::new(value.clone()),
+            },
+        );
+        let var = var.clone();
+        // The first load of a model finds nothing loaded.
+        if let Stmt::Expr(_, Expr::Assign { value, .. }) = &mut assigned
+            && let Expr::MethodCall { method, .. } = &mut **value
+            && !var.starts_with("cognate_")
+        {
+            *method = "load".to_owned();
+        }
+        let mut next = out.clone().unwrap_or_else(|| f.clone());
+        next.body[at] = assigned;
+        for s in &mut next.body[at + 1..] {
+            php::rewrite_stmt(s, &mut |e| {
+                if matches!(e, Expr::Var(v) if *v == var) {
+                    *e = Expr::Var(loaded.clone());
+                }
+            });
+        }
+        out = Some(next);
+    }
+    out
+}
+
+/// Whether an answer has `$var` itself, not only what is read of it, and isn't a view (which loads
+/// what it reads).
+fn shows(answer: &Expr, var: &str) -> bool {
+    let is = |e: &Expr| matches!(e, Expr::Var(v) if v == var);
+    let (mut all, mut read, mut view) = (0, 0, false);
+    php::visit_expr(answer, &mut |e| match e {
+        Expr::Call(name, _) if name == "view" => view = true,
+        Expr::Prop { object, .. } | Expr::MethodCall { object, .. } if is(object) => read += 1,
+        e if is(e) => all += 1,
+        _ => {}
+    });
+    all > read && !view
+}
+
 /// A handler whose returned resource is given an expression (`new XResource($post->load('user'))`),
 /// with that expression in a variable of its own.
 pub(super) fn hoist(ctx: &super::Ctx<'_>, f: &php::FunctionLike) -> Option<php::FunctionLike> {

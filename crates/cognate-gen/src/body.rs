@@ -1545,6 +1545,8 @@ pub fn translate(
     input: Option<(&str, &str, &ir::Input)>,
     binds: &RouteBinds,
 ) -> (Body, Counts) {
+    let shown = resource::shown_loads(f);
+    let f = shown.as_ref().unwrap_or(f);
     let hoisted = resource::hoist(ctx, f);
     let f = hoisted.as_ref().unwrap_or(f);
     let mut t = T::new(ctx, BTreeMap::new());

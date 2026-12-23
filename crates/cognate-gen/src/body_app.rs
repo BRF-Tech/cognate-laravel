@@ -8522,8 +8522,14 @@ impl T<'_, '_> {
             // every segment is a relation of the model before it. A constrained load (a closure)
             // changes what the relation returns: a gap.
             ("with", _) => {
-                for a in args {
-                    match &a.value {
+                let paths = args.iter().flat_map(|a| match &a.value {
+                    Expr::Array(items) if items.iter().all(|i| i.key.is_none() && !i.spread) => {
+                        items.iter().map(|i| &i.value).collect()
+                    }
+                    value => vec![value],
+                });
+                for path in paths {
+                    match path {
                         Expr::Str(r) if self.relation_path(&m.name, r) => {
                             q.with.push(r.clone());
                             if let Some(steps) = self.relation_steps(&m.name, r) {
@@ -8532,7 +8538,7 @@ impl T<'_, '_> {
                         }
                         _ => {
                             // A segment whose relation points at a model PHP keeps: why.
-                            let kept = match &a.value {
+                            let kept = match path {
                                 Expr::Str(r) => self.ctx.app.and_then(|app| {
                                     let mut cur = m.name.clone();
                                     for seg in r.split('.') {

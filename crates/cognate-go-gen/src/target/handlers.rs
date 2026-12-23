@@ -3649,6 +3649,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     ..
                 } => self.loaded(of, *of_optional, field, *many)?,
                 AppE::Fresh { model, of } => self.fresh(model, of)?,
+                AppE::MapModels { list, var, body } => self.map_models(list, var, body)?,
                 other => {
                     return unsupported(
                         "an app-level expression (body_app)",
@@ -4229,6 +4230,29 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
         })
+    }
+
+    /// Models as a JSON list, each as `body` shows it (`AppE::MapModels`).
+    fn map_models(&mut self, list: &E, var: &str, body: &E) -> R<(String, Ty)> {
+        let (code, ty) = self.expr(list)?;
+        let Ty::Models(model) = ty else {
+            return unsupported("a list of something other than models", format!("{ty:?}"));
+        };
+        let out = self.temp();
+        self.line(&format!("{out} := []any{{}}"));
+        self.line(&format!("for _, {} := range {code} {{", local(var)));
+        self.push_scope(BTreeMap::new());
+        self.declare(var, Ty::Model(model));
+        self.depth += 1;
+        let item = self.json_value(body);
+        if let Ok(item) = &item {
+            self.line(&format!("{out} = append({out}, {item})"));
+        }
+        self.depth -= 1;
+        self.pop_scope();
+        item?;
+        self.line("}");
+        Ok((out, Ty::Json))
     }
 
     /// A relation an eager load (`with()`) filled, read (`AppE::Loaded`, Cognate v0.11): the

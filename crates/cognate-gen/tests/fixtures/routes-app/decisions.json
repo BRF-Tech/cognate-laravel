@@ -122,7 +122,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/ShelfController.php",
-          "sha256": "788e6fa34e41be791bc9ad53aaaa0261e1067a9ad2ddb6e4e36cc8d8f04d404b"
+          "sha256": "06609d6fb8cd117b876b922eacf7b8cfcc96d8ace8c159d2037431c179650ef5"
         }
       },
       "note": "synthetic: a test fixture's answer for the routes that answer with API resources, so the route takes requests from anyone"
@@ -136,7 +136,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/ShelfController.php",
-          "sha256": "788e6fa34e41be791bc9ad53aaaa0261e1067a9ad2ddb6e4e36cc8d8f04d404b"
+          "sha256": "06609d6fb8cd117b876b922eacf7b8cfcc96d8ace8c159d2037431c179650ef5"
         }
       },
       "note": "synthetic: a test fixture's answer for the routes that answer with API resources, so the route takes requests from anyone"
