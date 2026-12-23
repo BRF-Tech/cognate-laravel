@@ -1716,8 +1716,9 @@ impl T<'_, '_> {
                         Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
                         one => vec![one],
                     });
-                    let names: Vec<String> =
-                        names.filter_map(|n| n.as_str().map(str::to_owned)).collect();
+                    let names: Vec<String> = names
+                        .filter_map(|n| n.as_str().map(str::to_owned))
+                        .collect();
                     self.php_loaded
                         .extend(names.into_iter().map(|n| (v.clone(), scope, n)));
                 }

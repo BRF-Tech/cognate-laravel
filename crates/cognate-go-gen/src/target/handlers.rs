@@ -4652,7 +4652,11 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.uses("app/php");
         let marks = names.join(", ");
-        let call = if many { "LoadManyMissing" } else { "LoadMissing" };
+        let call = if many {
+            "LoadManyMissing"
+        } else {
+            "LoadMissing"
+        };
         let t = self.fallible(format!("php.{call}(r, {}, {marks})", bare(v)));
         for l in mark_lines(&t, if many { "rows" } else { "val" }, &marks, &steps) {
             self.line(&l);
