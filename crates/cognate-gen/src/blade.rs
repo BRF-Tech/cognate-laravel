@@ -1755,7 +1755,7 @@ impl Conv<'_> {
                         Some(Expr::Str(f)) => {
                             if let Some(c) = f.chars().find(|c| {
                                 c.is_ascii_alphabetic()
-                                    && !crate::body_app::PHP_DATE_LETTERS.contains(*c)
+                                    && !crate::body::app::PHP_DATE_LETTERS.contains(*c)
                             }) {
                                 self.gap(
                                     GapClass::NotYet,
