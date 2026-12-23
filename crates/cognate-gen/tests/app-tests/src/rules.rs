@@ -52,7 +52,12 @@ async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
         .as_array()
         .unwrap()
         .iter()
-        .map(|b| input(serde_json::from_str(b.as_str().unwrap()).unwrap()))
+        .map(|b| match serde_json::from_str(b.as_str().unwrap()).unwrap() {
+            Value::Object(o) => input(o),
+            // A list, or `(array) 7`.
+            Value::Array(a) => input((0..).zip(a).map(|(i, v): (usize, _)| (i.to_string(), v)).collect()),
+            one => input(Map::from_iter([("0".to_owned(), one)])),
+        })
         .collect();
     let answers = table["answers"].as_array().unwrap();
     let mut left: BTreeMap<String, usize> = BTreeMap::new();
@@ -95,7 +100,7 @@ async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
                 Ok(Err(invalid)) => (422, serde_json::to_value(invalid.errors()).unwrap()),
             };
             let is = |php: &Value| {
-                let body: Value = serde_json::from_str(php[1].as_str().unwrap()).unwrap();
+                let body: Value = serde_json::from_str(php[1].as_str().unwrap()).unwrap_or_default();
                 let status = php[0].as_u64().unwrap();
                 status == ours.0 && same(&ours.1, if status == 422 { &body["errors"] } else { &body })
             };

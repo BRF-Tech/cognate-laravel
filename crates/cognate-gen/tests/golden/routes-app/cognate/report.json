@@ -23,8 +23,8 @@
   "summary": {
     "units": 121,
     "by_status": {
-      "generated": 109,
-      "partial": 12
+      "generated": 111,
+      "partial": 10
     },
     "by_kind": {
       "config": {
@@ -41,8 +41,7 @@
         "partial": 4
       },
       "input": {
-        "generated": 9,
-        "partial": 2
+        "generated": 11
       },
       "migration": {
         "generated": 1
@@ -1567,17 +1566,9 @@
     {
       "kind": "input",
       "id": "input:ChestMoveInput",
-      "status": "partial",
+      "status": "generated",
       "reasons": [
         "authorization from decision `D-11` (fixture at 2026-12-23): anyone"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "validation rule",
-          "location": "app/Http/Controllers/ChestController.php:38",
-          "evidence": "`barge`: a rule object (Rule::exists())"
-        }
       ],
       "file": "src/http/inputs/chest_controller_inputs.rs",
       "source": "app/Http/Controllers/ChestController.php:38",
@@ -1588,17 +1579,9 @@
     {
       "kind": "input",
       "id": "input:ChestStoreInput",
-      "status": "partial",
+      "status": "generated",
       "reasons": [
         "authorization from decision `D-9` (fixture at 2026-12-23): anyone"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "validation rule",
-          "location": "app/Http/Controllers/ChestController.php:16",
-          "evidence": "`rig`: a rule object (Rule::enum())"
-        }
       ],
       "file": "src/http/inputs/chest_controller_inputs.rs",
       "source": "app/Http/Controllers/ChestController.php:16",
@@ -1843,12 +1826,6 @@
       "construct": "route parameters that don't equal the route's by position",
       "count": 2,
       "first": "app/Http/Controllers/ParamsController.php:13"
-    },
-    {
-      "class": "not_yet",
-      "construct": "validation rule",
-      "count": 2,
-      "first": "app/Http/Controllers/ChestController.php:38"
     },
     {
       "class": "not_yet",
