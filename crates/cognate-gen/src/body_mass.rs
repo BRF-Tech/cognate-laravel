@@ -301,7 +301,6 @@ fn arrays_in(e: &Expr, out: &mut BTreeSet<String>) {
     }
 }
 
-
 /// The array of a write that isn't a literal one: only those statements are rewritten.
 fn held_array(e: &Expr) -> bool {
     !matches!(e, Expr::Array(items) if !items.iter().any(|i| i.spread))
@@ -332,10 +331,7 @@ fn rewritten(body: &[Stmt], classes: &dyn Fn(&str) -> bool) -> Vec<Stmt> {
 /// [`rewritten`], or `None` for a body it leaves as it is.
 pub(super) fn rewritten_body(f: &php::FunctionLike, ctx: &Ctx<'_>) -> Option<php::FunctionLike> {
     let body = rewritten(&f.body, &|c| ctx.structs.contains_key(c));
-    (body != f.body).then(|| php::FunctionLike {
-        body,
-        ..f.clone()
-    })
+    (body != f.body).then(|| php::FunctionLike { body, ..f.clone() })
 }
 
 fn block(
@@ -530,7 +526,9 @@ fn new_model(body: &[Stmt], classes: &dyn Fn(&str) -> bool) -> Option<(Stmt, usi
             return None;
         };
         let mut reads = false;
-        php::visit_expr(value, &mut |e| reads |= matches!(e, Expr::Var(v) if v == var));
+        php::visit_expr(value, &mut |e| {
+            reads |= matches!(e, Expr::Var(v) if v == var)
+        });
         if reads || !matches!(&**object, Expr::Var(v) if v == var) {
             return None;
         }
@@ -589,8 +587,13 @@ fn lifted(e: &mut Expr, seq: &mut u32) -> Option<Expr> {
             })
         }
         // `return response()->json(Model::create(..), 201)`.
-        Expr::MethodCall { method, args, object, .. }
-            if method == "json" && matches!(&**object, Expr::Call(f, a) if f == "response" && a.is_empty()) =>
+        Expr::MethodCall {
+            method,
+            args,
+            object,
+            ..
+        } if method == "json"
+            && matches!(&**object, Expr::Call(f, a) if f == "response" && a.is_empty()) =>
         {
             lifted(&mut args.first_mut()?.value, seq)
         }
@@ -725,7 +728,10 @@ fn orders_differ(found: &[(&str, &str, bool)]) -> bool {
         .collect();
     sets.iter().enumerate().any(|(i, a)| {
         sets[i + 1..].iter().enumerate().any(|(j, b)| {
-            a != b && a.0 == b.0 && sets[i + 1 + j..].contains(a) && sets[..=i].iter().filter(|x| *x == a).count() == 1
+            a != b
+                && a.0 == b.0
+                && sets[i + 1 + j..].contains(a)
+                && sets[..=i].iter().filter(|x| *x == a).count() == 1
         })
     })
 }
@@ -781,7 +787,10 @@ impl T<'_, '_> {
                 key: k.clone(),
                 value: index(var, k),
                 sent: sent.then(|| {
-                    internal(HAS_CALL, vec![Expr::Var(var.to_owned()), Expr::Str(k.clone())])
+                    internal(
+                        HAS_CALL,
+                        vec![Expr::Var(var.to_owned()), Expr::Str(k.clone())],
+                    )
                 }),
             });
         }
@@ -1066,12 +1075,16 @@ impl T<'_, '_> {
         branch_keys(s, &mut found);
         found.retain(|(var, key, _)| {
             self.cell(var, key).is_none()
-                && self.mass_of(var).is_some_and(|m| m.scope == self.mass_scope())
+                && self
+                    .mass_of(var)
+                    .is_some_and(|m| m.scope == self.mass_scope())
         });
         let mut keys: Vec<(&str, &str)> = Vec::new();
         for (var, key, _) in &found {
             let set = found.iter().any(|(v, k, set)| v == var && k == key && *set);
-            let there = self.mass_of(var).is_some_and(|m| m.attrs.get(key).is_some());
+            let there = self
+                .mass_of(var)
+                .is_some_and(|m| m.attrs.get(key).is_some());
             if !keys.contains(&(*var, *key)) && (set || there) {
                 keys.push((*var, *key));
             }
@@ -1157,7 +1170,11 @@ impl T<'_, '_> {
                 // Its value wasn't translated: the gap is made there.
                 continue;
             };
-            if !self.vars.contains_key(&c.value) || !out.iter().any(|s| matches!(s, S::Let { name, .. } if *name == c.value)) {
+            if !self.vars.contains_key(&c.value)
+                || !out
+                    .iter()
+                    .any(|s| matches!(s, S::Let { name, .. } if *name == c.value))
+            {
                 out.push(S::Let {
                     name: c.value.clone(),
                     value: E::App(Box::new(AppE::NoneOf(ty.clone()))),
@@ -1192,7 +1209,10 @@ impl T<'_, '_> {
 
     /// Whether `$var` is changed in the block that built it; otherwise the gap is made.
     fn mass_here(&mut self, line: u32, var: &str) -> bool {
-        let here = self.mass.get(var).is_some_and(|m| m.scope == self.mass_scope());
+        let here = self
+            .mass
+            .get(var)
+            .is_some_and(|m| m.scope == self.mass_scope());
         if !here {
             self.gap(
                 line,
@@ -1209,8 +1229,16 @@ impl T<'_, '_> {
     pub(super) fn mass_expr(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
         match e {
             Expr::Call(f, args) if f == HAS_CALL => {
-                let [php::Arg { value: Expr::Var(var), .. }, php::Arg { value: Expr::Str(key), .. }] =
-                    args.as_slice()
+                let [
+                    php::Arg {
+                        value: Expr::Var(var),
+                        ..
+                    },
+                    php::Arg {
+                        value: Expr::Str(key),
+                        ..
+                    },
+                ] = args.as_slice()
                 else {
                     return None;
                 };
@@ -1345,7 +1373,8 @@ impl T<'_, '_> {
 
     /// Whether the keys of an array expression are known.
     pub(super) fn mass_known(&self, e: &Expr) -> bool {
-        matches!(e, Expr::Array(items) if !items.iter().any(|i| i.spread)) || self.attrs_of(e).is_some()
+        matches!(e, Expr::Array(items) if !items.iter().any(|i| i.spread))
+            || self.attrs_of(e).is_some()
     }
 
     /// The array a model's write is given, as the items of a literal one, with the condition of
@@ -1382,8 +1411,7 @@ impl T<'_, '_> {
                 .fields
                 .iter()
                 .any(|f| super::app::column_of(f) == a.key && f.nullable);
-            let may = a.sent.is_some()
-                || matches!(&value, Expr::Call(f, _) if f == EITHER_CALL);
+            let may = a.sent.is_some() || matches!(&value, Expr::Call(f, _) if f == EITHER_CALL);
             if may && !null {
                 value = never_null(value);
             }
@@ -1403,7 +1431,10 @@ impl T<'_, '_> {
     /// The conditions of a write's keys, by the model's field: those `fill()` kept.
     pub(super) fn sent_fields(m: &ir::Model, sent: &Sent, kept: &[ArrayItem]) -> Sent {
         sent.iter()
-            .filter(|(k, _)| kept.iter().any(|i| i.key.as_ref().and_then(Expr::as_str) == Some(k)))
+            .filter(|(k, _)| {
+                kept.iter()
+                    .any(|i| i.key.as_ref().and_then(Expr::as_str) == Some(k))
+            })
             .filter_map(|(k, c)| {
                 let f = m.fields.iter().find(|f| super::app::column_of(f) == *k)?;
                 Some((f.name.clone(), c.clone()))

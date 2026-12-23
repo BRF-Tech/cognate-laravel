@@ -12,14 +12,14 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
-#[path = "../../cognate-gen/tests/common/model_json.rs"]
-mod model_json;
-#[path = "../../cognate-gen/tests/common/model_rows.rs"]
-mod model_rows;
 #[path = "../../cognate-gen/tests/common/framework_routes.rs"]
 mod framework_routes;
 #[path = "../../cognate-gen/tests/common/model_events.rs"]
 mod model_events;
+#[path = "../../cognate-gen/tests/common/model_json.rs"]
+mod model_json;
+#[path = "../../cognate-gen/tests/common/model_rows.rs"]
+mod model_rows;
 #[path = "../../cognate-gen/tests/common/model_writes.rs"]
 mod model_writes;
 #[path = "../../cognate-gen/tests/common/objects.rs"]
