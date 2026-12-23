@@ -51,7 +51,7 @@ pub async fn state(
 
 /// The rows of a `simplePaginate()`'s page, without the one read past it.
 #[allow(dead_code)]
-pub fn simple<M>(state: &mut Value, mut rows: Vec<M>) -> Vec<M> {
+pub fn simple<M>(mut rows: Vec<M>, state: &mut Value) -> Vec<M> {
     let size = usize::try_from(int(state, "per_page")).unwrap_or(usize::MAX);
     state["has_more"] = json!(rows.len() > size);
     rows.truncate(size);

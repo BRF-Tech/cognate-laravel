@@ -1818,7 +1818,7 @@ fn query(q: &AppQuery) -> String {
                 "{s}.offset(crate::http::page::offset(&{state})).limit(crate::http::page::limit(&{state})).get().await?"
             );
             if *simple {
-                format!("crate::http::page::simple(&mut {state}, {rows})")
+                format!("crate::http::page::simple({rows}, &mut {state})")
             } else {
                 rows
             }
