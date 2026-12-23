@@ -632,6 +632,7 @@
     }
   ],
   "warnings": [
+    "routes/web.php:27: the configuration decides a route or its middleware here, and the generated app keeps what php-facts collected (see the routes in php-facts). Run php-facts with production's configuration",
     "no audit.json given: package routes and config files are recognised by namespace and name only"
   ]
 }

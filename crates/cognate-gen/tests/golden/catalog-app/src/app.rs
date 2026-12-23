@@ -33,6 +33,10 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
+        // PHP answers whatever `Host` a request names.
+        .with_middleware(|middleware, _| {
+            middleware.remove::<laravel::http::middleware::TrustHosts>();
+        })
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::replay::replay);
         })

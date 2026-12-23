@@ -363,7 +363,8 @@ pub fn php_path(path: &str) -> String {
 /// itself ([`forwarded`]); a `405` is [`not_allowed`] with the methods of Laravel Rust's `Allow`;
 /// an `OPTIONS` request's `200` with an `Allow` is PHP's ([`methods_elsewhere`]). Anything else
 /// (the health page, a file from `public/`, a forwarded answer) stays. An error carries the
-/// request's `facts` for its cache headers ([`miss_cache_headers`]).
+/// request's `facts` for its cache headers ([`miss_cache_headers`]). PHP's `HandleCors` runs around
+/// its router, so the answer in the place of Laravel Rust's keeps the CORS headers that one has.
 fn router_answer(facts: &RequestFacts, path: &str, response: Response) -> laravel::Result<Response> {
     let method = facts.method.as_str();
     let status = response.status().as_u16();
@@ -377,13 +378,27 @@ fn router_answer(facts: &RequestFacts, path: &str, response: Response) -> larave
         .filter(|m| !m.is_empty())
         .collect();
     let methods: Vec<&str> = allow.iter().map(String::as_str).collect();
-    match status {
+    let answer = match status {
         404 if !forwarded(path, true) => Err(miss(Vec::new(), Some(facts.clone()))),
         405 if !forwarded(path, false) => methods_elsewhere_for(method, &methods, Some(facts)),
         200 if method == "OPTIONS" && !methods.is_empty() && !forwarded(path, false) => {
             methods_elsewhere_for(method, &methods, Some(facts))
         }
-        _ => Ok(response),
+        _ => return Ok(response),
+    };
+    let cors = response.headers().iter().filter(|(name, _)| {
+        name.as_str().starts_with("access-control-") || **name == laravel::http::header::VARY
+    });
+    match answer {
+        Ok(mut answer) => {
+            for (name, value) in cors {
+                answer.headers_mut().append(name.clone(), value.clone());
+            }
+            Ok(answer)
+        }
+        Err(error) => Err(cors.fold(error, |error, (name, value)| {
+            error.with_header(name.clone(), value.clone())
+        })),
     }
 }
 

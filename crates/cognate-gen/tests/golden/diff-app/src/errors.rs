@@ -82,6 +82,16 @@ pub const VALIDATION_EXCEPTION: &[&str] = &["Illuminate\\Validation\\ValidationE
 /// Laravel's `AuthenticationException`.
 pub const AUTHENTICATION_EXCEPTION: &[&str] = &["Illuminate\\Auth\\AuthenticationException", "Exception", "Throwable"];
 
+/// Symfony's `RouteNotFoundException`, which `route($name)` throws for a name no route has.
+pub const ROUTE_NOT_FOUND_EXCEPTION: &[&str] = &[
+    "Symfony\\Component\\Routing\\Exception\\RouteNotFoundException",
+    "Symfony\\Component\\Routing\\Exception\\ExceptionInterface",
+    "InvalidArgumentException",
+    "LogicException",
+    "Exception",
+    "Throwable",
+];
+
 /// An error PHP would have raised as something this app doesn't name.
 pub const ERROR: &[&str] = &["Exception", "Throwable"];
 
@@ -1272,6 +1282,23 @@ pub fn respond(response: Response, error: &laravel::Error, request: &Request) ->
     let stopped = e.is(NOT_TRANSLATED[0]);
     if stopped {
         e.message = "Not Implemented".to_owned();
+    }
+    // PHP's `auth` asks for `route('login')` for a guest that doesn't expect JSON, and the app
+    // has no such route: its error, not an AuthenticationException.
+    let mut response = response;
+    if e.is(AUTHENTICATION_EXCEPTION[0])
+        && error.downcast_ref::<Exception>().is_none()
+        && !expects_json(request)
+    {
+        e = Exception {
+            classes: ROUTE_NOT_FOUND_EXCEPTION,
+            message: "Route [login] not defined.".to_owned(),
+            status: None,
+            props: Vec::new(),
+            errors: serde_json::Value::Null,
+        };
+        response = Response::new("Server Error".to_owned())
+            .with_status(laravel::http::StatusCode::INTERNAL_SERVER_ERROR);
     }
     if let Some(json) = error_json(&e, &response, request) {
         return crate::route_check::miss_cache_headers(error, request, false, json);

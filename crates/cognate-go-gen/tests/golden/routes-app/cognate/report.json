@@ -21,12 +21,15 @@
     }
   },
   "summary": {
-    "units": 91,
+    "units": 92,
     "by_status": {
       "generated": 80,
-      "partial": 11
+      "partial": 12
     },
     "by_kind": {
+      "config": {
+        "partial": 1
+      },
       "error_pages": {
         "partial": 1
       },
@@ -78,6 +81,22 @@
         "tables": 0,
         "views": 0
       }
+    },
+    {
+      "kind": "config",
+      "id": "config:cors",
+      "status": "partial",
+      "reasons": [
+        "read into the generated app's CORS settings; a value the code computes makes the routes the file covers answer 501 (docs/generate.md)"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: config sections",
+          "evidence": "config sections aren't rendered by the Laravel Go target yet"
+        }
+      ],
+      "source": "config/cors.php"
     },
     {
       "kind": "route",
@@ -1368,6 +1387,12 @@
     {
       "class": "not_yet",
       "construct": "laravel-go: a validated input",
+      "count": 1,
+      "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go: config sections",
       "count": 1,
       "first": null
     }
