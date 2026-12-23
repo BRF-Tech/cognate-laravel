@@ -18,7 +18,7 @@ pub fn differs(value: &str, original: &str, cmp: Cmp) -> String {
         Cmp::Eq => format!("{value} != {original}"),
         Cmp::Json => format!("!crate::php::json_identical(&{value}, &{original})"),
         Cmp::JsonOpt => {
-            format!("!crate::php::json_identical_opt({value}.as_ref(), {original}.as_ref())")
+            format!("!crate::php::json_identical_opt({value}.as_deref(), {original}.as_deref())")
         }
         Cmp::Time => format!("crate::php::time_changed({value}, {original})"),
         Cmp::TimeOpt => format!("crate::php::time_changed_opt({value}, {original})"),

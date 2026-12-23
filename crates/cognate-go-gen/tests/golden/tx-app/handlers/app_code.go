@@ -33,7 +33,6 @@ func AppInvoiceObserverCreated(r *web.Request, invoice models.Invoice) error {
 		return err
 	}
 	_ = cognate_go5
-	cognate_go2.UpdatedAt = php.FromDB(cognate_go4)
 	cognate_go2.Revision += cognate_go3
 	return nil
 }

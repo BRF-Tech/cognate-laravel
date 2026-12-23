@@ -195,7 +195,8 @@ func JSONCastPtr(v any, class, key string) (*string, error) {
 	if check.msg != "" {
 		return nil, Thrown("Unable to encode attribute ["+key+"] for model ["+class+"] to JSON: "+check.msg+".", JSONEncodingException...)
 	}
-	text := JSONEncode(v, 0)
+	// PHP's array: a list when its keys are 0..n-1 in order.
+	text := JSONEncode(phpArray(v), 0)
 
 	return &text, nil
 }

@@ -1936,7 +1936,7 @@ fn the_v0_11_collection_and_view_rules() {
     );
     assert!(out.contains_key("resources/views-ns/catalog/cover.html"));
     assert!(out.contains_key("resources/views-ns/catalog/spine.html"));
-    assert!(genres.contains("crate::php::php_json_encode"), "{genres}");
+    assert!(genres.contains("crate::php::PhpJson::text"), "{genres}");
     let shelves = &out["src/http/handlers/shelf_controller.rs"];
     assert!(
         shelves.contains(".with(Shelf::books.with(Book::shelf))"),
@@ -4937,7 +4937,7 @@ fn json_columns_and_nullsafe_chains() {
 /// has no attributes for them. tenant-app's Sketch declares the cast in its own `$casts` and
 /// extends Eloquent's `Model` with no trait, so its cast set is provable: the Rust target renders
 /// a read of `layers`, the model as JSON and create() as it renders any `jsonb` column, the field
-/// holding a `serde_json::Value`, with no gap. Mural takes the cast from a trait's casts(), so its
+/// holding a `crate::php::PhpJson`, with no gap. Mural takes the cast from a trait's casts(), so its
 /// cast set isn't provable and the same three answer 501
 /// (`a_model_whose_cast_set_isn_t_provable_leaves_out_the_columns_model_show_didn_t_list`). The
 /// Go target's tests are golden.rs' `a_json_column_cast_only_in_the_model_s_own_source_renders`
@@ -4964,7 +4964,7 @@ fn a_json_cast_model_show_doesn_t_report_renders_only_on_a_provable_cast_set() {
         .expect("src/models/sketch.rs")
         .contents;
     assert!(
-        code.contains("pub layers: Option<serde_json::Value>,"),
+        code.contains("pub layers: Option<crate::php::PhpJson>,"),
         "{code}"
     );
 }
@@ -6344,8 +6344,8 @@ const TRAIT_CAST_PATHS: &[(&str, &str, &str, &[&str])] = &[
 /// `hashed` column, bumps `updated_at` and calls the `updated` observer exactly when the hash
 /// changed, as `originalIsEquivalent` compares the hashes (php/tests/fixtures/secure-casts.json's
 /// `dirty`: the same plain text is a new hash, a hash is kept); an `encrypted` one answers 501. A
-/// value cached with a collection cast from a trait (cache-app `Galley`) answers 501: PHP caches
-/// the collection object.
+/// column with a collection cast from a trait (cache-app `Galley`) is left out, and caching it
+/// answers 501.
 #[test]
 fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
     let out = outputs("errors-app");
@@ -6353,7 +6353,7 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
     let mut bad = cast_path_rows(&report, TRAIT_CAST_PATHS);
     let body = |m: &str| handler_fn(&out, "HeirletController", m).unwrap_or_default();
     // `firstOrCreate()`'s model is `cognate_upserted`, the others' `heirlet`.
-    let list = ".hlist.as_ref().map(crate::php::php_json_encode)));";
+    let list = ".hlist.as_ref().map(crate::php::PhpJson::text)));";
     for (method, part) in [
         ("freshList", list),
         ("keepList", list),

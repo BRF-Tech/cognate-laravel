@@ -31,7 +31,7 @@ pub async fn sort_parcel_recount(mut parcel: Parcel) -> laravel::Result<()> {
 
 /// PHP: `App\Observers\DepotObserver::updated<Depot>` (app/Observers/DepotObserver.php:11).
 pub async fn depot_observer_updated_depot(mut model: Depot, mut cognate_changes: serde_json::Value) -> laravel::Result<()> {
-    let _ = laravel::model::create!(LedgerLine { event: "depot.updated".to_owned(), diff: Some(cognate_changes.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = laravel::model::create!(LedgerLine { event: "depot.updated".to_owned(), diff: crate::php::opt_php_json(cognate_changes.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     return Ok(());
 }
 

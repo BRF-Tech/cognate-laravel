@@ -848,6 +848,7 @@ pub enum AppE {
         widen: bool,
         /// A time field: the Rust target reads the column time's point in time.
         time: bool,
+        json: bool,
     },
     /// A field of a model that may be missing, read without `?->`: PHP's warning on null
     /// (`ErrorException`) when it is.
@@ -860,6 +861,7 @@ pub enum AppE {
         nullable: bool,
         /// A time field: the Rust target reads the column time's point in time.
         time: bool,
+        json: bool,
     },
     /// A field of a model, widened to `i64` (`i16`/`i32` columns).
     Widen(Box<E>, bool),
@@ -3994,6 +3996,7 @@ impl T<'_, '_> {
             let widen = matches!(f.ty, FieldType::I16 | FieldType::I32);
             let copy = matches!(base, Ty::Int | Ty::Float | Ty::Bool | Ty::Time);
             let time = base == Ty::Time;
+            let json = base == Ty::Json;
             if optional {
                 if !nullsafe {
                     let t = if f.nullable {
@@ -4009,6 +4012,7 @@ impl T<'_, '_> {
                             copy,
                             nullable: f.nullable,
                             time,
+                            json,
                         })),
                         t,
                     )));
@@ -4020,6 +4024,7 @@ impl T<'_, '_> {
                         nullable: f.nullable,
                         widen,
                         time,
+                        json,
                     })),
                     Ty::Opt(Box::new(base)),
                 )));
@@ -7174,6 +7179,17 @@ impl T<'_, '_> {
                 }
             },
         };
+        if f.json_text
+            && !(matches!(&ty, Ty::Str | Ty::Null)
+                || matches!(&ty, Ty::Opt(inner) if **inner == Ty::Str))
+        {
+            self.app_gap(
+                line,
+                "write of a value that isn't text into a JSON column without a cast",
+                format!("`{}::{column}`", m.name),
+            );
+            return None;
+        }
         let (v, from_opt) = match &ty {
             t if *t == want => (v, false),
             Ty::Opt(inner) if **inner == want && f.nullable => (v, true),

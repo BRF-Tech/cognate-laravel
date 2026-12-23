@@ -17,7 +17,7 @@ use crate::php::Json;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store() -> laravel::Result<Response> {
-    let sketch = laravel::model::create!(Sketch { title: "made".to_owned(), layers: Some(serde_json::json!({ "grid": (true), "marks": [(1_i64), (2_i64)] })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let sketch = laravel::model::create!(Sketch { title: "made".to_owned(), layers: crate::php::opt_php_json(serde_json::json!({ "grid": (true), "marks": [(1_i64), (2_i64)] })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(sketch.id))?) })).checked()?.into_response())
 }
 
@@ -38,5 +38,5 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn layers(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SketchController::layers(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "layers": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Sketch::query().filter(Sketch::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Sketch", cognate_find_ids)) } }).layers.clone()))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "layers": (crate::php::json_finite(&(crate::php::json_of(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Sketch::query().filter(Sketch::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Sketch", cognate_find_ids)) } }).layers.clone())))?) })).checked()?.into_response())
 }

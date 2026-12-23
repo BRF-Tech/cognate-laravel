@@ -259,7 +259,7 @@ One `#[model]` struct per PHP model:
   a database default get `#[default]`; a single-column key other than `id` gets `#[key]`.
 - **Types**: PostgreSQL `bigint` → `i64`, `integer` → `i32`, `smallint` → `i16`, `boolean` →
   `bool`, `numeric` → `Decimal`, text types → `String`, `uuid` → `Uuid`, `json`/`jsonb` →
-  `serde_json::Value`, timestamps → `crate::clock::DbTime` (see [The clock](#the-clock)), `date`
+  `String`, or a JSON value under an `array` or `json` cast; timestamps → `crate::clock::DbTime` (see [The clock](#the-clock)), `date`
   → `Date`, `time` → `Time`, `bytea` → `Vec<u8>`, `inet` → `IpAddr`. SQLite by declared type.
   The types are the migrated database's, never read from the migrations' source. A column with
   no mapping (arrays, user-defined types) is left out and listed, and so is a column
@@ -307,21 +307,23 @@ One `#[model]` struct per PHP model:
   outside the app. On the model's own class, parents and traits, a call on `$this` counts too.
   A read or a write of a left-out column is a 501 naming why.
 - **Casts** from `model:show` refine the column type: `boolean` on a SQLite integer → `bool`,
-  `datetime` → `Timestamp`, `array`/`json` → `serde_json::Value`, `hashed` → `PasswordHash`
+  `datetime` → `Timestamp`, `array`/`json` → a JSON value (`crate::php::PhpJson`: read as PHP's
+  arrays are, an empty object as `[]`, and written with `json_encode()`'s bytes), `hashed` → `PasswordHash`
   (always `#[serde(skip)]`), a PHP string-backed enum → a generated Rust enum (`#[derive(Enum)]`,
   one variant per case, `#[serde(rename)]` to the stored value). A cast the generator doesn't
-  model exactly on the column's type (`object`, a date cast with a format, `json:unicode`, an
-  integer-backed enum, a custom cast class, `string` on an integer column, ...) leaves the
+  model exactly on the column's type (`object`, `collection`, Eloquent's `AsArrayObject` and
+  `AsCollection`, a date cast with a format, `json:unicode`, an integer-backed enum, a custom cast class, `string` on an integer column, ...) leaves the
   column out, the gap naming the cast and the column type; the column never keeps its bare type
   under a cast PHP applies. `encrypted` casts are kept as stored text and left out of JSON
-  (decrypting them isn't generated yet).
+  (decrypting them isn't generated yet). A `json`/`jsonb` column without a cast is the text the
+  database returns, as in PHP; writing anything but text or null to it answers 501.
 - **Casts model:show didn't confirm.** `model:show` lists no attributes for a table it can't
   read (a tenant's), and may miss a column. A column it didn't list takes the cast the model's
   own source proves, when the generator models that cast exactly on the column's type, as if
   `model:show` had confirmed it: an integer cast on an integer column, `string` on text,
   `boolean` on `boolean`, a float cast on a float column, `datetime` on a timestamp, `date` on a
-  date, `decimal:N` on a numeric column of scale N, `array`, `json` or `collection` (or
-  Eloquent's `AsArrayObject`/`AsCollection`) on a JSON column, and a security cast on text
+  date, `decimal:N` on a numeric column of scale N, `array` or `json` on a JSON column, and a
+  security cast on text
   (`encrypted`, `encrypted:*`, `hashed`, Eloquent's `AsEncrypted*` classes), which is then
   translated or answers 501 as a confirmed one. The source proves the
   cast set when the model extends Eloquent's `Model`, `Foundation\Auth\User` or `Pivot`
@@ -4244,11 +4246,6 @@ differential test covers behaviour, on the same requests.
   `Y-m-d H:i(:s(.u))`, `T` or a space, `Z` or an offset) are written as PHP writes them, any other
   text answers 501. No recorded request sends the field. Closing it means porting
   timelib's date grammar (PHP's `parse_date.re`) into `src/php.rs`: producible, but its own item.
-- A JSON column (`array`/`json` cast) is written by laravel-rust from a `serde_json::Value`, so its
-  text is serde_json's: a `/` is written as `/` (PHP's `json_encode()` writes `\/`) and non-ASCII
-  text as UTF-8 (PHP: `\uXXXX`). The values decode the same; a raw-text comparison of such a column
-  differs. This reaches the logbook/audit tables `getChanges()` fills: a `hashed` value (bcrypt's
-  alphabet has `/`) or an array cast's text inside the changes.
 - The shared cache store covers `return Cache::rememberForever()` / `sear()` / `remember()` (an
   integer or `null` time to live) as a statement of one of the app's functions, and
   `Cache::forget()` as a statement anywhere, on the `database` and `array` stores; the value

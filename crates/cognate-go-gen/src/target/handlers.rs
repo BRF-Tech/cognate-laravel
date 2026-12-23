@@ -1819,7 +1819,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
                 let bound = self.float_param(held.clone(), &ty);
                 columns.push(format!("{}: {bound}", quote(&model_column(m, f))));
-                values.push((model_field(m, f), held, time));
+                if *op == "=" {
+                    values.push((model_field(m, f), held, time));
+                }
             } else {
                 self.check_tiny(m, f, &target);
                 arith.push((model_column(m, f), model_field(m, f), *op, held));
@@ -4661,7 +4663,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
             let bound = self.float_param(bare(code), &ty);
-            let held = self.hold(bound);
+            let held = if bound == "nil" {
+                bound
+            } else {
+                self.hold(bound)
+            };
             values.push(format!("{}: {held}", quote(&model_column(m, f))));
             if field.ty == FieldType::Json {
                 json.push((model_field(m, f), held));

@@ -15,7 +15,7 @@ pub struct Beacon {
     pub key_column: String,
     pub title: String,
     pub revision: String,
-    pub signal: Option<serde_json::Value>,
+    pub signal: Option<crate::php::PhpJson>,
     pub lit: bool,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,

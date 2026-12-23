@@ -14,7 +14,6 @@ import (
 type Locker struct {
 	ID               int64      `db:"id"`
 	Code             string     `db:"code"`
-	Contents         *string    `db:"contents"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string

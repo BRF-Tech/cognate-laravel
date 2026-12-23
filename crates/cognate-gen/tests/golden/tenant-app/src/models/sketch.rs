@@ -12,7 +12,7 @@ use super::*;
 pub struct Sketch {
     pub id: i64,
     pub title: String,
-    pub layers: Option<serde_json::Value>,
+    pub layers: Option<crate::php::PhpJson>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

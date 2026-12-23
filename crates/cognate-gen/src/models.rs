@@ -1118,6 +1118,12 @@ fn analyze_with(
                         .trim(),
                     "real" | "float4"
                 );
+            let json_text = cast.is_none()
+                && ty == FieldType::Text
+                && matches!(
+                    column.ty.trim().to_ascii_lowercase().as_str(),
+                    "json" | "jsonb"
+                );
             let sqlite_tiny = check_tiny_storage
                 && column.ty.trim().eq_ignore_ascii_case("tinyint(1)")
                 && key_column.as_deref() != Some(column.name.as_str())
@@ -1136,6 +1142,7 @@ fn analyze_with(
                 version_read,
                 real4,
                 sqlite_tiny,
+                json_text,
                 name,
             });
         }
@@ -2743,7 +2750,8 @@ fn literal_casts(e: &Expr) -> Option<Vec<(String, String)>> {
         .collect()
 }
 
-/// Eloquent's JSON cast classes, modelled as `array` is, by full name.
+/// Eloquent's JSON cast classes, by full name. Their attribute is an object, null for a stored
+/// scalar, which the generator doesn't model.
 const JSON_CAST_CLASSES: &[&str] = &[
     "Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject",
     "Illuminate\\Database\\Eloquent\\Casts\\AsCollection",
@@ -2765,12 +2773,12 @@ pub(crate) const CAST_NOT_EXACT: &str = "cast not modelled on the column's type"
 /// `boolean` on `boolean` (on SQLite, an integer column); a float cast on a float column, and on
 /// a numeric one only as model:show confirmed it (`confirmed`: an `f64`, as the float rule has
 /// it); `datetime` and `immutable_datetime` on a timestamp, `date` and `immutable_date` on a date
-/// (on SQLite, text); `decimal:N` on a numeric column of scale N; `array`, `json`, `collection`,
-/// `AsArrayObject` and `AsCollection` on a JSON column (on SQLite, text); on text `hashed` (a
+/// (on SQLite, text); `decimal:N` on a numeric column of scale N; `array` and `json` on a
+/// JSON column (on SQLite, text); on text `hashed` (a
 /// `PasswordHash`) and the security casts (`encrypted`, `encrypted:*`, `AsEncrypted*`), which
 /// the security guards translate or answer 501 for; an accessor's column keeps its type.
-/// `Some(None)`: a cast it doesn't model on that type (`object`, `timestamp`, `datetime:Y-m-d`,
-/// `json:unicode`, a date cast on the other date type, ...). `None`: a class cast (an enum, a
+/// `Some(None)`: a cast it doesn't model on that type (`object`, `collection`, `AsArrayObject`,
+/// `AsCollection`, `json:unicode`, `timestamp`, `datetime:Y-m-d`, a date cast on the other date type, ...). `None`: a class cast (an enum, a
 /// custom cast), which `field_type` decides.
 fn cast_on(
     driver: Driver,
@@ -2789,7 +2797,8 @@ fn cast_on(
     let text = |t: F| (*base == F::Text).then_some(t);
     let lower = cast.to_ascii_lowercase();
     Some(match lower.as_str() {
-        "accessor" | "attribute" => Some(base.clone()),
+        // Of a JSON column, whether the accessor takes the text or a decoded value isn't known.
+        "accessor" | "attribute" => (*base != F::Json).then(|| base.clone()),
         "int" | "integer" => matches!(base, F::I16 | F::I32 | F::I64).then(|| base.clone()),
         "string" => matches!(base, F::Text | F::Uuid).then(|| base.clone()),
         "bool" | "boolean" => match base {
@@ -2815,7 +2824,7 @@ fn cast_on(
         c if c.starts_with("decimal:") => (*base == F::Decimal
             && numeric_scale(ty).is_some_and(|s| c["decimal:".len()..].parse() == Ok(s)))
         .then_some(F::Decimal),
-        "array" | "json" | "collection" => json(),
+        "array" | "json" => json(),
         "hashed" => text(F::PasswordHash),
         "encrypted" => text(F::Text),
         c if c.starts_with("encrypted:") => text(F::Text),
@@ -2825,7 +2834,7 @@ fn cast_on(
                 .iter()
                 .any(|c| c.eq_ignore_ascii_case(class))
             {
-                json()
+                None
             } else if SECURE_CAST_CLASSES
                 .iter()
                 .any(|c| c.eq_ignore_ascii_case(class))
@@ -3204,7 +3213,11 @@ fn field_type(
         return Ok((None, None));
     };
     let Some(cast) = cast else {
-        return Ok((Some(base), None));
+        // PHP's attribute of a JSON column without a cast is the column's text.
+        return Ok(match base {
+            FieldType::Json => (Some(FieldType::Text), None),
+            base => (Some(base), None),
+        });
     };
     let not_exact = |what: &str| {
         let unconfirmed = if confirmed {
@@ -4111,7 +4124,20 @@ mod tests {
             ("timestamp", "timestamp(0) without time zone", false),
             ("array", "jsonb", true),
             ("array", "text", false),
+            ("json", "json", true),
             ("object", "jsonb", false),
+            ("collection", "jsonb", false),
+            ("json:unicode", "jsonb", false),
+            (
+                "Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject",
+                "jsonb",
+                false,
+            ),
+            (
+                "\\Illuminate\\Database\\Eloquent\\Casts\\AsCollection",
+                "json",
+                false,
+            ),
             ("encrypted", "text", true),
             ("encrypted", "jsonb", false),
             ("hashed", "character varying(255)", true),

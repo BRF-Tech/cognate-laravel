@@ -12,7 +12,7 @@ use super::*;
 pub struct Heirlog {
     pub id: i64,
     pub kind: String,
-    pub noted: Option<serde_json::Value>,
+    pub noted: Option<crate::php::PhpJson>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

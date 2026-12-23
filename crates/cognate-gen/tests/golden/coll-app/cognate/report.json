@@ -23,9 +23,9 @@
   "summary": {
     "units": 59,
     "by_status": {
-      "generated": 46,
+      "generated": 43,
       "needs_decision": 1,
-      "partial": 12
+      "partial": 15
     },
     "by_kind": {
       "config": {
@@ -41,8 +41,8 @@
         "generated": 11
       },
       "handler": {
-        "generated": 12,
-        "partial": 4
+        "generated": 11,
+        "partial": 5
       },
       "input": {
         "needs_decision": 1
@@ -51,12 +51,12 @@
         "generated": 1
       },
       "model": {
-        "generated": 6,
-        "partial": 1
+        "generated": 5,
+        "partial": 2
       },
       "route": {
-        "generated": 12,
-        "partial": 4
+        "generated": 11,
+        "partial": 5
       },
       "service": {
         "generated": 3,
@@ -67,18 +67,19 @@
   "routes": {
     "total": 16,
     "registered": 16,
-    "complete": 12,
+    "complete": 11,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 3
+      "guard prefix": 3,
+      "not translated yet: write of a column the model doesn't map": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 36,
-    "methods_translated": 31,
+    "methods_translated": 30,
     "expressions_total": 854,
-    "expressions_translated": 776
+    "expressions_translated": 757
   },
   "units": [
     {
@@ -114,11 +115,19 @@
     {
       "kind": "model",
       "id": "model:App\\Models\\Locker",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "cast not modelled on the column's type",
+          "location": "app/Models/Locker.php",
+          "evidence": "`lockers.contents`: its cast `collection` isn't modelled exactly on a `text` column; the field is left out"
+        }
+      ],
       "file": "src/models/locker.rs",
       "source": "app/Models/Locker.php",
       "details": {
-        "fields": 5,
+        "fields": 4,
         "relations": 0
       }
     },
@@ -341,11 +350,14 @@
     {
       "kind": "route",
       "id": "route:POST api/lockers/{code}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LockerController.php:25",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/lockers/{code}",
         "php": "App\\Http\\Controllers\\LockerController@store"
       }
@@ -548,14 +560,37 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LockerController@store",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column the model doesn't map"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column the model doesn't map",
+          "location": "app/Http/Controllers/LockerController.php:27",
+          "evidence": "`Locker::contents`: the model leaves it out (its cast `collection` isn't modelled exactly on a `text` column)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:29",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:29",
+          "evidence": "`$locker`"
+        }
+      ],
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:25",
       "details": {
         "expressions": 19,
-        "expressions_translated": 19,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -996,9 +1031,21 @@
   "gaps": [
     {
       "class": "not_yet",
+      "construct": "cast not modelled on the column's type",
+      "count": 2,
+      "first": "app/Models/Badge.php"
+    },
+    {
+      "class": "not_yet",
       "construct": "parameter or return type",
       "count": 2,
       "first": "app/Support/Trail.php:29"
+    },
+    {
+      "class": "not_yet",
+      "construct": "undefined variable",
+      "count": 2,
+      "first": "app/Http/Controllers/LockerController.php:29"
     },
     {
       "class": "not_yet",
@@ -1011,12 +1058,6 @@
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
-    },
-    {
-      "class": "not_yet",
-      "construct": "cast not modelled on the column's type",
-      "count": 1,
-      "first": "app/Models/Badge.php"
     },
     {
       "class": "not_yet",
@@ -1041,6 +1082,12 @@
       "construct": "validation rule",
       "count": 1,
       "first": "app/Http/Controllers/ShelfController.php:34"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a column the model doesn't map",
+      "count": 1,
+      "first": "app/Http/Controllers/LockerController.php:27"
     }
   ],
   "bridge": {

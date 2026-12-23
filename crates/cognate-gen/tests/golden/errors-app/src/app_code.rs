@@ -13,7 +13,7 @@ use crate::models::*;
 
 /// PHP: `App\Observers\HeirletObserver::created` (app/Observers/HeirletObserver.php:11).
 pub async fn heirlet_observer_created(mut heirlet: Heirlet, mut cognate_attributes: serde_json::Value) -> laravel::Result<()> {
-    let _ = laravel::model::create!(Heirlog { kind: "created".to_owned(), noted: Some(cognate_attributes.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = laravel::model::create!(Heirlog { kind: "created".to_owned(), noted: crate::php::opt_php_json(cognate_attributes.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     return Ok(());
 }
 

@@ -881,10 +881,10 @@ pub fn app_expr(e: &AppE) -> String {
                         "given_json" => format!("{}.clone()", names::ident(field)),
                         // An array cast: PHP holds `json_encode()`'s text (v0.11).
                         "json_cast" => {
-                            format!("serde_json::json!(crate::php::php_json_encode(&{v}.{field}))")
+                            format!("serde_json::json!({v}.{field}.text())")
                         }
                         "opt_json_cast" => format!(
-                            "serde_json::json!({v}.{field}.as_ref().map(crate::php::php_json_encode))"
+                            "serde_json::json!({v}.{field}.as_ref().map(crate::php::PhpJson::text))"
                         ),
                         _ => format!(
                             "serde_json::json!({v}.{field}.map(crate::php::wall_text))"
@@ -1012,6 +1012,7 @@ pub fn app_expr(e: &AppE) -> String {
             nullable,
             widen,
             time,
+            json,
         } => {
             let mut s = format!("{}.map(|m| m.{field})", expr(of));
             if *nullable {
@@ -1023,6 +1024,9 @@ pub fn app_expr(e: &AppE) -> String {
             if *time {
                 s = format!("crate::clock::at({s})");
             }
+            if *json {
+                s = format!("crate::php::json_of({s})");
+            }
             s
         }
         AppE::MustField {
@@ -1032,10 +1036,13 @@ pub fn app_expr(e: &AppE) -> String {
             copy: _,
             nullable,
             time,
+            json,
         } => {
             let read = format!("crate::php::must({}, {})?.{field}", expr(of), lit(field));
             let read = if *time {
                 format!("crate::clock::at({read})")
+            } else if *json {
+                format!("crate::php::json_of({read})")
             } else {
                 read
             };
@@ -1361,9 +1368,44 @@ fn bare(x: &str) -> &str {
     if depth == 0 { inner } else { x }
 }
 
+/// PHP's `null` for a nullable column: the column's own null.
+fn is_null(v: &E) -> bool {
+    matches!(v, E::App(a) if matches!(&**a, AppE::Php { op: "none", .. }))
+}
+
+/// A column's own null with its Rust type named: `create!` takes a value of more than one type.
+fn null_of(ty: &FieldType) -> Option<String> {
+    let name = match ty {
+        FieldType::I16 => "i16",
+        FieldType::I32 => "i32",
+        FieldType::I64 => "i64",
+        FieldType::F32 => "f32",
+        FieldType::F64 => "f64",
+        FieldType::Decimal => "laravel::numeric::Decimal",
+        FieldType::Bool => "bool",
+        FieldType::Text => "String",
+        FieldType::Uuid => "laravel::str::Uuid",
+        FieldType::Json => "crate::php::PhpJson",
+        FieldType::Timestamp => "crate::clock::DbTime",
+        FieldType::Date => "laravel::time::civil::Date",
+        FieldType::Time => "laravel::time::civil::Time",
+        FieldType::DateTime => "laravel::time::civil::DateTime",
+        FieldType::Bytes => "Vec<u8>",
+        FieldType::IpAddr => "std::net::IpAddr",
+        FieldType::PasswordHash => "laravel::hash::PasswordHash",
+        FieldType::RememberToken => "laravel::auth::RememberToken",
+        FieldType::Enum(name) => return Some(format!("crate::php::none::<crate::models::{name}>()")),
+        FieldType::MorphType(_) => return None,
+    };
+    Some(format!("crate::php::none::<{name}>()"))
+}
+
 /// A value converted into a column's Rust type.
 fn column(value: &E, col: &ColTy) -> String {
     let v = expr(value);
+    if is_null(value) {
+        return null_of(&col.ty).unwrap_or(v);
+    }
     let conv = |x: &str| -> String {
         match &col.ty {
             FieldType::F64 => format!("crate::php::db_float_param({})?", bare(x)),
@@ -1372,6 +1414,7 @@ fn column(value: &E, col: &ColTy) -> String {
             FieldType::Text if col.encrypted => format!("crate::php::encrypt({x})?"),
             FieldType::Timestamp | FieldType::DateTime => format!("crate::clock::db_time({x})"),
             FieldType::Uuid => format!("crate::php::to_uuid({x})?"),
+            FieldType::Json => format!("crate::php::PhpJson::from({})", bare(x)),
             // PHP's `hashed` cast on set (v0.11): `Hash::make()` unless it is a hash already.
             FieldType::PasswordHash => format!("crate::php::hashed_cast(&{x}).await?"),
             _ => x.to_owned(),
@@ -1392,6 +1435,9 @@ fn column(value: &E, col: &ColTy) -> String {
     if col.from_opt && matches!(col.ty, FieldType::Timestamp | FieldType::DateTime) {
         return format!("{v}.map(crate::clock::db_time)");
     }
+    if col.from_opt && col.ty == FieldType::Json {
+        return format!("{v}.and_then(crate::php::opt_php_json)");
+    }
     if col.from_opt {
         if needs_conv {
             let inner = conv("v");
@@ -1399,6 +1445,10 @@ fn column(value: &E, col: &ColTy) -> String {
             return format!("{v}.map(|v| {inner}).transpose()?");
         }
         return v;
+    }
+    // An `array` cast leaves null alone: the column's own null.
+    if col.nullable && col.ty == FieldType::Json {
+        return format!("crate::php::opt_php_json({})", bare(&v));
     }
     let c = conv(&v);
     if col.nullable {

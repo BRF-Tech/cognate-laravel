@@ -14,13 +14,13 @@ use crate::models::*;
 /// PHP: `App\Http\Controllers\AdmitController::summary` (app/Http/Controllers/AdmitController.php:37).
 pub async fn admit_controller_summary(mut visit: Visit) -> laravel::Result<serde_json::Value> {
     let permit = { let cognate_of = visit.clone(); Permit::query().filter(Permit::id.eq(cognate_of.permit_id)).first().await? };
-    return Ok(serde_json::json!({ "id": (crate::php::json_leaf(&(visit.id))?), "status": (crate::php::json_leaf(&(visit.status.clone()))?), "permit": { "code": (crate::php::json_leaf(&(permit.clone().map(|m| m.code)))?), "left": (crate::php::json_leaf(&(0_i64.max(match permit.clone().map(|m| m.max_uses).map(i64::from) { Some(value) => value, None => 0_i64 } - match permit.clone().map(|m| m.uses).map(i64::from) { Some(value) => value, None => 0_i64 })))?) }, "stamp_hash": (crate::php::json_leaf(&(visit.stamp_hash.clone()))?), "meta": (crate::php::json_leaf(&(match visit.meta.clone() { Some(value) => value, None => serde_json::json!([]) }))?) }));
+    return Ok(serde_json::json!({ "id": (crate::php::json_leaf(&(visit.id))?), "status": (crate::php::json_leaf(&(visit.status.clone()))?), "permit": { "code": (crate::php::json_leaf(&(permit.clone().map(|m| m.code)))?), "left": (crate::php::json_leaf(&(0_i64.max(match permit.clone().map(|m| m.max_uses).map(i64::from) { Some(value) => value, None => 0_i64 } - match permit.clone().map(|m| m.uses).map(i64::from) { Some(value) => value, None => 0_i64 })))?) }, "stamp_hash": (crate::php::json_leaf(&(visit.stamp_hash.clone()))?), "meta": (crate::php::json_leaf(&(match crate::php::json_of(visit.meta.clone()) { Some(value) => value, None => serde_json::json!([]) }))?) }));
 }
 
 /// PHP: `App\Http\Controllers\DeskController::requireScope` (app/Http/Controllers/DeskController.php:11).
 pub async fn desk_controller_require_scope(#[allow(unused_mut)] mut request: &mut laravel::http::Request, mut scope: String) -> laravel::Result<()> {
     let client = crate::http::middleware::attribute::<crate::models::Client>(&request, "client");
-    let scopes = match client.clone().map(|m| m.scopes).flatten() { Some(value) => value, None => serde_json::json!([]) };
+    let scopes = match crate::php::json_of(client.clone().map(|m| m.scopes).flatten()) { Some(value) => value, None => serde_json::json!([]) };
     if !crate::php::in_array_strict(serde_json::json!("all".to_owned()), scopes.clone())? && !crate::php::in_array_strict(serde_json::json!(crate::php::json_leaf(&(scope.clone()))?), scopes.clone())? {
         return Err(crate::errors::Exception::http(403, format!("The '{}' scope is required.", scope.clone())));
     }
@@ -67,5 +67,5 @@ pub async fn permit_desk_admit(mut holder: String, mut code: String, mut note: O
         permit.uses += cognate_a0;
     }
     let stamp = crate::php::random_hex(16_i64)?;
-    return Ok(laravel::model::create!(Visit { permit_id: permit.id, holder_id: owner.id, status: "open".to_owned(), stamp: Some(crate::php::encrypt(stamp.clone())?), stamp_hash: Some(crate::http::middleware::sha256_hex(&stamp.clone())), note: Some(match note.clone().filter(|v| crate::http::middleware::php_truthy(v)) { Some(v) => v, None => "none".to_owned() }), meta: Some(serde_json::json!({ "channel": ("api".to_owned()) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?);
+    return Ok(laravel::model::create!(Visit { permit_id: permit.id, holder_id: owner.id, status: "open".to_owned(), stamp: Some(crate::php::encrypt(stamp.clone())?), stamp_hash: Some(crate::http::middleware::sha256_hex(&stamp.clone())), note: Some(match note.clone().filter(|v| crate::http::middleware::php_truthy(v)) { Some(v) => v, None => "none".to_owned() }), meta: crate::php::opt_php_json(serde_json::json!({ "channel": ("api".to_owned()) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?);
 }

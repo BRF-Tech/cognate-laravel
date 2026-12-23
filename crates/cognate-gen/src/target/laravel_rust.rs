@@ -483,7 +483,8 @@ fn cargo_toml(app: &App) -> String {
          {cognate}\
          {http}\
          serde = {{ version = \"1\", features = [\"derive\"] }}\n\
-         serde_json = \"1\"\n\
+         # PHP's json_decode() reads a number to the nearest float; serde_json does with this feature.\n\
+         serde_json = {{ version = \"1\", features = [\"float_roundtrip\"] }}\n\
          {csrf}\
          {body_util}\
          # src/clock.rs: the request's frozen time is a task-local value.\n\
@@ -1762,7 +1763,8 @@ fn field_type(t: &FieldType) -> String {
         FieldType::Bool => "bool".into(),
         FieldType::Text => "String".into(),
         FieldType::Uuid => "Uuid".into(),
-        FieldType::Json => "serde_json::Value".into(),
+        // PHP's text of an `array` cast (src/php.rs).
+        FieldType::Json => "crate::php::PhpJson".into(),
         // The column time: PHP's write and read of a time column (src/clock.rs).
         FieldType::Timestamp => "DbTime".into(),
         FieldType::Date => "Date".into(),
@@ -5374,6 +5376,11 @@ fn is_time(ty: &Ty) -> bool {
     }
 }
 
+/// A model's JSON field: [`crate::php::PhpJson`] in the generated model.
+fn is_json(ty: &Ty) -> bool {
+    matches!(ty, Ty::Json) || matches!(ty, Ty::Opt(inner) if **inner == Ty::Json)
+}
+
 fn json_of_value(code: String) -> String {
     if code.starts_with('{') {
         format!("serde_json::json!(&{code})")
@@ -5531,6 +5538,8 @@ fn expr(e: &E) -> String {
             } else if is_time(ty) {
                 // A model's time field holds the column time: its point in time.
                 format!("crate::clock::at({base}.{f})")
+            } else if is_json(ty) {
+                format!("crate::php::json_of({base}.{f}.clone())")
             } else {
                 format!("{base}.{f}.clone()")
             }

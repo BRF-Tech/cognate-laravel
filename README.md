@@ -90,7 +90,7 @@ Some limits to know first:
 - Feature tests, event listeners, notifications and mail aren't generated.
 - Dynamic PHP, such as `eval` or a method name computed at run time, is mostly reported and not translated.
 - The generated app doesn't share PHP's session store. Without the bridge, a user logged in to PHP is a guest there.
-- Some answers differ in form: JSON columns are escaped differently in the database, some error pages aren't PHP's, and request body limits are the target framework's.
+- Some answers differ in form: some error pages aren't PHP's, and request body limits are the target framework's.
 
 The full lists: [Rust and shared limits](docs/generate.md#limitations), [what Go doesn't render yet](docs/go.md#what-the-laravel-go-target-doesnt-render-yet).
 

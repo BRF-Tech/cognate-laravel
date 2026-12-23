@@ -15,7 +15,7 @@ pub struct Format {
     pub key_column: String,
     pub label: String,
     pub revision: String,
-    pub meta: Option<serde_json::Value>,
+    pub meta: Option<crate::php::PhpJson>,
     pub active: bool,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
