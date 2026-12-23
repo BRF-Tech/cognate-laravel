@@ -494,6 +494,35 @@ fn soft_deletes(class: &str) -> bool {
     class_row(class).is_some_and(|r| r.4 == "adds deleted_at: datetime")
 }
 
+/// The names of the relations the app's code counts (`withCount('posts')`, `withCount(['posts'])`).
+fn counted_relations(facts: &Facts) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for file in facts.app_php_files() {
+        let Some(file) = facts.parse(&file) else {
+            continue;
+        };
+        let mut look = |e: &Expr| {
+            let (Expr::StaticCall { method, args, .. } | Expr::MethodCall { method, args, .. }) = e
+            else {
+                return;
+            };
+            if method == "withCount" {
+                out.extend(
+                    crate::body::counts::counted_names(args)
+                        .into_iter()
+                        .flatten(),
+                );
+            }
+        };
+        let methods = file.classes.iter().flat_map(|c| &c.methods);
+        let bodies = methods.chain(&file.functions).flat_map(|f| &f.body);
+        for s in bodies.chain(&file.statements) {
+            php::visit_stmt(s, &mut look);
+        }
+    }
+    out
+}
+
 /// Whether the model `class` soft-deletes its rows by Eloquent's own rules: the trait is in its
 /// chain, no class of the chain has a method or a constant of the trait's of its own, and it
 /// isn't a user the authentication reads.
@@ -1685,6 +1714,7 @@ fn analyze_with(
                         php_name: rel.name.clone(),
                         keys: joined,
                         order: order.clone(),
+                        counted: false,
                     });
                 }
                 "MorphMany" | "MorphOne" => {
@@ -1714,6 +1744,7 @@ fn analyze_with(
                         php_name: rel.name.clone(),
                         keys: None,
                         order: Vec::new(),
+                        counted: false,
                     });
                 }
                 "MorphTo" => {
@@ -1840,12 +1871,17 @@ fn analyze_with(
                 .clone(),
             keys: None,
             order: Vec::new(),
+            counted: false,
         });
     }
 
+    let counted = counted_relations(facts);
     let mut models = Vec::new();
     for (i, mut p) in pending.into_iter().enumerate() {
         p.model.relations = std::mem::take(&mut relations[i]);
+        for r in &mut p.model.relations {
+            r.counted = counted.contains(&r.php_name);
+        }
         p.gaps.extend(std::mem::take(&mut gaps[i]));
         // The user model of config/auth.php's provider: Laravel Rust's session guard needs it to
         // derive `Authenticatable` (laravel-rust docs/authentication.md, "Registering the

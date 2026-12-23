@@ -1710,6 +1710,18 @@ fn query(q: &AppQuery) -> String {
     {
         let _ = write!(s, ".with({})", eager_tree(&q.with_rust, "", q.soft_with.as_deref().unwrap_or_default()));
     }
+    if q.end.gives_models() {
+        for (field, soft) in &q.counts {
+            let relation = format!("{}::{field}", q.model);
+            let _ = match soft {
+                Some(target) => write!(
+                    s,
+                    ".with_count_where({relation}, {target}::deleted_at.is_null())"
+                ),
+                None => write!(s, ".with_count({relation})"),
+            };
+        }
+    }
     let run = match &q.end {
         QEnd::Get => format!("{s}.get().await?"),
         QEnd::First => format!("{s}.first().await?"),
@@ -1879,6 +1891,7 @@ mod tests {
             find_key,
             soft: true,
             soft_with: None,
+            counts: Vec::new(),
         }
     }
 

@@ -40,6 +40,8 @@ pub mod methods;
 pub mod seed;
 #[path = "body_session.rs"]
 pub mod session;
+#[path = "body_counts.rs"]
+pub(crate) mod counts;
 #[path = "body_soft.rs"]
 pub mod soft;
 #[path = "body_try.rs"]
