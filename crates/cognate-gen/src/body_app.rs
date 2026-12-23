@@ -2148,51 +2148,11 @@ impl T<'_, '_> {
             return Some(out);
         }
         if self.ctx.mode == Mode::Middleware && self.response_var.is_none() {
-            // `$request->header('X-Role') !== $role`: an optional text against a text.
-            return match e {
-                Expr::Binary(op @ (BinOp::Identical | BinOp::NotIdentical), l, r)
-                    if !matches!(&**r, Expr::Null) && !matches!(&**l, Expr::Null) =>
-                {
-                    let Some((lv, lt)) = self.expr(line, l) else {
-                        return Some(None);
-                    };
-                    let Some((rv, rt)) = self.expr(line, r) else {
-                        return Some(None);
-                    };
-                    let (lv, rv, t) = match (&lt, &rt) {
-                        (Ty::Opt(a), b)
-                            if **a == *b && matches!(b, Ty::Str | Ty::Int | Ty::Bool) =>
-                        {
-                            (lv, E::Some(Box::new(rv)), lt.clone())
-                        }
-                        (a, Ty::Opt(b))
-                            if **b == *a && matches!(a, Ty::Str | Ty::Int | Ty::Bool) =>
-                        {
-                            (E::Some(Box::new(lv)), rv, rt.clone())
-                        }
-                        (Ty::Opt(a), Ty::Opt(b)) if a == b => (lv, rv, lt.clone()),
-                        (a, b)
-                            if a == b && matches!(a, Ty::Str | Ty::Int | Ty::Float | Ty::Bool) =>
-                        {
-                            (lv, rv, lt.clone())
-                        }
-                        _ => {
-                            self.app_gap(
-                                line,
-                                "comparison of different or non-scalar types",
-                                format!("{lt:?} and {rt:?}"),
-                            );
-                            return Some(None);
-                        }
-                    };
-                    Some(Some((
-                        E::Binary(*op, Box::new(lv), Box::new(rv), t),
-                        Ty::Bool,
-                    )))
-                }
-                _ => None,
-            };
+            return self.middleware_expr(line, e);
         }
+        // Each longer case is a function of its own. An unoptimized build gives a function's frame
+        // room for the values of all its cases, and this one is on the stack once for each level the
+        // app's code nests.
         match e {
             // `$this->helper(..)`.
             Expr::MethodCall {
@@ -2208,25 +2168,10 @@ impl T<'_, '_> {
             // (Eloquent, models in its signature).
             Expr::MethodCall {
                 object,
-                method,
-                args,
                 nullsafe: false,
-            } if matches!(&**object, Expr::Prop { object: o, name, .. } if php::is_this(o) && self.ctx.injected.contains_key(name)) =>
-            {
-                let Expr::Prop { name, .. } = &**object else {
-                    return None;
-                };
-                let class = self.ctx.injected[name].clone();
-                let php_rt_ok = self
-                    .ctx
-                    .services
-                    .and_then(|c| c.classes.get(&class))
-                    .and_then(|c| c.methods.get(&method.to_ascii_lowercase()))
-                    .is_some_and(|m| m.translated);
-                if php_rt_ok {
-                    return None;
-                }
-                Some(self.call_app(line, &class, method, args, None))
+                ..
+            } if matches!(&**object, Expr::Prop { object: o, name, .. } if php::is_this(o) && self.ctx.injected.contains_key(name)) => {
+                self.injected_service_call(line, e)
             }
             // `$this->registry`, `app(Registry::class)`: a container singleton the app's service
             // providers fill, as they left it.
@@ -2261,102 +2206,23 @@ impl T<'_, '_> {
             // A handler parameter resolved from the container (`TokenIssuer $tokens`).
             Expr::MethodCall {
                 object,
-                method,
-                args,
                 nullsafe: false,
+                ..
             } if matches!(&**object, Expr::Var(v) if self.injected_vars.contains_key(v)) => {
-                let Expr::Var(v) = &**object else {
-                    return None;
-                };
-                let class = self.injected_vars[v].clone();
-                let php_rt_ok = self
-                    .ctx
-                    .services
-                    .and_then(|c| c.classes.get(&class))
-                    .and_then(|c| c.methods.get(&method.to_ascii_lowercase()))
-                    .is_some_and(|m| m.translated);
-                if php_rt_ok {
-                    return Some(self.service_call_class(
-                        line,
-                        class,
-                        format!("${v}->{method}()"),
-                        method,
-                        args,
-                    ));
-                }
-                Some(self.call_app(line, &class, method, args, None))
+                self.injected_var_call(line, e)
             }
             // `config('file.key')`: the value PHP's config files give it (`php_config`).
             Expr::Call(name, args) if name == "config" && args.len() == 1 => {
-                let Some(Expr::Str(key)) = Expr::positional(args, 0) else {
-                    self.app_gap(line, "config() with a computed key", String::new());
-                    return Some(None);
-                };
-                if self.ctx.services.is_none() {
-                    self.app_gap(
-                        line,
-                        "config() in an app without translated services",
-                        format!("`{key}`"),
-                    );
-                    return Some(None);
-                }
-                self.app()?.config_keys.borrow_mut().insert(key.clone());
-                Some(Some((
-                    E::App(Box::new(AppE::Php {
-                        op: "config_json",
-                        args: vec![E::Str(key.clone())],
-                    })),
-                    Ty::Json,
-                )))
+                self.config_value(line, e)
             }
-            Expr::Unary(UnOp::CastString, x) => {
-                let (v, ty) = self.expr(line, x)?;
-                match ty {
-                    Ty::Json => Some(Some((
-                        E::App(Box::new(AppE::Php {
-                            op: "json_text",
-                            args: vec![v],
-                        })),
-                        Ty::Str,
-                    ))),
-                    Ty::Opt(ref t) if **t == Ty::Str => Some(Some((
-                        E::App(Box::new(AppE::Php {
-                            op: "opt_text_or_empty",
-                            args: vec![v],
-                        })),
-                        Ty::Str,
-                    ))),
-                    _ => None,
-                }
-            }
+            Expr::Unary(UnOp::CastString, _) => self.string_cast_of_app_value(line, e),
             // `app(Class::class)->method(..)`.
             Expr::MethodCall {
                 object,
-                method,
-                args,
                 nullsafe: false,
-            } if matches!(&**object, Expr::Call(n, a) if n == "app" && a.len() == 1 && matches!(&a[0].value, Expr::ClassName(_))) =>
-            {
-                let Expr::Call(_, a) = &**object else {
-                    return None;
-                };
-                let Expr::ClassName(class) = &a[0].value else {
-                    return None;
-                };
-                // A container singleton (or value class) whose method the services rules
-                // translate in full: the island reads it (`cognate_booted()`), as for an injected
-                // one.
-                let class = class.trim_start_matches('\\').to_owned();
-                let php_rt_ok = self.ctx.services.is_some_and(|c| {
-                    c.world.as_ref().is_some_and(|w| {
-                        (w.booted(&class) || w.value_class(&class))
-                            && w.fully_translated(&class, &method.to_ascii_lowercase())
-                    })
-                });
-                if php_rt_ok {
-                    return None;
-                }
-                Some(self.call_app(line, &class, method, args, None))
+                ..
+            } if matches!(&**object, Expr::Call(n, a) if n == "app" && a.len() == 1 && matches!(&a[0].value, Expr::ClassName(_))) => {
+                self.resolved_service_call(line, e)
             }
             // The request: attributes, input, query.
             Expr::MethodCall {
@@ -2370,46 +2236,13 @@ impl T<'_, '_> {
             Expr::MethodCall {
                 object,
                 method,
-                args,
                 nullsafe: false,
+                ..
             } if self.is_request(object)
                 && matches!(method.as_str(), "input" | "query")
                 && self.ctx.mode != Mode::Middleware =>
             {
-                let Some(Expr::Str(key)) = Expr::positional(args, 0) else {
-                    self.app_gap(line, "$request->input() with a computed key", String::new());
-                    return Some(None);
-                };
-                if key.contains('.') || key.contains('*') || args.len() > 2 {
-                    self.app_gap(
-                        line,
-                        "$request->input() with a dotted key or a default",
-                        String::new(),
-                    );
-                    return Some(None);
-                }
-                self.needs_request = true;
-                self.uses.input = true;
-                let base = if method == "input" {
-                    E::Input(key.clone())
-                } else {
-                    E::App(Box::new(AppE::QueryParam(key.clone())))
-                };
-                match Expr::positional(args, 1) {
-                    None => Some(Some((base, Ty::Opt(Box::new(Ty::Str))))),
-                    Some(Expr::Str(d)) => Some(Some((
-                        E::UnwrapOr(Box::new(base), Box::new(E::Str(d.clone()))),
-                        Ty::Str,
-                    ))),
-                    Some(_) => {
-                        self.app_gap(
-                            line,
-                            "$request->input() with a computed default",
-                            String::new(),
-                        );
-                        Some(None)
-                    }
-                }
+                self.request_input(line, e)
             }
             // `$request->boolean('key')`: `filter_var($request->input('key', false),
             // FILTER_VALIDATE_BOOLEAN)` (Laravel 13 `InteractsWithInput::boolean`), on the input as
@@ -2418,36 +2251,13 @@ impl T<'_, '_> {
             Expr::MethodCall {
                 object,
                 method,
-                args,
                 nullsafe: false,
+                ..
             } if self.is_request(object)
                 && method == "boolean"
                 && self.ctx.mode != Mode::Middleware =>
             {
-                let key = match (Expr::positional(args, 0), Expr::positional(args, 1)) {
-                    (Some(Expr::Str(k)), None | Some(Expr::Bool(false)))
-                        if args.len() <= 2 && !k.contains('.') && !k.contains('*') =>
-                    {
-                        k.clone()
-                    }
-                    _ => {
-                        self.app_gap(
-                            line,
-                            "$request->boolean() with a computed or dotted key, or a default other than false",
-                            String::new(),
-                        );
-                        return Some(None);
-                    }
-                };
-                self.needs_request = true;
-                self.uses.input = true;
-                Some(Some((
-                    E::App(Box::new(AppE::Php {
-                        op: "filter_bool",
-                        args: vec![E::Input(key)],
-                    })),
-                    Ty::Bool,
-                )))
+                self.request_boolean(line, e)
             }
             // `$request->integer('key', $default)` (Laravel 13 `InteractsWithData::integer`):
             // `intval($request->input($key, $default))`, the input as the global `TrimStrings` and
@@ -2455,53 +2265,13 @@ impl T<'_, '_> {
             Expr::MethodCall {
                 object,
                 method,
-                args,
                 nullsafe: false,
+                ..
             } if self.is_request(object)
                 && method == "integer"
                 && self.ctx.mode != Mode::Middleware =>
             {
-                let key = match Expr::positional(args, 0) {
-                    Some(Expr::Str(k))
-                        if args.len() <= 2 && !k.contains('.') && !k.contains('*') =>
-                    {
-                        k.clone()
-                    }
-                    _ => {
-                        self.app_gap(
-                            line,
-                            "$request->integer() with a computed or dotted key",
-                            String::new(),
-                        );
-                        return Some(None);
-                    }
-                };
-                let default = match Expr::positional(args, 1) {
-                    None => E::Int(0),
-                    Some(d) => {
-                        let Some((v, t)) = self.expr(line, d) else {
-                            return Some(None);
-                        };
-                        if t != Ty::Int {
-                            self.app_gap(
-                                line,
-                                "$request->integer() with a default that isn't an integer",
-                                String::new(),
-                            );
-                            return Some(None);
-                        }
-                        v
-                    }
-                };
-                self.needs_request = true;
-                self.uses.input = true;
-                Some(Some((
-                    E::App(Box::new(AppE::Php {
-                        op: "input_integer",
-                        args: vec![E::App(Box::new(AppE::InputValue(key))), default],
-                    })),
-                    Ty::Int,
-                )))
+                self.request_integer(line, e)
             }
             // `$request->route('name')`: the matched route's parameter as text (PHP's route
             // parameters are the decoded path segments; no binding is registered for them).
@@ -2532,12 +2302,7 @@ impl T<'_, '_> {
                     && !args[0].spread
                     && args[0].name.is_none() =>
             {
-                let (v, ty) = self.expr(line, &args[0].value)?;
-                if ty != Ty::Str {
-                    self.app_gap(line, "url() of something other than text", String::new());
-                    return Some(None);
-                }
-                Some(Some((E::App(Box::new(AppE::Url(Box::new(v)))), Ty::Str)))
+                self.url_of_path(line, e)
             }
             // `request()->ip()` / `request()?->ip()` in one of the app's functions: the client's
             // address of the request the function runs in (`crate::request_context`; none outside
@@ -2574,166 +2339,22 @@ impl T<'_, '_> {
                     Ty::Opt(Box::new(Ty::Str)),
                 )))
             }
-            Expr::Binary(op @ (BinOp::Identical | BinOp::NotIdentical), l, r)
+            Expr::Binary(BinOp::Identical | BinOp::NotIdentical, l, r)
                 if matches!(&**r, Expr::Null) || matches!(&**l, Expr::Null) =>
             {
-                let other = if matches!(&**r, Expr::Null) { l } else { r };
-                let is_null = *op == BinOp::Identical;
-                // `$m->f === null` uses no value of `f` but its nullness.
-                self.null_test = matches!(&**other, Expr::Prop { object, .. } if matches!(&**object, Expr::Var(_)));
-                let read = self.expr(line, other);
-                self.null_test = false;
-                let (v, ty) = read?;
-                match ty {
-                    Ty::Opt(_) | Ty::OptModel(_) => {
-                        Some(Some((E::IsNull(Box::new(v), is_null), Ty::Bool)))
-                    }
-                    Ty::Json => {
-                        let test = E::App(Box::new(AppE::Php {
-                            op: "json_is_null",
-                            args: vec![v],
-                        }));
-                        Some(Some((
-                            if is_null {
-                                test
-                            } else {
-                                E::Not(Box::new(test))
-                            },
-                            Ty::Bool,
-                        )))
-                    }
-                    // A value that can't be null: the comparison is constant, as in PHP.
-                    Ty::Str | Ty::Int | Ty::Float | Ty::Bool | Ty::Model(_) | Ty::Time => {
-                        Some(Some((E::Bool(!is_null), Ty::Bool)))
-                    }
-                    _ => None,
-                }
+                self.app_null_test(line, e)
             }
-            Expr::Binary(op @ (BinOp::Identical | BinOp::NotIdentical), l, r) => {
-                // An optional value against a value of its type: `null !== $x` holds.
-                let (lv, lt) = self.expr(line, l)?;
-                let (rv, rt) = self.expr(line, r)?;
-                self.note_comparison(&lt, &rt);
-                let (lv, rv, t) = match (&lt, &rt) {
-                    (Ty::Opt(a), b) if **a == *b && matches!(b, Ty::Str | Ty::Int | Ty::Bool) => {
-                        (lv, E::Some(Box::new(rv)), lt.clone())
-                    }
-                    (a, Ty::Opt(b)) if **b == *a && matches!(a, Ty::Str | Ty::Int | Ty::Bool) => {
-                        (E::Some(Box::new(lv)), rv, rt.clone())
-                    }
-                    (Ty::Opt(a), Ty::Opt(b)) if a == b => (lv, rv, lt.clone()),
-                    (Ty::Json, other) | (other, Ty::Json)
-                        if matches!(other, Ty::Str | Ty::Int | Ty::Bool | Ty::Json) =>
-                    {
-                        let (a, b) = (self.to_json(lv, &lt), self.to_json(rv, &rt));
-                        let test = E::App(Box::new(AppE::Php {
-                            op: "identical_json",
-                            args: vec![a, b],
-                        }));
-                        return Some(Some((
-                            if *op == BinOp::Identical {
-                                test
-                            } else {
-                                E::Not(Box::new(test))
-                            },
-                            Ty::Bool,
-                        )));
-                    }
-                    (a, b) if a == b && matches!(a, Ty::Str | Ty::Int | Ty::Float | Ty::Bool) => {
-                        return Some(Some((
-                            E::Binary(*op, Box::new(lv), Box::new(rv), lt),
-                            Ty::Bool,
-                        )));
-                    }
-                    _ => return None,
-                };
-                Some(Some((
-                    E::Binary(*op, Box::new(lv), Box::new(rv), t),
-                    Ty::Bool,
-                )))
+            Expr::Binary(BinOp::Identical | BinOp::NotIdentical, _, _) => {
+                self.app_identity(line, e)
             }
             // `&&`, `||`, `!` and `?:` on values PHP calls true or false.
-            Expr::Binary(op @ (BinOp::And | BinOp::Or), l, r) => {
-                let (lv, lt) = self.expr(line, l)?;
-                let lv = self.truthy(line, lv, &lt)?;
-                let (rv, rt) = self.expr(line, r)?;
-                let rv = self.truthy(line, rv, &rt)?;
-                Some(Some((
-                    E::Binary(*op, Box::new(lv), Box::new(rv), Ty::Bool),
-                    Ty::Bool,
-                )))
-            }
+            Expr::Binary(BinOp::And | BinOp::Or, _, _) => self.app_logic(line, e),
             Expr::Unary(UnOp::Not, x) => {
                 let (v, ty) = self.expr(line, x)?;
                 let v = self.truthy(line, v, &ty)?;
                 Some(Some((E::Not(Box::new(v)), Ty::Bool)))
             }
-            Expr::Ternary {
-                cond,
-                then: Some(then),
-                otherwise,
-            } => {
-                if let Some(out) = self.narrowing_ternary(line, cond, then, otherwise) {
-                    return Some(out);
-                }
-                let (c, ct) = self.expr(line, cond)?;
-                let c = self.truthy(line, c, &ct)?;
-                let (mut a, mut at) = self.expr(line, then)?;
-                let (mut b2, mut bt) = self.expr(line, otherwise)?;
-                // `$x ? $query->get() : collect()` (or `[]`): the empty branch is an empty list of
-                // the other branch's models.
-                let empty_list = |e: &Expr| {
-                    matches!(e, Expr::Call(n, a) if n == "collect" && a.is_empty())
-                        || matches!(e, Expr::Array(items) if items.is_empty())
-                };
-                if let Ty::Models(m) = &at
-                    && empty_list(otherwise)
-                {
-                    b2 = E::App(Box::new(AppE::Php {
-                        op: "empty_vec",
-                        args: vec![],
-                    }));
-                    bt = Ty::Models(m.clone());
-                } else if let Ty::Models(m) = &bt
-                    && empty_list(then)
-                {
-                    a = E::App(Box::new(AppE::Php {
-                        op: "empty_vec",
-                        args: vec![],
-                    }));
-                    at = Ty::Models(m.clone());
-                }
-                let ty = if at == bt {
-                    at.clone()
-                } else {
-                    match unify(&[at.clone(), bt.clone()]) {
-                        Some(t) => t,
-                        None => match (&at, &bt) {
-                            (Ty::Model(m), Ty::Null) | (Ty::Null, Ty::Model(m)) => {
-                                Ty::OptModel(m.clone())
-                            }
-                            // `$ok ? now() : null` (a nullable timestamp column's value).
-                            (Ty::Time, Ty::Null) | (Ty::Null, Ty::Time) => {
-                                Ty::Opt(Box::new(Ty::Time))
-                            }
-                            _ => {
-                                self.app_gap(
-                                    line,
-                                    "ternary with branches of different types",
-                                    format!("{at:?} / {bt:?}"),
-                                );
-                                return Some(None);
-                            }
-                        },
-                    }
-                };
-                let a = self.coerce(line, a, &at, &ty)?;
-                let b2 = self.coerce(line, b2, &bt, &ty)?;
-                Some(Some((
-                    E::IfElse(Box::new(c), Box::new(a), Box::new(b2)),
-                    ty,
-                )))
-            }
+            Expr::Ternary { then: Some(_), .. } => self.app_ternary(line, e),
             // `$tenant->getTenantKey()` on a stancl/tenancy tenant model (v0.11): stancl's
             // `Tenant::getTenantKey()` is `$this->getAttribute($this->getTenantKeyName())`, and
             // `getTenantKeyName()` is `'id'` (vendor/stancl/tenancy/src/Database/Models/Tenant.php
@@ -2747,12 +2368,7 @@ impl T<'_, '_> {
                 && args.is_empty()
                 && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(m)) if self.tenant_key_is_id(m))) =>
             {
-                let read = Expr::Prop {
-                    object: object.clone(),
-                    name: "id".to_owned(),
-                    nullsafe: false,
-                };
-                Some(self.expr(line, &read))
+                self.model_tenant_key(line, e)
             }
             // stancl/tenancy's `tenant()?->getTenantKey()` / `tenant('id')` and
             // `tenancy()->initialized`: the tenant the bridge put around the request.
@@ -2790,23 +2406,7 @@ impl T<'_, '_> {
                     && args.len() == 2
                     && args.iter().all(|a| a.name.is_none() && !a.spread) =>
             {
-                let (sep, st) = self.expr(line, &args[0].value)?;
-                let (arr, at) = self.expr(line, &args[1].value)?;
-                if st != Ty::Str || at != Ty::Json {
-                    self.app_gap(
-                        line,
-                        "implode() of something other than text and an array",
-                        format!("{st:?}, {at:?}"),
-                    );
-                    return Some(None);
-                }
-                Some(Some((
-                    E::App(Box::new(AppE::Php {
-                        op: "implode",
-                        args: vec![sep, arr],
-                    })),
-                    Ty::Str,
-                )))
+                self.implode_call(line, e)
             }
             Expr::Prop { object, name, .. }
                 if name == "initialized"
@@ -2824,97 +2424,14 @@ impl T<'_, '_> {
             Expr::Call(name, args)
                 if name == "in_array" && (args.len() == 2 || args.len() == 3) =>
             {
-                let strict = matches!(Expr::positional(args, 2), Some(Expr::Bool(true)));
-                let (n, nt) = self.expr(line, Expr::positional(args, 0)?)?;
-                let (h, ht) = self.expr(line, Expr::positional(args, 1)?)?;
-                self.note_comparison(&nt, &ht);
-                if ht != Ty::Json {
-                    self.app_gap(
-                        line,
-                        "in_array() on something other than an array",
-                        String::new(),
-                    );
-                    return Some(None);
-                }
-                let n = self.to_json(n, &nt);
-                Some(Some((
-                    E::App(Box::new(AppE::Php {
-                        op: if strict {
-                            "in_array_strict"
-                        } else {
-                            "in_array_loose"
-                        },
-                        args: vec![n, h],
-                    })),
-                    Ty::Bool,
-                )))
+                self.in_array_call(line, e)
             }
-            Expr::Empty(x) => {
-                let (v, ty) = self.expr(line, x)?;
-                let op = match ty {
-                    Ty::Json => "json_empty",
-                    Ty::Opt(ref i) if **i == Ty::Int => "opt_int_empty",
-                    Ty::Opt(ref i) if **i == Ty::Str => "opt_text_empty",
-                    Ty::Str => "text_empty",
-                    Ty::Int => "int_empty",
-                    _ => {
-                        self.app_gap(line, "empty() of this type", String::new());
-                        return Some(None);
-                    }
-                };
-                Some(Some((
-                    E::App(Box::new(AppE::Php { op, args: vec![v] })),
-                    Ty::Bool,
-                )))
-            }
-            Expr::Unary(UnOp::CastInt, x) => {
-                let (v, ty) = self.expr(line, x)?;
-                match ty {
-                    Ty::Int => Some(Some((v, Ty::Int))),
-                    Ty::Json => Some(Some((
-                        E::App(Box::new(AppE::Php {
-                            op: "json_int",
-                            args: vec![v],
-                        })),
-                        Ty::Int,
-                    ))),
-                    _ => None,
-                }
-            }
+            Expr::Empty(_) => self.empty_test(line, e),
+            Expr::Unary(UnOp::CastInt, _) => self.app_int_cast(line, e),
             Expr::Binary(BinOp::Coalesce, l, r) => self.coalesce(line, l, r),
-            Expr::Binary(BinOp::Add, l, r) => {
-                // `$array + [...]`: PHP's array union.
-                let (lv, lt) = self.expr(line, l)?;
-                if lt != Ty::Json {
-                    return None;
-                }
-                let (rv, rt) = self.expr(line, r)?;
-                let rv = self.to_json(rv, &rt);
-                Some(Some((
-                    E::App(Box::new(AppE::Php {
-                        op: "json_union",
-                        args: vec![lv, rv],
-                    })),
-                    Ty::Json,
-                )))
-            }
+            Expr::Binary(BinOp::Add, _, _) => self.app_sum(line, e),
             Expr::Call(name, args) if name == "bin2hex" && args.len() == 1 => {
-                match Expr::positional(args, 0) {
-                    Some(Expr::Call(r, a)) if r == "random_bytes" && a.len() == 1 => {
-                        let (n, nt) = self.expr(line, Expr::positional(a, 0)?)?;
-                        if nt != Ty::Int {
-                            return None;
-                        }
-                        Some(Some((
-                            E::App(Box::new(AppE::Php {
-                                op: "random_hex",
-                                args: vec![n],
-                            })),
-                            Ty::Str,
-                        )))
-                    }
-                    _ => None,
-                }
+                self.bin2hex_call(line, e)
             }
             Expr::Call(name, args) if name == "now" && args.is_empty() => {
                 Some(Some((E::Now, Ty::Time)))
@@ -2927,73 +2444,21 @@ impl T<'_, '_> {
                 Ty::Json,
             ))),
             Expr::Call(name, args) if (name == "max" || name == "min") && args.len() == 2 => {
-                let (a, at) = self.expr(line, Expr::positional(args, 0)?)?;
-                let (b, bt) = self.expr(line, Expr::positional(args, 1)?)?;
-                if at == Ty::Int && bt == Ty::Int {
-                    return Some(Some((E::Func(name.clone(), vec![a, b]), Ty::Int)));
-                }
-                None
+                self.min_max_call(line, e)
             }
             Expr::MethodCall {
-                object,
                 method,
                 args,
                 nullsafe: false,
-            } if method == "format" && args.len() == 1 => {
-                let (o, ot) = self.expr(line, object)?;
-                if ot != Ty::Time {
-                    return None;
-                }
-                let Some(Expr::Str(fmt)) = Expr::positional(args, 0) else {
-                    self.app_gap(line, "format() with a computed format", String::new());
-                    return Some(None);
-                };
-                if let Some(c) = fmt
-                    .chars()
-                    .find(|c| c.is_ascii_alphabetic() && !PHP_DATE_LETTERS.contains(*c))
-                {
-                    self.app_gap(
-                        line,
-                        "date format letter not translated yet",
-                        format!("`{c}` in `{fmt}`"),
-                    );
-                    return Some(None);
-                }
-                Some(Some((
-                    E::App(Box::new(AppE::Clock {
-                        op: "format",
-                        args: vec![o, E::Str(fmt.clone())],
-                    })),
-                    Ty::Str,
-                )))
-            }
+                ..
+            } if method == "format" && args.len() == 1 => self.date_format_call(line, e),
             Expr::MethodCall {
-                object,
                 method,
                 args,
                 nullsafe: false,
+                ..
             } if (method == "isPast" || method == "isFuture") && args.is_empty() => {
-                let (o, ot) = self.expr(line, object)?;
-                let o = match ot {
-                    Ty::Time => o,
-                    // Called on a value that may be null: PHP's `Error` when it is.
-                    Ty::Opt(ref t) if **t == Ty::Time => E::App(Box::new(AppE::Php {
-                        op: "must_some",
-                        args: vec![o, E::Str(method.to_string())],
-                    })),
-                    _ => return None,
-                };
-                Some(Some((
-                    E::App(Box::new(AppE::Clock {
-                        op: if method == "isPast" {
-                            "is_past"
-                        } else {
-                            "is_future"
-                        },
-                        args: vec![o],
-                    })),
-                    Ty::Bool,
-                )))
+                self.past_or_future(line, e)
             }
             // Model fields and relations.
             Expr::Prop {
@@ -3002,23 +2467,11 @@ impl T<'_, '_> {
                 nullsafe,
             } if !php::is_this(object) => self.prop(line, object, name, *nullsafe),
             Expr::MethodCall {
-                object,
                 method,
                 args,
                 nullsafe: false,
-            } if method == "fresh" && args.is_empty() => {
-                let (o, ty) = self.expr(line, object)?;
-                let Ty::Model(m) = ty else {
-                    return None;
-                };
-                Some(Some((
-                    E::App(Box::new(AppE::Fresh {
-                        model: m.clone(),
-                        of: Box::new(o),
-                    })),
-                    Ty::OptModel(m),
-                )))
-            }
+                ..
+            } if method == "fresh" && args.is_empty() => self.fresh_model(line, e),
             // `$model->fresh()->loadMissing(..)` / `->load(..)` as a value, before the query rules
             // read `fresh()` as the start of a chain (`load_value`).
             Expr::MethodCall {
@@ -3034,35 +2487,11 @@ impl T<'_, '_> {
             // `$model->getKey()`: `getAttribute($this->getKeyName())`, the key attribute as a
             // property read gives it.
             Expr::MethodCall {
-                object,
                 method,
                 args,
                 nullsafe: false,
-            } if method == "getKey" && args.is_empty() => {
-                let Some((o, ty)) = self.expr(line, object) else {
-                    return Some(None);
-                };
-                if ty == Ty::PhpUser {
-                    return Some(Some((
-                        E::App(Box::new(AppE::GuardUserGet {
-                            of: Box::new(o),
-                            what: "key",
-                            name: String::new(),
-                        })),
-                        Ty::Json,
-                    )));
-                }
-                let Ty::Model(m) = ty else {
-                    return None;
-                };
-                let model = self.app()?.model(&m).cloned()?;
-                let key = model
-                    .fields
-                    .iter()
-                    .find(|f| f.key)
-                    .map_or_else(|| "id".to_owned(), |f| column_of(f).to_owned());
-                self.prop(line, object, &key, false)
-            }
+                ..
+            } if method == "getKey" && args.is_empty() => self.model_key_value(line, e),
             // `$model->getAttributes()` in an observer the create calls: the raw attributes it left.
             Expr::MethodCall {
                 object,
@@ -3104,80 +2533,18 @@ impl T<'_, '_> {
                 && matches!(&args[0].value, Expr::Str(_))
                 && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
             {
-                let Expr::Str(attr) = &args[0].value else {
-                    return None;
-                };
-                let Some(Ty::Model(m)) = self
-                    .vars
-                    .get(match &**object {
-                        Expr::Var(v) => v,
-                        _ => return None,
-                    })
-                    .cloned()
-                else {
-                    return None;
-                };
-                let model = self.app()?.model(&m).cloned()?;
-                let known = model.fields.iter().any(|f| column_of(f) == attr.as_str())
-                    || model.relations.iter().any(|r| r.php_name == *attr);
-                if !known {
-                    if self.has_accessor(&model.class, attr) {
-                        self.app_gap(
-                            line,
-                            "getAttribute() of an accessor",
-                            format!("`{}::{attr}`", model.name),
-                        );
-                        return Some(None);
-                    }
-                    // A column the model leaves out: nothing holds its value (as `$m->col`).
-                    if let Some((column, why)) = model.left_out.iter().find(|(c, _)| c == attr) {
-                        self.app_gap(
-                            line,
-                            "read of a column the model leaves out",
-                            format!("`{}.{column}` ({why})", model.table),
-                        );
-                        return Some(None);
-                    }
-                    return Some(Some((
-                        E::App(Box::new(AppE::Php {
-                            op: "null_json",
-                            args: vec![],
-                        })),
-                        Ty::Json,
-                    )));
-                }
-                self.prop(line, object, attr, false)
+                self.model_attribute(line, e)
             }
             // A guard user's `getAuthIdentifier()`, `getAttribute('name')` and `->name`.
             Expr::MethodCall {
                 object,
                 method,
-                args,
                 nullsafe: false,
+                ..
             } if matches!(method.as_str(), "getAuthIdentifier" | "getAttribute")
                 && matches!(&**object, Expr::Var(v) if self.vars.get(v) == Some(&Ty::PhpUser)) =>
             {
-                let (o, _) = self.expr(line, object)?;
-                if method == "getAuthIdentifier" && args.is_empty() {
-                    return Some(Some((
-                        E::App(Box::new(AppE::GuardUserGet {
-                            of: Box::new(o),
-                            what: "key",
-                            name: String::new(),
-                        })),
-                        Ty::Json,
-                    )));
-                }
-                let Some(Expr::Str(attr)) = Expr::positional(args, 0).filter(|_| args.len() == 1)
-                else {
-                    self.app_gap(
-                        line,
-                        "getAttribute() with a computed name on a PHP user",
-                        String::new(),
-                    );
-                    return Some(None);
-                };
-                Some(self.guard_attribute(line, o, attr))
+                self.php_user_value(line, e)
             }
             Expr::Prop {
                 object,
@@ -3189,24 +2556,7 @@ impl T<'_, '_> {
             }
             // `get_class($model)` (and `$model::class`): the model's PHP class.
             Expr::Call(name, args) if name == "get_class" && args.len() == 1 => {
-                let Some((o, ty)) = self.expr(line, &args[0].value) else {
-                    return Some(None);
-                };
-                if ty == Ty::PhpUser {
-                    return Some(Some((
-                        E::App(Box::new(AppE::GuardUserGet {
-                            of: Box::new(o),
-                            what: "class",
-                            name: String::new(),
-                        })),
-                        Ty::Str,
-                    )));
-                }
-                let Ty::Model(m) = ty else {
-                    return None;
-                };
-                let class = self.app()?.model(&m)?.class.clone();
-                Some(Some((E::Str(class), Ty::Str)))
+                self.get_class_call(line, e)
             }
             // Collections of models: `->map(fn)->values()->all()`.
             Expr::MethodCall {
@@ -3254,6 +2604,896 @@ impl T<'_, '_> {
             }
             _ => None,
         }
+    }
+
+    /// `$request->header('X-Role') !== $role`: an optional text against a text.
+    fn middleware_expr(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        match e {
+            Expr::Binary(op @ (BinOp::Identical | BinOp::NotIdentical), l, r)
+                if !matches!(&**r, Expr::Null) && !matches!(&**l, Expr::Null) =>
+            {
+                let Some((lv, lt)) = self.expr(line, l) else {
+                    return Some(None);
+                };
+                let Some((rv, rt)) = self.expr(line, r) else {
+                    return Some(None);
+                };
+                let (lv, rv, t) = match (&lt, &rt) {
+                    (Ty::Opt(a), b) if **a == *b && matches!(b, Ty::Str | Ty::Int | Ty::Bool) => {
+                        (lv, E::Some(Box::new(rv)), lt.clone())
+                    }
+                    (a, Ty::Opt(b)) if **b == *a && matches!(a, Ty::Str | Ty::Int | Ty::Bool) => {
+                        (E::Some(Box::new(lv)), rv, rt.clone())
+                    }
+                    (Ty::Opt(a), Ty::Opt(b)) if a == b => (lv, rv, lt.clone()),
+                    (a, b) if a == b && matches!(a, Ty::Str | Ty::Int | Ty::Float | Ty::Bool) => {
+                        (lv, rv, lt.clone())
+                    }
+                    _ => {
+                        self.app_gap(
+                            line,
+                            "comparison of different or non-scalar types",
+                            format!("{lt:?} and {rt:?}"),
+                        );
+                        return Some(None);
+                    }
+                };
+                Some(Some((
+                    E::Binary(*op, Box::new(lv), Box::new(rv), t),
+                    Ty::Bool,
+                )))
+            }
+            _ => None,
+        }
+    }
+
+    fn injected_service_call(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            object,
+            method,
+            args,
+            nullsafe: false,
+        } = e
+        else {
+            return None;
+        };
+        let Expr::Prop { name, .. } = &**object else {
+            return None;
+        };
+        let class = self.ctx.injected[name].clone();
+        let php_rt_ok = self
+            .ctx
+            .services
+            .and_then(|c| c.classes.get(&class))
+            .and_then(|c| c.methods.get(&method.to_ascii_lowercase()))
+            .is_some_and(|m| m.translated);
+        if php_rt_ok {
+            return None;
+        }
+        Some(self.call_app(line, &class, method, args, None))
+    }
+
+    fn injected_var_call(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            object,
+            method,
+            args,
+            nullsafe: false,
+        } = e
+        else {
+            return None;
+        };
+        let Expr::Var(v) = &**object else {
+            return None;
+        };
+        let class = self.injected_vars[v].clone();
+        let php_rt_ok = self
+            .ctx
+            .services
+            .and_then(|c| c.classes.get(&class))
+            .and_then(|c| c.methods.get(&method.to_ascii_lowercase()))
+            .is_some_and(|m| m.translated);
+        if php_rt_ok {
+            return Some(self.service_call_class(
+                line,
+                class,
+                format!("${v}->{method}()"),
+                method,
+                args,
+            ));
+        }
+        Some(self.call_app(line, &class, method, args, None))
+    }
+
+    fn config_value(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Call(_, args) = e else {
+            return None;
+        };
+        let Some(Expr::Str(key)) = Expr::positional(args, 0) else {
+            self.app_gap(line, "config() with a computed key", String::new());
+            return Some(None);
+        };
+        if self.ctx.services.is_none() {
+            self.app_gap(
+                line,
+                "config() in an app without translated services",
+                format!("`{key}`"),
+            );
+            return Some(None);
+        }
+        self.app()?.config_keys.borrow_mut().insert(key.clone());
+        Some(Some((
+            E::App(Box::new(AppE::Php {
+                op: "config_json",
+                args: vec![E::Str(key.clone())],
+            })),
+            Ty::Json,
+        )))
+    }
+
+    fn string_cast_of_app_value(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Unary(UnOp::CastString, x) = e else {
+            return None;
+        };
+        let (v, ty) = self.expr(line, x)?;
+        match ty {
+            Ty::Json => Some(Some((
+                E::App(Box::new(AppE::Php {
+                    op: "json_text",
+                    args: vec![v],
+                })),
+                Ty::Str,
+            ))),
+            Ty::Opt(ref t) if **t == Ty::Str => Some(Some((
+                E::App(Box::new(AppE::Php {
+                    op: "opt_text_or_empty",
+                    args: vec![v],
+                })),
+                Ty::Str,
+            ))),
+            _ => None,
+        }
+    }
+
+    fn resolved_service_call(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            object,
+            method,
+            args,
+            nullsafe: false,
+        } = e
+        else {
+            return None;
+        };
+        let Expr::Call(_, a) = &**object else {
+            return None;
+        };
+        let Expr::ClassName(class) = &a[0].value else {
+            return None;
+        };
+        // A container singleton (or value class) whose method the services rules
+        // translate in full: the island reads it (`cognate_booted()`), as for an injected
+        // one.
+        let class = class.trim_start_matches('\\').to_owned();
+        let php_rt_ok = self.ctx.services.is_some_and(|c| {
+            c.world.as_ref().is_some_and(|w| {
+                (w.booted(&class) || w.value_class(&class))
+                    && w.fully_translated(&class, &method.to_ascii_lowercase())
+            })
+        });
+        if php_rt_ok {
+            return None;
+        }
+        Some(self.call_app(line, &class, method, args, None))
+    }
+
+    fn request_input(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            method,
+            args,
+            nullsafe: false,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        let Some(Expr::Str(key)) = Expr::positional(args, 0) else {
+            self.app_gap(line, "$request->input() with a computed key", String::new());
+            return Some(None);
+        };
+        if key.contains('.') || key.contains('*') || args.len() > 2 {
+            self.app_gap(
+                line,
+                "$request->input() with a dotted key or a default",
+                String::new(),
+            );
+            return Some(None);
+        }
+        self.needs_request = true;
+        self.uses.input = true;
+        let base = if method == "input" {
+            E::Input(key.clone())
+        } else {
+            E::App(Box::new(AppE::QueryParam(key.clone())))
+        };
+        match Expr::positional(args, 1) {
+            None => Some(Some((base, Ty::Opt(Box::new(Ty::Str))))),
+            Some(Expr::Str(d)) => Some(Some((
+                E::UnwrapOr(Box::new(base), Box::new(E::Str(d.clone()))),
+                Ty::Str,
+            ))),
+            Some(_) => {
+                self.app_gap(
+                    line,
+                    "$request->input() with a computed default",
+                    String::new(),
+                );
+                Some(None)
+            }
+        }
+    }
+
+    fn request_boolean(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            args,
+            nullsafe: false,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        let key = match (Expr::positional(args, 0), Expr::positional(args, 1)) {
+            (Some(Expr::Str(k)), None | Some(Expr::Bool(false)))
+                if args.len() <= 2 && !k.contains('.') && !k.contains('*') =>
+            {
+                k.clone()
+            }
+            _ => {
+                self.app_gap(
+                    line,
+                    "$request->boolean() with a computed or dotted key, or a default other than false",
+                    String::new(),
+                );
+                return Some(None);
+            }
+        };
+        self.needs_request = true;
+        self.uses.input = true;
+        Some(Some((
+            E::App(Box::new(AppE::Php {
+                op: "filter_bool",
+                args: vec![E::Input(key)],
+            })),
+            Ty::Bool,
+        )))
+    }
+
+    fn request_integer(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            args,
+            nullsafe: false,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        let key = match Expr::positional(args, 0) {
+            Some(Expr::Str(k)) if args.len() <= 2 && !k.contains('.') && !k.contains('*') => {
+                k.clone()
+            }
+            _ => {
+                self.app_gap(
+                    line,
+                    "$request->integer() with a computed or dotted key",
+                    String::new(),
+                );
+                return Some(None);
+            }
+        };
+        let default = match Expr::positional(args, 1) {
+            None => E::Int(0),
+            Some(d) => {
+                let Some((v, t)) = self.expr(line, d) else {
+                    return Some(None);
+                };
+                if t != Ty::Int {
+                    self.app_gap(
+                        line,
+                        "$request->integer() with a default that isn't an integer",
+                        String::new(),
+                    );
+                    return Some(None);
+                }
+                v
+            }
+        };
+        self.needs_request = true;
+        self.uses.input = true;
+        Some(Some((
+            E::App(Box::new(AppE::Php {
+                op: "input_integer",
+                args: vec![E::App(Box::new(AppE::InputValue(key))), default],
+            })),
+            Ty::Int,
+        )))
+    }
+
+    fn url_of_path(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Call(_, args) = e else {
+            return None;
+        };
+        let (v, ty) = self.expr(line, &args[0].value)?;
+        if ty != Ty::Str {
+            self.app_gap(line, "url() of something other than text", String::new());
+            return Some(None);
+        }
+        Some(Some((E::App(Box::new(AppE::Url(Box::new(v)))), Ty::Str)))
+    }
+
+    fn app_null_test(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Binary(op @ (BinOp::Identical | BinOp::NotIdentical), l, r) = e else {
+            return None;
+        };
+        let other = if matches!(&**r, Expr::Null) { l } else { r };
+        let is_null = *op == BinOp::Identical;
+        // `$m->f === null` uses no value of `f` but its nullness.
+        self.null_test =
+            matches!(&**other, Expr::Prop { object, .. } if matches!(&**object, Expr::Var(_)));
+        let read = self.expr(line, other);
+        self.null_test = false;
+        let (v, ty) = read?;
+        match ty {
+            Ty::Opt(_) | Ty::OptModel(_) => Some(Some((E::IsNull(Box::new(v), is_null), Ty::Bool))),
+            Ty::Json => {
+                let test = E::App(Box::new(AppE::Php {
+                    op: "json_is_null",
+                    args: vec![v],
+                }));
+                Some(Some((
+                    if is_null {
+                        test
+                    } else {
+                        E::Not(Box::new(test))
+                    },
+                    Ty::Bool,
+                )))
+            }
+            // A value that can't be null: the comparison is constant, as in PHP.
+            Ty::Str | Ty::Int | Ty::Float | Ty::Bool | Ty::Model(_) | Ty::Time => {
+                Some(Some((E::Bool(!is_null), Ty::Bool)))
+            }
+            _ => None,
+        }
+    }
+
+    fn app_identity(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Binary(op @ (BinOp::Identical | BinOp::NotIdentical), l, r) = e else {
+            return None;
+        };
+        // An optional value against a value of its type: `null !== $x` holds.
+        let (lv, lt) = self.expr(line, l)?;
+        let (rv, rt) = self.expr(line, r)?;
+        self.note_comparison(&lt, &rt);
+        let (lv, rv, t) = match (&lt, &rt) {
+            (Ty::Opt(a), b) if **a == *b && matches!(b, Ty::Str | Ty::Int | Ty::Bool) => {
+                (lv, E::Some(Box::new(rv)), lt.clone())
+            }
+            (a, Ty::Opt(b)) if **b == *a && matches!(a, Ty::Str | Ty::Int | Ty::Bool) => {
+                (E::Some(Box::new(lv)), rv, rt.clone())
+            }
+            (Ty::Opt(a), Ty::Opt(b)) if a == b => (lv, rv, lt.clone()),
+            (Ty::Json, other) | (other, Ty::Json)
+                if matches!(other, Ty::Str | Ty::Int | Ty::Bool | Ty::Json) =>
+            {
+                let (a, b) = (self.to_json(lv, &lt), self.to_json(rv, &rt));
+                let test = E::App(Box::new(AppE::Php {
+                    op: "identical_json",
+                    args: vec![a, b],
+                }));
+                return Some(Some((
+                    if *op == BinOp::Identical {
+                        test
+                    } else {
+                        E::Not(Box::new(test))
+                    },
+                    Ty::Bool,
+                )));
+            }
+            (a, b) if a == b && matches!(a, Ty::Str | Ty::Int | Ty::Float | Ty::Bool) => {
+                return Some(Some((
+                    E::Binary(*op, Box::new(lv), Box::new(rv), lt),
+                    Ty::Bool,
+                )));
+            }
+            _ => return None,
+        };
+        Some(Some((
+            E::Binary(*op, Box::new(lv), Box::new(rv), t),
+            Ty::Bool,
+        )))
+    }
+
+    fn app_logic(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Binary(op @ (BinOp::And | BinOp::Or), l, r) = e else {
+            return None;
+        };
+        let (lv, lt) = self.expr(line, l)?;
+        let lv = self.truthy(line, lv, &lt)?;
+        let (rv, rt) = self.expr(line, r)?;
+        let rv = self.truthy(line, rv, &rt)?;
+        Some(Some((
+            E::Binary(*op, Box::new(lv), Box::new(rv), Ty::Bool),
+            Ty::Bool,
+        )))
+    }
+
+    fn app_ternary(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Ternary {
+            cond,
+            then: Some(then),
+            otherwise,
+        } = e
+        else {
+            return None;
+        };
+        if let Some(out) = self.narrowing_ternary(line, cond, then, otherwise) {
+            return Some(out);
+        }
+        let (c, ct) = self.expr(line, cond)?;
+        let c = self.truthy(line, c, &ct)?;
+        let (mut a, mut at) = self.expr(line, then)?;
+        let (mut b2, mut bt) = self.expr(line, otherwise)?;
+        // `$x ? $query->get() : collect()` (or `[]`): the empty branch is an empty list of
+        // the other branch's models.
+        let empty_list = |e: &Expr| {
+            matches!(e, Expr::Call(n, a) if n == "collect" && a.is_empty())
+                || matches!(e, Expr::Array(items) if items.is_empty())
+        };
+        if let Ty::Models(m) = &at
+            && empty_list(otherwise)
+        {
+            b2 = E::App(Box::new(AppE::Php {
+                op: "empty_vec",
+                args: vec![],
+            }));
+            bt = Ty::Models(m.clone());
+        } else if let Ty::Models(m) = &bt
+            && empty_list(then)
+        {
+            a = E::App(Box::new(AppE::Php {
+                op: "empty_vec",
+                args: vec![],
+            }));
+            at = Ty::Models(m.clone());
+        }
+        let ty = if at == bt {
+            at.clone()
+        } else {
+            match unify(&[at.clone(), bt.clone()]) {
+                Some(t) => t,
+                None => match (&at, &bt) {
+                    (Ty::Model(m), Ty::Null) | (Ty::Null, Ty::Model(m)) => Ty::OptModel(m.clone()),
+                    // `$ok ? now() : null` (a nullable timestamp column's value).
+                    (Ty::Time, Ty::Null) | (Ty::Null, Ty::Time) => Ty::Opt(Box::new(Ty::Time)),
+                    _ => {
+                        self.app_gap(
+                            line,
+                            "ternary with branches of different types",
+                            format!("{at:?} / {bt:?}"),
+                        );
+                        return Some(None);
+                    }
+                },
+            }
+        };
+        let a = self.coerce(line, a, &at, &ty)?;
+        let b2 = self.coerce(line, b2, &bt, &ty)?;
+        Some(Some((
+            E::IfElse(Box::new(c), Box::new(a), Box::new(b2)),
+            ty,
+        )))
+    }
+
+    fn model_tenant_key(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            object,
+            nullsafe: false,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        let read = Expr::Prop {
+            object: object.clone(),
+            name: "id".to_owned(),
+            nullsafe: false,
+        };
+        Some(self.expr(line, &read))
+    }
+
+    fn implode_call(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Call(_, args) = e else {
+            return None;
+        };
+        let (sep, st) = self.expr(line, &args[0].value)?;
+        let (arr, at) = self.expr(line, &args[1].value)?;
+        if st != Ty::Str || at != Ty::Json {
+            self.app_gap(
+                line,
+                "implode() of something other than text and an array",
+                format!("{st:?}, {at:?}"),
+            );
+            return Some(None);
+        }
+        Some(Some((
+            E::App(Box::new(AppE::Php {
+                op: "implode",
+                args: vec![sep, arr],
+            })),
+            Ty::Str,
+        )))
+    }
+
+    fn in_array_call(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Call(_, args) = e else {
+            return None;
+        };
+        let strict = matches!(Expr::positional(args, 2), Some(Expr::Bool(true)));
+        let (n, nt) = self.expr(line, Expr::positional(args, 0)?)?;
+        let (h, ht) = self.expr(line, Expr::positional(args, 1)?)?;
+        self.note_comparison(&nt, &ht);
+        if ht != Ty::Json {
+            self.app_gap(
+                line,
+                "in_array() on something other than an array",
+                String::new(),
+            );
+            return Some(None);
+        }
+        let n = self.to_json(n, &nt);
+        Some(Some((
+            E::App(Box::new(AppE::Php {
+                op: if strict {
+                    "in_array_strict"
+                } else {
+                    "in_array_loose"
+                },
+                args: vec![n, h],
+            })),
+            Ty::Bool,
+        )))
+    }
+
+    fn empty_test(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Empty(x) = e else {
+            return None;
+        };
+        let (v, ty) = self.expr(line, x)?;
+        let op = match ty {
+            Ty::Json => "json_empty",
+            Ty::Opt(ref i) if **i == Ty::Int => "opt_int_empty",
+            Ty::Opt(ref i) if **i == Ty::Str => "opt_text_empty",
+            Ty::Str => "text_empty",
+            Ty::Int => "int_empty",
+            _ => {
+                self.app_gap(line, "empty() of this type", String::new());
+                return Some(None);
+            }
+        };
+        Some(Some((
+            E::App(Box::new(AppE::Php { op, args: vec![v] })),
+            Ty::Bool,
+        )))
+    }
+
+    fn app_int_cast(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Unary(UnOp::CastInt, x) = e else {
+            return None;
+        };
+        let (v, ty) = self.expr(line, x)?;
+        match ty {
+            Ty::Int => Some(Some((v, Ty::Int))),
+            Ty::Json => Some(Some((
+                E::App(Box::new(AppE::Php {
+                    op: "json_int",
+                    args: vec![v],
+                })),
+                Ty::Int,
+            ))),
+            _ => None,
+        }
+    }
+
+    fn app_sum(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Binary(BinOp::Add, l, r) = e else {
+            return None;
+        };
+        // `$array + [...]`: PHP's array union.
+        let (lv, lt) = self.expr(line, l)?;
+        if lt != Ty::Json {
+            return None;
+        }
+        let (rv, rt) = self.expr(line, r)?;
+        let rv = self.to_json(rv, &rt);
+        Some(Some((
+            E::App(Box::new(AppE::Php {
+                op: "json_union",
+                args: vec![lv, rv],
+            })),
+            Ty::Json,
+        )))
+    }
+
+    fn bin2hex_call(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Call(_, args) = e else {
+            return None;
+        };
+        match Expr::positional(args, 0) {
+            Some(Expr::Call(r, a)) if r == "random_bytes" && a.len() == 1 => {
+                let (n, nt) = self.expr(line, Expr::positional(a, 0)?)?;
+                if nt != Ty::Int {
+                    return None;
+                }
+                Some(Some((
+                    E::App(Box::new(AppE::Php {
+                        op: "random_hex",
+                        args: vec![n],
+                    })),
+                    Ty::Str,
+                )))
+            }
+            _ => None,
+        }
+    }
+
+    fn min_max_call(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Call(name, args) = e else {
+            return None;
+        };
+        let (a, at) = self.expr(line, Expr::positional(args, 0)?)?;
+        let (b, bt) = self.expr(line, Expr::positional(args, 1)?)?;
+        if at == Ty::Int && bt == Ty::Int {
+            return Some(Some((E::Func(name.clone(), vec![a, b]), Ty::Int)));
+        }
+        None
+    }
+
+    fn date_format_call(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            object,
+            args,
+            nullsafe: false,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        let (o, ot) = self.expr(line, object)?;
+        if ot != Ty::Time {
+            return None;
+        }
+        let Some(Expr::Str(fmt)) = Expr::positional(args, 0) else {
+            self.app_gap(line, "format() with a computed format", String::new());
+            return Some(None);
+        };
+        if let Some(c) = fmt
+            .chars()
+            .find(|c| c.is_ascii_alphabetic() && !PHP_DATE_LETTERS.contains(*c))
+        {
+            self.app_gap(
+                line,
+                "date format letter not translated yet",
+                format!("`{c}` in `{fmt}`"),
+            );
+            return Some(None);
+        }
+        Some(Some((
+            E::App(Box::new(AppE::Clock {
+                op: "format",
+                args: vec![o, E::Str(fmt.clone())],
+            })),
+            Ty::Str,
+        )))
+    }
+
+    fn past_or_future(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            object,
+            method,
+            nullsafe: false,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        let (o, ot) = self.expr(line, object)?;
+        let o = match ot {
+            Ty::Time => o,
+            // Called on a value that may be null: PHP's `Error` when it is.
+            Ty::Opt(ref t) if **t == Ty::Time => E::App(Box::new(AppE::Php {
+                op: "must_some",
+                args: vec![o, E::Str(method.to_string())],
+            })),
+            _ => return None,
+        };
+        Some(Some((
+            E::App(Box::new(AppE::Clock {
+                op: if method == "isPast" {
+                    "is_past"
+                } else {
+                    "is_future"
+                },
+                args: vec![o],
+            })),
+            Ty::Bool,
+        )))
+    }
+
+    fn fresh_model(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            object,
+            nullsafe: false,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        let (o, ty) = self.expr(line, object)?;
+        let Ty::Model(m) = ty else {
+            return None;
+        };
+        Some(Some((
+            E::App(Box::new(AppE::Fresh {
+                model: m.clone(),
+                of: Box::new(o),
+            })),
+            Ty::OptModel(m),
+        )))
+    }
+
+    fn model_key_value(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            object,
+            nullsafe: false,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        let Some((o, ty)) = self.expr(line, object) else {
+            return Some(None);
+        };
+        if ty == Ty::PhpUser {
+            return Some(Some((
+                E::App(Box::new(AppE::GuardUserGet {
+                    of: Box::new(o),
+                    what: "key",
+                    name: String::new(),
+                })),
+                Ty::Json,
+            )));
+        }
+        let Ty::Model(m) = ty else {
+            return None;
+        };
+        let model = self.app()?.model(&m).cloned()?;
+        let key = model
+            .fields
+            .iter()
+            .find(|f| f.key)
+            .map_or_else(|| "id".to_owned(), |f| column_of(f).to_owned());
+        self.prop(line, object, &key, false)
+    }
+
+    fn model_attribute(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            object,
+            args,
+            nullsafe: false,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        let Expr::Str(attr) = &args[0].value else {
+            return None;
+        };
+        let Some(Ty::Model(m)) = self
+            .vars
+            .get(match &**object {
+                Expr::Var(v) => v,
+                _ => return None,
+            })
+            .cloned()
+        else {
+            return None;
+        };
+        let model = self.app()?.model(&m).cloned()?;
+        let known = model.fields.iter().any(|f| column_of(f) == attr.as_str())
+            || model.relations.iter().any(|r| r.php_name == *attr);
+        if !known {
+            if self.has_accessor(&model.class, attr) {
+                self.app_gap(
+                    line,
+                    "getAttribute() of an accessor",
+                    format!("`{}::{attr}`", model.name),
+                );
+                return Some(None);
+            }
+            // A column the model leaves out: nothing holds its value (as `$m->col`).
+            if let Some((column, why)) = model.left_out.iter().find(|(c, _)| c == attr) {
+                self.app_gap(
+                    line,
+                    "read of a column the model leaves out",
+                    format!("`{}.{column}` ({why})", model.table),
+                );
+                return Some(None);
+            }
+            return Some(Some((
+                E::App(Box::new(AppE::Php {
+                    op: "null_json",
+                    args: vec![],
+                })),
+                Ty::Json,
+            )));
+        }
+        self.prop(line, object, attr, false)
+    }
+
+    fn php_user_value(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::MethodCall {
+            object,
+            method,
+            args,
+            nullsafe: false,
+        } = e
+        else {
+            return None;
+        };
+        let (o, _) = self.expr(line, object)?;
+        if method == "getAuthIdentifier" && args.is_empty() {
+            return Some(Some((
+                E::App(Box::new(AppE::GuardUserGet {
+                    of: Box::new(o),
+                    what: "key",
+                    name: String::new(),
+                })),
+                Ty::Json,
+            )));
+        }
+        let Some(Expr::Str(attr)) = Expr::positional(args, 0).filter(|_| args.len() == 1) else {
+            self.app_gap(
+                line,
+                "getAttribute() with a computed name on a PHP user",
+                String::new(),
+            );
+            return Some(None);
+        };
+        Some(self.guard_attribute(line, o, attr))
+    }
+
+    fn get_class_call(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        let Expr::Call(_, args) = e else {
+            return None;
+        };
+        let Some((o, ty)) = self.expr(line, &args[0].value) else {
+            return Some(None);
+        };
+        if ty == Ty::PhpUser {
+            return Some(Some((
+                E::App(Box::new(AppE::GuardUserGet {
+                    of: Box::new(o),
+                    what: "class",
+                    name: String::new(),
+                })),
+                Ty::Str,
+            )));
+        }
+        let Ty::Model(m) = ty else {
+            return None;
+        };
+        let class = self.app()?.model(&m)?.class.clone();
+        Some(Some((E::Str(class), Ty::Str)))
     }
 
     /// Expressions every mode shares (middleware included).
