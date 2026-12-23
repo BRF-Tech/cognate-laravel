@@ -228,6 +228,14 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/validate_dates.go"),
     ),
     (
+        "php/validate_nested.go",
+        include_str!("../../templates/laravel-go/php/validate_nested.go"),
+    ),
+    (
+        "php/validate_database.go",
+        include_str!("../../templates/laravel-go/php/validate_database.go"),
+    ),
+    (
         "php/models.go",
         include_str!("../../templates/laravel-go/php/models.go"),
     ),

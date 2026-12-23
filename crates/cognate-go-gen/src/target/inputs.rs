@@ -10,8 +10,17 @@ use cognate_gen::ir::{Authorization, Input, InputModule, PhpRule, PhpRules};
 
 use crate::golang::{self, quote};
 
-/// The rules this target's runtime answers 501 for, whose gap Cognate's analysis doesn't name.
-const NOT_RUN: [&str; 2] = ["exists", "unique"];
+/// Whether the runtime answers 501 for the rule and Cognate's analysis doesn't name the gap: a row
+/// looked up on a named connection or by a model's class.
+fn stops(rule: &str) -> bool {
+    rule.split_once(':').is_some_and(|(name, args)| {
+        matches!(name, "exists" | "unique")
+            && args
+                .split(',')
+                .next()
+                .is_some_and(|table| table.contains(['.', '\\']))
+    })
+}
 
 fn pairs(list: &[(String, String)]) -> String {
     let rows: Vec<String> = list
@@ -83,11 +92,7 @@ fn not_run(rules: &PhpRules) -> Vec<String> {
         .iter()
         .flat_map(|f| f.rules.iter().map(move |r| (f, r)))
         .filter_map(|(f, r)| match r {
-            PhpRule::Text(text)
-                if NOT_RUN.contains(&text.split(':').next().unwrap_or_default()) =>
-            {
-                Some(format!("rule {text} on `{}`", f.key))
-            }
+            PhpRule::Text(text) if stops(text) => Some(format!("rule {text} on `{}`", f.key)),
             _ => None,
         })
         .collect()

@@ -21,6 +21,8 @@ import (
 
 	"app/php"
 
+	"go.laravel.com/db"
+	"go.laravel.com/db/sqlite"
 	"go.laravel.com/web"
 )
 
@@ -97,9 +99,9 @@ func texts(t *testing.T, of pairs) (out [][2]string) {
 	return out
 }
 
-// answerRules sends a body, at that time, to a route that is
+// answerRules sends a body to a route that is
 // `response()->json($request->validate(...))`. reason is what a 501 names.
-func answerRules(at time.Time, set php.RuleSet, body string) (status int, text, reason string) {
+func answerRules(ctx context.Context, set php.RuleSet, body string) (status int, text, reason string) {
 	kernel := web.Kernel{
 		Handler: func(r *web.Request) *web.Response {
 			r.SetLimits(web.Limits{Body: 2 << 20, Uploads: 16 << 20, Fields: 1000, Files: 20})
@@ -123,7 +125,7 @@ func answerRules(at time.Time, set php.RuleSet, body string) (status int, text, 
 	hr.Header.Set("Accept", "application/json")
 	hr.Header.Set("Content-Type", "application/json")
 	out := httptest.NewRecorder()
-	kernel.ServeHTTP(out, hr.WithContext(php.WithNow(hr.Context(), at)))
+	kernel.ServeHTTP(out, hr.WithContext(ctx))
 
 	return out.Code, out.Body.String(), reason
 }
@@ -132,6 +134,21 @@ func TestValidateAnswersAsPHPOrNamesWhyNot(t *testing.T) {
 	table := readRules(t)
 	was := php.LaravelMajor
 	t.Cleanup(func() { php.LaravelMajor = was })
+	conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, sqlite.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := php.WithNow(conn.Context(t.Context()), table.Recorded)
+	// rules.php's rows.
+	for _, sql := range []string{
+		"create table barges (id integer primary key autoincrement not null, name varchar not null)",
+		"insert into barges values (1, 'rope'), (7, 'tin')",
+	} {
+		if _, err := db.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
 	got := map[string]int{}
 	cells, wrong, differ := 0, 0, 0
 	for _, s := range table.Sets {
@@ -149,7 +166,7 @@ func TestValidateAnswersAsPHPOrNamesWhyNot(t *testing.T) {
 			for _, major := range []int{13, 12} {
 				cells++
 				php.LaravelMajor = major
-				status, text, reason := answerRules(table.Recorded, set, body)
+				status, text, reason := answerRules(ctx, set, body)
 				want := table.Answers[wants[major]]
 				if status == http.StatusNotImplemented {
 					got[reason]++
@@ -164,7 +181,7 @@ func TestValidateAnswersAsPHPOrNamesWhyNot(t *testing.T) {
 			if len(c) > 2 {
 				differ++
 				php.LaravelMajor = 0
-				if status, text, _ := answerRules(table.Recorded, set, body); status != http.StatusNotImplemented {
+				if status, text, _ := answerRules(ctx, set, body); status != http.StatusNotImplemented {
 					t.Errorf("%v of %s, where Laravel 12 and 13 differ: %d %s without a version, want a 501", set, body, status, text)
 				}
 			}

@@ -46,7 +46,6 @@ func (v Validated) Array() Object {
 	return append(Object{}, v.data...)
 }
 
-
 // Validate is $request->validate(): the ValidationException, or the validated array. An input that
 // isn't read here (InputNotHere) answers its 501 first.
 func (s RuleSet) Validate(r *web.Request) (Validated, error) {
@@ -61,33 +60,31 @@ func (s RuleSet) Validate(r *web.Request) (Validated, error) {
 // Check runs the rules over an input.
 func (s RuleSet) Check(ctx context.Context, in Object) (out Validated, err error) {
 	defer Raised(&err)
+	defer func() {
+		switch raised := recover().(type) {
+		case nil:
+		case databaseError:
+			err = raised.err
+		default:
+			panic(raised)
+		}
+	}()
 	if s.Unread != "" {
 		return Validated{}, NotTranslatedHere(s.Unread)
 	}
-	v := &validator{ctx: ctx, set: s, rules: map[string][]ruleCall{}}
+	v := &validator{ctx: ctx, set: s, rules: map[string][]ruleCall{}, patterns: map[string]string{}}
 	for _, p := range in {
 		v.data = append(v.data, Pair{Key: p.Key, Value: phpValue(p.Value)})
 	}
-	for _, f := range s.Fields {
-		v.rules[f.Key] = v.calls(f)
-	}
-	for _, f := range s.Fields {
-		if strings.ContainsAny(f.Key, ".*") {
-			v.nested(f.Key)
-			continue
-		}
-		v.field(f.Key)
+	v.explode()
+	for _, key := range v.order {
+		v.field(key)
 	}
 	if len(v.errors) > 0 {
 		return Validated{}, Validation(v.errors)
 	}
-	for _, f := range s.Fields {
-		if value, ok := v.data.Get(f.Key); ok && !strings.ContainsAny(f.Key, ".*") {
-			out.data = append(out.data, Pair{Key: f.Key, Value: value})
-		}
-	}
 
-	return out, nil
+	return Validated{data: v.validated()}, nil
 }
 
 // phpValue is a decoded value as a PHP array holds it: an object whose keys are 0..n-1 in order is
@@ -121,11 +118,14 @@ func phpValue(value any) any {
 }
 
 type validator struct {
-	ctx    context.Context
-	set    RuleSet
-	data   Object
-	rules  map[string][]ruleCall
-	errors Object
+	ctx  context.Context
+	set  RuleSet
+	data Object
+	// order is the keys with rules, patterns the key with `*` one of them comes from.
+	order    []string
+	rules    map[string][]ruleCall
+	patterns map[string]string
+	errors   Object
 	// sized is the rule gt, gte, lt or lte adds to the numeric rules while it runs on a numeric
 	// value (Validator::$numericRules).
 	sized string
@@ -133,8 +133,8 @@ type validator struct {
 
 // ruleCall is one rule: its text, its name as Laravel's method has it (`NotIn`) and its arguments.
 type ruleCall struct {
-	text, name   string
-	params       []string
+	text, name string
+	params     []string
 	// unreadParams says the arguments' text is one PHP's str_getcsv() reads in a way not followed here.
 	unreadParams bool
 	object       bool
@@ -306,41 +306,10 @@ func (v *validator) hasNumericRule(field string) bool {
 	return v.call(field, "Numeric", "Integer", "Decimal") != nil || v.sized != "" && v.call(field, v.sized) != nil
 }
 
-// nested answers for a key with dots or `*`: PHP runs nothing for one whose parent isn't there, and
-// a request it does run is a 501.
-func (v *validator) nested(key string) {
-	gap := func() { stop("a nested validation key: " + key) }
-	head, _, wild := strings.Cut(key, "*")
-	if wild {
-		var parent any = v.data
-		if head != "" {
-			parent, _ = v.get(strings.TrimSuffix(head, "."))
-		}
-		if list, isList := parent.([]any); isList && len(list) > 0 {
-			gap()
-		}
-		if object, isObject := parent.(Object); isObject && len(object) > 0 {
-			gap()
-		}
-
-		return
-	}
-	if _, has := v.get(key); has {
-		gap()
-	}
-	for _, call := range v.rules[key] {
-		if call.object || !slices.Contains(notImplicit, call.name) {
-			gap()
-		}
-	}
-	// validated() leaves a parent's own array out when a key under it has rules
-	// (excludeUnvalidatedArrayKeys).
-	for parent := key; strings.Contains(parent, "."); {
-		parent = parent[:strings.LastIndexByte(parent, '.')]
-		if value, has := v.get(parent); has && value != nil && v.call(parent, "Array", "List") != nil {
-			gap()
-		}
-	}
+// dependent are the rules whose arguments name other fields (Validator::$dependentRules).
+var dependent = []string{
+	"After", "AfterOrEqual", "Before", "BeforeOrEqual", "Confirmed", "Different", "Gt", "Gte", "Lt", "Lte", "RequiredIf",
+	"RequiredWith", "RequiredWithout", "Same", "Unique",
 }
 
 // notImplicit are Laravel's rules that run only for a field the request has.
@@ -365,7 +334,7 @@ var implicit = []string{
 
 // field runs one field's rules (Validator::passes, validateAttribute, shouldStopValidating).
 func (v *validator) field(key string) {
-	value, present := v.data.Get(key)
+	value, present := v.get(key)
 	if !present && v.call(key, "Sometimes") != nil {
 		for _, call := range v.rules[key] {
 			if strings.HasPrefix(call.name, "Exclude") {
@@ -388,7 +357,9 @@ func (v *validator) field(key string) {
 		if !always && (!present || blank || value == nil && nullable) {
 			continue
 		}
-		if call.object {
+		if call.object || slices.Contains(dependent, call.name) && slices.ContainsFunc(call.params, func(param string) bool {
+			return strings.Contains(param, "*") || strings.Contains(param, `\.`)
+		}) {
 			untranslatedRule(call)
 		}
 		if call.name == "Exists" || call.name == "Unique" {
@@ -428,9 +399,9 @@ func (v *validator) message(key string, call ruleCall) string {
 	}
 	v.englishNames()
 	name := v.displayable(key)
-	if number, err := strconv.Atoi(key); err == nil && number >= 0 {
+	if slices.ContainsFunc(strings.Split(key, "."), isNumericText) {
 		for _, text := range []string{line, name} {
-			if lower := StrToLower(text); strings.Contains(lower, ":index") || strings.Contains(lower, "position") {
+			if lower := StrToLower(text); strings.Contains(lower, ":index") || strings.Contains(lower, "-index") || strings.Contains(lower, "position") {
 				stop("a position placeholder in a validation message")
 			}
 		}
@@ -452,7 +423,7 @@ func (v *validator) message(key string, call ruleCall) string {
 		case 2:
 			value = mbUcfirst(name)
 		case 3:
-			sent, _ := v.data.Get(key)
+			sent, _ := v.get(key)
 			switch sent.(type) {
 			case Object, []any:
 				value = ":input"
@@ -562,7 +533,8 @@ func (v *validator) englishNames() {
 	}
 }
 
-// displayable is getDisplayableAttribute(): the third argument's name, else the key's words.
+// displayable is getDisplayableAttribute(): the third argument's name, else the key's words, and a
+// key a `*` stands for as it is.
 func (v *validator) displayable(key string) string {
 	for _, own := range v.set.Attributes {
 		if own[0] == key && own[1] != "" {
@@ -573,6 +545,9 @@ func (v *validator) displayable(key string) string {
 		if strings.Contains(own[0], "*") && matchesStar(own[0], key) && own[1] != "" {
 			return own[1]
 		}
+	}
+	if _, wild := v.patterns[key]; wild {
+		return key
 	}
 
 	return attributeName(key)

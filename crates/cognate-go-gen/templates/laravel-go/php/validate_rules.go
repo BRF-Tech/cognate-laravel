@@ -290,8 +290,7 @@ func (v *validator) passes(call ruleCall, key string, value any, present bool) b
 		}
 		return true
 	case "Distinct":
-		// Its own value is the only one a key without `*` has.
-		return true
+		return v.distinct(call, key, value)
 	case "Digits":
 		n := count(call, 0, 1)
 		return scalarText(value) && allDigits(Str(value)) && len(Str(value)) == n
@@ -365,6 +364,8 @@ func (v *validator) passes(call ruleCall, key string, value any, present bool) b
 		return !isArray && isIPv6(Str(value))
 	case "MacAddress":
 		return !isArray && macPattern.MatchString(Str(value))
+	case "Exists", "Unique":
+		return v.rows(call, key, value)
 	case "Json":
 		return !isArray && value != nil && isJSONText(Str(value))
 	case "Email":
