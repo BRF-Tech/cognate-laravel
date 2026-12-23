@@ -25,7 +25,7 @@ use mago_syntax::walker::MutWalker;
 
 use crate::facts::Facts;
 use crate::php;
-use crate::report::{Gap, GapClass, Kind, Status, Unit};
+use crate::report::{Gap, GapClass, Kind, Unit};
 
 /// One dynamic construct in a file.
 #[derive(Debug, Clone, PartialEq, Eq)]

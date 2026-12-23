@@ -119,6 +119,28 @@ pub fn redirect_response(url: String, status: u16) -> laravel::Result<laravel::h
     Ok(laravel::http::Response::from_http(response))
 }
 
+/// Laravel Rust's own redirect, whose body is empty, with the page and the `Content-Type` PHP's
+/// has. What else the response carries stays (its headers, and what the session keeps from it).
+pub fn redirect_with_page(response: laravel::http::Response) -> laravel::http::Response {
+    use laravel::axum::http::header;
+    let status = response.status().as_u16();
+    let page = response
+        .headers()
+        .get(header::LOCATION)
+        .and_then(|url| url.to_str().ok())
+        .and_then(|url| redirect_response(url.to_owned(), status).ok());
+    let Some(page) = page else {
+        return response;
+    };
+    let (page, body) = page.into_http().into_parts();
+    let (mut parts, _) = response.into_http().into_parts();
+    parts.headers.remove(header::CONTENT_LENGTH);
+    if let Some(kind) = page.headers.get(header::CONTENT_TYPE) {
+        parts.headers.insert(header::CONTENT_TYPE, kind.clone());
+    }
+    laravel::http::Response::from_http(laravel::axum::http::Response::from_parts(parts, body))
+}
+
 /// PHP's `(bool)` of text: `""` and `"0"` are false.
 pub fn text_truthy(v: String) -> bool {
     !v.is_empty() && v != "0"

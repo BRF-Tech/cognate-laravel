@@ -1346,6 +1346,9 @@ fn errors_rs(app: &App) -> String {
     if json.is_some() {
         s.push_str("    if let Some(json) = error_json(&e, &response, request) {\n        return crate::route_check::miss_cache_headers(error, request, false, json);\n    }\n");
     }
+    if json.is_some() {
+        s.push_str("    // A form that isn't valid (`Handler::invalid`): the redirect back, with PHP's page.\n    if e.is(VALIDATION_EXCEPTION[0]) && response.status().is_redirection() {\n        return crate::php::redirect_with_page(response);\n    }\n");
+    }
     if pages.is_some() {
         s.push_str("    let page = page_headers(&e, request, page(&e, response, request));\n    crate::route_check::miss_cache_headers(error, request, true, page)\n}\n\n");
     } else if json.is_some() {

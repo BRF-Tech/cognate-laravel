@@ -3324,6 +3324,7 @@ impl Builder {
         guard
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn handler(
         &mut self,
         facts: &Facts,
