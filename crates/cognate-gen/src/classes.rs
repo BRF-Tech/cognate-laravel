@@ -876,6 +876,9 @@ pub fn parse_signature(sig: &str) -> (String, Vec<ir::CommandArg>) {
     (name, args)
 }
 
+/// The gap of a policy method's argument that has no generated type.
+pub(crate) const NOT_A_MODEL: &str = "policy argument that isn't a model";
+
 #[allow(clippy::too_many_arguments)]
 fn policy(
     class: &php::Class,
@@ -922,7 +925,7 @@ fn policy(
                 }
                 None => gaps.push(Gap {
                     class: GapClass::NotYet,
-                    construct: "policy argument that isn't a model".to_owned(),
+                    construct: NOT_A_MODEL.to_owned(),
                     location: Some(format!("{file}:{}", m.line)),
                     evidence: format!("`{} ${}`", p.hint.as_deref().unwrap_or("untyped"), p.name),
                     bridge: None,
