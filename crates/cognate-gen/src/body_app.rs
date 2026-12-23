@@ -2936,6 +2936,35 @@ impl T<'_, '_> {
         } else {
             E::App(Box::new(AppE::QueryParam(key.clone())))
         };
+        // `input('key', $default)`: the default only when the request doesn't have the key. A key
+        // sent empty or null is there, and PHP gives null.
+        if method == "input"
+            && let Some(d) = Expr::positional(args, 1)
+        {
+            let (op, d, ty) = match d {
+                Expr::Str(d) => (
+                    "input_text_or",
+                    E::Str(d.clone()),
+                    Ty::Opt(Box::new(Ty::Str)),
+                ),
+                Expr::Int(n) => ("sent_or_int", E::Int(*n), Ty::Json),
+                _ => {
+                    self.app_gap(
+                        line,
+                        "$request->input() with a computed default",
+                        String::new(),
+                    );
+                    return Some(None);
+                }
+            };
+            return Some(Some((
+                E::App(Box::new(AppE::Php {
+                    op,
+                    args: vec![E::App(Box::new(AppE::InputValue(key))), d],
+                })),
+                ty,
+            )));
+        }
         match Expr::positional(args, 1) {
             None => Some(Some((base, Ty::Opt(Box::new(Ty::Str))))),
             Some(Expr::Str(d)) => Some(Some((
@@ -7311,6 +7340,10 @@ impl T<'_, '_> {
             }
         };
         let (v, ty) = self.expr(line, value)?;
+        let (v, ty) = match self.sent_value(m, &f, encrypted, &v) {
+            Some(sent) => sent,
+            None => (v, ty),
+        };
         // `"7"` is written to an integer column as 7, but PHP's model keeps the text until the
         // row is read again: where the body shows the model, only a value of the column's own
         // type is written.
@@ -7528,6 +7561,55 @@ impl T<'_, '_> {
                     encrypted,
                 },
             })),
+        ))
+    }
+
+    /// `$request->input('key')`, with a text as its default or none, written straight into an integer, text or boolean column: the
+    /// request's own value (JSON's `false`, `7`), bound as PDO binds it (`crate::php::sent_*`).
+    /// `None` leaves the value to the rules of its type. The last argument asks for a value of
+    /// the column's own type (501 otherwise): where the model has no cast and the body shows it,
+    /// PHP keeps the value as sent until the row is read again, and a boolean column without a
+    /// cast is compared by `===`.
+    fn sent_value(&self, m: &ir::Model, f: &ir::Field, encrypted: bool, v: &E) -> Option<(E, Ty)> {
+        let read = match v {
+            E::Input(_) => true,
+            E::App(a) => matches!(
+                &**a,
+                AppE::Php {
+                    op: "input_text_or",
+                    ..
+                }
+            ),
+            _ => false,
+        };
+        if !read || encrypted || f.json_text {
+            return None;
+        }
+        let raw = v.input_raw(false)?;
+        let cast = self.field_cast(m, column_of(f)).ok()?;
+        let cast = cast.as_deref().map(str::to_ascii_lowercase);
+        let want = field_ty(&f.ty)?;
+        let (op, own) = match (&want, cast.as_deref(), f.nullable) {
+            (Ty::Int, None | Some("int" | "integer"), true) => ("sent_opt_int", false),
+            (Ty::Int, None | Some("int" | "integer"), false) => ("sent_int", false),
+            (Ty::Str, None | Some("string"), true) => ("sent_opt_text", false),
+            (Ty::Str, None | Some("string"), false) => ("sent_text", false),
+            (Ty::Bool, None | Some("bool" | "boolean"), true) => ("sent_opt_bool", true),
+            (Ty::Bool, None | Some("bool" | "boolean"), false) => ("sent_bool", true),
+            _ => return None,
+        };
+        let own = cast.is_none() && (own || self.shows_write);
+        let ty = if f.nullable {
+            Ty::Opt(Box::new(want))
+        } else {
+            want
+        };
+        Some((
+            E::App(Box::new(AppE::Php {
+                op,
+                args: vec![raw, E::Bool(own)],
+            })),
+            ty,
         ))
     }
 

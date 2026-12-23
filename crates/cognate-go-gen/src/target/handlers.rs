@@ -4129,6 +4129,45 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.BindOptText({})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Str)))
             }
+            // `$request->input('key')` as an array value, and written straight into a column.
+            ("sent_value", [Ty::Opt(v)]) if **v == Ty::Json => {
+                self.uses("app/php");
+                (format!("php.SentValue({})", code(0)), Ty::Json)
+            }
+            // `$request->input('key', $default)`: the default only without the key.
+            ("sent_or", [Ty::Opt(v), Ty::Str]) if **v == Ty::Json => {
+                self.uses("app/php");
+                (format!("php.SentOr({}, {})", code(0), code(1)), Ty::Json)
+            }
+            ("sent_or_int", [Ty::Opt(v), Ty::Int]) if **v == Ty::Json => {
+                self.uses("app/php");
+                (
+                    format!("php.SentOr({}, int64({}))", code(0), code(1)),
+                    Ty::Json,
+                )
+            }
+            ("input_text_or", [Ty::Opt(v), Ty::Str]) if **v == Ty::Json => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.InputTextOr({}, {})", code(0), code(1)));
+                (t, Ty::Opt(Box::new(Ty::Str)))
+            }
+            (
+                "sent_int" | "sent_opt_int" | "sent_text" | "sent_opt_text" | "sent_bool"
+                | "sent_opt_bool",
+                [Ty::Json, Ty::Bool],
+            ) => {
+                self.uses("app/php");
+                let (name, ty) = match op {
+                    "sent_int" => ("SentInt", Ty::Int),
+                    "sent_opt_int" => ("SentOptInt", Ty::Opt(Box::new(Ty::Int))),
+                    "sent_text" => ("SentText", Ty::Str),
+                    "sent_opt_text" => ("SentOptText", Ty::Opt(Box::new(Ty::Str))),
+                    "sent_bool" => ("SentBool", Ty::Bool),
+                    _ => ("SentOptBool", Ty::Opt(Box::new(Ty::Bool))),
+                };
+                let t = self.fallible(format!("php.{name}({}, {})", code(0), code(1)));
+                (t, ty)
+            }
             ("bind_text", [Ty::Json]) => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.BindText({})", code(0)));

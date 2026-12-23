@@ -733,6 +733,90 @@ pub fn bind_text(v: Value) -> laravel::Result<String> {
     bind_opt_text(v)?.ok_or_else(|| error(QUERY_EXCEPTION, "SQLSTATE[23502]: Not null violation".to_owned()))
 }
 
+/// `$request->input($key)` as an array value: null when the request doesn't have the key.
+pub fn sent_value(v: Option<Value>) -> Value {
+    v.unwrap_or(Value::Null)
+}
+
+/// `$request->input($key, $default)`: the default only when the request doesn't have the key. A
+/// key sent empty or null is there: null.
+pub fn sent_or(v: Option<Value>, default: impl Into<String>) -> Value {
+    v.unwrap_or_else(|| Value::String(default.into()))
+}
+
+/// [`sent_or`] with an integer as the default.
+pub fn sent_or_int(v: Option<Value>, default: i64) -> Value {
+    v.unwrap_or_else(|| Value::from(default))
+}
+
+/// [`sent_or`] read as text; `false`, a list or an object answers 501.
+pub fn input_text_or(v: Option<Value>, default: impl Into<String>) -> laravel::Result<Option<String>> {
+    match sent_or(v, default) {
+        Value::Null => Ok(None),
+        Value::Bool(false) | Value::Array(_) | Value::Object(_) => Err(not_translated(
+            "`false`, a list or an object sent where the app reads a text",
+        )),
+        Value::Bool(true) => Ok(Some("1".to_owned())),
+        other => Ok(Some(json_text(other))),
+    }
+}
+
+fn is_array(v: &Value) -> bool {
+    v.is_array() || v.is_object()
+}
+
+fn sent_other() -> laravel::Error {
+    not_translated("a request's value of another type than the column it is written to")
+}
+
+/// A request's own value written to an integer column ([`bind_opt_int`]). `own`: only an integer
+/// is taken. A list or an object answers 501, here and below: `update()` stores its JSON text,
+/// `create()` throws.
+pub fn sent_opt_int(v: Value, own: bool) -> laravel::Result<Option<i64>> {
+    if is_array(&v) || own && !(v.is_null() || v.is_i64()) {
+        return Err(sent_other());
+    }
+    bind_opt_int(v)
+}
+
+/// [`sent_opt_int`] for a NOT NULL column.
+pub fn sent_int(v: Value, own: bool) -> laravel::Result<i64> {
+    bind_int(sent_opt_int(v, own)?.map_or(Value::Null, Value::from))
+}
+
+/// A request's own value written to a text column ([`bind_opt_text`]). `own`: only text is taken.
+pub fn sent_opt_text(v: Value, own: bool) -> laravel::Result<Option<String>> {
+    if is_array(&v) || own && !(v.is_null() || v.is_string()) {
+        return Err(sent_other());
+    }
+    bind_opt_text(v)
+}
+
+/// [`sent_opt_text`] for a NOT NULL column.
+pub fn sent_text(v: Value, own: bool) -> laravel::Result<String> {
+    bind_text(sent_opt_text(v, own)?.map_or(Value::Null, Value::String))
+}
+
+/// A request's own value written to a boolean column: a JSON boolean, and `1`, `0`, `"1"` and
+/// `"0"` unless `own` (only a boolean is taken). Another value answers 501: the databases read
+/// other texts differently.
+pub fn sent_opt_bool(v: Value, own: bool) -> laravel::Result<Option<bool>> {
+    match v {
+        Value::Null => Ok(None),
+        Value::Bool(b) => Ok(Some(b)),
+        Value::Number(n) if !own && n.as_i64() == Some(1) => Ok(Some(true)),
+        Value::Number(n) if !own && n.as_i64() == Some(0) => Ok(Some(false)),
+        Value::String(s) if !own && s == "1" => Ok(Some(true)),
+        Value::String(s) if !own && s == "0" => Ok(Some(false)),
+        _ => Err(sent_other()),
+    }
+}
+
+/// [`sent_opt_bool`] for a NOT NULL column.
+pub fn sent_bool(v: Value, own: bool) -> laravel::Result<bool> {
+    sent_opt_bool(v, own)?.ok_or_else(|| error(QUERY_EXCEPTION, "SQLSTATE[23502]: Not null violation".to_owned()))
+}
+
 /// PHP's `foreach ($array as $key => $value)` over an array value: its entries in order, each key
 /// as PHP keeps it (a list's keys are its positions; an integer-like string key is an integer).
 /// Anything that isn't an array is PHP's warning ("foreach() argument must be of type

@@ -552,8 +552,27 @@ impl E {
         self.input_as(InputRead::Column, false)
     }
 
-    /// PHP's value of a validated field (`Ty::Json`), if this reads one.
+    /// PHP's value (`Ty::Json`) of a validated field or of `$request->input('key')`, if this
+    /// reads one.
     pub(crate) fn input_raw(&self, or_null: bool) -> Option<E> {
+        if let E::Input(key) = self {
+            return Some(E::App(Box::new(AppE::Php {
+                op: "sent_value",
+                args: vec![E::App(Box::new(AppE::InputValue(key.clone())))],
+            })));
+        }
+        // `$request->input('key', 'default')`.
+        if let E::App(a) = self
+            && let AppE::Php {
+                op: "input_text_or",
+                args,
+            } = &**a
+        {
+            return Some(E::App(Box::new(AppE::Php {
+                op: "sent_or",
+                args: args.clone(),
+            })));
+        }
         matches!(self, E::InputField(..)).then(|| self.clone().input_as(InputRead::Raw, or_null))
     }
 }

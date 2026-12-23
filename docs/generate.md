@@ -2254,6 +2254,11 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   `TrimStrings` and `ConvertEmptyStringsToNull`, and (v0.8) `$request->boolean('k')` is
   `filter_var(.., FILTER_VALIDATE_BOOLEAN)` on that value (`crate::php::filter_bool`: `1`, `true`,
   `on`, `yes` in any case, otherwise false). A later `validate()` runs at that statement.
+  `$request->input('k')` written straight into an integer, text or boolean column, or answered as
+  JSON, is the request's own value: `{"active": false}` stores false. A boolean column takes
+  JSON's booleans and `1`, `0`, `"1"` and `"0"` (only booleans without a `boolean` cast); another
+  value answers 501. `input('k', 'default')` gives the default only when the request doesn't have
+  the key: sent empty or null, it is null, as in PHP.
   The handler passes the original request to
   [the generated validator](#validated-inputs) in `src/http/php_input.rs`.
 - **A parameter the container validates when it resolves it**: a form request of the app's (a
