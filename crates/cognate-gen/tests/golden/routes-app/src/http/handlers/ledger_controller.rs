@@ -106,17 +106,14 @@ pub async fn json(Params(barge_key): Params<i64>) -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD ledger-barges/{barge}/loaded`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/LedgerController.php:66` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - view reads a model attribute that isn't a field or a generated relation at app/Http/Controllers/LedgerController.php:66
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn loaded(Params(barge_key): Params<i64>) -> laravel::Result<Response> {
     let mut barge = match Barge::find(barge_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
     };
     barge = { let cognate_when0_0 = "bow".to_owned(); let mut cognate_of = barge.clone(); cognate_of.load_missing(Barge::anchors.query(|cognate_q| cognate_q.filter(Anchor::name.ne(cognate_when0_0.clone())).order_by(Anchor::id.desc()))).await?; cognate_of };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LedgerController.php:66, isn't translated (see cognate/report.json)"));
+    Ok(laravel::view::view("ledger.loaded", serde_json::json!({ "barge": (crate::php::view_float(&({ let mut cognate_of = barge.clone(); cognate_of.load_missing(Barge::moorings.query(|cognate_q| cognate_q.order_by(Anchor::name.desc())).with(Anchor::barge)).await?; cognate_of }))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\LedgerController@when` (app/Http/Controllers/LedgerController.php:76).

@@ -422,6 +422,7 @@ const (
 	JSONHexAmp               = 2
 	JSONHexApos              = 4
 	JSONHexQuot              = 8
+	JSONForceObject          = 16
 	JSONUnescapedSlashes     = 64
 	JSONPrettyPrint          = 128
 	JSONUnescapedUnicode     = 256
@@ -524,7 +525,7 @@ func encodeValue(b *strings.Builder, v any, flags, depth int) {
 		encodeString(b, CarbonJSON(v), flags)
 	case Object:
 		if len(v) == 0 {
-			b.WriteString("[]")
+			encodeList(b, 0, nil, flags, depth)
 			return
 		}
 		b.WriteByte('{')
@@ -540,23 +541,37 @@ func encodeValue(b *strings.Builder, v any, flags, depth int) {
 		prettyLine(b, flags, depth)
 		b.WriteByte('}')
 	case []any:
-		b.WriteByte('[')
-		for i, item := range v {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			prettyLine(b, flags, depth+1)
-			encodeValue(b, item, flags, depth+1)
-		}
-		if len(v) > 0 {
-			prettyLine(b, flags, depth)
-		}
-		b.WriteByte(']')
+		encodeList(b, len(v), func(i int) any { return v[i] }, flags, depth)
 	case Arrayable:
 		encodeValue(b, v.PHPArray(), flags, depth)
 	default:
 		encodeReflected(b, reflect.ValueOf(v), flags, depth)
 	}
+}
+
+// encodeList writes a list of n elements, under JSONForceObject as an object of its indexes.
+func encodeList(b *strings.Builder, n int, at func(int) any, flags, depth int) {
+	object := flags&JSONForceObject != 0
+	open, shut := byte('['), byte(']')
+	if object {
+		open, shut = '{', '}'
+	}
+	b.WriteByte(open)
+	for i := range n {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		prettyLine(b, flags, depth+1)
+		if object {
+			encodeString(b, strconv.Itoa(i), flags)
+			prettyColon(b, flags)
+		}
+		encodeValue(b, at(i), flags, depth+1)
+	}
+	if n > 0 {
+		prettyLine(b, flags, depth)
+	}
+	b.WriteByte(shut)
 }
 
 // encodeReflected writes a slice as a list and a map with string keys as an object, its keys
@@ -568,25 +583,14 @@ func encodeReflected(b *strings.Builder, rv reflect.Value, flags, depth int) {
 			encodeString(b, string(rv.Bytes()), flags)
 			return
 		}
-		b.WriteByte('[')
-		for i := range rv.Len() {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			prettyLine(b, flags, depth+1)
-			encodeValue(b, rv.Index(i).Interface(), flags, depth+1)
-		}
-		if rv.Len() > 0 {
-			prettyLine(b, flags, depth)
-		}
-		b.WriteByte(']')
+		encodeList(b, rv.Len(), func(i int) any { return rv.Index(i).Interface() }, flags, depth)
 	case reflect.Map:
 		if rv.Type().Key().Kind() != reflect.String {
 			b.WriteString("null")
 			return
 		}
 		if rv.Len() == 0 {
-			b.WriteString("[]")
+			encodeList(b, 0, nil, flags, depth)
 			return
 		}
 		keys := make([]string, 0, rv.Len())
@@ -621,7 +625,7 @@ const hexDigits = "0123456789abcdef"
 
 // encodeString is php_json_escape_string: `"` `\` and control characters escaped (`\b` `\f`
 // `\n` `\r` `\t`, the rest `\u00XX` in lower case), `/` as `\/` unless JSON_UNESCAPED_SLASHES,
-// `<` `>` `&` `'` `"` as `<` `>` `&` `'` `"` under the JSON_HEX_*
+// `<` `>` `&` `'` `"` as `\u003C` `\u003E` `\u0026` `\u0027` `\u0022` under the JSON_HEX_*
 // flags, characters past ASCII as `\uXXXX` (UTF-16) unless JSON_UNESCAPED_UNICODE, where
 // U+2028 and U+2029 stay escaped without JSON_UNESCAPED_LINE_TERMINATORS. A byte that isn't
 // UTF-8 is written as U+FFFD (PHP refuses the whole value: see docs).
@@ -634,7 +638,7 @@ func encodeString(b *strings.Builder, s string, flags int) {
 			switch {
 			case c == '"':
 				if flags&JSONHexQuot != 0 {
-					b.WriteString(`"`)
+					b.WriteString(`\u0022`)
 				} else {
 					b.WriteString(`\"`)
 				}
@@ -661,13 +665,13 @@ func encodeString(b *strings.Builder, s string, flags int) {
 				b.WriteByte(hexDigits[c>>4])
 				b.WriteByte(hexDigits[c&0xf])
 			case c == '<' && flags&JSONHexTag != 0:
-				b.WriteString(`<`)
+				b.WriteString(`\u003C`)
 			case c == '>' && flags&JSONHexTag != 0:
-				b.WriteString(`>`)
+				b.WriteString(`\u003E`)
 			case c == '&' && flags&JSONHexAmp != 0:
-				b.WriteString(`&`)
+				b.WriteString(`\u0026`)
 			case c == '\'' && flags&JSONHexApos != 0:
-				b.WriteString(`'`)
+				b.WriteString(`\u0027`)
 			default:
 				b.WriteByte(c)
 			}

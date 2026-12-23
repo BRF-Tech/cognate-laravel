@@ -23,8 +23,8 @@
   "summary": {
     "units": 225,
     "by_status": {
-      "generated": 208,
-      "partial": 17
+      "generated": 209,
+      "partial": 16
     },
     "by_kind": {
       "config": {
@@ -53,8 +53,8 @@
         "generated": 9
       },
       "route": {
-        "generated": 90,
-        "partial": 7
+        "generated": 91,
+        "partial": 6
       },
       "service": {
         "generated": 1
@@ -64,11 +64,10 @@
   "routes": {
     "total": 97,
     "registered": 97,
-    "complete": 90,
+    "complete": 91,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 1,
       "not translated yet: read of a model PHP soft-deletes that may show deleted rows": 1,
       "not translated yet: route parameter of an unsupported type": 1,
       "not translated yet: route parameters that don't equal the route's by position": 2,
@@ -78,9 +77,9 @@
   },
   "coverage": {
     "methods_total": 96,
-    "methods_translated": 91,
+    "methods_translated": 92,
     "expressions_total": 795,
-    "expressions_translated": 752
+    "expressions_translated": 756
   },
   "lang": {
     "locales": [
@@ -626,14 +625,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD ledger-barges/{barge}/loaded",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/web.rs",
       "source": "app/Http/Controllers/LedgerController.php:62",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET ledger-barges/{barge}/loaded",
         "php": "App\\Http\\Controllers\\LedgerController@loaded"
       }
@@ -2249,16 +2245,7 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@loaded",
       "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/LedgerController.php:66 (its first gap), 501 from there; nothing before it writes"
-      ],
       "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "view reads a model attribute that isn't a field or a generated relation",
-          "location": "app/Http/Controllers/LedgerController.php:66",
-          "evidence": "`$barge->moorings` in resources/views/ledger/loaded.blade.php"
-        },
         {
           "class": "dynamic",
           "construct": "compact()",
@@ -2269,12 +2256,10 @@
       "file": "src/http/handlers/ledger_controller.rs",
       "source": "app/Http/Controllers/LedgerController.php:62",
       "details": {
-        "cut": "app/Http/Controllers/LedgerController.php:66",
-        "cut_reason": "gap",
         "expressions": 16,
-        "expressions_translated": 12,
+        "expressions_translated": 16,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -3243,12 +3228,6 @@
       "construct": "route parameter of an unsupported type",
       "count": 1,
       "first": "app/Http/Controllers/BargeController.php:47"
-    },
-    {
-      "class": "not_yet",
-      "construct": "view reads a model attribute that isn't a field or a generated relation",
-      "count": 1,
-      "first": "app/Http/Controllers/LedgerController.php:66"
     }
   ],
   "bridge": {

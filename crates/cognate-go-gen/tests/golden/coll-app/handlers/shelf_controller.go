@@ -83,7 +83,7 @@ func ShelfControllerSummary(r *web.Request, params []string) *web.Response {
 // Routes: `GET|HEAD api/shelves`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level expression (body_app): AppE::Coll
+// - a collection method of this kind (keyed models, a callback with statements, keyBy): Filter
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ShelfControllerIndex(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

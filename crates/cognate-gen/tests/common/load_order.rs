@@ -73,14 +73,22 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         .unwrap();
         let mut facts = facts.clone();
         let bind = "Illuminate\\Routing\\Middleware\\SubstituteBindings";
-        let mut show = route("fleet/{barge}", &format!("{CLASS}@show"), &[bind], json!([]));
+        let mut show = route(
+            "fleet/{barge}",
+            &format!("{CLASS}@show"),
+            &[bind],
+            json!([]),
+        );
         show["bindings"] = json!([{
             "parameter": "barge", "variable": "barge", "class": "App\\Models\\Barge",
             "field_from": "model", "eloquent": true, "field": "id",
             "route_key_by": "Illuminate\\Database\\Eloquent\\Model", "resolver_by": {},
             "scoped": false, "trashed": false,
         }]);
-        facts["laravel"]["routes"].as_array_mut().unwrap().push(show);
+        facts["laravel"]["routes"]
+            .as_array_mut()
+            .unwrap()
+            .push(show);
         let facts_file = dir.path().join("php-facts.json");
         std::fs::write(&facts_file, facts.to_string()).unwrap();
         let got = generate(&to, &facts_file);

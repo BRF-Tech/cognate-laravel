@@ -180,8 +180,7 @@ func LedgerControllerJson(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD ledger-barges/{barge}/loaded`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LedgerController.php:66` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LedgerControllerLoaded(r *web.Request, params []string) *web.Response {
 	barge_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -202,51 +201,130 @@ func LedgerControllerLoaded(r *web.Request, params []string) *web.Response {
 	}
 	php.MarkLoadedOne(&cognate_go2, "anchors")
 	barge = cognate_go2
-	return php.NotTranslated()
+	cognate_go3, err := php.LoadWhere(r, barge, "moorings", func(q *model.Builder[models.Anchor]) *model.Builder[models.Anchor] { return q.OrderByDesc("name") })
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go4, err := php.LoadMissing(r, cognate_go3, "moorings.barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoadedPath(&cognate_go4, php.LoadStep{Name: "moorings", Field: "Moorings"}, php.LoadStep{Name: "barge", Field: "Barge"})
+	return php.View(r, "ledger.loaded", php.Object{{Key: "barge", Value: cognate_go4}})
 }
 
 // LedgerControllerWhen is PHP's `App\Http\Controllers\LedgerController@when` (app/Http/Controllers/LedgerController.php:76).
 //
 // Routes: `GET|HEAD ledger-barges/{barge}/when`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level expression (body_app): AppE::Coll
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LedgerControllerWhen(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	barge_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
+	}
+	_ = barge_key
+	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go1
+	_ = barge
+	cognate_go2, err := php.LoadWhere(r, barge, "anchors", func(q *model.Builder[models.Anchor]) *model.Builder[models.Anchor] {
+		return q.Where("id", ">", int64(1)).OrderByDesc("id")
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoadedOne(&cognate_go2, "anchors")
+	barge = cognate_go2
+	return php.JSONResponse(php.Object{{Key: "barge", Value: barge}, {Key: "count", Value: int64(len(barge.Anchors))}}, 200)
 }
 
 // LedgerControllerCounted is PHP's `App\Http\Controllers\LedgerController@counted` (app/Http/Controllers/LedgerController.php:110).
 //
 // Routes: `GET|HEAD ledger-counted`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a view the target didn't convert: ledger.counted
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LedgerControllerCounted(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	cognate_go1, err := php.Count(r, model.Query[models.Barge]())
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.PageState(r, cognate_go1, int64(5), 3, false, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_barges_page any = cognate_go2
+	_ = cognate_barges_page
+	cognate_go3, err := php.Get(r, model.Query[models.Barge]().OrderBy("id").WithCountWhere("crews", func(q *model.Builder[models.Crew]) *model.Builder[models.Crew] { return q.WhereNull("deleted_at") }).Offset(php.PageOffset(cognate_barges_page)).Limit(php.PageLimit(cognate_barges_page)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	barges := cognate_go3
+	_ = barges
+	return php.View(r, "ledger.counted", php.Object{{Key: "barges", Value: php.PageView(cognate_barges_page, barges, len(barges))}, {Key: "cognate::locale", Value: php.Locale(r)}})
 }
 
 // LedgerControllerCrews is PHP's `App\Http\Controllers\LedgerController@crews` (app/Http/Controllers/LedgerController.php:83).
 //
 // Routes: `GET|HEAD ledger-crews`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a view the target didn't convert: ledger.crews
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LedgerControllerCrews(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	cognate_go1, err := php.Count(r, model.Query[models.Crew]().WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.PageState(r, cognate_go1, int64(1), 3, true, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_crews_page any = cognate_go2
+	_ = cognate_crews_page
+	cognate_go3, err := php.Get(r, model.Query[models.Crew]().WhereNull("deleted_at").OrderBy("id").Offset(php.PageOffset(cognate_crews_page)).Limit(php.PageLimit(cognate_crews_page)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	crews := cognate_go3
+	_ = crews
+	cognate_go4, err := php.LoadManyMissing(r, crews, "barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoaded(cognate_go4, "barge")
+	return php.View(r, "ledger.crews", php.Object{{Key: "crews", Value: php.PageView(cognate_crews_page, cognate_go4, len(crews))}, {Key: "cognate::locale", Value: php.Locale(r)}})
 }
 
 // LedgerControllerShort is PHP's `App\Http\Controllers\LedgerController@short` (app/Http/Controllers/LedgerController.php:90).
 //
 // Routes: `GET|HEAD ledger-crews/short`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a view the target didn't convert: ledger.short
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LedgerControllerShort(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	cognate_go1, err := php.PageState(r, int64(-1), int64(10), 3, false, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_cognate_paginator_page any = cognate_go1
+	_ = cognate_cognate_paginator_page
+	cognate_go2, err := php.Get(r, model.Query[models.Crew]().WhereNull("deleted_at").OrderByDesc("id").Offset(php.PageOffset(cognate_cognate_paginator_page)).Limit(php.PageLimit(cognate_cognate_paginator_page)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_cognate_paginator_page, cognate_go2 = php.SimplePage(cognate_cognate_paginator_page, cognate_go2)
+	cognate_paginator := cognate_go2
+	_ = cognate_paginator
+	return php.View(r, "ledger.short", php.Object{{Key: "crews", Value: php.PageView(cognate_cognate_paginator_page, cognate_paginator, len(cognate_paginator))}, {Key: "cognate::locale", Value: php.Locale(r)}})
 }
 
 // LedgerControllerFleet is PHP's `App\Http\Controllers\LedgerController@fleet` (app/Http/Controllers/LedgerController.php:42).
