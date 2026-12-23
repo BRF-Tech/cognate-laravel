@@ -24,6 +24,8 @@ mod output_terms;
 mod package_middleware;
 #[path = "../../cognate-gen/tests/common/policy_reach.rs"]
 mod policy_reach;
+#[path = "../../cognate-gen/tests/common/queue_drivers.rs"]
+mod queue_drivers;
 #[path = "../../cognate-gen/tests/common/report_counts.rs"]
 mod report_counts;
 #[path = "../../cognate-gen/tests/common/route_middleware.rs"]
@@ -7717,6 +7719,20 @@ fn a_handler_that_defers_is_not_translated() {
     package_middleware::check_defers(&opts.app_dir, &opts.php_facts, &|app, facts| {
         let mut opts = options("tx-app");
         (opts.app_dir, opts.php_facts) = (app, facts);
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    });
+}
+
+/// A job PHP would run after the answer, or send to the first connection that takes it, isn't
+/// sent another way: its handler is a stub.
+#[test]
+fn a_job_on_a_deferred_queue_is_not_translated() {
+    let app = options("tx-app").app_dir;
+    queue_drivers::check(&app, &|app| {
+        let mut opts = options("tx-app");
+        opts.app_dir = app;
         let (facts, db) = cognate_gen::load(&opts).expect("load");
         let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
         cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))

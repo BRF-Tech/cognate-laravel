@@ -406,6 +406,15 @@ fn queueing_rs(app: &App, q: &crate::ir::QueueConfig) -> String {
         q.source
     );
     for (name, driver, after) in &q.connections {
+        if crate::body::tx::unsent_driver(driver).is_some() {
+            let _ = writeln!(
+                s,
+                "        {} => return Err(unsent(&name, {})),",
+                lit(name),
+                lit(driver)
+            );
+            continue;
+        }
         let after = match after {
             ConfigBool::Literal(b) => b.to_string(),
             ConfigBool::Env(var, d) => format!("env_truthy({}, {d})", lit(var)),

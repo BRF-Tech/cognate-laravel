@@ -197,8 +197,8 @@ pub const GLOBAL_READ: &[ReadSource] = &[
         // On a 409 that sends the client elsewhere it marks what `defer()` queued, so that
         // `InvokeDeferredCallbacks` runs it. Laravel 11 to 13 queue there from `defer()`,
         // `Cache::flexible()`, `Concurrency::defer()` and a deferred HTTP batch, and none of them
-        // is translated, and from the `deferred` and `background` queue drivers, whose jobs the
-        // generated app sends whatever the answer.
+        // is translated, and from the `deferred` and `background` queue drivers, on which the
+        // generated app answers 501 (`body::tx::unsent_driver`).
         what: "it lets what `defer()` queued run after a 409 redirect of Inertia's, and never changes an answer; a handler that queues with `defer()` isn't translated",
         files: &[
             (

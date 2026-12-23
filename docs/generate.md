@@ -629,7 +629,8 @@ provider or a package put it there, and `src/http_middleware.rs` gives each rout
   such check, and forwarded routes stay PHP's. Inertia's `EnsureGetOnRedirect` is applied: a `302`
   to a `PUT`, `PATCH` or `DELETE` with an `X-Inertia` header is a `303`. Its
   `EnsureDeferredCallbacksRun` is left out: it only decides whether what `defer()` queued runs
-  after a `409`, and a handler that queues that way isn't translated. The app's
+  after a `409`, and a handler that queues that way isn't translated, nor is a job sent to a
+  [`deferred` or `background` queue](#transactions-jobs-and-model-events). The app's
   `HandleInertiaRequests` is a middleware of the `web` group and stays a stand-in there.
 - **An alias** counts as Laravel's only while it stands for Laravel's class: `can` that the app
   points at `App\Http\Middleware\Can` is that class. An alias of an app middleware, with its
@@ -1505,6 +1506,8 @@ The guards, each with its reason:
   generated app doesn't share, an entry its codec can't read, or a cached scalar of another type
   than the function returns in a file without `strict_types`, which PHP converts or refuses.
 - **A job PHP pushes to a queue before the transaction commits**
+  ([why](#transactions-jobs-and-model-events)).
+- **A job on a `deferred`, `background` or `failover` queue connection** the environment chose
   ([why](#transactions-jobs-and-model-events)).
 - **`tenancy()->end()` inside a tenant**, and a text key in an array whose docblock gives integers.
 - **A `catch` that can't tell whether PHP would take the error**: a database error the runtime
@@ -2987,6 +2990,7 @@ and `after_commit`, with `env()` read by PHP's rules):
 |---|---|
 | after commit: `ShouldQueueAfterCommit` (unless `$afterCommit` is `false`), the job's `afterCommit`, else the connection's `after_commit` | held until the transaction commits, dropped when it rolls back, run now outside one (`laravel::db::after_commit`). What a `sync` one throws leaves `DB::transaction()` as it was thrown (`crate::errors::Exception::committed`), not as the `AfterCommitError` laravel-rust wraps it in |
 | the `sync` driver | run in place, in the caller's transaction (`laravel::queue::dispatch_sync`: the job's context keeps the caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`), so a rollback undoes what it wrote |
+| the `deferred`, `background` and `failover` drivers | 501, before the job goes anywhere: PHP runs the job after the answer and only when the answer's status is below 400 (`deferred` in its own process, `background` in one it starts), or tries a list of connections in turn, and Laravel Rust's queue does neither (below) |
 | any other driver, outside a transaction | pushed now to laravel-rust's connection of the same name (`laravel::queue::dispatch(..).on_connection(..)`) |
 | any other driver, inside a transaction | PHP pushes it before the commit. laravel-rust holds every dispatch until the commit (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, the one way out of the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`): (a). The generated code answers 501 on this path only (a [run-time guard](#run-time-guards)) |
 
@@ -2999,6 +3003,27 @@ A route whose handler has the gap doesn't count in `routes.complete`. The job's 
 must exist in Laravel Rust's queue configuration under PHP's name (`database`, `redis`, `sqs`,
 `sync`). `crate::queueing::in_transaction()` tells a transaction from none by registering a
 no-op `after_commit` callback (it runs at once only outside one).
+
+**Queue drivers that answer 501.** A job on a connection whose driver is `deferred`, `background`
+or `failover` isn't sent, since any other way would run it at another time or although the answer
+failed. The driver decides, not the connection's name:
+
+- **The app's PHP names the connection** (`->onConnection('..')`, the job's `$connection`,
+  `dispatchSync()`, which uses the connection `sync`, or a `queue.default` without `env()`): the
+  dispatch is a gap (`job on the queue driver ..`), and the handler is a stub.
+- **The environment names it** (`QUEUE_CONNECTION`): the generated code answers 501 at the dispatch
+  (a [run-time guard](#run-time-guards)). What the handler wrote before that stays written unless a
+  transaction holds it. The report has the gap only when the default in `config/queue.php` is such
+  a connection, so check the value you run with. `target` also knows the connections of the three
+  names that Laravel 12 and 13 add to the app's own `config/queue.php`.
+- **`failover`** is refused whatever its list holds. Laravel's own goes from `database` to
+  `deferred`.
+
+A job that chooses its connection where the generator doesn't read it is a gap too: in its
+constructor, in a `$connection` that isn't a literal or comes from a parent or trait of the app, or
+with `#[Connection]`. A dispatch that names a connection itself doesn't need it. `Queue::route()`
+and `Queue::forward()` in a provider (Laravel 13) aren't read: a job they send elsewhere goes to
+the default connection.
 
 The SQLite crates carry the rules' tests in `src/queueing.rs` (the `tx-app` fixture runs them in
 CI), on a pool of connections to a file of the test's own, without the test transaction

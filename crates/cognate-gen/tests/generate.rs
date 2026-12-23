@@ -170,6 +170,8 @@ mod policy_reach;
 mod report_counts;
 #[path = "common/package_middleware.rs"]
 mod package_middleware;
+#[path = "common/queue_drivers.rs"]
+mod queue_drivers;
 #[path = "common/route_middleware.rs"]
 mod route_middleware;
 #[path = "common/stub_reach.rs"]
@@ -11292,6 +11294,76 @@ fn a_handler_that_defers_is_not_translated() {
         (opts.app_dir, opts.php_facts) = (app, facts);
         cognate_gen::generate(&opts).unwrap()
     });
+}
+
+/// A job PHP would run after the answer, or send to the first connection that takes it, isn't
+/// sent another way: its handler is a stub.
+#[test]
+fn a_job_on_a_deferred_queue_is_not_translated() {
+    let app = options("tx-app").app_dir;
+    queue_drivers::check(&app, &|app| {
+        let mut opts = options("tx-app");
+        opts.app_dir = app;
+        cognate_gen::generate(&opts).unwrap()
+    });
+}
+
+/// The environment chooses the connection when `config/queue.php` reads it from there: the
+/// generated code answers 501 on those drivers at run time, also on the connections Laravel 12
+/// and 13 add to the app's own. Only a default that is one of them is in the report.
+#[test]
+fn a_deferred_queue_the_environment_chooses_fails_closed() {
+    use cognate_gen::report::Status;
+
+    let arm = |name: &str, driver: &str| {
+        format!("        \"{name}\" => return Err(unsent(&name, \"{driver}\")),\n")
+    };
+    let run = |edits: &[(&str, &str, &str)], laravel: Option<&str>| {
+        let mut opts = options("tx-app");
+        let dir = tempfile::tempdir().unwrap();
+        opts.app_dir = queue_drivers::edited(&opts.app_dir, dir.path(), edits);
+        if let Some(version) = laravel {
+            let text = std::fs::read_to_string(&opts.php_facts).unwrap();
+            let mut facts: serde_json::Value = serde_json::from_str(&text).unwrap();
+            facts["generator"]["laravel"] = version.into();
+            opts.php_facts = dir.path().join("facts.json");
+            std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        }
+        let got = cognate_gen::generate(&opts).unwrap();
+        let file = got.files.iter().find(|f| f.path == "src/queueing.rs");
+        let queueing = file.unwrap().contents.clone();
+        (got, queueing)
+    };
+    let bill = |got: &cognate_gen::Generated| {
+        let unit = route_middleware::route_units(got)[queue_drivers::BILL].clone();
+        (unit.status, serde_json::to_string(&unit.gaps).unwrap())
+    };
+
+    let (got, queueing) = run(&[], None);
+    assert_eq!(bill(&got).0, Status::Generated);
+    for driver in ["deferred", "background", "failover"] {
+        assert!(queueing.contains(&arm(driver, driver)), "{driver}: {queueing}");
+    }
+    // Laravel 11 adds none: PHP throws there.
+    let (_, queueing) = run(&[], Some("11.57.2"));
+    assert!(!queueing.contains("return Err(unsent("), "{queueing}");
+    // The app's own connection, by its driver.
+    let own = [("config/queue.php", "'driver' => 'redis'", "'driver' => 'failover'")];
+    let (got, queueing) = run(&own, None);
+    assert_eq!(bill(&got).0, Status::Generated);
+    assert!(queueing.contains(&arm("redis", "failover")), "{queueing}");
+
+    let default = [(
+        "config/queue.php",
+        "env('QUEUE_CONNECTION', 'database')",
+        "env('QUEUE_CONNECTION', 'deferred')",
+    )];
+    let (got, _) = run(&default, None);
+    let (status, gaps) = bill(&got);
+    assert_eq!(status, Status::Partial);
+    for part in ["job on the queue driver `deferred`", "unless `QUEUE_CONNECTION`"] {
+        assert!(gaps.contains(part), "{gaps}");
+    }
 }
 
 /// A route that runs PHP's rate limiter, on its own or through a group or the global middleware,

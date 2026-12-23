@@ -46,7 +46,8 @@ const FILES: &[(&str, &str, &str, bool)] = &[
 ];
 
 /// Everything in Laravel 11 to 13 that queues a deferred callback during a request, but the queue
-/// drivers: `EnsureDeferredCallbacksRun` is left out because no translated handler does.
+/// drivers (`queue_drivers.rs`): `EnsureDeferredCallbacksRun` is left out because no translated
+/// handler does.
 const DEFERS: &[&str] = &[
     "defer(fn () => 1);",
     "\\Illuminate\\Support\\defer(fn () => 1);",

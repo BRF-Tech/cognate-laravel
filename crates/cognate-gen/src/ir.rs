@@ -236,7 +236,8 @@ pub struct QueueConfig {
     /// Where it was read (`config/queue.php`, or Laravel's own copy in `vendor/`).
     pub source: String,
     pub default: ConfigText,
-    /// (name, driver, after_commit), in the file's order.
+    /// (name, driver, after_commit), in the file's order, then the ones Laravel adds
+    /// (`body::tx::MERGED`).
     pub connections: Vec<(String, String, ConfigBool)>,
 }
 
