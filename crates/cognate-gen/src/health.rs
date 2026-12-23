@@ -153,16 +153,10 @@ pub fn php_escape(s: &str) -> String {
 }
 
 fn listens_to_diagnosing_health(facts: &Facts) -> Option<String> {
-    for dir in ["app", "bootstrap", "routes", "Modules"] {
-        for file in facts.php_files_in(dir) {
-            if let Ok(text) = std::fs::read_to_string(facts.app_dir.join(&file))
-                && text.contains("DiagnosingHealth")
-            {
-                return Some(file);
-            }
-        }
-    }
-    None
+    facts.app_php_files().into_iter().find(|file| {
+        std::fs::read_to_string(facts.app_dir.join(file))
+            .is_ok_and(|text| text.contains("DiagnosingHealth"))
+    })
 }
 
 fn app_name_is_default(facts: &Facts) -> bool {
