@@ -104,23 +104,8 @@ fn query_of(raw: &str) -> laravel::Result<Vec<Value>> {
         if key == "page" {
             continue;
         }
-        let kept = matches!(
-            key.as_str(),
-            "current_password" | "password" | "password_confirmation"
-        );
-        let text = if kept {
-            value.as_str()
-        } else {
-            value.trim_matches(|c: char| {
-                c.is_whitespace() || matches!(c, '\u{feff}' | '\u{200b}' | '\u{200e}')
-            })
-        };
         // A null keeps the key's place, and `http_build_query()` leaves it out.
-        let value = if text.is_empty() {
-            Value::Null
-        } else {
-            Value::from(text)
-        };
+        let value = crate::php::cleaned(&key, Value::from(value));
         out.insert(key, value);
     }
     Ok(out
