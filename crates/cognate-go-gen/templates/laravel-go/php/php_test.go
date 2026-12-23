@@ -2359,6 +2359,23 @@ func TestAnEmptyAnswerHasNoContentType(t *testing.T) {
 	}
 }
 
+func TestACookieWithMaxAgeGetsSymfonysExpires(t *testing.T) {
+	now := time.Date(2024, 3, 30, 10, 0, 0, 0, time.UTC)
+	for _, c := range [][2]string{
+		{"a=b; Path=/; Max-Age=7200", "a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Path=/; Max-Age=7200"},
+		{"a=; Max-Age=0; Path=/", "a=; expires=Fri, 31 Mar 2023 09:59:59 GMT; Max-Age=0; Path=/"},
+		{"a=max-age=5; Path=/", "a=max-age=5; Path=/"},
+		{"a=b; Expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=1", "a=b; Expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=1"},
+	} {
+		cookie, want := c[0], c[1]
+		h := http.Header{"Set-Cookie": {cookie}}
+		CookieExpiry(h, now)
+		if got := h.Get("Set-Cookie"); got != want {
+			t.Errorf("%s: %s, not %s", cookie, got, want)
+		}
+	}
+}
+
 // Each case's response through the route claim and the route check, as the generated bootstrap
 // runs them, from what the app set: PHP's Cache-Control, Pragma and Expires.
 func TestTheCacheHeadersArePHPs(t *testing.T) {
