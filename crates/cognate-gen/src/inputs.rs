@@ -44,7 +44,7 @@ pub fn name_validated(body: &mut [php::Stmt]) {
                         walk(o, n);
                     }
                 }
-                php::Stmt::Expr(_, value) if matches!(value, Expr::MethodCall { object, method, .. } if method == "validate" && is_request(object)) =>
+                php::Stmt::Expr(_, value) if matches!(&*value, Expr::MethodCall { object, method, .. } if method == "validate" && is_request(object)) =>
                 {
                     let call = std::mem::replace(value, Expr::Null);
                     *value = Expr::Assign {
