@@ -42,7 +42,7 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
           <a class="button quiet" href="https://github.com/BRF-Tech/cognate-laravel">View on GitHub</a>
         </p>
         <p v-if="theme.prerelease" class="status">
-          Pre-alpha, with a beta coming soon. Not for production yet. You build it from source.
+          Pre-alpha. Not for production yet. You build it from source.
         </p>
       </div>
       <figure class="cognates">
@@ -74,6 +74,7 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
       </div>
       <div>
         <h3>Convert</h3>
+        <p class="note" v-html="data.convertNote" />
         <p>
           Turn the PHP app into a Laravel Rust or Laravel Go app. The generator reads its routes, types,
           models and database schema, and writes source code and a report.
