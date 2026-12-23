@@ -10,7 +10,7 @@ use crate::http::rules::{Input, Rule, Rules};
 
 /// From `$request->validate([...])` in `App\Http\Controllers\FlashController@store` (app/Http/Controllers/FlashController.php:63).
 ///
-/// cognate: decision `D-9` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
+/// cognate: decision `D-15` (fixture, 2026-12-23; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
 ///
 /// The struct holds what a multipart form sends, for its files; the rules run in

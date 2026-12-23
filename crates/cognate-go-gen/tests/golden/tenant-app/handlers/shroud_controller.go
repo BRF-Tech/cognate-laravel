@@ -27,10 +27,28 @@ func ShroudControllerListed(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/shrouds-paged`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Shroud::query()->paginate()).
-// - Shroud::query()->paginate() at app/Http/Controllers/ShroudController.php:58
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ShroudController.php:58` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func ShroudControllerPaged(r *web.Request, params []string) *web.Response {
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	cognate_go1, err := php.Count(r, model.Query[models.Shroud]())
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.PageState(r, cognate_go1, int64(10), 3, false, "&laquo; Previous", "Next &raquo;")
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_cognate_paginator_page any = cognate_go2
+	_ = cognate_cognate_paginator_page
+	cognate_go3, err := php.Get(r, model.Query[models.Shroud]().Offset(php.PageOffset(cognate_cognate_paginator_page)).Limit(php.PageLimit(cognate_cognate_paginator_page)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_paginator := cognate_go3
+	_ = cognate_paginator
 	return php.NotTranslated()
 }
 

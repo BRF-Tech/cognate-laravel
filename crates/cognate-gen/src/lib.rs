@@ -519,6 +519,7 @@ fn analyze_with_models(
         }
     }
     let request_context = r.request_context;
+    let paginates = r.pages;
     let redirect_session = r.redirect_session;
     let reads = |class| {
         let http = facts.http_middleware.as_ref();
@@ -718,6 +719,7 @@ fn analyze_with_models(
             .collect(),
         queue: r.queue.clone(),
         request_context,
+        pages: paginates,
         redirect_session,
         filament_notifications,
         inertia_redirects,

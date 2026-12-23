@@ -24,10 +24,44 @@ pub fn routes(route: &mut Router) {
     route.patch("/barges/{barge}/seal", handlers::barge_controller::seal);
     // PATCH api/barges/{barge}/tons/{tons}
     route.patch("/barges/{barge}/tons/{tons}", handlers::barge_controller::weigh);
+    // GET|HEAD api/books
+    route.get("/books", handlers::shelf_controller::books);
     // POST api/chests
     route.post("/chests", handlers::chest_controller::store);
     // PUT api/chests/{chest}
     route.put("/chests/{chest}", handlers::chest_controller::update);
     // PUT api/chests/{chest}/move
     route.put("/chests/{chest}/move", handlers::chest_controller::move_);
+    // GET|HEAD api/pages/books
+    route.get("/pages/books", handlers::book_page_controller::books);
+    // GET|HEAD api/pages/kept
+    route.get("/pages/kept", handlers::book_page_controller::kept);
+    // GET|HEAD api/pages/own
+    route.get("/pages/own", handlers::book_page_controller::own);
+    // GET|HEAD api/pages/rest
+    route.get("/pages/rest", handlers::book_page_controller::rest);
+    // GET|HEAD api/pages/shelves/{shelf}
+    route.get("/pages/shelves/{shelf}", handlers::book_page_controller::json);
+    // GET|HEAD api/pages/simple
+    route.get("/pages/simple", handlers::book_page_controller::simple);
+    // GET|HEAD api/rooms/{room}
+    route.get("/rooms/{room}", handlers::shelf_controller::room);
+    // GET|HEAD api/shelves
+    route.get("/shelves", handlers::shelf_controller::index);
+    // POST api/shelves
+    route.post("/shelves", handlers::shelf_controller::store);
+    // GET|HEAD api/shelves/{shelf}
+    route.get("/shelves/{shelf}", handlers::shelf_controller::show);
+    // PATCH api/shelves/{shelf}
+    route.patch("/shelves/{shelf}", handlers::shelf_controller::rename);
+    // GET|HEAD api/shelves/{shelf}/accepted
+    route.get("/shelves/{shelf}/accepted", handlers::shelf_controller::accepted);
+    // GET|HEAD api/shelves/{shelf}/full
+    route.get("/shelves/{shelf}/full", handlers::shelf_controller::full);
+    // GET|HEAD api/shelves/{shelf}/inside
+    route.get("/shelves/{shelf}/inside", handlers::shelf_controller::inside);
+    // GET|HEAD api/shelves/{shelf}/loaded
+    route.get("/shelves/{shelf}/loaded", handlers::shelf_controller::loaded);
+    // GET|HEAD api/shelves/{shelf}/more
+    route.get("/shelves/{shelf}/more", handlers::shelf_controller::more);
 }

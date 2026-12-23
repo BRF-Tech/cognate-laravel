@@ -3436,6 +3436,30 @@ impl<'a, 'c> Gen<'a, 'c> {
                     self.uses("app/php");
                     (format!("php.URL(r, {})", bare(t)), Ty::Str)
                 }
+                AppE::PageState {
+                    total,
+                    per_page,
+                    sides,
+                    query,
+                    previous,
+                    next,
+                } => {
+                    self.uses("app/php");
+                    self.reads_input = true;
+                    // PHP evaluates the size before the count's query runs.
+                    let (size, _) = self.expr(per_page)?;
+                    let (total, _) = self.expr(total)?;
+                    let previous = self.text(previous)?;
+                    let next = self.text(next)?;
+                    let t = self.fallible(format!(
+                        "php.PageState(r, {}, {}, {sides}, {query}, {}, {})",
+                        bare(total),
+                        bare(size),
+                        bare(previous),
+                        bare(next)
+                    ));
+                    (t, Ty::Json)
+                }
                 AppE::RouteParam(name) => (format!("r.PathValue({})", quote(name)), Ty::Str),
                 AppE::RouteKey { name, class, int } => {
                     self.uses("app/php");
@@ -3835,6 +3859,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     ..
                 } => self.loaded(of, *of_optional, field, *many)?,
                 AppE::Fresh { model, of } => self.fresh(model, of)?,
+                AppE::MapModels { list, var, body } => self.map_models(list, var, body)?,
                 other => {
                     return unsupported(
                         "an app-level expression (body_app)",
@@ -4075,6 +4100,25 @@ impl<'a, 'c> Gen<'a, 'c> {
                         "phprt.ToJSON(phprt.Config(phprt.NewRt(r), {}, nil))",
                         code(0)
                     ),
+                    Ty::Json,
+                )
+            }
+            ("page_array", [Ty::Json, _, Ty::Models(_)]) => {
+                self.uses("app/php");
+                (
+                    format!("php.PageArray({}, {}, len({}))", code(0), code(1), code(2)),
+                    Ty::Json,
+                )
+            }
+            ("page_resource" | "page_view", [Ty::Json, _, Ty::Models(_)]) => {
+                self.uses("app/php");
+                let f = if op == "page_view" {
+                    "PageView"
+                } else {
+                    "PageResource"
+                };
+                (
+                    format!("php.{f}({}, {}, len({}))", code(0), code(1), code(2)),
                     Ty::Json,
                 )
             }
@@ -4427,6 +4471,29 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
         })
+    }
+
+    /// Models as a JSON list, each as `body` shows it (`AppE::MapModels`).
+    fn map_models(&mut self, list: &E, var: &str, body: &E) -> R<(String, Ty)> {
+        let (code, ty) = self.expr(list)?;
+        let Ty::Models(model) = ty else {
+            return unsupported("a list of something other than models", format!("{ty:?}"));
+        };
+        let out = self.temp();
+        self.line(&format!("{out} := []any{{}}"));
+        self.line(&format!("for _, {} := range {code} {{", local(var)));
+        self.push_scope(BTreeMap::new());
+        self.declare(var, Ty::Model(model));
+        self.depth += 1;
+        let item = self.json_value(body);
+        if let Ok(item) = &item {
+            self.line(&format!("{out} = append({out}, {item})"));
+        }
+        self.depth -= 1;
+        self.pop_scope();
+        item?;
+        self.line("}");
+        Ok((out, Ty::Json))
     }
 
     /// A relation an eager load (`with()`) filled, read (`AppE::Loaded`, Cognate v0.11): the
@@ -5846,9 +5913,20 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.uses("app/models");
         let marks = with.join(", ");
         Ok(match &q.end {
-            QEnd::Get => {
+            QEnd::Get | QEnd::Page(..) => {
                 self.uses("app/php");
+                let b = match &q.end {
+                    QEnd::Page(state, _) => {
+                        let (state, _) = self.expr(state)?;
+                        format!("{b}.Offset(php.PageOffset({state})).Limit(php.PageLimit({state}))")
+                    }
+                    _ => b,
+                };
                 let t = self.fallible(format!("php.Get(r, {b})"));
+                if let QEnd::Page(state, true) = &q.end {
+                    let (state, _) = self.expr(state)?;
+                    self.line(&format!("{state}, {t} = php.SimplePage({state}, {t})"));
+                }
                 if !with.is_empty() {
                     self.uses("app/php");
                     for l in mark_lines(&t, "rows", &marks, &paths) {
@@ -6123,8 +6201,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.depth -= 1;
             }
             // A JSON list: PHP's empty array; no rows: an empty list, not a nil one.
-            QEnd::Pluck(_) | QEnd::PluckCast(..) | QEnd::GetFields(_) | QEnd::Get => {
-                let empty = if matches!(q.end, QEnd::Get) {
+            QEnd::Pluck(_)
+            | QEnd::PluckCast(..)
+            | QEnd::GetFields(_)
+            | QEnd::Get
+            | QEnd::Page(..) => {
+                let empty = if matches!(q.end, QEnd::Get | QEnd::Page(..)) {
                     format!("{go}{{}}")
                 } else {
                     "[]any{}".to_owned()

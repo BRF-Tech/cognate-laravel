@@ -238,12 +238,13 @@ impl Target for LaravelRust {
         add(
             "src/http/mod.rs",
             format!(
-                "{HEADER}\n{}pub mod handlers;\npub mod inputs;\npub mod middleware;\n{}",
+                "{HEADER}\n{}pub mod handlers;\npub mod inputs;\npub mod middleware;\n{}{}",
                 if carries_flash(app) {
                     "pub mod flash;\n"
                 } else {
                     ""
                 },
+                if app.pages { "pub mod page;\n" } else { "" },
                 match (php_input, app.inputs.is_empty()) {
                     (true, false) => "pub mod php_input;\npub mod rules;\n",
                     (true, true) => "pub mod php_input;\n",
@@ -256,6 +257,15 @@ impl Target for LaravelRust {
             if !app.inputs.is_empty() {
                 add("src/http/rules.rs", rules_rs(app));
             }
+        }
+        if app.pages {
+            add(
+                "src/http/page.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/page.rs")
+                ),
+            );
         }
         if carries_flash(app) {
             add(
@@ -4601,6 +4611,7 @@ fn rust_ty(t: &Ty) -> String {
         Ty::Record(fqn) => crate::body::app::record_type(fqn),
         Ty::Php(_) => "crate::php_rt::Value".into(),
         Ty::Groups(m) => format!("Vec<(serde_json::Value, Vec<{m}>)>"),
+        Ty::Page(m) => format!("Vec<{m}>"),
     }
 }
 

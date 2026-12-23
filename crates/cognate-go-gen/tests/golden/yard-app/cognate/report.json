@@ -26,10 +26,10 @@
   "summary": {
     "units": 322,
     "by_status": {
-      "generated": 169,
+      "generated": 173,
       "kept-in-PHP": 1,
       "needs_decision": 2,
-      "partial": 150
+      "partial": 146
     },
     "by_kind": {
       "error_pages": {
@@ -42,8 +42,8 @@
         "generated": 4
       },
       "handler": {
-        "generated": 74,
-        "partial": 72
+        "generated": 76,
+        "partial": 70
       },
       "input": {
         "needs_decision": 2
@@ -57,18 +57,18 @@
         "partial": 5
       },
       "route": {
-        "generated": 74,
-        "partial": 72
+        "generated": 76,
+        "partial": 70
       }
     }
   },
   "routes": {
     "total": 146,
     "registered": 146,
-    "complete": 74,
+    "complete": 76,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 38,
+      "guard prefix": 35,
       "not translated yet: ->toArray()": 1,
       "not translated yet: Eloquent `Pail::forceCreate()`": 1,
       "not translated yet: JSON of a many-to-many relation's models": 3,
@@ -78,10 +78,10 @@
       "not translated yet: Vat::create()": 2,
       "not translated yet: a returned model that may be new": 2,
       "not translated yet: laravel-go: an app-level expression (body_app)": 2,
+      "not translated yet: laravel-go: loading a relation of this kind": 1,
       "not translated yet: laravel-go: the PHP runtime operation `cloned` (AppE::Php)": 1,
       "not translated yet: laravel-go: with() of a relation of this kind": 1,
-      "not translated yet: new KegResource": 1,
-      "not translated yet: read of a column a create() wasn't given": 2,
+      "not translated yet: read of a column a create() wasn't given": 3,
       "not translated yet: write of a column the model doesn't map": 5,
       "not translated yet: write of a value of another type than its column": 1,
       "not translated yet: write of a value that isn't text into a JSON column without a cast": 1,
@@ -91,9 +91,9 @@
   },
   "coverage": {
     "methods_total": 148,
-    "methods_translated": 76,
-    "expressions_total": 2278,
-    "expressions_translated": 1241
+    "methods_translated": 78,
+    "expressions_total": 2284,
+    "expressions_translated": 1246
   },
   "units": [
     {
@@ -561,13 +561,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/ports/{id}/berths",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/ports/{id}/berths",
         "php": "App\\Http\\Controllers\\YardController@berths"
       }
@@ -637,6 +634,14 @@
       "reasons": [
         "handler body is a 501 stub (see its handler unit)"
       ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: loading a relation of this kind",
+          "location": "app/Http/Controllers/YardController.php:1095",
+          "evidence": "App\\Models\\Port::flags"
+        }
+      ],
       "file": "routes/api.go",
       "details": {
         "body": "stub",
@@ -647,13 +652,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/ports/{id}/missing",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/ports/{id}/missing",
         "php": "App\\Http\\Controllers\\YardController@missing"
       }
@@ -2349,27 +2351,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@berths",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:529 (its first gap), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "JSON of a model with a relation PHP loaded on it",
-          "location": "app/Http/Controllers/YardController.php:529",
-          "evidence": "`Port::berths`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/yard_controller.go",
       "source": "app/Http/Controllers/YardController.php:524",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:529",
-        "cut_reason": "gap",
-        "expressions": 10,
-        "expressions_translated": 7,
+        "expressions": 12,
+        "expressions_translated": 12,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -3399,14 +3388,14 @@
       "id": "handler:App\\Http\\Controllers\\YardController@kResource",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: new KegResource"
+        "501 stub: not translated yet: read of a column a create() wasn't given"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "new KegResource",
+          "construct": "read of a column a create() wasn't given",
           "location": "app/Http/Controllers/YardController.php:1023",
-          "evidence": ""
+          "evidence": "`Keg::state`: null in PHP, the table's default here"
         }
       ],
       "file": "handlers/yard_controller.go",
@@ -3696,14 +3685,21 @@
       "id": "handler:App\\Http\\Controllers\\YardController@loaded",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:1100 (its first gap), 501 from there; nothing before it writes"
+        "The handler returns 501 before running any checks in the body.",
+        "The analysis stopped at app/Http/Controllers/YardController.php:1100. No part of this body runs."
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "JSON of a model with a relation PHP loaded on it",
+          "construct": "JSON of a many-to-many relation's models",
           "location": "app/Http/Controllers/YardController.php:1100",
-          "evidence": "`Port::flags`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it"
+          "evidence": "`Port::flags`: PHP shows each of them with its `pivot`, which the generated model doesn't read"
+        },
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: loading a relation of this kind",
+          "location": "app/Http/Controllers/YardController.php:1095",
+          "evidence": "App\\Models\\Port::flags"
         }
       ],
       "file": "handlers/yard_controller.go",
@@ -3711,8 +3707,8 @@
       "details": {
         "cut": "app/Http/Controllers/YardController.php:1100",
         "cut_reason": "gap",
-        "expressions": 10,
-        "expressions_translated": 7,
+        "expressions": 12,
+        "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
       }
@@ -3886,27 +3882,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@missing",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/YardController.php:537 (its first gap), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "JSON of a model with a relation PHP loaded on it",
-          "location": "app/Http/Controllers/YardController.php:537",
-          "evidence": "`Port::berths`: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/yard_controller.go",
       "source": "app/Http/Controllers/YardController.php:532",
       "details": {
-        "cut": "app/Http/Controllers/YardController.php:537",
-        "cut_reason": "gap",
-        "expressions": 12,
-        "expressions_translated": 7,
+        "expressions": 14,
+        "expressions_translated": 14,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -5509,12 +5492,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "JSON of a model with a relation PHP loaded on it",
-      "count": 7,
-      "first": "app/Http/Controllers/YardController.php:529"
-    },
-    {
-      "class": "not_yet",
       "construct": "->update()",
       "count": 6,
       "first": "app/Http/Controllers/YardController.php:216"
@@ -5533,6 +5510,18 @@
     },
     {
       "class": "not_yet",
+      "construct": "JSON of a many-to-many relation's models",
+      "count": 4,
+      "first": "app/Http/Controllers/YardController.php:1082"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model with a relation PHP loaded on it",
+      "count": 4,
+      "first": "app/Http/Controllers/YardController.php:568"
+    },
+    {
+      "class": "not_yet",
       "construct": "JSON of a model with a time column without a date cast",
       "count": 4,
       "first": "app/Http/Controllers/YardController.php:754"
@@ -5545,9 +5534,9 @@
     },
     {
       "class": "not_yet",
-      "construct": "JSON of a many-to-many relation's models",
+      "construct": "read of a column a create() wasn't given",
       "count": 3,
-      "first": "app/Http/Controllers/YardController.php:1082"
+      "first": "app/Http/Controllers/YardController.php:1023"
     },
     {
       "class": "not_yet",
@@ -5581,6 +5570,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "laravel-go: loading a relation of this kind",
+      "count": 2,
+      "first": "app/Http/Controllers/YardController.php:1095"
+    },
+    {
+      "class": "not_yet",
       "construct": "laravel-go: the PHP runtime operation `cloned` (AppE::Php)",
       "count": 2,
       "first": "app/Http/Controllers/YardController.php:571"
@@ -5590,12 +5585,6 @@
       "construct": "laravel-go: with() of a relation of this kind",
       "count": 2,
       "first": "app/Http/Controllers/YardController.php:1110"
-    },
-    {
-      "class": "not_yet",
-      "construct": "read of a column a create() wasn't given",
-      "count": 2,
-      "first": "app/Http/Controllers/YardController.php:1030"
     },
     {
       "class": "not_yet",
@@ -5650,12 +5639,6 @@
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
-    },
-    {
-      "class": "not_yet",
-      "construct": "new KegResource",
-      "count": 1,
-      "first": "app/Http/Controllers/YardController.php:1023"
     },
     {
       "class": "not_yet",

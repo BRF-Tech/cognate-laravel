@@ -174,6 +174,10 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/flash.go"),
     ),
     (
+        "php/page.go",
+        include_str!("../../templates/laravel-go/php/page.go"),
+    ),
+    (
         "php/session.go",
         include_str!("../../templates/laravel-go/php/session.go"),
     ),

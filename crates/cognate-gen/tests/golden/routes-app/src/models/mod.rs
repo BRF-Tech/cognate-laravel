@@ -4,7 +4,13 @@
 //! The app's models, one file each.
 
 mod barge;
+mod book;
 mod chest;
+mod room;
+mod shelf;
 
 pub use barge::Barge;
+pub use book::Book;
 pub use chest::Chest;
+pub use room::Room;
+pub use shelf::Shelf;

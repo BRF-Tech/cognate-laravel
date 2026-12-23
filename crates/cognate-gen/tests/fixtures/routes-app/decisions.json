@@ -114,21 +114,35 @@
       "note": "synthetic: a test fixture's answer for the barges routes (a bound model and a validated body), so the route takes requests from anyone"
     },
     {
-      "id": "D-9",
-      "unit": "input:FlashStoreInput",
+      "id": "D-10",
+      "unit": "input:ShelfStoreInput",
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-23",
       "binds": {
         "input": {
-          "file": "app/Http/Controllers/FlashController.php",
-          "sha256": "73e38e930d0ad41f70502badde3177e7d0f3365f9e9e05aa11ae6dec8e689972"
+          "file": "app/Http/Controllers/ShelfController.php",
+          "sha256": "06609d6fb8cd117b876b922eacf7b8cfcc96d8ace8c159d2037431c179650ef5"
         }
       },
-      "note": "synthetic: a test fixture's answer for a page whose failed validation goes back with its input, so the route takes requests from anyone"
+      "note": "synthetic: a test fixture's answer for the routes that answer with API resources, so the route takes requests from anyone"
     },
     {
-      "id": "D-10",
+      "id": "D-11",
+      "unit": "input:ShelfRenameInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/ShelfController.php",
+          "sha256": "06609d6fb8cd117b876b922eacf7b8cfcc96d8ace8c159d2037431c179650ef5"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the routes that answer with API resources, so the route takes requests from anyone"
+    },
+    {
+      "id": "D-12",
       "unit": "input:ChestStoreInput",
       "answer": "anyone",
       "by": "fixture",
@@ -142,7 +156,7 @@
       "note": "synthetic: a test fixture's answer for the chests routes (rules that ask for a row), so the route takes requests from anyone"
     },
     {
-      "id": "D-11",
+      "id": "D-13",
       "unit": "input:ChestUpdateInput",
       "answer": "anyone",
       "by": "fixture",
@@ -156,7 +170,7 @@
       "note": "synthetic: a test fixture's answer for the chests routes (rules that ask for a row), so the route takes requests from anyone"
     },
     {
-      "id": "D-12",
+      "id": "D-14",
       "unit": "input:ChestMoveInput",
       "answer": "anyone",
       "by": "fixture",
@@ -168,6 +182,20 @@
         }
       },
       "note": "synthetic: a test fixture's answer for the chests routes (rules that ask for a row), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-15",
+      "unit": "input:FlashStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/FlashController.php",
+          "sha256": "73e38e930d0ad41f70502badde3177e7d0f3365f9e9e05aa11ae6dec8e689972"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for a page whose failed validation goes back with its input, so the route takes requests from anyone"
     }
   ]
 }
