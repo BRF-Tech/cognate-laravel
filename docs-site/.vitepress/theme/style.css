@@ -352,9 +352,17 @@ code {
   padding: 14px 0;
 }
 .home .vp-doc [class*='language-'] code {
+  width: auto;
+  min-width: 0;
   padding: 0 16px;
   font-size: 13px;
   line-height: 1.6;
+  /* The generator writes long lines: wrap them here instead of scrolling. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.home .vp-doc .arrow {
+  white-space: nowrap;
 }
 .sample #output > .vp-doc {
   margin-top: 12px;

@@ -8,23 +8,24 @@ const { theme } = useData()
 
 const cases = [
   {
-    id: 'show',
+    id: 'index',
     label: 'Translated in full',
-    note: 'Both targets translate show() in full. It stays a candidate until it answers like PHP in the comparison.',
+    note: 'Both targets translate index() in full. It stays a candidate until it answers like PHP in the comparison.',
   },
   {
-    id: 'update',
+    id: 'destroy',
     label: 'Stops with 501',
-    note: 'update() writes to a polymorphic relation, which isn’t translated yet. Both targets find the note and check the input, then stop before the first write.',
+    note: 'destroy() deletes through a polymorphic relation, which isn’t translated yet. Both targets find the note, then stop before the first write.',
   },
 ]
 const targets = [
   { id: 'rust', label: 'Laravel Rust' },
   { id: 'go', label: 'Laravel Go' },
 ]
-const activeCase = ref('show')
+const activeCase = ref('index')
 const activeTarget = ref('rust')
 const note = computed(() => cases.find((c) => c.id === activeCase.value).note)
+const sample = computed(() => data.samples.find((s) => s.id === activeCase.value))
 </script>
 
 <template>
@@ -55,7 +56,7 @@ const note = computed(() => cases.find((c) => c.id === activeCase.value).note)
             <dd><code><span v-for="([text, word], i) in row.parts" :key="i" :class="word && `word-${word}`">{{ text }}</span></code></dd>
           </div>
         </dl>
-        <p>One call in the sample app, and what the generator wrote for it.</p>
+        <p>Part of one query in a sample app, and what the generator wrote for it.</p>
       </figure>
     </section>
 
@@ -88,14 +89,14 @@ const note = computed(() => cases.find((c) => c.id === activeCase.value).note)
     <section class="sample">
       <h2>What the generator writes</h2>
       <p class="intro">
-        Real output for a small controller, taken from the files the project’s tests compare byte for byte.
+        Real output for two small methods, taken from the files the project’s tests compare byte for byte.
       </p>
       <Tabs v-model="activeCase" :tabs="cases" label="Example method" controls="sample" />
       <div id="sample" role="tabpanel" :aria-labelledby="`tab-${activeCase}`">
         <p class="note">{{ note }}</p>
         <div class="columns">
           <div>
-            <p class="source"><a :href="data.links.php">NoteController.php</a></p>
+            <p class="source"><a :href="sample.links.php">{{ sample.name }}</a></p>
             <template v-for="s in data.samples" :key="s.id">
               <div v-show="s.id === activeCase" class="vp-doc" v-html="s.php" />
             </template>
@@ -106,7 +107,7 @@ const note = computed(() => cases.find((c) => c.id === activeCase.value).note)
               <template v-for="s in data.samples" :key="s.id">
                 <div v-for="t in targets" v-show="s.id === activeCase && t.id === activeTarget" :key="t.id" class="vp-doc" v-html="s[t.id]" />
               </template>
-              <p class="source"><a :href="data.links[activeTarget]">See the whole file</a></p>
+              <p class="source"><a :href="sample.links[activeTarget]">See the whole file</a></p>
             </div>
           </div>
         </div>
