@@ -778,16 +778,16 @@ final class FactsCommand
     /**
      * What http-middleware.php printed, or null when it didn't finish or printed something else.
      *
-     * @return array{global: list<string>, groups: stdClass, aliases: stdClass}|null
+     * @return array{global: list<string>, groups: stdClass, aliases: stdClass, settings: stdClass}|null
      */
     public static function httpMiddleware(int $exit, string $stdout): ?array
     {
         $facts = $exit === 0 ? self::decodeJson($stdout, '{') : null;
-        if (! $facts instanceof stdClass || ! is_array($facts->global ?? null) || ! ($facts->groups ?? null) instanceof stdClass || ! ($facts->aliases ?? null) instanceof stdClass) {
+        if (! $facts instanceof stdClass || ! is_array($facts->global ?? null) || ! ($facts->groups ?? null) instanceof stdClass || ! ($facts->aliases ?? null) instanceof stdClass || ! ($facts->settings ?? null) instanceof stdClass) {
             return null;
         }
 
-        return ['global' => $facts->global, 'groups' => $facts->groups, 'aliases' => $facts->aliases];
+        return ['global' => $facts->global, 'groups' => $facts->groups, 'aliases' => $facts->aliases, 'settings' => $facts->settings];
     }
 
     /**

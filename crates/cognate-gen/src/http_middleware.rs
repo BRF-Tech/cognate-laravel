@@ -31,11 +31,11 @@ pub const GLOBAL_KNOWN: &[(&str, &str)] = &[
     ),
     (
         "Illuminate\\Http\\Middleware\\TrustProxies",
-        "refuses nothing: it says whose `X-Forwarded-*` headers count, which the generated app's own settings decide",
+        "refuses nothing: whose `X-Forwarded-*` headers count is one of the settings `http_settings` reads",
     ),
     (
         "Illuminate\\Http\\Middleware\\HandleCors",
-        "refuses nothing: its headers let another origin's page read an answer",
+        "the generated app has a CORS middleware of its own, with the settings `http_settings` reads",
     ),
     (
         "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestsDuringMaintenance",
@@ -47,11 +47,11 @@ pub const GLOBAL_KNOWN: &[(&str, &str)] = &[
     ),
     (
         TRIM,
-        "the generated app trims input where a handler reads it",
+        "the generated app trims input where a handler reads it; `http_settings` refuses exceptions of the app's",
     ),
     (
         EMPTY_TO_NULL,
-        "the generated app reads an empty input as null",
+        "the generated app reads an empty input as null; `http_settings` refuses exceptions of the app's",
     ),
     (
         "Cognate\\Bridge\\Http\\ForwardedRequests",
@@ -63,14 +63,15 @@ pub const GLOBAL_KNOWN: &[(&str, &str)] = &[
     ),
 ];
 
-const TRIM: &str = "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings";
-const EMPTY_TO_NULL: &str = "Illuminate\\Foundation\\Http\\Middleware\\ConvertEmptyStringsToNull";
+pub(crate) const TRIM: &str = "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings";
+pub(crate) const EMPTY_TO_NULL: &str =
+    "Illuminate\\Foundation\\Http\\Middleware\\ConvertEmptyStringsToNull";
 
 /// Global middleware the generated app applies whether the PHP app runs it or not.
 const GLOBAL_ALWAYS: &[&str] = &[TRIM, EMPTY_TO_NULL];
 
 /// Members of the `web` group the generated app's `web` group runs as well, always.
-const WEB_ALWAYS: &[&str] = &[
+pub(crate) const WEB_ALWAYS: &[&str] = &[
     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
     "Illuminate\\Session\\Middleware\\StartSession",
@@ -138,6 +139,9 @@ pub struct HttpMiddleware {
     pub global: Vec<String>,
     groups: BTreeMap<String, Vec<String>>,
     aliases: BTreeMap<String, String>,
+    /// How the app configures them, as php-facts has it ([`crate::http_settings`]); null with
+    /// php-facts from before the field.
+    pub settings: Value,
 }
 
 /// Whether a route runs a middleware one of its groups holds or it names.
@@ -159,6 +163,7 @@ impl HttpMiddleware {
             global: list(&v["global"])?,
             groups,
             aliases,
+            settings: v["settings"].clone(),
         })
     }
 

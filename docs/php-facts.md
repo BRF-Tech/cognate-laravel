@@ -40,9 +40,12 @@ PHP can produce come from `vendor/bin/cognate-facts`, a command in the Composer 
   `php/src/Audit/Facts/http-middleware.php`), whoever set them: `bootstrap/app.php`,
   `app/Http/Kernel.php`, a service provider or a package. The app is booted as for a web request,
   the HTTP kernel first and then the providers, with `APP_ENV=production`, so what a package adds
-  for local development only isn't there. No request is handled: a middleware that a provider
+  for local development only isn't there. With them comes how the app configures Laravel's own
+  middleware (`settings`, `php/src/Audit/Facts/MiddlewareSettings.php`). No request is handled: a middleware that a provider
   or another middleware adds only for some requests (`if (request()->is('admin*'))`) isn't
-  there either, and neither the facts nor the generator can see it;
+  there either, and neither the facts nor the generator can see it. Routes and middleware that
+  depend on `config()` or `env()` are collected as this configuration has them, as `route:cache`
+  does: run php-facts with production's;
 - **models** from `php artisan model:show --json`, one call per model;
 - **lazy loading** (optional) recorded while the app's test suite runs.
 
@@ -329,6 +332,17 @@ laravel
   http_middleware {global: [class], groups: {name: [class, alias or group]}, aliases: {name:
                 class}}: what the HTTP kernel and the router of the booted app hold, `global` in
                 the order PHP runs it, parameters kept (`throttle:api`), a closure as `Closure`.
+                `settings` is how the app configures Laravel's own: {cors: {config, skip}, proxies:
+                {at, headers, config}, trim: {except, skip}, empty_to_null: {skip}, cookies:
+                {clear, serialize}, signature: {except}, guests, users}. `config` is the booted
+                configuration (`cors`, `trustedproxy.proxies`), `skip` the number of callbacks
+                that decide for each request (Livewire's for its own requests, known by its code,
+                isn't one of them), `clear` which of the session cookie and
+                `XSRF-TOKEN` isn't encrypted, `guests` and `users` `default` or `app` (the app's
+                own `redirectGuestsTo()`, `redirectUsersTo()`). A setting this Laravel doesn't
+                have yet reads as unused; one that can't be read is left out, and the routes answer
+                501. The value is that of one start: `generate` looks in the app's code for calls
+                that run under a condition.
                 Absent when http-middleware.php didn't run, and in facts from before the field:
                 `cargo cognate generate` then answers 501 on every route
 lazy_loading    {recorded, violations[{model, relation, count}]}

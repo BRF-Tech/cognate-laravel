@@ -1012,7 +1012,7 @@ fn join_uri(prefix: &str, uri: &str) -> String {
 }
 
 /// The calls of a chain on `$param` (`$middleware->a(..)->b(..)`), in the order they run.
-fn chain(e: &Expr, param: &str) -> Option<Vec<(String, Vec<Arg>)>> {
+pub(crate) fn chain(e: &Expr, param: &str) -> Option<Vec<(String, Vec<Arg>)>> {
     let mut calls = Vec::new();
     let mut e = e;
     loop {
@@ -1037,7 +1037,7 @@ fn chain(e: &Expr, param: &str) -> Option<Vec<(String, Vec<Arg>)>> {
 
 /// A call's arguments bound to its parameters, positional or named; `None` with a spread or an
 /// unknown name. A parameter that isn't given is `None`.
-fn bind<'a>(args: &'a [Arg], names: &[&str]) -> Option<Vec<Option<&'a Expr>>> {
+pub(crate) fn bind<'a>(args: &'a [Arg], names: &[&str]) -> Option<Vec<Option<&'a Expr>>> {
     let mut out: Vec<Option<&Expr>> = vec![None; names.len()];
     for (i, a) in args.iter().enumerate() {
         if a.spread {

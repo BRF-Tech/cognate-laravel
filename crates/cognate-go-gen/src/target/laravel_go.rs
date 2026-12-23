@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 use cognate_gen::body::walk::reached;
 use cognate_gen::body::{Body, S};
 use cognate_gen::ir::{
-    App, BridgeWiring, Driver, MiddlewareRef, MiddlewareStub, Route, RouteTarget,
+    App, BridgeWiring, Cors, Driver, MiddlewareRef, MiddlewareStub, Route, RouteTarget,
 };
 use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
@@ -1614,6 +1614,49 @@ fn session_user(app: &App) -> Result<Option<&cognate_gen::ir::Model>, &'static s
     Ok(Some(user))
 }
 
+fn strings(list: &[String]) -> String {
+    let list: Vec<String> = list.iter().map(|x| quote(x)).collect();
+    format!("[]string{{{}}}", list.join(", "))
+}
+
+/// `config/cors.php`, where it isn't Laravel's own.
+fn cors(cors: &Cors) -> String {
+    let set = match cors {
+        Cors::Default => return String::new(),
+        Cors::Off => {
+            return "\t// The PHP app sends no CORS headers here (see the report's routes).\n\tm.Global.Remove(middleware.HandleCORS{})\n".to_owned();
+        }
+        Cors::Set(set) => set,
+    };
+    let mut fields = vec![("Paths", strings(&set.paths))];
+    for (field, allowed) in [
+        ("AllowedOrigins", &set.origins),
+        ("AllowedMethods", &set.methods),
+        ("AllowedHeaders", &set.headers),
+    ] {
+        if let Some(allowed) = allowed {
+            fields.push((field, strings(allowed)));
+        }
+    }
+    if !set.exposed.is_empty() {
+        fields.push(("ExposedHeaders", strings(&set.exposed)));
+    }
+    if let Some(seconds @ 1..) = set.max_age {
+        fields.push(("MaxAge", format!("{seconds} * time.Second")));
+    }
+    if set.credentials {
+        fields.push(("AllowCredentials", "true".to_owned()));
+    }
+    let fields: Vec<String> = fields
+        .into_iter()
+        .map(|(field, value)| format!("{field}: {value}"))
+        .collect();
+    format!(
+        "\t// config/cors.php.\n\tm.Global.Replace(middleware.HandleCORS{{{}}})\n",
+        fields.join(", ")
+    )
+}
+
 fn middleware_expr(
     n: &Recorder,
     app: &App,
@@ -2340,18 +2383,11 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
             let _ = writeln!(s, "\tphp.RendersItself = []string{{{}}}", list.join(", "));
         }
     }
-    let named = |name: &str| {
-        app.routes
-            .web
-            .iter()
-            .find(|r| r.name.as_deref() == Some(name))
-            .map(|r| r.uri.clone())
-    };
-    if let Some(login) = named("login") {
-        let _ = writeln!(s, "\tphp.LoginURL = {}", quote(&login));
+    if let Some(login) = &app.http.login {
+        let _ = writeln!(s, "\tphp.LoginURL = {}", quote(login));
     }
-    if let Some(home) = named("dashboard").or_else(|| named("home")) {
-        let _ = writeln!(s, "\tphp.HomeURL = {}", quote(&home));
+    if app.http.home != "/" {
+        let _ = writeln!(s, "\tphp.HomeURL = {}", quote(&app.http.home));
     }
     s.push_str("\n\treturn laravel.Options{\n");
     let mut fields: Vec<Vec<String>> = Vec::new();
@@ -2453,6 +2489,7 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
 
     // The middleware stacks.
     s.push_str("// stacks makes Laravel Go's default middleware PHP's (laravel.go:998-1036): no\n// SecurityHeaders or TrustHosts (PHP's skeleton has neither), PHP's TrimStrings and\n// ConvertEmptyStringsToNull where the generated code reads input (php.Input), the replay shim\n// first, and the session guard of the app's user model on the web routes.\nfunc stacks(m *laravel.Middleware, _ *config.Config) {\n\tm.Global.Remove(middleware.SecurityHeaders{}, middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})\n");
+    s.push_str(&cors(&app.http.cors));
     let mut replay = Vec::new();
     if user.is_some() {
         replay.push("Guards: map[string]php.ActAs{\"web\": actAs}".to_owned());
@@ -2497,7 +2534,16 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
     } else {
         "middleware.ValidateCSRFToken{Except: []string{\"*\"}}"
     };
-    s.push_str("\t// The connector's route check, first in both stacks (php/cognate.go), and behind the\n\t// connector (TRUSTED_PROXIES) its address the only proxy whose forwarding headers count.\n\tm.Global.Prepend(php.RouteClaim)\n\tm.Web.Prepend(php.RouteCheck)\n\tm.API.Prepend(php.RouteCheck)\n\tif proxies := php.TrustedProxies(); len(proxies) > 0 {\n\t\tm.Proxies = proxies\n\t}\n");
+    s.push_str("\t// The connector's route check, first in both stacks (php/cognate.go), and behind the\n\t// connector (TRUSTED_PROXIES) its address the only proxy whose forwarding headers count.\n\tm.Global.Prepend(php.RouteClaim)\n\tm.Web.Prepend(php.RouteCheck)\n\tm.API.Prepend(php.RouteCheck)\n\tif proxies := php.TrustedProxies(); len(proxies) > 0 {\n\t\tm.Proxies = proxies\n\t}");
+    if app.http.proxies.is_empty() {
+        s.push('\n');
+    } else {
+        let _ = writeln!(
+            s,
+            " else {{\n\t\t// The PHP app's own (`trustProxies()`); `*` is whoever connects.\n\t\tm.Proxies = {}\n\t}}",
+            strings(&app.http.proxies)
+        );
+    }
     if groups {
         s.push_str("\t// A route a cover stands for runs its middleware group once php.Match matched it, as PHP\n\t// runs a route's middleware only after routing (php/routing.go).\n\tphp.GroupMiddleware = func(group string) []web.Middleware {\n\t\tswitch group {\n\t\tcase \"web\":\n\t\t\treturn m.Web\n\t\tcase \"api\":\n\t\t\treturn m.API\n\t\t}\n\n\t\treturn nil\n\t}\n");
     }

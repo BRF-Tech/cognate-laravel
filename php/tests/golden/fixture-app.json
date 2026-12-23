@@ -3060,6 +3060,51 @@
                 "throttle": "Illuminate\\Routing\\Middleware\\ThrottleRequests",
                 "verified": "Illuminate\\Auth\\Middleware\\EnsureEmailIsVerified",
                 "fixture.cache": "Illuminate\\Http\\Middleware\\SetCacheHeaders"
+            },
+            "settings": {
+                "cors": {
+                    "config": {
+                        "paths": [
+                            "api/*",
+                            "sanctum/csrf-cookie"
+                        ],
+                        "allowed_methods": [
+                            "*"
+                        ],
+                        "allowed_origins": [
+                            "*"
+                        ],
+                        "allowed_origins_patterns": [],
+                        "allowed_headers": [
+                            "*"
+                        ],
+                        "exposed_headers": [],
+                        "max_age": 0,
+                        "supports_credentials": false
+                    },
+                    "skip": 0
+                },
+                "proxies": {
+                    "at": null,
+                    "headers": null,
+                    "config": null
+                },
+                "trim": {
+                    "except": [],
+                    "skip": 0
+                },
+                "empty_to_null": {
+                    "skip": 0
+                },
+                "cookies": {
+                    "clear": [],
+                    "serialize": false
+                },
+                "signature": {
+                    "except": []
+                },
+                "guests": "default",
+                "users": "default"
             }
         }
     },

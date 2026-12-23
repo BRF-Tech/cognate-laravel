@@ -10,7 +10,7 @@ return Application::configure(basePath: dirname(__DIR__))
         Route::group([], __DIR__.'/../routes/plain.php');
     })
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->trustProxies(at: ['10.0.0.0/8', '192.0.2.7']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

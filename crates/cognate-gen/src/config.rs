@@ -94,6 +94,14 @@ pub fn analyze(facts: &Facts) -> Output {
             );
             continue;
         }
+        if key == "cors" {
+            units.push(
+                Unit::new(Kind::Config, id, Status::Generated)
+                    .source(Some(rel.clone()))
+                    .reason("read into the generated app's CORS settings; a value the code computes makes the routes the file covers answer 501 (docs/generate.md)"),
+            );
+            continue;
+        }
         if FRAMEWORK.contains(&key.as_str()) {
             units.push(
                 Unit::new(Kind::Config, id, Status::Partial)

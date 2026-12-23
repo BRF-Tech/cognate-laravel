@@ -49,7 +49,7 @@ impl Target for LaravelRust {
 
     fn render(&self, app: &App) -> Vec<OutFile> {
         // PHP's order across patterns: this target's own registration (routes.rs).
-        let app = &app.in_php_order();
+        let app = &own_guest_middleware(app.in_php_order());
         let mut out = Vec::new();
         let mut add = |path: &str, contents: String| {
             out.push(OutFile {
@@ -1244,11 +1244,18 @@ fn errors_rs(app: &App) -> String {
         "/// Where the generated code stopped (`crate::php::not_translated`), the body says\n/// \"Not Implemented\": the reason is in the log.\n///\n"
     });
     s.push_str("/// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):\n/// PHP prepares only the page it renders for one.\npub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let (response, guard) = numeric_response(response, error);\n    let error = guard.as_ref().unwrap_or(error);\n    let mut e = Exception::of_request(error, request);\n    let stopped = e.is(NOT_TRANSLATED[0]);\n    if stopped {\n        e.message = \"Not Implemented\".to_owned();\n    }\n");
+    let (before, after) = if json.is_some() {
+        guest(app)
+    } else {
+        Default::default()
+    };
+    s.push_str(&before);
     if render.is_some() {
         s.push_str(
             "    if !stopped\n        && let Some(response) = render(&e, request)\n    {\n        return crate::route_check::miss_cache_headers(error, request, false, response);\n    }\n",
         );
     }
+    s.push_str(&after);
     if json.is_some() {
         s.push_str("    if let Some(json) = error_json(&e, &response, request) {\n        return crate::route_check::miss_cache_headers(error, request, false, json);\n    }\n");
     }
@@ -1266,6 +1273,9 @@ fn errors_rs(app: &App) -> String {
     }
     if let Some(json) = json {
         s.push_str(&error_json(json));
+    }
+    if !after.is_empty() {
+        s.push_str("\n/// `response()->json(['message' => ..], 401)`, where Laravel Rust would answer HTML.\nfn unauthenticated_json(e: &Exception) -> Response {\n    let body = crate::php::php_json_encode_flags(&serde_json::json!({ \"message\": e.message }), 0);\n    let mut json = Response::new(body).with_status(laravel::http::StatusCode::UNAUTHORIZED);\n    json.headers_mut().insert(\n        laravel::http::header::CONTENT_TYPE,\n        laravel::http::HeaderValue::from_static(\"application/json\"),\n    );\n    json\n}\n");
     }
     if let Some(pages) = pages {
         s.push_str(&error_pages(pages));
@@ -1346,6 +1356,95 @@ fn error_pages(pages: &ErrorPages) -> String {
     s
 }
 
+/// `config/cors.php`, where it isn't Laravel's own.
+fn cors(cors: &Cors) -> String {
+    let set = match cors {
+        Cors::Default => return String::new(),
+        Cors::Off => {
+            return "\n        // The PHP app sends no CORS headers here (see the report's routes).\n        .with_config(|config, _| {\n            config.cors.paths = Vec::new();\n        })".to_owned();
+        }
+        Cors::Set(set) => set,
+    };
+    let list = |l: &[String]| l.iter().map(|x| lit(x)).collect::<Vec<_>>().join(", ");
+    let mut s = String::from(
+        "\n        // config/cors.php.\n        .with_config(|config, _| {\n            let cors = &mut config.cors;\n",
+    );
+    let paths: Vec<String> = set
+        .paths
+        .iter()
+        .map(|p| format!("{}.to_owned()", lit(p)))
+        .collect();
+    let _ = writeln!(s, "            cors.paths = vec![{}];", paths.join(", "));
+    for (field, allowed) in [
+        ("origins", &set.origins),
+        ("methods", &set.methods),
+        ("headers", &set.headers),
+    ] {
+        if let Some(allowed) = allowed {
+            let _ = writeln!(
+                s,
+                "            cors.{field} = laravel::config::cors::Allowed::only([{}]);",
+                list(allowed)
+            );
+        }
+    }
+    if !set.exposed.is_empty() {
+        let names: Vec<String> = set
+            .exposed
+            .iter()
+            .map(|h| {
+                format!(
+                    "laravel::axum::http::HeaderName::from_static({})",
+                    lit(&h.to_ascii_lowercase())
+                )
+            })
+            .collect();
+        let _ = writeln!(
+            s,
+            "            cors.exposed_headers = vec![{}];",
+            names.join(", ")
+        );
+    }
+    if let Some(seconds) = set.max_age {
+        let _ = writeln!(
+            s,
+            "            cors.max_age = Some(std::time::Duration::from_secs({seconds}).into());"
+        );
+    }
+    let _ = write!(
+        s,
+        "            cors.credentials = {};\n        }})",
+        set.credentials
+    );
+    s
+}
+
+/// Where `respond` answers a guest as `Handler::unauthenticated` does: before the app's render
+/// callbacks see the error, and after.
+fn guest(app: &App) -> (String, String) {
+    let auth = |r: &Route| r.middleware.contains(&MiddlewareRef::Authenticate);
+    match &app.http.login {
+        Some(login) => (
+            String::new(),
+            format!(
+                "    // A guest (`Handler::unauthenticated`): JSON, or the redirect to the `login` route.\n    if e.is(AUTHENTICATION_EXCEPTION[0]) {{\n        let answer = if !should_render_json(&e, request) {{\n            crate::php::redirect_response(laravel::url::to({}), 302).ok()\n        }} else if !expects_json(request) {{\n            Some(unauthenticated_json(&e))\n        }} else {{\n            None\n        }};\n        if let Some(answer) = answer {{\n            return crate::route_check::miss_cache_headers(error, request, false, answer);\n        }}\n    }}\n",
+                lit(login)
+            ),
+        ),
+        None if [&app.routes.web, &app.routes.api, &app.routes.plain]
+            .into_iter()
+            .flatten()
+            .any(auth) =>
+        {
+            (
+                "    // PHP's `auth` asks for `route('login')` for a guest that doesn't expect JSON, and the app\n    // has no such route: its error, not an AuthenticationException.\n    let mut response = response;\n    if e.is(AUTHENTICATION_EXCEPTION[0])\n        && error.downcast_ref::<Exception>().is_none()\n        && !expects_json(request)\n    {\n        e = Exception {\n            classes: ROUTE_NOT_FOUND_EXCEPTION,\n            message: \"Route [login] not defined.\".to_owned(),\n            status: None,\n            props: Vec::new(),\n            errors: serde_json::Value::Null,\n        };\n        response = Response::new(\"Server Error\".to_owned())\n            .with_status(laravel::http::StatusCode::INTERNAL_SERVER_ERROR);\n    }\n".to_owned(),
+                String::new(),
+            )
+        }
+        None => (String::new(), String::new()),
+    }
+}
+
 fn app_rs(app: &App) -> String {
     // Replace the framework's automatic API fallback with a typed router miss.
     // The bridge and then the application's own fallbacks take precedence.
@@ -1387,6 +1486,13 @@ fn app_rs(app: &App) -> String {
             }}
         }})"#,
     );
+    s.push_str(&cors(&app.http.cors));
+    // Laravel Rust refuses a `Host` that isn't the application's in production. PHP's
+    // `TrustHosts` runs only where the app asks for it, and then the routes answer 501
+    // (`http_middleware`).
+    s.push_str(
+        "\n        // PHP answers whatever `Host` a request names.\n        .with_middleware(|middleware, _| {\n            middleware.remove::<laravel::http::middleware::TrustHosts>();\n        })",
+    );
     let php_input = carries_php_input(app);
     if php_input {
         // Prepended before the replay shim and the route claim are, so it runs after them and
@@ -1411,10 +1517,20 @@ fn app_rs(app: &App) -> String {
         );
     }
     // Behind the connector (docs/connector.md) the app is a plain upstream: only the
-    // connector's address may name the client in X-Forwarded-*.
-    s.push_str(
+    // connector's address may name the client in X-Forwarded-*. Anywhere else the proxies are
+    // the app's own (`trustProxies()`).
+    if !app.http.proxies.is_empty() {
+        let list: Vec<String> = app.http.proxies.iter().map(|p| lit(p)).collect();
+        let _ = write!(
+            s,
+            "\n        // Behind the connector, only its address may name the client (X-Forwarded-For,\n        // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, the\n        // proxies are the PHP app's (`trustProxies()`); `*` is whoever connects. An entry that\n        // isn't an address stops the app at boot.\n        .with_middleware(|middleware, _| {{\n            let proxies = std::env::var(\"TRUSTED_PROXIES\").unwrap_or_default();\n            let mut proxies: Vec<&str> =\n                proxies.split(',').map(str::trim).filter(|p| !p.is_empty()).collect();\n            if proxies.is_empty() {{\n                proxies = vec![{}];\n            }}\n            middleware.trust_proxies(proxies);\n        }})",
+            list.join(", ")
+        );
+    } else {
+        s.push_str(
         "\n        // Behind the connector, only its address may name the client (X-Forwarded-For,\n        // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, no proxy\n        // is trusted; an entry that isn't an address stops the app at boot.\n        .with_middleware(|middleware, _| {\n            if let Ok(proxies) = std::env::var(\"TRUSTED_PROXIES\") {\n                middleware.trust_proxies(proxies.split(',').map(str::trim).filter(|p| !p.is_empty()));\n            }\n        })",
-    );
+        );
+    }
     if php_input {
         // The input check (src/http/php_input.rs) right after the route check in both groups,
         // before sessions and CSRF: prepended first, so the route check's prepend comes before
@@ -1935,6 +2051,33 @@ fn method_call(methods: &[String]) -> (String, Option<String>) {
     ("on".to_owned(), Some(format!("&[{}]", list.join(", "))))
 }
 
+/// The `guest` middleware of this target: Laravel Rust's sends a logged-in user to `/`.
+const GUEST_MIDDLEWARE: &str = "laravel_guest";
+
+/// The model of the session guard.
+fn session_user(app: &App) -> Option<&str> {
+    let user = app.models.iter().find(|m| m.authenticatable)?;
+    Some(&user.name)
+}
+
+/// The app with its own `guest` middleware where PHP's goes elsewhere than to `/`.
+fn own_guest_middleware(mut app: App) -> App {
+    if app.http.home == "/" || session_user(&app).is_none() {
+        return app;
+    }
+    let routes = [
+        &mut app.routes.web,
+        &mut app.routes.api,
+        &mut app.routes.plain,
+    ];
+    for m in routes.into_iter().flatten().flat_map(|r| &mut r.middleware) {
+        if *m == MiddlewareRef::RedirectIfAuthenticated {
+            *m = MiddlewareRef::Stub(GUEST_MIDDLEWARE.to_owned());
+        }
+    }
+    app
+}
+
 fn middleware_expr(m: &MiddlewareRef) -> String {
     match m {
         MiddlewareRef::Authenticate => "laravel::auth::Authenticate".to_owned(),
@@ -2071,6 +2214,20 @@ fn middleware_mod(app: &App) -> String {
     );
     for m in &app.middleware {
         let _ = writeln!(s, "pub mod {};", m.module);
+    }
+    let own_guest = MiddlewareRef::Stub(GUEST_MIDDLEWARE.to_owned());
+    let guests = |r: &Route| r.middleware.contains(&own_guest);
+    if let Some(user) = session_user(app)
+        && [&app.routes.web, &app.routes.api, &app.routes.plain]
+            .into_iter()
+            .flatten()
+            .any(guests)
+    {
+        let _ = write!(
+            s,
+            "\n/// Laravel's `guest` middleware: a logged-in user goes to the app's `dashboard` or `home`\n/// (`RedirectIfAuthenticated::defaultRedirectUri`).\n#[laravel::http::middleware]\npub async fn {GUEST_MIDDLEWARE}(\n    auth: laravel::auth::Auth<crate::models::{user}>,\n    request: laravel::http::Request,\n    next: laravel::http::Next,\n) -> laravel::Result<laravel::http::Response> {{\n    if auth.check().await? {{\n        return crate::php::redirect_response(laravel::url::to({}), 302);\n    }}\n    Ok(next.run(request).await)\n}}\n",
+            lit(&app.http.home)
+        );
     }
     s.push_str(MIDDLEWARE_SUPPORT);
     // `$request->input()` in middleware and in handlers (on PHP's input tree,

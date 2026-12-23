@@ -1,0 +1,80 @@
+package apptests
+
+// How the PHP app configures its HTTP middleware: any Host in production, and config/cors.php.
+
+import (
+	"net/http/httptest"
+	"testing"
+
+	laravel "go.laravel.com"
+)
+
+func production(t *testing.T) *laravel.App {
+	t.Helper()
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("APP_URL", "https://quay.example")
+
+	return routesApp(t)
+}
+
+// PHP has no TrustHosts unless the app asks for it: a Host that isn't APP_URL's is served.
+func TestAHostThatIsNotTheAppsIsServedInProduction(t *testing.T) {
+	app := production(t)
+	for _, host := range []string{"quay.example", "10.4.0.12:8080", "pier.example"} {
+		req := httptest.NewRequest("GET", "/elsewhere", nil)
+		req.Host = host
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		if res.Code != 404 {
+			t.Errorf("Host %s returned %d, want 404", host, res.Code)
+		}
+	}
+}
+
+// The routes under harbour/* answer the two origins of config/cors.php and no other.
+func TestCORSAnswersAsTheAppsConfigSays(t *testing.T) {
+	app := production(t)
+	for _, c := range []struct {
+		path, origin string
+		allowed      bool
+	}{
+		{"/harbour/1", "https://quay.example", true},
+		{"/harbour/1", "https://north.pier.example", true},
+		{"/harbour/1", "https://pier.example", false},
+		{"/harbour/1", "https://quay.example.net", false},
+		{"/api/harbour", "https://quay.example", false},
+	} {
+		want := ""
+		if c.allowed {
+			want = c.origin
+		}
+		req := httptest.NewRequest("OPTIONS", c.path, nil)
+		req.Header.Set("Origin", c.origin)
+		req.Header.Set("Access-Control-Request-Method", "POST")
+		req.Header.Set("Access-Control-Request-Headers", "x-berth")
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		if got := res.Header().Get("Access-Control-Allow-Origin"); got != want {
+			t.Errorf("preflight %s from %s allows %q, want %q", c.path, c.origin, got, want)
+		}
+		if c.allowed {
+			for name, value := range map[string]string{
+				"Access-Control-Allow-Methods":     "POST",
+				"Access-Control-Allow-Headers":     "x-berth",
+				"Access-Control-Allow-Credentials": "true",
+				"Access-Control-Max-Age":           "600",
+			} {
+				if got := res.Header().Get(name); got != value {
+					t.Errorf("preflight %s: %s is %q, want %q", c.path, name, got, value)
+				}
+			}
+		}
+		req = httptest.NewRequest("GET", c.path, nil)
+		req.Header.Set("Origin", c.origin)
+		res = httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		if got := res.Header().Get("Access-Control-Allow-Origin"); got != want {
+			t.Errorf("GET %s from %s allows %q, want %q", c.path, c.origin, got, want)
+		}
+	}
+}

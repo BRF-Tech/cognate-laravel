@@ -644,6 +644,57 @@
         "signed": "Illuminate\\Routing\\Middleware\\ValidateSignature",
         "throttle": "Illuminate\\Routing\\Middleware\\ThrottleRequests",
         "verified": "Illuminate\\Auth\\Middleware\\EnsureEmailIsVerified"
+      },
+      "settings": {
+        "cors": {
+          "config": {
+            "paths": [
+              "harbour/*"
+            ],
+            "allowed_methods": [
+              "GET",
+              "POST"
+            ],
+            "allowed_origins": [
+              "https://quay.example",
+              "https://*.pier.example"
+            ],
+            "allowed_origins_patterns": [],
+            "allowed_headers": [
+              "*"
+            ],
+            "exposed_headers": [
+              "X-Tide"
+            ],
+            "max_age": 600,
+            "supports_credentials": true
+          },
+          "skip": 0
+        },
+        "proxies": {
+          "at": [
+            "10.0.0.0/8",
+            "192.0.2.7"
+          ],
+          "headers": null,
+          "config": null
+        },
+        "trim": {
+          "except": [],
+          "skip": 0
+        },
+        "empty_to_null": {
+          "skip": 0
+        },
+        "cookies": {
+          "clear": [],
+          "serialize": false
+        },
+        "signature": {
+          "except": []
+        },
+        "guests": "default",
+        "users": "default"
       }
     }
   },

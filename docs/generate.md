@@ -479,7 +479,8 @@ writes as a constant becomes an associated constant of the section (`'module_key
 and floats is `f64`); a section with only constants is a plain struct. Computed values and
 constants that aren't scalars or lists of one kind of scalar are listed, not generated. Laravel's own config files (`app`, `database`,
 `session`, ...) are `partial`: Laravel Rust reads those settings into its built-in sections from
-its own environment variables, whose names don't always match PHP's. Package config files
+its own environment variables, whose names don't always match PHP's. `config/cors.php` is applied
+([Routes](#routes), "The settings of Laravel's middleware"). Package config files
 (`horizon`, `tenancy`, ...) are `kept-in-PHP`.
 
 One difference to keep in mind: PHP's `env()` turns the strings `true`, `false`, `null` and
@@ -577,7 +578,7 @@ laravel-rust's dependency tree, which every generated `Cargo.toml` now lists.
 **Behind the connector** ([connector.md](connector.md)) the generated app is a plain upstream:
 `src/app.rs` trusts the proxies `TRUSTED_PROXIES` names (comma-separated addresses or CIDRs,
 the connector's), so only the connector names the client in `X-Forwarded-For`, `-Proto` and
-`-Host`; unset, no proxy is trusted, as before. `cargo cognate connector-table --php-facts F
+`-Host`; unset, the proxies are the PHP app's own (below, "The settings of Laravel's middleware"). `cargo cognate connector-table --php-facts F
 --generated OUT [--placement P]` writes the connector's routing table (`OUT/cognate/routes.json`):
 the generated app owns the routes its report says it generated in full, and PHP owns the rest,
 throttled routes included.
@@ -629,11 +630,74 @@ provider or a package put it there, and `src/http_middleware.rs` gives each rout
   takes `auth` out.
 
 With php-facts from before `laravel.http_middleware` every route answers `501`: run php-facts
-again. Known limits: a middleware added only for some requests isn't in the facts; the settings
-of Laravel's own middleware are read only for CSRF, so `trustProxies(at:)`,
-`trimStrings(except:)`, `convertEmptyStringsToNull(except:)` or `redirectGuestsTo()` change nothing
-in the generated app; and a request no route matches (`404`, `405`) doesn't run the app's global
+again.
+
+**A middleware under a condition.** php-facts read what one booted app holds. Where the app's code
+adds, takes out or moves a middleware only on some starts (`if (env('AUDIT')) {
+$middleware->append(Audit::class); }`), or from a value it computes, PHP may run another list where
+the app is deployed. Those routes answer `501`, and the report names the file and line. Only these
+forms count as every start; anything else that touches the middleware is a `501`:
+
+- a statement of its own, with nothing before it that may leave early, in `withMiddleware()`'s
+  closure or in the `boot()` or `register()` of a service provider;
+- the same in a method of the class those call that way, in a function with a parameter typed
+  `Middleware` that is given it that way, in a closure for `booted()` or `afterResolving()`, and in
+  a loop over a literal list without `continue` or `break`.
+
+The provider must be registered on every start too: in the list `bootstrap/providers.php` returns,
+in `config/app.php`'s `providers` or `withProviders([..])`, or by `$this->app->register(X::class)`
+as a statement of such a provider's `boot()` or `register()`. A
+change that touches one group (`web(append:)`, `pushMiddlewareToGroup('api', ..)`) stops that
+group's routes, any other all of them.
+
+**Run php-facts with production's configuration.** Like `php artisan route:cache`, the facts are a
+picture of the routes under the configuration of the moment. Where a route file decides a route or
+its middleware by `config()`, `env()` or the environment (`->middleware(config('x') ? 'auth' :
+'guest')`, a route inside `if (env('X'))`), the generated app keeps what was collected. The report
+has a warning for each such line, with the middleware collected for the route where the line names
+its URI.
+
+Known limits: a condition inside a package or in a controller's own `middleware()` isn't reported, a
+middleware added only for some requests isn't in the facts, and a request no route matches (`404`, `405`) doesn't run the app's global
 middleware.
+
+**The settings of Laravel's middleware.**
+
+How the app configures Laravel's own middleware comes from the booted app as well
+(`laravel.http_middleware.settings`), and `src/http_settings.rs` applies each setting or answers
+`501` on the routes it reaches, with its name in the report:
+
+| Setting | In the generated app |
+|---|---|
+| `config/cors.php` | applied when the file is one `return` of a literal array (`paths`, `allowed_origins` with one `*` in an entry, `allowed_methods`, `allowed_headers`, `exposed_headers`, `max_age`, `supports_credentials`). `501` on the routes `paths` may match: a value the file computes (`env()`), one that isn't the file's once the app has booted, an option under another name than Laravel's (`allowedOrigins`, which PHP takes over `allowed_origins`), `allowed_origins_patterns` (PHP regular expressions), `paths` by host or on a whole URL, an empty list, `HandleCors::skipWhen()`, a middleware of the app's before `HandleCors`. `501` on every route: code that writes `cors.*` to the configuration |
+| `trustProxies(at:)`, `config/trustedproxy.php` | applied while `TRUSTED_PROXIES` is unset: addresses, networks, and the string `'*'` for whoever connects. `501` on every route: a value the code computes, a call under a condition or outside `withMiddleware()`, `REMOTE_ADDR`, `PRIVATE_SUBNETS`, a `*` inside a list (PHP trusts nobody for it), a middleware of the app's before `TrustProxies` |
+| `trustProxies(headers:)` | Laravel's default, with or without `X-Forwarded-Prefix`; any other set is `501` on every route |
+| `trustHosts()` | adds `TrustHosts` to the global middleware: `501` on every route. Without it any `Host` is served, in production too |
+| `trimStrings(except:)`, `convertEmptyStringsToNull(except:)`, `TrimStrings::skipWhen()`, `ConvertEmptyStringsToNull::skipWhen()` | `501` on every route. Livewire's own callback isn't counted: it leaves the input of a request with an `X-Livewire` header as sent, and Livewire's script sends that header to its own endpoint only, which PHP answers. **Limit:** a request some other client sends to a translated route with that header is trimmed, and PHP wouldn't trim it. The callback is known by its code (Livewire 3.0.0, 3.6.4 and 4.0.0 read); one that differs is a `501` |
+| `encryptCookies(except:)` | nothing to do, unless it names the session cookie or `XSRF-TOKEN`: `501` on the `web` routes, as for `EncryptCookies::serialize()` |
+| `validateSignatures(except:)` | `501` on the `signed` routes |
+| `redirectGuestsTo()`, `redirectUsersTo()` | `501` on the `auth` and the `guest` routes. Laravel's default is applied: a guest goes to the route named `login`, a logged-in user to the route named (or at the path) `dashboard` or `home`, else to `/` |
+
+A guest that doesn't expect JSON gets a `500` when the app has no route named `login`, as in PHP
+("Route [login] not defined."), also where `shouldRenderJsonWhen()` says JSON.
+
+Each of the other settings answers `501` as well where the call that makes it runs under a
+condition or takes a computed value, even when it did nothing where php-facts ran.
+
+What differs, with no effect on what a browser lets a page do: PHP sends a single allowed origin to
+every origin, the generated app only to that one. The answers to a preflight request list the
+methods and headers another way than PHP's. The Go app leaves out `Access-Control-Max-Age: 0`.
+
+What differs, and shows:
+
+- Neither framework reads `X-Forwarded-Port` and `X-Forwarded-Prefix`. Behind a trusted proxy that
+  sends one, PHP's absolute URLs have the port or the prefix, and the generated app's don't. A port
+  in `X-Forwarded-Host` is kept.
+- The page a guest asked for isn't remembered: `redirect()->intended()` goes to its default.
+- On Forge's and Vapor's own domains (`*.on-forge.com`, `*.on-vapor.com`) newer Laravel releases
+  trust the platform's proxy when the app names none. Set `TRUSTED_PROXIES` there, or `ip()` is the
+  proxy's address and URLs start with `http`. On Laravel Cloud the generated app trusts it as PHP
+  does.
 
 **Rate limits.** A route that runs Laravel's rate limiter answers `501`, on the Rust and the Go
 target: `throttle:60,1`, a named limiter such as `throttle:uploads`, `ThrottleRequests` or
