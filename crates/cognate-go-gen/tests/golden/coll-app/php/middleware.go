@@ -51,9 +51,15 @@ func LoggedIn(r *web.Request) bool {
 }
 
 // Authenticate is Laravel's `auth` middleware on the default guard: a guest is an
-// AuthenticationException, a 401 in JSON or the redirect to the login route.
+// AuthenticationException, a 401 in JSON or the redirect to the login route. PHP asks for that
+// route before it raises anything when the request doesn't expect JSON, so without one the error
+// is the route's (a 500), also where the app renders its errors as JSON.
 var Authenticate = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 	if !LoggedIn(r) {
+		if LoginURL == "" && !ExpectsJSON(r) {
+			return web.Fail(&Exception{Classes: RouteNotFoundClasses, Message: "Route [login] not defined."})
+		}
+
 		return web.Fail(Unauthenticated())
 	}
 

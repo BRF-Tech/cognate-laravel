@@ -34,6 +34,10 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
+        // PHP answers whatever `Host` a request names.
+        .with_middleware(|middleware, _| {
+            middleware.remove::<laravel::http::middleware::TrustHosts>();
+        })
         // PHP's `input()`: the query added to the body's input when it is read, from the
         // request's real method and Content-Type, before any middleware reads it
         // (src/http/php_input.rs).

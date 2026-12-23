@@ -107,6 +107,8 @@ func databaseURL(env *config.Env) string {
 // first, and the session guard of the app's user model on the web routes.
 func stacks(m *laravel.Middleware, _ *config.Config) {
 	m.Global.Remove(middleware.SecurityHeaders{}, middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
+	// config/cors.php.
+	m.Global.Replace(middleware.HandleCORS{Paths: []string{"harbour/*"}, AllowedOrigins: []string{"https://quay.example", "https://*.pier.example"}, AllowedMethods: []string{"GET", "POST"}, ExposedHeaders: []string{"X-Tide"}, MaxAge: 600 * time.Second, AllowCredentials: true})
 	m.Global.Prepend(php.Replay{IdleConnections: 2})
 	m.Global.Append(php.Localized)
 	// The connector's route check, first in both stacks (php/cognate.go), and behind the
@@ -116,6 +118,9 @@ func stacks(m *laravel.Middleware, _ *config.Config) {
 	m.API.Prepend(php.RouteCheck)
 	if proxies := php.TrustedProxies(); len(proxies) > 0 {
 		m.Proxies = proxies
+	} else {
+		// The PHP app's own (`trustProxies()`); `*` is whoever connects.
+		m.Proxies = []string{"10.0.0.0/8", "192.0.2.7"}
 	}
 	if php.IsReplayCopy() {
 		// CSRF verification is off in replay mode (the token cookie is still sent), and a

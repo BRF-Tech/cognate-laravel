@@ -31,6 +31,20 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
+        // config/cors.php.
+        .with_config(|config, _| {
+            let cors = &mut config.cors;
+            cors.paths = vec!["harbour/*".to_owned()];
+            cors.origins = laravel::config::cors::Allowed::only(["https://quay.example", "https://*.pier.example"]);
+            cors.methods = laravel::config::cors::Allowed::only(["GET", "POST"]);
+            cors.exposed_headers = vec![laravel::axum::http::HeaderName::from_static("x-tide")];
+            cors.max_age = Some(std::time::Duration::from_secs(600).into());
+            cors.credentials = true;
+        })
+        // PHP answers whatever `Host` a request names.
+        .with_middleware(|middleware, _| {
+            middleware.remove::<laravel::http::middleware::TrustHosts>();
+        })
         // PHP's `input()`: the query added to the body's input when it is read, from the
         // request's real method and Content-Type, before any middleware reads it
         // (src/http/php_input.rs).
@@ -41,12 +55,17 @@ pub fn configure() -> ApplicationBuilder {
             middleware.prepend(crate::replay::replay);
         })
         // Behind the connector, only its address may name the client (X-Forwarded-For,
-        // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, no proxy
-        // is trusted; an entry that isn't an address stops the app at boot.
+        // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, the
+        // proxies are the PHP app's (`trustProxies()`); `*` is whoever connects. An entry that
+        // isn't an address stops the app at boot.
         .with_middleware(|middleware, _| {
-            if let Ok(proxies) = std::env::var("TRUSTED_PROXIES") {
-                middleware.trust_proxies(proxies.split(',').map(str::trim).filter(|p| !p.is_empty()));
+            let proxies = std::env::var("TRUSTED_PROXIES").unwrap_or_default();
+            let mut proxies: Vec<&str> =
+                proxies.split(',').map(str::trim).filter(|p| !p.is_empty()).collect();
+            if proxies.is_empty() {
+                proxies = vec!["10.0.0.0/8", "192.0.2.7"];
             }
+            middleware.trust_proxies(proxies);
         })
         // The input check on the routes that read their input, right after the route check
         // and before sessions and CSRF read the body (src/http/php_input.rs).

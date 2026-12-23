@@ -79,6 +79,16 @@ pub const VALIDATION_EXCEPTION: &[&str] = &["Illuminate\\Validation\\ValidationE
 /// Laravel's `AuthenticationException`.
 pub const AUTHENTICATION_EXCEPTION: &[&str] = &["Illuminate\\Auth\\AuthenticationException", "Exception", "Throwable"];
 
+/// Symfony's `RouteNotFoundException`, which `route($name)` throws for a name no route has.
+pub const ROUTE_NOT_FOUND_EXCEPTION: &[&str] = &[
+    "Symfony\\Component\\Routing\\Exception\\RouteNotFoundException",
+    "Symfony\\Component\\Routing\\Exception\\ExceptionInterface",
+    "InvalidArgumentException",
+    "LogicException",
+    "Exception",
+    "Throwable",
+];
+
 /// An error PHP would have raised as something this app doesn't name.
 pub const ERROR: &[&str] = &["Exception", "Throwable"];
 

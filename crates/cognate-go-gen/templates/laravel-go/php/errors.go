@@ -24,6 +24,7 @@ var (
 	NotFoundHTTPExceptionClasses = append([]string{`Symfony\Component\HttpKernel\Exception\NotFoundHttpException`}, HTTPExceptionClasses...)
 	MethodNotAllowedClasses      = append([]string{`Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException`}, HTTPExceptionClasses...)
 	ValidationExceptionClasses   = []string{`Illuminate\Validation\ValidationException`, "Exception", "Throwable"}
+	RouteNotFoundClasses         = []string{`Symfony\Component\Routing\Exception\RouteNotFoundException`, `Symfony\Component\Routing\Exception\ExceptionInterface`, "InvalidArgumentException", "LogicException", "Exception", "Throwable"}
 	AuthenticationClasses        = []string{`Illuminate\Auth\AuthenticationException`, "Exception", "Throwable"}
 	ModelNotFoundClasses         = []string{
 		`Illuminate\Database\Eloquent\ModelNotFoundException`,

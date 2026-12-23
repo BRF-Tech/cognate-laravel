@@ -274,6 +274,8 @@ pub struct Facts {
     /// The middleware the app's HTTP kernel and router hold (`laravel.http_middleware`, php-facts'
     /// http-middleware.php). `None` with older php-facts: every route then answers 501.
     pub http_middleware: Option<HttpMiddleware>,
+    /// How the app configures it ([`crate::http_settings`]).
+    pub http_settings: crate::ir::HttpSettings,
     pub audit: Option<Value>,
     /// PSR-4 prefixes (`App\`) and their directories, longest first.
     psr4: Vec<(String, PathBuf)>,
@@ -498,7 +500,7 @@ impl Facts {
         let (php_range, stale) =
             crate::php_range::read(app_dir, string(&facts["generator"]["php"]).as_deref());
         warnings.extend(stale);
-        Ok(Facts {
+        let mut facts = Facts {
             app_dir: app_dir.to_path_buf(),
             php_facts_schema: schema,
             php_facts_generated_at: string(&facts["generated_at"]),
@@ -522,6 +524,7 @@ impl Facts {
             model_event_sites: std::cell::OnceCell::new(),
             mass_assignment: mass_assignment(&facts["laravel"]["mass_assignment"]),
             http_middleware: HttpMiddleware::of(&facts),
+            http_settings: crate::ir::HttpSettings::default(),
             routes,
             models,
             audit,
@@ -531,7 +534,9 @@ impl Facts {
             unexpected: RefCell::new(None),
             lang: std::cell::OnceCell::new(),
             warnings,
-        })
+        };
+        crate::http_settings::apply(&mut facts);
+        Ok(facts)
     }
 
     /// The app's language files and locale settings (`lang.rs`), read on first use.

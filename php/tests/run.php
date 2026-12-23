@@ -24,6 +24,7 @@ declare(strict_types=1);
 
 use Cognate\Audit\Facts\EnvFile;
 use Cognate\Audit\Facts\FactsCommand;
+use Cognate\Audit\Facts\MiddlewareSettings;
 use Cognate\Audit\Facts\RouteMiddleware;
 use Cognate\Audit\Facts\TenantSchema;
 use Cognate\Audit\Facts\Workspace;
@@ -165,9 +166,53 @@ $boot = static function (string $app) use ($broken, $root): array {
 $check($exit === 1 && $stdout === '' && str_starts_with($stderr, 'the app did not boot as for a web request: Error: Class "Acme\\Gone" not found (') && substr_count($stderr, "\n") === 1, 'http middleware: an app that throws while it boots is one line and exit code 1 (got '.$exit.': '.trim($stderr).')');
 [$exit, $stdout, $stderr] = $boot("<?php\nfunction twice() {}\nfunction twice() {}");
 $check($exit !== 0 && $stdout === '' && str_contains($stderr, 'Cannot redeclare') && FactsCommand::httpMiddleware($exit, $stdout) === null, 'http middleware: a fatal error while the app boots gives no facts');
-$printed = '{"global":["Acme\\\\First"],"groups":{},"aliases":{}}';
+$printed = '{"global":["Acme\\\\First"],"groups":{},"aliases":{},"settings":{"guests":"default"}}';
 $check(json_encode(FactsCommand::httpMiddleware(0, "a line of the app's\n".$printed)) === $printed, 'http middleware: what the script prints is read');
-$check(FactsCommand::httpMiddleware(255, $printed) === null && FactsCommand::httpMiddleware(0, '') === null && FactsCommand::httpMiddleware(0, substr($printed, 0, -1)) === null && FactsCommand::httpMiddleware(0, '{"global":[],"groups":{}}') === null, 'http middleware: an exit code, an empty, a cut or another output is no facts');
+$check(FactsCommand::httpMiddleware(255, $printed) === null && FactsCommand::httpMiddleware(0, '') === null && FactsCommand::httpMiddleware(0, substr($printed, 0, -1)) === null && FactsCommand::httpMiddleware(0, '{"global":[],"groups":{},"aliases":{}}') === null, 'http middleware: an exit code, an empty, a cut or another output is no facts');
+
+// 1b4. MiddlewareSettings: what the middleware classes and the configuration hold. A property that
+// isn't there leaves its setting out, so nothing reads as Laravel's default by mistake.
+$check(MiddlewareSettings::property(get_class(new class
+{
+    protected static $kept = ['a'];
+}), 'kept') === ['a'], 'middleware settings: a protected static property is read');
+$check(MiddlewareSettings::property(MiddlewareSettings::class, 'gone') === MiddlewareSettings::UNKNOWN && MiddlewareSettings::property('Acme\\Gone', 'kept') === MiddlewareSettings::UNKNOWN, 'middleware settings: a property or a class that is not there is unknown');
+$check(MiddlewareSettings::known(['at' => null, 'headers' => MiddlewareSettings::UNKNOWN]) === ['at' => null], 'middleware settings: an unknown value is left out, a null one is not');
+$check(MiddlewareSettings::redirect(null) === 'default' && MiddlewareSettings::redirect(static fn () => '/enter') === 'app' && MiddlewareSettings::redirect('trim') === 'app', "middleware settings: a redirect is Laravel's until the app gives one");
+
+// Laravel before 12.48 has no HandleCors::skipWhen(), and php-facts of it must not read as unknown.
+// Each class has the static state of laravel/framework 12.4.1, the oldest 12.x that is supported.
+require __DIR__.'/laravel-12.4.php';
+$config = new class
+{
+    public function get(string $key): mixed
+    {
+        return $key === 'session.cookie' ? 'app-session' : null;
+    }
+};
+$old = MiddlewareSettings::read($config);
+$check($old === [
+    'cors' => ['config' => null, 'skip' => 0],
+    'proxies' => ['at' => null, 'headers' => null, 'config' => null],
+    'trim' => ['except' => [], 'skip' => 0],
+    'empty_to_null' => ['skip' => 0],
+    'cookies' => ['clear' => [], 'serialize' => false],
+    'signature' => ['except' => []],
+    'guests' => 'default',
+    'users' => 'default',
+], 'middleware settings: a Laravel without a setting behaves as without it');
+require __DIR__.'/livewire-callbacks.php';
+$livewire = new Livewire\Mechanisms\HandleRequests\HandleRequests;
+$livewire->skipRequestPayloadTamperingMiddleware();
+$check(MiddlewareSettings::read($config) === $old, "middleware settings: Livewire's callback for its own requests is not the app's");
+$livewire->skipAnother();
+$check(MiddlewareSettings::read($config) === array_replace($old, ['trim' => ['except' => [], 'skip' => 1]]), 'middleware settings: another callback of Livewire\'s class counts');
+Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull::skipWhen(static fn () => true);
+$check(MiddlewareSettings::read($config)['empty_to_null'] === ['skip' => 1], 'middleware settings: a callback of the app counts');
+$check(MiddlewareSettings::property(get_class(new class
+{
+    public static function skipWhen(): void {}
+}), 'skipCallbacks', 'skipWhen', []) === MiddlewareSettings::UNKNOWN && MiddlewareSettings::property('Acme\\Gone', 'kept', 'keep', []) === MiddlewareSettings::UNKNOWN, 'middleware settings: a setting that is there and kept elsewhere is unknown');
 
 // 1c. Workspace
 $source = $tmp.'/source';

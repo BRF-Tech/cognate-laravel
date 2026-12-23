@@ -21,12 +21,15 @@
     }
   },
   "summary": {
-    "units": 91,
+    "units": 92,
     "by_status": {
-      "generated": 84,
+      "generated": 85,
       "partial": 7
     },
     "by_kind": {
+      "config": {
+        "generated": 1
+      },
       "error_pages": {
         "partial": 1
       },
@@ -76,6 +79,15 @@
         "tables": 0,
         "views": 0
       }
+    },
+    {
+      "kind": "config",
+      "id": "config:cors",
+      "status": "generated",
+      "reasons": [
+        "read into the generated app's CORS settings; a value the code computes makes the routes the file covers answer 501 (docs/generate.md)"
+      ],
+      "source": "config/cors.php"
     },
     {
       "kind": "route",

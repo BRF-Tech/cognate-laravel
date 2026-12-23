@@ -35,9 +35,11 @@ pub mod forwarded;
 pub mod guards;
 pub mod health;
 pub mod http_middleware;
+pub mod http_settings;
 pub mod inputs;
 pub mod ir;
 pub mod lang;
+pub mod middleware_calls;
 pub mod model_events;
 pub mod model_writes;
 pub mod models;
@@ -60,6 +62,7 @@ mod relation_keys;
 pub mod report;
 pub mod resolve;
 pub mod review;
+pub mod route_conditions;
 pub mod route_order;
 pub mod routes;
 pub mod schema;
@@ -297,6 +300,7 @@ fn analyze_with_models(
     };
     let mut units: Vec<Unit> = Vec::new();
     let mut warnings = facts.warnings.clone();
+    warnings.extend(route_conditions::notes(&facts));
 
     let mut m = match rules {
         ModelRules::Shared => models::analyze(&facts, &db, driver),
@@ -724,6 +728,7 @@ fn analyze_with_models(
         progress_newline_by_step: progress_newline_by_step(&facts),
         guzzle_major: guzzle_major(&facts),
         csrf: csrf_settings,
+        http: facts.http_settings.clone(),
         flash_readers: r.flash_readers.clone(),
     };
     // The calls that round a float, when the app's PHP versions round some differently.

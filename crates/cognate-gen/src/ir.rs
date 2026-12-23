@@ -96,6 +96,8 @@ pub struct App {
     pub guzzle_major: u32,
     /// The `web` group's CSRF middleware as the app configures it (php-session-csrf, `csrf.rs`).
     pub csrf: CsrfConfig,
+    /// How the app configures its other HTTP middleware (`http_settings.rs`).
+    pub http: HttpSettings,
     /// The `web` routes that may show PHP's flash (php-session-csrf, fail closed: `flash.rs`).
     pub flash_readers: Vec<FlashReader>,
 }
@@ -112,6 +114,54 @@ impl App {
         app.flash_readers = self.rust_order.flash_readers.clone();
         app
     }
+}
+
+/// What the generated app does as the PHP app's HTTP middleware is configured to do.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HttpSettings {
+    pub cors: Cors,
+    /// The proxies whose forwarding headers count, unless `TRUSTED_PROXIES` names others:
+    /// addresses, networks, or `*` for whoever connects.
+    pub proxies: Vec<String>,
+    /// The path of the route named `login`, where PHP sends a guest.
+    pub login: Option<String>,
+    /// Where the `guest` middleware sends a logged-in user.
+    pub home: String,
+}
+
+impl Default for HttpSettings {
+    fn default() -> Self {
+        HttpSettings {
+            cors: Cors::Default,
+            proxies: Vec::new(),
+            login: None,
+            home: "/".to_owned(),
+        }
+    }
+}
+
+/// The CORS middleware.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Cors {
+    /// Laravel's own settings, which both frameworks start from.
+    Default,
+    /// The app doesn't run it, or its settings can't be applied.
+    Off,
+    Set(CorsSettings),
+}
+
+/// `config/cors.php`. A list that is `None` allows everything (`['*']`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CorsSettings {
+    pub paths: Vec<String>,
+    /// One `*` in it stands for any characters.
+    pub origins: Option<Vec<String>>,
+    pub methods: Option<Vec<String>>,
+    pub headers: Option<Vec<String>>,
+    pub exposed: Vec<String>,
+    /// Seconds.
+    pub max_age: Option<u64>,
+    pub credentials: bool,
 }
 
 /// The `web` group's CSRF middleware as the PHP app configures it, read from its code with

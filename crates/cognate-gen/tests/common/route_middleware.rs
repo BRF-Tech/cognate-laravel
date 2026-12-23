@@ -116,6 +116,30 @@ pub const CASES: &[Case] = &[
         then: Then::Applied(&["editor", "manager"]),
     },
     Case {
+        what: "facts that don't record the middleware's settings",
+        change: |http, _| http["settings"] = Value::Null,
+        all: true,
+        then: Then::Refused("unknown HTTP middleware settings"),
+    },
+    Case {
+        what: "CORS settings no file of the app holds",
+        change: |http, _| http["settings"]["cors"]["config"]["max_age"] = json!(60),
+        all: true,
+        then: Then::Refused("CORS settings"),
+    },
+    Case {
+        what: "trusted proxies no code of the app names",
+        change: |http, _| http["settings"]["proxies"]["at"] = json!("*"),
+        all: true,
+        then: Then::Refused("trusted proxies"),
+    },
+    Case {
+        what: "input the app leaves untrimmed",
+        change: |http, _| http["settings"]["trim"]["except"] = json!(["note"]),
+        all: true,
+        then: Then::Refused("input that isn't trimmed"),
+    },
+    Case {
         what: "facts that don't record the HTTP middleware",
         change: |http, _| *http = Value::Null,
         all: true,
