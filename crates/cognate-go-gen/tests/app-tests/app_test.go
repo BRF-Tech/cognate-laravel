@@ -3,6 +3,7 @@ package apptests
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -133,6 +134,23 @@ func TestNativeCSRFWithEncryptedCookies(t *testing.T) {
 		app.ServeHTTP(out, req)
 		if out.Code != c.want {
 			t.Errorf("encrypted header with query %q: got %d, want %d", c.query, out.Code, c.want)
+		}
+	}
+}
+
+// A connection the app isn't written for stops it at start; it isn't taken for SQLite.
+func TestAnotherDatabaseStopsTheAppByName(t *testing.T) {
+	t.Setenv("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+	t.Setenv("APP_BASE_PATH", t.TempDir())
+	t.Setenv("DATABASE_URL", "")
+	for _, name := range []string{"mysql", "mariadb", "sqlsrv"} {
+		t.Setenv("DB_CONNECTION", name)
+		app, err := laravel.New(bootstrap.Options())
+		if err == nil {
+			_ = app.Close()
+		}
+		if err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("DB_CONNECTION=%s: %v", name, err)
 		}
 	}
 }

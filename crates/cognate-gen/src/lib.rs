@@ -293,11 +293,7 @@ fn analyze_with_models(
     db: schema::DbSchema,
     rules: ModelRules,
 ) -> Result<Analysis> {
-    let driver = if db.driver == "pgsql" {
-        ir::Driver::Postgres
-    } else {
-        ir::Driver::Sqlite
-    };
+    let driver = db.database()?;
     let mut units: Vec<Unit> = Vec::new();
     let mut warnings = facts.warnings.clone();
     warnings.extend(route_conditions::notes(&facts));
