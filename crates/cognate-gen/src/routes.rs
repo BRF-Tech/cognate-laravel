@@ -3521,6 +3521,7 @@ impl Builder {
                     let mut guard = self.guard_of(facts, r);
                     let key = self.user_model.as_ref().map_or("id", |(_, key)| key);
                     body::login::open(&mut f, &mut guard, key);
+                    form_request::read_fields(&mut f, uri_params);
                     app.guard.replace(guard);
                     // Inputs for every validate() in the body.
                     let calls = inputs::validate_calls(&f.body);

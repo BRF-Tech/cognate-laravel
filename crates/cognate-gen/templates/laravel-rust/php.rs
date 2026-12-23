@@ -2362,6 +2362,71 @@ pub fn php_empty_headers(status: u16, headers: &mut laravel::http::HeaderMap) {
     }
 }
 
+/// Symfony's `Cookie::__toString` writes `expires` beside `Max-Age`; Laravel Rust's cookies (the
+/// session's, `XSRF-TOKEN`) have `Max-Age` alone. A cookie that has one without the other gets
+/// `expires`: `now` (Unix seconds) plus it, or a year and a second ago for one being deleted.
+pub fn php_cookie_expiry(now: i64, headers: &mut laravel::http::HeaderMap) {
+    use laravel::http::{HeaderValue, header::SET_COOKIE};
+    let dated: Vec<HeaderValue> = headers
+        .get_all(SET_COOKIE)
+        .iter()
+        .map(|cookie| {
+            cookie
+                .to_str()
+                .ok()
+                .and_then(|text| cookie_with_expiry(now, text))
+                .and_then(|text| HeaderValue::from_str(&text).ok())
+                .unwrap_or_else(|| cookie.clone())
+        })
+        .collect();
+    headers.remove(SET_COOKIE);
+    for cookie in dated {
+        headers.append(SET_COOKIE, cookie);
+    }
+}
+
+fn cookie_with_expiry(now: i64, cookie: &str) -> Option<String> {
+    let attribute = |wanted: &str| {
+        cookie.split(';').skip(1).find_map(|part| {
+            let (name, value) = part.split_once('=').unwrap_or((part, ""));
+            name.trim().eq_ignore_ascii_case(wanted).then_some(value.trim())
+        })
+    };
+    if attribute("expires").is_some() {
+        return None;
+    }
+    let seconds: i64 = attribute("max-age")?.parse().ok()?;
+    let at = if seconds > 0 {
+        now.checked_add(seconds)?
+    } else {
+        now.checked_sub(31_536_001)?
+    };
+    let at = laravel::time::Timestamp::from_second(at).ok()?;
+    let (pair, rest) = cookie.split_once(';')?;
+    Some(format!(
+        "{pair}; expires={};{rest}",
+        at.strftime("%a, %d %b %Y %H:%M:%S GMT")
+    ))
+}
+
+#[cfg(test)]
+mod cookie_expiry_tests {
+    #[test]
+    fn a_cookie_with_max_age_gets_symfonys_expires() {
+        let given = |cookie: &str| super::cookie_with_expiry(1_711_792_800, cookie);
+        assert_eq!(
+            given("a=b; Path=/; Max-Age=7200").as_deref(),
+            Some("a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Path=/; Max-Age=7200")
+        );
+        assert_eq!(
+            given("a=; Max-Age=0; Path=/").as_deref(),
+            Some("a=; expires=Fri, 31 Mar 2023 09:59:59 GMT; Max-Age=0; Path=/")
+        );
+        assert_eq!(given("a=max-age=5; Path=/"), None);
+        assert_eq!(given("a=b; Expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=1"), None);
+    }
+}
+
 /// The cache headers every PHP response carries: Symfony 7.4's `ResponseHeaderBag` gives each
 /// one a `Cache-Control` (`__construct`, `set`, `computeCacheControlValue`), and
 /// `Response::prepare` adds `Pragma: no-cache` and `Expires: -1` to an HTTP/1.0 request's

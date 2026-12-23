@@ -599,8 +599,8 @@ to a request that expects JSON. The generated page does the same. When the app l
 `DiagnosingHealth`, or the page can't be rendered by rules, that route goes to PHP.
 
 **`Route::view('/about', 'about')`** renders the converted view, and Sanctum's
-**`/sanctum/csrf-cookie`** answers PHP's empty `204` with the `web` group's `XSRF-TOKEN` cookie. A
-`Route::view()` with data, another status or headers, or whose view isn't converted in full, goes
+**`/sanctum/csrf-cookie`** answers PHP's empty `204` with the `web` group's `XSRF-TOKEN` cookie. The
+cookies the target's own session sends carry Symfony's `expires` beside `Max-Age`. A `Route::view()` with data, another status or headers, or whose view isn't converted in full, goes
 to PHP as before.
 
 **Whether the app needs PHP.** `needs_php` in `cognate/report.json`, printed after the coverage,
