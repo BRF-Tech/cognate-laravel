@@ -5159,11 +5159,15 @@ impl<'w> Tr<'w> {
             n if n.starts_with("JSON_") => {
                 let v = match n {
                     "JSON_HEX_TAG" => 1,
+                    "JSON_HEX_AMP" => 2,
+                    "JSON_HEX_APOS" => 4,
+                    "JSON_HEX_QUOT" => 8,
                     "JSON_FORCE_OBJECT" => 16,
                     "JSON_UNESCAPED_SLASHES" => 64,
                     "JSON_PRETTY_PRINT" => 128,
                     "JSON_UNESCAPED_UNICODE" => 256,
                     "JSON_PRESERVE_ZERO_FRACTION" => 1024,
+                    "JSON_UNESCAPED_LINE_TERMINATORS" => 2048,
                     "JSON_THROW_ON_ERROR" => 4_194_304,
                     _ => return self.not_yet("JSON flag", n.to_owned()),
                 };

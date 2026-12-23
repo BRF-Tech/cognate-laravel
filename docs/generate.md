@@ -4134,7 +4134,9 @@ same nodes.
   `array_fill`, `array_merge`, ...), numbers (`round`, `intdiv`, `min`/`max`, `abs`, ...),
   `hash`/`hash_hmac` (SHA-256), `hash_equals`, `base64_*`, `bin2hex`, `hexdec`, `json_encode`,
   `json_decode(.., true)`, `mt_srand`/`mt_rand`, `random_int`/`random_bytes`, `config()`,
-  `time()` and `Carbon::now()->getTimestamp()`.
+  `time()` and `Carbon::now()->getTimestamp()`. `json_encode()` follows `JSON_HEX_*`,
+  `JSON_FORCE_OBJECT`, `JSON_PRETTY_PRINT`, `JSON_PRESERVE_ZERO_FRACTION`, `JSON_UNESCAPED_*` and
+  `JSON_THROW_ON_ERROR`; a constant of another flag is a gap, and a number that sets one answers 501.
 - A parameter the body assigns is a `mut` binding; `$a ?? $b` evaluates `$b` only when `$a` is
   null (a `match`, so `$b` may throw).
 - A method is translated in full or not at all. One that isn't returns `Cognate\NotTranslated`

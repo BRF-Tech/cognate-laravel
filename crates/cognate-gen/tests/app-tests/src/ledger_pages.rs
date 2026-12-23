@@ -65,7 +65,7 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
     }
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/ledger-pages.json")).unwrap();
-    assert_eq!(cases.len(), 31);
+    assert_eq!(cases.len(), 32);
     let mut cookies: BTreeMap<String, String> = BTreeMap::new();
     let mut wrong = Vec::new();
     let public = laravel::config().app.public_path("");

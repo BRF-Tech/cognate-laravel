@@ -2037,6 +2037,7 @@ pub const JSON_HEX_TAG: i64 = 1;
 pub const JSON_HEX_AMP: i64 = 2;
 pub const JSON_HEX_APOS: i64 = 4;
 pub const JSON_HEX_QUOT: i64 = 8;
+pub const JSON_FORCE_OBJECT: i64 = 16;
 pub const JSON_UNESCAPED_SLASHES: i64 = 64;
 pub const JSON_PRETTY_PRINT: i64 = 128;
 pub const JSON_UNESCAPED_UNICODE: i64 = 256;
@@ -2050,16 +2051,16 @@ pub const JSON_JS: i64 = JSON_BLADE | JSON_UNESCAPED_UNICODE;
 
 /// PHP's `json_encode($value, $flags)` for the flags above (ext/json `json_encoder.c`,
 /// `php_json_escape_string` and `php_json_encode_double`): a string's `"` `\` `/` and control
-/// characters escaped (lower-case hex), `<` `>` `&` `'` `"` as `<` `>` `&` `'`
-/// `"` under the `JSON_HEX_*` flags, characters past ASCII as `\uXXXX` (UTF-16) unless
+/// characters escaped (lower-case hex), `<` `>` `&` `'` `"` as `\u003C` `\u003E` `\u0026` `\u0027`
+/// `\u0022` under the `JSON_HEX_*` flags, characters past ASCII as `\uXXXX` (UTF-16) unless
 /// `JSON_UNESCAPED_UNICODE` (U+2028 and U+2029 stay escaped without
 /// `JSON_UNESCAPED_LINE_TERMINATORS`); floats as [`float_repr`] writes them, `.0` added to one
 /// without a `.` under `JSON_PRESERVE_ZERO_FRACTION`. A Rust string is valid UTF-8, so
 /// `JSON_INVALID_UTF8_*` change nothing. `JSON_PRETTY_PRINT` puts each element of a non-empty
 /// array or object on its own line, indented four spaces a level, with a space after a key's `:`
 /// (`php_json_pretty_print_char` and `php_json_pretty_print_indent`); an empty one stays `[]` or
-/// `{}`. Other flags (`JSON_FORCE_OBJECT`, `JSON_NUMERIC_CHECK`) aren't followed: the generator
-/// never passes them.
+/// `{}`. `JSON_FORCE_OBJECT` writes a list as an object of its indexes. Other flags
+/// (`JSON_NUMERIC_CHECK`) aren't followed: the generator never passes them.
 pub fn php_json_encode_flags(v: &Value, flags: i64) -> String {
     let mut out = String::new();
     json_encode_value(v, flags, 0, &mut out);
@@ -2094,18 +2095,23 @@ fn json_encode_value(v: &Value, flags: i64, depth: usize, out: &mut String) {
         },
         Value::String(s) => json_encode_text(s, flags, out),
         Value::Array(items) => {
-            out.push('[');
+            let object = flags & JSON_FORCE_OBJECT != 0;
+            out.push(if object { '{' } else { '[' });
             for (i, x) in items.iter().enumerate() {
                 if i > 0 {
                     out.push(',');
                 }
                 json_pretty_line(flags, depth + 1, out);
+                if object {
+                    json_encode_text(&i.to_string(), flags, out);
+                    out.push_str(if flags & JSON_PRETTY_PRINT != 0 { ": " } else { ":" });
+                }
                 json_encode_value(x, flags, depth + 1, out);
             }
             if !items.is_empty() {
                 json_pretty_line(flags, depth, out);
             }
-            out.push(']');
+            out.push(if object { '}' } else { ']' });
         }
         Value::Object(map) => {
             out.push('{');

@@ -8,6 +8,7 @@ mod bridge_form;
 mod driver_values;
 mod http_settings;
 mod in_rule;
+mod json_flags;
 mod ledger_pages;
 mod redirect_flash;
 mod row_routes;
