@@ -2756,9 +2756,9 @@ is translated, no handler parameter is a gap, and the prefix doesn't already end
 PHP loads a relation on the model object, and the object's JSON shows it from then on. The
 generated model holds the relations of `with()` and of `load()` used as a value
 (`response()->json($post->load('comments'))`); those are in its JSON as in PHP's. JSON of a model
-answers 501, naming the relation, when PHP loaded it another way: `load()` or `loadMissing()` as a
-statement, a read of the relation (`$post->author`), or either one in a loop, a closure or a
-function the model was passed to. The check doesn't look at the order of the statements: a read
+answers 501, naming the relation, when PHP loaded it another way: a read of the relation (`$post->author`), or a `load()` in a loop, a closure or a
+function the model was passed to. `$post->load('author');` as a statement of its own counts as the
+value when the handler's last statement returns the model. The check doesn't look at the order of the statements: a read
 after the JSON counts too.
 
 PHP shows the models of a many-to-many relation with their `pivot` (or the name `as()` gave it).
@@ -2766,6 +2766,26 @@ That isn't generated: JSON that shows such a relation answers 501.
 
 A column whose name the generated code can't use for a field (`key`, `load`, `first`, `get`) has
 another field name (`key_column`); JSON, queries and writes use the column's own.
+
+### API resources
+
+`new PostResource($post)`, `PostResource::make($post)` and `PostResource::collection($posts)`
+returned by a handler, or put in the array it returns. The resource's `toArray()` is translated
+where the resource is built, as the array it returns: `$this->title` reads the model,
+`$this->whenLoaded('user')` is left out when the handler didn't load the relation, and a resource
+inside a resource is written in place. Laravel's `data` wrapper, `withoutWrapping()`, `$wrap` and
+`additional([...])` are followed, and so is the status given with `->response()->setStatusCode()`.
+
+The generator must know which relations the model holds, so `with()`, `load()` and `loadMissing()`
+are followed through the handler's own statements. A relation that may have been loaded another way
+answers 501. These answer 501 too: a resource class with more than `toArray()` (`with()`,
+`withResponse()`), a `toArray()` that isn't one returned array, `when()`, `mergeWhen()`,
+`whenCounted()`, `whenPivotLoaded()`, `whenLoaded()` with a value, a `ResourceCollection` class, and
+a resource of a model that `firstOrCreate()` or `updateOrCreate()` may have created, for which
+Laravel chooses between 200 and 201.
+
+**Measured.** 17 requests in order against Laravel 13.46.0 and 12.78.0
+(`crates/cognate-gen/tests/fixtures/api-resources.php`): status and JSON body on both targets.
 
 ### JSON of a model the request created
 
