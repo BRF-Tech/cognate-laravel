@@ -200,8 +200,8 @@ pub const CASES: &[Case] = &[
         then: Then::Refused("trusted proxies"),
     },
     Case {
-        what: "input the app leaves untrimmed",
-        change: |http, _| http["settings"]["trim"]["except"] = json!(["note"]),
+        what: "input the app decides to trim for each request",
+        change: |http, _| http["settings"]["trim"]["skip"] = json!(1),
         all: true,
         then: Then::Refused("input that isn't trimmed"),
     },

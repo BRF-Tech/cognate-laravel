@@ -159,7 +159,7 @@ func TestAHeaderIsCutAtTheRightByte(t *testing.T) {
 
 // Text that isn't UTF-8, where mbstring puts a `?`, stops the request with the 501 no catch takes;
 // the case rules themselves answer false for text that isn't UTF-8, as PHP's `===` does, and for an
-// array (crates/cognate-gen/tests/fixtures/rules.json).
+// array.
 func TestACaseThisCodeDoesntFollowIsAGuard(t *testing.T) {
 	const bad = "a\xff"
 	if utf8.ValidString(bad) {

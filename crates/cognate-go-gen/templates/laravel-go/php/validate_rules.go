@@ -16,7 +16,7 @@ import (
 )
 
 // The rules, as Illuminate/Validation/Concerns/ValidatesAttributes.php answers them (Laravel 13.46
-// and 12.78, crates/cognate-gen/tests/fixtures/rules.json).
+// and 12.78).
 
 // ruleNames are the rules run here, with the name their messages have.
 var ruleNames = map[string]string{
@@ -45,6 +45,7 @@ var ruleNames = map[string]string{
 	"DoesntStartWith": "doesnt_start_with",
 	"Email":           "email",
 	"EndsWith":        "ends_with",
+	"Exists":          "exists",
 	"File":            "file",
 	"Filled":          "filled",
 	"Gt":              "gt",
@@ -83,6 +84,7 @@ var ruleNames = map[string]string{
 	"String":          "string",
 	"Timezone":        "timezone",
 	"Ulid":            "ulid",
+	"Unique":          "unique",
 	"Uppercase":       "uppercase",
 	"Url":             "url",
 	"Uuid":            "uuid",
@@ -121,6 +123,7 @@ var ruleMessages = map[string]string{
 	"email":             "The :attribute field must be a valid email address.",
 	"enum":              "The selected :attribute is invalid.",
 	"ends_with":         "The :attribute field must end with one of the following: :values.",
+	"exists":            "The selected :attribute is invalid.",
 	"file":              "The :attribute field must be a file.",
 	"filled":            "The :attribute field must have a value.",
 	"gt.array":          "The :attribute field must have more than :value items.",
@@ -173,6 +176,7 @@ var ruleMessages = map[string]string{
 	"string":            "The :attribute field must be a string.",
 	"timezone":          "The :attribute field must be a valid timezone.",
 	"ulid":              "The :attribute field must be a valid ULID.",
+	"unique":            "The :attribute has already been taken.",
 	"uppercase":         "The :attribute field must be uppercase.",
 	"url":               "The :attribute field must be a valid URL.",
 	"uuid":              "The :attribute field must be a valid UUID.",
