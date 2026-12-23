@@ -162,12 +162,12 @@ mod framework_routes;
 mod form_requests;
 #[path = "common/login.rs"]
 mod login;
+#[path = "common/model_events.rs"]
+mod model_events;
 #[path = "common/model_json.rs"]
 mod model_json;
 #[path = "common/model_rows.rs"]
 mod model_rows;
-#[path = "common/model_events.rs"]
-mod model_events;
 #[path = "common/model_writes.rs"]
 mod model_writes;
 #[path = "common/objects.rs"]
@@ -6456,8 +6456,14 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
     }
     // The model leaves the column out, naming its cast; the command's read of it names the column.
     for (id, words) in [
-        ("command:ferry:galley", ["Galley::$stores", "Cache::rememberForever"]),
-        ("model:App\\Models\\Galley", ["`galleys.stores`", "AsCollection"]),
+        (
+            "command:ferry:galley",
+            ["Galley::$stores", "Cache::rememberForever"],
+        ),
+        (
+            "model:App\\Models\\Galley",
+            ["`galleys.stores`", "AsCollection"],
+        ),
     ] {
         let named = units
             .iter()

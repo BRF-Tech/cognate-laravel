@@ -172,6 +172,8 @@ fn cache_headers(facts: &RequestFacts, checked: bool, response: &mut Response) {
             facts.secure,
             &facts.user_agent,
         );
+        let status = response.status().as_u16();
+        crate::php::php_empty_headers(status, response.headers_mut());
     }
 }
 

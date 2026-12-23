@@ -18,12 +18,12 @@ mod framework_routes;
 mod form_requests;
 #[path = "../../cognate-gen/tests/common/login.rs"]
 mod login;
+#[path = "../../cognate-gen/tests/common/model_events.rs"]
+mod model_events;
 #[path = "../../cognate-gen/tests/common/model_json.rs"]
 mod model_json;
 #[path = "../../cognate-gen/tests/common/model_rows.rs"]
 mod model_rows;
-#[path = "../../cognate-gen/tests/common/model_events.rs"]
-mod model_events;
 #[path = "../../cognate-gen/tests/common/model_writes.rs"]
 mod model_writes;
 #[path = "../../cognate-gen/tests/common/objects.rs"]

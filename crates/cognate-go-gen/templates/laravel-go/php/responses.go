@@ -133,6 +133,15 @@ func PageCacheControl(h http.Header) {
 	PrepareCacheHeaders(h, false, false, "")
 }
 
+// PrepareEmpty is Response::prepare of an answer without a body, 204 or 304, whatever the handler
+// gave it (response()->json(null, 204)): no Content-Type and no Content-Length.
+func PrepareEmpty(h http.Header, status int) {
+	if status == http.StatusNoContent || status == http.StatusNotModified {
+		h.Del("Content-Type")
+		h.Del("Content-Length")
+	}
+}
+
 // PrepareCacheHeaders gives a response the cache headers every PHP response carries: Symfony
 // 7.4's ResponseHeaderBag gives each one a Cache-Control (__construct, set,
 // computeCacheControlValue: CacheControlValue), and Response::prepare adds "Pragma: no-cache" and

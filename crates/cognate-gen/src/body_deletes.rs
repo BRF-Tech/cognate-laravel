@@ -31,7 +31,11 @@ fn by_key(class: &str, key: Expr) -> Expr {
         args,
         nullsafe: false,
     };
-    call(call(query, "whereKey", vec![arg(key)]), "delete", Vec::new())
+    call(
+        call(query, "whereKey", vec![arg(key)]),
+        "delete",
+        Vec::new(),
+    )
 }
 
 /// The calls that give a model or fail, whose value a body may delete at once.
@@ -128,13 +132,10 @@ impl T<'_, '_> {
                     nullsafe: false,
                 };
                 let class = m.class.clone();
-                Some(
-                    self.delete_by_key(line, &class, key, Some(&var))
-                        .map(|s| {
-                            out.extend(s);
-                            out
-                        }),
-                )
+                Some(self.delete_by_key(line, &class, key, Some(&var)).map(|s| {
+                    out.extend(s);
+                    out
+                }))
             }
             _ => None,
         }
