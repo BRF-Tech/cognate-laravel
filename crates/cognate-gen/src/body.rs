@@ -7069,6 +7069,10 @@ impl T<'_, '_> {
                         Ty::OptModel(model),
                     ))
                 }
+                // The query carries `SoftDeletingScope`'s condition.
+                ("all", 0) if self.ctx.app.and_then(|a| a.model(&model)).is_some_and(|m| m.soft) => {
+                    self.expr(line, &soft::every_row(class))
+                }
                 ("all", 0) => Some((
                     E::All {
                         model: model.clone(),

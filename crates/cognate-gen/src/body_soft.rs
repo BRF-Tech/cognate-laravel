@@ -70,6 +70,16 @@ pub(super) fn own_row(class: &str, key: Expr) -> Expr {
     call(all, "whereKey", vec![key])
 }
 
+/// `Model::query()->get()`: the rows `Model::all()` gives.
+pub(super) fn every_row(class: &str) -> Expr {
+    let query = Expr::StaticCall {
+        class: class.to_owned(),
+        method: "query".to_owned(),
+        args: Vec::new(),
+    };
+    call(query, "get", Vec::new())
+}
+
 impl T<'_, '_> {
     /// `$var->delete()` of a model PHP soft-deletes (`runSoftDelete()`): `deleted_at` and
     /// `updated_at` set in the row and on the model, then the `trashed` and `deleted` observers.
