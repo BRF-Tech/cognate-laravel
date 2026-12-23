@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "../../cognate-gen/tests/common/framework_routes.rs"]
+mod framework_routes;
 #[path = "../../cognate-gen/tests/common/model_events.rs"]
 mod model_events;
 #[path = "../../cognate-gen/tests/common/model_writes.rs"]
@@ -7601,6 +7603,21 @@ fn a_broken_file_outside_the_running_app_changes_nothing() {
     opts.app_dir = unparsed_files::copy(&opts.app_dir, dir.path(), unparsed_files::write_unrelated);
     let difference = unparsed_files::first_difference(&expected, &outputs_of(&opts, false));
     assert!(difference.is_none(), "{difference:?}");
+}
+
+/// The framework's and Sanctum's own routes leave the app without a bridge where the generated app
+/// answers them, and go to PHP where it can't prove the answer.
+#[test]
+fn the_routes_laravel_registers_need_no_php_app() {
+    let opts = options("tx-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    framework_routes::check(&generate, &opts.app_dir, &opts.php_facts, "bridgeapp/bridge.go");
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

@@ -578,6 +578,9 @@ pub struct PolicyMethod {
 #[derive(Debug, Clone)]
 pub struct Health {
     pub function: String,
+    /// `{"status": "up"}` for a request that expects JSON, as Laravel 13's `HealthCheck`
+    /// controller answers it. The closure earlier versions register always answers the page.
+    pub json: bool,
     pub parts: Vec<HealthPart>,
 }
 
