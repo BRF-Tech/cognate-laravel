@@ -11337,7 +11337,10 @@ fn a_deferred_queue_the_environment_chooses_fails_closed() {
         }
         let got = cognate_gen::generate(&opts).unwrap();
         let file = got.files.iter().find(|f| f.path == "src/queueing.rs");
-        let queueing = file.unwrap().contents.clone();
+        let queueing = match file {
+            Some(file) => file.contents.clone(),
+            None => panic!("{laravel:?} {edits:?}: {:?}", queue_drivers::bill(&got)),
+        };
         (got, queueing)
     };
     let bill = |got: &cognate_gen::Generated| {
@@ -11353,8 +11356,14 @@ fn a_deferred_queue_the_environment_chooses_fails_closed() {
             "{driver}: {queueing}"
         );
     }
-    // Laravel 11 adds none: PHP throws there.
-    let (_, queueing) = run(&[], Some("11.57.2"));
+    // Laravel 11 adds none: PHP throws there. No model is translated for it, so the job is sent
+    // where none is read.
+    let sent = [(
+        "app/Http/Controllers/OrderController.php",
+        "        return response()->json(['connection' => config('queue.default')]);",
+        "        IssueInvoice::dispatch(1);\n\n        return response()->json(['queued' => true]);",
+    )];
+    let (_, queueing) = run(&sent, Some("11.57.2"));
     assert!(!queueing.contains("return Err(unsent("), "{queueing}");
     // The app's own connection, by its driver.
     let own = [(
