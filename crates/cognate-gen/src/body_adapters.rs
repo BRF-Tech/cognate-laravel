@@ -659,6 +659,17 @@ pub(super) fn package_of_namespace(facts: &crate::facts::Facts, fqn: &str) -> St
     }
 }
 
+/// An array literal's value under a string key.
+fn item<'e>(e: &'e Expr, key: &str) -> Option<&'e Expr> {
+    let Expr::Array(items) = e else {
+        return None;
+    };
+    items
+        .iter()
+        .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == key))
+        .map(|i| &i.value)
+}
+
 /// Whether `guard` is a session guard of `config/auth.php` other than the one the Rust app's own
 /// session guard stands for: those log users in only in the PHP app. The Rust app's guard logs
 /// in the model of the first provider (`models.rs`'s `auth_model`, `with_auth`), so a guard on
@@ -666,15 +677,6 @@ pub(super) fn package_of_namespace(facts: &crate::facts::Facts, fqn: &str) -> St
 /// The model class of a guard's user provider in config/auth.php (`'model' => User::class`, or
 /// `env('AUTH_MODEL', User::class)`, whose default is what PHP reads without the variable).
 fn guard_model(facts: &crate::facts::Facts, guard: &str) -> Option<String> {
-    fn item<'e>(e: &'e Expr, key: &str) -> Option<&'e Expr> {
-        let Expr::Array(items) = e else {
-            return None;
-        };
-        items
-            .iter()
-            .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == key))
-            .map(|i| &i.value)
-    }
     let file = facts.parse("config/auth.php")?;
     let config = file.returned()?;
     let provider = match item(item(item(config, "guards")?, guard)?, "provider")? {
@@ -694,15 +696,6 @@ fn guard_model(facts: &crate::facts::Facts, guard: &str) -> Option<String> {
 }
 
 fn session_guard(facts: &crate::facts::Facts, guard: &str) -> Result<(), String> {
-    fn item<'e>(e: &'e Expr, key: &str) -> Option<&'e Expr> {
-        let Expr::Array(items) = e else {
-            return None;
-        };
-        items
-            .iter()
-            .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == key))
-            .map(|i| &i.value)
-    }
     let file = facts.parse("config/auth.php").ok_or_else(|| {
         "config/auth.php isn't in the app, so the guard's driver isn't known".to_owned()
     })?;
@@ -737,6 +730,39 @@ fn session_guard(facts: &crate::facts::Facts, guard: &str) -> Result<(), String>
         _ => Err(format!(
             "`{guard}` isn't a guard of config/auth.php with a literal driver"
         )),
+    }
+}
+
+/// Why PHP's default guard, which `auth`, `guest` and `verified` ask, isn't a session guard: a token
+/// guard finds its user in the request, and the generated app knows only the session's. `None` when
+/// it is one, as in Laravel's own config/auth.php.
+pub(crate) fn no_session_by_default(facts: &crate::facts::Facts) -> Option<String> {
+    let file = facts.parse("config/auth.php")?;
+    let config = file.returned()?;
+    let guard = match item(config, "defaults").and_then(|d| item(d, "guard")) {
+        None => "web",
+        Some(Expr::Str(guard)) => guard,
+        Some(Expr::Call(n, args)) if n == "env" => match Expr::positional(args, 1) {
+            Some(Expr::Str(guard)) => guard,
+            _ => return Some("config/auth.php takes the default guard from the environment, without a default of its own".to_owned()),
+        },
+        Some(_) => return Some("config/auth.php computes the default guard".to_owned()),
+    };
+    match item(config, "guards").and_then(|g| item(g, guard)) {
+        // Laravel's own config/auth.php has a `web` guard under the app's.
+        None if guard == "web" => None,
+        None => Some(format!(
+            "the default guard `{guard}` isn't in config/auth.php"
+        )),
+        Some(entry) => match item(entry, "driver") {
+            Some(Expr::Str(driver)) if driver == "session" => None,
+            Some(Expr::Str(driver)) => Some(format!(
+                "the default guard `{guard}` uses the `{driver}` driver, and the generated app knows only the session's user"
+            )),
+            _ => Some(format!(
+                "the driver of the default guard `{guard}` isn't literal in config/auth.php"
+            )),
+        },
     }
 }
 

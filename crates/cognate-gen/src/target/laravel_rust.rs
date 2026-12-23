@@ -124,6 +124,9 @@ impl Target for LaravelRust {
         add("src/lib.rs", lib_rs(app));
         add("src/replay.rs", super::replay::module(app));
         add("src/route_check.rs", cognate_rs(app));
+        if let Some(cors) = cors_module(&app.http.cors) {
+            add("src/cors.rs", cors);
+        }
         if app.request_context {
             add(
                 "src/request_context.rs",
@@ -547,6 +550,9 @@ fn lib_rs(app: &App) -> String {
     }
     if uses_console_php(app) {
         s.push_str("pub mod console_php;\n");
+    }
+    if app.http.cors != Cors::Off {
+        s.push_str("pub mod cors;\n");
     }
     if app.bridge.is_used() {
         s.push_str("pub mod bridge;\n");
@@ -1392,67 +1398,52 @@ fn error_pages(pages: &ErrorPages) -> String {
     s
 }
 
-/// `config/cors.php`, where it isn't Laravel's own.
+/// Laravel's CORS middleware in the place of Laravel Rust's (src/cors.rs).
 fn cors(cors: &Cors) -> String {
-    let set = match cors {
-        Cors::Default => return String::new(),
-        Cors::Off => {
-            return "\n        // The PHP app sends no CORS headers here (see the report's routes).\n        .with_config(|config, _| {\n            config.cors.paths = Vec::new();\n        })".to_owned();
-        }
-        Cors::Set(set) => set,
+    let (comment, own) = match cors {
+        Cors::Off => ("The PHP app sends no CORS headers.", ""),
+        Cors::Default | Cors::Set(_) | Cors::Unknown { .. } => (
+            "PHP's CORS headers (src/cors.rs).",
+            "\n            middleware.prepend(crate::cors::handle_cors);",
+        ),
     };
-    let list = |l: &[String]| l.iter().map(|x| lit(x)).collect::<Vec<_>>().join(", ");
-    let mut s = String::from(
-        "\n        // config/cors.php.\n        .with_config(|config, _| {\n            let cors = &mut config.cors;\n",
-    );
-    let paths: Vec<String> = set
-        .paths
-        .iter()
-        .map(|p| format!("{}.to_owned()", lit(p)))
-        .collect();
-    let _ = writeln!(s, "            cors.paths = vec![{}];", paths.join(", "));
-    for (field, allowed) in [
-        ("origins", &set.origins),
-        ("methods", &set.methods),
-        ("headers", &set.headers),
-    ] {
-        if let Some(allowed) = allowed {
-            let _ = writeln!(
-                s,
-                "            cors.{field} = laravel::config::cors::Allowed::only([{}]);",
-                list(allowed)
-            );
-        }
-    }
-    if !set.exposed.is_empty() {
-        let names: Vec<String> = set
-            .exposed
-            .iter()
-            .map(|h| {
-                format!(
-                    "laravel::axum::http::HeaderName::from_static({})",
-                    lit(&h.to_ascii_lowercase())
-                )
-            })
-            .collect();
-        let _ = writeln!(
-            s,
-            "            cors.exposed_headers = vec![{}];",
-            names.join(", ")
-        );
-    }
-    if let Some(seconds) = set.max_age {
-        let _ = writeln!(
-            s,
-            "            cors.max_age = Some(std::time::Duration::from_secs({seconds}).into());"
-        );
-    }
-    let _ = write!(
-        s,
-        "            cors.credentials = {};\n        }})",
-        set.credentials
-    );
-    s
+    format!(
+        "\n        // {comment}\n        .with_middleware(|middleware, _| {{\n            middleware.remove::<laravel::http::middleware::HandleCors>();{own}\n        }})"
+    )
+}
+
+/// src/cors.rs: `HandleCors` with the app's settings; none for an app without it.
+fn cors_module(cors: &Cors) -> Option<String> {
+    let list = |l: &[String]| {
+        let l: Vec<String> = l.iter().map(|x| lit(x)).collect();
+        format!("&[{}]", l.join(", "))
+    };
+    let any = |l: &Option<Vec<String>>| {
+        l.as_ref()
+            .map_or("None".to_owned(), |l| format!("Some({})", list(l)))
+    };
+    let (set, unknown) = match cors {
+        Cors::Unknown { paths, why } => (
+            CorsSettings {
+                paths: paths.clone(),
+                ..CorsSettings::default()
+            },
+            format!("Some({})", lit(why)),
+        ),
+        _ => (cors.settings()?, "None".to_owned()),
+    };
+    Some(format!(
+        "{HEADER}\n{}\n/// The app's settings.\nstatic SETTINGS: Settings = Settings {{\n    paths: {},\n    origins: {},\n    methods: {},\n    headers: {},\n    exposed: {},\n    max_age: {},\n    credentials: {},\n    unknown: {unknown},\n}};\n",
+        include_str!("../../templates/laravel-rust/cors.rs"),
+        list(&set.paths),
+        any(&set.origins),
+        any(&set.methods),
+        any(&set.headers),
+        list(&set.exposed),
+        set.max_age
+            .map_or("None".to_owned(), |s| format!("Some({s})")),
+        set.credentials,
+    ))
 }
 
 /// Where `respond` answers a guest as `Handler::unauthenticated` does: before the app's render
@@ -1667,6 +1658,12 @@ fn app_rs(app: &App) -> String {
             "\n        .with_auth(|auth, _| {{\n            auth.session::<laravel::model::Users<crate::models::{}>>();\n        }})",
             user.name
         );
+        if !app.routes.api.is_empty() {
+            let _ = write!(
+                s,
+                "\n        // PHP finds nobody logged in where no session starts.\n        .with_middleware(|middleware, _| {{\n            middleware.api(|api| {{\n                api.append({SESSIONLESS_GUARD});\n            }});\n        }})"
+            );
+        }
     }
     if !app.views.is_empty() {
         s.push_str(
@@ -2121,6 +2118,11 @@ fn session_user(app: &App) -> Option<&str> {
     Some(&user.name)
 }
 
+/// The guard of a route without a session (`crate::http::middleware::NoSession`), where Laravel Rust's
+/// session guard answers `500`: PHP's finds nobody logged in there.
+const SESSIONLESS_GUARD: &str =
+    "laravel::auth::Authenticate::via::<crate::http::middleware::NoSession>().optional()";
+
 /// The app with its own `guest` middleware where PHP's goes elsewhere than to `/`.
 fn own_guest_middleware(mut app: App) -> App {
     if app.http.home == "/" || session_user(&app).is_none() {
@@ -2157,6 +2159,7 @@ fn route_line(
     indent: &str,
     checked: bool,
     input_check: bool,
+    no_session: bool,
 ) -> String {
     let mut s = String::new();
     let _ = writeln!(
@@ -2212,6 +2215,9 @@ fn route_line(
             "\n{indent}    .middleware(crate::http::php_input::input_check)"
         );
     }
+    if no_session {
+        let _ = write!(line, "\n{indent}    .middleware({SESSIONLESS_GUARD})");
+    }
     for m in on_route {
         let _ = write!(line, "\n{indent}    .middleware({})", middleware_expr(m));
     }
@@ -2248,7 +2254,8 @@ fn route_file(
     }
     let line = |r: &Route, indent: &str| {
         let on_route = app.routes.on_route(r, file == "web");
-        route_line(r, on_route, indent, file == "plain", input_check(r))
+        let guard = file == "plain" && session_user(app).is_some();
+        route_line(r, on_route, indent, file == "plain", input_check(r), guard)
     };
     // Domain routes first: they take precedence, and the first registered wins.
     let mut first = true;
@@ -2286,6 +2293,14 @@ fn middleware_mod(app: &App) -> String {
     );
     for m in &app.middleware {
         let _ = writeln!(s, "pub mod {};", m.module);
+    }
+    if let Some(user) = session_user(app)
+        && !(app.routes.api.is_empty() && app.routes.plain.is_empty())
+    {
+        let _ = write!(
+            s,
+            "\n/// The guard of the routes that start no session: PHP's session guard finds nobody logged in\n/// there, so `auth` refuses the request and everything else sees a guest.\n#[laravel::container::singleton]\npub struct NoSession;\n\nimpl laravel::auth::RequestGuard for NoSession {{\n    type User = crate::models::{user};\n\n    async fn user(&self, _: &mut laravel::http::Request) -> laravel::Result<Option<Self::User>> {{\n        Ok(None)\n    }}\n}}\n"
+        );
     }
     let own_guest = MiddlewareRef::Stub(GUEST_MIDDLEWARE.to_owned());
     let guests = |r: &Route| r.middleware.contains(&own_guest);

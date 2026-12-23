@@ -201,7 +201,8 @@ pub(crate) fn analyze_with_tables(
     // Laravel Rust's session guard needs a user model that derives `Authenticatable`
     // (`models::analyze`): without one, `auth`, `guest` and `verified` can't answer as PHP's do,
     // and each route that runs one answers 501 (`Builder::guardless_stub`).
-    let no_guard: Option<String> = (!models.iter().any(|m| m.authenticatable)).then(|| {
+    // The same where PHP's default guard isn't the session's.
+    let no_user = (!models.iter().any(|m| m.authenticatable)).then(|| {
         let user = crate::models::auth_model(facts);
         match kept.get(&user) {
             Some(why) => format!(
@@ -213,6 +214,7 @@ pub(crate) fn analyze_with_tables(
             None => format!("the app has no session guard: its user model `{user}` isn't generated"),
         }
     });
+    let no_guard: Option<String> = body::adapters::no_session_by_default(facts).or(no_user);
     let mut redirect_routes: Vec<ir::RedirectRoute> = Vec::new();
     let mut redirect_names: BTreeSet<String> = BTreeSet::new();
 

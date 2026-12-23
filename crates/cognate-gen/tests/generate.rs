@@ -1479,7 +1479,7 @@ fn served_disks_are_generated_on_their_php_uris() {
     let out = outputs("translate-app");
     let plain = &out["src/routes/plain.rs"];
     assert!(
-        plain.contains("route.get(\"/storage/{*path}\", handlers::storage::serve_local)\n        .middleware(crate::route_check::route_check);"),
+        plain.contains("route.get(\"/storage/{*path}\", handlers::storage::serve_local)\n        .middleware(crate::route_check::route_check)\n"),
         "{plain}"
     );
     assert!(
@@ -11461,4 +11461,228 @@ fn a_try_block_catches_what_an_expression_in_it_throws() {
         catch.contains("cognate_caught.is(\"Throwable\")"),
         "{catch}"
     );
+}
+
+/// PHP's CORS headers come from the app's own middleware (`src/cors.rs`), with the app's settings
+/// or, where they can't be applied, with why.
+#[test]
+fn every_app_answers_cors_itself() {
+    for fixture in FIXTURES {
+        let out = outputs(fixture);
+        let app = &out["src/app.rs"];
+        assert!(
+            app.contains("middleware.remove::<laravel::http::middleware::HandleCors>();"),
+            "{fixture}"
+        );
+        assert_eq!(
+            app.contains("middleware.prepend(crate::cors::handle_cors);"),
+            out.contains_key("src/cors.rs"),
+            "{fixture}"
+        );
+    }
+    let set = &outputs("routes-app")["src/cors.rs"];
+    for line in [
+        "    paths: &[\"harbour/*\"],\n",
+        "    origins: Some(&[\"https://quay.example\", \"https://*.pier.example\"]),\n",
+        "    credentials: true,\n    unknown: None,\n",
+    ] {
+        assert!(set.contains(line), "{line}");
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("granary-app");
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+    facts["laravel"]["http_middleware"]["settings"]["cors"]["config"]["max_age"] =
+        serde_json::json!(60);
+    let path = dir.path().join("php-facts.json");
+    std::fs::write(&path, facts.to_string()).unwrap();
+    opts.php_facts = path;
+    let generated = cognate_gen::generate(&opts).expect("generate");
+    let unknown = file_of(&generated, "src/cors.rs").unwrap();
+    assert!(
+        unknown.contains("    paths: &[\"api/*\", \"sanctum/csrf-cookie\"],\n")
+            && unknown
+                .contains("    unknown: Some(\"`cors.max_age` isn't what config/cors.php says"),
+        "{unknown}"
+    );
+}
+
+/// `auth` on a route without a session finds nobody logged in, as PHP's session guard does: the
+/// `api` group and the routes in no group get a guard that says so, the `web` group doesn't.
+#[test]
+fn routes_without_a_session_have_a_guard_that_finds_nobody() {
+    let out = outputs("diff-app");
+    let guard = "Authenticate::via::<crate::http::middleware::NoSession>().optional()";
+    assert!(out["src/app.rs"].contains(&format!("api.append(laravel::auth::{guard});")));
+    assert!(
+        out["src/http/middleware/mod.rs"]
+            .contains("impl laravel::auth::RequestGuard for NoSession")
+    );
+    let plain = &out["src/routes/plain.rs"];
+    assert_eq!(
+        plain.matches(guard).count(),
+        plain.matches("handlers::").count()
+    );
+    assert!(!out["src/routes/web.rs"].contains(guard));
+    assert!(out["src/replay.rs"].contains("RequestUser::acting_as(extensions, user)"));
+}
+
+/// The generated app never takes a user another guard than the session's finds for a guest: a
+/// named guard's middleware is a 501, and so is `auth` where the default guard reads a token.
+#[test]
+fn a_token_guards_user_is_not_a_guest() {
+    let api = |default: Option<&str>, middleware: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("diff-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        if let Some(default) = default {
+            std::fs::create_dir_all(app.join("config")).unwrap();
+            std::fs::write(
+                app.join("config/auth.php"),
+                format!("<?php\nreturn ['defaults' => ['guard' => {default}], 'guards' => ['web' => ['driver' => 'session', 'provider' => 'users'], 'api' => ['driver' => 'token', 'provider' => 'users']]];\n"),
+            )
+            .unwrap();
+        }
+        opts.app_dir = app;
+        let mut facts: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+        for route in facts["laravel"]["routes"].as_array_mut().unwrap() {
+            for m in route["middleware"].as_array_mut().unwrap() {
+                if m == "auth" {
+                    *m = middleware.into();
+                }
+            }
+        }
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, facts.to_string()).unwrap();
+        opts.php_facts = path;
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        file_of(&generated, "src/routes/api.rs").unwrap()
+    };
+    let native = "laravel::auth::Authenticate)";
+    for (default, middleware) in [
+        (None, "auth"),
+        (Some("'web'"), "auth"),
+        (Some("env('AUTH_GUARD', 'web')"), "auth:web"),
+    ] {
+        assert!(
+            api(default, middleware).contains(native),
+            "{default:?} {middleware}"
+        );
+    }
+    for (default, middleware) in [
+        (None, "auth:sanctum"),
+        (Some("'web'"), "auth:api"),
+        (Some("'api'"), "auth"),
+        (Some("env('AUTH_GUARD', 'api')"), "auth"),
+        (Some("env('AUTH_GUARD')"), "auth"),
+    ] {
+        let api = api(default, middleware);
+        assert!(!api.contains(native), "{default:?} {middleware}");
+        assert!(
+            api.contains(".middleware(middleware::"),
+            "{default:?} {middleware}"
+        );
+    }
+}
+
+/// Asking who is logged in, in a handler, a view or a form request, is a 501 with its gap where the
+/// default guard reads a token, on a route with no `auth` too: it is never answered with nobody.
+#[test]
+fn who_is_logged_in_is_a_501_where_a_token_says_it() {
+    let order = |body: &str, view: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("granary-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        for (path, text) in [
+            (
+                "config/auth.php",
+                "<?php\nreturn ['defaults' => ['guard' => 'api'], 'guards' => ['web' => ['driver' => 'session', 'provider' => 'users'], 'api' => ['driver' => 'token', 'provider' => 'users']]];\n",
+            ),
+            ("resources/views/who.blade.php", view),
+            (
+                "app/Http/Requests/WhoRequest.php",
+                "<?php\nnamespace App\\Http\\Requests;\nuse Illuminate\\Foundation\\Http\\FormRequest;\nclass WhoRequest extends FormRequest\n{\n    public function authorize(): bool\n    {\n        return $this->user() !== null;\n    }\n    public function rules(): array\n    {\n        return [];\n    }\n}\n",
+            ),
+        ] {
+            let path = app.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let path = app.join("app/Http/Controllers/TryController.php");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let (before, rest) = text.split_once("    public function order(").unwrap();
+        let (_, after) = rest.split_once("\n    }\n").unwrap();
+        std::fs::write(
+            &path,
+            format!("{before}    public function order({body}\n    }}\n{after}"),
+        )
+        .unwrap();
+        opts.app_dir = app;
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let gaps: Vec<String> = generated
+            .report
+            .units
+            .iter()
+            .filter(|u| u.id == "handler:App\\Http\\Controllers\\TryController@order")
+            .flat_map(|u| u.gaps.iter().map(|g| g.construct.clone()))
+            .collect();
+        let handlers = file_of(&generated, "src/http/handlers/try_controller.rs").unwrap();
+        let (_, order) = handlers.split_once("pub async fn order(").unwrap();
+        let (order, _) = order.split_once("\n}\n").unwrap();
+        (gaps, order.contains("not_translated("), order.to_owned())
+    };
+    let json = |expr: &str| {
+        order(
+            &format!(
+                "Request $request, int $id): JsonResponse\n    {{\n        return response()->json(['who' => {expr}]);"
+            ),
+            "",
+        )
+    };
+    let view = |text: &str| {
+        order(
+            "int $id): \\Illuminate\\Contracts\\View\\View\n    {\n        return view('who');",
+            text,
+        )
+    };
+    // The same without the question is translated.
+    for (gaps, refused, body) in [json("$id"), view("<p>quay</p>\n")] {
+        assert!(gaps.is_empty() && !refused, "{gaps:?}\n{body}");
+    }
+    for expr in [
+        "auth()->user()",
+        "auth()->id()",
+        "auth()->check()",
+        "auth()->guest()",
+        "\\Illuminate\\Support\\Facades\\Auth::user()",
+        "\\Illuminate\\Support\\Facades\\Auth::id()",
+        "\\Illuminate\\Support\\Facades\\Auth::check()",
+        "\\Illuminate\\Support\\Facades\\Auth::guest()",
+        "$request->user()",
+        "$request->user()?->id",
+        "request()->user()",
+        "\\Illuminate\\Support\\Facades\\Gate::allows('dock')",
+    ] {
+        let (gaps, refused, body) = json(expr);
+        assert!(!gaps.is_empty() && refused, "{expr}: {gaps:?}\n{body}");
+    }
+    for text in [
+        "@auth\n<p>in</p>\n@endauth\n",
+        "@guest\n<p>out</p>\n@endguest\n",
+        "@can('dock')\n<p>in</p>\n@endcan\n",
+        "<p>{{ auth()->id() }}</p>\n",
+        "@if (Auth::check())\n<p>in</p>\n@endif\n",
+    ] {
+        let (gaps, refused, body) = view(text);
+        assert!(!gaps.is_empty() && refused, "{text}: {gaps:?}\n{body}");
+    }
+    let (gaps, refused, body) = order(
+        "\\App\\Http\\Requests\\WhoRequest $request, int $id): JsonResponse\n    {\n        return response()->json(['who' => $id]);",
+        "",
+    );
+    assert!(!gaps.is_empty() && refused, "{gaps:?}\n{body}");
 }

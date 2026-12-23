@@ -703,7 +703,7 @@ How the app configures Laravel's own middleware comes from the booted app as wel
 
 | Setting | In the generated app |
 |---|---|
-| `config/cors.php` | applied when the file is one `return` of a literal array (`paths`, `allowed_origins` with one `*` in an entry, `allowed_methods`, `allowed_headers`, `exposed_headers`, `max_age`, `supports_credentials`). `501` on the routes `paths` may match: a value the file computes (`env()`), one that isn't the file's once the app has booted, an option under another name than Laravel's (`allowedOrigins`, which PHP takes over `allowed_origins`), `allowed_origins_patterns` (PHP regular expressions), `paths` by host or on a whole URL, an empty list, `HandleCors::skipWhen()`, a middleware of the app's before `HandleCors`. `501` on every route: code that writes `cors.*` to the configuration |
+| `config/cors.php` | applied when the file is one `return` of a literal array (`paths`, `allowed_origins` with one `*` in an entry, `allowed_methods`, `allowed_headers`, `exposed_headers`, `max_age`, `supports_credentials`). `501` on the routes `paths` may match, and on a request to such a path that no route takes (a `404`, a `405`, an `OPTIONS` or preflight request): a value the file computes (`env()`), one that isn't the file's once the app has booted, an option under another name than Laravel's (`allowedOrigins`, which PHP takes over `allowed_origins`), `allowed_origins_patterns` (PHP regular expressions), `paths` by host or on a whole URL, an empty list, `HandleCors::skipWhen()`, a middleware of the app's before `HandleCors`. `501` on every route and every request no route takes: code that writes `cors.*` to the configuration |
 | `trustProxies(at:)`, `config/trustedproxy.php` | applied while `TRUSTED_PROXIES` is unset: addresses, networks, and the string `'*'` for whoever connects. `501` on every route: a value the code computes, a call under a condition or outside `withMiddleware()`, `REMOTE_ADDR`, `PRIVATE_SUBNETS`, a `*` inside a list (PHP trusts nobody for it), a middleware of the app's before `TrustProxies` |
 | `trustProxies(headers:)` | Laravel's default, with or without `X-Forwarded-Prefix`; any other set is `501` on every route |
 | `trustHosts()` | adds `TrustHosts` to the global middleware: `501` on every route. Without it any `Host` is served, in production too |
@@ -718,11 +718,17 @@ A guest that doesn't expect JSON gets a `500` when the app has no route named `l
 Each of the other settings answers `501` as well where the call that makes it runs under a
 condition or takes a computed value, even when it did nothing where php-facts ran.
 
-What differs, with no effect on what a browser lets a page do: PHP sends a single allowed origin to
-every origin, the generated app only to that one. The answers to a preflight request list the
-methods and headers another way than PHP's. The Go app leaves out `Access-Control-Max-Age: 0`.
+The CORS headers come from the generated app's own middleware (`src/cors.rs`, `php/cors.go`), which
+follows PHP's `HandleCors`: Laravel Rust's answers a preflight request `200` where PHP sends `204`,
+and each framework's leaves out or adds headers where PHP doesn't.
 
-What differs, and shows:
+A route that starts no session has nobody logged in, as in PHP: `auth` on it refuses every request.
+On the Rust target a guard of the generated app's (`NoSession`) says so, where Laravel Rust's own
+answers `500`. A user another guard finds isn't taken for a guest: `auth:sanctum` and every other
+named guard but `web` answer `501`, and so do `auth`, `guest` and `verified` where the default guard
+of `config/auth.php` isn't a session guard.
+
+What differs:
 
 - Neither framework reads `X-Forwarded-Port` and `X-Forwarded-Prefix`. Behind a trusted proxy that
   sends one, PHP's absolute URLs have the port or the prefix, and the generated app's don't. A port
@@ -807,9 +813,7 @@ it got the same 20 requests (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `O
 | braces in the parameter (`/old-notes/%7Bx%7D`) | 500 (`UrlGenerationException`) | 500 |
 
 Apart from the handler: laravel-rust adds `X-Frame-Options`, `X-Content-Type-Options` and
-`X-Request-Id` to every response, and `Vary: access-control-request-method,
-access-control-request-headers` to the `api` group's (Laravel's `HandleCors` sends `Vary` on a
-preflight only); the `web` group's cookies have the same names and attributes, except that PHP also
+`X-Request-Id` to every response; the `web` group's cookies have the same names and attributes, except that PHP also
 sends `expires` and writes `samesite=lax` in lower case; `php -S` adds `Connection: close` and
 `X-Powered-By`, the Rust server `Content-Length`; the `500` pages are each framework's own. In
 `cargo cognate diff` of the diff-app fixture with the generated crate as the candidate, the seven
@@ -1745,7 +1749,7 @@ with `X-Cognate-Replay-Diff-Error`; the headers are removed before the app sees 
 
 - `X-Cognate-Replay-Act-As: <guard>:<id>` loads the user model by its key and logs it in for that
   request only, as Laravel Rust's test client `acting_as` does (laravel-rust-http's
-  `RequestUser`, which `laravel` doesn't re-export: the generated crate depends on
+  `RequestUser::acting_as`, which `laravel` doesn't re-export: the generated crate depends on
   `laravel-rust-http` for it). An unknown guard or user is `403`.
 - On a forwarded path the replay goes on to PHP inside the signed forward envelope, and the PHP
   app's own shim checks and applies it.

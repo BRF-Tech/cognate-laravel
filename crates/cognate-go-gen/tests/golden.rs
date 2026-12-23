@@ -7819,3 +7819,23 @@ fn a_try_block_catches_what_an_expression_in_it_throws() {
     assert!(block.contains("php.InputInteger("), "{block}");
     assert!(catch.contains(".InstanceOf(\"Throwable\")"), "{catch}");
 }
+
+/// PHP's CORS headers come from the app's own middleware (php/cors.go) with the app's settings, in
+/// the place of Laravel Go's.
+#[test]
+fn every_app_answers_cors_itself() {
+    for fixture in FIXTURES {
+        let app = &outputs(fixture)["bootstrap/app.go"];
+        assert!(
+            app.contains("\tm.Global.Remove(middleware.HandleCORS{})\n"),
+            "{fixture}"
+        );
+        assert!(
+            app.contains("\tm.Global.Prepend(php.CORS{Paths: "),
+            "{fixture}"
+        );
+    }
+    assert!(outputs("routes-app")["bootstrap/app.go"].contains(
+        "php.CORS{Paths: []string{\"harbour/*\"}, Origins: []string{\"https://quay.example\", \"https://*.pier.example\"}, Methods: []string{\"GET\", \"POST\"}, Exposed: []string{\"X-Tide\"}, MaxAge: \"600\", Credentials: true}"
+    ));
+}

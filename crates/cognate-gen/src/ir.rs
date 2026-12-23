@@ -150,11 +150,28 @@ impl Default for HttpSettings {
 /// The CORS middleware.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cors {
-    /// Laravel's own settings, which both frameworks start from.
+    /// Laravel's own settings ([`CorsSettings::default`]).
     Default,
-    /// The app doesn't run it, or its settings can't be applied.
+    /// The app doesn't run it, or no path has it.
     Off,
     Set(CorsSettings),
+    /// Its settings can't be applied: the routes `paths` may match answer 501, and so does a
+    /// request to such a path that no route takes.
+    Unknown {
+        paths: Vec<String>,
+        why: String,
+    },
+}
+
+impl Cors {
+    /// The settings PHP's service applies; `None` when they aren't known or nothing has them.
+    pub fn settings(&self) -> Option<CorsSettings> {
+        match self {
+            Cors::Default => Some(CorsSettings::default()),
+            Cors::Set(set) => Some(set.clone()),
+            Cors::Off | Cors::Unknown { .. } => None,
+        }
+    }
 }
 
 /// `config/cors.php`. A list that is `None` allows everything (`['*']`).
@@ -169,6 +186,21 @@ pub struct CorsSettings {
     /// Seconds.
     pub max_age: Option<u64>,
     pub credentials: bool,
+}
+
+/// Laravel's own `config/cors.php`.
+impl Default for CorsSettings {
+    fn default() -> Self {
+        CorsSettings {
+            paths: vec!["api/*".to_owned(), "sanctum/csrf-cookie".to_owned()],
+            origins: None,
+            methods: None,
+            headers: None,
+            exposed: Vec::new(),
+            max_age: Some(0),
+            credentials: false,
+        }
+    }
 }
 
 /// The `web` group's CSRF middleware as the PHP app configures it, read from its code with
