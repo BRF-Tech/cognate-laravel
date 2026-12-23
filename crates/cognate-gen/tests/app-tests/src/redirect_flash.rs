@@ -8,6 +8,13 @@ fn app() -> laravel::Application {
     crate::routes_app(&[])
 }
 
+/// laravel-rust's own redirect after a failed `validate()` keeps the body's input only, in the
+/// default bag, so these answer 501 on this target.
+const REFUSED: [&str; 2] = [
+    "/flash/store?name=Al&email=no&password=secret&password_confirmation=x&current_password=y&page=2",
+    "/flash/store?_error_bag=login",
+];
+
 /// A JSON list as the object of its indexes: both are one PHP array.
 fn php_array(v: &Value) -> Value {
     match v {
@@ -77,6 +84,10 @@ async fn redirects_and_their_flash_answer_as_php(app: laravel::Application) {
             }
         }
         let status = response.status().as_u16();
+        if REFUSED.contains(&case["path"].as_str().unwrap()) {
+            assert_eq!(status, 501, "{case}");
+            continue;
+        }
         // `->with('note', null)` leaves the key; PHP's reader sees null either way.
         let want = &case["session"];
         if u64::from(status) != case["status"].as_u64().unwrap()

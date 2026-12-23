@@ -2950,7 +2950,9 @@ translated and refused forms, with PHP's answers on Laravel 12 and 13.
   with a key and value or an array, `withErrors()` with messages by field (and a bag's name),
   `withInput()` and `onlyInput()`, as Laravel leaves them in the session: the generated app's own.
   `back()` goes to the `Referer`, then to the session's previous page, then to `/`. A computed or
-  dotted key, a flashed object, headers and `exceptInput()` are gaps. Measured with 22 requests in
+  dotted key, a flashed object, headers and `exceptInput()` are gaps. After a failed `validate()`,
+  Rust answers 501 where the old input would have query values or the request names an error bag
+  (`_error_bag`). Measured with 22 requests in
   order against Laravel 13.46.0 and 12.78.0 (`crates/cognate-gen/tests/fixtures/redirect-flash.php`).
 - **`getAttributes()` in a `created` observer after `firstOrCreate()`, `updateOrCreate()` (also
   through a relation) and `firstOrNew()` + `save()`**: the attributes the create leaves, in PHP's
