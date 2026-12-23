@@ -273,9 +273,10 @@ empty `409` with the reroute directive (`go/bridge.FlashRerouteDirective`), sign
 PHP, which renders the page with its flash, byte for byte as PHP alone does; a nonce that isn't
 the connector's signs nothing (`500`). A form PHP refuses is the other direction: its messages
 belong in PHP's session unless this app served the browser the form's page (`php.InvalidForm`,
-`routes.ValidatesFirst`; [the rule](connector.md#a-form-the-generated-app-refuses)). Tests: `templates/php/php_test.go`
+`routes.ValidatesFirst`; [the rule](connector.md#a-form-the-generated-app-refuses)). A form this app
+serves has the token of PHP's session (`php.WithPageToken`), so either app accepts it. Tests: `templates/php/php_test.go`
 (`TestOnlyAHeldRequestOnAFlashReaderBehindTheConnectorPeeks`, `TestAFlashNeverRendersSilently`,
-`TestAFlashReaderIsItsPHPRoute`), `tests/bridge-tests` (a refused form), go/bridge's `TestSessionTouch` and
+`TestAFlashReaderIsItsPHPRoute`), `tests/bridge-tests` (a refused form, and the token its page has), go/bridge's `TestSessionTouch` and
 `TestFlashRerouteDirectiveMatchesTheVectors`.
 
 ## What Laravel Go doesn't have
