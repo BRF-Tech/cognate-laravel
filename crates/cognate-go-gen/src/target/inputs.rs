@@ -1,123 +1,100 @@
-//! Validated inputs (`ir::Input`) as Go: a struct and `Validate<Name>(r)`, which runs PHP's
-//! rules in PHP's order over PHP's merged input (`php.Validator`) and answers PHP's 422 with
-//! its messages. Laravel Go's own validation binds typed fields first (an int field rejects
+//! Validated inputs (`ir::Input`) as Go: the rules as PHP wrote them (`php.RuleSet`, which runs
+//! them as Laravel's Validator does) and `Validate<Name>(r)`, PHP's 422 with its messages or the
+//! validated array. Laravel Go's own validation binds typed fields first (an int field rejects
 //! text before any rule, `web/validate.go:62-72`), so it isn't used.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use cognate_gen::ir::{Authorization, Input, InputModule, InputType, Presence, Rule};
+use cognate_gen::ir::{Authorization, Input, InputModule, PhpRule, PhpRules};
 
-use crate::golang::{self, pascal, quote};
+use crate::golang::{self, quote};
 
-fn num(v: f64) -> String {
-    if v.fract() == 0.0 && v.abs() < 1e15 {
-        format!("{}", v as i64)
-    } else {
-        format!("{v:?}")
-    }
+/// The rules this target's runtime answers 501 for, whose gap Cognate's analysis doesn't name.
+const NOT_RUN: [&str; 2] = ["exists", "unique"];
+
+fn pairs(list: &[(String, String)]) -> String {
+    let rows: Vec<String> = list
+        .iter()
+        .map(|(key, text)| format!("{{{}, {}}}", quote(key), quote(text)))
+        .collect();
+    format!("[][2]string{{{}}}", rows.join(", "))
 }
 
-fn strings(list: &[String]) -> String {
-    list.iter().map(|v| quote(v)).collect::<Vec<_>>().join(", ")
+/// The variable of an input's rules.
+fn rules_name(input: &str) -> String {
+    let mut chars = input.chars();
+    let first = chars.next().map(|c| c.to_ascii_lowercase());
+    first.into_iter().chain(chars).collect::<String>() + "Rules"
 }
 
-/// A rule as a `php` rule value; `Err` names a rule the target doesn't run yet.
-fn rule(r: &Rule, key: &str) -> Result<Option<String>, String> {
-    Ok(Some(match r {
-        Rule::Required | Rule::Present | Rule::Bail => return Ok(None),
-        Rule::MinLength(n) | Rule::MinItems(n) => format!("php.MinLength({n})"),
-        Rule::MaxLength(n) | Rule::MaxItems(n) => format!("php.MaxLength({n})"),
-        Rule::MinValue(v) => format!("php.MinLength({})", num(*v)),
-        Rule::MaxValue(v) => format!("php.MaxLength({})", num(*v)),
-        Rule::Between(a, b) => format!("php.Between({}, {})", num(*a), num(*b)),
-        Rule::OneOf(v) => format!("php.OneOf({})", strings(v)),
-        Rule::NotOneOf(v) => format!("php.NotOneOf({})", strings(v)),
-        Rule::Email => "php.Email()".to_owned(),
-        Rule::Url => "php.URLRule()".to_owned(),
-        Rule::Uuid => "php.UUIDRule()".to_owned(),
-        Rule::Json => "php.JSONRule()".to_owned(),
-        Rule::Alpha => "php.Alpha()".to_owned(),
-        Rule::AlphaNum => "php.AlphaNum()".to_owned(),
-        Rule::AlphaDash => "php.AlphaDash()".to_owned(),
-        Rule::Lowercase => "php.Lowercase()".to_owned(),
-        Rule::Uppercase => "php.Uppercase()".to_owned(),
-        Rule::Regex(p) => format!("php.Regex({})", quote(p)),
-        Rule::NotRegex(p) => format!("php.NotRegex({})", quote(p)),
-        Rule::Confirmed => format!("php.Confirmed({})", quote(key)),
-        Rule::Accepted => "php.Accepted()".to_owned(),
-        Rule::Declined => "php.Declined()".to_owned(),
-        Rule::Digits(n) => format!("php.Digits({n})"),
-        Rule::StartsWith(v) => format!("php.StartsWith({})", strings(v)),
-        Rule::EndsWith(v) => format!("php.EndsWith({})", strings(v)),
-        other => return Err(format!("{other:?}")),
-    }))
-}
-
-fn kind(t: &InputType) -> Option<(&'static str, &'static str)> {
-    Some(match t {
-        InputType::Text => ("php.KindText", "string"),
-        InputType::Int => ("php.KindInt", "int64"),
-        InputType::Float => ("php.KindFloat", "float64"),
-        InputType::Bool => ("php.KindBool", "bool"),
-        InputType::List => ("php.KindList", "[]any"),
-        InputType::File => return None,
-    })
-}
-
-/// One input's struct and validation function; `Err` when a rule or a field type isn't
-/// rendered yet (the handlers that take it then fail closed).
-fn input(i: &Input) -> Result<String, String> {
-    let mut rows = Vec::new();
-    let mut body = String::new();
-    for f in &i.fields {
-        let key = f.key.clone().unwrap_or_else(|| f.name.clone());
-        let Some((kind_name, go)) = kind(&f.ty) else {
-            return Err(format!("the uploaded file `{key}`"));
-        };
-        let presence = match f.presence {
-            Presence::Required => "php.Required",
-            Presence::Nullable => "php.Nullable",
-            Presence::Sometimes => "php.Sometimes",
-            Presence::PresentNullable => "php.PresentNullable",
-        };
-        if f.rules.contains(&Rule::Filled) {
-            return Err(format!("`filled` on `{key}`"));
-        }
-        let bail = f.rules.contains(&Rule::Bail);
-        let mut rules = Vec::new();
-        for r in &f.rules {
-            if let Some(code) = rule(r, &key).map_err(|e| format!("rule {e} on `{key}`"))? {
-                rules.push(code);
+/// The rules as a `php.RuleSet` literal.
+fn rule_set(rules: &PhpRules) -> String {
+    let mut s = String::from("php.RuleSet{\n");
+    if !rules.fields.is_empty() {
+        s.push_str("\tFields: []php.RuleField{\n");
+        for field in &rules.fields {
+            let mut texts = Vec::new();
+            let mut unread = Vec::new();
+            for (i, rule) in field.rules.iter().enumerate() {
+                match rule {
+                    PhpRule::Text(text) => texts.push(quote(text)),
+                    PhpRule::Unread(name) => {
+                        texts.push(quote(""));
+                        unread.push(format!("{i}: {}", quote(name)));
+                    }
+                }
             }
+            let _ = write!(
+                s,
+                "\t\t{{Key: {}, Rules: []string{{{}}}",
+                quote(&field.key),
+                texts.join(", ")
+            );
+            if !unread.is_empty() {
+                let _ = write!(s, ", Unread: map[int]string{{{}}}", unread.join(", "));
+            }
+            s.push_str("},\n");
         }
-        let field = pascal(&f.name);
-        let pointer = f.presence != Presence::Required && go != "[]any";
-        rows.push(vec![
-            field.clone(),
-            if pointer {
-                format!("*{go}")
-            } else {
-                go.to_owned()
-            },
-        ]);
-        let args = if rules.is_empty() {
-            String::new()
-        } else {
-            format!(", {}", rules.join(", "))
-        };
-        let _ = writeln!(
-            body,
-            "\tif x, ok := v.Field({}, {kind_name}, {presence}, {bail}{args}).({go}); ok {{",
-            quote(&key)
-        );
-        if pointer {
-            let _ = writeln!(body, "\t\tin.{field} = &x");
-        } else {
-            let _ = writeln!(body, "\t\tin.{field} = x");
-        }
-        body.push_str("\t}\n");
+        s.push_str("\t},\n");
     }
+    let mut rest = Vec::new();
+    if !rules.messages.is_empty() {
+        rest.push(("Messages:", pairs(&rules.messages)));
+    }
+    if !rules.attributes.is_empty() {
+        rest.push(("Attributes:", pairs(&rules.attributes)));
+    }
+    if let Some(why) = &rules.unread {
+        rest.push(("Unread:", quote(why)));
+    }
+    let width = rest.iter().map(|(name, _)| name.len()).max().unwrap_or(0);
+    for (name, value) in rest {
+        let _ = writeln!(s, "\t{name:width$} {value},");
+    }
+    s.push('}');
+    s
+}
+
+/// The input's rules the runtime stops at.
+fn not_run(rules: &PhpRules) -> Vec<String> {
+    rules
+        .fields
+        .iter()
+        .flat_map(|f| f.rules.iter().map(move |r| (f, r)))
+        .filter_map(|(f, r)| match r {
+            PhpRule::Text(text)
+                if NOT_RUN.contains(&text.split(':').next().unwrap_or_default()) =>
+            {
+                Some(format!("rule {text} on `{}`", f.key))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// One input's rules, type and validation function.
+fn input(i: &Input) -> String {
     let mut s = String::new();
     let mut doc = format!(
         "{} is from `$request->validate([...])` in `{}` ({}).\n\n",
@@ -186,33 +163,34 @@ fn input(i: &Input) -> Result<String, String> {
         let _ = write!(doc, "\n\ncognate-go: rule not translated by Cognate: {u}");
     }
     s.push_str(&golang::comment(&doc, ""));
-    let _ = writeln!(s, "type {} struct {{", i.name);
-    s.push_str(&golang::align(&rows, "\t"));
-    s.push_str("}\n\n");
+    let _ = writeln!(s, "type {} = php.Validated\n", i.name);
     let _ = writeln!(
         s,
-        "// Validate{0} validates the request's input as PHP's validate() does.\nfunc Validate{0}(r *web.Request) ({0}, error) {{\n\tvar in {0}",
+        "// Validate{0} validates the request's input as PHP's validate() does.\nfunc Validate{0}(r *web.Request) ({0}, error) {{",
         i.name
     );
     match gate.as_deref() {
         Some("true") => {
             s.push_str(
-                "\t_ = r\n\n\treturn in, php.HTTP(403, \"This action is unauthorized.\")\n}\n",
+                "\t_ = r\n\n\treturn php.Validated{}, php.HTTP(403, \"This action is unauthorized.\")\n}\n",
             );
-            return Ok(s);
+            return s;
         }
         Some(cond) => {
             let _ = writeln!(
                 s,
-                "\tif {cond} {{\n\t\treturn in, php.HTTP(403, \"This action is unauthorized.\")\n\t}}"
+                "\tif {cond} {{\n\t\treturn php.Validated{{}}, php.HTTP(403, \"This action is unauthorized.\")\n\t}}\n"
             );
         }
         None => {}
     }
-    s.push_str("\tv := php.NewValidator(r)\n");
-    s.push_str(&body);
-    s.push_str("\n\treturn in, v.Err()\n}\n");
-    Ok(s)
+    let _ = write!(
+        s,
+        "\treturn {0}.Validate(r)\n}}\n\nvar {0} = {1}\n",
+        rules_name(&i.name),
+        rule_set(&i.rules)
+    );
+    s
 }
 
 /// `!php.Passed(r, ...)`: none of these PHP middleware let the request through.
@@ -221,7 +199,8 @@ fn passed(classes: &[String]) -> String {
     format!("!php.Passed(r, {})", list.join(", "))
 }
 
-/// One module of inputs; the inputs rendered (by struct name) and those that weren't, with why.
+/// One module of inputs; the inputs rendered (by type name) and what isn't answered, with why: an
+/// input that isn't rendered, or a rendered one's rule.
 pub(super) fn module(
     header: &str,
     m: &InputModule,
@@ -238,13 +217,10 @@ pub(super) fn module(
             failed.push((i.name.clone(), why.to_owned()));
             continue;
         }
-        match input(i) {
-            Ok(code) => {
-                ok.insert(i.name.clone());
-                parts.push(code);
-            }
-            Err(why) => failed.push((i.name.clone(), why)),
-        }
+        ok.insert(i.name.clone());
+        parts.push(input(i));
+        // It runs, and stops where PHP runs such a rule.
+        failed.extend(not_run(&i.rules).into_iter().map(|why| (i.name.clone(), why)));
     }
     let mut s = format!("{header}\n");
     let _ = writeln!(s, "// Inputs validated by `{}`.\n", m.php_class);
@@ -252,7 +228,7 @@ pub(super) fn module(
     if !parts.is_empty() {
         s.push_str("\nimport (\n\t\"go.laravel.com/web\"\n\n\t\"app/php\"\n)\n");
     }
-    for (name, why) in &failed {
+    for (name, why) in failed.iter().filter(|(name, _)| !ok.contains(name)) {
         let _ = write!(
             s,
             "\n// cognate-go: {name} isn't rendered yet ({why}): the handlers that take it answer 501.\n"

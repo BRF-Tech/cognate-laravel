@@ -186,6 +186,10 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/case_test.go"),
     ),
     (
+        "php/validate_test.go",
+        include_str!("../../templates/laravel-go/php/validate_test.go"),
+    ),
+    (
         "php/request.go",
         include_str!("../../templates/laravel-go/php/request.go"),
     ),
@@ -210,6 +214,18 @@ const RUNTIME: &[(&str, &str)] = &[
     (
         "php/validate.go",
         include_str!("../../templates/laravel-go/php/validate.go"),
+    ),
+    (
+        "php/validate_rules.go",
+        include_str!("../../templates/laravel-go/php/validate_rules.go"),
+    ),
+    (
+        "php/validate_regex.go",
+        include_str!("../../templates/laravel-go/php/validate_regex.go"),
+    ),
+    (
+        "php/validate_dates.go",
+        include_str!("../../templates/laravel-go/php/validate_dates.go"),
     ),
     (
         "php/models.go",
@@ -2567,6 +2583,14 @@ fn bootstrap(
     // PHP's isJson() by the app's Laravel major (php/input.go IsJSON); unknown without it.
     if let Some(major) = app.laravel_major {
         let _ = writeln!(s, "\tphp.LaravelMajor = {major}");
+    }
+    if !app.http.trim_except.is_empty() {
+        let keys: Vec<String> = app.http.trim_except.iter().map(|k| quote(k)).collect();
+        let _ = writeln!(
+            s,
+            "\tphp.TrimExcept = append(php.TrimExcept, {})",
+            keys.join(", ")
+        );
     }
     if sqlite_init {
         s.push_str("\t// The diff harness copies a snapshot over the file between requests: no WAL file, and\n\t// one connection that rereads it. Laravel Go's SQLite driver turns WAL\n\t// on (db/sqlite/sqlite.go:67).\n\tcfg.Database.Init = append(cfg.Database.Init, \"PRAGMA journal_mode = DELETE\")\n\tcfg.Database.MaxConnections = 1\n");

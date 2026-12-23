@@ -4,126 +4,595 @@
 package php
 
 import (
-	"net/mail"
-	"net/url"
+	"context"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"go.laravel.com/web"
 )
 
-// Kind is what a validated field holds, from its type rule (`integer`, `numeric`,
-// `boolean`, `array`; text otherwise).
-type Kind int
-
-const (
-	KindText Kind = iota
-	KindInt
-	KindFloat
-	KindBool
-	KindList
-)
-
-// Presence is how a field may be missing or null: `required`, `nullable`, neither
-// (`sometimes`), or `required|nullable`.
-type Presence int
-
-const (
-	Required Presence = iota
-	Nullable
-	Sometimes
-	PresentNullable
-)
-
-// Rule is one of PHP's validation rules, by meaning, with the English message Laravel 13's
-// lang/en/validation.php has for it.
-type Rule struct {
-	// Name is the rule's name, for its message key.
-	Name string
-	// Check reports whether the value passes; size is the value's size by its kind.
-	Check func(value any, size float64, input Object) bool
-	// Replace are the message's :placeholders.
-	Replace []string
-	// Sized rules have a message per kind (`max.string`, `max.numeric`, `max.array`).
-	Sized bool
+// RuleSet is $request->validate($rules, $messages, $attributes) as the PHP code writes it, in its
+// order. Validate runs it over the values the request sent, each in the type it has in PHP, as
+// Laravel's Validator does (Illuminate/Validation). A rule, an argument or a value it can't answer
+// for stops with a 501 that names it, and only for a request PHP runs that rule for.
+type RuleSet struct {
+	Fields []RuleField
+	// Messages are the second argument (`field.rule`, `rule` or `field`, and its text), Attributes
+	// the third (a field and the name messages give it).
+	Messages, Attributes [][2]string
+	// Unread is why no request can be validated here: an argument that isn't literal text.
+	Unread string
 }
 
-// Validator is $request->validate([...]) over PHP's merged input: every field's rules in
-// order, its messages in the rules' order, the fields in the array's order.
-type Validator struct {
-	input  Object
-	errors Object
-	// notHere is why the request's input isn't read here (InputNotHere): Err answers 501.
-	notHere string
+// RuleField is one key of the rules: its rules' text (`max:3`), and the place and name of each one
+// that isn't text (a rule object, a closure).
+type RuleField struct {
+	Key    string
+	Rules  []string
+	Unread map[int]string
 }
 
-// NewValidator reads the request's input as PHP's validator does.
-func NewValidator(r *web.Request) *Validator {
+// Validated is the array $request->validate() returns: each rule's key the request has, with the
+// value it sent.
+type Validated struct {
+	data Object
+}
+
+// Array is the array itself.
+func (v Validated) Array() Object {
+	return append(Object{}, v.data...)
+}
+
+
+// Validate is $request->validate(): the ValidationException, or the validated array. An input that
+// isn't read here (InputNotHere) answers its 501 first.
+func (s RuleSet) Validate(r *web.Request) (Validated, error) {
 	in, why := input(r)
-
-	return &Validator{input: in, notHere: why}
-}
-
-// Err is the ValidationException, or nil when every field passed; the 501 of an input not read
-// here (InputNotHere) first.
-func (v *Validator) Err() error {
-	if v.notHere != "" {
-		return NotTranslatedHere(v.notHere)
-	}
-	if len(v.errors) == 0 {
-		return nil
+	if why != "" {
+		return Validated{}, NotTranslatedHere(why)
 	}
 
-	return Validation(v.errors)
+	return s.Check(r.Context(), in)
 }
 
-func (v *Validator) fail(key, message string) {
+// Check runs the rules over an input.
+func (s RuleSet) Check(ctx context.Context, in Object) (out Validated, err error) {
+	defer Raised(&err)
+	if s.Unread != "" {
+		return Validated{}, NotTranslatedHere(s.Unread)
+	}
+	v := &validator{ctx: ctx, set: s, rules: map[string][]ruleCall{}}
+	for _, p := range in {
+		v.data = append(v.data, Pair{Key: p.Key, Value: phpValue(p.Value)})
+	}
+	for _, f := range s.Fields {
+		v.rules[f.Key] = v.calls(f)
+	}
+	for _, f := range s.Fields {
+		if strings.ContainsAny(f.Key, ".*") {
+			v.nested(f.Key)
+			continue
+		}
+		v.field(f.Key)
+	}
+	if len(v.errors) > 0 {
+		return Validated{}, Validation(v.errors)
+	}
+	for _, f := range s.Fields {
+		if value, ok := v.data.Get(f.Key); ok && !strings.ContainsAny(f.Key, ".*") {
+			out.data = append(out.data, Pair{Key: f.Key, Value: value})
+		}
+	}
+
+	return out, nil
+}
+
+// phpValue is a decoded value as a PHP array holds it: an object whose keys are 0..n-1 in order is
+// a list, and so is an empty one.
+func phpValue(value any) any {
+	switch value := value.(type) {
+	case Object:
+		list := make([]any, len(value))
+		out := make(Object, len(value))
+		isList := true
+		for i, p := range value {
+			list[i] = phpValue(p.Value)
+			out[i] = Pair{Key: p.Key, Value: list[i]}
+			isList = isList && p.Key == strconv.Itoa(i)
+		}
+		if isList {
+			return list
+		}
+
+		return out
+	case []any:
+		list := make([]any, len(value))
+		for i := range value {
+			list[i] = phpValue(value[i])
+		}
+
+		return list
+	}
+
+	return value
+}
+
+type validator struct {
+	ctx    context.Context
+	set    RuleSet
+	data   Object
+	rules  map[string][]ruleCall
+	errors Object
+	// sized is the rule gt, gte, lt or lte adds to the numeric rules while it runs on a numeric
+	// value (Validator::$numericRules).
+	sized string
+}
+
+// ruleCall is one rule: its text, its name as Laravel's method has it (`NotIn`) and its arguments.
+type ruleCall struct {
+	text, name   string
+	params       []string
+	// unreadParams says the arguments' text is one PHP's str_getcsv() reads in a way not followed here.
+	unreadParams bool
+	object       bool
+}
+
+// calls parses a field's rules (ValidationRuleParser::parse).
+func (v *validator) calls(f RuleField) []ruleCall {
+	out := make([]ruleCall, 0, len(f.Rules))
+	for i, text := range f.Rules {
+		if name, ok := f.Unread[i]; ok {
+			out = append(out, ruleCall{text: name, object: true})
+			continue
+		}
+		call := ruleCall{text: text}
+		name, param, has := strings.Cut(text, ":")
+		call.name = studly(strings.Trim(name, trimBlanks))
+		switch call.name {
+		case "Int":
+			call.name = "Integer"
+		case "Bool":
+			call.name = "Boolean"
+		}
+		if has {
+			switch strings.ToLower(name) {
+			case "regex", "not_regex", "notregex":
+				call.params = []string{param}
+			default:
+				params, ok := csvParams(param)
+				call.params, call.unreadParams = params, !ok
+			}
+		}
+		out = append(out, call)
+	}
+
+	return out
+}
+
+// studly is Str::studly() of a rule's name.
+func studly(name string) string {
+	var b strings.Builder
+	for _, word := range strings.FieldsFunc(name, func(r rune) bool { return r == '-' || r == '_' || r == ' ' }) {
+		b.WriteString(StrToUpper(word[:1]) + word[1:])
+	}
+
+	return b.String()
+}
+
+// csvParams is str_getcsv($text, escape: '\\') of arguments without quotes or with whole quoted
+// ones; false for text PHP's reader treats in another way.
+func csvParams(text string) ([]string, bool) {
+	if text == "" || strings.ContainsAny(text, "\r\n") {
+		return nil, false
+	}
+	if !strings.Contains(text, `"`) {
+		return strings.Split(text, ","), true
+	}
+	if strings.Contains(text, `\`) {
+		return nil, false
+	}
+	var out []string
+	for {
+		if !strings.HasPrefix(text, `"`) {
+			field, rest, more := strings.Cut(text, ",")
+			if strings.Contains(field, `"`) {
+				return nil, false
+			}
+			out = append(out, field)
+			if !more {
+				return out, true
+			}
+			text = rest
+			continue
+		}
+		var field strings.Builder
+		text = text[1:]
+		for {
+			part, rest, closed := strings.Cut(text, `"`)
+			if !closed {
+				return nil, false
+			}
+			field.WriteString(part)
+			text = rest
+			if !strings.HasPrefix(text, `"`) {
+				break
+			}
+			field.WriteByte('"')
+			text = text[1:]
+		}
+		out = append(out, field.String())
+		if text == "" {
+			return out, true
+		}
+		if text[0] != ',' {
+			return nil, false
+		}
+		text = text[1:]
+	}
+}
+
+// untranslatedRule stops at a rule this code doesn't run.
+func untranslatedRule(call ruleCall) {
+	stop("a validation rule that isn't translated: " + call.text)
+}
+
+// untranslatedValue stops at a value whose answer under a rule isn't known here.
+func untranslatedValue(call ruleCall, value any) {
+	stop("the rule " + call.text + " of " + valueType(value) + " value")
+}
+
+func valueType(value any) string {
+	switch value.(type) {
+	case nil:
+		return "a null"
+	case bool:
+		return "a bool"
+	case int64:
+		return "an int"
+	case float64:
+		return "a float"
+	case string:
+		return "a string"
+	}
+
+	return "an array"
+}
+
+// get is Arr::get($data, $key); has says the key is there (Arr::has).
+func (v *validator) get(key string) (value any, has bool) {
+	if !strings.Contains(key, ".") {
+		return v.data.Get(key)
+	}
+	var current any = v.data
+	for _, part := range strings.Split(key, ".") {
+		if current, has = item(current, part); !has {
+			return nil, false
+		}
+	}
+
+	return current, true
+}
+
+// item is an array's value under a key.
+func item(array any, key string) (any, bool) {
+	switch array := array.(type) {
+	case Object:
+		return array.Get(key)
+	case []any:
+		if i, err := strconv.Atoi(key); err == nil && i >= 0 && i < len(array) && strconv.Itoa(i) == key {
+			return array[i], true
+		}
+	}
+
+	return nil, false
+}
+
+// call is a field's first rule with one of the names (Validator::getRule).
+func (v *validator) call(field string, names ...string) *ruleCall {
+	calls := v.rules[field]
+	for i := range calls {
+		if !calls[i].object && slices.Contains(names, calls[i].name) {
+			return &calls[i]
+		}
+	}
+
+	return nil
+}
+
+func (v *validator) hasNumericRule(field string) bool {
+	return v.call(field, "Numeric", "Integer", "Decimal") != nil || v.sized != "" && v.call(field, v.sized) != nil
+}
+
+// nested answers for a key with dots or `*`: PHP runs nothing for one whose parent isn't there, and
+// a request it does run is a 501.
+func (v *validator) nested(key string) {
+	gap := func() { stop("a nested validation key: " + key) }
+	head, _, wild := strings.Cut(key, "*")
+	if wild {
+		var parent any = v.data
+		if head != "" {
+			parent, _ = v.get(strings.TrimSuffix(head, "."))
+		}
+		if list, isList := parent.([]any); isList && len(list) > 0 {
+			gap()
+		}
+		if object, isObject := parent.(Object); isObject && len(object) > 0 {
+			gap()
+		}
+
+		return
+	}
+	if _, has := v.get(key); has {
+		gap()
+	}
+	for _, call := range v.rules[key] {
+		if call.object || !slices.Contains(notImplicit, call.name) {
+			gap()
+		}
+	}
+	// validated() leaves a parent's own array out when a key under it has rules
+	// (excludeUnvalidatedArrayKeys).
+	for parent := key; strings.Contains(parent, "."); {
+		parent = parent[:strings.LastIndexByte(parent, '.')]
+		if value, has := v.get(parent); has && value != nil && v.call(parent, "Array", "List") != nil {
+			gap()
+		}
+	}
+}
+
+// notImplicit are Laravel's rules that run only for a field the request has.
+var notImplicit = []string{
+	"", "Bail", "Nullable", "Sometimes",
+	"ActiveUrl", "After", "AfterOrEqual", "Alpha", "AlphaDash", "AlphaNum", "Array", "ArrayKeys", "Ascii", "Base64",
+	"Before", "BeforeOrEqual", "Between", "Boolean", "Confirmed", "Contains", "CurrentPassword", "Date", "DateEquals",
+	"DateFormat", "Decimal", "Different", "Digits", "DigitsBetween", "Dimensions", "Distinct", "DoesntContain",
+	"DoesntEndWith", "DoesntStartWith", "Email", "Encoding", "EndsWith", "Exists", "Extensions", "File", "Gt", "Gte",
+	"HexColor", "Image", "In", "InArray", "InArrayKeys", "Integer", "Ip", "Ipv4", "Ipv6", "Json", "List", "Lowercase",
+	"Lt", "Lte", "MacAddress", "Max", "MaxDigits", "Mimes", "Mimetypes", "Min", "MinDigits", "MultipleOf", "NotIn",
+	"NotRegex", "Numeric", "Prohibited", "ProhibitedIf", "ProhibitedIfAccepted", "ProhibitedIfDeclined",
+	"ProhibitedUnless", "Prohibits", "Regex", "RequiredArrayKeys", "Same", "Size", "StartsWith", "String", "Timezone",
+	"Ulid", "Unique", "Uppercase", "Url", "Uuid",
+}
+
+// implicit are the rules that run for a field the request doesn't have too, those run here
+// (Validator::$implicitRules).
+var implicit = []string{
+	"Accepted", "Declined", "Filled", "Present", "Required", "RequiredIf", "RequiredWith", "RequiredWithout",
+}
+
+// field runs one field's rules (Validator::passes, validateAttribute, shouldStopValidating).
+func (v *validator) field(key string) {
+	value, present := v.data.Get(key)
+	if !present && v.call(key, "Sometimes") != nil {
+		for _, call := range v.rules[key] {
+			if strings.HasPrefix(call.name, "Exclude") {
+				untranslatedRule(call)
+			}
+		}
+
+		return
+	}
+	text, isText := value.(string)
+	blank := isText && Trim(text) == ""
+	bail, nullable := v.call(key, "Bail") != nil, v.call(key, "Nullable") != nil
+	implicitFailed := false
+	for _, call := range v.rules[key] {
+		always := slices.Contains(implicit, call.name)
+		if call.object && !strings.HasPrefix(call.text, "a closure") || !always && !call.object && !slices.Contains(notImplicit, call.name) {
+			// A rule object or a rule of the app may run for a missing field.
+			untranslatedRule(call)
+		}
+		if !always && (!present || blank || value == nil && nullable) {
+			continue
+		}
+		if call.object {
+			untranslatedRule(call)
+		}
+		if call.name == "Exists" || call.name == "Unique" {
+			if _, failed := v.errors.Get(key); failed {
+				continue
+			}
+		}
+		v.sized = ""
+		if !v.passes(call, key, value, present) {
+			v.fail(key, call)
+			implicitFailed = implicitFailed || always
+		}
+		if _, failed := v.errors.Get(key); bail && failed || !bail && implicitFailed {
+			return
+		}
+	}
+}
+
+// fail adds a rule's message; the same text twice is one (MessageBag::add).
+func (v *validator) fail(key string, call ruleCall) {
+	message := v.message(key, call)
 	list, _ := v.errors.Get(key)
 	messages, _ := list.([]any)
-	v.errors.Set(key, append(messages, message))
+	if !slices.Contains(messages, any(message)) {
+		v.errors.Set(key, append(messages, message))
+	}
 }
 
-var messages = map[string]string{
-	"required":        "The :attribute field is required.",
-	"present":         "The :attribute field must be present.",
-	"filled":          "The :attribute field must have a value.",
-	"string":          "The :attribute field must be a string.",
-	"integer":         "The :attribute field must be an integer.",
-	"numeric":         "The :attribute field must be a number.",
-	"boolean":         "The :attribute field must be true or false.",
-	"array":           "The :attribute field must be an array.",
-	"max.string":      "The :attribute field must not be greater than :max characters.",
-	"max.numeric":     "The :attribute field must not be greater than :max.",
-	"max.array":       "The :attribute field must not have more than :max items.",
-	"min.string":      "The :attribute field must be at least :min characters.",
-	"min.numeric":     "The :attribute field must be at least :min.",
-	"min.array":       "The :attribute field must have at least :min items.",
-	"between.string":  "The :attribute field must be between :min and :max characters.",
-	"between.numeric": "The :attribute field must be between :min and :max.",
-	"between.array":   "The :attribute field must have between :min and :max items.",
-	"in":              "The selected :attribute is invalid.",
-	"not_in":          "The selected :attribute is invalid.",
-	"email":           "The :attribute field must be a valid email address.",
-	"url":             "The :attribute field must be a valid URL.",
-	"uuid":            "The :attribute field must be a valid UUID.",
-	"alpha":           "The :attribute field must only contain letters.",
-	"alpha_num":       "The :attribute field must only contain letters and numbers.",
-	"alpha_dash":      "The :attribute field must only contain letters, numbers, dashes, and underscores.",
-	"lowercase":       "The :attribute field must be lowercase.",
-	"uppercase":       "The :attribute field must be uppercase.",
-	"json":            "The :attribute field must be a valid JSON string.",
-	"regex":           "The :attribute field format is invalid.",
-	"not_regex":       "The :attribute field format is invalid.",
-	"confirmed":       "The :attribute field confirmation does not match.",
-	"accepted":        "The :attribute field must be accepted.",
-	"declined":        "The :attribute field must be declined.",
-	"digits":          "The :attribute field must be :digits digits.",
-	"starts_with":     "The :attribute field must start with one of the following: :values.",
-	"ends_with":       "The :attribute field must end with one of the following: :values.",
+const ownMessages = "validation messages of the app's own language files"
+
+// message is getMessage() and makeReplacements().
+func (v *validator) message(key string, call ruleCall) string {
+	rule := ruleNames[call.name]
+	line, custom := v.customMessage(key, rule)
+	if !custom {
+		line = v.defaultMessage(key, call.name, rule)
+	}
+	v.englishNames()
+	name := v.displayable(key)
+	if number, err := strconv.Atoi(key); err == nil && number >= 0 {
+		for _, text := range []string{line, name} {
+			if lower := StrToLower(text); strings.Contains(lower, ":index") || strings.Contains(lower, "position") {
+				stop("a position placeholder in a validation message")
+			}
+		}
+	}
+	// The attribute's name and the input go in last, so that the rule's own placeholders in them
+	// stay as they are.
+	tokens := map[string]string{}
+	values := map[string]string{}
+	for i, placeholder := range []string{":attribute", ":ATTRIBUTE", ":Attribute", ":input"} {
+		if !strings.Contains(line, placeholder) {
+			continue
+		}
+		var value string
+		switch i {
+		case 0:
+			value = name
+		case 1:
+			value = MbStrToUpper(name)
+		case 2:
+			value = mbUcfirst(name)
+		case 3:
+			sent, _ := v.data.Get(key)
+			switch sent.(type) {
+			case Object, []any:
+				value = ":input"
+			default:
+				value = displayableValue(sent)
+			}
+		}
+		token := "\x00" + strconv.Itoa(i) + "\x00"
+		tokens[placeholder], values[token] = token, value
+	}
+
+	return strtr(v.replaceParams(strtr(line, tokens), key, call), values)
+}
+
+// customMessage is getInlineMessage(): the second argument's text for `field.rule`, `rule` or
+// `field`; a `*` in a key of it matches anything but a dot.
+func (v *validator) customMessage(key, rule string) (string, bool) {
+	for _, wanted := range []string{key + "." + rule, rule, key} {
+		for _, own := range v.set.Messages {
+			if own[0] == wanted || matchesStar(own[0], wanted) {
+				return own[1], true
+			}
+		}
+	}
+
+	return "", false
+}
+
+// matchesStar is `#^..\z#u` of a key whose `*` is `([^.]*)`.
+func matchesStar(pattern, text string) bool {
+	head, rest, star := strings.Cut(pattern, "*")
+	if !star {
+		return pattern == text
+	}
+	text, ok := strings.CutPrefix(text, head)
+	if !ok {
+		return false
+	}
+	for i := 0; i <= len(text); i++ {
+		if matchesStar(rest, text[i:]) {
+			return true
+		}
+		if i < len(text) && text[i] == '.' {
+			return false
+		}
+	}
+
+	return false
+}
+
+// defaultMessage is Laravel's English line for the rule. The app's own lines and another locale's
+// are a 501.
+func (v *validator) defaultMessage(key, name, rule string) string {
+	path := []string{rule}
+	if slices.Contains(sizeRules, name) {
+		kind := "string"
+		if v.hasNumericRule(key) {
+			kind = "numeric"
+		} else if v.call(key, "Array", "List") != nil {
+			kind = "array"
+		}
+		path = append(path, kind)
+	}
+	dotted := strings.Join(path, ".")
+	line, ok := ruleMessages[dotted]
+	if !ok {
+		stop("a validation rule that isn't translated: " + rule)
+	}
+	if Locale(v.ctx) != "en" {
+		stop(ownMessages)
+	}
+	if _, own := langJSON["en"]["validation."+dotted]; own {
+		stop(ownMessages)
+	}
+	if lines, loaded := langGroups["*|validation|en"]; loaded {
+		if custom, _ := lines.Get("custom"); custom != nil {
+			if own, _ := custom.(Object); own != nil {
+				for _, p := range own {
+					if matchesStar(p.Key, key) || strings.HasPrefix(p.Key, key+".") {
+						stop(ownMessages)
+					}
+				}
+			}
+		}
+		if arrGet(lines, dotted) != any(line) {
+			stop(ownMessages)
+		}
+	}
+
+	return line
+}
+
+// englishNames stops where the app's language files name attributes or values.
+func (v *validator) englishNames() {
+	for _, locale := range []string{Locale(v.ctx), FallbackLocale} {
+		lines := langGroups["*|validation|"+locale]
+		for _, group := range []string{"attributes", "values"} {
+			switch own, _ := lines.Get(group); own := own.(type) {
+			case Object:
+				if len(own) > 0 {
+					stop(ownMessages)
+				}
+			case string:
+				stop(ownMessages)
+			}
+		}
+	}
+}
+
+// displayable is getDisplayableAttribute(): the third argument's name, else the key's words.
+func (v *validator) displayable(key string) string {
+	for _, own := range v.set.Attributes {
+		if own[0] == key && own[1] != "" {
+			return own[1]
+		}
+	}
+	for _, own := range v.set.Attributes {
+		if strings.Contains(own[0], "*") && matchesStar(own[0], key) && own[1] != "" {
+			return own[1]
+		}
+	}
+
+	return attributeName(key)
+}
+
+// displayableValue is getDisplayableValue().
+func displayableValue(value any) string {
+	switch value := value.(type) {
+	case nil:
+		return "empty"
+	case bool:
+		if value {
+			return "true"
+		}
+		return "false"
+	case Object, []any:
+		return "array"
+	}
+
+	return Str(value)
 }
 
 // attributeName is Validator::getDisplayableAttribute without custom names: Str::snake() of the
@@ -159,327 +628,85 @@ func patternSpace(r rune) bool {
 	return r >= '\t' && r <= '\r' || r == 0x85 || r == 0x180E || unicode.Is(unicode.Z, r)
 }
 
-// Field validates one field and returns its value (nil when missing or null), with the field's
-// kind checked where PHP's type rule sits: after the presence rules, before the others.
-func (v *Validator) Field(key string, kind Kind, presence Presence, bail bool, rules ...Rule) any {
-	value, present := v.input.Get(key)
-	empty := !present || value == nil || value == "" || isEmptyList(value)
-	failed := false
-	report := func(rule Rule, size float64) {
-		failed = true
-		name := rule.Name
-		if rule.Sized {
-			switch {
-			case kind == KindList:
-				name += ".array"
-			case kind == KindInt || kind == KindFloat:
-				name += ".numeric"
-			default:
-				name += ".string"
-			}
-		}
-		message := messages[name]
-		message = strings.ReplaceAll(message, ":attribute", attributeName(key))
-		for i := 0; i+1 < len(rule.Replace); i += 2 {
-			message = strings.ReplaceAll(message, ":"+rule.Replace[i], rule.Replace[i+1])
-		}
-		v.fail(key, message)
+// InputRaw is `$data['key']` of a validated array: PHP's value as it is. A key that isn't there
+// is PHP's ErrorException, null under `??`, isset() and empty() (orNull).
+func InputRaw(in Validated, key string, orNull bool) any {
+	value, ok := in.data.Get(key)
+	if !ok && !orNull {
+		panic(Thrown(`Undefined array key "`+key+`"`, "ErrorException", "Exception", "Throwable"))
 	}
-	// required / present: the implicit rules.
-	switch presence {
-	case Required:
-		if empty {
-			report(Rule{Name: "required"}, 0)
-			return nil
-		}
-	case PresentNullable:
-		if !present {
-			report(Rule{Name: "present"}, 0)
-			return nil
-		}
-	}
-	if !present {
-		return nil
-	}
-	if value == nil && (presence == Nullable || presence == PresentNullable) {
-		return nil
-	}
-	typed, ok := ofKind(value, kind)
+
+	return value
+}
+
+// InputExact is a validated value that has the PHP type the code reads it as. A rule leaves the
+// value in the type the request sent (`"7"` passes `integer` as text): any other is a 501.
+func InputExact[T string | int64 | float64 | bool](in Validated, key string, orNull bool) T {
+	value, ok := InputRaw(in, key, orNull).(T)
 	if !ok {
-		report(Rule{Name: map[Kind]string{KindInt: "integer", KindFloat: "numeric", KindBool: "boolean", KindList: "array"}[kind]}, 0)
-		if bail {
-			return nil
-		}
+		stop("a validated value of another PHP type: " + key)
 	}
-	size := sizeOf(value, kind)
-	for _, rule := range rules {
-		if failed && bail {
-			break
-		}
-		if !rule.Check(value, size, v.input) {
-			report(rule, size)
-		}
-	}
-	if failed {
+
+	return value
+}
+
+// InputExactPtr is InputExact of a value that may be null.
+func InputExactPtr[T string | int64 | float64 | bool](in Validated, key string, orNull bool) *T {
+	if InputRaw(in, key, orNull) == nil {
 		return nil
 	}
+	value := InputExact[T](in, key, orNull)
 
-	return typed
+	return &value
 }
 
-func isEmptyList(v any) bool {
-	list, ok := v.([]any)
-	return ok && len(list) == 0
-}
-
-// ofKind is the value as its field holds it, and whether PHP's type rule passes.
-func ofKind(v any, kind Kind) (any, bool) {
-	switch kind {
-	case KindInt:
-		switch x := v.(type) {
-		case int64:
-			return x, true
-		case float64:
-			if x == float64(int64(x)) {
-				return int64(x), true
-			}
-		case string:
-			if i, err := strconv.ParseInt(strings.TrimSpace(x), 10, 64); err == nil && strings.TrimSpace(x) == x {
-				return i, true
-			}
-		case bool:
-			return nil, false
-		}
-		return nil, false
-	case KindFloat:
-		switch x := v.(type) {
-		case int64:
-			return float64(x), true
-		case float64:
-			return x, true
-		case string:
-			if f, err := strconv.ParseFloat(strings.TrimSpace(x), 64); err == nil {
-				return f, true
-			}
-		}
-		return nil, false
-	case KindBool:
-		switch x := v.(type) {
-		case bool:
-			return x, true
-		case int64:
-			if x == 0 || x == 1 {
-				return x == 1, true
-			}
-		case string:
-			switch x {
-			case "1", "true":
-				return true, true
-			case "0", "false":
-				return false, true
-			}
-		}
-		return nil, false
-	case KindList:
-		switch x := v.(type) {
-		case []any:
-			return x, true
-		case Object:
-			out := make([]any, len(x))
-			for i, p := range x {
-				out[i] = p.Value
-			}
-			return out, true
-		}
-		return nil, false
+// InputColumn is a validated value written to a column of its type or compared with one: PHP hands
+// the database the value as it is. An integer column reads the text of an integer as that integer,
+// a boolean one 1, 0 and their text as true and false, a float one an integer and a decimal text of
+// up to 14 digits as that number (PostgreSQL and SQLite). Any other value, which the databases treat
+// each in its own way, is a 501.
+func InputColumn[T string | int64 | float64 | bool](in Validated, key string, orNull bool) T {
+	sent := InputRaw(in, key, orNull)
+	if _, exact := sent.(T); exact || !scalarText(sent) {
+		return InputExact[T](in, key, orNull)
 	}
-	switch x := v.(type) {
-	case string:
-		return x, true
-	case int64, float64, bool:
-		return Str(x), true
-	}
-
-	return nil, false
-}
-
-// sizeOf is Validator::getSize: a number's value, an array's count, text's characters.
-func sizeOf(v any, kind Kind) float64 {
-	switch kind {
-	case KindInt, KindFloat:
-		if typed, ok := ofKind(v, KindFloat); ok {
-			return typed.(float64)
+	text := Str(sent)
+	var read T
+	var column any
+	switch any(read).(type) {
+	case int64:
+		if number, err := strconv.ParseInt(text, 10, 64); err == nil && strconv.FormatInt(number, 10) == text {
+			if _, isText := sent.(string); isText {
+				column = number
+			}
 		}
-	case KindList:
-		switch x := v.(type) {
-		case []any:
-			return float64(len(x))
-		case Object:
-			return float64(len(x))
+	case bool:
+		if _, isFloat := sent.(float64); !isFloat && (text == "0" || text == "1") {
+			column = text == "1"
+		}
+	case float64:
+		if columnNumber.MatchString(text) && len(strings.TrimLeft(strings.NewReplacer("-", "", ".", "").Replace(text), "0")) <= 14 {
+			if number, err := strconv.ParseFloat(text, 64); err == nil && (number != 0 || text[0] != '-') {
+				column = number
+			}
 		}
 	}
-
-	return float64(utf8.RuneCountInString(Str(v)))
-}
-
-func num(f float64) string {
-	if f == float64(int64(f)) {
-		return strconv.FormatInt(int64(f), 10)
+	if value, ok := column.(T); ok {
+		return value
 	}
 
-	return FloatString(f)
+	return InputExact[T](in, key, orNull)
 }
 
-// The rules a generated input runs, by meaning (Cognate's ir::Rule).
+// columnNumber is a plain decimal number.
+var columnNumber = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?\z`)
 
-func MaxLength(n float64) Rule {
-	return Rule{Name: "max", Sized: true, Replace: []string{"max", num(n)}, Check: func(_ any, size float64, _ Object) bool { return size <= n }}
-}
-
-func MinLength(n float64) Rule {
-	return Rule{Name: "min", Sized: true, Replace: []string{"min", num(n)}, Check: func(_ any, size float64, _ Object) bool { return size >= n }}
-}
-
-func Between(a, b float64) Rule {
-	return Rule{Name: "between", Sized: true, Replace: []string{"min", num(a), "max", num(b)}, Check: func(_ any, size float64, _ Object) bool { return size >= a && size <= b }}
-}
-
-func OneOf(values ...string) Rule {
-	return Rule{Name: "in", Check: func(v any, _ float64, _ Object) bool { return slices.Contains(values, Str(v)) }}
-}
-
-func NotOneOf(values ...string) Rule {
-	return Rule{Name: "not_in", Check: func(v any, _ float64, _ Object) bool { return !slices.Contains(values, Str(v)) }}
-}
-
-func Email() Rule {
-	return Rule{Name: "email", Check: func(v any, _ float64, _ Object) bool {
-		s, ok := v.(string)
-		if !ok {
-			return false
-		}
-		addr, err := mail.ParseAddress(s)
-		return err == nil && addr.Address == s && strings.Contains(s, "@")
-	}}
-}
-
-func URLRule() Rule {
-	return Rule{Name: "url", Check: func(v any, _ float64, _ Object) bool {
-		s, ok := v.(string)
-		if !ok {
-			return false
-		}
-		u, err := url.Parse(s)
-		return err == nil && u.Scheme != "" && u.Host != ""
-	}}
-}
-
-var (
-	uuidPattern      = regexp.MustCompile(`^[\da-fA-F]{8}-[\da-fA-F]{4}-[\da-fA-F]{4}-[\da-fA-F]{4}-[\da-fA-F]{12}$`)
-	alphaPattern     = regexp.MustCompile(`^[\pL\pM]+$`)
-	alphaNumPattern  = regexp.MustCompile(`^[\pL\pM\pN]+$`)
-	alphaDashPattern = regexp.MustCompile(`^[\pL\pM\pN_-]+$`)
-)
-
-func patternRule(name string, re *regexp.Regexp) Rule {
-	return Rule{Name: name, Check: func(v any, _ float64, _ Object) bool {
-		s, ok := v.(string)
-		if !ok {
-			if _, number := v.(int64); !number {
-				return false
-			}
-			s = Str(v)
-		}
-		return re.MatchString(s)
-	}}
-}
-
-func UUIDRule() Rule  { return patternRule("uuid", uuidPattern) }
-func Alpha() Rule     { return patternRule("alpha", alphaPattern) }
-func AlphaNum() Rule  { return patternRule("alpha_num", alphaNumPattern) }
-func AlphaDash() Rule { return patternRule("alpha_dash", alphaDashPattern) }
-
-// Lowercase and Uppercase are Laravel's rules of those names: Str::lower() or Str::upper(), which
-// are mb_strtolower() and mb_strtoupper(), `===` the value.
-func Lowercase() Rule {
-	return Rule{Name: "lowercase", Check: func(v any, _ float64, _ Object) bool { return unchangedBy(MbStrToLower, v) }}
-}
-
-func Uppercase() Rule {
-	return Rule{Name: "uppercase", Check: func(v any, _ float64, _ Object) bool { return unchangedBy(MbStrToUpper, v) }}
-}
-
-// unchangedBy is `Str::lower($value) === $value` (Str::upper() alike). mbstring's answer is UTF-8
-// text: a value that isn't text, or whose bytes aren't UTF-8, is never identical to it. An array
-// is PHP's TypeError, which isn't translated.
-func unchangedBy(mapping func(string) string, v any) bool {
-	switch s := v.(type) {
-	case string:
-		return utf8.ValidString(s) && mapping(s) == s
-	case Object, []any:
-		stop("the lowercase and uppercase rules of an array aren't translated: PHP throws a TypeError")
+// InputColumnPtr is InputColumn of a value that may be null.
+func InputColumnPtr[T string | int64 | float64 | bool](in Validated, key string, orNull bool) *T {
+	if InputRaw(in, key, orNull) == nil {
+		return nil
 	}
+	value := InputColumn[T](in, key, orNull)
 
-	return false
-}
-
-func JSONRule() Rule {
-	return Rule{Name: "json", Check: func(v any, _ float64, _ Object) bool {
-		s, ok := v.(string)
-		if !ok {
-			return false
-		}
-		_, err := DecodeJSON(s)
-		return err == nil
-	}}
-}
-
-// Regex is `regex:/.../`: the pattern as Go's RE2 reads it (the generator checks that it
-// compiles the same way).
-func Regex(pattern string) Rule {
-	re := regexp.MustCompile(pattern)
-	return Rule{Name: "regex", Check: func(v any, _ float64, _ Object) bool { return re.MatchString(Str(v)) }}
-}
-
-func NotRegex(pattern string) Rule {
-	re := regexp.MustCompile(pattern)
-	return Rule{Name: "not_regex", Check: func(v any, _ float64, _ Object) bool { return !re.MatchString(Str(v)) }}
-}
-
-func Confirmed(key string) Rule {
-	return Rule{Name: "confirmed", Check: func(v any, _ float64, input Object) bool {
-		other, ok := input.Get(key + "_confirmation")
-		return ok && Str(other) == Str(v)
-	}}
-}
-
-func Accepted() Rule {
-	return Rule{Name: "accepted", Check: func(v any, _ float64, _ Object) bool {
-		return slices.Contains([]string{"yes", "on", "1", "true"}, Str(v)) || v == true || v == int64(1)
-	}}
-}
-
-func Declined() Rule {
-	return Rule{Name: "declined", Check: func(v any, _ float64, _ Object) bool {
-		return slices.Contains([]string{"no", "off", "0", "false"}, Str(v)) || v == false || v == int64(0)
-	}}
-}
-
-func Digits(n int) Rule {
-	return Rule{Name: "digits", Replace: []string{"digits", strconv.Itoa(n)}, Check: func(v any, _ float64, _ Object) bool {
-		s := Str(v)
-		return len(s) == n && strings.Trim(s, "0123456789") == ""
-	}}
-}
-
-func StartsWith(values ...string) Rule {
-	return Rule{Name: "starts_with", Replace: []string{"values", strings.Join(values, ", ")}, Check: func(v any, _ float64, _ Object) bool {
-		return slices.ContainsFunc(values, func(p string) bool { return strings.HasPrefix(Str(v), p) })
-	}}
-}
-
-func EndsWith(values ...string) Rule {
-	return Rule{Name: "ends_with", Replace: []string{"values", strings.Join(values, ", ")}, Check: func(v any, _ float64, _ Object) bool {
-		return slices.ContainsFunc(values, func(p string) bool { return strings.HasSuffix(Str(v), p) })
-	}}
+	return &value
 }
