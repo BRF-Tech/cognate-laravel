@@ -494,6 +494,94 @@ fn soft_deletes(class: &str) -> bool {
     class_row(class).is_some_and(|r| r.4 == "adds deleted_at: datetime")
 }
 
+/// The names of the relations the app's code counts (`withCount('posts')`, `withCount(['posts'])`).
+fn counted_relations(facts: &Facts) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for file in facts.app_php_files() {
+        let Some(file) = facts.parse(&file) else {
+            continue;
+        };
+        let mut look = |e: &Expr| {
+            let (Expr::StaticCall { method, args, .. } | Expr::MethodCall { method, args, .. }) = e
+            else {
+                return;
+            };
+            if method == "withCount" {
+                out.extend(
+                    crate::body::counts::counted_names(args)
+                        .into_iter()
+                        .flatten(),
+                );
+            }
+        };
+        let methods = file.classes.iter().flat_map(|c| &c.methods);
+        let bodies = methods.chain(&file.functions).flat_map(|f| &f.body);
+        for s in bodies.chain(&file.statements) {
+            php::visit_stmt(s, &mut look);
+        }
+    }
+    out
+}
+
+/// Whether the model `class` soft-deletes its rows by Eloquent's own rules: the trait is in its
+/// chain, no class of the chain has a method or a constant of the trait's of its own, and it
+/// isn't a user the authentication reads.
+fn soft_deleted(facts: &Facts, class: &str) -> bool {
+    const OWN: &[&str] = &[
+        "bootSoftDeletes",
+        "initializeSoftDeletes",
+        "forceDelete",
+        "forceDeleteQuietly",
+        "forceDestroy",
+        "performDeleteOnModel",
+        "runSoftDelete",
+        "restore",
+        "restoreQuietly",
+        "trashed",
+        "isForceDeleting",
+        "getDeletedAtColumn",
+        "getQualifiedDeletedAtColumn",
+        "delete",
+        "resolveRouteBinding",
+        "resolveRouteBindingQuery",
+        "resolveSoftDeletableRouteBinding",
+    ];
+    let mut found = false;
+    let mut queue = vec![class.trim_start_matches('\\').to_owned()];
+    let mut seen = BTreeSet::new();
+    while let Some(name) = queue.pop() {
+        if !seen.insert(name.to_ascii_lowercase()) {
+            continue;
+        }
+        if soft_deletes(&name) {
+            found = true;
+        }
+        if name.ends_with("Foundation\\Auth\\User") || name.ends_with("Auth\\Authenticatable") {
+            return false;
+        }
+        let Some((_, file)) = facts.class(&name) else {
+            continue;
+        };
+        let Some(c) = file.class(&name) else {
+            return false;
+        };
+        if c.constants.iter().any(|(n, _)| n == "DELETED_AT")
+            || c.methods
+                .iter()
+                .any(|m| OWN.iter().any(|o| m.name.eq_ignore_ascii_case(o)))
+        {
+            return false;
+        }
+        queue.extend(
+            c.extends
+                .iter()
+                .chain(&c.traits)
+                .map(|x| x.trim_start_matches('\\').to_owned()),
+        );
+    }
+    found
+}
+
 /// Eloquent's pivot base, whose key doesn't increment unless the class says so.
 pub(crate) const PIVOT: &str = "Illuminate\\Database\\Eloquent\\Relations\\Pivot";
 
@@ -846,6 +934,7 @@ fn analyze_with(
                 authenticatable: false,
                 left_out: Vec::new(),
                 writes: Box::new(writes),
+                soft: false,
             },
             gaps: Vec::new(),
         });
@@ -1212,7 +1301,7 @@ fn analyze_with(
                 .any(|t| soft_deletes(t.trim_start_matches('\\')))
             {
                 p.model.notes.push(
-                    "PHP applies `SoftDeletes` to this model. Ordinary reads should exclude rows with a non-null `deleted_at` unless the PHP query includes deleted rows."
+                    "PHP applies `SoftDeletes` to this model. The generated queries leave out the rows whose `deleted_at` is set; do the same in the ones you write."
                         .to_owned(),
                 );
             }
@@ -1245,9 +1334,18 @@ fn analyze_with(
     let sites = ScopeSites::read(facts);
     let mut kept = BTreeMap::new();
     let mut query_only = Vec::new();
+    for p in &mut pending {
+        p.model.soft = soft_deleted(facts, &p.php.class)
+            && p.model.fields.iter().any(|f| {
+                f.name == "deleted_at"
+                    && f.nullable
+                    && f.uncast_time.is_none()
+                    && matches!(f.ty, FieldType::Timestamp | FieldType::DateTime)
+            });
+    }
     pending.retain(|p| {
         match kept_by_attributes(facts, &p.php.class, &p.table.name)
-            .or_else(|| global_scope(facts, &sites, &p.php.class))
+            .or_else(|| global_scope(facts, &sites, &p.php.class, p.model.soft))
             .or_else(|| kept_without_key(p))
             .or_else(|| {
                 // No model event fires for an aggregate either.
@@ -1616,6 +1714,7 @@ fn analyze_with(
                         php_name: rel.name.clone(),
                         keys: joined,
                         order: order.clone(),
+                        counted: false,
                     });
                 }
                 "MorphMany" | "MorphOne" => {
@@ -1645,6 +1744,7 @@ fn analyze_with(
                         php_name: rel.name.clone(),
                         keys: None,
                         order: Vec::new(),
+                        counted: false,
                     });
                 }
                 "MorphTo" => {
@@ -1771,12 +1871,17 @@ fn analyze_with(
                 .clone(),
             keys: None,
             order: Vec::new(),
+            counted: false,
         });
     }
 
+    let counted = counted_relations(facts);
     let mut models = Vec::new();
     for (i, mut p) in pending.into_iter().enumerate() {
         p.model.relations = std::mem::take(&mut relations[i]);
+        for r in &mut p.model.relations {
+            r.counted = counted.contains(&r.php_name);
+        }
         p.gaps.extend(std::mem::take(&mut gaps[i]));
         // The user model of config/auth.php's provider: Laravel Rust's session guard needs it to
         // derive `Authenticatable` (laravel-rust docs/authentication.md, "Registering the
@@ -2318,7 +2423,9 @@ fn runtime_scope() -> &'static str {
 /// model. Outside the chain (`ScopeSites`), so do an `addGlobalScope()` on the class or an app
 /// parent of it, one on a class the call doesn't name, and Filament's panel tenancy over a
 /// resource of it. `None`: nothing reaches it.
-fn global_scope(facts: &Facts, sites: &ScopeSites, class: &str) -> Option<String> {
+///
+/// `soft`: the generated queries of the model leave out its soft-deleted rows themselves.
+fn global_scope(facts: &Facts, sites: &ScopeSites, class: &str, soft: bool) -> Option<String> {
     let class = class.trim_start_matches('\\');
     let mut hits: Vec<String> = Vec::new();
     // (class, the app class it is reached through when that isn't the model)
@@ -2361,6 +2468,7 @@ fn global_scope(facts: &Facts, sites: &ScopeSites, class: &str) -> Option<String
         };
         match scope {
             "free" | "scoped-by" => {}
+            _ if soft && soft_deletes(&name) => {}
             "deny-only" => {
                 hits.push(format!("`{name}`{through} scopes queries at run time"));
                 continue;

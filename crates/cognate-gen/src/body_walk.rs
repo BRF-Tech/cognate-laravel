@@ -43,6 +43,10 @@ pub enum Visit<'a> {
     Service(&'a str),
     /// The body logs in or out of the app's own guard (`body_login.rs`).
     Login,
+    /// A read of a model's rows that has no condition on the ones PHP soft-deleted.
+    Reads(&'a str),
+    /// The relations of a model an expression loads (`a.b`), without that condition either.
+    Loads { model: &'a str, path: &'a str },
 }
 
 /// A visitor of what the walk meets.
@@ -84,7 +88,7 @@ pub fn renders(stmts: &[S]) -> Renders {
             r.views.extend(views.iter().cloned());
             r.untranslated.extend(untranslated.iter().cloned());
         }
-        Visit::Service(_) | Visit::Login => {}
+        Visit::Service(_) | Visit::Login | Visit::Reads(_) | Visit::Loads { .. } => {}
     });
     r
 }
@@ -114,7 +118,11 @@ pub fn reached(app: &crate::ir::App, body: &[S], stops: &dyn Fn(&str) -> bool) -
             Visit::Service(member) => {
                 out.members.insert(member.to_owned());
             }
-            Visit::View(_) | Visit::ViewComputed { .. } | Visit::Login => {}
+            Visit::View(_)
+            | Visit::ViewComputed { .. }
+            | Visit::Login
+            | Visit::Reads(_)
+            | Visit::Loads { .. } => {}
         });
     }
     let mut next: Vec<String> = out.members.iter().cloned().collect();
@@ -266,26 +274,39 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         E::Field(of, _, _) => each_call(of, f),
         E::InputField(of, ..) => each_call(of, f),
         E::FindOrFail {
-            model: _,
+            model,
             class: _,
             key,
-        } => each_call(key, f),
-        E::Find { model: _, key } => each_call(key, f),
+        } => {
+            f(Visit::Reads(model));
+            each_call(key, f);
+        }
+        E::Find { model, key } => {
+            f(Visit::Reads(model));
+            each_call(key, f);
+        }
         E::Bind {
-            model: _,
+            model,
             class: _,
             key,
             column: _,
-        } => each_call(key, f),
-        E::All { model: _ } => {}
+            soft,
+        } => {
+            if !soft {
+                f(Visit::Reads(model));
+            }
+            each_call(key, f);
+        }
+        E::All { model } => f(Visit::Reads(model)),
         E::Query {
-            model: _,
+            model,
             class: _,
             filters,
             order: _,
             limit: _,
             terminal,
         } => {
+            f(Visit::Reads(model));
             each_call_in_filters(filters, f);
             match terminal {
                 QueryEnd::Get => {}
@@ -297,10 +318,18 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             }
         }
         E::Load {
-            model: _,
+            model,
             value,
-            relations: _,
-        } => each_call(value, f),
+            relations,
+            soft,
+        } => {
+            if soft.is_none() {
+                for path in relations {
+                    f(Visit::Loads { model, path });
+                }
+            }
+            each_call(value, f);
+        }
         E::Uuid => {}
         E::ToText(x) => each_call(x, f),
         E::IfElse(c, a, b) => {
@@ -399,11 +428,10 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             key: _,
             strict: _,
         } => each_call(value, f),
-        E::FindJson {
-            model: _,
-            key,
-            int: _,
-        } => each_call(key, f),
+        E::FindJson { model, key, int: _ } => {
+            f(Visit::Reads(model));
+            each_call(key, f);
+        }
         E::Service {
             class,
             ctor,
@@ -614,12 +642,18 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
         AppE::Related {
             of,
             of_optional: _,
-            target: _,
+            target,
             kind: _,
             fk: _,
             fk_nullable: _,
             other: _,
-        } => each_call(of, f),
+            soft,
+        } => {
+            if !soft {
+                f(Visit::Reads(target));
+            }
+            each_call(of, f);
+        }
         AppE::OptField {
             of,
             field: _,
@@ -701,7 +735,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
 
 fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
     let AppQuery {
-        model: _,
+        model,
         class: _,
         connection: _,
         filters,
@@ -709,12 +743,23 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
         order: _,
         limit: _,
         lock: _,
-        with: _,
+        with,
         with_rust: _,
+        soft,
+        soft_with,
+        counts: _,
         end,
         guards,
         find_key,
     } = q;
+    if !soft {
+        f(Visit::Reads(model));
+    }
+    if soft_with.is_none() {
+        for path in with {
+            f(Visit::Loads { model, path });
+        }
+    }
     each_call_in_filters(filters, f);
     for group in groups {
         each_call_in_filters(group, f);
@@ -744,7 +789,7 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
 fn each_call_in_upsert(u: &Upsert, f: &mut OnCall<'_>) {
     let Upsert {
         update: _,
-        model: _,
+        model,
         connection: _,
         find,
         values,
@@ -762,6 +807,7 @@ fn each_call_in_upsert(u: &Upsert, f: &mut OnCall<'_>) {
         before,
         draft_defaults: _,
     } = u;
+    f(Visit::Reads(model));
     each_call_in_pairs(find, f);
     each_call_in_pairs(values, f);
     each_call_in_pairs(stamps, f);

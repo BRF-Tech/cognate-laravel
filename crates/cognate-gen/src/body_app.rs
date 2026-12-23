@@ -898,6 +898,8 @@ pub enum AppE {
         fk: String,
         fk_nullable: bool,
         other: String,
+        /// Without the rows PHP soft-deleted.
+        soft: bool,
     },
     /// A field of an optional model, `$x?->field`: `None` when the model is.
     OptField {
@@ -1032,6 +1034,14 @@ pub struct AppQuery {
     /// query. The query's key is that binding in its column's form; `ModelNotFoundException`
     /// prints the key as given (`setModel($class, $key)`: `"09"` stays `"09"`).
     pub find_key: Option<(E, Ty)>,
+    /// The query has PHP's condition on soft-deleted rows, or the app asked for it without.
+    pub soft: bool,
+    /// The eager loads whose related model PHP soft-deletes: (the path of the relations' fields,
+    /// the related model). `None`: not known.
+    pub soft_with: Option<Vec<(String, String)>>,
+    /// `withCount()`: each relation's field and, where PHP soft-deletes the related model, that
+    /// model: its deleted rows aren't counted.
+    pub counts: Vec<(String, Option<String>)>,
 }
 
 /// The binding of `findOrFail()`'s key as the app gave it ([`AppQuery::find_key`]).
@@ -1064,6 +1074,16 @@ pub enum QEnd {
     /// The page's rows (`PageState`): `offset(..)->limit(..)->get()`. With `true`, a
     /// `simplePaginate()`: one row more is read, which only tells that another page follows.
     Page(Box<E>, bool),
+}
+
+impl QEnd {
+    /// Whether the query gives models, which hold what it loads and counts.
+    pub fn gives_models(&self) -> bool {
+        matches!(
+            self,
+            QEnd::Get | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
+        )
+    }
 }
 
 /// App-level statements (`S::App`).
@@ -4380,6 +4400,7 @@ impl T<'_, '_> {
                         fk: fk.name.clone(),
                         fk_nullable: fk.nullable,
                         other: owner.name.clone(),
+                        soft: target_model.soft,
                     })),
                     Ty::OptModel(target),
                 )))
@@ -4399,6 +4420,7 @@ impl T<'_, '_> {
                         fk: fk.name.clone(),
                         fk_nullable: fk.nullable,
                         other: local.name.clone(),
+                        soft: target_model.soft,
                     })),
                     Ty::OptModel(target),
                 )))
@@ -4535,7 +4557,7 @@ impl T<'_, '_> {
             match cur {
                 Expr::MethodCall { object, method, .. }
                     if n == 0
-                        && matches!(method.as_str(), "delete" | "update")
+                        && matches!(method.as_str(), "delete" | "update" | "forceDelete" | "restore")
                         && matches!(
                             &**object,
                             Expr::MethodCall { .. } | Expr::StaticCall { .. }
@@ -4592,6 +4614,7 @@ impl T<'_, '_> {
                                     | "updateOrCreate"
                                     | "firstOrNew"
                                     | "with"
+                                    | "withCount"
                                     | "find"
                                     | "findOrFail"
                                     | "count"
@@ -4787,6 +4810,9 @@ pub const PHP_DATE_LETTERS: &str = "djDlSmnMFYyHGhgisAauvUPO";
 
 /// Query builder methods this module translates.
 const APP_QUERY: &[&str] = &[
+    "withTrashed",
+    "onlyTrashed",
+    "withoutTrashed",
     "query",
     "where",
     "whereKey",
@@ -4804,6 +4830,7 @@ const APP_QUERY: &[&str] = &[
     "sharedLock",
     "lock",
     "with",
+    "withCount",
     "get",
     "first",
     "firstOrFail",
@@ -8204,7 +8231,36 @@ impl T<'_, '_> {
             end: QEnd::Get,
             guards: Vec::new(),
             find_key: None,
+            soft: m.soft,
+            soft_with: None,
+            counts: Vec::new(),
         };
+        // PHP's `SoftDeletingScope`, which `withTrashed()` and `onlyTrashed()` replace.
+        let trashed = |l: &(&str, &[php::Arg])| {
+            matches!(l.0, "withTrashed" | "onlyTrashed" | "withoutTrashed") && l.1.is_empty()
+        };
+        if m.soft {
+            let asked: Vec<&str> = links.iter().filter(|l| trashed(l)).map(|l| l.0).collect();
+            let restores = links.last().is_some_and(|l| l.0 == "restore");
+            let op = match asked.as_slice() {
+                [] if restores => None,
+                [] | ["withoutTrashed"] => Some("is_null"),
+                ["withTrashed"] => None,
+                ["onlyTrashed"] => Some("is_not_null"),
+                _ => {
+                    self.app_gap(
+                        line,
+                        "several of withTrashed(), onlyTrashed() and withoutTrashed()",
+                        String::new(),
+                    );
+                    return None;
+                }
+            };
+            if let Some(op) = op {
+                q.filters.push((super::soft::DELETED_AT.to_owned(), op, E::Null));
+            }
+            links.retain(|l| !trashed(l));
+        }
         for (col, desc) in relation_order {
             let Some(f) = m.fields.iter().find(|f| column_of(f) == col) else {
                 self.app_gap(
@@ -8248,6 +8304,10 @@ impl T<'_, '_> {
                 "query builder kept as a value",
                 "the query isn't run where it's built".to_owned(),
             );
+            return None;
+        }
+        q.soft_with = self.soft_loads(&m.name, &q.with);
+        if !self.counts_in_order(line, &m, &q) {
             return None;
         }
         if let Some(app) = self.app()
@@ -8367,6 +8427,9 @@ impl T<'_, '_> {
                 end: QEnd::Get,
                 guards: Vec::new(),
                 find_key: None,
+                soft: true,
+                soft_with: None,
+                counts: Vec::new(),
             };
             let (mut ended, mut create, mut ty) = (false, None, Ty::Models(m.name.clone()));
             self.query_link(
@@ -8798,6 +8861,10 @@ impl T<'_, '_> {
                     return None;
                 }
             },
+            ("withCount", _) => {
+                let counted = self.counted(line, m, args)?;
+                q.counts.extend(counted);
+            }
             // Eager loading: relation reads query where they stand in the generated code, so a
             // load ahead changes nothing PHP shows, nested (`items.product`) or not, as long as
             // every segment is a relation of the model before it. A constrained load (a closure)
@@ -8986,13 +9053,32 @@ impl T<'_, '_> {
             // and `update()` write every row the query matches in one statement, with no model
             // events and no casts (Laravel 13 `Eloquent\Builder::update`, `toBase()->update()`).
             ("delete", 0) if last => {
-                self.mass_write_ok(line, m, q, "delete")?;
+                self.mass_write_ok(line, q, "delete")?;
+                // `SoftDeletingScope`'s `onDelete`: an update.
+                q.end = if m.soft {
+                    let now = Expr::Call("now".to_owned(), Vec::new());
+                    QEnd::Update(self.mass_update_values(line, m, &super::soft::deleted(now))?)
+                } else {
+                    QEnd::Delete
+                };
+                *ty = Ty::Int;
+                *ended = true;
+            }
+            ("forceDelete", 0) if last && m.soft => {
+                self.mass_write_ok(line, q, "forceDelete")?;
                 q.end = QEnd::Delete;
                 *ty = Ty::Int;
                 *ended = true;
             }
+            ("restore", 0) if last && m.soft => {
+                self.mass_write_ok(line, q, "restore")?;
+                let sets = self.mass_update_values(line, m, &super::soft::deleted(Expr::Null))?;
+                q.end = QEnd::Update(sets);
+                *ty = Ty::Int;
+                *ended = true;
+            }
             ("update", 1) if last => {
-                self.mass_write_ok(line, m, q, "update")?;
+                self.mass_write_ok(line, q, "update")?;
                 let sets = self.mass_update_values(line, m, pos(0)?)?;
                 q.end = QEnd::Update(sets);
                 *ty = Ty::Int;
@@ -9039,7 +9125,10 @@ impl T<'_, '_> {
                         fields.push((f.clone(), v.clone()));
                     }
                 }
-                if q.filters.iter().any(|(_, op, _)| *op != "eq_raw") {
+                if q.filters
+                    .iter()
+                    .any(|(f, op, _)| *op != "eq_raw" && !(m.soft && f == super::soft::DELETED_AT))
+                {
                     self.app_gap(line, "create() on a filtered query", String::new());
                     return None;
                 }

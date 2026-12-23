@@ -673,6 +673,10 @@ pub struct Model {
     /// What PHP does on its writes beyond the values given (`model_writes.rs`).
     /// Boxed: the translation clones models into the frames of its recursion.
     pub writes: Box<crate::model_writes::Writes>,
+    /// PHP soft-deletes it (`SoftDeletes`): each query leaves out the rows whose `deleted_at` is
+    /// set, unless it asks for them. The generated queries have the condition themselves; a read
+    /// that hasn't got it answers 501 (`body_soft.rs`).
+    pub soft: bool,
 }
 
 impl Model {
@@ -835,6 +839,8 @@ pub struct Relation {
     /// has-many read as a property) applies it; an eager load (`with()`) of an ordered relation
     /// is a gap, as laravel-rust loads relations unordered (v0.11).
     pub order: Vec<(String, bool)>,
+    /// The app counts it somewhere (`withCount('posts')`): Laravel Go's model needs a field for it.
+    pub counted: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

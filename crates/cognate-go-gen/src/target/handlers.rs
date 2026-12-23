@@ -3200,6 +3200,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 class,
                 key,
                 column: None,
+                soft: false,
             } => {
                 self.model(model)?;
                 let (k, ty) = self.expr(key)?;
@@ -3218,16 +3219,19 @@ impl<'a, 'c> Gen<'a, 'c> {
                 model,
                 class,
                 key,
-                column: Some(column),
+                column,
+                soft,
             } => {
                 self.model(model)?;
+                let column = column.as_deref().unwrap_or("id");
+                let kept = if *soft { r#".WhereNull("deleted_at")"# } else { "" };
                 let (k, ty) = self.expr(key)?;
                 let k = self.float_param(bare(k), &ty);
                 self.uses("app/php");
                 self.uses("app/models");
                 self.uses("go.laravel.com/model");
                 let found = self.fallible(format!(
-                    "php.First(r, model.Query[models.{model}]().Where({}, \"=\", {k}))",
+                    "php.First(r, model.Query[models.{model}]().Where({}, \"=\", {k}){kept})",
                     quote(column)
                 ));
                 self.line(&format!("if {found} == nil {{"));
@@ -3259,6 +3263,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 model,
                 value,
                 relations,
+                soft,
             } => {
                 let m = self.model(model)?;
                 let (v, vty) = self.expr(value)?;
@@ -3282,6 +3287,20 @@ impl<'a, 'c> Gen<'a, 'c> {
                 }
                 self.uses("app/php");
                 let t = self.fallible(format!("php.Load(r, {}, {})", bare(v), names.join(", ")));
+                // Load has no condition: these relations are loaded again with theirs.
+                for (path, target) in soft.as_deref().unwrap_or_default() {
+                    self.model(target)?;
+                    self.uses("go.laravel.com/model");
+                    self.uses("app/models");
+                    self.line(&format!(
+                        "if err := model.LoadWhere(r, &{t}, {}, func(q *model.Builder[models.{target}]) *model.Builder[models.{target}] {{ return q.WhereNull(\"deleted_at\") }}); err != nil {{",
+                        quote(path)
+                    ));
+                    self.depth += 1;
+                    self.fail_line("err");
+                    self.depth -= 1;
+                    self.line("}");
+                }
                 (t, Ty::Model(model.clone()))
             }
             E::Uuid => {
@@ -3803,6 +3822,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     fk,
                     fk_nullable,
                     other,
+                    soft: _,
                 } => self.related(of, *of_optional, target, kind, fk, *fk_nullable, other)?,
                 AppE::MatchSome {
                     var,
@@ -4716,8 +4736,13 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
         };
         let found = self.fallible(format!(
-            "php.First(r, model.Query[models.{target}]().Where({}, \"=\", {value}))",
-            quote(&column)
+            "php.First(r, model.Query[models.{target}]().Where({}, \"=\", {value}){})",
+            quote(&column),
+            if target_model.soft {
+                r#".WhereNull("deleted_at")"#
+            } else {
+                ""
+            }
         ));
         self.line(&format!("{t} = {found}"));
         for _ in 0..opened {
@@ -6003,7 +6028,41 @@ impl<'a, 'c> Gen<'a, 'c> {
             paths.push(steps);
         }
         if !with.is_empty() {
-            let _ = write!(b, ".With({})", with.join(", "));
+            let soft = q.soft_with.as_deref().unwrap_or_default();
+            let plain: Vec<String> = with
+                .iter()
+                .filter(|w| !soft.iter().any(|(p, _)| quote(p) == **w))
+                .cloned()
+                .collect();
+            if !plain.is_empty() {
+                let _ = write!(b, ".With({})", plain.join(", "));
+            }
+            for (path, target) in soft {
+                self.model(target)?;
+                let _ = write!(
+                    b,
+                    ".WithWhere({}, func(q *model.Builder[models.{target}]) *model.Builder[models.{target}] {{ return q.WhereNull(\"deleted_at\") }})",
+                    quote(path)
+                );
+            }
+        }
+        if q.end.gives_models() {
+            for (field, soft) in &q.counts {
+                if !super::models::counted(m).any(|r| r.field == *field) {
+                    return unsupported(
+                        "withCount() of a relation of this kind",
+                        format!("{}::{field}", m.class),
+                    );
+                }
+                let _ = match soft {
+                    Some(target) => write!(
+                        b,
+                        ".WithCountWhere({}, func(q *model.Builder[models.{target}]) *model.Builder[models.{target}] {{ return q.WhereNull(\"deleted_at\") }})",
+                        quote(field)
+                    ),
+                    None => write!(b, ".WithCount({})", quote(field)),
+                };
+            }
         }
         self.uses("go.laravel.com/model");
         self.uses("app/models");

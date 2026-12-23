@@ -2422,7 +2422,10 @@ Since v0.9 the handler rules also translate:
   group ANDed with the rest (`IS NULL` on a NOT NULL column is never true, `IS NOT NULL` always is);
   a nested eager load (`with('items.product')`) is accepted when every segment is a relation of the
   model before it (relation reads query where they stand, so loading ahead changes nothing the body
-  shows); a constrained load (a closure) stays a gap.
+  shows); a constrained load (a closure) stays a gap. `withCount('posts')` counts a has-many
+  relation's rows (a many-to-many one on Laravel Rust only) and leaves out the ones PHP
+  soft-deleted; the model's JSON has `posts_count` where PHP puts it. A condition, an alias
+  (`posts as total`) or an order of the JSON's keys the target can't give is a gap.
 - **Dates.** Text written to a date or timestamp column is parsed like Eloquent's `fromDateTime()`
   (`crate::php::date_from_text`): `Y-m-d` is the start of the day, `Y-m-d H:i:s` and the ISO 8601
   forms keep the text's own wall time (the offset isn't applied, the fraction is dropped), `""` and
@@ -2926,7 +2929,26 @@ column alone, and so does the generated write; `null` sent for a `nullable` key 
 The model's JSON shows only what was sent.
 
 The array may be changed on the way: `$data['user_id'] = ..`, `array_merge($data, [..])`,
-`[...$data, ..]`, `unset($data['x'])`. Any other way to build it answers 501.
+`[...$data, ..]`, `unset($data['x'])`, `Arr::only()` and `Arr::except()`, and
+`$request->safe()->only([..])` or `->except([..])`. Any other way to build it answers 501.
+
+### Soft deletes
+
+Neither Laravel Go nor Laravel Rust has a query scope for `SoftDeletes`, so the generated code
+writes the condition into each query: `deleted_at` is null in route model binding, `find()`,
+`all()`, queries, `count()` and `exists()`, a relation's reads and queries, and eager loads.
+`withTrashed()`, `onlyTrashed()` and `withoutTrashed()` change it as in PHP. `delete()` sets
+`deleted_at` and `updated_at`, `restore()` clears the first, `forceDelete()` deletes the row, on a
+model and on a query; `trashed()` reads the column. The `unique` rule counts deleted rows, as
+PHP's does.
+
+Every translated statement is checked: one that reads such a model without the condition answers
+501, so a deleted row is never shown by a read the generator missed. That includes today
+`firstOrCreate()` and `updateOrCreate()`, `Model::destroy()`, `load()`, and the eager load of a
+parent that is soft-deleted. The model stays in PHP when it is the app's user, or when it renames
+`DELETED_AT` or has its own version of one of the trait's methods.
+
+Your own code in the generated app has to add the condition itself.
 
 These rules only take writes away. A write that fires a model event is translated only when the
 listeners of that event are known and translated too ([model events](#transactions-jobs-and-model-events)); a query's
@@ -3702,7 +3724,7 @@ command uses (`src/body_console.rs`, `target/console.rs`); each follows Laravel 
   casts (the values are bound as they are), and `update()` sets `updated_at`
   (`addUpdatedAtColumn`, `freshTimestampString()`) unless the array does. laravel-rust's
   `delete()` and `update_values()` run no hooks either. A model PHP soft-deletes
-  (`SoftDeletingScope`'s `onDelete`), a column whose model write would cast the value (`array`,
+  is updated instead ([soft deletes](#soft-deletes)). A column whose model write would cast the value (`array`,
   `json`, `hashed`, `encrypted`), an eager load or a row lock on the query is a gap.
 - **A `hashed` column written from text** (`'password' => 'secret'` in `create`, `firstOrCreate`,
   `updateOrCreate`, an attribute set): `HasAttributes::castAttributeAsHashedString`. A value

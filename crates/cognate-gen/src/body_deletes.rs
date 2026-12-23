@@ -18,18 +18,21 @@ fn arg(value: Expr) -> Arg {
     }
 }
 
+fn call(object: Expr, method: &str, args: Vec<Arg>) -> Expr {
+    Expr::MethodCall {
+        object: Box::new(object),
+        method: method.to_owned(),
+        args,
+        nullsafe: false,
+    }
+}
+
 /// `Model::query()->whereKey($key)->delete()`.
 fn by_key(class: &str, key: Expr) -> Expr {
     let query = Expr::StaticCall {
         class: class.to_owned(),
         method: "query".to_owned(),
         args: Vec::new(),
-    };
-    let call = |object: Expr, method: &str, args: Vec<Arg>| Expr::MethodCall {
-        object: Box::new(object),
-        method: method.to_owned(),
-        args,
-        nullsafe: false,
     };
     call(
         call(query, "whereKey", vec![arg(key)]),
@@ -82,7 +85,9 @@ impl T<'_, '_> {
                 method,
                 args,
                 nullsafe: false,
-            } if args.is_empty() && matches!(method.as_str(), "delete" | "forceDelete") => {
+            } if args.is_empty()
+                && matches!(method.as_str(), "delete" | "forceDelete" | "restore") =>
+            {
                 let mut out = Vec::new();
                 let var = match &**object {
                     Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_))) => v.clone(),
@@ -131,8 +136,14 @@ impl T<'_, '_> {
                     name: key.column.clone().unwrap_or_else(|| key.name.clone()),
                     nullsafe: false,
                 };
-                let class = m.class.clone();
-                Some(self.delete_by_key(line, &class, key, Some(&var)).map(|s| {
+                let m = m.clone();
+                let done = match (method.as_str(), m.soft) {
+                    ("restore", false) => return None,
+                    ("restore", true) => self.soft_restore(line, &m, &var),
+                    ("delete", true) => self.soft_delete(line, &m, &var, key),
+                    _ => self.delete_by_key(line, &m.class, key, Some(&var)),
+                };
+                Some(done.map(|s| {
                     out.extend(s);
                     out
                 }))
@@ -159,8 +170,23 @@ impl T<'_, '_> {
             );
             return None;
         }
-        let calls = self.write_observers(line, &m.class, WriteKind::Delete)?;
-        let mut out = self.stmt(&Stmt::Expr(line, by_key(class, key)))?;
+        if m.soft && var.is_none() {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "destroy() of a model PHP soft-deletes",
+                format!("`{}`", m.name),
+            );
+            return None;
+        }
+        let (kind, query) = if m.soft {
+            let row = super::soft::own_row(class, key);
+            (WriteKind::ForceDelete, call(row, "forceDelete", Vec::new()))
+        } else {
+            (WriteKind::Delete, by_key(class, key))
+        };
+        let calls = self.write_observers(line, &m.class, kind)?;
+        let mut out = self.stmt(&Stmt::Expr(line, query))?;
         if calls.is_empty() {
             return Some(out);
         }

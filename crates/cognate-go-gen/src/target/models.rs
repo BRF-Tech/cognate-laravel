@@ -17,6 +17,18 @@ use crate::golang::{self, quote};
 
 use super::handlers::model_field;
 
+/// The relations the app counts (`withCount()`), each with a field of its own.
+pub(super) fn counted(m: &Model) -> impl Iterator<Item = &Relation> {
+    m.relations
+        .iter()
+        .filter(|r| r.counted && loadable(r) && r.kind == RelationKind::HasMany)
+}
+
+/// `PostsCount`.
+fn count_field(r: &Relation) -> String {
+    format!("{}Count", golang::pascal(&r.field))
+}
+
 /// Whether the Go target loads a relation (`php.Load`): belongs-to, has-one and has-many
 /// with the keys PHP joins on, unordered. Morphs and many-to-many aren't rendered yet.
 pub(super) fn loadable(r: &Relation) -> bool {
@@ -226,6 +238,13 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
             format!("`model:\"{kind},{keys}\"`"),
         ]);
     }
+    for r in counted(m) {
+        rows.push(vec![
+            count_field(r),
+            "*int".to_owned(),
+            format!("`model:\"count={}\"`", r.field),
+        ]);
+    }
     rows.push(vec!["cognate_goLoaded".to_owned(), "[]string".to_owned()]);
     imports.insert("slices".to_owned());
     let auth = auth_methods(m, &mut imports);
@@ -293,6 +312,14 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
             s,
             "\tout = append(out, php.Pair{{Key: {}, Value: {value}}})",
             quote(&column)
+        );
+    }
+    for r in counted(m) {
+        let _ = writeln!(
+            s,
+            "\tif m.{0} != nil {{\n\t\tout = append(out, php.Pair{{Key: {1}, Value: int64(*m.{0})}})\n\t}}",
+            count_field(r),
+            quote(&format!("{}_count", r.php_name))
         );
     }
     let loaded: Vec<&Relation> = m.relations.iter().filter(|r| loadable(r)).collect();
