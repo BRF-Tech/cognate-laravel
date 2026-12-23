@@ -3324,6 +3324,7 @@ impl T<'_, '_> {
                     self.app_gap(line, "$request->query() with a default", String::new());
                     return Some(None);
                 }
+                self.uses.query = true;
                 Some(Some((
                     E::App(Box::new(AppE::QueryParam(key.clone()))),
                     Ty::Opt(Box::new(Ty::Str)),

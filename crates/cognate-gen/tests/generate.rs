@@ -11157,7 +11157,26 @@ fn check_middleware(
 /// applied as PHP does or the route answers 501 and the report names it, never left out.
 #[test]
 fn a_middleware_the_route_does_not_name_is_applied_or_refused() {
-    check_middleware(route_middleware::CASES, |_, _| {});
+    check_middleware(route_middleware::CASES, route_middleware::skipped_is_named);
+}
+
+/// What PHP runs before the `web` group's own middleware starts the generated `web` group.
+#[test]
+fn a_middleware_before_the_web_group_starts_it() {
+    let opts = options("tx-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    route_middleware::WebFirst {
+        generate: &generate,
+        routes: "src/routes/web.rs",
+        group: "src/app.rs",
+        line: "route.get(\"/api/orders/queue\"",
+        prepended: "web.prepend(crate::http::middleware::ensure_role::EnsureRole(&[\"manager\"]));",
+    }
+    .check(&opts.app_dir, &opts.php_facts);
 }
 
 /// A route that runs PHP's rate limiter, on its own or through a group or the global middleware,

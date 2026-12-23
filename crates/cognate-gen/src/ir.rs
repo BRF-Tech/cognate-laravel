@@ -900,12 +900,24 @@ pub struct Routes {
     pub api: Vec<Route>,
     /// Routes with neither group.
     pub plain: Vec<Route>,
+    /// What PHP runs on every `web` route before the group's cookies, session and CSRF check (the
+    /// app's global middleware, then what the group prepends): each one's `middleware` starts
+    /// with these, and a target runs them at the start of its own `web` group.
+    pub web_first: Vec<MiddlewareRef>,
     /// The API prefix when it isn't `/api` (`None` keeps Laravel Rust's default).
     pub api_prefix: Option<String>,
     /// The health route's path (`/up`), when Laravel Rust's own `.health(..)` serves it.
     pub health: Option<String>,
     /// Routes Laravel Rust can't register, with the reason (written as comments).
     pub unregistered: Vec<(Route, String)>,
+}
+
+impl Routes {
+    /// The middleware a target registers on `r` itself.
+    pub fn on_route<'r>(&self, r: &'r Route, web: bool) -> &'r [MiddlewareRef] {
+        let first: &[MiddlewareRef] = if web { &self.web_first } else { &[] };
+        r.middleware.strip_prefix(first).unwrap_or(&r.middleware)
+    }
 }
 
 /// The Laravel Rust target's registration in PHP's order across patterns (`routes.rs`, "PHP's

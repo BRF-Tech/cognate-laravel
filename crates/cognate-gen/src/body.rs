@@ -1136,6 +1136,8 @@ pub struct MiddlewareUses {
     pub sha256: bool,
     /// It reads the request's input (`$request->input()`): the request is read and put back.
     pub input: bool,
+    /// It reads the request's query string (`$request->query()`).
+    pub query: bool,
     /// It calls translated services (`php_rt`).
     pub services: bool,
     /// It reads the tenant the bridge put around the request (`tenant()`, `tenancy()`).

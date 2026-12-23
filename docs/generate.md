@@ -612,8 +612,13 @@ provider or a package put it there, and `src/http_middleware.rs` gives each rout
   makes all of them answer `501`, `/up` too. Those that need nothing are in one list with the
   reason for each (`GLOBAL_KNOWN`): Laravel's defaults, Cognate's own and Livewire's back-button
   headers. A class that isn't in the list is never taken for harmless.
+- **Sentry's global middleware** (`GLOBAL_SKIPPED`) is left out, and the report has a line for each
+  that says so: sentry-laravel adds `SetRequestMiddleware`, `SetRequestIpMiddleware`,
+  `FlushEventsMiddleware` and its tracing `Middleware` when a DSN is set, and each returns the
+  answer as it is. What the generated app answers isn't monitored.
 - **An alias** counts as Laravel's only while it stands for Laravel's class: `can` that the app
-  points at `App\Http\Middleware\Can` is that class. An app class that extends a framework
+  points at `App\Http\Middleware\Can` is that class. An alias of an app middleware, with its
+  parameters (`role:manager`), is translated as the class is. An app class that extends a framework
   middleware isn't the framework's: it is translated or a stand-in.
 - **An app upgraded from Laravel 10 or older** often still has `App\Http\Middleware\TrimStrings`,
   `TrustProxies`, `EncryptCookies` or `VerifyCsrfToken`, which extend Laravel's. They are app
@@ -626,6 +631,11 @@ provider or a package put it there, and `src/http_middleware.rs` gives each rout
   app without the global `TrimStrings` or `ConvertEmptyStringsToNull`, and a route with only part
   of the session middleware answer `501`.
 - **The order** is the router's (`middleware_expanded`), which Laravel's priority list decides.
+  What PHP runs before the `web` group's cookies, session and CSRF check (the app's global
+  middleware, `web(prepend:)`) starts the generated `web` group when every `web` route starts with
+  it. One that only some routes start with, or that runs between the group's own middleware,
+  answers `501`, and so does a global one that reads the request's input before `TrimStrings`
+  trims it (`$middleware->prepend()`).
   `withoutMiddleware()` works by class as in Laravel: `->withoutMiddleware(Authenticate::class)`
   takes `auth` out.
 
@@ -657,7 +667,10 @@ its middleware by `config()`, `env()` or the environment (`->middleware(config('
 has a warning for each such line, with the middleware collected for the route where the line names
 its URI.
 
-Known limits: a condition inside a package or in a controller's own `middleware()` isn't reported, a
+Known limits: a bound model is looked up in the handler, so where PHP answers `404` for a missing one
+before a middleware that comes after `SubstituteBindings` (`verified`, `signed`, `guest`, the app's
+own), the generated app runs that middleware first; a condition inside a package or in a
+controller's own `middleware()` isn't reported, a
 middleware added only for some requests isn't in the facts, and a request no route matches (`404`, `405`) doesn't run the app's global
 middleware.
 

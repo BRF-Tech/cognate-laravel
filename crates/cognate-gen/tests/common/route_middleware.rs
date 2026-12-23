@@ -15,6 +15,34 @@ pub const ROUTE: &str = "route:GET|HEAD api/orders/queue";
 const ROLE: &str = "App\\Http\\Middleware\\EnsureRole";
 /// One of a package.
 const GATE: &str = "Acme\\Gate\\CheckBadge";
+/// An app middleware that reads the request's input, written into the copy.
+const READS_INPUT: &str = "App\\Http\\Middleware\\ReadsInput";
+const READS_INPUT_PHP: &str = r#"<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+
+class ReadsInput
+{
+    public function handle(Request $request, Closure $next)
+    {
+        if ($request->input('key') !== 'abc') {
+            abort(403);
+        }
+
+        return $next($request);
+    }
+}
+"#;
+/// What sentry-laravel adds to the kernel when a DSN is set.
+const SENTRY: &[&str] = &[
+    "Sentry\\Laravel\\Tracing\\Middleware",
+    "Sentry\\Laravel\\Http\\SetRequestMiddleware",
+    "Sentry\\Laravel\\Http\\SetRequestIpMiddleware",
+    "Sentry\\Laravel\\Http\\FlushEventsMiddleware",
+];
 const TRIM: &str = "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings";
 
 pub enum Then {
@@ -71,6 +99,44 @@ pub const CASES: &[Case] = &[
         what: "a global app middleware with a parameter",
         change: |http, _| push(&mut http["global"], &format!("{ROLE}:manager")),
         all: true,
+        then: Then::Applied(&["manager"]),
+    },
+    Case {
+        what: "a global app middleware before the input is trimmed",
+        change: |http, _| {
+            let global = http["global"].as_array_mut().unwrap();
+            global.insert(0, READS_INPUT.into());
+        },
+        all: true,
+        then: Then::Refused("ReadsInput before TrimStrings"),
+    },
+    Case {
+        what: "Sentry's global middleware",
+        change: |http, _| {
+            for m in SENTRY {
+                push(&mut http["global"], m);
+            }
+        },
+        all: true,
+        then: Then::Applied(&[]),
+    },
+    Case {
+        what: "another middleware of Sentry's",
+        change: |http, _| push(&mut http["global"], "Sentry\\Laravel\\Http\\Other"),
+        all: true,
+        then: Then::Refused("Sentry\\Laravel\\Http\\Other"),
+    },
+    Case {
+        what: "an alias of an app middleware, with a parameter",
+        change: |http, route| {
+            http["aliases"]["role"] = ROLE.into();
+            push(&mut route["middleware"], "role:manager");
+            push(
+                &mut route["middleware_expanded"],
+                &format!("{ROLE}:manager"),
+            );
+        },
+        all: false,
         then: Then::Applied(&["manager"]),
     },
     Case {
@@ -171,6 +237,11 @@ impl Case {
         std::fs::create_dir_all(to.join("app/Http/Middleware")).unwrap();
         let source = app.join("../../bridge-app/app").join(role);
         std::fs::copy(source, to.join(role)).unwrap();
+        std::fs::write(
+            to.join("app/Http/Middleware/ReadsInput.php"),
+            READS_INPUT_PHP,
+        )
+        .unwrap();
         let facts = std::fs::read_to_string(facts).unwrap();
         let plain: Value = serde_json::from_str(&facts).unwrap();
         let mut changed = plain.clone();
@@ -235,6 +306,92 @@ impl Case {
             let at = now[from..].find(&applied);
             from += at.unwrap_or_else(|| panic!("{what}: {applied} in {now}")) + applied.len();
         }
+    }
+}
+
+/// The report names each of [`SENTRY`] the app runs as skipped.
+pub fn skipped_is_named(case: &Case, got: &Generated) {
+    if case.what != "Sentry's global middleware" {
+        return;
+    }
+    for m in SENTRY {
+        let id = format!("middleware:{m}");
+        let unit = got.report.units.iter().find(|u| u.id == id).unwrap();
+        assert_eq!(unit.status, Status::KeptInPhp, "{id}");
+        assert!(unit.reasons[0].starts_with("skipped: "), "{id}");
+    }
+}
+
+/// A middleware PHP runs before the `web` group's cookies, session and CSRF check: at the start of
+/// the target's `web` group when every `web` route starts with it, else a 501.
+pub struct WebFirst<'a> {
+    pub generate: &'a dyn Fn(&Path, &Path) -> Generated,
+    /// The generated files of the `web` routes and of the group, and what registers `ROUTE`.
+    pub routes: &'static str,
+    pub group: &'static str,
+    pub line: &'static str,
+    /// `EnsureRole:manager` at the start of the group.
+    pub prepended: &'static str,
+}
+
+impl WebFirst<'_> {
+    pub fn check(&self, app: &Path, facts: &Path) {
+        // `routes`: which of the two `web` routes name it, before the group.
+        let run = |group: bool, routes: [bool; 2]| {
+            let dir = tempfile::tempdir().unwrap();
+            let nothing = Case {
+                what: "",
+                change: |_, _| (),
+                all: true,
+                then: Then::Applied(&[]),
+            };
+            let (app, _, facts) = nothing.write(app, facts, dir.path());
+            let mut v: Value =
+                serde_json::from_str(&std::fs::read_to_string(&facts).unwrap()).unwrap();
+            let own = format!("{ROLE}:manager");
+            let laravel = &mut v["laravel"];
+            let members = laravel["http_middleware"]["groups"]["web"]
+                .as_array_mut()
+                .unwrap();
+            if group {
+                members.insert(0, own.clone().into());
+            }
+            let members = members.clone();
+            let uris = ["api/orders/queue", "api/orders/lookup"];
+            for (uri, names) in uris.iter().zip(routes) {
+                let all = laravel["routes"].as_array_mut().unwrap();
+                let route = all.iter_mut().find(|r| r["uri"] == *uri).unwrap();
+                let own: Vec<Value> = names.then(|| own.clone().into()).into_iter().collect();
+                route["middleware"] = [&own[..], &["web".into()]].concat().into();
+                route["middleware_expanded"] = [&own[..], &members[..]].concat().into();
+            }
+            std::fs::write(&facts, v.to_string()).unwrap();
+            (self.generate)(&app, &facts)
+        };
+        let file = |g: &Generated, path: &str| {
+            let found = g.files.iter().find(|f| f.path == path).unwrap();
+            found.contents.clone()
+        };
+        let line = |g: &Generated| {
+            let text = file(g, self.routes);
+            let from = text.find(self.line).unwrap();
+            text[from..].split("\n\n").next().unwrap().to_owned()
+        };
+        let plain = run(false, [false, false]);
+        assert!(!file(&plain, self.group).contains(self.prepended));
+        for (what, got) in [
+            ("the group's", run(true, [false, false])),
+            ("both routes'", run(false, [true, true])),
+        ] {
+            assert!(file(&got, self.group).contains(self.prepended), "{what}");
+            assert_eq!(line(&got), line(&plain), "{what}");
+            let status = |g: &Generated| route_units(g)[ROUTE].status;
+            assert_eq!(status(&got), status(&plain), "{what}");
+        }
+        let one = run(false, [true, false]);
+        assert!(!file(&one, self.group).contains(self.prepended));
+        let named = |r: &String| r.contains("EnsureRole before the web group");
+        assert!(route_units(&one)[ROUTE].reasons.iter().any(named));
     }
 }
 

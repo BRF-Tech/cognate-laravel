@@ -290,6 +290,36 @@ pub(crate) fn analyze_with_tables(
         if !translated {
             global_stubbed.push((g.clone(), reason, class));
         }
+        // The generated app reads the input trimmed, wherever it reads it.
+        let reads = b
+            .stubs
+            .get(g.split(':').next().unwrap_or(g))
+            .is_some_and(|s| s.uses.input || s.uses.query);
+        if reads
+            && facts
+                .http_middleware
+                .as_ref()
+                .is_some_and(|http| http.before_trim(g))
+        {
+            let name = format!("{} before TrimStrings", names::basename(g));
+            let why = "PHP runs this global middleware before it trims the request's input, and the generated app reads the input trimmed: append it instead (`$middleware->append()`)".to_owned();
+            let module_fn = b.refused_stub(&name, &names::ident(&name), &why);
+            global_refs.push(MiddlewareRef::Stub(module_fn));
+            global_stubbed.push((name, why, GapClass::NotYet));
+        }
+    }
+    for (m, what) in facts
+        .http_middleware
+        .iter()
+        .flat_map(|http| http.global_skipped())
+    {
+        b.units.push(
+            Unit::new(Kind::Middleware, format!("middleware:{m}"), Status::KeptInPhp).reason(
+                format!(
+                    "skipped: {what} and never changes an answer; what the generated app answers isn't monitored"
+                ),
+            ),
+        );
     }
     // The CSRF middleware of the `web` group as `csrf.rs` read it, when the booted app agrees.
     let csrf_class = crate::csrf::analyze(facts).config.class;
@@ -394,6 +424,48 @@ pub(crate) fn analyze_with_tables(
         .filter(|r| !owners.contains_key(&r.label()))
         .map(|r| format!("/{}", r.uri.trim_matches('/')))
         .collect();
+    // What PHP runs on the `web` routes before the group's own middleware. The target's group can
+    // start with what they all start with; the rest is a 501 on its route.
+    let around_web = |r: &PhpRoute| match &facts.http_middleware {
+        Some(http) if is_web(&r.middleware) => http.around_web(r, csrf_class.as_deref()),
+        _ => Default::default(),
+    };
+    let mut web_first: Option<Vec<String>> = None;
+    for r in &sorted {
+        if owners.contains_key(&r.label()) || !is_web(&r.middleware) {
+            continue;
+        }
+        let mut before = around_web(r).0;
+        let shared = match &web_first {
+            Some(first) => first
+                .iter()
+                .zip(&before)
+                .take_while(|(a, b)| a == b)
+                .count(),
+            // Laravel's own (`auth`) needs the session the target starts after it.
+            None => before
+                .iter()
+                .take_while(|m| map_middleware(m).is_none())
+                .count(),
+        };
+        before.truncate(shared);
+        web_first = Some(before);
+    }
+    let web_first = web_first.unwrap_or_default();
+    routes.web_first = global_refs.clone();
+    for m in &web_first {
+        let ctx = MiddlewareCtx {
+            structs,
+            fields: &ctx_fields,
+            relations: &relations,
+            route_names: &route_names,
+            services,
+            app: Some(&app),
+            global: &globals,
+        };
+        let (module_fn, ..) = b.stub(m, facts, &ctx);
+        routes.web_first.push(MiddlewareRef::Stub(module_fn));
+    }
     let (mut forward, prefix_of) = forward_prefixes(&sorted, &owners, &own_uris);
     let mut exact_forward: Vec<ir::ForwardPrefix> = Vec::new();
 
@@ -509,10 +581,21 @@ pub(crate) fn analyze_with_tables(
         // Group and middleware.
         let is_web = is_web(&r.middleware);
         let is_api = !is_web && r.middleware.iter().any(|m| m == "api");
-        let mut middleware = global_refs.clone();
+        let mut middleware = if is_web {
+            routes.web_first.clone()
+        } else {
+            global_refs.clone()
+        };
         let mut stubbed = Vec::new();
         let csrf = (is_web && !csrf_agrees).then(csrf_unread);
-        for u in r.unapplied.iter().chain(&csrf) {
+        let (before, inside) = around_web(r);
+        let misplaced: Vec<_> = before
+            .iter()
+            .skip(web_first.len())
+            .chain(&inside)
+            .map(|m| misplaced_in_web(m))
+            .collect();
+        for u in r.unapplied.iter().chain(&csrf).chain(&misplaced) {
             let module_fn = b.refused_stub(&u.name, &names::ident(&u.name), &u.why);
             stubbed.push((u.name.clone(), u.why.clone(), GapClass::NotYet));
             middleware.push(MiddlewareRef::Stub(module_fn));
@@ -561,7 +644,9 @@ pub(crate) fn analyze_with_tables(
                     if !translated {
                         stubbed.push((m.clone(), reason.clone(), class));
                     }
-                    middleware.push(MiddlewareRef::Stub(module_fn));
+                    if !(is_web && web_first.contains(m)) {
+                        middleware.push(MiddlewareRef::Stub(module_fn));
+                    }
                 }
             }
         }
@@ -901,6 +986,9 @@ pub(crate) fn analyze_with_tables(
             1 => routes.api.push(route),
             _ => routes.plain.push(route),
         }
+    }
+    if routes.web.is_empty() && rust_order.web.is_empty() {
+        routes.web_first.clear();
     }
 
     // Jobs and commands call the app's functions and services as handlers do: those are
@@ -2349,6 +2437,20 @@ fn csrf_unread() -> crate::http_middleware::Unapplied {
     crate::http_middleware::Unapplied {
         name: "web CSRF middleware".to_owned(),
         why: "the booted PHP app's `web` group runs another CSRF middleware than bootstrap/app.php configures, or none: a service provider, a package or app/Http/Kernel.php changed it".to_owned(),
+    }
+}
+
+/// The route's middleware `m`, which PHP runs before the `web` group's cookies, session and CSRF
+/// check or between them, where the target's group can't run it.
+fn misplaced_in_web(m: &str) -> crate::http_middleware::Unapplied {
+    crate::http_middleware::Unapplied {
+        name: format!(
+            "{} before the web group",
+            names::basename(m.split(':').next().unwrap_or(m))
+        ),
+        why: format!(
+            "PHP runs `{m}` before or between the `web` group's cookies, session and CSRF check, and the generated app can only start its `web` group with what every `web` route starts with: it would run after them"
+        ),
     }
 }
 
