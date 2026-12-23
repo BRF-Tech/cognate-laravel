@@ -1868,6 +1868,8 @@ pub enum WriteKind {
     /// `save()` / `fill()->save()` whose change check is generated: as `Save`, and the `updated`
     /// observers run when a value changed.
     Fill,
+    /// `delete()`: `deleting`, the delete, `deleted`.
+    Delete,
 }
 
 impl WriteKind {
@@ -1879,6 +1881,7 @@ impl WriteKind {
                 (&["saving", "updating"], &["updated", "saved"])
             }
             WriteKind::Increment => (&["updating"], &["updated"]),
+            WriteKind::Delete => (&["deleting"], &["deleted"]),
         }
     }
 }

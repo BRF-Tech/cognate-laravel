@@ -2244,7 +2244,9 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   included): `where` (two or three arguments), `whereKey`, `whereNull`/`whereNotNull`,
   `whereIn`/`whereNotIn` with a list, `orderBy`, `latest`/`oldest`, `limit`, `lockForUpdate`,
   local scopes (`->inSeason()`, inlined from `scopeInSeason`), then `get`, `first`, `firstOrFail`,
-  `count`, `exists`, `find`/`findOrFail`, `pluck('col')->all()`; `Model::create([...])`,
+  `count`, `exists`, `find`/`findOrFail`, `pluck('col')->all()`; `$model->delete()`,
+  `Model::findOrFail($id)->delete()` and `Model::destroy($id)` with one key, each with the model's
+  `deleted` observers (a `deleting` one, which can stop it, answers 501); `Model::create([...])`,
   `$parent->relation()->create([...])`, `firstOrCreate`, `$model->update([...])`, `increment`/
   `decrement`, `fresh()`, `refresh()`, attributes set on a model and written by `save()`
   (below), `wasRecentlyCreated` after `create()`/`firstOrCreate()`. Relation properties

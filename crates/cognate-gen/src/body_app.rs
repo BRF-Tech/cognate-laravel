@@ -1375,6 +1375,9 @@ impl T<'_, '_> {
         if let Some(out) = self.observed_create_stmt(s) {
             return Some(out);
         }
+        if let Some(out) = self.delete_stmt(s) {
+            return Some(out);
+        }
         if let Some(out) = self.model_attr_stmt(s) {
             return Some(out);
         }

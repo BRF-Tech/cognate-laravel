@@ -5960,6 +5960,36 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.line("}");
                 (t, Ty::Json)
             }
+            QEnd::Delete => {
+                let rows = self.fallible(format!("{b}.Delete(r)"));
+                (rows, Ty::Int)
+            }
+            QEnd::Update(sets) => {
+                self.uses("go.laravel.com/db");
+                let mut values = Vec::new();
+                for (f, v) in sets {
+                    let (code, ty) = self.field_value(m, f, v)?;
+                    if writes_array(&ty) {
+                        return unsupported(
+                            "an update() of an array value (PHP's insert flattens it)",
+                            format!("{f}: {ty:?}"),
+                        );
+                    }
+                    let held = self.hold(bare(code));
+                    let bound = self.float_param(held, &ty);
+                    values.push(format!("{}: {bound}", quote(&model_column(m, f))));
+                }
+                // Laravel Go stamps the rows itself where the values don't.
+                if self.rows_to_update(m, &values).starts_with("db.") {
+                    return unsupported(
+                        "a query's update() of a model PHP doesn't stamp",
+                        m.class.clone(),
+                    );
+                }
+                let rows =
+                    self.fallible(format!("{b}.Update(r, db.Values{{{}}})", values.join(", ")));
+                (rows, Ty::Int)
+            }
             other => {
                 return unsupported(
                     "a query that ends this way",

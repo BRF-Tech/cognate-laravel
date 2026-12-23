@@ -16,6 +16,8 @@ pub mod changes;
 pub mod coll;
 #[path = "body_resolve.rs"]
 pub mod computed;
+#[path = "body_deletes.rs"]
+pub mod deletes;
 #[path = "body_events.rs"]
 pub mod events;
 #[path = "body_hooks.rs"]
