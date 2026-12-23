@@ -634,7 +634,14 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             value,
             many: _,
             paths: _,
-        } => each_call(value, f),
+            clauses,
+            again: _,
+        } => {
+            each_call(value, f);
+            for (_, q) in clauses {
+                each_call_in_query(q, f);
+            }
+        }
         AppE::Create { model: _, fields } => each_call_in_pairs(fields, f),
         AppE::RefMut { var: _, model: _ } => {}
         AppE::Upsert(u) => each_call_in_upsert(u, f),

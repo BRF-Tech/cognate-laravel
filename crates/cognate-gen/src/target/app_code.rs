@@ -1097,16 +1097,35 @@ pub fn app_expr(e: &AppE) -> String {
                 )
             }
         }
-        AppE::ViewLoad { value, many, paths } => {
+        AppE::ViewLoad {
+            value,
+            many,
+            paths,
+            clauses,
+            again,
+        } => {
+            let load = if *again { "load" } else { "load_missing" };
+            // What the conditions compare with, bound before the closures that use it.
+            let mut bound = String::new();
+            let mut held = clauses.clone();
+            for (n, (_, q)) in held.iter_mut().enumerate() {
+                for (i, (_, op, v)) in q.filters.iter_mut().enumerate() {
+                    if !matches!(*op, "is_null" | "is_not_null") {
+                        let name = format!("cognate_when{n}_{i}");
+                        let _ = write!(bound, "let {name} = {}; ", expr(v));
+                        *v = E::Var(name, Ty::Json);
+                    }
+                }
+            }
             let list = if *many {
                 "use laravel::model::ModelList as _; "
             } else {
                 ""
             };
             format!(
-                "{{ {list}let mut cognate_of = {}; cognate_of.load_missing({}).await?; cognate_of }}",
+                "{{ {list}{bound}let mut cognate_of = {}; cognate_of.{load}({}).await?; cognate_of }}",
                 expr(value),
-                eager_tree(paths)
+                eager_tree_with(paths, &held, &[])
             )
         }
         AppE::Create { model, fields } => {
@@ -1334,6 +1353,15 @@ fn model_coll(op: &crate::body::coll::CollOp) -> String {
 /// descriptor with its nested loads (`Post::comments.with((Comment::author, Comment::tags))`), several are a
 /// tuple.
 fn eager_tree(paths: &[Vec<(String, String)>]) -> String {
+    eager_tree_with(paths, &[], &[])
+}
+
+/// [`eager_tree`] of the paths after `before`, with the clauses each relation's query has.
+fn eager_tree_with(
+    paths: &[Vec<(String, String)>],
+    with: &[(Vec<(String, String)>, AppQuery)],
+    before: &[(String, String)],
+) -> String {
     let mut firsts: Vec<(String, String)> = Vec::new();
     for p in paths {
         if let Some(head) = p.first()
@@ -1350,11 +1378,16 @@ fn eager_tree(paths: &[Vec<(String, String)>]) -> String {
                 .filter(|p| p.first() == Some(&(m.clone(), f.clone())) && p.len() > 1)
                 .map(|p| p[1..].to_vec())
                 .collect();
-            if rest.is_empty() {
-                format!("{m}::{f}")
-            } else {
-                format!("{m}::{f}.with({})", eager_tree(&rest))
+            let mut at = before.to_vec();
+            at.push((m.clone(), f.clone()));
+            let mut out = format!("{m}::{f}");
+            if let Some((_, q)) = with.iter().find(|(p, _)| *p == at) {
+                let _ = write!(out, ".query(|q| q{})", clauses(q));
             }
+            if !rest.is_empty() {
+                let _ = write!(out, ".with({})", eager_tree_with(&rest, with, &at));
+            }
+            out
         })
         .collect();
     if parts.len() == 1 {
@@ -1433,10 +1466,10 @@ fn column(value: &E, col: &ColTy) -> String {
     }
 }
 
-/// A query, run.
-fn query(q: &AppQuery) -> String {
+/// A query's conditions and order, as calls on its builder.
+fn clauses(q: &AppQuery) -> String {
     let m = &q.model;
-    let mut s = format!("{m}::query()");
+    let mut s = String::new();
     for (f, op, v) in &q.filters {
         match *op {
             "is_null" | "is_not_null" => {
@@ -1501,6 +1534,14 @@ fn query(q: &AppQuery) -> String {
             let _ = write!(s, ".order_by({m}::{f})");
         }
     }
+    s
+}
+
+/// A query, run.
+fn query(q: &AppQuery) -> String {
+    let m = &q.model;
+    let mut s = format!("{m}::query()");
+    s.push_str(&clauses(q));
     if let Some(n) = q.limit {
         let _ = write!(s, ".limit({n})");
     }
