@@ -394,9 +394,13 @@ func funcs(r *web.Request) template.FuncMap {
 	m["e"] = func(v any) string { return E(plain(v)) }
 	m["nl2br"] = func(v any) string { return nl2br(Str(plain(v))) }
 	m["limit"] = func(v any, limit int, end string) (string, error) { return viewLimit(Str(plain(v)), limit, end) }
-	m["vite"] = func(entries any) (string, error) { return viteTags(r, entries, nil) }
+	m["vite"] = func(entries any) (string, error) { return viteTags(r, entries, nil, false) }
+	m["viteFlat"] = func(entries any) (string, error) { return viteTags(r, entries, nil, true) }
 	m["viteNavigate"] = func(entries any) (string, error) {
-		return viteTags(r, entries, Object{{Key: "data-navigate-track", Value: "reload"}})
+		return viteTags(r, entries, Object{{Key: "data-navigate-track", Value: "reload"}}, false)
+	}
+	m["viteNavigateFlat"] = func(entries any) (string, error) {
+		return viteTags(r, entries, Object{{Key: "data-navigate-track", Value: "reload"}}, true)
 	}
 	m["publicFile"] = func(name string) (bool, error) {
 		if r == nil {

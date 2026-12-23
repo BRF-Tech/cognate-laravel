@@ -55,9 +55,13 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_function("cognate_call", cognate_call);
     // Laravel's `@vite`, in place of laravel-rust's `vite()` (registered after it, so this one
     // answers; generators v0.12).
-    environment.add_function("php_vite", |entries: Value| vite_tags(&entries, &[]));
+    environment.add_function("php_vite", |entries: Value| vite_tags(&entries, &[], false));
+    environment.add_function("php_vite_flat", |entries: Value| vite_tags(&entries, &[], true));
     environment.add_function("php_vite_navigate", |entries: Value| {
-        vite_tags(&entries, &[("data-navigate-track", "reload")])
+        vite_tags(&entries, &[("data-navigate-track", "reload")], false)
+    });
+    environment.add_function("php_vite_navigate_flat", |entries: Value| {
+        vite_tags(&entries, &[("data-navigate-track", "reload")], true)
     });
 }
 
@@ -508,9 +512,9 @@ fn raise(message: String) -> Error {
 /// form (`resolvePreloadTagAttributes` `:700-726`, `makeScriptTagWithAttributes` `:777-786`,
 /// `makeStylesheetTagWithAttributes` `:795-804`, `parseAttributes` `:827-835`, values as they are);
 /// `extra` are the script and style tag attributes a package registers (Livewire's
-/// `data-navigate-track`). URLs are `asset("build/<file>")` (`assetPath`, `:930-933`): the app's
+/// `data-navigate-track`); `flat` is Laravel before 13.8.0, which stops at a chunk's own imports. URLs are `asset("build/<file>")` (`assetPath`, `:930-933`): the app's
 /// URL with the path.
-fn vite_tags(entries: &Value, extra: &[(&str, &str)]) -> Result<Value, Error> {
+fn vite_tags(entries: &Value, extra: &[(&str, &str)], flat: bool) -> Result<Value, Error> {
     let config = laravel::config();
     let public = |path: &str| std::path::PathBuf::from(config.app.public_path(path));
     let entries: Vec<String> = match entries.as_str() {
@@ -581,7 +585,7 @@ fn vite_tags(entries: &Value, extra: &[(&str, &str)]) -> Result<Value, Error> {
         };
         let file = text_of(chunk, "file").unwrap_or_default();
         preloads.push((text_of(chunk, "src"), asset(&file), Some(chunk.clone())));
-        for import in resolve_imports(&manifest, chunk, &mut Vec::new()) {
+        for import in resolve_imports(&manifest, chunk, flat, &mut Vec::new()) {
             let Some(imported) = manifest.get(&import) else {
                 // PHP reads `$manifest[$import]['file']` of a missing key: null, then the URL of
                 // the build directory itself. Not reproduced: an error.
@@ -642,6 +646,7 @@ fn vite_tags(entries: &Value, extra: &[(&str, &str)]) -> Result<Value, Error> {
 fn resolve_imports(
     manifest: &serde_json::Map<String, serde_json::Value>,
     chunk: &serde_json::Value,
+    flat: bool,
     seen: &mut Vec<String>,
 ) -> Vec<String> {
     let mut out = Vec::new();
@@ -649,13 +654,13 @@ fn resolve_imports(
         let Some(import) = import.as_str().map(str::to_owned) else {
             continue;
         };
-        if seen.contains(&import) {
+        if !flat && seen.contains(&import) {
             continue;
         }
         seen.push(import.clone());
         out.push(import.clone());
-        if let Some(next) = manifest.get(&import) {
-            out.extend(resolve_imports(manifest, next, seen));
+        if let Some(next) = manifest.get(&import).filter(|_| !flat) {
+            out.extend(resolve_imports(manifest, next, flat, seen));
         }
     }
     out

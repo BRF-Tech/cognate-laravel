@@ -10,7 +10,9 @@ declare(strict_types=1);
  *
  *   php crates/cognate-gen/tests/fixtures/ledger-pages.php > crates/cognate-gen/tests/fixtures/ledger-pages.json
  *
- * Laravel 12 and 13 write the same cases. The tests of the generated routes-app read them on both
+ * Laravel 12 and 13 write the same cases but one: the tags of a build whose imports import others, which
+ * Laravel follows since 13.8.0. `ledger-pages.php same` leaves that case out, and `ledger-pages.php assets`,
+ * run with Laravel 12, writes it alone: ledger-assets-flat.json. The tests of the generated routes-app read them on both
  * targets (crates/cognate-gen/tests/app-tests, crates/cognate-go-gen/tests/app-tests).
  */
 
@@ -79,6 +81,9 @@ $cookies = [];
 // The app's public directory, as each of the last requests finds it.
 $public = sys_get_temp_dir().'/ledger-public-'.getmypid();
 $app->usePublicPath($public);
+// Laravel's own Vite, without the attributes the installed Livewire gives its tags: the fixture has none.
+$app->forgetInstance(Illuminate\Foundation\Vite::class);
+Illuminate\Support\Facades\Vite::clearResolvedInstance(Illuminate\Foundation\Vite::class);
 $manifest = json_encode([
     '_shared-Ba1.js' => ['file' => 'assets/shared-Ba1.js', 'name' => 'shared', 'css' => ['assets/shared-Cs2.css'], 'imports' => ['_deep-De3.js']],
     '_deep-De3.js' => ['file' => 'assets/deep-De3.js', 'name' => 'deep', 'imports' => ['_shared-Ba1.js']],
@@ -108,6 +113,10 @@ foreach ([
     ['GET', '/ledger-assets', '', ['build/manifest.json' => $manifest]],
     ['GET', '/ledger-barges/7/anchors', '', ['build/manifest.json' => $manifest]],
 ] as $sent) {
+    $build = $sent[1] === '/ledger-assets' && array_keys($sent[3]) === ['build/manifest.json'];
+    if (match ($argv[1] ?? '') { 'same' => $build, 'assets' => ! $build, default => false }) {
+        continue;
+    }
     [$method, $path, $form] = $sent;
     $files = $sent[3] ?? [];
     foreach (['hot', 'build/manifest.json'] as $name) {
@@ -131,7 +140,8 @@ foreach ([
     // A redirect's own page isn't compared, only where it goes.
     $cases[] = $case + ($response->isRedirection()
         ? ['location' => $response->headers->get('Location')]
-        : ['body' => $response->getContent()]);
+        // Laravel's own error page differs by its release: its status is what counts here.
+        : ($response->getStatusCode() === 500 ? [] : ['body' => $response->getContent()]));
     $kernel->terminate($request, $response);
 }
 

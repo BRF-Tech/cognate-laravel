@@ -69,6 +69,8 @@ pub struct Views<'f> {
     /// Livewire's SupportNavigate adds `data-navigate-track="reload"` to Vite's tags
     /// (`livewire_navigate`).
     vite_navigate: bool,
+    /// The app's Laravel preloads only a chunk's own imports, not theirs (`flat_imports`).
+    vite_flat: bool,
 }
 
 /// Where the generated crate keeps the views of the app's namespace `ns` (v0.11): its own
@@ -104,6 +106,7 @@ impl<'f> Views<'f> {
             vite_gap: vite_gap(facts),
             strict: app_calls(facts, "Model", &["preventLazyLoading", "shouldBeStrict"]),
             vite_navigate: livewire_navigate(&facts.app_dir),
+            vite_flat: flat_imports(facts) == Some(true),
         }
     }
 
@@ -220,6 +223,12 @@ impl<'f> Views<'f> {
             }
             if self.vite_navigate {
                 c.template = c.template.replace("{{ php_vite(", "{{ php_vite_navigate(");
+            }
+            if self.vite_flat {
+                for name in ["php_vite", "php_vite_navigate"] {
+                    let call = format!("{{{{ {name}(");
+                    c.template = c.template.replace(&call, &format!("{{{{ {name}_flat("));
+                }
             }
             // PHP prints the file's last newline (only a directive's `?>` eats one, and the
             // converter already dropped those); MiniJinja drops a template's last newline
@@ -552,8 +561,39 @@ fn vite_gap(facts: &Facts) -> Option<String> {
         "useAggressivePrefetching",
         "useWaterfallPrefetching",
     ];
-    app_calls(facts, "Vite", CUSTOMIZE)
-        .map(|call| format!("{call}: an app-level Vite customization"))
+    if let Some(call) = app_calls(facts, "Vite", CUSTOMIZE) {
+        return Some(format!("{call}: an app-level Vite customization"));
+    }
+    flat_imports(facts).is_none().then(|| {
+        "php-facts doesn't record the app's Laravel release, which decides the imports `@vite` preloads"
+            .to_owned()
+    })
+}
+
+/// Whether the app's Laravel preloads only the imports a chunk names itself: `Vite::__invoke`
+/// follows the imports' own imports since 13.8.0 (`Vite::resolveImports`).
+fn flat_imports(facts: &Facts) -> Option<bool> {
+    before_13_8(facts.laravel_version.as_deref()?)
+}
+
+fn before_13_8(version: &str) -> Option<bool> {
+    let mut parts = version.trim_start_matches(['v', 'V']).split('.');
+    let major: u64 = parts.next()?.parse().ok()?;
+    let minor: u64 = parts.next()?.parse().ok()?;
+    Some((major, minor) < (13, 8))
+}
+
+#[test]
+fn a_release_before_13_8_preloads_a_chunks_own_imports() {
+    for (version, flat) in [
+        ("12.75.0", Some(true)),
+        ("v13.7.0", Some(true)),
+        ("13.8.0", Some(false)),
+        ("13.45.0", Some(false)),
+        ("dev-master", None),
+    ] {
+        assert_eq!(before_13_8(version), flat, "{version}");
+    }
 }
 
 /// The first of the app's own files that names `class` and calls one of `methods`: "`m()` in f".
