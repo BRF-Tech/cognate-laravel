@@ -89,7 +89,7 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 
 Some limits to know first:
 
-- The generators write code for SQLite and PostgreSQL. `--database` stops at any other URL, MySQL and MariaDB among them. Support for those two is planned.
+- The generators write code for SQLite and PostgreSQL only. `--database` stops at any other URL, MySQL and MariaDB among them, but a `--schema` file from another database isn't refused yet: its app is written for SQLite. Don't generate from one. Support for MySQL and MariaDB is planned.
 - Feature tests, event listeners, notifications and mail aren't generated.
 - Dynamic PHP, such as `eval` or a method name computed at run time, is mostly reported and not translated.
 - The generated app doesn't share PHP's session store. Without the bridge, a user logged in to PHP is a guest there.
