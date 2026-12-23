@@ -1,75 +1,138 @@
 # Cognate for Laravel
 
-**Laravel PHP → Laravel Rust.** A bridge that keeps your Composer packages working from Rust, and a converter that moves your code over one verified unit at a time.
+**Run one Laravel app across PHP, Rust and Go.** Cognate connects a Laravel PHP app to Laravel Rust and Laravel Go, and translates PHP code to either of them by rules. No LLM is involved.
 
-> **Status: pre-alpha. Not for production use yet:** run generated code against test data only until the beta. The [compatibility kit](docs/compat.md) v0.1 runs, previews of the [auditor](docs/audit.md) (`cargo cognate audit`) and the [bridge](docs/bridge.md) are in, and so are the [differential harness](docs/diff.md) v0.1 (`cargo cognate diff`) and the [deterministic generators](docs/generate.md) v0.12 (`cargo cognate generate`). Follow the roadmap below.
+> **Status: pre-alpha. Beta is coming soon.** Not for production: run generated code against test data only. Nothing is released yet, so you [build it from source](docs/getting-started.md).
 
-## Why
+You don't have to rewrite an app, or wait until every Composer package exists in another language. The PHP app keeps running, and you move the parts you want to move.
 
-[Laravel Rust](https://laravel.com/blog/introducing-laravel-for-rust) (beta since 2026-12-01) is a new framework, not a port. Existing Laravel PHP apps can't be rewritten in one go, and most Composer packages (media libraries, tenancy, admin panels, ...) have no Rust equivalent yet. Cognate is built for the in-between years:
+There are two ways to use Cognate, and the first doesn't need the second:
 
-- **Keep using PHP packages from Rust.** Don't wait for a Rust port of every package, and don't rewrite them from scratch.
-- **Convert what can be converted, verify everything.** A unit of code moves to Rust only when it behaves the same as the PHP original.
-- **Never break the app mid-migration.** Composer packages keep running in PHP through the bridge, and app code moves only when it is translated in full and passes the differential test against the PHP app. What the generator can't prove from the code is never guessed: it goes to a review list with the evidence, for a human to approve or the code owner to fix in the PHP.
+| | [1. Connect](#1-connect) | [2. Convert](#2-convert) |
+|---|---|---|
+| **For** | A Laravel PHP app next to a Rust or Go service you write | A Laravel PHP app you want to move, route by route |
+| **You get** | Signed calls to PHP packages, the user logged in to PHP, tenants, forwarded routes | A Laravel Rust or Laravel Go app, and a report of what was translated and what wasn't |
+| **Start with** | [The bridge](docs/bridge.md) | [Getting started](docs/getting-started.md) |
 
-## What it will do
+**Try it without your own app.** With Rust 1.99 or newer, this translates a small sample app from the repository:
 
-| Part | What it does |
+```sh
+git clone https://github.com/BRF-Tech/cognate-laravel.git
+cd cognate-laravel
+cargo install --locked --path crates/cargo-cognate
+
+cargo cognate generate php/tests/fixtures/diff-app \
+  --php-facts crates/cognate-gen/tests/fixtures/diff-app/php-facts.json \
+  --schema crates/cognate-gen/tests/fixtures/diff-app/schema.json \
+  --out ../notes-rust
+```
+
+Compare [a PHP controller](crates/cognate-gen/tests/fixtures/translate-app/app/app/Http/Controllers/PostController.php) with the [Rust](crates/cognate-gen/tests/golden/translate-app/src/http/handlers/post_controller.rs) and [Go](crates/cognate-go-gen/tests/golden/translate-app/handlers/post_controller.go) written from it. [Getting started](docs/getting-started.md) covers Go and your own app.
+
+## 1. Connect
+
+The PHP app runs as its own process. A Rust or Go app sends it signed requests over a Unix socket or a private network.
+
+- **Use Composer packages from Rust and Go.** PHP methods marked `#[Expose]` can be called; nothing else can. Rust gets typed clients generated from their signatures. Go calls them by service and method name.
+- **Keep PHP's login.** The other app asks PHP who is logged in, and calls can run as that user, so gates and policies decide in PHP. The apps don't share a session store: PHP keeps its own.
+- **Forward whole routes.** Filament, Livewire and Horizon pages go to PHP with their sessions and CSRF checks.
+- **Follow the tenant.** PHP resolves the stancl/tenancy tenant. Calls and forwarded requests run in it, and with one PostgreSQL schema per tenant, so do the other app's own queries.
+- **Call Go packages from PHP and Rust**, through a [Go package host](docs/bridge-peers.md#the-go-package-host).
+
+The Rust client also carries files both ways, queues calls on the PHP side, takes signed callbacks from PHP and sends calls in batches. With FrankenPHP's worker mode a call took about 1.3 ms at the median ([measurements](docs/bridge.md#performance)).
+
+CI runs [common packages](docs/bridge.md#the-package-matrix) from Rust end to end: medialibrary, Excel, DomPDF, Intervention Image, permission, activitylog, Socialite, stancl/tenancy and Livewire. S3 storage isn't tested yet. See the [medialibrary](examples/medialibrary) and [packages](examples/packages) examples.
+
+**The connector (in progress)** is a small Go binary behind your web server. It picks the app that answers each request from a signed routing table. Today it routes between PHP and a generated Rust app; Go routes come next. See [docs/connector.md](docs/connector.md).
+
+## 2. Convert
+
+1. **Collect facts.** `cognate-facts` reads types, routes and models from a copy of the PHP app.
+2. **Audit.** `cargo cognate audit` reports what needs care and how each Composer package maps.
+3. **Generate.** `cargo cognate generate` writes a Laravel Rust app. `cargo cognate-go generate` writes a Laravel Go app from the same facts.
+4. **Compare.** `cargo cognate diff` replays recorded requests on PHP and on the generated app. It compares status, headers, bodies and database changes.
+
+A translated route is a candidate until the comparison passes. The same input gives the same output.
+
+### What works, and what answers 501
+
+The rule: **what the generator can't translate isn't guessed. The route answers `501 Not Implemented`, and `cognate/report.json` says why**, with the file and line. A handler that is only partly translated stops before its first write.
+
+This is a goal we test against, not a guarantee. Known differences from PHP are still being closed, so compare every route before you rely on it.
+
+Both targets come from the same analysis, but **Go covers less than Rust today**:
+
+| | Laravel Rust 0.5.0 | Laravel Go 0.5.0 |
+|---|---|---|
+| Routes, middleware, validated input, handlers | Translated by rules | Translated by rules, fewer constructs |
+| Models and relations | Yes; some relations in JSON answer 501 | Fewer: only belongs-to, has-one and has-many relations load |
+| Service classes, Blade views, language files | Translated by rules | Translated by rules, fewer constructs |
+| Jobs and console commands | Translated by rules | Not yet |
+| Authorization by policy (`can:`, `authorize()`) | 501 | 501 |
+| Laravel's HTTP client | Yes | Not yet |
+| Package calls inside a handler | Some, through the bridge | Not yet |
+| Package routes (Filament, Livewire, Horizon) | Forwarded to PHP | Forwarded to PHP |
+| Rate-limited routes (`throttle`) | 501 | 501 |
+
+Some limits to know first:
+
+- Feature tests, form requests, event listeners, notifications and mail aren't generated.
+- Dynamic PHP, such as `eval` or a method name computed at run time, is mostly reported and not translated.
+- The generated app doesn't share PHP's session store. Without the bridge, a user logged in to PHP is a guest there.
+- Some answers differ in form: JSON columns are escaped differently in the database, some error pages aren't PHP's, and request body limits are the target framework's.
+
+The full lists: [Rust and shared limits](docs/generate.md#limitations), [what Go doesn't render yet](docs/go.md#what-the-laravel-go-target-doesnt-render-yet).
+
+## Documentation
+
+| Page | What it covers |
 |---|---|
-| **[Compatibility kit](docs/compat.md)** (`cognate-compat`, v0.1 available) | Round-trip tests between Laravel PHP and Laravel Rust for encryption (`encryptString`), encrypted cookies, bcrypt and sessions, run against a version matrix. Answers "can my PHP and Rust apps share the same database and `APP_KEY`?" First results: encryption, cookies and bcrypt are compatible both ways; sessions are not, yet. See [docs/compat.md](docs/compat.md). |
-| **[Auditor](docs/audit.md)** (`cargo cognate audit`, preview) | Reads a Laravel PHP app without running it and writes `audit.html` + `audit.json`: layers and modules, the constructs that need care (raw SQL, shell calls, dynamic code, inline validation, lazy loading, global scopes, soft deletes, morph columns) with file and line, every Composer package mapped to built in / community crate / bridge / gap / dev tooling, and a rough estimate of how much can be generated deterministically. Merges types, routes, models and recorded lazy loading from the PHP side: `php/bin/cognate-facts` (PHPStan + Larastan, `route:list`, `model:show`) writes `php-facts.json`, `--php-facts` reads it. See [docs/audit.md](docs/audit.md) and [docs/php-facts.md](docs/php-facts.md). |
-| **[Bridge](docs/bridge.md)** (`cognate` crate + `brf-tech/cognate-laravel` Composer package, v0.3 preview) | **Every Composer package from Rust.** The packages stay installed in a Laravel PHP app that runs next to the Rust app as an out-of-process worker (FrankenPHP, Octane or `artisan serve`); Rust sends it signed requests and carries on with the answer. Three ways in: package calls inside a handler go through generated PHP adapters (`cargo cognate bridge adapters`, `adapter_call`); routes a package owns (Filament, Livewire, Horizon) are forwarded whole, with PHP's own sessions, auth and CSRF (`http_forward`); PHP resolves stancl/tenancy tenants and runs every call and forward inside them, while Rust's own queries use the tenant's schema (`tenant_context`). PHP methods marked `#[Expose]` are the only callable surface, `cargo cognate bridge generate --schema <file\|url> --out <dir> [--check]` writes typed Rust clients from their signatures, and `PhpUser` reads the user logged in to the PHP app. Calls run as the user logged in to PHP (`acting_as`: gates and policies decide in PHP), send files to PHP methods and get files back (an Excel export, a PDF, a resized image, streamed and signed), go to the PHP app's own queue when they may outlive a request (a signed `BridgeJob` that database, redis and Horizon run like any job), PHP calls the Rust app back with signed callbacks (queued call outcomes, package events such as a finished medialibrary conversion), and many small calls go in one batch. Calls reuse keep-alive connections; behind FrankenPHP's worker mode a call takes about 1.3 ms and forwarding adds about 0.1 ms ([measurements](docs/bridge.md#performance)). The [package matrix](docs/bridge.md#the-package-matrix) runs end to end in CI: spatie/laravel-medialibrary, maatwebsite/excel, barryvdh/laravel-dompdf, intervention/image, spatie/laravel-permission, spatie/laravel-activitylog, laravel/socialite, stancl/tenancy and Livewire pass; S3 storage isn't tested yet. See [docs/bridge.md](docs/bridge.md) and the examples in [examples/medialibrary](examples/medialibrary) and [examples/packages](examples/packages). |
-| **[Differential harness](docs/diff.md)** (`cargo cognate diff`, v0.1) | Records the requests a Laravel PHP app's feature tests make (`php/bin/cognate-diff record`), replays them on the PHP app twice (the second run is the noise baseline) and on a candidate, each from the same database snapshot, and compares status, headers, JSON/HTML bodies and per-table database changes after normalization. Routes no test reaches can get smoke requests (`cognate-diff smoke`: one request per route, `GET` or its first other method, as a guest and as each guard's first user, on the app's seeded database in an isolated copy: parameters take the seeded rows' keys, a request the validator rejects is sent again with input built from its rules, and every write is rolled back), recorded and counted apart from the tests' requests. SQLite core, PostgreSQL experimental. See [docs/diff.md](docs/diff.md). |
-| **[Generators](docs/generate.md)** (`cargo cognate generate`, v0.12) | Writes a Laravel Rust app pinned to `laravel-rust` 0.5.0 from a PHP app's php-facts, audit and live database schema, by rules (no LLM): models, one base migration, config sections, every route of `route:list` registered with its middleware (routes Laravel Rust can't express as they are, such as `{name}.js` or `where()` constraints, go through generated dispatchers that match like PHP), validated inputs (authorization comes from middleware, including the app's own authenticating middleware when the generator proves it from the code, or from a human's answer bound to the code it answers, `--decisions`; never `anyone` by default), handler bodies that reach the app's own code (controller helpers, models' static methods and local scopes, services that use Eloquent: queries, relation reads, creates and updates, each PHP method translated once into a typed function), the request's attributes and input, `validate()` and `throw` where PHP has them, Laravel's collections (`filter`, `map` with expression or statement callbacks, `flatMap`, `unique`, `keyBy`, `take`, `values`, with PHP's array keys), eager loads (`with()`) as laravel-rust's eager loading, `get($columns)` read through the model's own methods, loops, nested array writes and dates written from text by Eloquent's rules, PHP's array and string semantics wherever the handler rules stop (the services rules translate those expressions in place), the app's value objects (those that hold a collection of models too) and the container singletons its service providers fill, class hierarchies and interfaces (inherited methods and properties, `self::`, `parent::m()`, abstract classes, values typed by an interface), a class computed at run time (`app($class)`) dispatched over the classes the code can name when the set is closed, Eloquent's find-or-create family (`firstOrCreate`, `firstOrNew`, `updateOrCreate`) with the model events PHP fires (and the attributes a `created` observer reads with `getAttributes()`), row locks and `Model::count()`, `DB::transaction()` with jobs dispatched by PHP's production rules (`sync` in the caller's transaction, `after_commit` at the commit) and the app's model observers, Blade views converted to MiniJinja (the app's own view namespaces too, a view name computed at run time dispatched over the views it can name, down to the literals a private method's callers pass, `@php` assignments, `Js::from()`, and a model method a view calls, computed by the handler), localization from the app's language files (Laravel's Translator and pluralization rules), the app's own middleware (which may call the app's translated services, and runs after `$next` in the tenant the request initialized) and its global middleware, jobs (their `$timeout`, `$maxExceptions`, `failed()` and a `backoff()` computed from constants; Laravel's `Http` client with `asForm`, `timeout`, `retry`, a query and `pool`, answered from the recording in a replay), commands (their injected services, a query's `delete()` and `update()`, `hashed` columns, `Cache::remember*()` and `Cache::forget()` on the PHP app's own `database` cache store (its table, key prefix, expiry and PHP's `serialize()` byte for byte, or the request's `array` store; another store fails closed) or, for other stores, where recomputing is proved or decided, `getChanges()` in an `updated` observer, `saving`/`creating` observers before a find-or-create's insert, Carbon's date arithmetic, `switch` and `for` with `continue`, and PHP's console output: tables, progress bars), and policies, the app's own service classes over PHP's value semantics (each checked byte for byte against PHP on the same cases), the app's `withExceptions` render callbacks with PHP's view of every error, and Laravel's HTML error pages and the app's own, each translated by rules or left as a stub that fails closed and lists every gap with file and line; a handler that can't be translated in full keeps its side-effect-free guards (validation, `abort()`) and answers 501 from its first write or gap; dynamic PHP is marked as such. Routes a package owns (Filament, Livewire, Horizon, ...) are forwarded to the PHP app through the bridge (`http_forward`), a stancl/tenancy tenant the app's middleware starts is resolved by the PHP app and the Rust app's queries follow it to the tenant's schema (`tenant_context`), and every generated app carries the differential harness's replay shim and its own request clock, so it can be judged as a `cargo cognate diff` candidate with the recorded users at the recorded time. Package calls in a handler or a command (`adapter_call`, a package model's write too), a PHP session guard's user, in a handler or in the app's own functions, and writes to the PHP app's session under keys the code proves (`session_write`, a signed and allowlisted endpoint) reach PHP through the bridge. `Route::redirect` routes answer like Laravel's `RedirectController`, and redirects like Symfony's `RedirectResponse`. `cognate/report.json` says what was generated, what reaches PHP through the bridge, and why the rest wasn't; what the generator can't prove from the code goes to `cognate/review.json` with the evidence, a proposed decision and what to change in the PHP. Given the differential test's report (`--diff`), the report says per route whether a recorded request ran it and passed: verified by a test, verified by smoke requests only (counted apart), only on its error path, failed, never run, or only failed in the recording itself for a setup reason (a missing Vite manifest: a setup gap, counted apart). Classes only forwarded package code uses (a Filament page's helper service) run in PHP and are counted as forwarded, not as gaps. See [docs/generate.md](docs/generate.md). |
-| **Converter** (`cargo cognate convert`) | Normalizes PHP under your existing test suite (Rector), translates it into Rust by rules (models, migrations, config, validated inputs, policies, routes, handler bodies, tests), and accepts a unit only when it passes differential HTTP + database tests against the running PHP app. What the rules can't prove from the code goes to a review list with what was found: a human approves the proposed decision, or the code owner changes the PHP so the generator proves it. Composer packages keep running in PHP and are reached through the bridge. |
-
-## Two targets: Laravel Rust and Laravel Go
-
-The same PHP facts, intermediate representation, review flow, bridge protocol and differential tests drive both primary targets. `cargo cognate generate` writes a Laravel Rust app pinned to `laravel-rust` 0.5.0. `cargo cognate-go generate` accepts the same inputs and options for [Laravel Go](docs/go.md) (`go.laravel.com` v0.5.0). Both clients speak `cognate.bridge/1` to the PHP app. A new generator feature lands for both targets, or its pull request explains why only one.
-
-In [generation reports](docs/generate.md#the-report-cognategenerate2), select the target by its stable `target.id` (`laravel-rust` or `laravel-go`) and read the framework release from `target.version`. For Rust the release is `0.5.0`. Review the [session compatibility notes](docs/compat.md#sessions) before connecting the generated app to an existing PHP deployment.
-
-## The connector (step A in progress)
-
-One routing layer in front of the PHP app and the generated apps: `cognate-connector`, a small Go binary behind the web server, matches every request once, the way Laravel's router does, against a signed routing table compiled from the PHP app's routes (`cargo cognate connector-table`), and passes the raw request to its owner: PHP in the bridge's signed forward, a generated app as a plain upstream. PHP owns everything a generated app didn't generate in full, every throttled route, and every request that doesn't match or matches doubtfully; it checks the routes the connector names against its own router. See [docs/connector.md](docs/connector.md).
+| [Getting started](docs/getting-started.md) | Build from source, translate the sample app, then your own |
+| [Bridge](docs/bridge.md) | PHP packages from Rust and Go, sessions, tenants, security, the protocol |
+| [Three-way bridge](docs/bridge-peers.md) | The design for PHP, Rust and Go in one app, and the Go package host |
+| [Connector](docs/connector.md) | One signed routing table in front of every app |
+| [Facts](docs/php-facts.md) | What `cognate-facts` collects from the PHP app |
+| [Auditor](docs/audit.md) | The report on constructs and packages |
+| [Generator](docs/generate.md) | Every translation rule, the report, decisions and limits |
+| [Go target](docs/go.md) | Using it, how the Go output differs, what is missing |
+| [Differential testing](docs/diff.md) | Recording, replaying and comparing requests |
+| [Compatibility kit](docs/compat.md) | What PHP, Rust and Go can share: encryption, cookies, password hashes, sessions |
 
 ## Roadmap
 
-| Phase | Target | Deliverable |
+| Phase | What | State |
 |---|---|---|
-| 0 | Dec 2026 | Compatibility kit v0.1 (done) |
-| 1 | Before Laravel Rust 1.0 | Auditor CLI (in progress: preview of `cargo cognate audit` available) |
-| 2 | Q1 2027 | Bridge (with a `spatie/laravel-medialibrary` reference example; v0.3 preview available: adapters, forwarding, tenant context, acting as the PHP user, files both ways, queued calls, signed callbacks, a package matrix) |
-| 3 | Q2 2027 | Deterministic generators + differential test harness (harness v0.1 with smoke requests, per-request config overrides and setup gaps, and generators v0.12 available: `cargo cognate diff`, `cargo cognate generate`, per-route diff coverage) |
-| 4 | Q2–Q3 2027 | Rule-based translation of the remaining bodies, each accepted by the differential test; the review flow for what can't be proved (approve, or fix the PHP); packages through the bridge; shadow traffic mode |
-| 5 | When Filament for Rust ships an API | Filament panel conversion |
+| 0 | Compatibility kit | Available |
+| 1 | Auditor | Preview |
+| 2 | Bridge and connector | Bridge in preview, connector in progress |
+| 3 | Generators and differential testing | Pre-alpha, both targets; Go is catching up with Rust |
+| 4 | More handler bodies translated by rules, `cargo cognate convert` to run the steps unit by unit, and comparing on mirrored traffic | Planned; the `convert` command only prints a notice today |
+| 5 | Filament panels, once Filament for Rust has an API | Not started |
 
 ## Repository layout
 
 ```
-crates/cognate          Laravel Rust package: the PHP bridge
-crates/cargo-cognate    CLI: `cargo cognate audit`, `cargo cognate bridge generate`, `cargo cognate bridge adapters`, `cargo cognate diff`, `cargo cognate generate`, `cargo cognate connector-table`, `cargo cognate convert`
-crates/cognate-audit    The auditor library behind `cargo cognate audit`
-crates/cognate-bridge-gen  Typed Rust clients from a PHP app's bridge schema (`cargo cognate bridge generate`) and PHP adapters from a manifest of package calls (`cargo cognate bridge adapters`)
-crates/cognate-compat   Laravel PHP <-> Laravel Rust compatibility kit (Rust side)
-crates/cognate-diff     The differential test harness behind `cargo cognate diff`
-crates/cognate-gen      The deterministic generators behind `cargo cognate generate`
-crates/cognate-go-gen        The Laravel Go target over the generators' IR (templates/laravel-go/)
-crates/cargo-cognate-go      CLI: `cargo cognate-go generate` (the options of `cargo cognate generate`)
-go/                    Go module: the bridge client (go/bridge), the connector (go/connector, go/cmd/cognate-connector) and the kit's Go side (go/compat)
-compat/                The kit's PHP harness, test keys and fixtures (PHP, Rust and Go)
-docker/cognate-go-dev        The Go target's build image (a pinned Go toolchain)
-docs/                  Documentation: docs/compat.md, docs/audit.md, docs/php-facts.md, docs/diff.md, docs/bridge.md, docs/generate.md, docs/go.md, docs/connector.md
-examples/medialibrary  Bridge example: a PHP app with spatie/laravel-medialibrary and a Laravel Rust app calling it
-examples/packages      The bridge's package matrix: common Composer packages, each called from a Laravel Rust app
-php/src                Composer package `brf-tech/cognate-laravel` (PHP side of the bridge and of the auditor)
-php/bin/cognate-facts   The auditor's PHP side: types, routes, models, lazy loading -> php-facts.json
-php/bin/cognate-diff    Records a PHP app's test requests for `cargo cognate diff`
+crates/cognate             Laravel Rust package: the bridge client
+crates/cargo-cognate       CLI: `cargo cognate` (audit, bridge, connector-table, diff, generate)
+crates/cargo-cognate-go    CLI: `cargo cognate-go generate`
+crates/cognate-audit       The auditor
+crates/cognate-bridge-gen  Typed bridge clients and package adapters
+crates/cognate-gen         PHP analysis, shared by both targets, and the Laravel Rust target
+crates/cognate-go-gen      The Laravel Go target
+crates/cognate-diff        Replay and comparison
+crates/cognate-compat      Compatibility kit, Rust side
+php/                       Composer package `brf-tech/cognate-laravel`: the bridge's PHP side, `cognate-facts`, `cognate-diff`
+go/                        Go module: bridge client and package host, connector, compatibility kit's Go side
+compat/                    Compatibility kit: PHP side, test keys, fixtures
+docker/cognate-go-dev      Build image for the Go target
+docs/                      Documentation
+examples/                  PHP packages called from Laravel Rust
+tools/                     Test vector tools
 ```
 
 ## Not affiliated
 
-Cognate is an independent open-source project by [BRF Tech](https://github.com/brf-tech). It is not affiliated with, endorsed by, or sponsored by Laravel Holdings Inc. or the Filament project. "Laravel" is a trademark of Laravel Holdings Inc.; "Rust" is a trademark of the Rust Foundation.
+Cognate is an independent open-source project by [BRF Tech](https://github.com/BRF-Tech). It is not affiliated with, endorsed by, or sponsored by Laravel Holdings Inc., the Filament project, the Rust Foundation or Google LLC. "Laravel" is a trademark of Laravel Holdings Inc. "Rust" is a trademark of the Rust Foundation. Go is a trademark of Google LLC.
 
 ## License
 

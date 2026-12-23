@@ -1,0 +1,136 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { useData } from 'vitepress'
+import Tabs from './Tabs.vue'
+import { data } from './samples.data.js'
+
+const { theme } = useData()
+
+const cases = [
+  {
+    id: 'index',
+    label: 'Translated in full',
+    note: 'Both targets translate index() in full. It stays a candidate until it answers like PHP in the comparison.',
+  },
+  {
+    id: 'destroy',
+    label: 'Stops with 501',
+    note: 'destroy() deletes through a polymorphic relation, which isn’t translated yet. Both targets find the note, then stop before the first write.',
+  },
+]
+const targets = [
+  { id: 'rust', label: 'Laravel Rust' },
+  { id: 'go', label: 'Laravel Go' },
+]
+const activeCase = ref('index')
+const activeTarget = ref('rust')
+const note = computed(() => cases.find((c) => c.id === activeCase.value).note)
+const sample = computed(() => data.samples.find((s) => s.id === activeCase.value))
+</script>
+
+<template>
+  <div class="home">
+    <section class="hero">
+      <div>
+        <h1>Run one Laravel app across PHP, Rust and Go</h1>
+        <p class="lead">
+          Cognate connects a Laravel PHP app to Laravel Rust and Laravel Go, and translates PHP code to
+          either of them by rules. No LLM is involved.
+        </p>
+        <p class="actions">
+          <a class="button" href="/docs/getting-started">Get started</a>
+          <a class="button quiet" href="https://github.com/BRF-Tech/cognate-laravel">View on GitHub</a>
+        </p>
+        <p v-if="theme.prerelease" class="status">
+          Pre-alpha, with a beta coming soon. Not for production yet. You build it from source.
+        </p>
+      </div>
+      <figure class="cognates">
+        <figcaption>
+          <strong>cognate</strong>, <em>adjective</em>. Of words in different languages: descended from
+          the same source.
+        </figcaption>
+        <dl>
+          <div v-for="row in data.cognates" :key="row.lang">
+            <dt>{{ row.name }}</dt>
+            <dd><code><span v-for="([text, word], i) in row.parts" :key="i" :class="word && `word-${word}`">{{ text }}</span></code></dd>
+          </div>
+        </dl>
+        <p>Part of one query in a sample app, and what the generator wrote for it.</p>
+      </figure>
+    </section>
+
+    <section class="ways">
+      <h2>Two ways to use it</h2>
+      <div>
+        <h3>Connect</h3>
+        <p>
+          Keep the PHP app and write a new service in Rust or Go. The service calls PHP packages, knows
+          who is logged in and follows the current tenant. Requests between them are signed and stay on a
+          socket or a private network.
+        </p>
+        <p>Filament, Livewire and Horizon pages can go to PHP whole. Nothing has to be translated.</p>
+        <p><a href="/docs/bridge">Read about the bridge</a></p>
+      </div>
+      <div>
+        <h3>Convert</h3>
+        <p>
+          Turn the PHP app into a Laravel Rust or Laravel Go app. The generator reads its routes, types,
+          models and database schema, and writes source code and a report.
+        </p>
+        <p>
+          Then replay the requests your own tests make on both apps, and compare the answers and the
+          database changes.
+        </p>
+        <p><a href="/docs/generate">Read about the generator</a></p>
+      </div>
+    </section>
+
+    <section class="sample">
+      <h2>What the generator writes</h2>
+      <p class="intro">
+        Real output for two small methods, taken from the files the project’s tests compare byte for byte.
+      </p>
+      <Tabs v-model="activeCase" :tabs="cases" label="Example method" controls="sample" />
+      <div id="sample" role="tabpanel" :aria-labelledby="`tab-${activeCase}`">
+        <p class="note">{{ note }}</p>
+        <div class="columns">
+          <div>
+            <p class="source"><a :href="sample.links.php">{{ sample.name }}</a></p>
+            <template v-for="s in data.samples" :key="s.id">
+              <div v-show="s.id === activeCase" class="vp-doc" v-html="s.php" />
+            </template>
+          </div>
+          <div>
+            <Tabs v-model="activeTarget" :tabs="targets" label="Target" controls="output" />
+            <div id="output" role="tabpanel" :aria-labelledby="`tab-${activeTarget}`">
+              <template v-for="s in data.samples" :key="s.id">
+                <div v-for="t in targets" v-show="s.id === activeCase && t.id === activeTarget" :key="t.id" class="vp-doc" v-html="s[t.id]" />
+              </template>
+              <p class="source"><a :href="sample.links[activeTarget]">See the whole file</a></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="coverage">
+      <h2>What works, and what answers 501</h2>
+      <div class="intro">
+        <p>
+          What the generator can’t translate isn’t guessed. The route answers
+          <code>501 Not Implemented</code>, and the report names the reason with its file and line.
+        </p>
+        <p>
+          This is a goal the project tests against, not a guarantee. Known differences from PHP are still
+          being closed. Go covers less than Rust today.
+        </p>
+      </div>
+      <div class="vp-doc table" tabindex="0" role="region" aria-label="Coverage by target" v-html="data.coverage" />
+      <p>
+        All limits: <a href="/docs/generate#limitations">Rust and shared</a>,
+        <a href="/docs/go#what-the-laravel-go-target-doesnt-render-yet">Go</a>.
+      </p>
+    </section>
+  </div>
+</template>

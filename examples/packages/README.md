@@ -1,6 +1,6 @@
 # Example: the package matrix
 
-A Laravel 13 app ([`php/`](php)) with common Composer packages, and a Laravel Rust 0.1.4 app
+A Laravel 13 app ([`php/`](php)) with common Composer packages, and a Laravel Rust 0.5.0 app
 ([`rust/`](rust)) that uses each of them through the [Cognate bridge](../../docs/bridge.md). The
 PHP app has nothing written for the bridge except the morph alias of its `User` model and the
 bridge's config: every package call is an `adapter_call` that `cargo cognate bridge adapters`
