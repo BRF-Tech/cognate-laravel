@@ -551,7 +551,7 @@
         "name": null,
         "action": "Closure",
         "middleware": [],
-        "path": "routes/plain.php:53",
+        "path": "routes/plain.php:54",
         "wheres": {
           "pin": "[0-9]+"
         },
