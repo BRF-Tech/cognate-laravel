@@ -281,7 +281,8 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
         rows.push(vec![
             count_field(r),
             "*int".to_owned(),
-            format!("`model:\"count={}\"`", r.field),
+            // laravel-go takes the relation from the field's name.
+            "`model:\"count\"`".to_owned(),
         ]);
     }
     rows.push(vec!["cognate_goLoaded".to_owned(), "[]string".to_owned()]);
