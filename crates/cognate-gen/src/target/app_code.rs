@@ -1193,7 +1193,12 @@ pub fn app_expr(e: &AppE) -> String {
                 eager_tree_with(paths, &held, &[])
             )
         }
-        AppE::Create { model, fields, sent, .. } => {
+        AppE::Create {
+            model,
+            fields,
+            sent,
+            ..
+        } => {
             // A JSON column's value stays as given on PHP's model; `jsonb` reorders its keys.
             let mut json = Vec::new();
             let if_sent = |f: &str| sent.iter().find(|(x, _)| x == f).map(|(_, c)| c);
@@ -1269,7 +1274,12 @@ pub fn app_expr(e: &AppE) -> String {
             let held = |m: &str| {
                 let mut row = held(m);
                 for (c, after, e) in moved {
-                    row = format!("crate::php::json_moved({row}, {}, {}, {})", lit(c), list(after), top(e));
+                    row = format!(
+                        "crate::php::json_moved({row}, {}, {}, {})",
+                        lit(c),
+                        list(after),
+                        top(e)
+                    );
                 }
                 if sent.is_empty() {
                     return row;
@@ -1278,11 +1288,7 @@ pub fn app_expr(e: &AppE) -> String {
                     .iter()
                     .map(|(c, e)| format!("({}, {})", lit(c), top(e)))
                     .collect();
-                format!(
-                    "crate::php::json_sent({}, &[{}])",
-                    row,
-                    sent.join(", ")
-                )
+                format!("crate::php::json_sent({}, &[{}])", row, sent.join(", "))
             };
             match (&**of, when) {
                 (E::App(a), None) if matches!(&**a, AppE::Upsert(_)) => format!(
@@ -1626,7 +1632,9 @@ fn null_of(ty: &FieldType) -> Option<String> {
         FieldType::IpAddr => "std::net::IpAddr",
         FieldType::PasswordHash => "laravel::hash::PasswordHash",
         FieldType::RememberToken => "laravel::auth::RememberToken",
-        FieldType::Enum(name) => return Some(format!("crate::php::none::<crate::models::{name}>()")),
+        FieldType::Enum(name) => {
+            return Some(format!("crate::php::none::<crate::models::{name}>()"));
+        }
         FieldType::MorphType(_) => return None,
     };
     Some(format!("crate::php::none::<{name}>()"))

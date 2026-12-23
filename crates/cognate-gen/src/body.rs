@@ -3745,7 +3745,7 @@ impl<'c, 'a> T<'c, 'a> {
                     let (x, ty) = self.expr(line, v)?;
                     match field_ty(ft) {
                         Some(t) if t == ty => {
-                            let x = float_binding(x, &ty);
+                            let x = int_binding(float_binding(x, &ty), ft);
                             if *nullable { E::Some(Box::new(x)) } else { x }
                         }
                         _ => {
@@ -7896,6 +7896,22 @@ fn field_ty(ft: &FieldType) -> Option<Ty> {
         FieldType::Json => Ty::Json,
         _ => return None,
     })
+}
+
+/// PHP's whole number for a column narrower than 64 bits (`integer` on PostgreSQL).
+fn int_binding(value: E, ft: &FieldType) -> E {
+    if !matches!(ft, FieldType::I16 | FieldType::I32) {
+        return value;
+    }
+    E::App(Box::new(AppE::Column {
+        value: Box::new(value),
+        col: ColTy {
+            ty: ft.clone(),
+            nullable: false,
+            from_opt: false,
+            encrypted: false,
+        },
+    }))
 }
 
 /// Whether a service's type is PHP's untyped value (an array, `mixed`): what the body holds as

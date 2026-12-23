@@ -9829,6 +9829,40 @@ fn a_model_s_json_is_php_s_or_a_named_501() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// A whole number given to `forceFill()` is written in the width of its column: PostgreSQL's
+/// `integer` is an `i32`.
+#[test]
+fn force_fill_writes_a_number_as_wide_as_its_column() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    let mut opts = options("yard-app");
+    route_middleware::copy(&opts.app_dir, &app);
+    let controller = app.join("app/Http/Controllers/YardController.php");
+    let text = std::fs::read_to_string(&controller).unwrap();
+    let row = "$row = Deck::findOrFail($id);\n        ";
+    let was = format!("{row}$row->update(['tags' => ['z' => 'q/r', 'y' => 2.0, 'x' => 'ığ']]);");
+    assert_eq!(text.matches(&was).count(), 1);
+    let now = format!("{row}$row->forceFill(['hits' => 3, 'freight' => 4])->saveQuietly();");
+    let text = text.replace(&was, &now);
+    std::fs::write(&controller, text).unwrap();
+    opts.app_dir = app;
+    let generated = cognate_gen::generate(&opts).expect("generate");
+    let handler = generated
+        .files
+        .iter()
+        .find(|f| f.path == "src/http/handlers/yard_controller.rs")
+        .map(|f| f.contents.as_str())
+        .unwrap();
+    assert!(
+        handler.contains("cognate_v0 = crate::php::to_i32(3_i64)?;"),
+        "{handler}"
+    );
+    assert!(
+        handler.contains("cognate_v1 = Some(crate::php::to_i32(4_i64)?);"),
+        "{handler}"
+    );
+}
+
 /// cellar-app: a validated array given to a model and a model's delete() do what PHP does, or the
 /// handler answers 501 naming why (`common/model_rows.rs`).
 #[test]

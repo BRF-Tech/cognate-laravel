@@ -150,11 +150,13 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
                 "{what}: {id}"
             );
         }
-        let parts: Vec<&str> = got
-            .report
-            .needs_php
-            .iter()
-            .map(|n| n.part.as_str())
+        // By its name in the report, so the test also compiles where the field is missing.
+        let report = serde_json::to_value(&got.report).unwrap();
+        let parts: Vec<&str> = report["needs_php"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|n| n["part"].as_str())
             .collect();
         assert_eq!(parts, Vec::from_iter(case.kept), "{what}");
         assert_eq!(
