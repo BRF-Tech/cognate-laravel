@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"go.laravel.com/web"
@@ -127,17 +126,8 @@ func pageQuery(raw string) ([]any, error) {
 		if key == "page" {
 			continue
 		}
-		if !trimExcept[key] {
-			value = strings.TrimFunc(value, func(c rune) bool {
-				return unicode.IsSpace(c) || c == '\ufeff' || c == '\u200b' || c == '\u200e'
-			})
-		}
 		// A null keeps the key's place, and http_build_query() leaves it out.
-		if value == "" {
-			out.Set(key, nil)
-			continue
-		}
-		out.Set(key, value)
+		out.Set(key, cleanInput(value, key))
 	}
 	pairs := []any{}
 	for _, p := range out {
