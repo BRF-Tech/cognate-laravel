@@ -187,6 +187,22 @@ require `larastan/larastan` (^3) and `brf-tech/cognate-laravel`; nothing is inst
 run with `--migrate`. The work directory still holds the generated PHPStan config, PHPStan's
 cache and the lazy-loading log.
 
+### Run it with production's configuration
+
+A package's middleware is recorded when the package adds it with the configuration php-facts
+runs with, and the generated app answers `501` on every route that runs one the generator doesn't
+know. The work copy already has `APP_DEBUG=false`, and the middleware is read with
+`APP_ENV=production`, but the other values come from `.env.example`, and `--in-place` uses the
+app's own `.env`. Two development packages to look for there:
+
+- **Clockwork** adds a global middleware while it collects data: with `CLOCKWORK_ENABLE=true`,
+  with "collect data always" on, or, when `CLOCKWORK_ENABLE` isn't set, with `APP_DEBUG=true` on a
+  local host. It adds headers and a cookie to answers. Run php-facts with `CLOCKWORK_ENABLE=false`
+  and `APP_DEBUG=false`, unless production collects too.
+- **Boost** adds `InjectBoost` to the `web` group when `APP_ENV` is `local` or `APP_DEBUG` is
+  `true`: it adds a script to HTML pages. `APP_DEBUG=false` or `BOOST_ENABLED=false` leaves it
+  out.
+
 ### Vendor
 
 `--vendor auto` (default) runs `composer install --no-scripts` in the copy and, if that fails and
