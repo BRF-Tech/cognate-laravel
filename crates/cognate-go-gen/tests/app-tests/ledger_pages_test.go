@@ -114,6 +114,7 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		} else if c.Body != nil {
 			ours, php = res.Body.String(), *c.Body
 		}
+		t.Logf("answered %s %s: %d, %d bytes", c.Method, c.Path, res.Code, len(ours))
 		if res.Code != c.Status || ours != php {
 			t.Errorf("%s %s: %d\n%s\nPHP: %d\n%s", c.Method, c.Path, res.Code, ours, c.Status, php)
 		}

@@ -111,6 +111,7 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
             None if case.get("body").is_none() => (String::new(), ""),
             None => (response.text(), text("body")),
         };
+        println!("answered {} {}: {status}, {} bytes", text("method"), text("path"), ours.len());
         if u64::from(status) != case["status"].as_u64().unwrap() || ours != php {
             wrong.push(format!(
                 "{} {}: {status}\n{ours}\nPHP: {}\n{php}",
