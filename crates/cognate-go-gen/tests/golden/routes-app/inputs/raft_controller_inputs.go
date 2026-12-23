@@ -14,17 +14,15 @@ import (
 // RaftShowInput is from `$request->validate([...])` in `App\Http\Controllers\RaftController@show` (app/Http/Controllers/RaftController.php:11).
 //
 // Who may submit it: anyone (decision `D-1`, an explicit answer, never a default).
-type RaftShowInput struct {
-	Name string
-}
+type RaftShowInput = php.Validated
 
 // ValidateRaftShowInput validates the request's input as PHP's validate() does.
 func ValidateRaftShowInput(r *web.Request) (RaftShowInput, error) {
-	var in RaftShowInput
-	v := php.NewValidator(r)
-	if x, ok := v.Field("name", php.KindText, php.Required, false).(string); ok {
-		in.Name = x
-	}
+	return raftShowInputRules.Validate(r)
+}
 
-	return in, v.Err()
+var raftShowInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "name", Rules: []string{"required", "string"}},
+	},
 }

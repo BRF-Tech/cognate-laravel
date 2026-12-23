@@ -6,27 +6,35 @@
 #![allow(dead_code)]
 
 use laravel::http::Request;
-use laravel::validation::{Sometimes, ValidatesRequest};
+use laravel::validation::ValidatesRequest;
+
+use crate::http::rules::{Input, Rule, Rules};
 
 /// From `$request->validate([...])` in `App\Http\Controllers\YardController@kPicked` (app/Http/Controllers/YardController.php:823).
 ///
 /// cognate: needs_decision. Who may submit it can't be derived from the middleware of
 /// POST api/new/kPicked (no authentication middleware on the route; the method may check access itself). `authorize` refuses every request until a human decides; `anyone` is never
 /// a default.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 pub struct YardKPickedInput {
-    #[validate(required)]
-    pub name: String,
-    pub kind: Option<String>,
+    pub name: Option<serde_json::Value>,
+    pub kind: Option<serde_json::Value>,
 }
 
-impl YardKPickedInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["name", "kind"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = true;
+impl Input for YardKPickedInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+            ("kind", &[Rule::Text("nullable"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }
 
 impl ValidatesRequest for YardKPickedInput {
@@ -40,21 +48,28 @@ impl ValidatesRequest for YardKPickedInput {
 /// cognate: needs_decision. Who may submit it can't be derived from the middleware of
 /// POST api/new/kValid (no authentication middleware on the route; the method may check access itself). `authorize` refuses every request until a human decides; `anyone` is never
 /// a default.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 pub struct YardKValidInput {
-    #[validate(required)]
-    pub name: String,
-    pub kind: Option<String>,
-    pub qty: Sometimes<i64>,
+    pub name: Option<serde_json::Value>,
+    pub kind: Option<serde_json::Value>,
+    pub qty: Option<serde_json::Value>,
 }
 
-impl YardKValidInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["name", "kind", "qty"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = false;
+impl Input for YardKValidInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+            ("kind", &[Rule::Text("nullable"), Rule::Text("string")]),
+            ("qty", &[Rule::Text("sometimes"), Rule::Text("integer")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }
 
 impl ValidatesRequest for YardKValidInput {

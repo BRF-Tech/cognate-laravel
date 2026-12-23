@@ -1401,8 +1401,12 @@ func TestXSRFHeaderTokenOfPHPMadeValues(t *testing.T) {
 // $request->validate([...])'s array as PHP returned it (PHP-made: the scratch app's V cases,
 // rules name, handle, note): the rules' keys the request has, in the rules' order, after the
 // global TrimStrings and ConvertEmptyStringsToNull; a form or a query string as well as JSON.
-func TestValidatedJSONLikePHP(t *testing.T) {
-	keys := []string{"name", "handle", "note"}
+func TestTheValidatedArrayLikePHP(t *testing.T) {
+	rules := RuleSet{Fields: []RuleField{
+		{Key: "name", Rules: []string{"required", "string"}},
+		{Key: "handle", Rules: []string{"required", "string"}},
+		{Key: "note", Rules: []string{"nullable", "string"}},
+	}}
 	for _, c := range []struct {
 		method, target, contentType, body string
 		want                              string
@@ -1415,7 +1419,12 @@ func TestValidatedJSONLikePHP(t *testing.T) {
 		{"POST", "/api/validated?note=q", "application/json", `{"name":"Ada","handle":"ada"}`, `{"name":"Ada","handle":"ada","note":"q"}`},
 	} {
 		r := csrfRequest(c.method, c.target, c.contentType, c.body, nil)
-		if got := JSONEncode(ValidatedJSON(r, keys), 0); got != c.want {
+		in, err := rules.Validate(r)
+		if err != nil {
+			t.Errorf("%s %s %s: %v", c.method, c.target, c.body, err)
+			continue
+		}
+		if got := JSONEncode(in.Array(), 0); got != c.want {
 			t.Errorf("%s %s %s: %s, PHP returns %s", c.method, c.target, c.body, got, c.want)
 		}
 	}
@@ -3763,8 +3772,9 @@ func TestAShapePHPReadsByVersionIsNotHere(t *testing.T) {
 	// A reader answers 501 for it before it reads anything (Render answers NotTranslatedClass
 	// with 501).
 	r := sourceRequest("PUT", map[string]string{"Content-Type": "multipart/form-data; boundary=X"}, 6, false)
-	if e, ok := errors.AsType[*Exception](NewValidator(r).Err()); !ok || !e.InstanceOf(NotTranslatedClass) || !strings.HasPrefix(e.Message, "a non-POST multipart form") {
-		t.Errorf("a validator of a PUT multipart form: %v, want a 501", NewValidator(r).Err())
+	_, err := RuleSet{}.Validate(r)
+	if e, ok := errors.AsType[*Exception](err); !ok || !e.InstanceOf(NotTranslatedClass) || !strings.HasPrefix(e.Message, "a non-POST multipart form") {
+		t.Errorf("a validator of a PUT multipart form: %v, want a 501", err)
 	}
 	if InputNotHere(r) == "" {
 		t.Errorf("InputNotHere of a PUT multipart form: none")

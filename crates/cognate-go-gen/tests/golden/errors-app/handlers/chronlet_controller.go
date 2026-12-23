@@ -468,11 +468,34 @@ func ChronletControllerSaveWstamp(r *web.Request, params []string) *web.Response
 //
 // Routes: `POST chronlets/{chronlet}/update-created_at`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ChronletControllerUpdateCreatedAt(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	chronlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Chronlet", params[0]))
+	}
+	_ = chronlet_key
+	cognate_go1, err := php.Bind[models.Chronlet](r, chronlet_key, "App\\Models\\Chronlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chronlet := cognate_go1
+	_ = chronlet
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go2["created_at"] = cognate_go5
+	cognate_go3 = cognate_go3 || php.OptHeldTimeChanged(cognate_go5, chronlet.CreatedAt)
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		chronlet.CreatedAt = php.FromDB(cognate_go5)
+		chronlet.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }
 
 // ChronletControllerUpdateFstamp is PHP's `App\Http\Controllers\ChronletController@updateFstamp` (app/Http/Controllers/ChronletController.php:113).
@@ -500,55 +523,181 @@ func ChronletControllerUpdateFstamp(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST chronlets/{chronlet}/update-jstamp`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ChronletControllerUpdateJstamp(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	chronlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Chronlet", params[0]))
+	}
+	_ = chronlet_key
+	cognate_go1, err := php.Bind[models.Chronlet](r, chronlet_key, "App\\Models\\Chronlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chronlet := cognate_go1
+	_ = chronlet
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go2["jstamp"] = cognate_go5
+	cognate_go3 = cognate_go3 || php.OptHeldTimeChanged(cognate_go5, chronlet.Jstamp)
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		chronlet.Jstamp = php.FromDB(cognate_go5)
+		chronlet.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }
 
 // ChronletControllerUpdateJstampNull is PHP's `App\Http\Controllers\ChronletController@updateJstampNull` (app/Http/Controllers/ChronletController.php:237).
 //
 // Routes: `POST chronlets/{chronlet}/update-jstamp-null`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ChronletControllerUpdateJstampNull(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	chronlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Chronlet", params[0]))
+	}
+	_ = chronlet_key
+	cognate_go1, err := php.Bind[models.Chronlet](r, chronlet_key, "App\\Models\\Chronlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chronlet := cognate_go1
+	_ = chronlet
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := nil
+	cognate_go2["jstamp"] = cognate_go5
+	cognate_go3 = cognate_go3 || php.OptHeldTimeChanged(cognate_go5, chronlet.Jstamp)
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		chronlet.Jstamp = php.FromDB(cognate_go5)
+		chronlet.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }
 
 // ChronletControllerUpdateJstampText is PHP's `App\Http\Controllers\ChronletController@updateJstampText` (app/Http/Controllers/ChronletController.php:244).
 //
 // Routes: `POST chronlets/{chronlet}/update-jstamp-text`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ChronletControllerUpdateJstampText(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	chronlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Chronlet", params[0]))
+	}
+	_ = chronlet_key
+	cognate_go1, err := php.Bind[models.Chronlet](r, chronlet_key, "App\\Models\\Chronlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chronlet := cognate_go1
+	_ = chronlet
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5, err := php.OptDateFromText(php.InputText(r, "at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go6 := php.OptDBTime(cognate_go5)
+	cognate_go2["jstamp"] = cognate_go6
+	cognate_go3 = cognate_go3 || php.OptHeldTimeChanged(cognate_go6, chronlet.Jstamp)
+	if cognate_go3 {
+		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go7
+		if _, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		chronlet.Jstamp = php.FromDB(cognate_go6)
+		chronlet.UpdatedAt = php.FromDB(cognate_go7)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }
 
 // ChronletControllerUpdateKstamp is PHP's `App\Http\Controllers\ChronletController@updateKstamp` (app/Http/Controllers/ChronletController.php:47).
 //
 // Routes: `POST chronlets/{chronlet}/update-kstamp`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ChronletControllerUpdateKstamp(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	chronlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Chronlet", params[0]))
+	}
+	_ = chronlet_key
+	cognate_go1, err := php.Bind[models.Chronlet](r, chronlet_key, "App\\Models\\Chronlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chronlet := cognate_go1
+	_ = chronlet
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := php.DBTime(php.Now(r))
+	cognate_go2["kstamp"] = cognate_go5
+	cognate_go3 = cognate_go3 || php.HeldTimeChanged(cognate_go5, chronlet.Kstamp)
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		chronlet.Kstamp = php.FromDB(cognate_go5)
+		chronlet.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }
 
 // ChronletControllerUpdateLabelJstamp is PHP's `App\Http\Controllers\ChronletController@updateLabelJstamp` (app/Http/Controllers/ChronletController.php:259).
 //
 // Routes: `POST chronlets/{chronlet}/update-label-jstamp`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ChronletControllerUpdateLabelJstamp(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	chronlet_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Chronlet", params[0]))
+	}
+	_ = chronlet_key
+	cognate_go1, err := php.Bind[models.Chronlet](r, chronlet_key, "App\\Models\\Chronlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chronlet := cognate_go1
+	_ = chronlet
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := "a label"
+	cognate_go2["label"] = cognate_go5
+	cognate_go3 = cognate_go3 || cognate_go5 != chronlet.Label
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go2["jstamp"] = cognate_go7
+	cognate_go3 = cognate_go3 || php.OptHeldTimeChanged(cognate_go7, chronlet.Jstamp)
+	if cognate_go3 {
+		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go8
+		if _, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		chronlet.Label = cognate_go5
+		chronlet.Jstamp = php.FromDB(cognate_go7)
+		chronlet.UpdatedAt = php.FromDB(cognate_go8)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }
 
 // ChronletControllerUpdateLabelQrate is PHP's `App\Http\Controllers\ChronletController@updateLabelQrate` (app/Http/Controllers/ChronletController.php:266).

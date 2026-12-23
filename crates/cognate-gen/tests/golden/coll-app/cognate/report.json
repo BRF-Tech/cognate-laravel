@@ -1096,6 +1096,12 @@
     "wired": {},
     "unwired": {}
   },
+  "needs_php": [
+    {
+      "part": "guard:staff",
+      "why": "users of this session guard log in to PHP"
+    }
+  ],
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",

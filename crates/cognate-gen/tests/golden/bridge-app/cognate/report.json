@@ -435,6 +435,16 @@
     },
     "unwired": {}
   },
+  "needs_php": [
+    {
+      "part": "handler:App\\Http\\Controllers\\OrderController@leave",
+      "why": "`session()->forget()`: through the bridge (POST /_cognate-bridge/session/write), sent with the response; keys `acting_for`, listed in cognate-bridge.session.keys"
+    },
+    {
+      "part": "guard:staff",
+      "why": "users of this session guard log in to PHP"
+    }
+  ],
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",

@@ -813,6 +813,16 @@
     },
     "unwired": {}
   },
+  "needs_php": [
+    {
+      "part": "route:GET|HEAD tenancy/assets/{path?}",
+      "why": "`stancl/tenancy`: The generated app forwards requests under `/tenancy` to the PHP app."
+    },
+    {
+      "part": "tenancy",
+      "why": "PHP resolves the tenant"
+    }
+  ],
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",

@@ -14,24 +14,20 @@ import (
 // NotePageStoreInput is from `$request->validate([...])` in `App\Http\Controllers\NotePageController@store` (app/Http/Controllers/NotePageController.php:20).
 //
 // Who may submit it: any logged-in user, from the route middleware (POST notes: auth).
-type NotePageStoreInput struct {
-	Title string
-	Body  *string
-}
+type NotePageStoreInput = php.Validated
 
 // ValidateNotePageStoreInput validates the request's input as PHP's validate() does.
 func ValidateNotePageStoreInput(r *web.Request) (NotePageStoreInput, error) {
-	var in NotePageStoreInput
 	if !php.LoggedIn(r) {
-		return in, php.HTTP(403, "This action is unauthorized.")
-	}
-	v := php.NewValidator(r)
-	if x, ok := v.Field("title", php.KindText, php.Required, false, php.MaxLength(100)).(string); ok {
-		in.Title = x
-	}
-	if x, ok := v.Field("body", php.KindText, php.Nullable, false).(string); ok {
-		in.Body = &x
+		return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
 	}
 
-	return in, v.Err()
+	return notePageStoreInputRules.Validate(r)
+}
+
+var notePageStoreInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "title", Rules: []string{"required", "string", "max:100"}},
+		{Key: "body", Rules: []string{"nullable", "string"}},
+	},
 }

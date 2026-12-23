@@ -145,11 +145,40 @@ func StampsControllerChildSave(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/stamps/{code}/childUpdate`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func StampsControllerChildUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Child]().Where("label", "=", code), "App\\Models\\Child")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := int64(2)
+	cognate_go2["hits"] = cognate_go5
+	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go3 {
+		if _, err := db.Table("children").Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Hits = cognate_go5
+	}
+	cognate_go6, err := php.Count(r, model.Query[models.Child]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Child]().Where("label", "=", code).WhereNotNull("created_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Child]().Where("label", "=", code).WhereNotNull("updated_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go6}, {Key: "created", Value: cognate_go7}, {Key: "updated", Value: cognate_go8}}, 200)
 }
 
 // StampsControllerPlainCreate is PHP's `App\Http\Controllers\StampsController@plainCreate` (app/Http/Controllers/StampsController.php:158).
@@ -338,7 +367,7 @@ func StampsControllerPlainInserted(r *web.Request, params []string) *web.Respons
 // Routes: `GET|HEAD api/stamps/{code}/plainMass`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - a query that ends this way: QEnd::Update
+// - a query's update() of a model PHP doesn't stamp: App\Models\Plain
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func StampsControllerPlainMass(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -398,11 +427,40 @@ func StampsControllerPlainSave(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/stamps/{code}/plainUpdate`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func StampsControllerPlainUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Plain]().Where("label", "=", code), "App\\Models\\Plain")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := int64(2)
+	cognate_go2["hits"] = cognate_go5
+	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go3 {
+		if _, err := db.Table("plains").Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Hits = cognate_go5
+	}
+	cognate_go6, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code).WhereNotNull("created_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code).WhereNotNull("updated_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go6}, {Key: "created", Value: cognate_go7}, {Key: "updated", Value: cognate_go8}}, 200)
 }
 
 // StampsControllerPlainUpserted is PHP's `App\Http\Controllers\StampsController@plainUpserted` (app/Http/Controllers/StampsController.php:247).
@@ -693,11 +751,30 @@ func StampsControllerStampedInserted(r *web.Request, params []string) *web.Respo
 //
 // Routes: `GET|HEAD api/stamps/{code}/stampedMass`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query that ends this way: QEnd::Update
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func StampsControllerStampedMass(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1 := int64(2)
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3, err := model.Query[models.Stamped]().Where("label", "=", code).Update(r, db.Values{"hits": cognate_go1, "updated_at": cognate_go2})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go3
+	cognate_go4, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go5, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("created_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go6, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("updated_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go4}, {Key: "created", Value: cognate_go5}, {Key: "updated", Value: cognate_go6}}, 200)
 }
 
 // StampsControllerStampedNew is PHP's `App\Http\Controllers\StampsController@stampedNew` (app/Http/Controllers/StampsController.php:58).
@@ -756,11 +833,43 @@ func StampsControllerStampedSave(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET|HEAD api/stamps/{code}/stampedUpdate`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func StampsControllerStampedUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Stamped]().Where("label", "=", code), "App\\Models\\Stamped")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := int64(2)
+	cognate_go2["hits"] = cognate_go5
+	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Stamped]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Hits = cognate_go5
+		row.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("created_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go9, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("updated_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go7}, {Key: "created", Value: cognate_go8}, {Key: "updated", Value: cognate_go9}}, 200)
 }
 
 // StampsControllerStampedUpserted is PHP's `App\Http\Controllers\StampsController@stampedUpserted` (app/Http/Controllers/StampsController.php:108).
@@ -966,11 +1075,43 @@ func StampsControllerUncreatedNew(r *web.Request, params []string) *web.Response
 //
 // Routes: `GET|HEAD api/stamps/{code}/uncreatedUpdate`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func StampsControllerUncreatedUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Uncreated]().Where("label", "=", code), "App\\Models\\Uncreated")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := int64(2)
+	cognate_go2["hits"] = cognate_go5
+	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Uncreated]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Hits = cognate_go5
+		row.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Uncreated]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Uncreated]().Where("label", "=", code).WhereNotNull("created_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go9, err := php.Count(r, model.Query[models.Uncreated]().Where("label", "=", code).WhereNotNull("updated_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go7}, {Key: "created", Value: cognate_go8}, {Key: "updated", Value: cognate_go9}}, 200)
 }
 
 // StampsControllerUndatedCreate is PHP's `App\Http\Controllers\StampsController@undatedCreate` (app/Http/Controllers/StampsController.php:297).
@@ -1160,7 +1301,7 @@ func StampsControllerUndatedInserted(r *web.Request, params []string) *web.Respo
 // Routes: `GET|HEAD api/stamps/{code}/undatedMass`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - a query that ends this way: QEnd::Update
+// - a query's update() of a model PHP doesn't stamp: App\Models\Undated
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func StampsControllerUndatedMass(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -1220,11 +1361,40 @@ func StampsControllerUndatedSave(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET|HEAD api/stamps/{code}/undatedUpdate`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func StampsControllerUndatedUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Undated]().Where("label", "=", code), "App\\Models\\Undated")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := int64(2)
+	cognate_go2["hits"] = cognate_go5
+	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go3 {
+		if _, err := db.Table("undateds").Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Hits = cognate_go5
+	}
+	cognate_go6, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code).WhereNotNull("created_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code).WhereNotNull("updated_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go6}, {Key: "created", Value: cognate_go7}, {Key: "updated", Value: cognate_go8}}, 200)
 }
 
 // StampsControllerUndatedUpserted is PHP's `App\Http\Controllers\StampsController@undatedUpserted` (app/Http/Controllers/StampsController.php:386).

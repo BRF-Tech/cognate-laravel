@@ -23,8 +23,8 @@
   "summary": {
     "units": 48,
     "by_status": {
-      "generated": 26,
-      "partial": 22
+      "generated": 27,
+      "partial": 21
     },
     "by_kind": {
       "error_pages": {
@@ -41,8 +41,7 @@
         "partial": 7
       },
       "input": {
-        "generated": 3,
-        "partial": 1
+        "generated": 4
       },
       "migration": {
         "generated": 1
@@ -73,7 +72,7 @@
     "methods_total": 14,
     "methods_translated": 6,
     "expressions_total": 224,
-    "expressions_translated": 64
+    "expressions_translated": 66
   },
   "units": [
     {
@@ -719,12 +718,6 @@
           "construct": "->…->delete()",
           "location": "app/Http/Controllers/NoteController.php:65",
           "evidence": ""
-        },
-        {
-          "class": "not_yet",
-          "construct": "->delete()",
-          "location": "app/Http/Controllers/NoteController.php:66",
-          "evidence": ""
         }
       ],
       "file": "handlers/note_controller.go",
@@ -733,7 +726,7 @@
         "cut": "app/Http/Controllers/NoteController.php:65",
         "cut_reason": "write",
         "expressions": 7,
-        "expressions_translated": 2,
+        "expressions_translated": 4,
         "methods": 1,
         "methods_translated": 0
       }
@@ -996,16 +989,9 @@
     {
       "kind": "input",
       "id": "input:NoteAttachInput",
-      "status": "partial",
+      "status": "generated",
       "reasons": [
         "authenticated (from POST api/notes/{note}/attachments: auth)"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a validated input",
-          "evidence": "the uploaded file `file`"
-        }
       ],
       "file": "inputs/note_controller_inputs.go",
       "source": "app/Http/Controllers/NoteController.php:73",
@@ -1192,12 +1178,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "->delete()",
-      "count": 1,
-      "first": "app/Http/Controllers/NoteController.php:66"
-    },
-    {
-      "class": "not_yet",
       "construct": "->getClientOriginalName()",
       "count": 1,
       "first": "app/Http/Controllers/NoteController.php:75"
@@ -1225,12 +1205,6 @@
       "construct": "in_array()",
       "count": 1,
       "first": "routes/web.php:20"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: a validated input",
-      "count": 1,
-      "first": null
     },
     {
       "class": "not_yet",
