@@ -4,12 +4,15 @@
 package php
 
 import (
+	"cmp"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"go.laravel.com/config"
+	"go.laravel.com/cookie"
 	"go.laravel.com/web"
 )
 
@@ -143,35 +146,97 @@ func PrepareEmpty(h http.Header, status int) {
 	}
 }
 
-// CookieExpiry gives a cookie with Max-Age alone, as Laravel Go's are (the session's, XSRF-TOKEN),
-// the `expires` Symfony's Cookie::__toString writes beside it: now plus Max-Age, or a year and a
-// second ago for a cookie being deleted.
-func CookieExpiry(h http.Header, now time.Time) {
-	for i, cookie := range h["Set-Cookie"] {
-		pair, rest, ok := strings.Cut(cookie, ";")
-		if !ok {
+// SendCookies writes a response's cookies, those in its Set-Cookie headers and those attached to
+// it, as Symfony's Cookie::__toString does (phpCookie). Laravel Go writes the attached ones last,
+// in net/http's order: they go into the headers here with the session config's defaults it would
+// give them, and a cookie without a name, which net/http doesn't write, stays in their place. One
+// a browser won't keep is left to Laravel Go, which reports it.
+func SendCookies(r *web.Request, res *web.Response) {
+	now := Now(r.Context())
+	for i, cookie := range res.Header["Set-Cookie"] {
+		res.Header["Set-Cookie"][i] = phpCookie(cookie, now)
+	}
+	attached := res.Cookies()
+	if len(attached) == 0 {
+		return
+	}
+	for _, c := range attached {
+		if len(c.Name)+len("=")+len(cookie.Escape(c.Value)) > 4096 {
+			return
+		}
+	}
+	session := config.From(r).Session
+	for i, c := range attached {
+		sent := *c
+		sent.Value = cookie.Escape(c.Value)
+		sent.Path = cmp.Or(sent.Path, session.Path)
+		sent.Domain = cmp.Or(sent.Domain, session.Domain)
+		sent.SameSite = cmp.Or(sent.SameSite, session.SameSite)
+		switch session.Secure {
+		case config.SecureAlways:
+			sent.Secure = true
+		case config.SecureAuto:
+			sent.Secure = sent.Secure || r.IsSecure()
+		case config.SecureNever:
+		}
+		text := sent.String()
+		if text == "" {
 			continue
 		}
-		age, dated := "", false
-		for part := range strings.SplitSeq(rest, ";") {
-			name, value, _ := strings.Cut(strings.TrimSpace(part), "=")
-			switch strings.ToLower(name) {
-			case "expires":
-				dated = true
-			case "max-age":
-				age = value
-			}
+		// net/http leaves out a domain's first dot; Symfony writes the domain as it is.
+		if domain, dotted := strings.CutPrefix(sent.Domain, "."); dotted {
+			text = strings.Replace(text, "; Domain="+domain, "; Domain=."+domain, 1)
 		}
+		res.Header.Add("Set-Cookie", phpCookie(text, now))
+		attached[i] = &http.Cookie{}
+	}
+}
+
+// phpCookie is a Set-Cookie value in Symfony's order and case of the attributes, with `expires`
+// beside Max-Age: now plus it, or a year and a second ago for a cookie being deleted. One with an
+// attribute Symfony doesn't write stays as it is.
+func phpCookie(cookie string, now time.Time) string {
+	order := []string{"expires", "Max-Age", "path", "domain", "secure", "httponly", "samesite", "partitioned"}
+	pair, rest, _ := strings.Cut(cookie, ";")
+	given := map[string]string{}
+	for part := range strings.SplitSeq(rest, ";") {
+		name, value, _ := strings.Cut(strings.TrimSpace(part), "=")
+		if name == "" {
+			continue
+		}
+		at := slices.IndexFunc(order, func(known string) bool { return strings.EqualFold(known, name) })
+		if at < 0 {
+			return cookie
+		}
+		given[order[at]] = value
+	}
+	if age, ok := given["Max-Age"]; ok && given["expires"] == "" {
 		seconds, err := strconv.Atoi(age)
-		if dated || err != nil {
-			continue
+		if err != nil {
+			return cookie
 		}
 		if seconds <= 0 {
 			seconds = -31536001
 		}
-		at := now.Add(time.Duration(seconds) * time.Second).UTC()
-		h["Set-Cookie"][i] = pair + "; expires=" + at.Format(http.TimeFormat) + ";" + rest
+		given["expires"] = now.Add(time.Duration(seconds) * time.Second).UTC().Format(http.TimeFormat)
 	}
+	out := pair
+	for _, name := range order {
+		value, ok := given[name]
+		if !ok {
+			continue
+		}
+		switch name {
+		case "secure", "httponly", "partitioned":
+			out += "; " + name
+		case "samesite":
+			out += "; samesite=" + strings.ToLower(value)
+		default:
+			out += "; " + name + "=" + value
+		}
+	}
+
+	return out
 }
 
 // PrepareCacheHeaders gives a response the cache headers every PHP response carries: Symfony
