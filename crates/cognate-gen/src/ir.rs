@@ -134,7 +134,12 @@ pub struct HttpSettings {
     pub login: Option<String>,
     /// Where the `guest` middleware sends a logged-in user.
     pub home: String,
+    /// The input the app leaves out of `TrimStrings` ([`TRIM_EXCEPT`] aside), as `Str::is()` takes it.
+    pub trim_except: Vec<String>,
 }
+
+/// The input Laravel's `TrimStrings` leaves as it is.
+pub const TRIM_EXCEPT: &[&str] = &["current_password", "password", "password_confirmation"];
 
 impl Default for HttpSettings {
     fn default() -> Self {
@@ -143,6 +148,7 @@ impl Default for HttpSettings {
             proxies: Vec::new(),
             login: None,
             home: "/".to_owned(),
+            trim_except: Vec::new(),
         }
     }
 }
@@ -747,6 +753,10 @@ pub struct Field {
     pub real4: bool,
     /// Rust defers a SQLite tinyint(1) storage-class check until the value is read.
     pub sqlite_tiny: bool,
+    /// A `json` or `jsonb` column without a cast: PHP's attribute is the column's text. An array
+    /// given to it is `json_encode()`d by an update and refused by an insert, which isn't
+    /// generated.
+    pub json_text: bool,
 }
 
 /// A time or `date` column without a date cast, or whose cast status is unknown
@@ -1090,6 +1100,47 @@ pub struct Input {
     pub auth: Authorization,
     /// Rules that weren't translated, for the doc comment.
     pub untranslated: Vec<String>,
+    /// The call as PHP wrote it, which the generated validator runs.
+    pub rules: PhpRules,
+}
+
+/// `$request->validate($rules, $messages, $attributes)` in PHP's order and spelling. The target's
+/// runtime reads a rule's text as Laravel does, so that what it can't run is refused only for a
+/// request PHP runs it for.
+#[derive(Debug, Clone, Default)]
+pub struct PhpRules {
+    pub fields: Vec<PhpField>,
+    /// The second argument: `field.rule` or `rule`, and its text.
+    pub messages: Vec<(String, String)>,
+    /// The third argument: a field and the name messages give it.
+    pub attributes: Vec<(String, String)>,
+    /// The values the call's `unique` rules leave out ([`PhpRule::Ignoring`]).
+    pub ignored: Vec<crate::php::Expr>,
+    /// Why no request can be validated here: an argument that isn't a literal array of text.
+    pub unread: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PhpField {
+    /// The rule key, dots and `*` included.
+    pub key: String,
+    pub rules: Vec<PhpRule>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PhpRule {
+    /// `max:3`.
+    Text(String),
+    /// `Rule::enum()`: the values of the enum's cases, `whole` when they are ints.
+    Enum { values: Vec<String>, whole: bool },
+    /// `unique:posts,slug` but for the row whose `column` holds [`PhpRules::ignored`]`[at]`.
+    Ignoring {
+        rule: String,
+        column: String,
+        at: usize,
+    },
+    /// A rule object or a closure, by name.
+    Unread(String),
 }
 
 #[derive(Debug, Clone)]

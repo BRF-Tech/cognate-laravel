@@ -264,7 +264,7 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         }
         E::Not(x) => each_call(x, f),
         E::Field(of, _, _) => each_call(of, f),
-        E::InputField(of, _, _) => each_call(of, f),
+        E::InputField(of, ..) => each_call(of, f),
         E::FindOrFail {
             model: _,
             class: _,
@@ -566,12 +566,17 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
         }
         AppE::Attribute { name: _, ty: _ } => {}
         AppE::HasAttribute(_) => {}
-        AppE::Validated(_) => {}
+        AppE::Validated { path: _, ignored } => each_call_in_list(ignored, f),
         AppE::QueryParam(_) => {}
         AppE::RouteParam(_) | AppE::RouteKey { .. } => {}
         AppE::ClientIp => {}
         AppE::Url(x) => each_call(x, f),
-        AppE::ValidatedJson { path: _, keys: _ } => {}
+        AppE::ValidatedJson {
+            path: _,
+            keys: _,
+            ignored,
+        } => each_call_in_list(ignored, f),
+        AppE::NoneOf(_) => {}
         AppE::Booted { class, booted } => made(class, *booted, f),
         AppE::ClassDispatch {
             class,
@@ -608,6 +613,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             nullable: _,
             widen: _,
             time: _,
+            json: _,
         } => each_call(of, f),
         AppE::MustField {
             of,
@@ -616,6 +622,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             copy: _,
             nullable: _,
             time: _,
+            json: _,
         } => each_call(of, f),
         AppE::Widen(x, _) => each_call(x, f),
         AppE::Query(q) => each_call_in_query(q, f),
@@ -626,7 +633,32 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             many: _,
             wrap: _,
         } => each_call(of, f),
-        AppE::Create { model: _, fields } => each_call_in_pairs(fields, f),
+        AppE::Create {
+            model: _,
+            fields,
+            held: _,
+            sent,
+        } => {
+            each_call_in_pairs(fields, f);
+            each_call_in_pairs(sent, f);
+        }
+        AppE::Held {
+            of,
+            columns: _,
+            left: _,
+            when,
+            sent,
+            moved,
+        } => {
+            each_call_in_pairs(sent, f);
+            for (_, _, c) in moved {
+                each_call(c, f);
+            }
+            each_call(of, f);
+            if let Some(w) = when {
+                each_call(w, f);
+            }
+        }
         AppE::RefMut { var: _, model: _ } => {}
         AppE::Upsert(u) => each_call_in_upsert(u, f),
         AppE::Column { value, col: _ } => each_call(value, f),
@@ -711,6 +743,7 @@ fn each_call_in_upsert(u: &Upsert, f: &mut OnCall<'_>) {
         with_created: _,
         mutable: _,
         created_raw: _,
+        held: _,
         changes,
         before,
         draft_defaults: _,
@@ -1193,7 +1226,9 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             touch,
             on_updated,
             changes,
+            sent,
         } => {
+            each_call_in_pairs(sent, f);
             for (_, x, _) in sets {
                 each_call(x, f);
             }

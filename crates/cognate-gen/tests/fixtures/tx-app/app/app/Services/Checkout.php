@@ -29,7 +29,7 @@ final class Checkout
     /** The order with this number, opened again: a new one, or the old one one revision on. */
     public function reopen(string $number): Order
     {
-        $order = Order::firstOrCreate(['number' => $number], ['total' => 0, 'status' => 'open']);
+        $order = Order::firstOrCreate(['number' => $number], ['total' => 0, 'status' => 'open', 'revision' => 0]);
         if (! $order->wasRecentlyCreated) {
             $this->bump($order);
         }

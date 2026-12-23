@@ -9,7 +9,6 @@
 use laravel::prelude::*;
 
 use crate::models::*;
-use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\LockerController@badge` (app/Http/Controllers/LockerController.php:18).
 ///
@@ -41,8 +40,11 @@ pub async fn perks(Params(code): Params<String>) -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/lockers/{code}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn store(Params(code): Params<String>) -> laravel::Result<Response> {
-    let locker = laravel::model::create!(Locker { code: code.clone(), contents: Some(serde_json::json!({ "coat": (1_i64), "path": ("a/b".to_owned()) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.with_status(201))
+/// cognate: body not translated (not translated yet: write of a column the model doesn't map).
+/// - write of a column the model doesn't map at app/Http/Controllers/LockerController.php:27: `Locker::contents`: the model leaves it out (its cast `collection` isn't modelled exactly on a `text` column)
+/// - undefined variable at app/Http/Controllers/LockerController.php:29: `$locker`
+/// - undefined variable at app/Http/Controllers/LockerController.php:29: `$locker`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn store() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@store isn't translated (see cognate/report.json)"))
 }

@@ -67,12 +67,14 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | | Laravel Rust 0.5.0 | Laravel Go 0.5.0 |
 |---|---|---|
 | Routes, middleware, inline `validate()`, handlers | Translated by rules; other constructs answer 501 | Fewer constructs than Rust |
+| Validation rules | The common rules run as Laravel runs them: on the value as it was sent, in the rules' order, with its English messages. Any other rule answers 501 | The same |
+| Laravel's own routes (`/up`, `sanctum/csrf-cookie`, `Route::view()`) | Yes; forwarded to PHP where the app listens to the health event or the route's settings can't be read | The same |
 | Form requests | 501 | 501 |
 | Models and relations | Yes; some relations in JSON answer 501 | Fewer: only belongs-to, has-one and has-many relations load |
-| Models with `SoftDeletes`, or a package trait such as `HasApiTokens` | 501 where the model is used | 501 where the model is used |
+| Models with `SoftDeletes`, or a package trait other than Sanctum's `HasApiTokens` | 501 where the model is used | 501 where the model is used |
 | `create([...])`, `update([...])` with the keys written out | Yes; some cases answer 501 | Yes; more cases answer 501 |
-| `create($data)`, `update($data)` with a whole array | 501 | 501 |
-| `$model->delete()` | 501 | 501 |
+| `create($data)`, `update($data)`, `fill($data)` with a whole array | Yes, for the array `$request->validate([...])` returned, changed or not; 501 for any other array | The same |
+| `$model->delete()`, `destroy($id)` | Yes; 501 when an observer listens to `deleting`, or its `deleted` can't be translated | The same |
 | `paginate()` | 501 | 501 |
 | API resources | 501 | 501 |
 | `redirect()->with(...)` | 501 | 501 |
@@ -87,10 +89,11 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 
 Some limits to know first:
 
+- The generators write code for SQLite and PostgreSQL. `--database` stops at any other URL, MySQL and MariaDB among them. Support for those two is planned.
 - Feature tests, event listeners, notifications and mail aren't generated.
 - Dynamic PHP, such as `eval` or a method name computed at run time, is mostly reported and not translated.
 - The generated app doesn't share PHP's session store. Without the bridge, a user logged in to PHP is a guest there.
-- Some answers differ in form: JSON columns are escaped differently in the database, some error pages aren't PHP's, and request body limits are the target framework's.
+- Some answers differ in form: some error pages aren't PHP's, and request body limits are the target framework's.
 
 The full lists: [Rust and shared limits](docs/generate.md#limitations), [what Go doesn't render yet](docs/go.md#what-the-laravel-go-target-doesnt-render-yet).
 

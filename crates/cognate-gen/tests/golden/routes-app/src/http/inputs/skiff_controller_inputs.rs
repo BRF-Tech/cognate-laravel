@@ -7,48 +7,69 @@
 
 use laravel::http::UploadedFile;
 
+use crate::http::rules::{Input, Rule, Rules};
+
 /// From `$request->validate([...])` in `App\Http\Controllers\SkiffController@store` (app/Http/Controllers/SkiffController.php:11).
 ///
 /// cognate: decision `D-2` (fixture, 2026-12-10; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 #[validate(anyone)]
 pub struct SkiffStoreInput {
-    #[validate(required)]
-    pub name: String,
-    #[validate(one_of(["sloop", "ketch"]))]
-    pub rig: Option<String>,
-    #[validate(not_one_of(["steel", "iron"]))]
-    pub hull: Option<String>,
+    pub name: Option<serde_json::Value>,
+    pub rig: Option<serde_json::Value>,
+    pub hull: Option<serde_json::Value>,
 }
 
-impl SkiffStoreInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["name", "rig", "hull"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = true;
+impl Input for SkiffStoreInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+            ("rig", &[Rule::Text("nullable"), Rule::Text("in:sloop,ketch")]),
+            ("hull", &[Rule::Text("nullable"), Rule::Text("not_in:steel,iron")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }
 
 /// From `$request->validate([...])` in `App\Http\Controllers\SkiffController@attach` (app/Http/Controllers/SkiffController.php:18).
 ///
 /// cognate: decision `D-3` (fixture, 2026-12-10; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 #[validate(anyone)]
 pub struct SkiffAttachInput {
-    #[validate(required)]
-    pub name: String,
-    #[validate(required)]
-    pub doc: UploadedFile,
+    pub name: Option<serde_json::Value>,
+    pub doc: Option<UploadedFile>,
 }
 
-impl SkiffAttachInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["name", "doc"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = false;
+impl Input for SkiffAttachInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+            ("doc", &[Rule::Text("required"), Rule::Text("file")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
+    const FILES: &'static [&'static str] = &["doc"];
+
+    fn files(&self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if self.doc.is_some() {
+            out.push("doc");
+        }
+        out
+    }
 }

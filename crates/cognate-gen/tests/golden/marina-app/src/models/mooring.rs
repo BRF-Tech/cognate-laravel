@@ -15,7 +15,7 @@ pub struct Mooring {
     pub code: String,
     pub label: String,
     pub depth_m: i64,
-    pub gear: Option<serde_json::Value>,
+    pub gear: Option<crate::php::PhpJson>,
     pub active: bool,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,

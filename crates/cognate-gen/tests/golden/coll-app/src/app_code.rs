@@ -17,16 +17,16 @@ pub async fn card_controller_face(mut code: String, mut side: String) -> laravel
     let Some(shelf) = shelf.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };
-    let card = serde_json::json!({ "side": (crate::php::json_leaf(&(side.clone()))?), "title": (crate::php::json_leaf(&(shelf.name.clone()))?), "labels": (crate::php::json_leaf(&(shelf.labels.clone()))?), "ratio": (1.5_f64), "whole": (2.0_f64), "note": ("a/b <c> & 'd'".to_owned()) });
+    let card = serde_json::json!({ "side": (crate::php::json_leaf(&(side.clone()))?), "title": (crate::php::json_leaf(&(shelf.name.clone()))?), "labels": (crate::php::json_leaf(&(crate::php::json_of(shelf.labels.clone())))?), "ratio": (1.5_f64), "whole": (2.0_f64), "note": ("a/b <c> & 'd'".to_owned()) });
     return Ok({ /* view names: cards.front, cards.back; `$side` of the private method CardController::face() (app/Http/Controllers/CardController.php:31): every call passes a literal ('cards.front' at app/Http/Controllers/CardController.php:15, 'cards.back' at app/Http/Controllers/CardController.php:20); nothing else calls it, and it doesn't change `$side` */ let cognate_view: String = side.clone(); match cognate_view.as_str() { "cards.back" => laravel::view::view(cognate_view.clone(), serde_json::json!({ "shelf": (crate::php::view_float(&(shelf.clone()))?), "card": (crate::php::view_float(&(card.clone()))?) })).into_response(), "cards.front" => { let cognate_data = serde_json::json!({ "shelf": (crate::php::view_float(&(shelf.clone()))?), "card": (crate::php::view_float(&(card.clone()))?) }); let cognate_call_0 = async { Ok::<serde_json::Value, laravel::Error>(serde_json::json!(crate::php::view_float(&(crate::app_code::shelf_caption(shelf.clone(), "en".to_owned()).await?))?)) }.await; let cognate_call_1 = async { Ok::<serde_json::Value, laravel::Error>(serde_json::json!(crate::php::view_float(&(crate::app_code::shelf_caption(shelf.clone(), "fr".to_owned()).await?))?)) }.await; crate::views::render(&cognate_view, cognate_data, vec![crate::views::call(0, &["resources/views/cards/front.blade.php"], cognate_call_0), crate::views::call(1, &["resources/views/cards/front.blade.php"], cognate_call_1)])? }, _ => return Err(crate::errors::Exception::app(&["InvalidArgumentException", "LogicException", "Exception", "Throwable"], match cognate_view.split_once("::") { Some((cognate_ns, _)) if !["catalog"].contains(&cognate_ns) => format!("No hint path defined for [{cognate_ns}]."), _ => format!("View [{cognate_view}] not found.") }, Vec::new())), } });
 }
 
 /// PHP: `App\Http\Controllers\ShelfController::cardOf` (app/Http/Controllers/ShelfController.php:94).
 pub async fn shelf_controller_card_of(mut book: Book) -> laravel::Result<serde_json::Value> {
     let shelf = { let cognate_of = book.clone(); Shelf::query().filter(Shelf::id.eq(cognate_of.shelf_id)).first().await? };
-    let labels = match crate::php::must(shelf.clone(), "labels")?.labels { Some(value) => value, None => serde_json::json!([]) };
+    let labels = match crate::php::json_of(crate::php::must(shelf.clone(), "labels")?.labels) { Some(value) => value, None => serde_json::json!([]) };
     let others = crate::php::coll_values(&serde_json::json!(crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&crate::php::unwrap_or_default(match shelf.clone() { Some(cognate_of) => Some(Book::query().filter(Book::shelf_id.eq(cognate_of.id)).order_by(Book::title).get().await?), None => None })).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "title": (crate::php::json_leaf(&(b.title.clone()))?), "price": (crate::php::json_leaf(&(b.price))?) }))); } crate::php::keyed_array(cognate_out) }))?))?;
-    return Ok(serde_json::json!({ "book": (crate::php::json_leaf(&(book.title.clone()))?), "shelf": (crate::php::json_leaf(&(crate::php::must(shelf.clone(), "name")?.name))?), "span": (crate::php::json_leaf(&(crate::php::json_int(crate::php::json_or(crate::errors::json_get(&labels.clone(), "span", false)?, serde_json::json!(3_i64)))?))?), "labels": (crate::php::json_leaf(&(crate::php::must(shelf.clone(), "labels")?.labels))?), "others": (crate::php::json_leaf(&(others.clone()))?) }));
+    return Ok(serde_json::json!({ "book": (crate::php::json_leaf(&(book.title.clone()))?), "shelf": (crate::php::json_leaf(&(crate::php::must(shelf.clone(), "name")?.name))?), "span": (crate::php::json_leaf(&(crate::php::json_int(crate::php::json_or(crate::errors::json_get(&labels.clone(), "span", false)?, serde_json::json!(3_i64)))?))?), "labels": (crate::php::json_leaf(&(crate::php::json_of(crate::php::must(shelf.clone(), "labels")?.labels)))?), "others": (crate::php::json_leaf(&(others.clone()))?) }));
 }
 
 /// PHP: `App\Models\Book::priceTag` (app/Models/Book.php:22).
@@ -36,12 +36,12 @@ pub async fn book_price_tag(mut cognate_this: Book) -> laravel::Result<String> {
 
 /// PHP: `App\Models\Shelf::caption` (app/Models/Shelf.php:28).
 pub async fn shelf_caption(mut cognate_this: Shelf, mut lang: String) -> laravel::Result<String> {
-    return Ok(crate::php::strict_text(crate::php::json_or(crate::php::json_get_key(crate::php::opt_json(cognate_this.labels.clone()), serde_json::json!(crate::php::json_leaf(&(lang.clone()))?))?, serde_json::json!(crate::php::json_leaf(&(cognate_this.name.clone()))?)))?);
+    return Ok(crate::php::strict_text(crate::php::json_or(crate::php::json_get_key(crate::php::opt_json(crate::php::json_of(cognate_this.labels.clone())), serde_json::json!(crate::php::json_leaf(&(lang.clone()))?))?, serde_json::json!(crate::php::json_leaf(&(cognate_this.name.clone()))?)))?);
 }
 
 /// PHP: `App\Models\Shelf::nameIn` (app/Models/Shelf.php:22).
 pub async fn shelf_name_in(mut cognate_this: Shelf, mut locale: String) -> laravel::Result<String> {
-    return Ok(crate::php::strict_text(crate::php::json_or(crate::php::json_get_key(crate::php::opt_json(cognate_this.labels.clone()), serde_json::json!(crate::php::json_leaf(&(locale.clone()))?))?, serde_json::json!(crate::php::json_leaf(&(cognate_this.name.clone()))?)))?);
+    return Ok(crate::php::strict_text(crate::php::json_or(crate::php::json_get_key(crate::php::opt_json(crate::php::json_of(cognate_this.labels.clone())), serde_json::json!(crate::php::json_leaf(&(locale.clone()))?))?, serde_json::json!(crate::php::json_leaf(&(cognate_this.name.clone()))?)))?);
 }
 
 /// PHP: `App\Observers\BookObserver::created<Book>` (app/Observers/BookObserver.php:10).
@@ -114,7 +114,7 @@ pub async fn trail_note_book(mut verb: String, mut target: Option<Book>, mut dif
     let Some(member) = member.clone() else {
         return Ok(());
     };
-    let _ = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Book".to_owned()), None => crate::php::null_json() })?, label: crate::app_code::trail_describe_book(target.clone()).await?, changes: Some(diff.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = { let cognate_j0 = crate::php::opt_php_json(diff.clone()); let mut cognate_row = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Book".to_owned()), None => crate::php::null_json() })?, label: crate::app_code::trail_describe_book(target.clone()).await?, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }
 
@@ -124,6 +124,6 @@ pub async fn trail_note_shelf(mut verb: String, mut target: Option<Shelf>, mut d
     let Some(member) = member.clone() else {
         return Ok(());
     };
-    let _ = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Shelf".to_owned()), None => crate::php::null_json() })?, label: crate::app_code::trail_describe_shelf(target.clone()).await?, changes: Some(diff.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = { let cognate_j0 = crate::php::opt_php_json(diff.clone()); let mut cognate_row = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Shelf".to_owned()), None => crate::php::null_json() })?, label: crate::app_code::trail_describe_shelf(target.clone()).await?, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }

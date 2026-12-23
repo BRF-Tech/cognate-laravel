@@ -108,10 +108,7 @@ pub fn query_text(request: &laravel::http::Request, key: &str) -> Option<String>
         }
     }
     found
-        .map(|s| {
-            s.trim_matches(|c: char| c.is_whitespace() || matches!(c, '\u{feff}' | '\u{200b}' | '\u{200e}'))
-                .to_owned()
-        })
+        .map(|s| crate::php::trimmed(key, &s).to_owned())
         .filter(|s| !s.is_empty())
 }
 

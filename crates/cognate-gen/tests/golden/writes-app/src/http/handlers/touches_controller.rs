@@ -75,10 +75,9 @@ pub async fn page_forced(Params(code): Params<String>) -> laravel::Result<Respon
 pub async fn page_increment(Params(code): Params<String>) -> laravel::Result<Response> {
     let mut row = match Page::query().filter(Page::label.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Page", Vec::new())) };
     {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
+        let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = 1_i64;
-        laravel::model::update!(Page::query().filter(Page::id.eq(row.id)) { updated_at: cognate_v0.clone(), hits += cognate_a0 }).await?;
-        row.updated_at = cognate_v0.into();
+        laravel::model::update!(Page::query().filter(Page::id.eq(row.id)) { updated_at: cognate_r0, hits += cognate_a0 }).await?;
         row.hits += cognate_a0;
     }
     Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(i64::try_from(Page::query().filter(Page::label.eq(code.clone())).count().await?).unwrap_or(i64::MAX)))?), "touched": (crate::php::json_finite(&(i64::try_from(Book::query().filter(Book::label.eq(code.clone())).filter(Book::updated_at.is_not_null()).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())

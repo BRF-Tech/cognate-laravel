@@ -12,10 +12,11 @@ use super::*;
 pub struct Format {
     pub id: i64,
     #[column("key")]
+    #[serde(rename = "key")]
     pub key_column: String,
     pub label: String,
     pub revision: String,
-    pub meta: Option<serde_json::Value>,
+    pub meta: Option<crate::php::PhpJson>,
     pub active: bool,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,

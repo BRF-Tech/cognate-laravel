@@ -17,10 +17,8 @@ use crate::http::inputs::skiff_controller_inputs::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::php_input::validate::<SkiffStoreInput>(
-        &mut request, SkiffStoreInput::PHP_ODD_KEYS, SkiffStoreInput::PHP_KEYS, SkiffStoreInput::PHP_QUERY_TEXT,
-    ).await?;
-    Ok(laravel::view::Html::raw(format!("name={}", data.name.clone())).into_response())
+    let data = crate::http::rules::validate::<SkiffStoreInput>(&mut request, &[]).await?;
+    Ok(laravel::view::Html::raw(format!("name={}", crate::http::rules::text("name", data.index("name")?)?)).into_response())
 }
 
 /// PHP: `App\Http\Controllers\SkiffController@attach` (app/Http/Controllers/SkiffController.php:16).
@@ -29,8 +27,6 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn attach(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::php_input::validate::<SkiffAttachInput>(
-        &mut request, SkiffAttachInput::PHP_ODD_KEYS, SkiffAttachInput::PHP_KEYS, SkiffAttachInput::PHP_QUERY_TEXT,
-    ).await?;
-    Ok(laravel::view::Html::raw(format!("name={}", data.name.clone())).into_response())
+    let data = crate::http::rules::validate::<SkiffAttachInput>(&mut request, &[]).await?;
+    Ok(laravel::view::Html::raw(format!("name={}", crate::http::rules::text("name", data.index("name")?)?)).into_response())
 }

@@ -85,6 +85,8 @@ pub struct Upsert {
     /// The raw attributes the create leaves (`getAttributes()`), bound as `cognate_attributes`
     /// before the `created` observers when one reads them (v0.11).
     pub created_raw: Option<super::RawAttrs>,
+    /// What PHP's model holds when it is created (`body_created.rs`).
+    pub held: Option<super::created::Held>,
     /// What the update of a found row changed (`getChanges()`), bound as `cognate_changes` before
     /// the `updated` observers when one reads them (v0.12, `body_changes.rs`).
     pub changes: Option<E>,
@@ -540,9 +542,20 @@ impl T<'_, '_> {
             gap(self, "with a computed array", String::new());
             return None;
         };
-        let value_items: &[php::ArrayItem] = match Expr::positional(args, 1) {
-            None => &[],
-            Some(Expr::Array(v)) => v,
+        let value_items: &[php::ArrayItem] = &match Expr::positional(args, 1) {
+            None => Vec::new(),
+            Some(v) if self.mass_known(v) => {
+                let (items, sent, _) = self.write_items(line, m, &format!("{name}()"), Some(v))?;
+                if let Some((k, _)) = sent.first() {
+                    gap(
+                        self,
+                        "with values the request may leave out",
+                        format!("`{k}`"),
+                    );
+                    return None;
+                }
+                items
+            }
             Some(_) => {
                 gap(
                     self,
@@ -734,6 +747,8 @@ impl T<'_, '_> {
             }
             None => None,
         };
+        let given: Vec<&php::ArrayItem> = find_items.iter().chain(value_items).collect();
+        let held = self.held_after_create(line, m, &given, &fk_fields, true);
         // The observers, on the model the block binds.
         let saved = self
             .vars
@@ -821,6 +836,7 @@ impl T<'_, '_> {
             on_updated,
             on_saved,
             with_created: false,
+            held: Some(held),
             mutable,
             created_raw,
             changes,
@@ -1156,6 +1172,7 @@ impl T<'_, '_> {
             .collect();
         self.vars.insert(var.clone(), Ty::Model(model.clone()));
         self.vars.insert(exists_flag(var), Ty::Bool);
+        self.hold_draft(var, &model);
         let scope = self.scopes.last().copied().unwrap_or(0);
         self.drafts.insert(
             var.clone(),

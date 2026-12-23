@@ -24,7 +24,7 @@ impl SortParcel {
         let Some(parcel) = parcel.clone() else {
             return Ok(());
         };
-        let overweight = crate::php::json_int(crate::php::json_or(crate::errors::json_get(&crate::php::opt_json(parcel.meta.clone()), "overweight_grams", false)?, serde_json::json!(0_i64)))?;
+        let overweight = crate::php::json_int(crate::php::json_or(crate::errors::json_get(&crate::php::opt_json(crate::php::json_of(parcel.meta.clone())), "overweight_grams", false)?, serde_json::json!(0_i64)))?;
         if parcel.depot_id.clone().is_some() && (overweight > 0_i64) {
             let _ = laravel::model::create!(Routing { parcel_ref: parcel.id, depot_ref: (parcel.depot_id.clone()).expect("checked against null above"), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
         }

@@ -13,7 +13,7 @@ pub struct Client {
     pub id: i64,
     pub name: String,
     pub key_hash: String,
-    pub scopes: Option<serde_json::Value>,
+    pub scopes: Option<crate::php::PhpJson>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

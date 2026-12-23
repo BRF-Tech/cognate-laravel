@@ -12,7 +12,7 @@ use super::*;
 pub struct LedgerLine {
     pub id: i64,
     pub event: String,
-    pub diff: Option<serde_json::Value>,
+    pub diff: Option<crate::php::PhpJson>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }
