@@ -620,15 +620,6 @@ fn case_has(case: &Expr, what: &str) -> bool {
     has(crate::enums::CASE) && has(what)
 }
 
-/// `value` with the relations of `paths` loaded on it for a view.
-fn view_load(value: E, many: bool, paths: Vec<Vec<(String, String)>>) -> E {
-    E::App(Box::new(app::AppE::ViewLoad {
-        value: Box::new(value),
-        many,
-        paths,
-    }))
-}
-
 /// The models a view's data gives it, and those their relations reach.
 fn view_models<'a>(app: &'a AppCtx<'_>, tys: &[Ty]) -> Vec<&'a crate::ir::Model> {
     fn models_of(ty: &Ty, out: &mut Vec<String>) {
@@ -4994,6 +4985,7 @@ impl T<'_, '_> {
                             if self.view_uncast_times(line, m, k, &entry.reads) {
                                 ok = false;
                             }
+                            let loaded = self.loaded_of(&i.value).unwrap_or_default();
                             for (var, prop) in &entry.reads {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
@@ -5002,7 +4994,7 @@ impl T<'_, '_> {
                                 }
                                 match rels.get(prop) {
                                     Some(f) => {
-                                        if !load.contains(f) {
+                                        if !load.contains(f) && !loaded.contains(prop) {
                                             load.push(f.clone());
                                         }
                                     }
@@ -5018,7 +5010,7 @@ impl T<'_, '_> {
                                 }
                             }
                             if !deep.is_empty() {
-                                view_load(v, false, deep)
+                                self.view_load(line, v, false, deep)?
                             } else if load.is_empty() {
                                 v
                             } else {
@@ -5041,7 +5033,8 @@ impl T<'_, '_> {
                             self.page_view(&v)?
                         }
                         Ty::Models(_) if !deep.is_empty() => {
-                            self.json(view_load(v, true, deep), &ty)
+                            let v = self.view_load(line, v, true, deep)?;
+                            self.json(v, &ty)
                         }
                         _ => self.json(v, &ty),
                     };
@@ -5155,7 +5148,7 @@ impl T<'_, '_> {
                 continue;
             }
             let done = done.join(".");
-            if self.relation_path(root, &done) || (one && !done.contains('.')) {
+            if self.relation_reach(root, &done) || (one && !done.contains('.')) {
                 wanted.insert(done);
             } else {
                 wrong.push((
@@ -5188,13 +5181,9 @@ impl T<'_, '_> {
                 else {
                     continue;
                 };
-                linked |= r.kind == crate::ir::RelationKind::BelongsToMany;
-                if !r.order.is_empty() && one && steps.len() == 1 {
-                    wrong.push((
-                        "view reads a relation defined with an order",
-                        format!("`${key}`: `{p}` in {source}"),
-                    ));
-                }
+                linked |= r.kind == crate::ir::RelationKind::BelongsToMany
+                    || !r.order.is_empty()
+                    || app.model(&r.target).is_some_and(|m| m.soft);
             }
         }
         if wrong.is_empty() && *ty == Ty::OptModel(root.clone()) && !wanted.is_empty() {
@@ -5216,6 +5205,24 @@ impl T<'_, '_> {
             .iter()
             .filter(|p| !wanted.iter().any(|q| q.starts_with(&format!("{p}."))));
         longest.map(|p| self.relation_steps(root, p)).collect()
+    }
+
+    /// `value` with the relations of `paths` loaded on it for a view, each in the order its
+    /// definition gives.
+    fn view_load(
+        &mut self,
+        line: u32,
+        value: E,
+        many: bool,
+        paths: Vec<Vec<(String, String)>>,
+    ) -> Option<E> {
+        let clauses = self.relation_orders(line, &paths)?;
+        Some(E::App(Box::new(app::AppE::ViewLoad {
+            value: Box::new(value),
+            many,
+            paths,
+            clauses,
+        })))
     }
 
     /// Whether the handler's `$model->load(..)` loaded `path` on the variable `value`, in a block
@@ -5701,6 +5708,7 @@ impl T<'_, '_> {
                             if self.view_uncast_times(line, m, k, &reads) {
                                 ok = false;
                             }
+                            let loaded = self.loaded_of(&i.value).unwrap_or_default();
                             for (var, prop) in &reads {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
@@ -5709,7 +5717,7 @@ impl T<'_, '_> {
                                 }
                                 match rels.get(prop) {
                                     Some(f) => {
-                                        if !load.contains(f) {
+                                        if !load.contains(f) && !loaded.contains(prop) {
                                             load.push(f.clone());
                                         }
                                     }
@@ -5725,7 +5733,7 @@ impl T<'_, '_> {
                                 }
                             }
                             if !deep.is_empty() {
-                                view_load(v, false, deep)
+                                self.view_load(line, v, false, deep)?
                             } else if load.is_empty() {
                                 v
                             } else {
@@ -5738,7 +5746,8 @@ impl T<'_, '_> {
                             }
                         }
                         Ty::Models(_) if !deep.is_empty() => {
-                            self.json(view_load(v, true, deep), &ty)
+                            let v = self.view_load(line, v, true, deep)?;
+                            self.json(v, &ty)
                         }
                         _ => self.json(v, &ty),
                     };

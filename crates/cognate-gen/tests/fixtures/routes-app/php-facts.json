@@ -1585,6 +1585,121 @@
       {
         "domain": null,
         "method": "GET|HEAD",
+        "uri": "ledger-assets",
+        "name": "ledger.assets",
+        "action": "App\\Http\\Controllers\\LedgerController@assets",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:56",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 76,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-barges/{barge}/loaded",
+        "name": "ledger.barge.loaded",
+        "action": "App\\Http\\Controllers\\LedgerController@loaded",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:61",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 77,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-barges/{barge}/json",
+        "name": "ledger.barge.json",
+        "action": "App\\Http\\Controllers\\LedgerController@json",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:68",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 78,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "ledger-barges/{barge}/when",
+        "name": "ledger.barge.when",
+        "action": "App\\Http\\Controllers\\LedgerController@when",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LedgerController.php:75",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 79,
+        "middleware_expanded": null,
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
         "uri": "flash/done",
         "name": "flash.done",
         "action": "App\\Http\\Controllers\\FlashController@done",
@@ -1604,7 +1719,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 76
+        "order": 80
       },
       {
         "domain": null,
@@ -1628,7 +1743,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 77
+        "order": 81
       },
       {
         "domain": null,
@@ -1652,7 +1767,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 78
+        "order": 82
       },
       {
         "domain": null,
@@ -1676,7 +1791,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 79
+        "order": 83
       },
       {
         "domain": null,
@@ -1700,7 +1815,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 80
+        "order": 84
       },
       {
         "domain": null,
@@ -1724,7 +1839,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 81
+        "order": 85
       },
       {
         "domain": null,
@@ -1748,7 +1863,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 82
+        "order": 86
       },
       {
         "domain": null,
@@ -1772,7 +1887,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 83
+        "order": 87
       },
       {
         "domain": null,
@@ -1796,7 +1911,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 84
+        "order": 88
       },
       {
         "domain": null,
@@ -1820,7 +1935,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 85
+        "order": 89
       },
       {
         "domain": null,
@@ -1844,7 +1959,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 86
+        "order": 90
       }
     ],
     "models": [
@@ -1962,6 +2077,11 @@
           "relations": [
             {
               "name": "anchors",
+              "type": "HasMany",
+              "related": "App\\Models\\Anchor"
+            },
+            {
+              "name": "moorings",
               "type": "HasMany",
               "related": "App\\Models\\Anchor"
             },

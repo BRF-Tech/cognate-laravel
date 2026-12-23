@@ -52,4 +52,30 @@ class LedgerController
     {
         return view('ledger.moored', compact('barge'));
     }
+
+    public function assets()
+    {
+        return view('ledger.assets');
+    }
+
+    public function loaded(Barge $barge)
+    {
+        $barge->load(['anchors' => fn ($q) => $q->where('name', '!=', 'bow')->orderByDesc('id')]);
+
+        return view('ledger.loaded', compact('barge'));
+    }
+
+    public function json(Barge $barge)
+    {
+        $barge->load('moorings.barge', 'anchors');
+
+        return $barge;
+    }
+
+    public function when(Barge $barge)
+    {
+        $barge->load(['anchors' => fn ($q) => $q->where('id', '>', 1)->latest('id')]);
+
+        return response()->json(['barge' => $barge, 'count' => $barge->anchors->count()]);
+    }
 }

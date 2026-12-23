@@ -519,8 +519,7 @@ const PAGINATION_CHOICES: &[&str] = &[
 ];
 
 /// Why the app's `@vite` output can't be reproduced by `crate::views::php_vite` (Laravel 13
-/// `Illuminate/Foundation/Vite.php`, its defaults), if it can't: a `public/hot` file (the dev
-/// server's tags), or app code that customizes Laravel's Vite (`Vite::useCspNonce()`,
+/// `Illuminate/Foundation/Vite.php`, its defaults), if it can't: app code that customizes Laravel's Vite (`Vite::useCspNonce()`,
 /// `useScriptTagAttributes()`, `useStyleTagAttributes()`, `usePreloadTagAttributes()`,
 /// `useIntegrityKey()`, `useBuildDirectory()`, `useManifestFilename()`, `useHotFile()`,
 /// `withEntryPoints()`, `createAssetPathsUsing()`, the prefetch strategies), read in the app's
@@ -542,9 +541,6 @@ fn vite_gap(facts: &Facts) -> Option<String> {
         "useAggressivePrefetching",
         "useWaterfallPrefetching",
     ];
-    if facts.app_dir.join("public/hot").is_file() {
-        return Some("public/hot: the app ships a Vite dev server's hot file".to_owned());
-    }
     app_calls(facts, "Vite", CUSTOMIZE)
         .map(|call| format!("{call}: an app-level Vite customization"))
 }

@@ -509,21 +509,10 @@ fn raise(message: String) -> Error {
 /// `makeStylesheetTagWithAttributes` `:795-804`, `parseAttributes` `:827-835`, values as they are);
 /// `extra` are the script and style tag attributes a package registers (Livewire's
 /// `data-navigate-track`). URLs are `asset("build/<file>")` (`assetPath`, `:930-933`): the app's
-/// URL with the path. A `public/hot` file (Vite's dev server) isn't reproduced: an error.
+/// URL with the path.
 fn vite_tags(entries: &Value, extra: &[(&str, &str)]) -> Result<Value, Error> {
     let config = laravel::config();
     let public = |path: &str| std::path::PathBuf::from(config.app.public_path(path));
-    if public("hot").is_file() {
-        return Err(raise(
-            "a Vite dev server (public/hot) isn't reproduced by the generated app".to_owned(),
-        ));
-    }
-    let path = public("build/manifest.json");
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return Err(raise(format!("Vite manifest not found at: {}", path.display())));
-    };
-    let manifest: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&text)
-        .map_err(|e| raise(format!("Vite manifest at {}: {e}", path.display())))?;
     let entries: Vec<String> = match entries.as_str() {
         Some(one) => vec![one.to_owned()],
         None => entries
@@ -539,13 +528,6 @@ fn vite_tags(entries: &Value, extra: &[(&str, &str)]) -> Result<Value, Error> {
         ["css", "less", "sass", "scss", "styl", "stylus", "pcss", "postcss"]
             .iter()
             .any(|ext| path.ends_with(&format!(".{ext}")))
-    };
-    // A CSS file's manifest entry: (its key, its chunk), or none.
-    let css_chunk = |css: &str| {
-        manifest
-            .iter()
-            .find(|(_, c)| text_of(c, "file").as_deref() == Some(css))
-            .map(|(k, c)| (k.clone(), c.clone()))
     };
     let integrity = |chunk: Option<&serde_json::Value>| chunk.and_then(|c| text_of(c, "integrity"));
     let tag = |url: &str, chunk: Option<&serde_json::Value>| {
@@ -567,6 +549,28 @@ fn vite_tags(entries: &Value, extra: &[(&str, &str)]) -> Result<Value, Error> {
         } else {
             format!("<script {}></script>", text.join(" "))
         }
+    };
+    // The dev server's tags while its `public/hot` names it (`:389-396`, `hotAsset` `:874-877`).
+    if let Ok(server) = std::fs::read_to_string(public("hot")) {
+        let server = server.trim_end_matches([' ', '\t', '\n', '\r', '\0', '\x0b']);
+        let tags: Vec<String> = std::iter::once("@vite/client")
+            .chain(entries.iter().map(String::as_str))
+            .map(|entry| tag(&format!("{server}/{entry}"), None))
+            .collect();
+        return Ok(Value::from_safe_string(tags.concat()));
+    }
+    let path = public("build/manifest.json");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Err(raise(format!("Vite manifest not found at: {}", path.display())));
+    };
+    let manifest: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&text)
+        .map_err(|e| raise(format!("Vite manifest at {}: {e}", path.display())))?;
+    // A CSS file's manifest entry: (its key, its chunk), or none.
+    let css_chunk = |css: &str| {
+        manifest
+            .iter()
+            .find(|(_, c)| text_of(c, "file").as_deref() == Some(css))
+            .map(|(k, c)| (k.clone(), c.clone()))
     };
     let mut tags: Vec<String> = Vec::new();
     // (src, url, chunk): `$preloads` (`:400-457`).

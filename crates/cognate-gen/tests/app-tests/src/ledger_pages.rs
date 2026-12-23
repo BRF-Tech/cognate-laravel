@@ -8,8 +8,26 @@ use laravel::db::{self, AssertSqlSafe};
 use laravel::testing::MakesHttpRequests;
 use serde_json::Value;
 
+fn copy(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let to = to.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy(&entry.path(), &to);
+        } else {
+            std::fs::copy(entry.path(), to).unwrap();
+        }
+    }
+}
+
 fn app() -> laravel::Application {
-    crate::routes_app(&[
+    // A directory of its own: the test writes to the app's `public`.
+    let base = std::env::temp_dir().join(format!("ledger-pages-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let golden = concat!(env!("CARGO_MANIFEST_DIR"), "/../golden/routes-app/resources");
+    copy(golden.as_ref(), &base.join("resources"));
+    crate::routes_app_in(&base, &[
         ("APP_NAME", "Ledgers & co"),
         ("APP_URL", "http://localhost"),
         ("DB_CONNECTION", "orders"),
@@ -29,7 +47,7 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
         "INSERT INTO ports (id, name) VALUES (1, 'Oslo'), (2, 'Bergen')",
         "INSERT INTO barge_port (barge_id, port_id) VALUES (7, 2), (7, 1)",
         "INSERT INTO barges (id, name, created_at) VALUES (7, 'seal''ed', '2024-03-02 21:05:09'), (8, 'bare', '2024-03-02 21:05:09')",
-        "INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern & \"spare\"')",
+        "INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern & \"spare\"'), (3, 7, 'kedge')",
     ] {
         db::default_connection()?
             .query(AssertSqlSafe(sql.to_owned()))
@@ -38,10 +56,17 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
     }
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/ledger-pages.json")).unwrap();
-    assert_eq!(cases.len(), 13);
+    assert_eq!(cases.len(), 20);
     let mut cookies: BTreeMap<String, String> = BTreeMap::new();
     let mut wrong = Vec::new();
+    let public = laravel::config().app.public_path("");
     for case in &cases {
+        let _ = std::fs::remove_dir_all(&public);
+        for (name, text) in case["public"].as_object().unwrap() {
+            let file = public.join(name);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text.as_str().unwrap()).unwrap();
+        }
         let text = |key: &str| case[key].as_str().unwrap();
         let method: laravel::http::Method = text("method").parse().unwrap();
         let sent: Vec<String> = cookies.iter().map(|(k, v)| format!("{k}={v}")).collect();
