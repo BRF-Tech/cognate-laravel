@@ -31,6 +31,11 @@ fn without_now(body: &str) -> String {
     out
 }
 
+/// A body's JSON written one way: PHP escapes `/` and what isn't ASCII, which is the same JSON.
+fn json(body: &str) -> String {
+    serde_json::from_str::<Value>(body).map_or_else(|_| body.to_owned(), |v| v.to_string())
+}
+
 #[laravel::test(app = app)]
 async fn a_resource_answers_as_php(app: laravel::Application) -> laravel::Result<()> {
     let rows: Vec<String> =
@@ -59,7 +64,7 @@ async fn a_resource_answers_as_php(app: laravel::Application) -> laravel::Result
         let response = request.await;
         let (status, body) = (response.status().as_u16(), without_now(&response.text()));
         if u64::from(status) != case["status"].as_u64().unwrap()
-            || body != case["body"].as_str().unwrap()
+            || json(&body) != json(case["body"].as_str().unwrap())
         {
             wrong.push(format!("{status} {body}\n  PHP: {case}"));
         }
