@@ -2218,6 +2218,24 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.fails(&format!("auth.Login(r, &{t}, {})", bare(remember)));
                 Ok(nothing())
             }
+            LoginE::May { user, var, allowed } => {
+                let (user, ty) = self.expr(user)?;
+                let Ty::OptModel(model) = ty else {
+                    return unsupported("a guest's question", format!("{ty:?}"));
+                };
+                let t = self.temp();
+                self.line(&format!("{t} := false"));
+                self.line(&format!("if {user} != nil {{"));
+                self.depth += 1;
+                self.line(&format!("{} := *{user}", local(var)));
+                self.declare(var, Ty::Model(model));
+                let (allowed, ty) = self.expr(allowed)?;
+                let allowed = self.as_bool(allowed, &ty);
+                self.line(&format!("{t} = {}", bare(allowed)));
+                self.depth -= 1;
+                self.line("}");
+                Ok((t, Ty::Bool))
+            }
             LoginE::Logout { model } => {
                 self.model(model)?;
                 self.uses("app/models");

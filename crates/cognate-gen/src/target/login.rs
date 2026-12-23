@@ -28,6 +28,11 @@ pub(super) fn expr_of(l: &LoginE) -> String {
             expr(user),
             expr(remember)
         ),
+        LoginE::May { user, var, allowed } => format!(
+            "match {} {{ Some({var}) => {}, None => false }}",
+            expr(user),
+            expr(allowed)
+        ),
         LoginE::Logout { model: _ } => {
             format!("crate::http::login::logout(&{GUARD_VAR}).await?")
         }

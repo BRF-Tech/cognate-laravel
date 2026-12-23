@@ -22,8 +22,7 @@ pub const GUARD_VAR: &str = "cognate_login";
 /// The call `open` puts where the user is read. No PHP function has a space in its name.
 const READ: &str = "auth user";
 
-/// `Gate::authorize()` and `Gate::allows()` with the user before their own arguments
-/// (`body_gate.rs`).
+/// `Gate::authorize()` and `Gate::allows()` where `open` read their user (`body_gate.rs`).
 pub(super) const AUTHORIZE: &str = "gate authorize";
 pub(super) const ALLOWS: &str = "gate allows";
 
@@ -65,6 +64,12 @@ pub enum LoginE {
     },
     /// `Auth::logout()`.
     Logout { model: String },
+    /// Whether the user, if there is one, may do something: `var` holds it in `allowed`.
+    May {
+        user: Box<E>,
+        var: String,
+        allowed: Box<E>,
+    },
     /// `$request->session()->regenerate()`, `invalidate()` or `regenerateToken()`.
     Session(&'static str),
 }
@@ -173,17 +178,34 @@ fn changes(e: &Expr) -> bool {
     })
 }
 
-/// The gate's question `e` with the user before its arguments.
-fn asks(name: &str, e: &Expr, user: Box<Expr>) -> Expr {
-    let mut args = vec![Arg {
-        name: None,
-        value: *user,
-        spread: false,
-    }];
-    if let Expr::StaticCall { args: a, .. } | Expr::MethodCall { args: a, .. } = e {
-        args.extend(a.iter().cloned());
+/// The gate's question `e` under the name its translation knows.
+fn asks(name: &str, e: &Expr) -> Expr {
+    match e {
+        Expr::StaticCall { args, .. } | Expr::MethodCall { args, .. } => {
+            Expr::Call(name.to_owned(), args.clone())
+        }
+        e => e.clone(),
     }
-    Expr::Call(name.to_owned(), args)
+}
+
+/// `e`, a question to the guard, asked of the variable that holds its user.
+fn of_user(asked: Ask, e: &Expr, user: &str, key: &str, required: bool) -> Expr {
+    let user = || Box::new(Expr::Var(user.to_owned()));
+    match asked {
+        Ask::User => *user(),
+        Ask::Id => Expr::Prop {
+            object: user(),
+            name: key.to_owned(),
+            nullsafe: !required,
+        },
+        Ask::Check if required => Expr::Bool(true),
+        Ask::Guest if required => Expr::Bool(false),
+        Ask::Check => Expr::Binary(BinOp::NotIdentical, user(), Box::new(Expr::Null)),
+        Ask::Guest => Expr::Binary(BinOp::Identical, user(), Box::new(Expr::Null)),
+        Ask::Authorize => asks(AUTHORIZE, e),
+        Ask::Allows => asks(ALLOWS, e),
+        Ask::Denies => Expr::Unary(UnOp::Not, Box::new(asks(ALLOWS, e))),
+    }
 }
 
 fn any(s: &Stmt, f: impl Fn(&Expr) -> bool) -> bool {
@@ -297,26 +319,9 @@ pub fn open(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
     guard.user = Some(name.clone());
     let line = f.body[first].line();
     f.body.retain(|s| alias(s).is_none());
-    let user = || Box::new(Expr::Var(name.clone()));
     let put = |e: &mut Expr| {
         if let Some(asked) = ask(e, &by) {
-            *e = match asked {
-                Ask::User => *user(),
-                Ask::Id => Expr::Prop {
-                    object: user(),
-                    name: key.to_owned(),
-                    nullsafe: !guard.required,
-                },
-                Ask::Check if guard.required => Expr::Bool(true),
-                Ask::Guest if guard.required => Expr::Bool(false),
-                Ask::Check => {
-                    Expr::Binary(BinOp::NotIdentical, user(), Box::new(Expr::Null))
-                }
-                Ask::Guest => Expr::Binary(BinOp::Identical, user(), Box::new(Expr::Null)),
-                Ask::Authorize => asks(AUTHORIZE, e, user()),
-                Ask::Allows => asks(ALLOWS, e, user()),
-                Ask::Denies => Expr::Unary(UnOp::Not, Box::new(asks(ALLOWS, e, user()))),
-            };
+            *e = of_user(asked, e, &name, key, guard.required);
         }
     };
     let captured = |c: &FunctionLike| {
@@ -458,26 +463,30 @@ impl T<'_, '_> {
         if let Expr::MethodCall {
             object,
             method,
+            args,
             nullsafe: false,
-            ..
         } = e
             && matches!(method.as_str(), "can" | "cannot" | "cant")
             && let Expr::Var(v) = &**object
             && self.ctx.app?.guard.borrow().user.as_ref() == Some(v)
         {
-            let asked = asks(ALLOWS, e, object.clone());
-            let Expr::Call(_, args) = &asked else {
-                return None;
-            };
-            let (allowed, ty) = match self.gate_expr(line, args) {
-                Some(answer) => answer,
-                None => return Some(None),
-            };
-            return Some(Some(if method == "can" {
-                (allowed, ty)
-            } else {
-                (E::Not(Box::new(allowed)), ty)
+            let allowed = self.gate_expr(line, args);
+            return Some(allowed.map(|(e, ty)| match method.as_str() {
+                "can" => (e, ty),
+                _ => (E::Not(Box::new(e)), ty),
             }));
+        }
+        // A question `open` didn't see: one a view the handler gives asks.
+        if self.ctx.mode == Mode::Handler
+            && let Some(asked) = ask(
+                e,
+                &Names {
+                    requests: self.request_var.iter().cloned().collect(),
+                    authorizes: false,
+                },
+            )
+        {
+            return Some(self.later(line, e, asked));
         }
         let (method, args) = on_guard(e)?;
         (method == "attempt" && self.ctx.mode == Mode::Handler).then(|| self.attempt(line, args))
@@ -502,6 +511,60 @@ impl T<'_, '_> {
         } else {
             (user, Ty::OptModel(model))
         })
+    }
+
+    /// The guard's user: the variable `open` read it into, or read here.
+    pub(super) fn current_user(&mut self, line: u32) -> Option<(E, Ty)> {
+        let guard = self.ctx.app?.guard.borrow().clone();
+        if let Some(name) = guard.user
+            && let Some(ty) = self.vars.get(&name)
+        {
+            return Some((E::Var(name, ty.clone()), ty.clone()));
+        }
+        let model = self.guard_model(line, "the logged-in user")?;
+        if guard.changes {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "the logged-in user",
+                "asked where the handler also changes who that is".to_owned(),
+            );
+            return None;
+        }
+        self.needs_request = true;
+        self.ctx.app?.own_login.set(true);
+        let user = LoginE::User {
+            model: model.clone(),
+        };
+        Some((E::App(Box::new(AppE::Login(user))), Ty::OptModel(model)))
+    }
+
+    fn later(&mut self, line: u32, e: &Expr, asked: Ask) -> Option<(E, Ty)> {
+        match (asked, e) {
+            (Ask::User, _) => self.current_user(line),
+            (Ask::Check, _) | (Ask::Guest, _) => {
+                let (user, ty) = self.current_user(line)?;
+                Some(match ty {
+                    Ty::Model(_) => (E::Bool(asked == Ask::Check), Ty::Bool),
+                    _ => (
+                        E::IsNull(Box::new(user), asked == Ask::Guest),
+                        Ty::Bool,
+                    ),
+                })
+            }
+            (Ask::Allows | Ask::Denies, Expr::StaticCall { args, .. }) => {
+                let (e, ty) = self.gate_expr(line, args)?;
+                Some(match asked {
+                    Ask::Denies => (E::Not(Box::new(e)), ty),
+                    _ => (e, ty),
+                })
+            }
+            _ => self.login_gap(
+                line,
+                "the logged-in user",
+                "a question asked outside the handler's own code".to_owned(),
+            ),
+        }
     }
 
     /// The model a call that logs in or out is for.

@@ -92,7 +92,7 @@ fn cases() -> Vec<Case> {
             "an ability a guest may ask for",
             &["web"],
             "$note = Note::findOrFail(1);\nGate::authorize('update', $note);\nreturn redirect('/');",
-            Some("a guest may ask"),
+            None,
         ),
         case(
             "a login with a condition on the user",

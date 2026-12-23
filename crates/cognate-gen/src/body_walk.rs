@@ -516,6 +516,14 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
                 each_call(user, f);
                 each_call(remember, f);
             }
+            LoginE::May {
+                user,
+                var: _,
+                allowed,
+            } => {
+                each_call(user, f);
+                each_call(allowed, f);
+            }
             LoginE::Logout { model: _ } => f(Visit::Login),
         },
         AppE::ModelColl(op) => each_call_in_coll(op, f),

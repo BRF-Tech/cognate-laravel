@@ -6,13 +6,15 @@
 //! says no. A question whose answer the generator can't prove is a gap, so its handler answers
 //! `501`; it is never taken for a no.
 
-use super::login::{ALLOWS, AUTHORIZE};
-use super::{E, GapClass, S, T, Ty};
+use super::login::{ALLOWS, AUTHORIZE, LoginE};
+use super::{AppE, E, GapClass, S, T, Ty};
 use crate::cache_store::{in_app, in_packages};
 use crate::facts::Facts;
 use crate::names;
 use crate::php::{Arg, Expr, Stmt, UnOp};
 
+/// The user inside a question a guest may ask.
+const USER: &str = "cognate_user";
 const WHAT: &str = "what the logged-in user may do";
 
 /// Code that changes how Laravel's gate answers a policy's question: a callback before or after
@@ -86,37 +88,83 @@ impl T<'_, '_> {
         Some(self.stmt_inner(&refuse))
     }
 
-    /// Whether the user (the first argument) has the ability (the second).
+    /// Whether the logged-in user has the ability (the first argument): nobody has, as in PHP.
     pub(super) fn gate_expr(&mut self, line: u32, args: &[Arg]) -> Option<(E, Ty)> {
-        match self.ability(args) {
-            Ok((policy, method, args)) => {
-                let (e, ty) = self.call_app(line, &policy, &method, &args, None)?;
-                if ty == Ty::Bool {
-                    return Some((e, ty));
-                }
-                self.gap(
-                    line,
-                    GapClass::NotYet,
-                    WHAT,
-                    format!("`{policy}::{method}()` answers with something else than a boolean"),
-                );
+        let (policy, method, about) = match self.ability(args) {
+            Ok(found) => found,
+            Err(why) => {
+                self.gap(line, GapClass::NotYet, WHAT, why);
+                return None;
             }
-            Err(why) => self.gap(line, GapClass::NotYet, WHAT, why),
+        };
+        let to = |user: &str| {
+            let mut to = vec![arg(Expr::Var(user.to_owned()))];
+            to.extend(about.clone());
+            to
+        };
+        let (user, ty) = self.current_user(line)?;
+        if let (E::Var(v, _), Ty::Model(_)) = (&user, &ty) {
+            return self.asked(line, &policy, &method, &to(v));
         }
+        let Ty::OptModel(model) = ty else {
+            return None;
+        };
+        // PHP asks a method whose user may be null about a guest too.
+        if self
+            .find_method(&policy, &method)
+            .is_some_and(|m| m.params.first().is_none_or(|p| p.nullable))
+        {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                WHAT,
+                format!("`{policy}::{method}()` answers for a guest too"),
+            );
+            return None;
+        }
+        let before = self.vars.insert(USER.to_owned(), Ty::Model(model));
+        let allowed = self.asked(line, &policy, &method, &to(USER));
+        match before {
+            Some(ty) => self.vars.insert(USER.to_owned(), ty),
+            None => self.vars.remove(USER),
+        };
+        let (allowed, ty) = allowed?;
+        let may = LoginE::May {
+            user: Box::new(user),
+            var: USER.to_owned(),
+            allowed: Box::new(allowed),
+        };
+        Some((E::App(Box::new(AppE::Login(may))), ty))
+    }
+
+    fn asked(
+        &mut self,
+        line: u32,
+        policy: &str,
+        method: &str,
+        args: &[Arg],
+    ) -> Option<(E, Ty)> {
+        let (e, ty) = self.call_app(line, policy, method, args, None)?;
+        if ty == Ty::Bool {
+            return Some((e, ty));
+        }
+        self.gap(
+            line,
+            GapClass::NotYet,
+            WHAT,
+            format!("`{policy}::{method}()` answers with something else than a boolean"),
+        );
         None
     }
 
-    /// The policy, its method and that method's arguments.
-    fn ability(&self, args: &[Arg]) -> Result<(String, String, Vec<Arg>), String> {
+    /// The policy, its method, and what the method gets after the user.
+    fn ability(&self, args: &[Arg]) -> Result<(String, String, Option<Arg>), String> {
         let app = self.ctx.app.ok_or("outside the app")?;
-        let [user, ability, on] = args else {
+        let [ability, on] = args else {
             return Err("an ability that isn't asked about one model".to_owned());
         };
         if args.iter().any(|a| a.name.is_some() || a.spread) {
             return Err("named or spread arguments".to_owned());
-        }
-        if !matches!(&user.value, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) {
-            return Err("a guest may ask: the handler has a route without `auth`".to_owned());
         }
         let Expr::Str(ability) = &ability.value else {
             return Err("an ability whose name the generator can't read".to_owned());
@@ -147,9 +195,7 @@ impl T<'_, '_> {
         if self.find_method(&policy, ability).is_none() {
             return Err(format!("`{policy}` has no method `{ability}()`"));
         }
-        let mut to = vec![user.clone()];
-        to.extend(about);
-        Ok((policy, ability.clone(), to))
+        Ok((policy, ability.clone(), about))
     }
 }
 
