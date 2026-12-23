@@ -441,7 +441,7 @@ func renderException(r *web.Request, err error) *web.Response {
 	switch {
 	case e.InstanceOf(ValidationExceptionClasses[0]):
 		if ShouldRenderJSON(r, e) {
-			return JSONResponse(Object{{Key: "message", Value: e.Message}, {Key: "errors", Value: e.Errors}}, http.StatusUnprocessableEntity)
+			return JSONResponse(Object{{Key: "message", Value: e.Message}, {Key: "errors", Value: phpValue(e.Errors)}}, http.StatusUnprocessableEntity)
 		}
 		return RedirectResponse(previousURL(r), http.StatusFound)
 	case e.InstanceOf(AuthenticationClasses[0]):
