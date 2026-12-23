@@ -531,12 +531,16 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
         }
         AppE::Attribute { name: _, ty: _ } => {}
         AppE::HasAttribute(_) => {}
-        AppE::Validated(_) => {}
+        AppE::Validated { path: _, ignored } => each_call_in_list(ignored, f),
         AppE::QueryParam(_) => {}
         AppE::RouteParam(_) | AppE::RouteKey { .. } => {}
         AppE::ClientIp => {}
         AppE::Url(x) => each_call(x, f),
-        AppE::ValidatedJson { path: _, keys: _ } => {}
+        AppE::ValidatedJson {
+            path: _,
+            keys: _,
+            ignored,
+        } => each_call_in_list(ignored, f),
         AppE::Booted { class, booted } => made(class, *booted, f),
         AppE::ClassDispatch {
             class,

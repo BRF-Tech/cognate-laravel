@@ -5,8 +5,11 @@ mod api_not_found;
 mod driver_values;
 mod http_settings;
 mod in_rule;
+mod row_routes;
 mod rules;
 mod stalled_body;
+mod symfony_page;
+mod validate_order;
 
 /// The golden routes-app as its `main` builds it, with `APP_DEBUG` off and `env` on top.
 fn routes_app(env: &[(&str, &str)]) -> laravel::Application {

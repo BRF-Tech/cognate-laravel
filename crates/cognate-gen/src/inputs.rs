@@ -4,9 +4,10 @@
 
 use std::collections::BTreeSet;
 
+use crate::facts::Facts;
 use crate::ir::{self, Authorization, InputType, Presence, Rule};
 use crate::names;
-use crate::php::{self, Expr};
+use crate::php::{self, BinOp, Expr};
 
 /// One `validate()` call found in a body.
 #[derive(Debug, Clone)]
@@ -121,6 +122,7 @@ pub fn input(
     source: String,
     call: &ValidateCall,
     auth: Authorization,
+    facts: &Facts,
 ) -> Result<ir::Input, String> {
     let Expr::Array(items) = &call.rules else {
         return Err("the rules aren't an array literal".to_owned());
@@ -141,7 +143,7 @@ pub fn input(
         };
         let raw = ir::PhpField {
             key: key.clone(),
-            rules: raw_rules(&item.value),
+            rules: raw_rules(&item.value, facts, &mut php_rules.ignored),
         };
         // A key given twice: its first place and its last rules, as in a PHP array.
         match php_rules.fields.iter_mut().find(|f| f.key == *key) {
@@ -288,6 +290,7 @@ fn unanswered(rules: &ir::PhpRules) -> Vec<String> {
         }
         for rule in &f.rules {
             match rule {
+                ir::PhpRule::Enum { .. } | ir::PhpRule::Ignoring { .. } => {}
                 ir::PhpRule::Unread(what) => {
                     out.push(format!("`{}`: a rule object ({what})", f.key));
                 }
@@ -309,10 +312,11 @@ fn unanswered(rules: &ir::PhpRules) -> Vec<String> {
 }
 
 /// A field's rules as PHP reads them: `a|b`, or the items of an array.
-fn raw_rules(value: &Expr) -> Vec<ir::PhpRule> {
-    let one = |e: &Expr| match e {
+fn raw_rules(value: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Vec<ir::PhpRule> {
+    let mut one = |e: &Expr| match e {
         Expr::Str(s) => ir::PhpRule::Text(s.clone()),
-        other => ir::PhpRule::Unread(describe(other)),
+        other => object_rule(other, facts, ignored)
+            .unwrap_or_else(|| ir::PhpRule::Unread(describe(other))),
     };
     match value {
         Expr::Str(s) => s
@@ -321,8 +325,154 @@ fn raw_rules(value: &Expr) -> Vec<ir::PhpRule> {
             .map(|s| ir::PhpRule::Text(s.to_owned()))
             .collect(),
         Expr::Array(list) => list.iter().map(|r| one(&r.value)).collect(),
+        // `'required|unique:posts,slug,'.$post->id`: the last rule alone is computed.
+        Expr::Binary(BinOp::Concat, head, _) if matches!(&**head, Expr::Str(_)) => {
+            let Expr::Str(text) = &**head else {
+                unreachable!()
+            };
+            let mut rules: Vec<&str> = text.split('|').filter(|s| !s.is_empty()).collect();
+            let last = rules.pop().unwrap_or_default().to_owned();
+            let mut computed = value.clone();
+            if let Expr::Binary(_, head, _) = &mut computed {
+                **head = Expr::Str(last);
+            }
+            let mut out: Vec<ir::PhpRule> = rules
+                .into_iter()
+                .map(|s| ir::PhpRule::Text(s.to_owned()))
+                .collect();
+            out.push(one(&computed));
+            out
+        }
         other => vec![one(other)],
     }
+}
+
+/// A rule object, or a `unique` text with a computed row to leave out, as the validator runs it.
+fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::PhpRule> {
+    match e {
+        Expr::Binary(BinOp::Concat, head, id) => {
+            let Expr::Str(rule) = &**head else {
+                return None;
+            };
+            let rule = rule.strip_suffix(',')?;
+            let args = rule.strip_prefix("unique:")?;
+            if args.split(',').count() != 2 || args.contains('"') {
+                return None;
+            }
+            ignored.push((**id).clone());
+            Some(ir::PhpRule::Ignoring {
+                rule: rule.to_owned(),
+                column: "id".to_owned(),
+                at: ignored.len() - 1,
+            })
+        }
+        Expr::StaticCall {
+            class,
+            method,
+            args,
+            ..
+        } if class == RULE => {
+            let list = || {
+                let items: Vec<&Expr> = match args.as_slice() {
+                    [only] => match &only.value {
+                        Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
+                        other => vec![other],
+                    },
+                    all => all.iter().map(|a| &a.value).collect(),
+                };
+                items
+                    .into_iter()
+                    .map(|v| match v {
+                        Expr::Str(s) => Some(format!("\"{}\"", s.replace('"', "\"\""))),
+                        Expr::Int(i) => Some(format!("\"{i}\"")),
+                        _ => None,
+                    })
+                    .collect::<Option<Vec<_>>>()
+            };
+            match method.as_str() {
+                "in" => Some(ir::PhpRule::Text(format!("in:{}", list()?.join(",")))),
+                "notIn" => Some(ir::PhpRule::Text(format!("not_in:{}", list()?.join(",")))),
+                "enum" => enum_rule(Expr::positional(args, 0)?, facts),
+                "unique" | "exists" => {
+                    let table = match Expr::positional(args, 0)? {
+                        Expr::Str(table) => table.clone(),
+                        Expr::ClassConst(class, name) if name == "class" => {
+                            // A model on a connection of its own is looked up there.
+                            let model = facts.models.iter().find(|m| m.class == *class)?;
+                            if facts.models.iter().any(|m| m.connection != model.connection) {
+                                return None;
+                            }
+                            model.table.clone()
+                        }
+                        _ => return None,
+                    };
+                    let column = match Expr::positional(args, 1) {
+                        None => String::new(),
+                        Some(Expr::Str(column)) => format!(",{column}"),
+                        Some(_) => return None,
+                    };
+                    let text = format!("{method}:{table}{column}");
+                    (!text.contains(['"', '\\', '.'])).then_some(ir::PhpRule::Text(text))
+                }
+                _ => None,
+            }
+        }
+        // `Rule::unique('posts')->ignore($post)`.
+        Expr::MethodCall {
+            object,
+            method,
+            args,
+            ..
+        } if method == "ignore" => {
+            let ir::PhpRule::Text(rule) = object_rule(object, facts, ignored)? else {
+                return None;
+            };
+            let column = match Expr::positional(args, 1) {
+                None => "id".to_owned(),
+                Some(Expr::Str(column)) => column.clone(),
+                Some(_) => return None,
+            };
+            if !rule.starts_with("unique:") {
+                return None;
+            }
+            ignored.push(Expr::positional(args, 0)?.clone());
+            Some(ir::PhpRule::Ignoring {
+                rule,
+                column,
+                at: ignored.len() - 1,
+            })
+        }
+        Expr::New { class, args, .. } if class == ENUM => {
+            enum_rule(Expr::positional(args, 0)?, facts)
+        }
+        _ => None,
+    }
+}
+
+const RULE: &str = "Illuminate\\Validation\\Rule";
+const ENUM: &str = "Illuminate\\Validation\\Rules\\Enum";
+
+fn enum_rule(class: &Expr, facts: &Facts) -> Option<ir::PhpRule> {
+    let Expr::ClassConst(class, name) = class else {
+        return None;
+    };
+    let (_, file) = facts.class(class)?;
+    let class = file.class(class)?;
+    let whole = match class.backing.as_deref()? {
+        "int" => true,
+        "string" => false,
+        _ => return None,
+    };
+    let values = class
+        .cases
+        .iter()
+        .map(|(_, value)| match value {
+            Some(Expr::Str(s)) if !whole => Some(s.clone()),
+            Some(Expr::Int(i)) if whole => Some(i.to_string()),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    (name == "class").then_some(ir::PhpRule::Enum { values, whole })
 }
 
 /// `validate()`'s messages or attribute names: a literal array of text, in PHP's order.

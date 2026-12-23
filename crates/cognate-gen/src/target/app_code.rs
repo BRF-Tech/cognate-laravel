@@ -729,11 +729,21 @@ pub fn app_expr(e: &AppE) -> String {
             )
         }
         // PHP's `validate()` (src/http/rules.rs).
-        AppE::Validated(path) => {
-            format!("crate::http::rules::validate::<{path}>(&mut request).await?")
-        }
-        AppE::ValidatedJson { path, .. } => {
-            format!("crate::http::rules::validate::<{path}>(&mut request).await?.all()?")
+        AppE::Validated { path, ignored } | AppE::ValidatedJson { path, ignored, .. } => {
+            let call = |list: &str| {
+                format!("crate::http::rules::validate::<{path}>(&mut request, {list}).await?")
+            };
+            let valid = if ignored.is_empty() {
+                call("&[]")
+            } else {
+                // Read before the request is lent.
+                let list: Vec<String> = ignored.iter().map(top).collect();
+                format!("{{ let ignored = [{}]; {} }}", list.join(", "), call("&ignored"))
+            };
+            match e {
+                AppE::ValidatedJson { .. } => format!("{valid}.all()?"),
+                _ => valid,
+            }
         }
         AppE::PhpGuard { guard, ask } => {
             let user = format!(

@@ -35,6 +35,7 @@ func Options() laravel.Options {
 	php.ErrorViews["429"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["500"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["503"] = php.ErrorView{Before: "\n\n", After: "\n"}
+	php.SymfonyPage = true
 
 	return laravel.Options{
 		Routes:     laravel.Routes{Web: routes.Web, API: routes.API, APIPrefix: "/api", Bare: routes.Bare},

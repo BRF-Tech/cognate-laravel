@@ -158,6 +158,10 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/carbon.go"),
     ),
     (
+        "php/symfony_page.go",
+        include_str!("../../templates/laravel-go/php/symfony_page.go"),
+    ),
+    (
         "php/transaction.go",
         include_str!("../../templates/laravel-go/php/transaction.go"),
     ),
@@ -2478,6 +2482,25 @@ fn bootstrap(
                     quote(after)
                 );
             }
+        }
+        let unconverted: Vec<String> = pages
+            .views
+            .iter()
+            .filter(|(name, frame)| {
+                !pages.refused.contains(name)
+                    && (frame.is_none() || !converted.contains(&format!("errors::{name}")))
+            })
+            .map(|(name, _)| quote(name))
+            .collect();
+        if !unconverted.is_empty() {
+            let _ = writeln!(
+                s,
+                "\tphp.UnconvertedViews = []string{{{}}}",
+                unconverted.join(", ")
+            );
+        }
+        if pages.symfony {
+            s.push_str("\tphp.SymfonyPage = true\n");
         }
         if !pages.refused.is_empty() {
             let list: Vec<String> = pages.refused.iter().map(|n| quote(n)).collect();

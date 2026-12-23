@@ -83,7 +83,7 @@ async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
             let at = |i: usize| case[i].as_u64().map(|n| n as usize);
             let data = &bodies[at(0).unwrap()];
             let php = &answers[at(1).unwrap()];
-            let ours = match check(&rules, data, &Vec::new()).await {
+            let ours = match check(&rules, data, &Vec::new(), &[]).await {
                 Err(error) => {
                     assert_eq!(error.status().as_u16(), 501, "{error}");
                     *left.entry(error.to_string()).or_default() += 1;

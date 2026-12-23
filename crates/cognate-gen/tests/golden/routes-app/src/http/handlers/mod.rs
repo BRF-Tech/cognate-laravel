@@ -4,6 +4,7 @@
 //! Handlers, one module per PHP controller (closures in `closures`).
 
 pub mod anchor_controller;
+pub mod barge_controller;
 pub mod closures;
 pub mod defaults_controller;
 pub mod dispatch;

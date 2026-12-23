@@ -387,6 +387,9 @@ var (
 	// RefusedViews are the `errors::` views whose page depends on the app's Laravel major, which
 	// the generator has no copy of (the report's error_pages unit): they answer 501.
 	RefusedViews []string
+	// UnconvertedViews are the `errors::` views PHP has and this app doesn't (the report's
+	// error_pages unit): Laravel Go's own page answers.
+	UnconvertedViews []string
 	// RendersItself lists the app's exception classes with their own render().
 	RendersItself []string
 	// LoginURL is the path of the app's `login` route; empty when it has none, and PHP's
@@ -463,7 +466,7 @@ func renderException(r *web.Request, err error) *web.Response {
 		res = page
 		renderedAs(r, err, true)
 	} else {
-		// Laravel Go's own page, where PHP renders Symfony's: a page too.
+		// Laravel Go's own page, where the app has none of PHP's: a page too.
 		renderedAs(r, err, true)
 
 		return nil
@@ -497,7 +500,8 @@ func routerMiss(err error) bool {
 	return ok && e.Err == nil && (e.Status == http.StatusNotFound || e.Status == http.StatusMethodNotAllowed)
 }
 
-// errorPage renders getHttpExceptionView: `errors::<status>`, else `errors::<d>xx`.
+// errorPage renders getHttpExceptionView: `errors::<status>`, else `errors::<d>xx`, else Symfony's
+// page (convertExceptionToResponse).
 func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 	for _, class := range RendersItself {
 		if e.InstanceOf(class) {
@@ -506,7 +510,7 @@ func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 	}
 	name := fmt.Sprint(status)
 	view, ok := ErrorViews[name]
-	if !ok && !slices.Contains(RefusedViews, name) {
+	if !ok && !slices.Contains(RefusedViews, name) && !slices.Contains(UnconvertedViews, name) {
 		name = fmt.Sprintf("%dxx", status/100)
 		view, ok = ErrorViews[name]
 	}
@@ -515,6 +519,13 @@ func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 		return HTMLResponse("", http.StatusNotImplemented), true
 	}
 	if !ok {
+		// Without a view PHP renders Symfony's page; with APP_DEBUG on, a debug page. This app's
+		// own 501 isn't an error PHP has a page for.
+		if SymfonyPage && !AppDebug && status >= 400 && status < 600 &&
+			!slices.Contains(UnconvertedViews, name) && !e.InstanceOf(NotTranslatedClass) {
+			return HTMLResponse(symfonyPage(status), status), true
+		}
+
 		return nil, false
 	}
 	data := Object{

@@ -2037,26 +2037,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         // PHP binds the route's models (SubstituteBindings) and coerces the `int` parameters at
         // the action's call before the action validates its input: the leading bindings and
         // coercions first, then the validated input, then the rest.
-        let binds = t
-            .stmts
-            .iter()
-            .take_while(|s| match s {
-                S::Let {
-                    value: E::Bind { .. },
-                    ..
-                } => true,
-                S::Let {
-                    value: E::App(a), ..
-                } => matches!(
-                    &**a,
-                    AppE::Php {
-                        op: "route_int" | "opt_route_int",
-                        ..
-                    }
-                ),
-                _ => false,
-            })
-            .count();
+        let binds = t.bindings();
         for p in t
             .params
             .iter()
@@ -3577,7 +3558,15 @@ impl<'a, 'c> Gen<'a, 'c> {
                     };
                     self.if_else_with(cond, Some((var.clone(), inner, ptr)), some, none)?
                 }
-                AppE::Validated(path) => {
+                AppE::Validated { ignored, .. } | AppE::ValidatedJson { ignored, .. }
+                    if !ignored.is_empty() =>
+                {
+                    return unsupported(
+                        "a `unique` rule that leaves a row out",
+                        String::new(),
+                    );
+                }
+                AppE::Validated { path, .. } => {
                     let name = path.rsplit("::").next().unwrap_or(path);
                     if !self.cx.inputs.contains(name) {
                         return unsupported(
@@ -3592,7 +3581,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 // `$request->validate([...])` as the array PHP returns: the input struct
                 // validates (its 422 as for a validated input), then the keys of its rules the
                 // request has (php.ValidatedJSON).
-                AppE::ValidatedJson { path, keys } => {
+                AppE::ValidatedJson { path, keys, .. } => {
                     let name = path.rsplit("::").next().unwrap_or(path);
                     if !self.cx.inputs.contains(name) {
                         return unsupported(
