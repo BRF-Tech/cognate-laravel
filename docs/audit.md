@@ -136,7 +136,9 @@ they read recorded responses in `crates/cognate-audit/tests/fixtures/crates-cach
 ## The estimate (rough heuristic)
 
 > A rough heuristic, not a measurement. It says where the work is, not how long it takes.
-> Rules version 1.
+> Rules version 1. It is older than the generators, which translate many services by rules and never
+> use an LLM: for what is generated today, read the report of `cargo cognate generate`
+> ([generate.md](generate.md#the-report-cognategenerate2)). `llm` stays as the bucket's name in the schema.
 
 Each unit (file, tests left out) lands in one bucket. Percentages are given by units and by
 lines.

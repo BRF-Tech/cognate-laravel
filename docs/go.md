@@ -695,14 +695,14 @@ translate) are listed per statement either way.
 The constructs the target doesn't render yet:
 
 - app-level rules (`body_app`) beyond those rendered: `save()` and field writes on a model an
-  app function is passed (`FnParam.by_ref`, `AppE::RefMut`), upserts, Carbon arithmetic
-  (`Clock`), records and value objects, `Cache::remember()`, an exception value built from a
+  app function is passed (`FnParam.by_ref`, `AppE::RefMut`), some upserts, some Carbon
+  operations (`Clock`), records and value objects, `Cache::remember()`, an exception value built from a
   caught one (`AppE::Exc`, `body_try::ExcE`), some `AppE::Php` operations (the rendered ones are
   in `templates/php/values.go` and `templates/php/coll.go`); workers, console, the HTTP client,
   jobs, commands, policies, controller helpers, `encrypted` casts of other types than text
   (`encrypted:array`, ...), keys a model generates (HasUuids);
-- route dispatchers, served disks (`storage`), `throttle`, `verified`, `signed`; session writes
-  (`SessionWrite`), adapter calls (`PackageCall`); a translated middleware whose body has one of
+- route dispatchers, served disks (`storage`), `throttle`, `verified`, `signed`; adapter calls
+  (`PackageCall`); a translated middleware whose body has one of
   the above fails closed, and so does Cognate's stub for a middleware it didn't translate;
 - morph and many-to-many relations, ordered relations; views that call model methods or
   `@vite`, computed view names; uploaded files in inputs, the `filled` rule;
@@ -996,7 +996,7 @@ seats were running, so load is recorded rather than controlled).
 
 Measured on 2026-12-05: the Laravel Go target as of this commit (cognate-gen at Cognate `0bffa9c`)
 against Cognate v0.12's Rust target (`0f087e1`), both pilots, the same inputs and recordings
-(build machine chains pilot-go16 and pilot-go17 for Go; v0.12's own runs for Rust).
+(one build machine for Go; v0.12's own runs for Rust).
 
 **In short.** Everything the Go app answers matches PHP: every Go FAIL on both pilots is a
 fail-closed 501, with no 500, no status difference and no body difference. Pilot 2's tests pass
@@ -1207,8 +1207,8 @@ same from Go ([The bridge's Go client](#the-bridges-go-client)).
 Burak's decision of 2026-12-06 makes both targets primary; this phase brings the Go target to
 Cognate v0.12's results on both pilots, recording by recording. Every round is measured the way the
 trial was (the same inputs, recordings and judge), next to the baseline: **P0**, the trial's
-measured round reproduced exactly on a new build machine (pilot-p0-vou, pilot-p0-prak: every
-category of every recording equal to pilot-go16/17).
+measured round reproduced exactly on a new build machine (every category of every recording
+equal to the trial's).
 
 | Round | What it adds | Pilot 1 tests (old / new recording) | Pilot 1 smoke11, v12 | Pilot 2 |
 |---|---|---|---|---|

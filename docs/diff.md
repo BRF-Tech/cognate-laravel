@@ -11,8 +11,8 @@ The targets:
 - **secondary**: the same PHP app, started a second time. Whatever already differs between
   primary and secondary is noise: random tokens, UUIDs, file names, the wall clock. This is
   Diffy's pattern. Those fields are filtered from the candidate's differences.
-- **candidate**: anything with an HTTP base URL. Today that is another PHP copy (to prove
-  the harness catches a change); later it is the Laravel Rust port of the app.
+- **candidate**: anything with an HTTP base URL. That is a generated Laravel Rust or
+  Laravel Go app, or another PHP copy (to prove the harness catches a change).
 
 ```text
  feature tests ──record──▶ recording/ ──replay──▶ primary   ─┐
@@ -137,8 +137,8 @@ listed under `paths`, its value isn't recorded, and the request is skipped with 
 
 An app's feature tests rarely reach every route: Livewire and Filament tests
 (`Livewire::test`) and service tests never go through the HTTP kernel, so the routes they
-exercise have no recorded request, and nothing can be judged on them. `cognate-diff smoke
-<work-dir>` (or `record --smoke`, after the tests) adds **smoke requests** to a recording:
+exercise have no recorded request, and nothing can be judged on them.
+`cognate-diff smoke <work-dir>` (or `record --smoke`, after the tests) adds **smoke requests** to a recording:
 
 ```sh
 php vendor/bin/cognate-diff smoke /tmp/diff-work --out /tmp/diff-work/recording \
