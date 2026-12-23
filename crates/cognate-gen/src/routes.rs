@@ -1399,8 +1399,8 @@ fn view_source(facts: &Facts, r: &PhpRoute) -> Option<(String, String)> {
         let file = facts.parse(&f)?;
         for s in &file.statements {
             php::visit_stmt(s, &mut |e| {
-                let (Expr::StaticCall { method, args, .. }
-                | Expr::MethodCall { method, args, .. }) = e
+                let (Expr::StaticCall { method, args, .. } | Expr::MethodCall { method, args, .. }) =
+                    e
                 else {
                     return;
                 };
