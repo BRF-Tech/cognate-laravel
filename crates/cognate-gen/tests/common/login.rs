@@ -77,6 +77,24 @@ fn cases() -> Vec<Case> {
             None,
         ),
         case(
+            "what the user may do, by the model's policy",
+            auth,
+            "$note = Note::findOrFail(1);\nGate::authorize('update', $note);\nif ($request->user()->cannot('view', $note)) {\nreturn redirect('/');\n}\nreturn ['may' => Gate::allows('update', $note)];",
+            None,
+        ),
+        case(
+            "an ability the policy hasn't",
+            auth,
+            "$note = Note::findOrFail(1);\nGate::authorize('share', $note);\nreturn redirect('/');",
+            Some("has no method `share()`"),
+        ),
+        case(
+            "an ability a guest may ask for",
+            &["web"],
+            "$note = Note::findOrFail(1);\nGate::authorize('update', $note);\nreturn redirect('/');",
+            Some("a guest may ask"),
+        ),
+        case(
             "a login with a condition on the user",
             guest,
             attempt(
@@ -153,9 +171,15 @@ fn run(
     std::fs::write(
         to.join("app/Http/Controllers/DoorController.php"),
         format!(
-            "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse Illuminate\\Http\\Request;\nuse Illuminate\\Support\\Facades\\Auth;\n\nclass DoorController extends Controller\n{{\n    public function pass(Request $request)\n    {{\n{}\n    }}\n}}\n",
+            "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse Illuminate\\Http\\Request;\nuse App\\Models\\Note;\nuse Illuminate\\Support\\Facades\\Auth;\nuse Illuminate\\Support\\Facades\\Gate;\n\nclass DoorController extends Controller\n{{\n    public function pass(Request $request)\n    {{\n{}\n    }}\n}}\n",
             case.body
         ),
+    )
+    .unwrap();
+    std::fs::create_dir_all(to.join("app/Policies")).unwrap();
+    std::fs::write(
+        to.join("app/Policies/NotePolicy.php"),
+        "<?php\n\nnamespace App\\Policies;\n\nuse App\\Models\\Note;\nuse App\\Models\\User;\n\nclass NotePolicy\n{\n    public function view(User $user, Note $note): bool\n    {\n        return true;\n    }\n\n    public function update(User $user, Note $note): bool\n    {\n        return $user->id === $note->user_id;\n    }\n}\n",
     )
     .unwrap();
     let mut facts = facts.clone();

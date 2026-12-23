@@ -15,12 +15,17 @@ use std::collections::BTreeSet;
 use super::{AppE, AppS, E, GapClass, HParam, Mode, S, T, Ty};
 use crate::facts::Facts;
 use crate::names;
-use crate::php::{self, Arg, AssignOp, BinOp, Expr, FunctionLike, Stmt};
+use crate::php::{self, Arg, AssignOp, BinOp, Expr, FunctionLike, Stmt, UnOp};
 
 /// The variable that holds the framework's login guard in a handler.
 pub const GUARD_VAR: &str = "cognate_login";
 /// The call `open` puts where the user is read. No PHP function has a space in its name.
 const READ: &str = "auth user";
+
+/// `Gate::authorize()` and `Gate::allows()` with the user before their own arguments
+/// (`body_gate.rs`).
+pub(super) const AUTHORIZE: &str = "gate authorize";
+pub(super) const ALLOWS: &str = "gate allows";
 
 /// The session guard as a handler sees it.
 #[derive(Debug, Clone, Default)]
@@ -32,6 +37,10 @@ pub struct Guard {
     pub required: bool,
     /// The handler logs in or out, so the session calls beside that are the app's own session's.
     pub changes: bool,
+    /// The controller has an `authorize()` of its own.
+    pub own_authorize: bool,
+    /// The variable `open` reads the user into.
+    pub user: Option<String>,
     /// Why a call that logs in or out isn't translated, though reading the user may be.
     pub refused: Option<String>,
 }
@@ -67,6 +76,11 @@ enum Ask {
     Id,
     Check,
     Guest,
+    /// `Gate::authorize()` or `$this->authorize()`.
+    Authorize,
+    /// `Gate::allows()` or `check()`.
+    Allows,
+    Denies,
 }
 
 /// `Auth::method(..)` or `auth()->method(..)` on the default guard.
@@ -95,7 +109,15 @@ fn on_guard(e: &Expr) -> Option<(&str, &[Arg])> {
     }
 }
 
-fn ask(e: &Expr, requests: &BTreeSet<String>) -> Option<Ask> {
+/// What a handler calls the guard by.
+struct Names {
+    /// Its variables that hold the request.
+    requests: BTreeSet<String>,
+    /// `$this->authorize()` is Laravel's, not a method of the app's own.
+    authorizes: bool,
+}
+
+fn ask(e: &Expr, by: &Names) -> Option<Ask> {
     if let Some((method, args)) = on_guard(e) {
         return match method {
             _ if !args.is_empty() => None,
@@ -107,6 +129,24 @@ fn ask(e: &Expr, requests: &BTreeSet<String>) -> Option<Ask> {
         };
     }
     match e {
+        Expr::StaticCall { class, method, .. }
+            if matches!(
+                class.trim_start_matches('\\'),
+                "Gate" | "Illuminate\\Support\\Facades\\Gate"
+            ) =>
+        {
+            match method.as_str() {
+                "authorize" => Some(Ask::Authorize),
+                "allows" | "check" => Some(Ask::Allows),
+                "denies" => Some(Ask::Denies),
+                _ => None,
+            }
+        }
+        Expr::MethodCall { object, method, .. }
+            if by.authorizes && method == "authorize" && matches!(&**object, Expr::Var(v) if v == "this") =>
+        {
+            Some(Ask::Authorize)
+        }
         Expr::MethodCall {
             object,
             method,
@@ -115,7 +155,7 @@ fn ask(e: &Expr, requests: &BTreeSet<String>) -> Option<Ask> {
         } if method == "user"
             && args.is_empty()
             && (crate::inputs::is_request(object)
-                || matches!(&**object, Expr::Var(v) if requests.contains(v))) =>
+                || matches!(&**object, Expr::Var(v) if by.requests.contains(v))) =>
         {
             Some(Ask::User)
         }
@@ -131,6 +171,19 @@ fn changes(e: &Expr) -> bool {
             "user" | "id" | "check" | "guest" | "guard" | "hasUser" | "validate" | "viaRemember"
         )
     })
+}
+
+/// The gate's question `e` with the user before its arguments.
+fn asks(name: &str, e: &Expr, user: Box<Expr>) -> Expr {
+    let mut args = vec![Arg {
+        name: None,
+        value: *user,
+        spread: false,
+    }];
+    if let Expr::StaticCall { args: a, .. } | Expr::MethodCall { args: a, .. } = e {
+        args.extend(a.iter().cloned());
+    }
+    Expr::Call(name.to_owned(), args)
 }
 
 fn any(s: &Stmt, f: impl Fn(&Expr) -> bool) -> bool {
@@ -180,7 +233,11 @@ pub fn open(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
         })
         .map(|p| p.name.clone())
         .collect();
-    let reads = |e: &Expr| ask(e, &requests).is_some();
+    let by = Names {
+        requests,
+        authorizes: !guard.own_authorize,
+    };
+    let reads = |e: &Expr| ask(e, &by).is_some();
     let Some(first) = f.body.iter().position(|s| any(s, reads)) else {
         return;
     };
@@ -200,7 +257,7 @@ pub fn open(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
                 target,
                 value,
             },
-        ) if ask(value, &requests) == Some(Ask::User) => match &**target {
+        ) if ask(value, &by) == Some(Ask::User) => match &**target {
             Expr::Var(v) => Some(v.clone()),
             _ => None,
         },
@@ -237,11 +294,12 @@ pub fn open(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
         guard.why = "the handler keeps the logged-in user under more than one name".to_owned();
         return;
     };
+    guard.user = Some(name.clone());
     let line = f.body[first].line();
     f.body.retain(|s| alias(s).is_none());
     let user = || Box::new(Expr::Var(name.clone()));
     let put = |e: &mut Expr| {
-        if let Some(asked) = ask(e, &requests) {
+        if let Some(asked) = ask(e, &by) {
             *e = match asked {
                 Ask::User => *user(),
                 Ask::Id => Expr::Prop {
@@ -255,6 +313,9 @@ pub fn open(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
                     Expr::Binary(BinOp::NotIdentical, user(), Box::new(Expr::Null))
                 }
                 Ask::Guest => Expr::Binary(BinOp::Identical, user(), Box::new(Expr::Null)),
+                Ask::Authorize => asks(AUTHORIZE, e, user()),
+                Ask::Allows => asks(ALLOWS, e, user()),
+                Ask::Denies => Expr::Unary(UnOp::Not, Box::new(asks(ALLOWS, e, user()))),
             };
         }
     };
@@ -387,6 +448,36 @@ impl T<'_, '_> {
     pub(super) fn login_expr(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
         if matches!(e, Expr::Call(n, _) if n == READ) {
             return Some(self.read_user(line));
+        }
+        if let Expr::Call(n, args) = e
+            && n == ALLOWS
+        {
+            return Some(self.gate_expr(line, args));
+        }
+        // `$user->can('update', $post)` of the user the guard gave.
+        if let Expr::MethodCall {
+            object,
+            method,
+            nullsafe: false,
+            ..
+        } = e
+            && matches!(method.as_str(), "can" | "cannot" | "cant")
+            && let Expr::Var(v) = &**object
+            && self.ctx.app?.guard.borrow().user.as_ref() == Some(v)
+        {
+            let asked = asks(ALLOWS, e, object.clone());
+            let Expr::Call(_, args) = &asked else {
+                return None;
+            };
+            let (allowed, ty) = match self.gate_expr(line, args) {
+                Some(answer) => answer,
+                None => return Some(None),
+            };
+            return Some(Some(if method == "can" {
+                (allowed, ty)
+            } else {
+                (E::Not(Box::new(allowed)), ty)
+            }));
         }
         let (method, args) = on_guard(e)?;
         (method == "attempt" && self.ctx.mode == Mode::Handler).then(|| self.attempt(line, args))
@@ -525,6 +616,9 @@ impl T<'_, '_> {
     pub(super) fn login_stmt(&mut self, line: u32, e: &Expr) -> Option<Option<Vec<S>>> {
         if self.ctx.mode != Mode::Handler {
             return None;
+        }
+        if let Some(out) = self.gate_stmt(line, e) {
+            return Some(out);
         }
         if self.ctx.app?.guard.borrow().changes
             && let Some(op) = session_method(e).and_then(|m| {

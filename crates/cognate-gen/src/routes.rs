@@ -3275,6 +3275,15 @@ impl Builder {
         let mut guard = body::login::Guard {
             required: true,
             refused: self.login_refused.clone(),
+            own_authorize: r.action.split_once('@').is_some_and(|(class, _)| {
+                std::iter::once(class.to_owned())
+                    .chain(facts.ancestors(class))
+                    .any(|c| {
+                        facts.class(&c).is_some_and(|(_, p)| {
+                            p.class(&c).is_some_and(|c| c.method("authorize").is_some())
+                        })
+                    })
+            }),
             ..Default::default()
         };
         let mut why = self.no_login.clone();
