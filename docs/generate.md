@@ -68,7 +68,7 @@ migrated: production, staging, or a test database built by the app's own migrati
                             route_redirects.rs: `Route::redirect()` routes; storage.rs: served disks
     http/middleware/        the app's own middleware: translated from handle(), or a stand-in
                             that answers 501; mod.rs: PHP's request accessors and attributes
-    http/inputs/            #[laravel::input] structs from inline validate() calls
+    http/inputs/            the rules of inline validate() calls
     jobs/                   one #[job] per queued job (app/Jobs)
     console/                one #[command] per console command (app/Console/Commands)
     policies/               one #[policy] per policy (app/Policies)
@@ -2086,36 +2086,43 @@ SHA-256). An answer takes precedence over a proof.
 
 ## Validated inputs
 
-Each inline `$request->validate([...])` (and `request()->validate`) becomes a
-`#[laravel::input]` struct in `src/http/inputs/`:
+Each inline `$request->validate([...])` (and `request()->validate`) is generated with its rules as
+the app wrote them (`src/http/inputs/`), in PHP's order, and the generated `src/http/rules.rs` runs
+them as Laravel's validator does:
 
-- **Types** from the rules: `integer` → `i64`, `numeric` → `f64`, `boolean` → `bool`, `array` →
-  `Vec<serde_json::Value>`, `file`/`image` → `UploadedFile`, otherwise `String`.
-- **Presence**: `required` → `T`; `nullable` → `Option<T>`; neither → `Sometimes<T>` (may be
-  left out, never null, like PHP); `required|nullable` → `Option<T>` with `present`.
-- **Rules**: `max`/`min`/`between` by type (`max_length`, `max_value`, `max_items`,
-  `max_kilobytes`), `in` → `one_of`, `regex` (checked to compile as a Rust regex), `exists`/
-  `unique` (table form), `email`, `url`, `uuid`, `alpha_dash`, `date_format`, `confirmed`,
-  `after:today`, ... Rules without a mapping are listed on the struct and in the report. PHP's
-  `date` accepts anything `strtotime()` parses; Laravel Rust's takes a calendar date, so it is
-  noted.
+- **On the value as the request sent it.** `7`, `7.0`, `"7"` and `true` stay different values.
+  Validation never converts one: `integer` takes `"7"`, and `$data['count']` is then the text `"7"`,
+  as in PHP. An answer that returns it sends `"7"`.
+- **Field by field, rule by rule**, with `bail`, `nullable`, `sometimes`, the rules that run on a
+  missing value (`required`, `present`, `filled`, `accepted`, ..) and Laravel's English messages.
+  The second and third arguments of `validate()` (messages and attribute names) are read when they
+  are literal arrays.
+- **What it doesn't follow answers `501`, and only when PHP would have run it**: a rule object, a
+  closure, a key with a dot or `*` that has something under it, an argument or a kind of value that
+  isn't covered. No rule is skipped. The report lists what can be told ahead of a request.
+- `date` and the comparisons with a date read `Y-m-d`, `Y-m-d H:i`, `Y-m-d H:i:s` and ISO 8601
+  text; other text that `strtotime()` may read answers `501`.
+- `exists` and `unique` ask the default connection, for a column of a model the app has.
+- An app with validation lines in its own language files gets its accepted requests answered; a
+  refused one answers `501`, because the message would be the app's.
+
+A validated value the translated code uses as a number, a text or a boolean must have that PHP type,
+or the request answers `501`. On its way to a column of whole numbers, or into a query on one, the
+text of a whole number is taken too, as the database takes it.
+
+`crates/cognate-gen/tests/fixtures/rules.json` holds the answers of Laravel 13 (PHP 8.4) and
+Laravel 12 (PHP 8.3) for the rules with values of every JSON type. The tests require each answer to
+be PHP's or a `501` whose reason the test lists.
 
 **Query values.** For ordinary `input()` reads, a form or JSON object supplies the first
 value for each key. The query fills only missing keys, so a body value of `null` still
 wins. On a bodyless `GET` or a `text/plain` POST with `?name=A`, `input('name')` reads
 `A`. The same query fallback works with an empty JSON body or a JSON list.
 
-When validation needs a query field and there is no form or JSON object to merge it
-into, the generated Rust validator supports flat, required or nullable text fields,
-including literal `in` and `not_in` choices. Authorization and rule selection keep the
-original request. A denial remains `403`. For a client that asks for JSON with
-`Accept: application/json`, invalid input produces
-`422`. An unrelated query parameter does not replace a missing required field.
-
-If the validator depends on another kind of rule, cannot decode a query value as text
-or would need to redirect a browser with flashed input, this query path returns a
-[documented `501`](#run-time-guards). A form or JSON object continues through the
-request validator with body values taking precedence.
+Validation reads the same input. `authorize` sees the original request and runs first: a denial is
+`403`. A browser's refused request redirects back with its input. When that input includes query
+values and there is no form or JSON object to merge them into, the redirect is a
+[documented `501`](#run-time-guards).
 
 **Who may submit it** is derived from the middleware of every route that reaches the method:
 
@@ -2191,7 +2198,7 @@ The translator covers:
   (`query`/`where`/`orderBy`/`orderByDesc`/`latest`/`oldest`/`limit`/`take`, then `get`,
   `get([columns])`, `first`, `firstOrFail`, `count`, `exists`), model field reads, `load()` of
   generated relations;
-- a first `$data = $request->validate([...])`, which becomes the handler's `Valid<Input>`;
+- a first `$data = $request->validate([...])`, which runs once the route's models are bound;
 - `view('name', [...])`: the Blade view is converted to MiniJinja (below), the data passed as
   JSON, and the relations the view reads on a model (`$note->user->name`) are loaded before
   rendering, since Laravel Rust panics on a relation that isn't loaded and Blade loads it lazily;

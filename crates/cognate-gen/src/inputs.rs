@@ -180,6 +180,7 @@ pub fn input(
             ..field
         });
     }
+    let untranslated = unanswered(&php_rules);
     Ok(ir::Input {
         name,
         php,
@@ -189,6 +190,54 @@ pub fn input(
         untranslated,
         rules: php_rules,
     })
+}
+
+/// The rules the generated validator runs (`templates/laravel-rust/rules.rs`, and the Go target's);
+/// any other answers 501 where PHP would run it.
+const ANSWERED: &[&str] = &[
+    "accepted", "after", "after_or_equal", "alpha", "alpha_dash", "alpha_num", "array", "ascii",
+    "bail", "before", "before_or_equal", "between", "bool", "boolean", "confirmed", "date",
+    "date_equals", "date_format", "decimal", "declined", "different", "digits", "digits_between",
+    "distinct", "doesnt_end_with", "doesnt_start_with", "email", "ends_with", "exists", "file",
+    "filled", "gt", "gte", "hex_color", "in", "int", "integer", "ip", "ipv4", "ipv6", "json",
+    "list", "lowercase", "lt", "lte", "mac_address", "max", "min", "multiple_of", "not_in",
+    "not_regex", "nullable", "numeric", "present", "prohibited", "regex", "required",
+    "required_if", "required_unless", "required_with", "required_with_all", "required_without",
+    "required_without_all", "same", "size", "sometimes", "starts_with", "string", "timezone",
+    "ulid", "unique", "uppercase", "url", "uuid",
+];
+
+/// What of a call's rules answers 501 when a request reaches it, for the report.
+fn unanswered(rules: &ir::PhpRules) -> Vec<String> {
+    let mut out: Vec<String> = rules.unread.iter().cloned().collect();
+    for f in &rules.fields {
+        if f.key.contains(['.', '*']) {
+            out.push(format!(
+                "`{}`: a key with a dot or `*` answers 501 when the request has something under it",
+                f.key
+            ));
+            continue;
+        }
+        for rule in &f.rules {
+            match rule {
+                ir::PhpRule::Unread(what) => {
+                    out.push(format!("`{}`: a rule object ({what})", f.key));
+                }
+                ir::PhpRule::Text(text) => {
+                    let name = text.split(':').next().unwrap_or_default().trim();
+                    if name == "date" {
+                        out.push(format!(
+                            "`{}`: `date` reads Y-m-d, Y-m-d H:i[:s] and ISO 8601; most other text PHP's `strtotime()` may read answers 501",
+                            f.key
+                        ));
+                    } else if !name.is_empty() && !ANSWERED.contains(&name) {
+                        out.push(format!("`{}`: `{text}`", f.key));
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 /// A field's rules as PHP reads them: `a|b`, or the items of an array.

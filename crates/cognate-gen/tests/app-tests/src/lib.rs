@@ -5,6 +5,7 @@ mod api_not_found;
 mod driver_values;
 mod http_settings;
 mod in_rule;
+mod rules;
 mod stalled_body;
 
 /// The golden routes-app as its `main` builds it, with `APP_DEBUG` off and `env` on top.
