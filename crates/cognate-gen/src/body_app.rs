@@ -57,6 +57,8 @@ pub struct AppCtx<'a> {
     pub inputs: RefCell<BTreeMap<String, InputEntry>>,
     /// Each input struct's request keys, in the order of its rules (`validate()`'s array).
     pub input_keys: RefCell<BTreeMap<String, Vec<String>>>,
+    /// The keys of each input struct that may be missing and are never null.
+    pub input_sometimes: RefCell<BTreeMap<String, BTreeSet<String>>>,
     /// `config()` keys translated bodies read (added to `crate::services::php_config`, which
     /// `crate::php::php_config` reads).
     pub config_keys: RefCell<std::collections::BTreeSet<String>>,
@@ -177,6 +179,7 @@ impl<'a> AppCtx<'a> {
             attributes: RefCell::new(BTreeMap::new()),
             inputs: RefCell::new(BTreeMap::new()),
             input_keys: RefCell::new(BTreeMap::new()),
+            input_sometimes: RefCell::new(BTreeMap::new()),
             config_keys: RefCell::new(BTreeSet::new()),
             adapters: super::adapters::Adapters::default(),
             php_guards: RefCell::new(BTreeSet::new()),
@@ -810,6 +813,10 @@ pub enum AppE {
     /// `$request->validate([...])` as the array PHP returns: the input struct (full path)
     /// validates, then the keys of its rules the request has, as the global middleware left them.
     ValidatedJson { path: String, keys: Vec<String> },
+    /// The keys of a validated input the request has, of `keys` (`body_mass.rs`), as an object.
+    SentKeys(Vec<String>),
+    /// No value yet of a variable of this optional type.
+    NoneOf(Ty),
     /// An object the container gives a body: a container singleton the app's service providers
     /// fill, as they left it (`booted`: its `cognate_booted()`), or a new object (its constructor
     /// without arguments).
@@ -898,6 +905,8 @@ pub enum AppE {
         fields: Vec<(String, E)>,
         /// What PHP's model holds after it (`body_created.rs`).
         held: Option<super::created::Held>,
+        /// The fields written only when the request sent them (`body_mass.rs`).
+        sent: super::mass::Sent,
     },
     /// JSON of a model the body created: PHP's attributes, `columns` in their order, without the
     /// model's other columns (`left`), then its loaded relations. `when`: a flag, only when it is
@@ -907,6 +916,10 @@ pub enum AppE {
         columns: Vec<String>,
         left: Vec<String>,
         when: Option<Box<E>>,
+        /// The columns it has only when the request sent them.
+        sent: super::mass::Sent,
+        /// The ones that stand later when it didn't.
+        moved: super::mass::Moved,
     },
     /// A model passed to a function that writes it: `&mut`, as PHP passes the object.
     RefMut { var: String, model: String },
@@ -1143,6 +1156,8 @@ pub enum AppS {
         on_updated: Vec<E>,
         /// As `Save`'s (v0.12).
         changes: Option<E>,
+        /// The fields filled only when the request sent them.
+        sent: super::mass::Sent,
     },
 }
 
@@ -1311,6 +1326,9 @@ impl T<'_, '_> {
         if let Some(out) = self.console_stmt(s) {
             return Some(out);
         }
+        if let Some(out) = self.mass_stmt(s) {
+            return Some(out);
+        }
         if let Some(out) = self.try_stmt(s) {
             return Some(out);
         }
@@ -1384,13 +1402,15 @@ impl T<'_, '_> {
                 self.needs_request = true;
                 self.input_fields.extend(fields);
                 self.vars.insert(var.clone(), Ty::Input(name.clone()));
-                Some(Some(vec![S::Let {
+                let mut out = vec![S::Let {
                     name: var.clone(),
                     value: E::App(Box::new(AppE::Validated(format!(
                         "crate::http::inputs::{module}::{name}"
                     )))),
                     mutable: false,
-                }]))
+                }];
+                out.extend(self.mass_input(var, &name));
+                Some(Some(out))
             }
             Stmt::Expr(_, Expr::Throw(x)) => {
                 let ex = self.exception(line, x)?;
@@ -2168,6 +2188,9 @@ impl T<'_, '_> {
     pub(super) fn app_expr(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
         self.app()?;
         if let Some(out) = self.record_expr(line, e) {
+            return Some(out);
+        }
+        if let Some(out) = self.mass_expr(line, e) {
             return Some(out);
         }
         if let Some(out) = self.draft_prop(line, e) {
@@ -3781,6 +3804,12 @@ impl T<'_, '_> {
         if let Expr::Index(arr, Some(k)) = l
             && let Expr::Str(key) = &**k
         {
+            // A key of an array of attributes (`body_mass.rs`).
+            if self.mass_changed(arr) {
+                let (lv, lt) = self.expr(line, l)?;
+                let (rv, rt) = self.expr(line, r)?;
+                return Some(self.unwrap_or(line, lv, lt, rv, rt));
+            }
             let (a, at) = self.expr(line, arr)?;
             // A JSON column that may be null: `null['key'] ?? $d` is `$d` in PHP (no warning).
             let (a, at) = match &at {
@@ -4449,7 +4478,7 @@ impl T<'_, '_> {
 }
 
 /// The column a field stands for.
-fn column_of(f: &ir::Field) -> &str {
+pub(super) fn column_of(f: &ir::Field) -> &str {
     f.column.as_deref().unwrap_or(&f.name)
 }
 
@@ -5251,14 +5280,17 @@ impl T<'_, '_> {
             host_params: Vec::new(),
         };
         app.busy.borrow_mut().insert(key.clone());
+        let writes = super::mass::rewritten_body(&m, &ctx);
+        let m = writes.as_ref().unwrap_or(&m);
         let mut t = T::new(&ctx, vars);
         t.created_reads = super::tx::created_reads(&m.body);
+        t.mass_vars = super::mass::mass_vars(&m.body);
         t.touched = super::loads::touched(&m.body);
         t.foldable = super::foldable_vars(&m.body);
         t.request_var = request_var;
         t.originals = super::stmt_addresses(&m.body);
         // A private method's text parameters bound to the literals its calls pass (v0.12).
-        t.param_values = super::views::param_literals(&c, &m, &file);
+        t.param_values = super::views::param_literals(&c, m, &file);
         t.declared = (
             format!("{owner}::{}", m.name),
             m.returns.clone().unwrap_or_default(),
@@ -5941,14 +5973,16 @@ impl T<'_, '_> {
         let mut sets = Vec::new();
         match method {
             "update" => {
-                let Some(Expr::Array(items)) = Expr::positional(args, 0) else {
-                    self.app_gap(line, "update() with a computed array", String::new());
+                let Some((items, sent, _)) =
+                    self.write_items(line, &m, "update()", Expr::positional(args, 0))
+                else {
                     return Some(None);
                 };
-                let Some(filled) = self.fill_items(line, &m, "update()", items) else {
+                let Some(filled) = self.fill_items(line, &m, "update()", &items) else {
                     return Some(None);
                 };
                 let items = &filled;
+                let sent = Self::sent_fields(&m, &sent, items);
                 for item in items {
                     let Some(Expr::Str(k)) = &item.key else {
                         self.app_gap(line, "update() with a computed key", String::new());
@@ -6009,6 +6043,14 @@ impl T<'_, '_> {
                         .then(|| self.now_for(&m, "updated_at"));
                         // `getChanges()` in an `updated` observer (v0.12): what the update
                         // changed, in the row's column order.
+                        if !sent.is_empty() && self.updated_reads_changes(&updated) {
+                            self.app_gap(
+                                line,
+                                "getChanges() after a key the request may leave out",
+                                format!("`{}`", m.name),
+                            );
+                            return Some(None);
+                        }
                         let changes = if self.updated_reads_changes(&updated) {
                             let mut kinds = Ok(Vec::new());
                             for item in items {
@@ -6056,6 +6098,7 @@ impl T<'_, '_> {
                             touch,
                             on_updated,
                             changes,
+                            sent,
                         }))];
                         match self.observer_effects(line, var, &saved) {
                             Some(effects) => out.extend(effects),
@@ -8792,16 +8835,40 @@ impl T<'_, '_> {
                 *ty = Ty::Int;
                 *ended = true;
             }
-            ("create", 1) if last => {
+            ("create", 1 | 2) if last => {
                 self.observed_create(line, &m.class, false)?;
                 if self.write_rules_gap(line, m, Write::Insert) {
                     return None;
                 }
-                let Some(Expr::Array(items)) = pos(0) else {
-                    self.app_gap(line, "create() with a computed array", String::new());
-                    return None;
-                };
-                let items = &self.fill_items(line, m, "create()", items)?;
+                let (items, sent, mut moved) = self.write_items(line, m, "create()", pos(0))?;
+                let items = &self.fill_items(line, m, "create()", &items)?;
+                // The attributes the body sets on the new model, one by one.
+                let mut items = items.clone();
+                if let Some(Expr::Array(set)) = pos(1) {
+                    for i in set {
+                        let key = i.key.as_ref().and_then(Expr::as_str).unwrap_or_default();
+                        if let Some((_, there)) = sent.iter().find(|(k, _)| k == key) {
+                            let before = items.iter().filter_map(|x| x.key.as_ref()?.as_str());
+                            moved.push((
+                                key.to_owned(),
+                                before.map(str::to_owned).collect(),
+                                there.clone(),
+                            ));
+                        }
+                        match items.iter_mut().find(|x| x.key == i.key) {
+                            Some(x) => *x = i.clone(),
+                            None => items.push(i.clone()),
+                        }
+                    }
+                }
+                let sent: super::mass::Sent = sent
+                    .into_iter()
+                    .filter(|(k, _)| {
+                        !matches!(pos(1), Some(Expr::Array(set)) if set.iter().any(|i| i.key.as_ref().and_then(Expr::as_str) == Some(k)))
+                    })
+                    .collect();
+                let items = &items;
+                let sent_fields = Self::sent_fields(m, &sent, items);
                 let mut fields = Vec::new();
                 // A relation's create sets the foreign key.
                 for (f, op, v) in &q.filters {
@@ -8828,11 +8895,23 @@ impl T<'_, '_> {
                         }
                     }
                     let (f, v) = self.column_value(line, m, k, &item.value)?;
+                    // The relation's foreign key is set after the array's.
+                    if fields.iter().any(|(x, _)| *x == f) && self.computes_nothing(&item.value) {
+                        continue;
+                    }
                     fields.push((f, v));
                 }
                 let fk: Vec<String> = q.filters.iter().map(|(f, _, _)| f.clone()).collect();
-                let held =
+                let mut held =
                     self.held_after_create(line, m, &items.iter().collect::<Vec<_>>(), &fk, false);
+                held.sent = sent
+                    .into_iter()
+                    .filter(|(k, _)| held.columns.contains(k) && !fk.iter().any(|f| column_of_name(m, f) == *k))
+                    .collect();
+                held.moved = moved
+                    .into_iter()
+                    .filter(|(k, _, _)| held.columns.contains(k) && !fk.iter().any(|f| column_of_name(m, f) == *k))
+                    .collect();
                 if wants_raw && let Ok(r) = &mut raw {
                     // The foreign key a relation's create sets after the fill, then
                     // `performInsert`'s `updated_at`, `created_at` and the new key.
@@ -8878,6 +8957,9 @@ impl T<'_, '_> {
                         r.push(("id".to_owned(), "id".to_owned(), "int"));
                     }
                 }
+                if wants_raw && !sent_fields.is_empty() {
+                    raw = Err("a key the request may leave out".to_owned());
+                }
                 if wants_raw {
                     self.created_raw = Some(raw);
                 }
@@ -8894,6 +8976,7 @@ impl T<'_, '_> {
                     model: m.name.clone(),
                     fields,
                     held: Some(held),
+                    sent: sent_fields,
                 })));
                 *ty = Ty::Model(m.name.clone());
                 *ended = true;

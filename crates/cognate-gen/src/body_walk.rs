@@ -537,6 +537,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
         AppE::ClientIp => {}
         AppE::Url(x) => each_call(x, f),
         AppE::ValidatedJson { path: _, keys: _ } => {}
+        AppE::SentKeys(_) | AppE::NoneOf(_) => {}
         AppE::Booted { class, booted } => made(class, *booted, f),
         AppE::ClassDispatch {
             class,
@@ -597,13 +598,23 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             model: _,
             fields,
             held: _,
-        } => each_call_in_pairs(fields, f),
+            sent,
+        } => {
+            each_call_in_pairs(fields, f);
+            each_call_in_pairs(sent, f);
+        }
         AppE::Held {
             of,
             columns: _,
             left: _,
             when,
+            sent,
+            moved,
         } => {
+            each_call_in_pairs(sent, f);
+            for (_, _, c) in moved {
+                each_call(c, f);
+            }
             each_call(of, f);
             if let Some(w) = when {
                 each_call(w, f);
@@ -1176,7 +1187,9 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             touch,
             on_updated,
             changes,
+            sent,
         } => {
+            each_call_in_pairs(sent, f);
             for (_, x, _) in sets {
                 each_call(x, f);
             }

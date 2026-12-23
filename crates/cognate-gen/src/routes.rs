@@ -3326,6 +3326,15 @@ impl Builder {
                                         body::input_types(&input),
                                     ),
                                 );
+                                app.input_sometimes.borrow_mut().insert(
+                                    name.clone(),
+                                    input
+                                        .fields
+                                        .iter()
+                                        .filter(|f| f.presence == ir::Presence::Sometimes)
+                                        .map(|f| f.key.clone().unwrap_or_else(|| f.name.clone()))
+                                        .collect(),
+                                );
                                 app.input_keys.borrow_mut().insert(
                                     name.clone(),
                                     input

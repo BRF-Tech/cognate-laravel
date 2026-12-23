@@ -647,7 +647,10 @@ impl T<'_, '_> {
                 }
             }
         };
-        let held = super::created::one_held(&scope.held, "closure");
+        let mut held = super::created::one_held(&scope.held, "closure");
+        if let Some(h) = &mut held {
+            self.held_outside(h);
+        }
         let recent = scope
             .recent
             .iter()

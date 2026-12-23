@@ -417,3 +417,85 @@ pub fn fill(
     let _ = writeln!(s, "{ind}    }}");
     let _ = writeln!(s, "{ind}}}");
 }
+
+/// [`fill`] with keys the request may have left out (`sent`): those neither count as changed nor
+/// are written.
+#[allow(clippy::too_many_arguments)]
+pub fn fill_sent(
+    s: &mut String,
+    var: &str,
+    model: &str,
+    sets: &[(String, E, Cmp)],
+    sent: &[(String, E)],
+    touch: &Option<E>,
+    on_updated: &[E],
+    ind: &str,
+) {
+    let v = names::ident(var);
+    let _ = writeln!(s, "{ind}{{");
+    let mut dirty = Vec::new();
+    for (i, (f, e, c)) in sets.iter().enumerate() {
+        match sent.iter().find(|(x, _)| x == f) {
+            Some((_, has)) => {
+                let _ = writeln!(
+                    s,
+                    "{ind}    let cognate_v{i} = if {} {{ Some({}) }} else {{ None }};",
+                    top(has),
+                    top(e)
+                );
+                dirty.push(format!(
+                    "cognate_v{i}.clone().is_some_and(|cognate_v| {})",
+                    differs("cognate_v", &format!("{v}.{f}"), *c)
+                ));
+            }
+            None => {
+                let _ = writeln!(s, "{ind}    let cognate_v{i} = {};", top(e));
+                dirty.push(differs(&format!("cognate_v{i}"), &format!("{v}.{f}"), *c));
+            }
+        }
+    }
+    let _ = writeln!(s, "{ind}    if {} {{", dirty.join(" || "));
+    let _ = writeln!(
+        s,
+        "{ind}        let mut cognate_update = {model}::query().filter({model}::id.eq({v}.id)).update();"
+    );
+    for (i, (f, _, _)) in sets.iter().enumerate() {
+        if sent.iter().any(|(x, _)| x == f) {
+            let _ = writeln!(
+                s,
+                "{ind}        if let Some(cognate_v) = &cognate_v{i} {{ cognate_update = cognate_update.{f}(cognate_v.clone()); }}"
+            );
+        } else {
+            let _ = writeln!(
+                s,
+                "{ind}        cognate_update = cognate_update.{f}(cognate_v{i}.clone());"
+            );
+        }
+    }
+    if let Some(t) = touch {
+        let _ = writeln!(s, "{ind}        let cognate_now = {};", top(t));
+        let _ = writeln!(
+            s,
+            "{ind}        cognate_update = cognate_update.updated_at(cognate_now.clone());"
+        );
+    }
+    let _ = writeln!(s, "{ind}        cognate_update.await?;");
+    for (i, (f, _, _)) in sets.iter().enumerate() {
+        if sent.iter().any(|(x, _)| x == f) {
+            let _ = writeln!(
+                s,
+                "{ind}        if let Some(cognate_v) = cognate_v{i} {{ {v}.{f} = cognate_v; }}"
+            );
+        } else {
+            let _ = writeln!(s, "{ind}        {v}.{f} = cognate_v{i};");
+        }
+    }
+    if touch.is_some() {
+        let _ = writeln!(s, "{ind}        {v}.updated_at = cognate_now;");
+    }
+    for e in on_updated {
+        let _ = writeln!(s, "{ind}        let _ = {};", top(e));
+    }
+    let _ = writeln!(s, "{ind}    }}");
+    let _ = writeln!(s, "{ind}}}");
+}

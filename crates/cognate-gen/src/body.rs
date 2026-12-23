@@ -30,6 +30,8 @@ pub mod created;
 pub mod loads;
 #[path = "body_loops.rs"]
 pub mod loops;
+#[path = "body_mass.rs"]
+pub mod mass;
 #[path = "body_methods.rs"]
 pub mod methods;
 #[path = "body_seed.rs"]
@@ -1260,6 +1262,11 @@ struct T<'c, 'a> {
     /// What each `return` of a function gives, and the variables returned.
     returns_held: Vec<Option<created::Held>>,
     returns_recent: Vec<created::Recent>,
+    /// The variables whose array a model's write takes, and the arrays they hold (`body_mass.rs`).
+    mass_vars: std::collections::BTreeSet<String>,
+    mass: BTreeMap<String, mass::Mass>,
+    mass_cells: Vec<mass::Cell>,
+    mass_seq: u32,
     /// Variable -> whether the request created its model.
     recent: BTreeMap<String, created::Recent>,
     returns_vars: std::collections::BTreeSet<String>,
@@ -1290,6 +1297,8 @@ struct T<'c, 'a> {
     uses: MiddlewareUses,
     /// The body needs the request itself (attributes, input, `validate()` where it stands).
     needs_request: bool,
+    /// The same, from an expression written as JSON (`input_json`).
+    json_request: std::cell::Cell<bool>,
     /// The class `self::` names inside a model's local scope.
     self_class: Option<String>,
     /// Variables PHP's code sets to a value known at translation time (a global middleware's
@@ -1562,8 +1571,11 @@ pub fn translate(
     input: Option<(&str, &str, &ir::Input)>,
     binds: &RouteBinds,
 ) -> (Body, Counts) {
+    let writes = mass::rewritten_body(f, ctx);
+    let f = writes.as_ref().unwrap_or(f);
     let mut t = T::new(ctx, BTreeMap::new());
     t.created_reads = tx::created_reads(&f.body);
+    t.mass_vars = mass::mass_vars(&f.body);
     t.touched = loads::touched(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
@@ -1888,6 +1900,7 @@ pub fn translate(
             t.input = Some((module.to_owned(), name.to_owned(), var.clone()));
             t.credit_stmt(s);
             let _ = input;
+            stmts.extend(t.mass_input(var, name));
             continue;
         }
         if let Some(r) = t.tenant_rest(s, &f.body[i + 1..]) {
@@ -1929,6 +1942,7 @@ pub fn translate(
     let valid_at = params
         .iter()
         .position(|p| matches!(p, HParam::Valid { .. }));
+    t.needs_request |= t.json_request.get();
     if t.needs_request || (coerces && valid_at.is_some()) {
         if let Some(at) = valid_at {
             let HParam::Valid { var, input, module } = params.remove(at) else {
@@ -2181,7 +2195,10 @@ fn translate_unit_with(
     f: &php::FunctionLike,
 ) -> (Result<Vec<S>, Vec<Gap>>, Counts) {
     let ctx = t.ctx;
+    let writes = mass::rewritten_body(f, ctx);
+    let f = writes.as_ref().unwrap_or(f);
     t.created_reads = tx::created_reads(&f.body);
+    t.mass_vars = mass::mass_vars(&f.body);
     t.touched = loads::touched(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
@@ -2201,7 +2218,7 @@ fn translate_unit_with(
     }
     // Outside a request: a called function that needs the request, or that stops at a guard
     // prefix (a 501 where a request has no one to answer), isn't translated in full.
-    if ok && t.needs_request {
+    if ok && (t.needs_request || t.json_request.get()) {
         t.gap(
             f.line,
             GapClass::NotYet,
@@ -2964,6 +2981,10 @@ impl<'c, 'a> T<'c, 'a> {
             shown: std::cell::RefCell::new(std::collections::BTreeSet::new()),
             returns_held: Vec::new(),
             returns_recent: Vec::new(),
+            mass_vars: std::collections::BTreeSet::new(),
+            mass: BTreeMap::new(),
+            mass_cells: Vec::new(),
+            mass_seq: 0,
             recent: BTreeMap::new(),
             returns_vars: std::collections::BTreeSet::new(),
             json_uncast_time: std::cell::RefCell::new(Vec::new()),
@@ -2979,6 +3000,7 @@ impl<'c, 'a> T<'c, 'a> {
             next_var: None,
             response_var: None,
             needs_request: false,
+            json_request: std::cell::Cell::new(false),
             self_class: None,
             consts: BTreeMap::new(),
             foldable: std::collections::BTreeSet::new(),
@@ -5622,6 +5644,9 @@ impl T<'_, '_> {
     fn json(&self, v: E, ty: &Ty) -> E {
         self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
+        if let (Ty::Input(name), E::Var(..)) = (ty, &v) {
+            return self.input_json(name).unwrap_or(v);
+        }
         if let Some(held) = self.held_json(&v, ty) {
             return held;
         }
@@ -6310,7 +6335,7 @@ impl T<'_, '_> {
                 Ty::Json,
             )),
             (Ty::Input(_), Expr::Str(k)) => match self.input_fields.get(k).cloned() {
-                Some(ty) => Some((E::InputField(Box::new(o), names::ident(k), ty.clone()), ty)),
+                Some(ty) => Some((self.input_read(o, k, &ty), ty)),
                 None => {
                     self.gap(
                         line,

@@ -11,6 +11,7 @@ use crate::names::{self, string_literal as lit};
 
 /// Runtime operations that can fail (PHP throws): the call ends with `?`.
 const FALLIBLE: &[&str] = &[
+    "sent",
     "tiny_read",
     "opt_tiny_read",
     "config_json",
@@ -383,6 +384,19 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
             touch,
             on_updated,
             changes,
+            sent,
+        } if !sent.is_empty() => {
+            let _ = changes;
+            super::upsert::fill_sent(s, var, model, sets, sent, touch, on_updated, &ind)
+        }
+        AppS::Fill {
+            var,
+            model,
+            sets,
+            touch,
+            on_updated,
+            changes,
+            ..
         } => super::upsert::fill(s, var, model, sets, touch, on_updated, changes, &ind),
         AppS::DraftNew(d) => super::upsert::draft_new(s, d, &ind),
         AppS::DraftSave(d) => super::upsert::draft_save(s, d, &ind),
@@ -745,6 +759,14 @@ pub fn app_expr(e: &AppE) -> String {
                 keys.join(", ")
             )
         }
+        AppE::NoneOf(_) => "None".to_owned(),
+        AppE::SentKeys(keys) => {
+            let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
+            format!(
+                "crate::http::middleware::validated_json(&mut request, &[{}]).await?",
+                keys.join(", ")
+            )
+        }
         AppE::PhpGuard { guard, ask } => {
             let user = format!(
                 "crate::bridge::php_user_on(&request, {}).await?",
@@ -962,6 +984,13 @@ pub fn app_expr(e: &AppE) -> String {
             out.push(')');
             out
         }
+        AppE::Php {
+            op: "json_has",
+            args,
+        } => match args.as_slice() {
+            [a, E::Str(k)] => format!("crate::php::json_has(&{}, {})", expr(a), lit(k)),
+            _ => unreachable!("json_has takes an array and a key"),
+        },
         AppE::Php { op, args } => {
             let a: Vec<String> = args.iter().map(expr).collect();
             let q = if FALLIBLE.contains(op) { "?" } else { "" };
@@ -1091,11 +1120,13 @@ pub fn app_expr(e: &AppE) -> String {
                 )
             }
         }
-        AppE::Create { model, fields, .. } => {
+        AppE::Create { model, fields, sent, .. } => {
             // A JSON column's value stays as given on PHP's model; `jsonb` reorders its keys.
             let mut json = Vec::new();
+            let if_sent = |f: &str| sent.iter().find(|(x, _)| x == f).map(|(_, c)| c);
             let parts: Vec<String> = fields
                 .iter()
+                .filter(|(f, _)| if_sent(f).is_none())
                 .map(|(f, v)| {
                     if keeps_order(v) {
                         json.push((f, top(v)));
@@ -1105,10 +1136,29 @@ pub fn app_expr(e: &AppE) -> String {
                     }
                 })
                 .collect();
-            let create = format!(
-                "laravel::model::create!({model} {{ {}, .. }}).await?",
-                parts.join(", ")
-            );
+            let create = if sent.is_empty() {
+                format!(
+                    "laravel::model::create!({model} {{ {}, .. }}).await?",
+                    parts.join(", ")
+                )
+            } else {
+                // A key the request left out isn't written: the column takes its default.
+                let list: String = parts.iter().map(|p| format!("{p}, ")).collect();
+                let mut create = format!(
+                    "{{ let mut cognate_new = laravel::model::create!({model} {{ {list}.. }}); "
+                );
+                for (f, v) in fields {
+                    let Some(c) = if_sent(f) else { continue };
+                    let _ = write!(
+                        create,
+                        "if {} {{ cognate_new = cognate_new.{f}({}); }} ",
+                        top(c),
+                        top(v)
+                    );
+                }
+                create.push_str("cognate_new.await? }");
+                create
+            };
             if json.is_empty() {
                 return create;
             }
@@ -1129,6 +1179,8 @@ pub fn app_expr(e: &AppE) -> String {
             columns,
             left,
             when,
+            sent,
+            moved,
         } => {
             let list = |l: &[String]| {
                 let l: Vec<String> = l.iter().map(|c| lit(c)).collect();
@@ -1139,6 +1191,24 @@ pub fn app_expr(e: &AppE) -> String {
                     "crate::php::json_held(&{m}, {}, {})?",
                     list(columns),
                     list(left)
+                )
+            };
+            let held = |m: &str| {
+                let mut row = held(m);
+                for (c, after, e) in moved {
+                    row = format!("crate::php::json_moved({row}, {}, {}, {})", lit(c), list(after), top(e));
+                }
+                if sent.is_empty() {
+                    return row;
+                }
+                let sent: Vec<String> = sent
+                    .iter()
+                    .map(|(c, e)| format!("({}, {})", lit(c), top(e)))
+                    .collect();
+                format!(
+                    "crate::php::json_sent({}, &[{}])",
+                    row,
+                    sent.join(", ")
                 )
             };
             match (&**of, when) {

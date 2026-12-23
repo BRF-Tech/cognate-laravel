@@ -365,9 +365,8 @@ One `#[model]` struct per PHP model:
   used: `$model->col` and `$model->getAttribute('col')` answer 501, as does a write that
   Eloquent stamps a left-out `created_at` (an insert) or `updated_at` (every write) on, and a
   view that reads a property named like a column a model of its data, or one their relations
-  reach, leaves out. A write whose keys aren't literal (`create($data)`, `update($data)`,
-  `fill()`, `firstOrCreate()`, `updateOrCreate()`, `firstOrNew()` with a computed array) answers
-  501 already, whatever the model leaves out.
+  reach, leaves out. A write whose keys aren't known (an array that is neither literal nor
+  [validated](#writes-of-a-validated-array)) answers 501 already, whatever the model leaves out.
 - **Hidden** attributes (`$hidden`, or outside `$visible`) get `#[serde(skip)]`. For a column
   `model:show` didn't list, the model's own `$hidden` and `$visible` decide, with the names
   its `#[Hidden]` and `#[Visible]` add, when its source proves them: both literal arrays of
@@ -2747,8 +2746,8 @@ column in both. A row `firstOrCreate()` or `updateOrCreate()` found shows every 
 created only what it was given.
 
 JSON of a created model answers 501 where the generator doesn't know that list, or PHP keeps the
-given value in another form until the row is read again: `create()` with an array built at run time
-(`$request->validated()`), a model with `$attributes` defaults, a model
+given value in another form until the row is read again: `create()` with an array
+whose keys aren't known ([below](#writes-of-a-validated-array)), a model with `$attributes` defaults, a model
 `firstOrNew()` gave, an attribute set in a branch, a variable set in two branches, a second name for
 the same model, and a model another function returns after it changed it. Reading a column the
 create wasn't given is null in PHP; where the table has a default for it, the read answers 501.
@@ -2778,7 +2777,8 @@ in the checked list makes them unknown, and the write answers 501 with the reaso
   `firstOrNew()`, `firstOrCreate()` and `updateOrCreate()` keep the keys the model fills
   (`$fillable`, `$guarded`; on Laravel 13 `#[Fillable]`, `#[Guarded]` and `#[Unguarded]` too, which
   Laravel 12 doesn't read) and leave the others out, as PHP does. The arrays have literal keys, so
-  the choice is made when the code is generated; an array the code builds is still a gap. A key is
+  the choice is made when the code is generated; so has a validated array
+  ([below](#writes-of-a-validated-array)), and any other array the code builds is a gap. A key is
   left out only when PHP can't do anything else with it: php-facts says the booted app neither lifts
   the guards nor makes a dropped key throw (`laravel.mass_assignment`), no code of the app calls
   `unguard()`, `reguard()`, `unguarded()`, `shouldBeStrict()` or
@@ -2791,6 +2791,18 @@ in the checked list makes them unknown, and the write answers 501 with the reaso
   `forceFill()`, an assignment, a query's `update()` and the foreign key a relation's write sets
   aren't filtered. With php-facts from before `laravel.mass_assignment`, a write whose keys are all
   fillable is translated and any other is a gap.
+
+### Writes of a validated array
+
+`create($data)`, `update($data)`, `fill($data)->save()`, `new Post($data)` with `save()` and a
+relation's `create($data)` are translated where `$data` came from `$request->validate([...])` with
+rules the generator reads. The keys are the rules' keys, so the fillable filter is applied when the
+code is generated. A key without `required` may be missing from the request: PHP then leaves the
+column alone, and so does the generated write; `null` sent for a `nullable` key is written as null.
+The model's JSON shows only what was sent.
+
+The array may be changed on the way: `$data['user_id'] = ..`, `array_merge($data, [..])`,
+`[...$data, ..]`, `unset($data['x'])`. Any other way to build it answers 501.
 
 These rules only take writes away. A write that fires a model event is translated only when the
 listeners of that event are known and translated too ([model events](#transactions-jobs-and-model-events)); a query's

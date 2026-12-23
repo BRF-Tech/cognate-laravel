@@ -32,6 +32,9 @@ pub struct Held {
     pub why: Option<String>,
     /// `firstOrCreate()`, `updateOrCreate()`: a row that was there has every column.
     pub found: bool,
+    /// The columns it has only when the request sent them (`body_mass.rs`).
+    pub sent: super::mass::Sent,
+    pub moved: super::mass::Moved,
 }
 
 /// Whether the request created the model (`wasRecentlyCreated`): PHP answers 201 with a new model
@@ -224,6 +227,8 @@ impl T<'_, '_> {
             columns,
             why,
             found,
+            sent: Vec::new(),
+            moved: Vec::new(),
         }
     }
 
@@ -406,6 +411,8 @@ impl T<'_, '_> {
             columns: Vec::new(),
             why: Some("`firstOrNew()` gave it".to_owned()),
             found: true,
+            sent: Vec::new(),
+            moved: Vec::new(),
         };
         self.recent.insert(names::ident(name), Recent::Maybe);
         self.created.insert(names::ident(name), (held, 0));
@@ -436,13 +443,23 @@ impl T<'_, '_> {
                 args,
                 ..
             } => match (method.as_str(), Expr::positional(args, 0)) {
-                ("update", Some(Expr::Array(items))) => {
+                ("update", Some(Expr::Array(items))) if !items.iter().any(|i| i.spread) => {
                     for i in items {
                         if let Some(Expr::Str(k)) = &i.key {
                             sets.push((k.clone(), Some(i.value.clone())));
                         }
                     }
                     Some(&**object)
+                }
+                // The keys of an array the body holds: which of them were sent isn't known here.
+                ("update", Some(_)) => {
+                    if let Expr::Var(v) = &**object
+                        && let Some((h, _)) = self.created.get_mut(&names::ident(v))
+                    {
+                        h.why
+                            .get_or_insert_with(|| "an array the body holds fills it".to_owned());
+                    }
+                    None
                 }
                 ("increment" | "decrement", Some(Expr::Str(k))) => {
                     sets.push((k.clone(), None));
@@ -482,6 +499,11 @@ impl T<'_, '_> {
                     && let Err(w) = self.held_kind(*line, &m, &column, &v)
                 {
                     held.why.get_or_insert(w);
+                }
+                if held.sent.iter().any(|(c, _)| *c == column) {
+                    held.why.get_or_insert_with(|| {
+                        format!("`{column}`, which the request may leave out, is set later")
+                    });
                 }
                 if !held.columns.contains(&column) {
                     if at != scope {
@@ -562,7 +584,8 @@ impl T<'_, '_> {
         let Some(m) = self.app().and_then(|a| a.model(&held.model)) else {
             return;
         };
-        if held.columns.is_empty() || held.columns.iter().any(|c| c == column) {
+        let sent = held.sent.iter().any(|(c, _)| c == column);
+        if held.columns.is_empty() || (held.columns.iter().any(|c| c == column) && !sent) {
             return;
         }
         let set_by_table = m
@@ -640,12 +663,21 @@ impl T<'_, '_> {
             columns: held.columns.clone(),
             left,
             when: when.map(Box::new),
+            sent: held.sent.clone(),
+            moved: held.moved.clone(),
         })))
     }
 
     /// `return v;` of one of the app's functions.
     pub(super) fn held_return(&mut self, v: &E) {
-        let held = self.held_by(v);
+        let mut held = self.held_by(v);
+        if let Some(h) = &mut held
+            && !h.sent.is_empty()
+        {
+            // The caller has no such request variable.
+            h.why
+                .get_or_insert_with(|| "keys the request may leave out".to_owned());
+        }
         self.returns_held.push(held);
         self.returns_recent.push(self.recent_of(v));
         if let E::Var(x, _) = v {

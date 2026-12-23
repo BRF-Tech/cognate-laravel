@@ -542,9 +542,20 @@ impl T<'_, '_> {
             gap(self, "with a computed array", String::new());
             return None;
         };
-        let value_items: &[php::ArrayItem] = match Expr::positional(args, 1) {
-            None => &[],
-            Some(Expr::Array(v)) => v,
+        let value_items: &[php::ArrayItem] = &match Expr::positional(args, 1) {
+            None => Vec::new(),
+            Some(v) if self.mass_known(v) => {
+                let (items, sent, _) = self.write_items(line, m, &format!("{name}()"), Some(v))?;
+                if let Some((k, _)) = sent.first() {
+                    gap(
+                        self,
+                        "with values the request may leave out",
+                        format!("`{k}`"),
+                    );
+                    return None;
+                }
+                items
+            }
             Some(_) => {
                 gap(
                     self,
