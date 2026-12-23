@@ -972,29 +972,14 @@ impl T<'_, '_> {
             {
                 seen += 1;
             }
-            // `$var->load(..);` on its own statement runs whenever the handler gets here.
-            if let Stmt::Expr(
-                _,
-                Expr::MethodCall {
-                    object,
-                    method,
-                    args,
-                    ..
-                },
-            ) = s
+            // `$var->load(..);` as a statement of its own isn't counted: where `shown_loads` left
+            // one, the generated model doesn't hold what it loads.
+            if let Stmt::Expr(_, Expr::MethodCall { object, method, .. }) = s
                 && matches!(&**object, Expr::Var(v) if v == var)
+                && method == "save"
+                && new
             {
-                match (method.as_str(), names(args)) {
-                    ("load" | "loadMissing", Some(paths)) => {
-                        seen += 1;
-                        paths.iter().for_each(|p| held.load(p));
-                        continue;
-                    }
-                    ("save", _) if new => {
-                        held.created = Some(true);
-                    }
-                    _ => {}
-                }
+                held.created = Some(true);
             }
             php::visit_stmt(s, &mut |e| match e {
                 Expr::Prop { object, name, .. } if matches!(&**object, Expr::Var(v) if v == var) => {
