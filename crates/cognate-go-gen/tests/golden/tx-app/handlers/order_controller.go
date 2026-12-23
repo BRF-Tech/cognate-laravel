@@ -90,13 +90,17 @@ func OrderControllerToken(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/orders/{number}/reopen`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: call of `Checkout::reopen()`, not translated).
-// - call of `Checkout::reopen()`, not translated at app/Http/Controllers/OrderController.php:60
-// - undefined variable at app/Http/Controllers/OrderController.php:62
-// - undefined variable at app/Http/Controllers/OrderController.php:62
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerReopen(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	number := params[0]
+	_ = number
+	cognate_go1, err := AppCheckoutReopen(r, number)
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go1
+	_ = order
+	return php.JSONResponse(php.Object{{Key: "id", Value: order.ID}, {Key: "revision", Value: order.Revision}}, 200)
 }
 
 // OrderControllerStore is PHP's `App\Http\Controllers\OrderController@store` (app/Http/Controllers/OrderController.php:17).
@@ -126,7 +130,7 @@ func OrderControllerBill(r *web.Request, params []string) *web.Response {
 // Routes: `POST api/orders/{order}/confirm`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
+// - an app-level statement (body_app): AppS::Dispatch
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func OrderControllerConfirm(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

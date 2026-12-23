@@ -1154,6 +1154,16 @@
     },
     "unwired": {}
   },
+  "needs_php": [
+    {
+      "part": "route:GET|HEAD livewire-0a1b2c3d/js/{component}.js",
+      "why": "`livewire/livewire`: The generated app forwards requests under `/livewire-0a1b2c3d` to the PHP app."
+    },
+    {
+      "part": "route:POST livewire-0a1b2c3d/update",
+      "why": "`livewire/livewire`: The generated app forwards requests under `/livewire-0a1b2c3d` to the PHP app."
+    }
+  ],
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",

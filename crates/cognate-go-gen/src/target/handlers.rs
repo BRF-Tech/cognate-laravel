@@ -1512,10 +1512,25 @@ impl<'a, 'c> Gen<'a, 'c> {
                         format!("{f}: {ty:?}"),
                     );
                 }
-                let held = self.hold(bare(code));
+                let code = bare(code);
+                let held = if code == "nil" {
+                    // Go gives `nil` no type of its own.
+                    let held = self.temp();
+                    let (go, time) = super::models::field_type(&field.ty, field.nullable);
+                    if time {
+                        self.uses("time");
+                    }
+                    self.line(&format!("var {held} {go}"));
+                    held
+                } else {
+                    self.hold(code)
+                };
                 let differs = change_check(field, &ty, *cmp, &held, &go_field)?;
                 let bound = self.float_param(held.clone(), &ty);
-                self.line(&format!("{values}[{}] = {bound}", quote(&model_column(m, f))));
+                self.line(&format!(
+                    "{values}[{}] = {bound}",
+                    quote(&model_column(m, f))
+                ));
                 self.line(&format!("{dirty} = {dirty} || {differs}"));
                 // A time as Eloquent reads back what it wrote (php.FromDB).
                 let takes = if is_time(&ty) {
@@ -2713,7 +2728,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                     sent,
                 } => {
                     if changes.is_some() {
-                        return unsupported("getChanges() in an observer of update()", model.clone());
+                        return unsupported(
+                            "getChanges() in an observer of update()",
+                            model.clone(),
+                        );
                     }
                     self.fill(var, model, sets, sent, touch.as_ref(), on_updated)?;
                 }
@@ -3756,7 +3774,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                         (code, ty)
                     } else {
                         (
-                            format!("php.HeldSent({code}, map[string]bool{{{}}})", out.join(", ")),
+                            format!(
+                                "php.HeldSent({code}, map[string]bool{{{}}})",
+                                out.join(", ")
+                            ),
                             ty,
                         )
                     }
@@ -4870,7 +4891,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let Some((_, has)) = sent.iter().find(|(x, _)| x == f) else {
                     continue;
                 };
-                if m.fields.iter().any(|x| &x.name == f && x.ty == FieldType::Json) {
+                if m.fields
+                    .iter()
+                    .any(|x| &x.name == f && x.ty == FieldType::Json)
+                {
                     return unsupported(
                         "a create() of a JSON column the request may leave out",
                         f.clone(),
@@ -4892,7 +4916,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                 })();
                 self.pop_scope();
                 let bound = bound?;
-                self.line(&format!("{values}[{}] = {bound}", quote(&model_column(m, f))));
+                self.line(&format!(
+                    "{values}[{}] = {bound}",
+                    quote(&model_column(m, f))
+                ));
                 self.depth -= 1;
                 self.line("}");
             }
@@ -6460,7 +6487,8 @@ fn change_check(
     let nullable = field.nullable;
     let json = field.ty == FieldType::Json;
     let plain = matches!(ty, Ty::Str | Ty::Int | Ty::Float | Ty::Bool);
-    let opt = matches!(ty, Ty::Opt(inner) if matches!(**inner, Ty::Str | Ty::Int | Ty::Float | Ty::Bool));
+    let opt =
+        matches!(ty, Ty::Opt(inner) if matches!(**inner, Ty::Str | Ty::Int | Ty::Float | Ty::Bool));
     Ok(match cmp {
         Cmp::Eq if plain && !nullable => format!("{held} != {attribute}"),
         Cmp::Eq if opt && nullable => format!("!php.SameOpt({held}, {attribute})"),

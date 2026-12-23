@@ -23,8 +23,8 @@
   "summary": {
     "units": 65,
     "by_status": {
-      "generated": 44,
-      "partial": 21
+      "generated": 46,
+      "partial": 19
     },
     "by_kind": {
       "command": {
@@ -37,8 +37,8 @@
         "partial": 1
       },
       "handler": {
-        "generated": 16,
-        "partial": 4
+        "generated": 17,
+        "partial": 3
       },
       "job": {
         "partial": 2
@@ -58,8 +58,8 @@
         "partial": 2
       },
       "route": {
-        "generated": 19,
-        "partial": 4
+        "generated": 20,
+        "partial": 3
       },
       "service": {
         "generated": 2
@@ -69,19 +69,18 @@
   "routes": {
     "total": 23,
     "registered": 23,
-    "complete": 19,
+    "complete": 20,
     "body_only": 0,
     "stub_categories": {
-      "not translated yet: laravel-go: an app-level statement (body_app)": 1,
       "not translated yet: laravel-go: route_param() with these argument types": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 30,
-    "methods_translated": 18,
+    "methods_translated": 19,
     "expressions_total": 278,
-    "expressions_translated": 157,
+    "expressions_translated": 166,
     "methods_forwarded": 1,
     "expressions_forwarded": 3
   },
@@ -452,18 +451,10 @@
     {
       "kind": "route",
       "id": "route:POST users/{user}/password/{password}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/UserController.php:25",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST users/{user}/password/{password}",
         "php": "App\\Http\\Controllers\\UserController@password"
       }
@@ -561,22 +552,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\UserController@password",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/UserController.php:25",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/user_controller.go",
       "source": "app/Http/Controllers/UserController.php:25",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -1174,12 +1157,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: an app-level statement (body_app)",
-      "count": 2,
-      "first": "app/Http/Controllers/UserController.php:25"
-    },
-    {
-      "class": "not_yet",
       "construct": "laravel-go: config sections",
       "count": 2,
       "first": null
@@ -1248,6 +1225,16 @@
     },
     "unwired": {}
   },
+  "needs_php": [
+    {
+      "part": "route:GET|HEAD livewire-0a1b2c3d/js/{component}.js",
+      "why": "`livewire/livewire`: The generated app forwards requests under `/livewire-0a1b2c3d` to the PHP app."
+    },
+    {
+      "part": "route:POST livewire-0a1b2c3d/update",
+      "why": "`livewire/livewire`: The generated app forwards requests under `/livewire-0a1b2c3d` to the PHP app."
+    }
+  ],
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",

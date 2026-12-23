@@ -927,10 +927,8 @@ pub async fn k_passed() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn k_picked(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::php_input::validate::<YardKPickedInput>(
-        &mut request, YardKPickedInput::PHP_ODD_KEYS, YardKPickedInput::PHP_KEYS, YardKPickedInput::PHP_QUERY_TEXT,
-    ).await?;
-    let row = laravel::model::create!(Keg { name: data.name.clone(), kind: data.kind.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let data = crate::http::rules::validate::<YardKPickedInput>(&mut request, &[]).await?;
+    let row = laravel::model::create!(Keg { name: crate::http::rules::text("name", data.index("name")?)?, kind: crate::http::rules::opt_text("kind", data.value("kind")?)?, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     Ok(Json(crate::php::json_finite(&(crate::php::json_held(&(row.clone()), &["name", "kind", "updated_at", "created_at", "id"], &["qty", "ok", "due", "opts", "state"])?))?).checked()?.with_status(201))
 }
 
@@ -1117,12 +1115,12 @@ pub async fn k_unseen_direct() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/new/kValid`.
 ///
-/// cognate: body not translated (not translated yet: create() with a computed array).
-/// - create() with a computed array at app/Http/Controllers/YardController.php:816
-/// - undefined variable at app/Http/Controllers/YardController.php:818: `$row`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn k_valid() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\YardController@kValid isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn k_valid(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let data = crate::http::rules::validate::<YardKValidInput>(&mut request, &[]).await?;
+    let cognate_sent_data = data.all()?;
+    let row = { let mut cognate_new = laravel::model::create!(Keg { name: crate::http::rules::text("name", data.index("name")?)?, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }); if crate::php::json_has(&cognate_sent_data.clone(), "kind") { cognate_new = cognate_new.kind(crate::http::rules::opt_text("kind", data.index("kind")?)?); } if crate::php::json_has(&cognate_sent_data.clone(), "qty") { cognate_new = cognate_new.qty(crate::http::rules::opt_int("qty", data.index("qty")?)?.map(|v| crate::php::to_i32(v)).transpose()?); } cognate_new.await? };
+    Ok(Json(crate::php::json_finite(&(crate::php::json_sent(crate::php::json_held(&(row.clone()), &["name", "kind", "qty", "updated_at", "created_at", "id"], &["ok", "due", "opts", "state"])?, &[("kind", crate::php::json_has(&cognate_sent_data.clone(), "kind")), ("qty", crate::php::json_has(&cognate_sent_data.clone(), "qty"))])))?).checked()?.with_status(201))
 }
 
 /// PHP: `App\Http\Controllers\YardController@oMake` (app/Http/Controllers/YardController.php:792).
@@ -1638,14 +1636,20 @@ pub async fn slab_make() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/slabs/{id}/Fill`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/YardController.php:695` (its first write); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - ->fill() at app/Http/Controllers/YardController.php:695
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn slab_fill(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\YardController::slabFill(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Slab::query().filter(Slab::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Slab", cognate_find_ids)) } };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/YardController.php:695, isn't translated (see cognate/report.json)"));
+    let mut row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Slab::query().filter(Slab::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Slab", cognate_find_ids)) } };
+    {
+        let cognate_v0 = "k4".to_owned();
+        if cognate_v0 != row.key_column {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Slab::query().filter(Slab::id.eq(row.id)) { key_column: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            row.key_column = cognate_v0;
+            row.updated_at = cognate_now;
+        }
+    }
+    Ok(Json(serde_json::json!({ "key": (crate::php::json_finite(&(row.key_column.clone()))?), "load": (crate::php::json_finite(&(i64::from(row.load_column)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\YardController@tileList` (app/Http/Controllers/YardController.php:616).

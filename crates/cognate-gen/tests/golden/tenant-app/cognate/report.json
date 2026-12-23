@@ -27,9 +27,9 @@
   "summary": {
     "units": 550,
     "by_status": {
-      "generated": 185,
+      "generated": 189,
       "kept-in-PHP": 21,
-      "partial": 344
+      "partial": 340
     },
     "by_kind": {
       "config": {
@@ -43,8 +43,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 72,
-        "partial": 162
+        "generated": 74,
+        "partial": 160
       },
       "input": {
         "generated": 1
@@ -65,8 +65,8 @@
         "partial": 14
       },
       "route": {
-        "generated": 71,
-        "partial": 163
+        "generated": 73,
+        "partial": 161
       },
       "service": {
         "generated": 3,
@@ -77,10 +77,10 @@
   "routes": {
     "total": 234,
     "registered": 234,
-    "complete": 71,
+    "complete": 73,
     "body_only": 1,
     "stub_categories": {
-      "guard prefix": 111,
+      "guard prefix": 110,
       "not translated yet: Besagew::findOrFail()": 1,
       "not translated yet: Bin::create()": 1,
       "not translated yet: Ingot::create()": 1,
@@ -94,7 +94,7 @@
       "not translated yet: Shroud::query()->paginate()": 1,
       "not translated yet: Spindle::create()": 1,
       "not translated yet: attribute the generator doesn't read": 2,
-      "not translated yet: create() with a computed array": 2,
+      "not translated yet: create() with a computed array": 1,
       "not translated yet: firstOrCreate() with a computed array": 1,
       "not translated yet: firstOrNew() with a computed array": 1,
       "not translated yet: form request parameter": 1,
@@ -127,9 +127,9 @@
   },
   "coverage": {
     "methods_total": 242,
-    "methods_translated": 80,
-    "expressions_total": 1563,
-    "expressions_translated": 740
+    "methods_translated": 82,
+    "expressions_total": 1561,
+    "expressions_translated": 753
   },
   "units": [
     {
@@ -4361,14 +4361,11 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/notes/{id}/archive",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/NoteController.php:15",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/v1/notes/{id}/archive",
         "php": "App\\Http\\Controllers\\NoteController@archive"
       }
@@ -4636,14 +4633,11 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/scabbards/validatedStore",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/ScabbardController.php:74",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/v1/scabbards/validatedStore",
         "php": "App\\Http\\Controllers\\ScabbardController@validatedStore"
       }
@@ -7897,27 +7891,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\NoteController@archive",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/NoteController.php:21 (its first write), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "->delete()",
-          "location": "app/Http/Controllers/NoteController.php:21",
-          "evidence": ""
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/note_controller.rs",
       "source": "app/Http/Controllers/NoteController.php:16",
       "details": {
-        "cut": "app/Http/Controllers/NoteController.php:21",
-        "cut_reason": "write",
         "expressions": 13,
-        "expressions_translated": 11,
+        "expressions_translated": 13,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -8811,7 +8792,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "->fill()",
+          "construct": "update() with a computed array",
           "location": "app/Http/Controllers/ScabbardController.php:45",
           "evidence": ""
         }
@@ -8821,8 +8802,8 @@
       "details": {
         "cut": "app/Http/Controllers/ScabbardController.php:45",
         "cut_reason": "write",
-        "expressions": 12,
-        "expressions_translated": 8,
+        "expressions": 10,
+        "expressions_translated": 6,
         "methods": 1,
         "methods_translated": 0
       }
@@ -9022,37 +9003,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ScabbardController@validatedStore",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: create() with a computed array"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "create() with a computed array",
-          "location": "app/Http/Controllers/ScabbardController.php:77",
-          "evidence": ""
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/ScabbardController.php:78",
-          "evidence": "`$s`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/ScabbardController.php:78",
-          "evidence": "`$s`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/scabbard_controller.rs",
       "source": "app/Http/Controllers/ScabbardController.php:74",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0,
+        "expressions_translated": 13,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -10559,7 +10517,7 @@
     {
       "class": "not_yet",
       "construct": "undefined variable",
-      "count": 54,
+      "count": 52,
       "first": "app/Http/Controllers/BinController.php:24"
     },
     {
@@ -10780,33 +10738,21 @@
     },
     {
       "class": "not_yet",
-      "construct": "create() with a computed array",
-      "count": 2,
-      "first": "app/Http/Controllers/ScabbardController.php:18"
-    },
-    {
-      "class": "not_yet",
       "construct": "get() of a hidden model column",
       "count": 2,
       "first": "app/Http/Controllers/AccessKeyController.php:25"
     },
     {
       "class": "not_yet",
+      "construct": "update() with a computed array",
+      "count": 2,
+      "first": "app/Http/Controllers/ScabbardController.php:45"
+    },
+    {
+      "class": "not_yet",
       "construct": "write of a column of an unsupported type",
       "count": 2,
       "first": "app/Http/Controllers/GaugeController.php:94"
-    },
-    {
-      "class": "not_yet",
-      "construct": "->delete()",
-      "count": 1,
-      "first": "app/Http/Controllers/NoteController.php:21"
-    },
-    {
-      "class": "not_yet",
-      "construct": "->fill()",
-      "count": 1,
-      "first": "app/Http/Controllers/ScabbardController.php:45"
     },
     {
       "class": "not_yet",
@@ -10972,6 +10918,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "create() with a computed array",
+      "count": 1,
+      "first": "app/Http/Controllers/ScabbardController.php:18"
+    },
+    {
+      "class": "not_yet",
       "construct": "firstOrCreate() with a computed array",
       "count": 1,
       "first": "app/Http/Controllers/ScabbardController.php:52"
@@ -11080,12 +11032,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "update() with a computed array",
-      "count": 1,
-      "first": "app/Http/Controllers/ScabbardController.php:31"
-    },
-    {
-      "class": "not_yet",
       "construct": "updateOrCreate() with computed values",
       "count": 1,
       "first": "app/Http/Controllers/ScabbardController.php:58"
@@ -11123,6 +11069,12 @@
     },
     "unwired": {}
   },
+  "needs_php": [
+    {
+      "part": "tenancy",
+      "why": "PHP resolves the tenant"
+    }
+  ],
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",

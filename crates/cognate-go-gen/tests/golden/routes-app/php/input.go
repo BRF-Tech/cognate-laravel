@@ -14,9 +14,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"go.laravel.com/web"
 )
@@ -180,24 +182,6 @@ func input(r *web.Request) (Object, string) {
 	}
 
 	return cleanInput(out, "").(Object), why
-}
-
-// ValidatedJSON is the array $request->validate([...]) returns, once its rules passed:
-// Validator::validated() (Laravel 13.45 Illuminate/Validation/Validator.php:672-704) takes each
-// rule's key the data has, in the rules' order, from $request->all() (the validate macro,
-// Foundation/Providers/FoundationServiceProvider.php:150-151), which is the input after the
-// global TrimStrings and ConvertEmptyStringsToNull (Input). A key whose value is null is there.
-// The keys are top-level ones (no dots).
-func ValidatedJSON(r *web.Request, keys []string) Object {
-	input := Input(r)
-	out := Object{}
-	for _, key := range keys {
-		if v, ok := input.Get(key); ok {
-			out = append(out, Pair{Key: key, Value: v})
-		}
-	}
-
-	return out
 }
 
 // FilterBool is $request->boolean($key) (Laravel 13.45 Illuminate/Support/Traits/
@@ -556,11 +540,29 @@ func setPath(o Object, key string, path []string, value any) Object {
 	return o
 }
 
-// trimExcept are TrimStrings::$neverTrim.
-var trimExcept = map[string]bool{"current_password": true, "password": true, "password_confirmation": true}
+// invisibleRunes are Str::INVISIBLE_CHARACTERS past Unicode's blanks, and the NUL of trim().
+const invisibleRunes = "\x00\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B\u200C\u200D\u200E\u200F" +
+	"\u2060\u2061\u2062\u2063\u2064\u2065\u206A\u206B\u206C\u206D\u206E\u206F\u2800\u3164\uFEFF\uFFA0" +
+	"\U0001D159\U0001D173\U0001D174\U0001D175\U0001D176\U0001D177\U0001D178\U0001D179\U0001D17A\U000E0020"
 
-// cleanInput applies TrimStrings (Laravel 13: Unicode whitespace and U+FEFF, U+200B, U+200E at
-// both ends) and ConvertEmptyStringsToNull to every value.
+// StrTrim is Str::trim(): Unicode's blanks and the invisible characters, or trim() of a text that
+// isn't UTF-8.
+func StrTrim(s string) string {
+	if !utf8.ValidString(s) {
+		return Trim(s)
+	}
+
+	return strings.TrimFunc(s, func(c rune) bool {
+		return unicode.IsSpace(c) || strings.ContainsRune(invisibleRunes, c)
+	})
+}
+
+// TrimExcept is the input TrimStrings leaves as it is: Laravel's own keys, and the app's
+// (`trimStrings(except: [..])`), which bootstrap.configure adds. Str::is() reads a key.
+var TrimExcept = []string{"current_password", "password", "password_confirmation"}
+
+// cleanInput applies TrimStrings (Str::trim() of Laravel 13.46 and 12.78) and
+// ConvertEmptyStringsToNull to every value.
 func cleanInput(v any, key string) any {
 	switch v := v.(type) {
 	case Object:
@@ -580,10 +582,8 @@ func cleanInput(v any, key string) any {
 		}
 		return out
 	case string:
-		if !trimExcept[key] {
-			v = strings.TrimFunc(v, func(c rune) bool {
-				return unicode.IsSpace(c) || c == '\ufeff' || c == '\u200b' || c == '\u200e'
-			})
+		if !slices.ContainsFunc(TrimExcept, func(except string) bool { return strIs(except, key) }) {
+			v = StrTrim(v)
 		}
 		if v == "" {
 			return nil

@@ -8979,11 +8979,15 @@ impl T<'_, '_> {
                     self.held_after_create(line, m, &items.iter().collect::<Vec<_>>(), &fk, false);
                 held.sent = sent
                     .into_iter()
-                    .filter(|(k, _)| held.columns.contains(k) && !fk.iter().any(|f| column_of_name(m, f) == *k))
+                    .filter(|(k, _)| {
+                        held.columns.contains(k) && !fk.iter().any(|f| column_of_name(m, f) == *k)
+                    })
                     .collect();
                 held.moved = moved
                     .into_iter()
-                    .filter(|(k, _, _)| held.columns.contains(k) && !fk.iter().any(|f| column_of_name(m, f) == *k))
+                    .filter(|(k, _, _)| {
+                        held.columns.contains(k) && !fk.iter().any(|f| column_of_name(m, f) == *k)
+                    })
                     .collect();
                 if wants_raw && let Ok(r) = &mut raw {
                     // The foreign key a relation's create sets after the fill, then

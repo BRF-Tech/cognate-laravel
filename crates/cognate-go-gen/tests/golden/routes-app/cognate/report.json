@@ -21,10 +21,10 @@
     }
   },
   "summary": {
-    "units": 112,
+    "units": 121,
     "by_status": {
-      "generated": 97,
-      "partial": 15
+      "generated": 109,
+      "partial": 12
     },
     "by_kind": {
       "config": {
@@ -37,12 +37,11 @@
         "generated": 1
       },
       "handler": {
-        "generated": 43,
-        "partial": 5
+        "generated": 47,
+        "partial": 4
       },
       "input": {
-        "generated": 7,
-        "partial": 1
+        "generated": 11
       },
       "migration": {
         "generated": 1
@@ -51,8 +50,8 @@
         "generated": 2
       },
       "route": {
-        "generated": 41,
-        "partial": 8
+        "generated": 45,
+        "partial": 7
       },
       "service": {
         "generated": 1
@@ -60,24 +59,23 @@
     }
   },
   "routes": {
-    "total": 49,
-    "registered": 49,
-    "complete": 41,
+    "total": 52,
+    "registered": 52,
+    "complete": 45,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: form request parameter": 1,
       "not translated yet: laravel-go: a route dispatcher": 3,
-      "not translated yet: laravel-go: a validated input the target didn't render": 1,
       "not translated yet: route parameter of an unsupported type": 1,
       "not translated yet: route parameters that don't equal the route's by position": 2
     },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 48,
-    "methods_translated": 43,
-    "expressions_total": 299,
-    "expressions_translated": 242
+    "methods_total": 51,
+    "methods_translated": 47,
+    "expressions_total": 373,
+    "expressions_translated": 330
   },
   "units": [
     {
@@ -653,6 +651,18 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/chests",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ChestController.php:14",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/chests",
+        "php": "App\\Http\\Controllers\\ChestController@store"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST route-methods/kites",
       "status": "generated",
       "file": "routes/plain.go",
@@ -702,19 +712,11 @@
     {
       "kind": "route",
       "id": "route:POST route-methods/skiffs/docs",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a validated input the target didn't render",
-          "location": "app/Http/Controllers/SkiffController.php:16",
-          "evidence": "SkiffAttachInput"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/SkiffController.php:16",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST route-methods/skiffs/docs",
         "php": "App\\Http\\Controllers\\SkiffController@attach"
       }
@@ -741,6 +743,30 @@
         "body": "translated",
         "diff_key": "POST route-methods/tallies/new",
         "php": "App\\Http\\Controllers\\TallyController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/chests/{chest}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ChestController.php:27",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/chests/{chest}",
+        "php": "App\\Http\\Controllers\\ChestController@update"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/chests/{chest}/move",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ChestController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/chests/{chest}/move",
+        "php": "App\\Http\\Controllers\\ChestController@move"
       }
     },
     {
@@ -901,6 +927,45 @@
       "details": {
         "expressions": 21,
         "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChestController@move",
+      "status": "generated",
+      "file": "handlers/chest_controller.go",
+      "source": "app/Http/Controllers/ChestController.php:36",
+      "details": {
+        "expressions": 30,
+        "expressions_translated": 30,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChestController@store",
+      "status": "generated",
+      "file": "handlers/chest_controller.go",
+      "source": "app/Http/Controllers/ChestController.php:14",
+      "details": {
+        "expressions": 24,
+        "expressions_translated": 24,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChestController@update",
+      "status": "generated",
+      "file": "handlers/chest_controller.go",
+      "source": "app/Http/Controllers/ChestController.php:27",
+      "details": {
+        "expressions": 20,
+        "expressions_translated": 20,
         "methods": 1,
         "methods_translated": 1
       }
@@ -1346,22 +1411,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SkiffController@attach",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a validated input the target didn't render",
-          "location": "app/Http/Controllers/SkiffController.php:16",
-          "evidence": "SkiffAttachInput"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/skiff_controller.go",
       "source": "app/Http/Controllers/SkiffController.php:16",
       "details": {
         "expressions": 14,
-        "expressions_translated": 0,
+        "expressions_translated": 14,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -1522,6 +1579,45 @@
     },
     {
       "kind": "input",
+      "id": "input:ChestMoveInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-11` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/chest_controller_inputs.go",
+      "source": "app/Http/Controllers/ChestController.php:38",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:ChestStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-9` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/chest_controller_inputs.go",
+      "source": "app/Http/Controllers/ChestController.php:16",
+      "details": {
+        "fields": 4
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:ChestUpdateInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-10` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/chest_controller_inputs.go",
+      "source": "app/Http/Controllers/ChestController.php:29",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
       "id": "input:RaftShowInput",
       "status": "generated",
       "reasons": [
@@ -1536,16 +1632,9 @@
     {
       "kind": "input",
       "id": "input:SkiffAttachInput",
-      "status": "partial",
+      "status": "generated",
       "reasons": [
         "authorization from decision `D-3` (fixture at 2026-12-10): anyone"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a validated input",
-          "evidence": "the uploaded file `doc`"
-        }
       ],
       "file": "inputs/skiff_controller_inputs.go",
       "source": "app/Http/Controllers/SkiffController.php:18",
@@ -1663,6 +1752,27 @@
       "at": "2026-12-23"
     },
     {
+      "unit": "input:ChestMoveInput",
+      "decision": "D-11",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:ChestStoreInput",
+      "decision": "D-9",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:ChestUpdateInput",
+      "decision": "D-10",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
       "unit": "input:RaftShowInput",
       "decision": "D-1",
       "answer": "anyone",
@@ -1693,12 +1803,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: a validated input the target didn't render",
-      "count": 2,
-      "first": "app/Http/Controllers/SkiffController.php:16"
-    },
-    {
-      "class": "not_yet",
       "construct": "route parameters that don't equal the route's by position",
       "count": 2,
       "first": "app/Http/Controllers/ParamsController.php:13"
@@ -1714,12 +1818,6 @@
       "construct": "form request parameter",
       "count": 1,
       "first": "app/Http/Controllers/BargeController.php:54"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: a validated input",
-      "count": 1,
-      "first": null
     },
     {
       "class": "not_yet",
@@ -1759,6 +1857,9 @@
     "decision `D-8` (fixture at 2026-12-23) lets anyone submit `input:BargeRigInput`: an explicit human answer, never a default",
     "decision `D-7` (fixture at 2026-12-23) lets anyone submit `input:BargeSealInput`: an explicit human answer, never a default",
     "decision `D-6` (fixture at 2026-12-23) lets anyone submit `input:BargeWeighInput`: an explicit human answer, never a default",
+    "decision `D-9` (fixture at 2026-12-23) lets anyone submit `input:ChestStoreInput`: an explicit human answer, never a default",
+    "decision `D-10` (fixture at 2026-12-23) lets anyone submit `input:ChestUpdateInput`: an explicit human answer, never a default",
+    "decision `D-11` (fixture at 2026-12-23) lets anyone submit `input:ChestMoveInput`: an explicit human answer, never a default",
     "decision `D-1` (fixture at 2026-12-10) lets anyone submit `input:RaftShowInput`: an explicit human answer, never a default",
     "decision `D-2` (fixture at 2026-12-10) lets anyone submit `input:SkiffStoreInput`: an explicit human answer, never a default",
     "decision `D-3` (fixture at 2026-12-10) lets anyone submit `input:SkiffAttachInput`: an explicit human answer, never a default",

@@ -751,11 +751,25 @@ func LockerControllerQueryUpdateJnote(r *web.Request, params []string) *web.Resp
 //
 // Routes: `POST lockers/{id}/query-update-label`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query that ends this way: QEnd::Update
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerQueryUpdateLabel(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::queryUpdateLabel(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := "a label"
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := model.Query[models.Locker]().Where("id", "=", id).Update(r, db.Values{"label": cognate_go2, "updated_at": cognate_go3})
+	if err != nil {
+		return web.Fail(err)
+	}
+	n := cognate_go4
+	_ = n
+	return php.JSONResponse(php.Object{{Key: "n", Value: n}}, 200)
 }
 
 // LockerControllerQueryUpdatePin is PHP's `App\Http\Controllers\LockerController@queryUpdatePin` (app/Http/Controllers/LockerController.php:468).
@@ -1362,22 +1376,72 @@ func LockerControllerUpdateJnote(r *web.Request, params []string) *web.Response 
 //
 // Routes: `POST lockers/{locker}/update-label`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerUpdateLabel(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	locker_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
+	}
+	_ = locker_key
+	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go1
+	_ = locker
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := "a label"
+	cognate_go2["label"] = cognate_go5
+	cognate_go3 = cognate_go3 || cognate_go5 != locker.Label
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		locker.Label = cognate_go5
+		locker.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
 }
 
 // LockerControllerUpdatePin is PHP's `App\Http\Controllers\LockerController@updatePin` (app/Http/Controllers/LockerController.php:454).
 //
 // Routes: `POST lockers/{locker}/update-pin`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerUpdatePin(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	locker_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
+	}
+	_ = locker_key
+	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go1
+	_ = locker
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5, err := php.HashedCast(r, "a pin")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go6 := php.Ptr(cognate_go5)
+	cognate_go2["pin"] = cognate_go6
+	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go6, locker.Pin)
+	if cognate_go3 {
+		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go7
+		if _, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		locker.Pin = cognate_go6
+		locker.UpdatedAt = php.FromDB(cognate_go7)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
 }
 
 // LockerControllerUpdateSecret is PHP's `App\Http\Controllers\LockerController@updateSecret` (app/Http/Controllers/LockerController.php:97).

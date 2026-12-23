@@ -6,6 +6,7 @@
 package handlers
 
 import (
+	"app/inputs"
 	"app/models"
 	"app/php"
 	"go.laravel.com/db"
@@ -93,11 +94,35 @@ func ScabbardControllerMerge(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/scabbards/relabel/{id}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ScabbardControllerRelabel(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\ScabbardController::relabel(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Scabbard](), cognate_go2, cognate_go2, "App\\Models\\Scabbard")
+	if err != nil {
+		return web.Fail(err)
+	}
+	s := cognate_go3
+	_ = s
+	cognate_go4 := db.Values{}
+	cognate_go5 := false
+	cognate_go7 := "plain"
+	cognate_go4["label"] = cognate_go7
+	cognate_go5 = cognate_go5 || cognate_go7 != s.Label
+	if cognate_go5 {
+		if _, err := model.Query[models.Scabbard]().Where("id", "=", s.ID).Update(r, cognate_go4); err != nil {
+			return web.Fail(err)
+		}
+		s.Label = cognate_go7
+	}
+	return php.HTMLResponse(php.Str(s.ID), 200)
 }
 
 // ScabbardControllerRename is PHP's `App\Http\Controllers\ScabbardController@rename` (app/Http/Controllers/ScabbardController.php:28).
@@ -158,13 +183,21 @@ func ScabbardControllerStoreLabel(r *web.Request, params []string) *web.Response
 //
 // Routes: `POST api/v1/scabbards/validatedStore`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: create() with a computed array).
-// - create() with a computed array at app/Http/Controllers/ScabbardController.php:77
-// - undefined variable at app/Http/Controllers/ScabbardController.php:78
-// - undefined variable at app/Http/Controllers/ScabbardController.php:78
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ScabbardControllerValidatedStore(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	data, err := inputs.ValidateScabbardValidatedStoreInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = data
+	cognate_go1 := php.InputColumn[string](data, "label", false)
+	cognate_go2, err := php.Create[models.Scabbard](r, "scabbards", db.Values{"label": cognate_go1}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	s := cognate_go2
+	_ = s
+	return php.HTMLResponse(php.Str(s.ID), 200)
 }
 
 // ScabbardControllerSword is PHP's `App\Http\Controllers\ScabbardController@sword` (app/Http/Controllers/ScabbardController.php:11).

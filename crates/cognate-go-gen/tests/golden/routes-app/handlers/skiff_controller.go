@@ -22,7 +22,7 @@ func SkiffControllerStore(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = data
-	cognate_go1 := "name=" + data.Name
+	cognate_go1 := "name=" + php.InputExact[string](data, "name", false)
 	return php.HTMLResponse(cognate_go1, 200)
 }
 
@@ -30,9 +30,13 @@ func SkiffControllerStore(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST route-methods/skiffs/docs`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a validated input the target didn't render: SkiffAttachInput
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func SkiffControllerAttach(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	data, err := inputs.ValidateSkiffAttachInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = data
+	cognate_go1 := "name=" + php.InputExact[string](data, "name", false)
+	return php.HTMLResponse(cognate_go1, 200)
 }

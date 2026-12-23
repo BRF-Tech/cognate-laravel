@@ -24,4 +24,10 @@ func API(route *routing.Router, _ *config.Config) {
 	route.Patch("/barges/{barge}/seal", php.Params(handlers.BargeControllerSeal, "barge"))
 	// PATCH api/barges/{barge}/tons/{tons} (App\Http\Controllers\BargeController@weigh)
 	route.Patch("/barges/{barge}/tons/{tons}", php.Params(handlers.BargeControllerWeigh, "barge", "tons"))
+	// POST api/chests (App\Http\Controllers\ChestController@store)
+	route.Post("/chests", php.Params(handlers.ChestControllerStore))
+	// PUT api/chests/{chest} (App\Http\Controllers\ChestController@update)
+	route.Put("/chests/{chest}", php.Params(handlers.ChestControllerUpdate, "chest"))
+	// PUT api/chests/{chest}/move (App\Http\Controllers\ChestController@move)
+	route.Put("/chests/{chest}/move", php.Params(handlers.ChestControllerMove, "chest"))
 }
