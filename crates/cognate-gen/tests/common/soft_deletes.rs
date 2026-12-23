@@ -57,6 +57,8 @@ const TRASHLET: Methods = &[
     ("bindTrashed", NotTranslated),
     ("firstOrCreate", NotTranslated),
     ("pluck", NotTranslated),
+    // `$holdlet->trashlets` read by a view nothing loaded it for.
+    ("relationPage", NotTranslated),
 ];
 
 /// (fixture, controller, its handlers).
