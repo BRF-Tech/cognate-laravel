@@ -94,10 +94,7 @@ fn request_guard(path: &str, text: &str) -> Option<usize> {
         .enumerate()
         .skip_while(|(_, line)| *line != "pub async fn validate<T>(")
         .take_while(|(_, line)| *line != "}");
-    body.find(|(_, line)| {
-        line.trim()
-            == "T: serde::de::DeserializeOwned + Input + Send,"
-    })?;
+    body.find(|(_, line)| line.trim() == "T: serde::de::DeserializeOwned + Input + Send,")?;
     let (at, _) = body.find(|(_, line)| line.trim() == "if !T::authorize(request).await? {")?;
     let (_, refusal) = body.next()?;
     (refusal.trim() == r#"return Err(laravel::abort_with(403, "This action is unauthorized."));"#)
@@ -197,7 +194,10 @@ where
     };
     assert_eq!(count(path, input), 0);
     assert_eq!(count("src/http/handlers/x.rs", input), 1);
-    assert_eq!(count(path, &input.replace("Input + Send", "Policy + Send")), 1);
+    assert_eq!(
+        count(path, &input.replace("Input + Send", "Policy + Send")),
+        1
+    );
     assert_eq!(count(path, &input.replace("403", "200")), 1);
     for call in [
         "Gate::authorize(request)",
