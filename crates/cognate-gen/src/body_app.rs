@@ -2197,20 +2197,11 @@ impl T<'_, '_> {
             return Some(v);
         }
         match (from, to) {
-            // The variable that holds it: every field its rules name.
-            (Ty::Input(name), Ty::Json) if matches!(v, E::Var(..)) => {
-                let keys = self.app()?.input_keys.borrow().get(name).cloned()?;
-                if let Some(key) = keys.iter().find(|k| k.contains(['.', '*'])) {
-                    self.app_gap(
-                        line,
-                        "a validated input with nested keys as an array",
-                        key.clone(),
-                    );
-                    return None;
-                }
-                Some(E::App(Box::new(AppE::ValidatedPick {
-                    of: Box::new(v),
-                    keys,
+            // The variable that holds it.
+            (Ty::Input(_), Ty::Json) if matches!(v, E::Var(..)) => {
+                Some(E::App(Box::new(AppE::Php {
+                    op: "valid_all",
+                    args: vec![v],
                 })))
             }
             (Ty::Input(name), Ty::Json) => {

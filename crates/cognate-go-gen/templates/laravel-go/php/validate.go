@@ -61,6 +61,20 @@ func (v Validated) Array() Object {
 	return append(Object{}, v.data...)
 }
 
+// Only is $request->safe()->only(keys): the fields under those keys the request has, in that order.
+func (v Validated) Only(keys ...string) Object {
+	out := Object{}
+	for _, key := range keys {
+		for _, p := range v.data {
+			if p.Key == key {
+				out = append(out, p)
+			}
+		}
+	}
+
+	return out
+}
+
 // Validate is $request->validate(): the ValidationException, or the validated array. An input that
 // isn't read here (InputNotHere) answers its 501 first. ignored is what its `unique` rules leave out.
 func (s RuleSet) Validate(r *web.Request, ignored ...string) (Validated, error) {
