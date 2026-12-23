@@ -22,7 +22,7 @@ In the order you use them.
 - [Facts](php-facts.md): the types, routes and models read from the PHP app.
 - [Auditor](audit.md): what needs care, and how each Composer package maps.
 - [Generator](generate.md): every translation rule, the report, decisions and limits. Most rules apply to both targets.
-- [Go target](go.md): what differs in the Go output, what is missing, and the measurements of the first trial.
+- [Go target](go.md): how to use it, what differs in the Go output, and what is missing.
 - [Differential testing](diff.md): record requests, replay them on PHP and on the generated app, and compare.
 
 ## Reference

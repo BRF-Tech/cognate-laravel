@@ -1961,8 +1961,8 @@ answer has `proposed: null` and lists its `options` instead; it isn't in the `de
 The Rust app's sessions are its own ([compat.md](compat.md#sessions)), so a handler statement
 that writes the PHP app's session (`$request->session()->..`, `session()->..`, `Session::..`,
 `session([..])`) writes it through the bridge's `POST /_cognate-bridge/session/write`
-([bridge.md](bridge.md#writing-the-php-session-session_write)), a decision of the project owner
-(2026-12-04) among the three options the v0.8 review entry listed (`body_session.rs`):
+([bridge.md](bridge.md#writing-the-php-session-session_write)), under these rules
+(`body_session.rs`):
 
 - **The keys are proved from the code.** A key is a literal, a class name (`X::class`, `self::class`),
   a class constant of the app's whose value is one of these, or text built from them with `.`,
