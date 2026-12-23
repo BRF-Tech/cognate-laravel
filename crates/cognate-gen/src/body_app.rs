@@ -102,6 +102,8 @@ pub struct AppCtx<'a> {
     fns: RefCell<BTreeMap<String, AppFn>>,
     names: RefCell<BTreeSet<String>>,
     busy: RefCell<BTreeSet<String>>,
+    /// The names strings of the app's source hold, for an eager load's (`body_loads.rs`).
+    pub(super) eager_names: std::cell::OnceCell<BTreeSet<String>>,
 }
 
 /// Eloquent's base class: a parameter of this type takes any of the app's models.
@@ -134,6 +136,8 @@ pub struct AppFn {
     /// `tenancy()->initialize()`, or a call of a function that may. PHP's `tenancy()` keeps
     /// a tenant for the rest of the request, so the code after the call runs in it.
     pub tenant: bool,
+    /// The relations it loads on the models it takes and returns.
+    pub loads: super::loads::Loads,
     pub counts: Counts,
 }
 
@@ -194,6 +198,7 @@ impl<'a> AppCtx<'a> {
             fns: RefCell::new(BTreeMap::new()),
             names: RefCell::new(BTreeSet::new()),
             busy: RefCell::new(BTreeSet::new()),
+            eager_names: std::cell::OnceCell::new(),
         }
     }
 
@@ -252,6 +257,15 @@ impl<'a> AppCtx<'a> {
 
     pub(super) fn model(&self, name: &str) -> Option<&ir::Model> {
         self.models.get(name)
+    }
+
+    /// The function `rust` (its generated name), what it loads.
+    pub(super) fn loads_of(&self, rust: &str) -> Option<super::loads::Loads> {
+        self.fns
+            .borrow()
+            .values()
+            .find(|f| f.rust == rust)
+            .map(|f| f.loads.clone())
     }
 
     /// The relation `relation` of the generated model `model` (a Rust struct) when it points at
@@ -1121,7 +1135,7 @@ pub enum AppS {
 }
 
 impl T<'_, '_> {
-    fn app(&self) -> Option<&AppCtx<'_>> {
+    pub(super) fn app(&self) -> Option<&AppCtx<'_>> {
         self.ctx.app
     }
 
@@ -4814,6 +4828,7 @@ impl T<'_, '_> {
                         return None;
                     }
                     self.force_mut.insert(var.clone());
+                    self.passed(&p.name, &f.loads, &a.value);
                     out.push(E::App(Box::new(AppE::RefMut {
                         var: var.clone(),
                         model: m.clone(),
@@ -4821,6 +4836,7 @@ impl T<'_, '_> {
                 }
                 Some(a) => {
                     let (v, ty) = self.expr(line, &a.value)?;
+                    self.passed(&p.name, &f.loads, &a.value);
                     let v = self.coerce(line, v, &ty, &p.ty)?;
                     out.push(v);
                 }
@@ -5190,6 +5206,7 @@ impl T<'_, '_> {
                 runtime_gaps: Vec::new(),
                 tx_runtime_gaps: Vec::new(),
                 tenant: false,
+                loads: super::loads::Loads::default(),
                 counts: Counts::default(),
             });
         }
@@ -5217,6 +5234,7 @@ impl T<'_, '_> {
         app.busy.borrow_mut().insert(key.clone());
         let mut t = T::new(&ctx, vars);
         t.created_reads = super::tx::created_reads(&m.body);
+        t.touched = super::loads::touched(&m.body);
         t.foldable = super::foldable_vars(&m.body);
         t.request_var = request_var;
         t.originals = super::stmt_addresses(&m.body);
@@ -5269,6 +5287,7 @@ impl T<'_, '_> {
         }
         app.busy.borrow_mut().remove(&key);
         let counts = t.counts;
+        let loads = t.body_loads(&params, &m.body);
         let tenant = t.starts_tenant;
         let locale = t.uses_locale;
         let runtime_gaps = t.runtime_gaps.clone();
@@ -5325,6 +5344,7 @@ impl T<'_, '_> {
             runtime_gaps,
             tx_runtime_gaps,
             tenant,
+            loads,
             counts,
         })
     }
@@ -7506,6 +7526,9 @@ impl T<'_, '_> {
             },
             _ => every(),
         };
+        self.json_extras
+            .borrow_mut()
+            .extend(self.relations_shown(v, name));
         let mut shown: BTreeSet<String> = BTreeSet::from([name.clone()]);
         for path in &loads {
             let mut cur = vec![name.clone()];

@@ -179,6 +179,9 @@ impl T<'_, '_> {
             Some(Expr::Closure(f)) => f.params.first().map(|p| p.name.clone()),
             _ => None,
         };
+        if let Some(var) = &item_var {
+            self.carry_item(var, object);
+        }
         let saved_loaded = self.loaded.clone();
         if let (Some(paths), Some(var)) = (item_loaded, item_var) {
             self.loaded.insert(var, paths);

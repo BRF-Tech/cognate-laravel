@@ -2268,8 +2268,9 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   the type the branches agree on; `abort_if`/`abort_unless` with a message; `$x ??= ..`;
   `tenancy()->initialize($tenant)` in a handler or a function returning a response (the rest of
   the block runs in the tenant, as in a middleware; when the rest can't be translated in full,
-  its guard prefix runs there and answers 501 where it stops); `$model->load(..)`/`loadMissing(..)` are
-  no-ops (relation reads query where they stand); `config('file.key')` reads the value PHP's
+  its guard prefix runs there and answers 501 where it stops); `$model->load(..)`/`loadMissing(..)` as
+  statements are no-ops (relation reads query where they stand), and JSON of that model answers
+  501 afterwards ([Relations in a model's JSON](#relations-in-a-models-json)); `config('file.key')` reads the value PHP's
   config files give it (with translated services).
 - **The tenant.** `tenant()?->getTenantKey()` and `tenancy()->initialized` read the tenant the
   bridge put around the request (`cognate::current_context("tenant")`: the translated tenancy
@@ -2719,6 +2720,22 @@ and reason in its `details` (`cut`, `cut_reason`) and its reasons, and every gap
 A guard-prefix route never counts in `routes.complete`: the differential test judges its error
 paths, and its success path answers 501. A prefix is kept only when the body's first statement
 is translated, no handler parameter is a gap, and the prefix doesn't already end every path.
+
+### Relations in a model's JSON
+
+PHP loads a relation on the model object, and the object's JSON shows it from then on. The
+generated model holds the relations of `with()` and of `load()` used as a value
+(`response()->json($post->load('comments'))`); those are in its JSON as in PHP's. JSON of a model
+answers 501, naming the relation, when PHP loaded it another way: `load()` or `loadMissing()` as a
+statement, a read of the relation (`$post->author`), or either one in a loop, a closure or a
+function the model was passed to. The check doesn't look at the order of the statements: a read
+after the JSON counts too.
+
+PHP shows the models of a many-to-many relation with their `pivot` (or the name `as()` gave it).
+That isn't generated: JSON that shows such a relation answers 501.
+
+A column whose name the generated code can't use for a field (`key`, `load`, `first`, `get`) has
+another field name (`key_column`); JSON, queries and writes use the column's own.
 
 ### What Eloquent adds to a write, and leaves out
 

@@ -24,6 +24,8 @@ pub mod hooks;
 pub mod http;
 #[path = "body_island.rs"]
 pub mod island;
+#[path = "body_loads.rs"]
+pub mod loads;
 #[path = "body_loops.rs"]
 pub mod loops;
 #[path = "body_methods.rs"]
@@ -1241,6 +1243,10 @@ struct T<'c, 'a> {
     /// methods, a call in its own source that changes what it shows; `T::json_extras`), as
     /// (gap construct, evidence): the statement fails closed (`T::stmt`).
     json_extras: std::cell::RefCell<Vec<(&'static str, String)>>,
+    /// What PHP reads or loads on each variable's model (`body_loads.rs`).
+    touched: loads::Touched,
+    /// Variable -> the eager loads its model is known to carry; `None`: any.
+    carried: BTreeMap<String, Option<std::collections::BTreeSet<String>>>,
     /// The time columns without a date cast (or whose cast status is unknown) a model value
     /// made JSON shows (`T::note_left_out_json`): the statement answers 501 naming them.
     json_uncast_time: std::cell::RefCell<Vec<String>>,
@@ -1542,6 +1548,7 @@ pub fn translate(
 ) -> (Body, Counts) {
     let mut t = T::new(ctx, BTreeMap::new());
     t.created_reads = tx::created_reads(&f.body);
+    t.touched = loads::touched(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
     for s in &f.body {
@@ -1815,6 +1822,7 @@ pub fn translate(
                 mutable: false,
             });
             t.vars.insert(name.clone(), Ty::Model(model.clone()));
+            t.carry_bound(name, &Ty::Model(model.clone()));
         }
     }
     let coerces = !int_lets.is_empty();
@@ -2158,6 +2166,7 @@ fn translate_unit_with(
 ) -> (Result<Vec<S>, Vec<Gap>>, Counts) {
     let ctx = t.ctx;
     t.created_reads = tx::created_reads(&f.body);
+    t.touched = loads::touched(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
     for s in &f.body {
@@ -2932,6 +2941,8 @@ impl<'c, 'a> T<'c, 'a> {
             json_gaps: std::cell::RefCell::new(Vec::new()),
             json_left_out: std::cell::RefCell::new(Vec::new()),
             json_extras: std::cell::RefCell::new(Vec::new()),
+            touched: loads::Touched::new(),
+            carried: BTreeMap::new(),
             json_uncast_time: std::cell::RefCell::new(Vec::new()),
             json_sqlite_dates: std::cell::RefCell::new(Vec::new()),
             sqlite_tiny_reads: std::cell::RefCell::new(Vec::new()),
@@ -3869,6 +3880,7 @@ impl T<'_, '_> {
                 };
                 let (v, ty) = self.expr(line, value)?;
                 // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
+                self.carry(name, &v);
                 self.loaded.remove(name);
                 if let Some(paths) = app::eager_paths(&v) {
                     self.loaded.insert(name.clone(), paths);
@@ -4064,6 +4076,7 @@ impl T<'_, '_> {
                 };
                 let saved = self.vars.clone();
                 self.vars.insert(var.clone(), Ty::Model(m));
+                self.carry_item(var, subject);
                 // A Rust `for`: its body's `break` / `continue` are this loop's.
                 self.jump_ok = true;
                 let b = self.block(body);
