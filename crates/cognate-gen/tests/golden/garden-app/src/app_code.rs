@@ -9,7 +9,6 @@
 
 use laravel::prelude::*;
 
-use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Console\Commands\SowRows::sow` (app/Console/Commands/SowRows.php:67).
@@ -48,7 +47,7 @@ pub async fn sow_rows_sow(mut rows: i64, mut care: f64) -> laravel::Result<serde
                 if php_rt::identical(&crop, &php_rt::Value::Str(php_rt::Str::from("onion"))) {
                     continue;
                 }
-                php_rt::set_path(&mut plan, &[Some(php_rt::get(&bed, &php_rt::Value::Str(php_rt::Str::from("name")))?)], php_rt::Value::Str(php_rt::concat(&[php_rt::concat(&[php_rt::to_str(&crop)?, php_rt::Str::from(" x")]), php_rt::int_to_str(php_rt::float_to_int(php_rt::expect_float(php_rt::round_value(&php_rt::max(&[php_rt::Value::from(1_i64), php_rt::min(&[php_rt::Value::from(9_i64), php_rt::Value::from(((yield_ * (4_i64 as f64)) + (php_rt::mt_rand_range(0_i64, 3_i64)? as f64)))])?])?, 0_i64)?)?))])))?;
+                php_rt::set_path(&mut plan, &[Some(php_rt::get(&bed, &php_rt::Value::Str(php_rt::Str::from("name")))?)], php_rt::Value::Str(php_rt::concat(&[php_rt::concat(&[php_rt::to_str(&crop)?, php_rt::Str::from(" x")]), php_rt::int_to_str(php_rt::float_to_int(php_rt::expect_float(php_rt::round_value(&php_rt::max(&[php_rt::Value::from(1_i64), php_rt::min(&[php_rt::Value::from(9_i64), php_rt::Value::from(((yield_ * (4_i64 as f64)) + (php_rt::mt_rand_range(0_i64, 3_i64)? as f64)))])?])?, 0_i64)?)?)?)])))?;
             }
             Ok(())
         })()

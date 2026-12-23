@@ -8,7 +8,6 @@
 
 use laravel::prelude::*;
 
-use super::PHP_WHITESPACE;
 use crate::models::*;
 use crate::http::inputs::note_page_controller_inputs::*;
 

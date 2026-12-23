@@ -18,24 +18,6 @@ import (
 // PHP's semantics on array values and conversions (Cognate's src/php.rs runtime operations):
 // array values are nil, bool, int64, float64, json.Number, string, Object and []any.
 
-// FloatToInt is (int) of a float: truncation, wrapping modulo 2^64 out of range, 0 for NaN
-// and the infinities.
-func FloatToInt(f float64) int64 {
-	if math.IsNaN(f) || math.IsInf(f, 0) {
-		return 0
-	}
-	if f >= -9.223372036854776e18 && f < 9.223372036854776e18 {
-		return int64(f)
-	}
-	two64 := 18446744073709551616.0
-	m := math.Mod(math.Trunc(f), two64)
-	if m < 0 {
-		m += two64
-	}
-
-	return int64(uint64(m))
-}
-
 // StringToInt is PHP's (int) of a string (zval_get_long, Zend/zend_operators.c): its leading
 // number; one that doesn't fit an int, written as an integer or as a float, saturates to the
 // nearest end of the range (zend_dval_to_lval_cap), and an infinite one is 0. A float that
@@ -199,13 +181,13 @@ func JSONInt(v any) int64 {
 // integer-like text key is the integer), null when it isn't there or `$a` isn't an array.
 func JSONGetKey(v, key any) (any, error) {
 	k, ok := keyText(key)
-	if !ok {
-		switch key.(type) {
-		case nil:
-			k = ""
-		case bool:
-			k = Str(key)
-		default:
+	switch key := key.(type) {
+	case nil:
+		k = ""
+	case bool, float64, json.Number:
+		k = strconv.FormatInt(JSONInt(key), 10)
+	default:
+		if !ok {
 			return nil, Thrown("Cannot access offset of type "+TypeName(key)+" on array", "TypeError", "Error", "Throwable")
 		}
 	}
@@ -409,7 +391,7 @@ func keyText(v any) (string, bool) {
 	case json.Number:
 		return v.String(), true
 	case float64:
-		return FloatString(v), true
+		return FloatText(v), true
 	}
 
 	return "", false

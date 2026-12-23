@@ -5,6 +5,7 @@ package phprt
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -151,9 +152,9 @@ func Fdiv(a, b float64) float64 {
 // Untyped arithmetic
 // ---------------------------------------------------------------------------------------------
 
-// number is a value as a number for arithmetic: a leading number with a warning (Laravel's
+// number is the operand v of `a op b` as a number: a leading number with a warning (Laravel's
 // ErrorException), arrays and objects throw.
-func number(v Value, op string) Value {
+func number(v, a Value, op string, b Value) Value {
 	switch x := v.(type) {
 	case nil:
 		return int64(0)
@@ -163,15 +164,37 @@ func number(v Value, op string) Value {
 		return v
 	case string:
 		n, whole, ok := leadingNumber(x)
-		if !ok {
-			TypeError("Unsupported operand types: string " + op + " number")
-		}
-		if !whole {
+		if ok && !whole {
 			ErrorException("A non-numeric value encountered")
 		}
-		return n
+		if ok {
+			return n
+		}
 	}
-	TypeError("Unsupported operand types: " + TypeName(v) + " " + op + " ...")
+	TypeError("Unsupported operand types: " + TypeName(a) + " " + op + " " + TypeName(b))
+
+	return nil
+}
+
+// numbers are both operands of `a op b` as numbers.
+func numbers(a Value, op string, b Value) (x, y Value) {
+	return number(a, a, op, b), number(b, a, op, b)
+}
+
+// numArgument is the `int|float $num` argument of a built-in function: a numeric string converts,
+// and null is 0 with a deprecation Laravel only logs.
+func numArgument(v Value, function string) Value {
+	switch x := v.(type) {
+	case nil, bool:
+		return ToInt(x)
+	case int64, float64:
+		return v
+	case string:
+		if n, ok := NumericStr(x); ok {
+			return n
+		}
+	}
+	TypeError(function + "(): Argument #1 ($num) must be of type int|float, " + TypeName(v) + " given")
 
 	return nil
 }
@@ -190,7 +213,7 @@ func arith(a, b Value, op string, intOp func(int64, int64) (int64, bool), floatO
 			return out
 		}
 	}
-	a, b = number(a, op), number(b, op)
+	a, b = numbers(a, op, b)
 	x, xInt := a.(int64)
 	y, yInt := b.(int64)
 	if xInt && yInt {
@@ -244,7 +267,7 @@ func Mul(a, b Value) Value {
 
 // Div is /: an int when both are ints and it divides exactly, a float otherwise.
 func Div(a, b Value) Value {
-	a, b = number(a, "/"), number(b, "/")
+	a, b = numbers(a, "/", b)
 	if ToFloat(b) == 0 {
 		Throw("DivisionByZeroError", "Division by zero")
 	}
@@ -263,11 +286,14 @@ func Div(a, b Value) Value {
 	return ToFloat(a) / ToFloat(b)
 }
 
-// Modulo is % of untyped values: both as integers.
+// Modulo is % of untyped values: both as integers. A string's number out of the range of an int
+// saturates, as (int) of it does.
 func Modulo(a, b Value) Value {
-	a, b = number(a, "%"), number(b, "%")
+	number(a, a, "%", b)
+	x := ToInt(a)
+	number(b, a, "%", b)
 
-	return IntMod(ToInt(a), ToInt(b))
+	return IntMod(x, ToInt(b))
 }
 
 // Neg is unary minus of an untyped value.
@@ -277,7 +303,7 @@ func Neg(a Value) Value {
 
 // Pow is **.
 func Pow(a, b Value) Value {
-	a, b = number(a, "**"), number(b, "**")
+	a, b = numbers(a, "**", b)
 	x, xInt := a.(int64)
 	y, yInt := b.(int64)
 	if xInt && yInt && y >= 0 {
@@ -305,7 +331,7 @@ func Pow(a, b Value) Value {
 
 // Abs is abs() of an untyped number.
 func Abs(v Value) Value {
-	switch n := number(v, "abs").(type) {
+	switch n := numArgument(v, "abs").(type) {
 	case int64:
 		if n == math.MinInt64 {
 			return -float64(n)
@@ -328,7 +354,7 @@ func Round(value float64, places int64) float64 {
 
 // RoundValue is round() of an untyped value: an int is itself, as a float, when places >= 0.
 func RoundValue(v Value, places int64) Value {
-	n := number(v, "round")
+	n := numArgument(v, "round")
 	if i, ok := n.(int64); ok && places >= 0 {
 		return float64(i)
 	}
@@ -347,6 +373,11 @@ func pick(values []Value, better func(int) bool, f string) Value {
 	}
 	if len(items) == 0 {
 		Throw("ValueError", f+"(): Argument #1 ($value) must contain at least one element")
+	}
+	// PHP 8.4 answers another operand than 8.3, and a call with two arguments another than one with
+	// three or an array.
+	if slices.ContainsFunc(items, isNaN) {
+		stop(f + "() of NAN isn't translated")
 	}
 	best := items[0]
 	for _, v := range items[1:] {
@@ -457,6 +488,12 @@ func isNumber(v Value) bool {
 	return false
 }
 
+func isNaN(v Value) bool {
+	f, ok := v.(float64)
+
+	return ok && math.IsNaN(f)
+}
+
 // Compare is <=>, PHP 8's rules.
 func Compare(a, b Value) int {
 	as, aStr := a.(string)
@@ -471,6 +508,9 @@ func Compare(a, b Value) int {
 			return cmpNum(n, m)
 		}
 		return sign(strings.Compare(as, bs))
+	case isNaN(a) && bStr, aStr && isNaN(b):
+		// NAN and a string are uncomparable, whichever comes first.
+		return 1
 	case isNumber(a) && bStr:
 		if n, ok := NumericStr(bs); ok {
 			return cmpNum(a, n)
@@ -486,7 +526,7 @@ func Compare(a, b Value) int {
 	_, aBool := a.(bool)
 	_, bBool := b.(bool)
 	if aBool || bBool || a == nil || b == nil {
-		x, y := ToBool(a), ToBool(b)
+		x, y := isTrue(a), isTrue(b)
 		switch {
 		case x == y:
 			return 0
@@ -535,9 +575,6 @@ func LooseEq(a, b Value) bool {
 	_, yObj := b.(Object)
 	if xObj && yObj {
 		return Identical(a, b)
-	}
-	if (xFloat && math.IsNaN(x)) || (yFloat && math.IsNaN(y)) {
-		return false
 	}
 
 	return Compare(a, b) == 0

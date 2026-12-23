@@ -9,7 +9,6 @@
 
 use laravel::prelude::*;
 
-use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Observers\ChangeLog::created<Label>` (app/Observers/ChangeLog.php:11).

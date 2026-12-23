@@ -4,6 +4,7 @@
 package phprt
 
 import (
+	"bytes"
 	"encoding/hex"
 	"strings"
 
@@ -83,11 +84,9 @@ func Ucfirst(s string) string {
 	return Strtoupper(s[:1]) + s[1:]
 }
 
-func trimSet(chars *string) string {
-	if chars == nil {
-		return " \t\n\r\x00\x0b"
-	}
-	b := *chars
+// trimSet are the bytes a list of function (trim() and its two siblings) names, with its `a..z`
+// ranges; a `..` that is none is PHP's warning.
+func trimSet(function, b string) []byte {
 	var out []byte
 	for i := 0; i < len(b); {
 		if i+3 < len(b) && b[i+1] == '.' && b[i+2] == '.' && b[i] <= b[i+3] {
@@ -97,28 +96,67 @@ func trimSet(chars *string) string {
 			i += 4
 			continue
 		}
+		if strings.HasPrefix(b[i:], "..") {
+			why := ""
+			switch {
+			case i == 0:
+				why = ", no character to the left of '..'"
+			case i+2 >= len(b):
+				why = ", no character to the right of '..'"
+			case b[i-1] > b[i+2]:
+				why = ", '..'-range needs to be incrementing"
+			}
+			ErrorException(function + "(): Invalid '..'-range" + why)
+		}
 		out = append(out, b[i])
 		i++
 	}
 
-	return string(out)
+	return out
+}
+
+func trimLeft(s string, set []byte) string {
+	for s != "" && bytes.IndexByte(set, s[0]) >= 0 {
+		s = s[1:]
+	}
+
+	return s
+}
+
+func trimRight(s string, set []byte) string {
+	for s != "" && bytes.IndexByte(set, s[len(s)-1]) >= 0 {
+		s = s[:len(s)-1]
+	}
+
+	return s
 }
 
 // Trim is trim() with the default characters or a list (with `a..z` ranges).
 func Trim(s string, chars *string) string {
-	set := trimSet(chars)
+	if chars == nil {
+		return php.Trim(s)
+	}
+	set := trimSet("trim", *chars)
 
-	return strings.TrimRight(strings.TrimLeft(s, set), set)
+	return trimLeft(trimRight(s, set), set)
 }
 
 // Rtrim is rtrim().
 func Rtrim(s string, chars *string) string {
-	return strings.TrimRight(s, trimSet(chars))
+	if chars == nil {
+		return php.RTrim(s)
+	}
+
+	return trimRight(s, trimSet("rtrim", *chars))
 }
 
 // Ltrim is ltrim().
 func Ltrim(s string, chars *string) string {
-	return strings.TrimLeft(s, trimSet(chars))
+	if chars == nil {
+		return php.LTrim(s)
+	}
+
+	return trimLeft(s, trimSet("ltrim", *chars))
 }
 
 // Strtr is strtr($s, $from, $to): byte for byte over the shorter of the two.
@@ -160,12 +198,20 @@ func StrEndsWith(h, n string) bool {
 
 // StrPad is str_pad(): STR_PAD_RIGHT (1), STR_PAD_LEFT (0), STR_PAD_BOTH (2).
 func StrPad(s string, length int64, pad string, kind int64) string {
-	if pad == "" {
-		Throw("ValueError", "str_pad(): Argument #3 ($pad_string) must be a non-empty string")
-	}
 	n := int64(len(s))
 	if length <= n {
 		return s
+	}
+	if pad == "" {
+		Throw("ValueError", php.VersionText("str_pad() without a pad string", func(version int) string {
+			if version < 84 {
+				return "str_pad(): Argument #3 ($pad_string) must be a non-empty string"
+			}
+			return "str_pad(): Argument #3 ($pad_string) must not be empty"
+		}))
+	}
+	if kind < 0 || kind > 2 {
+		Throw("ValueError", "str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH")
 	}
 	total := int(length - n)
 	left, right := 0, total
@@ -212,7 +258,15 @@ func Implode(sep string, a Value) string {
 // Explode is explode($separator, $string, $limit).
 func Explode(sep, s string, limit *int64) *Array {
 	if sep == "" {
-		Throw("ValueError", "explode(): Argument #1 ($separator) cannot be empty")
+		Throw("ValueError", php.VersionText("explode() by an empty separator", func(version int) string {
+			switch {
+			case version < 84:
+				return "explode(): Argument #1 ($separator) cannot be empty"
+			case version < 86:
+				return "explode(): Argument #1 ($separator) must not be empty"
+			}
+			return "explode(): Argument #1 ($separator) must not be empty, use str_split() to split a string into characters"
+		}))
 	}
 	parts := strings.Split(s, sep)
 	if limit != nil {

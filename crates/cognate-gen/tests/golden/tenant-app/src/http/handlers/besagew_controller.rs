@@ -8,7 +8,6 @@
 
 use laravel::prelude::*;
 
-use super::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Http\Controllers\BesagewController@show` (app/Http/Controllers/BesagewController.php:10).

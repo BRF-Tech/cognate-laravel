@@ -220,6 +220,19 @@ func stop(why string) {
 	panic(NotTranslatedHere(why))
 }
 
+// Raised, deferred by a translated `try` block, makes what an expression in it raised without
+// returning an error (Settled, stop) the block's error, so that its catches see it. Any other panic
+// goes on.
+func Raised(err *error) {
+	switch raised := recover().(type) {
+	case nil:
+	case *Exception:
+		*err = raised
+	default:
+		panic(raised)
+	}
+}
+
 // ViewNotFound is FileViewFinder::find()'s InvalidArgumentException for a view name the app
 // doesn't have (Laravel 13.45 Illuminate/View/FileViewFinder.php: "No hint path defined for
 // [ns]." for a namespace it doesn't know, else "View [name] not found.").
@@ -512,7 +525,7 @@ func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 		return nil, false
 	}
 	// Blade's engine left-trims every view it renders (PhpEngine::evaluatePath).
-	page := strings.TrimLeft(view.Before+html+view.After, PHPWhitespace)
+	page := LTrim(view.Before + html + view.After)
 	// Its cache headers come from RouteClaim (PageCacheControl, PrepareCacheHeaders).
 	return HTMLResponse(page, status), true
 }

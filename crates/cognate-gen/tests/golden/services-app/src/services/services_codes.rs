@@ -35,7 +35,7 @@ impl CodeMaker {
     /// PHP: `->make()` (app/Services/Codes/CodeMaker.php:12).
     pub fn make(&self, prefix: Option<php_rt::Str>, bytes: i64) -> php_rt::Result<php_rt::Str> {
         let token = php_rt::strtoupper(&php_rt::bin2hex(&php_rt::random_bytes(bytes)?));
-        return Ok(if php_rt::to_bool(&match prefix.clone() { Some(v) => php_rt::Value::Str(v), None => php_rt::Value::Null }) { php_rt::concat(&[php_rt::Str::from(""), php_rt::to_str(&match prefix.clone() { Some(v) => php_rt::Value::Str(v), None => php_rt::Value::Null })?, php_rt::Str::from("-"), token.clone()]) } else { token.clone() });
+        return Ok(if php_rt::to_bool(&match prefix.clone() { Some(v) => php_rt::Value::Str(v), None => php_rt::Value::Null })? { php_rt::concat(&[php_rt::Str::from(""), php_rt::to_str(&match prefix.clone() { Some(v) => php_rt::Value::Str(v), None => php_rt::Value::Null })?, php_rt::Str::from("-"), token.clone()]) } else { token.clone() });
     }
 
     /// PHP: `->pin()` (app/Services/Codes/CodeMaker.php:19).

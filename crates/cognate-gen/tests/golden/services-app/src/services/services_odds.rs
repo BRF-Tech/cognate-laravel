@@ -49,7 +49,7 @@ impl Ladder {
     #[allow(unused_assignments)]
     pub fn from_rows(rows: php_rt::Value) -> php_rt::Result<Ladder> {
         let mut r: php_rt::Value = php_rt::Value::Null;
-        let kept = php_rt::array_values(&php_rt::array_filter(&rows, |r: php_rt::Value| { Ok((php_rt::to_float(&match php_rt::get_opt(&r, &php_rt::Value::Str(php_rt::Str::from("weight"))) { Some(v) => v, None => php_rt::Value::from(0_i64) }) > (0_i64 as f64))) })?)?;
+        let kept = php_rt::array_values(&php_rt::array_filter(&rows, |r: php_rt::Value| { Ok((php_rt::to_float(&match php_rt::get_opt(&r, &php_rt::Value::Str(php_rt::Str::from("weight")))? { Some(v) => v, None => php_rt::Value::from(0_i64) }) > (0_i64 as f64))) })?)?;
         let total = php_rt::to_float(&php_rt::array_sum(&php_rt::array_map(&kept, |r: php_rt::Value| { Ok(php_rt::Value::from(php_rt::to_float(&php_rt::get(&r, &php_rt::Value::Str(php_rt::Str::from("weight")))?))) })?)?);
         if total <= 0.0_f64 {
             return Err(php_rt::Throwable::thrown("InvalidArgumentException", php_rt::Str::from("A ladder needs a rung with a positive weight.")));
@@ -93,7 +93,7 @@ impl Ladder {
             rung = __rung;
             php_rt::set_path(&mut parts, &[None], php_rt::Value::Str(php_rt::concat(&[php_rt::concat(&[php_rt::concat(&[php_rt::to_str(&php_rt::get(&rung, &php_rt::Value::Str(php_rt::Str::from("name")))?)?, php_rt::Str::from("=")]), php_rt::number_format_value(&php_rt::mul(&php_rt::get(&rung, &php_rt::Value::Str(php_rt::Str::from("upto")))?, &php_rt::Value::from(100_i64))?, 2_i64, &php_rt::Str::from("."), &php_rt::Str::from(","))?]), php_rt::Str::from("%")])))?;
         }
-        return Ok(php_rt::concat(&[php_rt::concat(&[php_rt::implode(&php_rt::Str::from(", "), &parts)?, php_rt::Str::from(" of ")]), php_rt::float_to_str(self.total)]));
+        return Ok(php_rt::concat(&[php_rt::concat(&[php_rt::implode(&php_rt::Str::from(", "), &parts)?, php_rt::Str::from(" of ")]), php_rt::float_to_str(self.total)?]));
     }
 }
 

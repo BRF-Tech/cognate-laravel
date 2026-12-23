@@ -4,7 +4,8 @@
 //! PHP's value semantics for the translated application services (`src/services/`): PHP
 //! strings (bytes), arrays (ordered maps), loose and strict comparison, arithmetic, casts and
 //! the built-in functions the services call. Every rule here is PHP 8.4's (the release the
-//! differential tests run on); where Rust can't do what PHP does, the rule stops with a
+//! differential tests run on), or, where PHP 8.3 to 8.6 differ, the app's PHP versions'
+//! (`php_version.rs`, `php_round.rs`); where Rust can't do what PHP does, the rule stops with a
 //! `Throwable` no PHP `catch` names (`Cognate\NotTranslated`, the app's 501) instead of guessing.
 //! No dependencies beyond `std`.
 //!
@@ -37,6 +38,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
+
+use crate::php_version::{self, Stop};
 
 // ---------------------------------------------------------------------------------------------
 // Errors
@@ -88,6 +91,83 @@ impl Throwable {
     }
 }
 
+/// The `UnhandledMatchError` of a `match` without an arm for `v`. It quotes the value as PHP's
+/// built-in settings have it: `zend.exception_ignore_args` off, and at most 15 bytes of a text
+/// (`zend.exception_string_param_max_len`).
+pub fn unhandled_match(v: &Value) -> Throwable {
+    let case = match v {
+        Value::Null => "NULL".to_owned(),
+        Value::Bool(b) => b.to_string(),
+        Value::Int(i) => i.to_string(),
+        Value::Float(f) => {
+            let text = float_to_string(*f);
+            if f.is_finite() && !text.contains('.') {
+                text + ".0"
+            } else {
+                text
+            }
+        }
+        Value::Str(s) => quoted(s.as_bytes(), 15),
+        Value::Array(_) => "of type array".to_owned(),
+        Value::Object(o) => {
+            let class = o.class_name();
+            let named = php_version::settled("the message of a `match` without an arm", |php| {
+                Ok(match o.enum_case() {
+                    Some(case) if php >= 84 => format!("{class}::{case}"),
+                    _ => format!("of type {class}"),
+                })
+            });
+            match named {
+                Ok(text) => text,
+                Err(stop) => return stop.into(),
+            }
+        }
+    };
+    Throwable::new(
+        "UnhandledMatchError",
+        format!("Unhandled match case {case}"),
+    )
+}
+
+/// The first `max` bytes of a text as PHP's error messages quote it.
+fn quoted(s: &[u8], max: usize) -> String {
+    let mut out = String::from("'");
+    for &c in &s[..max.min(s.len())] {
+        match c {
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            b'\t' => out.push_str("\\t"),
+            b'\x0c' => out.push_str("\\f"),
+            b'\x0b' => out.push_str("\\v"),
+            b'\x1b' => out.push_str("\\e"),
+            b'\\' => out.push_str("\\\\"),
+            b' '..=b'~' => out.push(c as char),
+            _ => out.push_str(&format!("\\x{c:02X}")),
+        }
+    }
+    if s.len() > max {
+        out.push_str("...");
+    }
+    out.push('\'');
+    out
+}
+
+/// Falling off the end of `method`, declared `never`.
+pub fn never_returned(method: &str) -> Throwable {
+    match php_version::message(
+        "the message of a `never` method that returns",
+        |php| match php {
+            83 => "function",
+            _ => "method",
+        },
+    ) {
+        Ok(noun) => Throwable::type_error(format!(
+            "{method}(): never-returning {noun} must not implicitly return"
+        )),
+        Err(stop) => stop.into(),
+    }
+}
+
 impl fmt::Display for Throwable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.class, self.message)
@@ -95,6 +175,15 @@ impl fmt::Display for Throwable {
 }
 
 impl std::error::Error for Throwable {}
+
+impl From<Stop> for Throwable {
+    fn from(stop: Stop) -> Self {
+        match stop {
+            Stop::Warns(message) => Self::error_exception(message),
+            Stop::Unsettled(why) => Self::stop(why),
+        }
+    }
+}
 
 pub type Result<T> = std::result::Result<T, Throwable>;
 
@@ -179,6 +268,10 @@ pub trait PhpObject: Any + fmt::Debug + Send + Sync {
     fn as_any(&self) -> &dyn Any;
     /// A copy as a `Value` (the driver writes mutated objects back with it).
     fn clone_value(&self) -> Value;
+    /// The name of an enum's case; `None` of any other object.
+    fn enum_case(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 /// A PHP value of a type the translator couldn't pin down.
@@ -314,10 +407,14 @@ impl Key {
             Value::Null => Key::Str(Str::default()),
             Value::Bool(b) => Key::Int(i64::from(*b)),
             Value::Int(i) => Key::Int(*i),
-            Value::Float(f) => Key::Int(float_to_int(*f)),
+            Value::Float(f) => Key::Int(float_to_int(*f)?),
             Value::Str(s) => Key::from_str(s),
-            Value::Array(_) => return Err(Throwable::type_error("Illegal offset type")),
-            Value::Object(_) => return Err(Throwable::type_error("Illegal offset type")),
+            Value::Array(_) | Value::Object(_) => {
+                return Err(Throwable::type_error(format!(
+                    "Cannot access offset of type {} on array",
+                    v.type_name()
+                )));
+            }
         })
     }
 
@@ -443,10 +540,7 @@ pub fn list(items: Vec<Value>) -> Value {
 }
 
 fn type_of_offset_read(v: &Value) -> String {
-    format!(
-        "Trying to access array offset on value of type {}",
-        v.type_name()
-    )
+    format!("Trying to access array offset on {}", v.type_name())
 }
 
 fn undefined_key(k: &Key) -> Throwable {
@@ -493,20 +587,26 @@ pub fn get(v: &Value, k: &Value) -> Result<Value> {
 }
 
 /// `$a[$k] ?? ...` and `isset($a[$k])`: the value when it is there and not null.
-pub fn get_opt(v: &Value, k: &Value) -> Option<Value> {
-    match v {
-        Value::Array(a) => {
-            let key = Key::from_value(k).ok()?;
-            a.get(&key).filter(|v| !v.is_null()).cloned()
+pub fn get_opt(v: &Value, k: &Value) -> Result<Option<Value>> {
+    Ok(match v {
+        Value::Array(_) if matches!(k, Value::Array(_) | Value::Object(_)) => {
+            return Err(Throwable::type_error(format!(
+                "Cannot access offset of type {} in isset or empty",
+                k.type_name()
+            )));
         }
+        Value::Array(a) => a
+            .get(&Key::from_value(k)?)
+            .filter(|v| !v.is_null())
+            .cloned(),
         Value::Str(_) => get(v, k).ok(),
         _ => None,
-    }
+    })
 }
 
-/// `isset($a[$k])`.
-pub fn isset_index(v: &Value, k: &Value) -> bool {
-    get_opt(v, k).is_some()
+/// `!empty()` of a value that may be missing.
+pub fn truthy_opt(v: Option<Value>) -> Result<bool> {
+    v.map_or(Ok(false), |v| to_bool(&v))
 }
 
 /// `array_key_exists($k, $a)`.
@@ -530,12 +630,9 @@ fn array_mut(v: &mut Value) -> Result<&mut Array> {
             *v = Value::empty_array();
             array_mut(v)
         }
-        other => Err(Throwable::new(
+        _ => Err(Throwable::new(
             "Error",
-            format!(
-                "Cannot use a scalar value as an array ({})",
-                other.type_name()
-            ),
+            "Cannot use a scalar value as an array",
         )),
     }
 }
@@ -599,7 +696,20 @@ pub fn entries(v: &Value) -> Result<Vec<(Value, Value)>> {
 // ---------------------------------------------------------------------------------------------
 
 /// `(bool)`.
-pub fn to_bool(v: &Value) -> bool {
+pub fn to_bool(v: &Value) -> Result<bool> {
+    if let Value::Float(f) = v {
+        php_version::float_to("bool", *f)?;
+    }
+    Ok(is_true(v))
+}
+
+/// `(bool)` of a float.
+pub fn float_to_bool(f: f64) -> Result<bool> {
+    to_bool(&Value::Float(f))
+}
+
+/// A value's truth, without what `(bool)` of NAN raises: a comparison with a bool or null doesn't.
+fn is_true(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -611,21 +721,9 @@ pub fn to_bool(v: &Value) -> bool {
     }
 }
 
-/// `(int)` of a float: truncation; out of range wraps modulo 2^64 (PHP on 64-bit); NaN and
-/// infinities give 0.
-pub fn float_to_int(f: f64) -> i64 {
-    if !f.is_finite() {
-        return 0;
-    }
-    if (-9.223_372_036_854_776e18..9.223_372_036_854_776e18).contains(&f) {
-        return f as i64;
-    }
-    let two64 = 18_446_744_073_709_551_616.0_f64;
-    let mut m = f.trunc() % two64;
-    if m < 0.0 {
-        m += two64;
-    }
-    (m as u64) as i64
+/// `(int)` of a float ([`php_version::float_to_int`]).
+pub fn float_to_int(f: f64) -> Result<i64> {
+    Ok(php_version::float_to_int(f, float_export)?)
 }
 
 /// The leading number of a string, as PHP reads it ([`numeric_prefix`]): `(int or float, whole
@@ -646,16 +744,16 @@ pub fn numeric_str(s: &Str) -> Option<Value> {
 }
 
 /// `(int)`.
-pub fn to_int(v: &Value) -> i64 {
-    match v {
+pub fn to_int(v: &Value) -> Result<i64> {
+    Ok(match v {
         Value::Null => 0,
         Value::Bool(b) => i64::from(*b),
         Value::Int(i) => *i,
-        Value::Float(f) => float_to_int(*f),
+        Value::Float(f) => float_to_int(*f)?,
         Value::Str(s) => string_to_int(s.as_bytes()),
         Value::Array(a) => i64::from(!a.is_empty()),
         Value::Object(_) => 1,
-    }
+    })
 }
 
 /// `(float)`.
@@ -681,7 +779,7 @@ pub fn to_str(v: &Value) -> Result<Str> {
         Value::Null => Str::default(),
         Value::Bool(b) => Str::from(if *b { "1" } else { "" }),
         Value::Int(i) => Str::from(i.to_string()),
-        Value::Float(f) => Str::from(float_to_string(*f)),
+        Value::Float(f) => float_to_str(*f)?,
         Value::Str(s) => s.clone(),
         Value::Array(_) => {
             return Err(Throwable::error_exception("Array to string conversion"));
@@ -699,13 +797,16 @@ pub fn to_str(v: &Value) -> Result<Str> {
 }
 
 /// `(array)` of a value.
-pub fn to_array(v: &Value) -> Value {
-    match v {
+pub fn to_array(v: &Value) -> Result<Value> {
+    if let Value::Float(f) = v {
+        php_version::float_to("array", *f)?;
+    }
+    Ok(match v {
         Value::Array(_) => v.clone(),
         Value::Null => Value::empty_array(),
         Value::Object(o) => Value::from(o.public_props()),
         other => list(vec![other.clone()]),
-    }
+    })
 }
 
 fn type_mismatch(expected: &str, v: &Value) -> Throwable {
@@ -815,7 +916,7 @@ pub fn coerce_str(v: Value) -> Result<Str> {
 pub fn coerce_bool(v: Value) -> Result<bool> {
     match &v {
         Value::Bool(b) => Ok(*b),
-        Value::Int(_) | Value::Float(_) | Value::Str(_) => Ok(to_bool(&v)),
+        Value::Int(_) | Value::Float(_) | Value::Str(_) => to_bool(&v),
         _ => Err(type_mismatch("bool", &v)),
     }
 }
@@ -1174,9 +1275,16 @@ pub fn fdiv(a: f64, b: f64) -> Result<f64> {
     Ok(a / b)
 }
 
-/// A value as a number for arithmetic: numeric strings convert (a leading number with a
+/// The operand `v` of `a op b` as a number: numeric strings convert (a leading number with a
 /// warning, which Laravel turns into `ErrorException`), arrays throw.
-fn number(v: &Value, op: &str) -> Result<Value> {
+fn number(v: &Value, a: &Value, op: &str, b: &Value) -> Result<Value> {
+    let refused = || {
+        Throwable::type_error(format!(
+            "Unsupported operand types: {} {op} {}",
+            a.type_name(),
+            b.type_name()
+        ))
+    };
     Ok(match v {
         Value::Null => Value::Int(0),
         Value::Bool(b) => Value::Int(i64::from(*b)),
@@ -1188,17 +1296,33 @@ fn number(v: &Value, op: &str) -> Result<Value> {
                     "A non-numeric value encountered",
                 ));
             }
-            None => {
-                return Err(Throwable::type_error(format!(
-                    "Unsupported operand types: string {op} {}",
-                    "number"
-                )));
-            }
+            None => return Err(refused()),
         },
-        Value::Array(_) | Value::Object(_) => {
+        Value::Array(_) | Value::Object(_) => return Err(refused()),
+    })
+}
+
+/// Both operands of `a op b` as numbers.
+fn numbers(a: &Value, op: &str, b: &Value) -> Result<(Value, Value)> {
+    Ok((number(a, a, op, b)?, number(b, a, op, b)?))
+}
+
+/// The `int|float $num` argument of a built-in function: a numeric string converts, and `null` is
+/// 0 with a deprecation Laravel only logs.
+fn num_argument(v: &Value, function: &str) -> Result<Value> {
+    Ok(match v {
+        Value::Null => Value::Int(0),
+        Value::Bool(b) => Value::Int(i64::from(*b)),
+        Value::Int(_) | Value::Float(_) => v.clone(),
+        other => {
+            if let Value::Str(s) = other
+                && let Some((n, true)) = leading_number(s.as_bytes())
+            {
+                return Ok(n);
+            }
             return Err(Throwable::type_error(format!(
-                "Unsupported operand types: {} {op} ...",
-                v.type_name()
+                "{function}(): Argument #1 ($num) must be of type int|float, {} given",
+                other.type_name()
             )));
         }
     })
@@ -1222,7 +1346,7 @@ fn arith(
         }
         return Ok(Value::from(out));
     }
-    let (a, b) = (number(a, op)?, number(b, op)?);
+    let (a, b) = numbers(a, op, b)?;
     Ok(match (&a, &b) {
         (Value::Int(x), Value::Int(y)) => match int(*x, *y) {
             Some(r) => Value::Int(r),
@@ -1247,7 +1371,7 @@ pub fn mul(a: &Value, b: &Value) -> Result<Value> {
 
 /// `/`: an integer when both are integers and it divides exactly, a float otherwise.
 pub fn div(a: &Value, b: &Value) -> Result<Value> {
-    let (a, b) = (number(a, "/")?, number(b, "/")?);
+    let (a, b) = numbers(a, "/", b)?;
     if to_float(&b) == 0.0 {
         return Err(Throwable::new("DivisionByZeroError", "Division by zero"));
     }
@@ -1265,10 +1389,13 @@ pub fn div(a: &Value, b: &Value) -> Result<Value> {
     })
 }
 
-/// `%` on untyped values: both sides as integers.
+/// `%` on untyped values: both sides as integers. A string's number out of the range of an int
+/// saturates, as `(int)` of it does.
 pub fn modulo(a: &Value, b: &Value) -> Result<Value> {
-    let (a, b) = (number(a, "%")?, number(b, "%")?);
-    int_mod(to_int(&a), to_int(&b)).map(Value::Int)
+    number(a, a, "%", b)?;
+    let dividend = to_int(a)?;
+    number(b, a, "%", b)?;
+    int_mod(dividend, to_int(b)?).map(Value::Int)
 }
 
 /// Unary minus.
@@ -1278,7 +1405,7 @@ pub fn neg(a: &Value) -> Result<Value> {
 
 /// `**`.
 pub fn pow(a: &Value, b: &Value) -> Result<Value> {
-    let (a, b) = (number(a, "**")?, number(b, "**")?);
+    let (a, b) = numbers(a, "**", b)?;
     if let (Value::Int(x), Value::Int(y)) = (&a, &b)
         && *y >= 0
     {
@@ -1358,6 +1485,7 @@ pub fn compare(a: &Value, b: &Value) -> i32 {
             (Some(n), Some(m)) => cmp_num(&n, &m),
             _ => sign(x.as_bytes().cmp(y.as_bytes())),
         },
+        (Float(f), Str(_)) if f.is_nan() => 1,
         (Int(_) | Float(_), Str(s)) => match numeric_str(s) {
             Some(n) => cmp_num(a, &n),
             None => {
@@ -1365,10 +1493,12 @@ pub fn compare(a: &Value, b: &Value) -> i32 {
                 sign(t.as_bytes().cmp(s.as_bytes()))
             }
         },
+        // NAN and a string are uncomparable, whichever comes first.
+        (Str(_), Float(f)) if f.is_nan() => 1,
         (Str(_), Int(_) | Float(_)) => -compare(b, a),
         (Null, Str(s)) => sign(b"".as_slice().cmp(s.as_bytes())),
         (Str(s), Null) => sign(s.as_bytes().cmp(b"".as_slice())),
-        (Bool(_) | Null, _) | (_, Bool(_) | Null) => sign(to_bool(a).cmp(&to_bool(b))),
+        (Bool(_) | Null, _) | (_, Bool(_) | Null) => sign(is_true(a).cmp(&is_true(b))),
         (Array(x), Array(y)) => {
             if x.len() != y.len() {
                 return sign(x.len().cmp(&y.len()));
@@ -1398,10 +1528,7 @@ pub fn loose_eq(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Float(x), Value::Float(y)) => x == y,
         (Value::Object(_), Value::Object(_)) => identical(a, b),
-        _ => {
-            compare(a, b) == 0
-                && !matches!((a, b), (Value::Float(f), _) | (_, Value::Float(f)) if f.is_nan())
-        }
+        _ => compare(a, b) == 0,
     }
 }
 
@@ -1438,8 +1565,10 @@ pub fn int_to_str(i: i64) -> Str {
     Str::from(i.to_string())
 }
 
-pub fn float_to_str(f: f64) -> Str {
-    Str::from(float_to_string(f))
+/// `(string)` of a float.
+pub fn float_to_str(f: f64) -> Result<Str> {
+    php_version::float_to("string", f)?;
+    Ok(Str::from(float_to_string(f)))
 }
 
 pub fn bool_to_str(b: bool) -> Str {
@@ -1488,53 +1617,72 @@ pub fn ucfirst(s: &Str) -> Str {
     Str::from(b)
 }
 
-fn trim_set(chars: Option<&Str>) -> Vec<u8> {
-    match chars {
-        None => b" \t\n\r\0\x0b".to_vec(),
-        Some(c) => {
-            let b = c.as_bytes();
-            let mut out = Vec::new();
-            let mut i = 0;
-            while i < b.len() {
-                if i + 3 < b.len() && b[i + 1] == b'.' && b[i + 2] == b'.' && b[i] <= b[i + 3] {
-                    out.extend(b[i]..=b[i + 3]);
-                    i += 4;
-                } else {
-                    out.push(b[i]);
-                    i += 1;
-                }
-            }
-            out
+/// The bytes a list of `function` (`trim()` and its two siblings) names, with its `a..z` ranges; a
+/// `..` that is none is PHP's warning.
+fn trim_set(function: &str, chars: &Str) -> Result<Vec<u8>> {
+    let b = chars.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if i + 3 < b.len() && b[i + 1] == b'.' && b[i + 2] == b'.' && b[i] <= b[i + 3] {
+            out.extend(b[i]..=b[i + 3]);
+            i += 4;
+            continue;
         }
+        if b[i..].starts_with(b"..") {
+            let why = match (i, b.get(i + 2)) {
+                (0, _) => ", no character to the left of '..'",
+                (_, None) => ", no character to the right of '..'",
+                (_, Some(last)) if b[i - 1] > *last => ", '..'-range needs to be incrementing",
+                _ => "",
+            };
+            return Err(Throwable::error_exception(format!(
+                "{function}(): Invalid '..'-range{why}"
+            )));
+        }
+        out.push(b[i]);
+        i += 1;
     }
+    Ok(out)
 }
 
-pub fn trim(s: &Str, chars: Option<&Str>) -> Str {
-    let set = trim_set(chars);
+/// `trim()` at the edges asked for: the default characters are the app's PHP versions'.
+fn trim_edges(s: &Str, chars: Option<&Str>, left: bool, right: bool) -> Result<Str> {
     let b = s.as_bytes();
-    let start = b.iter().position(|c| !set.contains(c)).unwrap_or(b.len());
-    let end = b
-        .iter()
-        .rposition(|c| !set.contains(c))
-        .map_or(start, |i| i + 1);
-    Str::new(&b[start..end.max(start)])
+    let Some(chars) = chars else {
+        let (start, end) = php_version::trimmed(b, left, right)?;
+        return Ok(Str::new(&b[start..end]));
+    };
+    let function = match (left, right) {
+        (true, true) => "trim",
+        (true, false) => "ltrim",
+        _ => "rtrim",
+    };
+    let set = trim_set(function, chars)?;
+    let kept = |c: &u8| !set.contains(c);
+    let start = if left {
+        b.iter().position(kept).unwrap_or(b.len())
+    } else {
+        0
+    };
+    let end = if right {
+        b.iter().rposition(kept).map_or(start, |i| i + 1)
+    } else {
+        b.len()
+    };
+    Ok(Str::new(&b[start..end]))
 }
 
-pub fn rtrim(s: &Str, chars: Option<&Str>) -> Str {
-    let set = trim_set(chars);
-    let b = s.as_bytes();
-    let end = b
-        .iter()
-        .rposition(|c| !set.contains(c))
-        .map_or(0, |i| i + 1);
-    Str::new(&b[..end])
+pub fn trim(s: &Str, chars: Option<&Str>) -> Result<Str> {
+    trim_edges(s, chars, true, true)
 }
 
-pub fn ltrim(s: &Str, chars: Option<&Str>) -> Str {
-    let set = trim_set(chars);
-    let b = s.as_bytes();
-    let start = b.iter().position(|c| !set.contains(c)).unwrap_or(b.len());
-    Str::new(&b[start..])
+pub fn rtrim(s: &Str, chars: Option<&Str>) -> Result<Str> {
+    trim_edges(s, chars, false, true)
+}
+
+pub fn ltrim(s: &Str, chars: Option<&Str>) -> Result<Str> {
+    trim_edges(s, chars, true, false)
 }
 
 /// `strtr($s, $from, $to)`: byte for byte, over the shorter of the two.
@@ -1589,14 +1737,21 @@ pub fn str_ends_with(h: &Str, n: &Str) -> bool {
 
 /// `str_pad`: `STR_PAD_RIGHT` (1), `STR_PAD_LEFT` (0), `STR_PAD_BOTH` (2).
 pub fn str_pad(s: &Str, length: i64, pad: &Str, kind: i64) -> Result<Str> {
-    if pad.is_empty() {
-        return Err(Throwable::value_error(
-            "str_pad(): Argument #3 ($pad_string) must be a non-empty string",
-        ));
-    }
     let len = s.len() as i64;
     if length <= len {
         return Ok(s.clone());
+    }
+    if pad.is_empty() {
+        let message = php_version::message("str_pad() without a pad string", |php| match php {
+            83 => "str_pad(): Argument #3 ($pad_string) must be a non-empty string",
+            _ => "str_pad(): Argument #3 ($pad_string) must not be empty",
+        })?;
+        return Err(Throwable::value_error(message));
+    }
+    if !(0..=2).contains(&kind) {
+        return Err(Throwable::value_error(
+            "str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH",
+        ));
     }
     let total = (length - len) as usize;
     let (left, right) = match kind {
@@ -1636,9 +1791,14 @@ pub fn implode(sep: &Str, a: &Value) -> Result<Str> {
 /// `explode($separator, $string, $limit)`.
 pub fn explode(sep: &Str, s: &Str, limit: Option<i64>) -> Result<Value> {
     if sep.is_empty() {
-        return Err(Throwable::value_error(
-            "explode(): Argument #1 ($separator) cannot be empty",
-        ));
+        let message = php_version::message("explode() by an empty separator", |php| match php {
+            83 => "explode(): Argument #1 ($separator) cannot be empty",
+            84 | 85 => "explode(): Argument #1 ($separator) must not be empty",
+            _ => {
+                "explode(): Argument #1 ($separator) must not be empty, use str_split() to split a string into characters"
+            }
+        })?;
+        return Err(Throwable::value_error(message));
     }
     let (d, b) = (sep.as_bytes(), s.as_bytes());
     let mut parts: Vec<Value> = Vec::new();
@@ -1686,8 +1846,9 @@ pub fn bin2hex(s: &Str) -> Str {
     Str::from(out)
 }
 
-/// `hexdec`: other characters are ignored; past `PHP_INT_MAX` the result is a float.
-pub fn hexdec(s: &Str) -> Value {
+/// `hexdec`: other characters are ignored; past `PHP_INT_MAX` the result is a float, which warns
+/// from PHP 8.6.
+pub fn hexdec(s: &Str) -> Result<Value> {
     let mut i: i64 = 0;
     let mut f: Option<f64> = None;
     for c in s.as_bytes() {
@@ -1705,10 +1866,21 @@ pub fn hexdec(s: &Str) -> Value {
             },
         }
     }
-    match f {
-        Some(x) => Value::Float(x),
-        None => Value::Int(i),
-    }
+    let Some(f) = f else {
+        return Ok(Value::Int(i));
+    };
+    Ok(Value::Float(php_version::settled(
+        "hexdec() past PHP_INT_MAX",
+        |php| {
+            if php >= 86 {
+                return Err(Stop::Warns(
+                    "Input number is larger than PHP_INT_MAX, precision has been lost in conversion"
+                        .to_owned(),
+                ));
+            }
+            Ok(f)
+        },
+    )?))
 }
 
 pub fn dechex(i: i64) -> Str {
@@ -1914,7 +2086,7 @@ pub fn round(value: f64, places: i64) -> Result<f64> {
 
 /// `round` of an untyped value: an int is itself, as a float, when `places >= 0`.
 pub fn round_value(v: &Value, places: i64) -> Result<Value> {
-    match number(v, "round")? {
+    match num_argument(v, "round")? {
         Value::Int(i) if places >= 0 => Ok(Value::Float(i as f64)),
         n => Ok(Value::Float(round(to_float(&n), places)?)),
     }
@@ -2045,40 +2217,14 @@ fn format_long(num: i64, decimals: i64, dec_point: &Str, thousands: &Str) -> Str
     Str::from(out)
 }
 
-/// `number_format()` of an untyped argument (`int|float $num`, coerced as an internal function
-/// coerces it: numeric strings convert, a leading-numeric one with PHP's warning, which Laravel
-/// turns into `ErrorException`; `null` is `0` with a deprecation Laravel only logs).
+/// `number_format()` of an untyped argument.
 pub fn number_format_value(
     v: &Value,
     decimals: i64,
     dec_point: &Str,
     thousands: &Str,
 ) -> Result<Str> {
-    let n = match v {
-        Value::Null => Value::Int(0),
-        Value::Bool(b) => Value::Int(i64::from(*b)),
-        Value::Int(_) | Value::Float(_) => v.clone(),
-        Value::Str(s) => match leading_number(s.as_bytes()) {
-            Some((n, true)) => n,
-            Some(_) => {
-                return Err(Throwable::error_exception(
-                    "A non-numeric value encountered",
-                ));
-            }
-            None => {
-                return Err(Throwable::type_error(
-                    "number_format(): Argument #1 ($num) must be of type int|float, string given",
-                ));
-            }
-        },
-        other => {
-            return Err(Throwable::type_error(format!(
-                "number_format(): Argument #1 ($num) must be of type int|float, {} given",
-                other.type_name()
-            )));
-        }
-    };
-    match n {
+    match num_argument(v, "number_format")? {
         Value::Int(i) => number_format_long(i, decimals, dec_point, thousands),
         other => number_format(to_float(&other), decimals, dec_point, thousands),
     }
@@ -2086,7 +2232,7 @@ pub fn number_format_value(
 
 /// `abs`, `floor`, `ceil` of an untyped number.
 pub fn abs(v: &Value) -> Result<Value> {
-    Ok(match number(v, "abs")? {
+    Ok(match num_argument(v, "abs")? {
         Value::Int(i) => match i.checked_abs() {
             Some(a) => Value::Int(a),
             None => Value::Float(-(i as f64)),
@@ -2118,6 +2264,14 @@ fn pick(values: &[Value], better: fn(i32) -> bool, f: &str) -> Result<Value> {
     } else {
         values.to_vec()
     };
+    // PHP 8.4 answers another operand than 8.3, and a call with two arguments another than one with
+    // three or an array.
+    if items
+        .iter()
+        .any(|v| matches!(v, Value::Float(x) if x.is_nan()))
+    {
+        return Err(Throwable::stop(format!("{f}() of NAN isn't translated")));
+    }
     let mut best: Option<Value> = None;
     for v in items {
         best = Some(match best {
@@ -2171,9 +2325,11 @@ pub fn count(v: &Value) -> Result<i64> {
 pub fn array_rand(v: &Value) -> Result<Value> {
     let a = arr(v, "array_rand")?;
     if a.is_empty() {
-        return Err(Throwable::value_error(
-            "array_rand(): Argument #1 ($array) cannot be empty",
-        ));
+        let message = php_version::message("array_rand() of an empty array", |php| match php {
+            83 => "array_rand(): Argument #1 ($array) cannot be empty",
+            _ => "array_rand(): Argument #1 ($array) must not be empty",
+        })?;
+        return Err(Throwable::value_error(message));
     }
     let i = mt_range(0, a.len() as i64 - 1)?;
     Ok(a.iter()
@@ -2256,7 +2412,7 @@ pub fn array_filter(v: &Value, mut f: impl FnMut(Value) -> Result<bool>) -> Resu
 
 /// `array_filter($array)` without a callback: the truthy values.
 pub fn array_filter_truthy(v: &Value) -> Result<Value> {
-    array_filter(v, |x| Ok(to_bool(&x)))
+    array_filter(v, |x| to_bool(&x))
 }
 
 /// `array_merge` of arrays: integer keys are renumbered, string keys overwrite.
@@ -2342,11 +2498,15 @@ pub fn is_numeric(v: &Value) -> bool {
 // sprintf
 // ---------------------------------------------------------------------------------------------
 
-/// `sprintf`: `%[argnum$][flags][width][.precision]specifier` with `b c d e E f F o s u x X %`.
+/// `sprintf()`: `%[argnum$][flags][width][.precision]specifier` with `b c d e E f F g G h H o s u
+/// x X %`, read step by step as PHP's `php_formatted_print` (ext/standard/formatted_print.c, PHP
+/// License 3.01) reads it, written here from its behaviour.
 pub fn sprintf(format: &Str, args: &[Value]) -> Result<Str> {
     let f = format.as_bytes();
+    let at = |i: usize| f.get(i).copied().unwrap_or(0);
     let mut out: Vec<u8> = Vec::new();
-    let mut next = 0usize;
+    let mut next = 0;
+    let mut missing: Option<usize> = None;
     let mut i = 0;
     while i < f.len() {
         if f[i] != b'%' {
@@ -2355,156 +2515,329 @@ pub fn sprintf(format: &Str, args: &[Value]) -> Result<Str> {
             continue;
         }
         i += 1;
-        if i < f.len() && f[i] == b'%' {
+        if at(i) == b'%' {
             out.push(b'%');
             i += 1;
             continue;
         }
+        let mut field = Field {
+            width: 0,
+            pad: b' ',
+            left: false,
+            plus: false,
+        };
+        let mut precision = Precision::Absent;
         let mut argnum = None;
-        let mut j = i;
-        while j < f.len() && f[j].is_ascii_digit() {
-            j += 1;
-        }
-        if j < f.len() && j > i && f[j] == b'$' {
-            let n: usize = std::str::from_utf8(&f[i..j])
-                .unwrap_or("0")
-                .parse()
-                .unwrap_or(0);
-            if n == 0 {
-                return Err(Throwable::value_error(
-                    "Argument number specifier must be greater than zero and less than 2147483647",
-                ));
-            }
-            argnum = Some(n - 1);
-            i = j + 1;
-        }
-        let (mut left, mut plus, mut pad) = (false, false, b' ');
-        loop {
-            match f.get(i) {
-                Some(b'-') => left = true,
-                Some(b'+') => plus = true,
-                Some(b'0') => pad = b'0',
-                Some(b' ') => pad = b' ',
-                Some(b'\'') => {
-                    i += 1;
-                    pad = *f.get(i).unwrap_or(&b' ');
+        if !at(i).is_ascii_alphabetic() {
+            argnum = sprintf_argnum(f, &mut i)?;
+            loop {
+                match at(i) {
+                    pad @ (b' ' | b'0') => field.pad = pad,
+                    b'-' => field.left = true,
+                    b'+' => field.plus = true,
+                    b'\'' if i + 1 < f.len() => {
+                        i += 1;
+                        field.pad = f[i];
+                    }
+                    b'\'' => return Err(Throwable::value_error("Missing padding character")),
+                    _ => break,
                 }
-                _ => break,
-            }
-            i += 1;
-        }
-        let mut width = 0usize;
-        while i < f.len() && f[i].is_ascii_digit() {
-            width = width * 10 + usize::from(f[i] - b'0');
-            i += 1;
-        }
-        let mut precision = None;
-        if i < f.len() && f[i] == b'.' {
-            i += 1;
-            let mut p = 0usize;
-            while i < f.len() && f[i].is_ascii_digit() {
-                p = p * 10 + usize::from(f[i] - b'0');
                 i += 1;
             }
-            precision = Some(p);
+            if at(i) == b'*' {
+                i += 1;
+                let n = sprintf_argnum(f, &mut i)?.unwrap_or_else(|| take(&mut next));
+                field.width = match args.get(n) {
+                    None => {
+                        missing = missing.max(Some(n));
+                        continue;
+                    }
+                    Some(Value::Int(w)) if (0..=SPRINTF_MAX).contains(w) => *w as usize,
+                    Some(Value::Int(_)) => return Err(width_range()),
+                    Some(_) => return Err(Throwable::value_error("Width must be an integer")),
+                };
+            } else if at(i).is_ascii_digit() {
+                field.width = sprintf_number(f, &mut i).ok_or_else(width_range)?;
+            }
+            if at(i) == b'.' {
+                i += 1;
+                precision = Precision::Bare;
+                if at(i) == b'*' {
+                    i += 1;
+                    let n = sprintf_argnum(f, &mut i)?.unwrap_or_else(|| take(&mut next));
+                    precision = match args.get(n) {
+                        None => {
+                            missing = missing.max(Some(n));
+                            continue;
+                        }
+                        Some(Value::Int(-1)) => Precision::Shortest,
+                        Some(Value::Int(p)) if (0..=SPRINTF_MAX).contains(p) => {
+                            Precision::Digits(*p as usize)
+                        }
+                        Some(Value::Int(_)) => {
+                            return Err(Throwable::value_error(
+                                "Precision must be between -1 and 2147483647",
+                            ));
+                        }
+                        Some(_) => {
+                            return Err(Throwable::value_error("Precision must be an integer"));
+                        }
+                    };
+                } else if at(i).is_ascii_digit() {
+                    precision = Precision::Digits(sprintf_number(f, &mut i).ok_or_else(|| {
+                        Throwable::value_error("Precision must be between 0 and 2147483647")
+                    })?);
+                }
+            }
         }
-        let Some(&spec) = f.get(i) else {
-            return Err(Throwable::value_error(
-                "Missing format specifier at end of string",
-            ));
+        if at(i) == b'l' {
+            i += 1;
+        }
+        let n = argnum.unwrap_or_else(|| take(&mut next));
+        let Some(arg) = args.get(n) else {
+            missing = missing.max(Some(n));
+            continue;
         };
-        i += 1;
-        let index = argnum.unwrap_or_else(|| {
-            let n = next;
-            next += 1;
-            n
-        });
-        let arg = args.get(index).ok_or_else(|| {
-            Throwable::new(
-                "ArgumentCountError",
-                format!(
-                    "{} arguments are required, {} given",
-                    index + 2,
-                    args.len() + 1
-                ),
-            )
-        })?;
-        let mut sign_char = None;
-        let body: Vec<u8> = match spec {
+        let spec = at(i);
+        if precision == Precision::Shortest && !matches!(spec, b'g' | b'G' | b'h' | b'H') {
+            return Err(Throwable::value_error(
+                "Precision -1 is only supported for %g, %G, %h and %H",
+            ));
+        }
+        // How much of a text or of a `b`, `o`, `x` number a precision keeps: PHP passes the number
+        // none of it.
+        let keep = |digits: bool, len: usize| match precision {
+            Precision::Digits(_) if digits => 0,
+            Precision::Digits(p) => p.min(len),
+            _ => len,
+        };
+        match spec {
             b's' => {
                 let s = to_str(arg)?;
-                let b = s.as_bytes();
-                match precision {
-                    Some(p) if p < b.len() => b[..p].to_vec(),
-                    _ => b.to_vec(),
-                }
+                field.put(&mut out, &s.as_bytes()[..keep(false, s.len())], None);
             }
             b'd' => {
-                let n = to_int(arg);
-                if n < 0 {
-                    sign_char = Some(b'-');
-                } else if plus {
-                    sign_char = Some(b'+');
-                }
-                n.unsigned_abs().to_string().into_bytes()
+                let n = to_int(arg)?;
+                let sign = match n {
+                    ..0 => Some(b'-'),
+                    _ if field.plus => Some(b'+'),
+                    _ => None,
+                };
+                let mut text: Vec<u8> = sign.into_iter().collect();
+                text.extend(n.unsigned_abs().to_string().bytes());
+                field.int().put(&mut out, &text, sign);
             }
-            b'u' => (to_int(arg) as u64).to_string().into_bytes(),
-            b'f' | b'F' => {
+            b'u' => {
+                let text = (to_int(arg)? as u64).to_string();
+                field.int().put(&mut out, text.as_bytes(), None);
+            }
+            b'e' | b'E' | b'f' | b'F' | b'g' | b'G' | b'h' | b'H' => {
                 let x = to_float(arg);
-                let p = precision.unwrap_or(6).min(53);
-                if x.is_sign_negative() && x != 0.0 {
-                    sign_char = Some(b'-');
-                } else if plus {
-                    sign_char = Some(b'+');
+                let (text, sign) =
+                    php_version::settled("sprintf() of this precision or number", |php| {
+                        sprintf_float(php, x, spec, precision, field.plus)
+                    })?;
+                if !x.is_finite() {
+                    field.width = 0;
                 }
-                format!("{:.*}", p, x.abs()).into_bytes()
+                field.put(&mut out, text.as_bytes(), sign);
             }
-            b'e' | b'E' => {
-                let x = to_float(arg);
-                let p = precision.unwrap_or(6);
-                if x.is_sign_negative() && x != 0.0 {
-                    sign_char = Some(b'-');
-                } else if plus {
-                    sign_char = Some(b'+');
-                }
-                let t = format!("{:.*e}", p, x.abs());
-                let (m, e) = t.split_once('e').unwrap_or((&t, "0"));
-                let e: i32 = e.parse().unwrap_or(0);
-                let letter = if spec == b'e' { 'e' } else { 'E' };
-                format!("{m}{letter}{}{}", if e < 0 { '-' } else { '+' }, e.abs()).into_bytes()
+            b'c' => out.push(to_int(arg)? as u8),
+            b'b' | b'o' | b'x' | b'X' => {
+                let n = to_int(arg)? as u64;
+                let text = match spec {
+                    b'b' => format!("{n:b}"),
+                    b'o' => format!("{n:o}"),
+                    b'x' => format!("{n:x}"),
+                    _ => format!("{n:X}"),
+                };
+                field.put(&mut out, &text.as_bytes()[..keep(true, text.len())], None);
             }
-            b'x' => format!("{:x}", to_int(arg) as u64).into_bytes(),
-            b'X' => format!("{:X}", to_int(arg) as u64).into_bytes(),
-            b'o' => format!("{:o}", to_int(arg) as u64).into_bytes(),
-            b'b' => format!("{:b}", to_int(arg) as u64).into_bytes(),
-            b'c' => vec![to_int(arg) as u8],
+            b'%' => out.push(b'%'),
+            _ if i >= f.len() => {
+                return Err(Throwable::value_error(
+                    "Missing format specifier at end of string",
+                ));
+            }
             other => {
                 return Err(Throwable::value_error(format!(
                     "Unknown format specifier \"{}\"",
                     other as char
                 )));
             }
-        };
-        let len = body.len() + usize::from(sign_char.is_some());
-        let fill = width.saturating_sub(len);
-        if left {
-            out.extend(sign_char);
-            out.extend_from_slice(&body);
-            out.extend(std::iter::repeat_n(
-                if pad == b'0' { b' ' } else { pad },
-                fill,
-            ));
-        } else if pad == b'0' && spec != b's' {
-            out.extend(sign_char);
-            out.extend(std::iter::repeat_n(b'0', fill));
-            out.extend_from_slice(&body);
-        } else {
-            out.extend(std::iter::repeat_n(pad, fill));
-            out.extend(sign_char);
-            out.extend_from_slice(&body);
         }
+        i += 1;
+    }
+    if let Some(n) = missing {
+        return Err(Throwable::new(
+            "ArgumentCountError",
+            format!("{} arguments are required, {} given", n + 2, args.len() + 1),
+        ));
     }
     Ok(Str::from(out))
+}
+
+/// The largest width, precision and argument number `sprintf()` takes.
+const SPRINTF_MAX: i64 = 2_147_483_647;
+
+/// A `sprintf()` specifier's precision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Precision {
+    /// None written.
+    Absent,
+    /// `.` without digits.
+    Bare,
+    Digits(usize),
+    /// `.*` of -1: as many digits as read back.
+    Shortest,
+}
+
+/// A `sprintf()` specifier's place in the text.
+#[derive(Clone, Copy)]
+struct Field {
+    width: usize,
+    pad: u8,
+    left: bool,
+    plus: bool,
+}
+
+impl Field {
+    /// The field of an integer, whose zeros never go to its right.
+    fn int(self) -> Self {
+        match self.pad {
+            b'0' if self.left => Self { pad: b' ', ..self },
+            _ => self,
+        }
+    }
+
+    /// `text`, padded. Zeros on the left go between a sign and the rest, which is `text` without
+    /// its first byte.
+    fn put(self, out: &mut Vec<u8>, text: &[u8], sign: Option<u8>) {
+        let fill = std::iter::repeat_n(self.pad, self.width.saturating_sub(text.len()));
+        if self.left {
+            out.extend_from_slice(text);
+            out.extend(fill);
+            return;
+        }
+        match (sign, text) {
+            (Some(sign), [_, rest @ ..]) if self.pad == b'0' => {
+                out.push(sign);
+                out.extend(fill);
+                out.extend_from_slice(rest);
+            }
+            _ => {
+                out.extend(fill);
+                out.extend_from_slice(text);
+            }
+        }
+    }
+}
+
+fn width_range() -> Throwable {
+    Throwable::value_error("Width must be between 0 and 2147483647")
+}
+
+/// The next argument's place.
+fn take(next: &mut usize) -> usize {
+    *next += 1;
+    *next - 1
+}
+
+/// The digits at `i`; `None` when they name more than an int of C holds.
+fn sprintf_number(f: &[u8], i: &mut usize) -> Option<usize> {
+    let mut n: i64 = 0;
+    while let Some(c) = f.get(*i).filter(|c| c.is_ascii_digit()) {
+        n = (n * 10 + i64::from(c - b'0')).min(SPRINTF_MAX);
+        *i += 1;
+    }
+    (n < SPRINTF_MAX).then_some(n as usize)
+}
+
+/// `<digits>$` at `i`, as the argument's place; `None` when there is none.
+fn sprintf_argnum(f: &[u8], i: &mut usize) -> Result<Option<usize>> {
+    let digits = f[(*i).min(f.len())..]
+        .iter()
+        .take_while(|c| c.is_ascii_digit())
+        .count();
+    if f.get(*i + digits) != Some(&b'$') {
+        return Ok(None);
+    }
+    const RANGE: &str =
+        "Argument number specifier must be greater than zero and less than 2147483647";
+    if digits == 0 {
+        let message = php_version::message("sprintf() of `$` without a number", |php| match php {
+            86 => "Argument number specifier must not be empty",
+            _ => RANGE,
+        })?;
+        return Err(Throwable::value_error(message));
+    }
+    match sprintf_number(f, i) {
+        Some(n) if n > 0 => {
+            *i += 1;
+            Ok(Some(n - 1))
+        }
+        _ => Err(Throwable::value_error(RANGE)),
+    }
+}
+
+/// A float as `sprintf()` of PHP `php` writes it, and the sign a field with zeros puts first.
+fn sprintf_float(
+    php: u32,
+    x: f64,
+    spec: u8,
+    precision: Precision,
+    plus: bool,
+) -> php_version::Answer<(String, Option<u8>)> {
+    let digits = match precision {
+        Precision::Absent => Some(6),
+        // PHP before 8.5 reads a precision without digits as none.
+        Precision::Bare => Some(if php >= 85 { 0 } else { 6 }),
+        Precision::Digits(p) if p > 53 => {
+            return Err(Stop::Warns(format!(
+                "sprintf(): Requested precision of {p} digits was truncated to PHP maximum of 53 digits"
+            )));
+        }
+        Precision::Digits(p) => Some(p),
+        Precision::Shortest => None,
+    };
+    let sign = |negative: bool| match negative {
+        true => Some(b'-'),
+        false => plus.then_some(b'+'),
+    };
+    if x.is_nan() {
+        return Ok(("NaN".to_owned(), sign(false)));
+    }
+    if x.is_infinite() {
+        // PHP 8.3 drops the sign.
+        let text = if x < 0.0 && php >= 84 { "-INF" } else { "INF" };
+        return Ok((text.to_owned(), sign(x < 0.0)));
+    }
+    let negative = x.is_sign_negative() && (x != 0.0 || matches!(spec, b'g' | b'G' | b'h' | b'H'));
+    let sign = sign(negative);
+    let size = x.abs();
+    let text = match spec {
+        b'f' | b'F' => format!("{size:.*}", digits.unwrap_or(6)),
+        b'e' | b'E' => {
+            let text = format!("{size:.*e}", digits.unwrap_or(6));
+            let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
+            let (minus, exponent) = match exponent.strip_prefix('-') {
+                Some(rest) => ('-', rest),
+                None => ('+', exponent),
+            };
+            format!("{mantissa}{}{minus}{exponent}", spec as char)
+        }
+        _ => {
+            let e = if spec.is_ascii_uppercase() { 'E' } else { 'e' };
+            gcvt(size, digits.map(|n| n.max(1)), e)
+        }
+    };
+    Ok((
+        sign.map(char::from)
+            .into_iter()
+            .chain(text.chars())
+            .collect(),
+        sign,
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3206,7 +3539,10 @@ pub fn normalize(v: &Value) -> Value {
         }
         Value::Float(f) if !f.is_finite() => {
             let mut a = Array::new();
-            a.insert(Key::Str(Str::from("$float")), Value::Str(float_to_str(*f)));
+            a.insert(
+                Key::Str(Str::from("$float")),
+                Value::Str(Str::from(float_to_string(*f))),
+            );
             Value::from(a)
         }
         Value::Array(arr) => {
@@ -3247,7 +3583,10 @@ fn throwable_value(t: &Throwable) -> Value {
 }
 
 fn field(v: &Value, k: &str) -> Value {
-    get_opt(v, &Value::from(k)).unwrap_or_default()
+    get_opt(v, &Value::from(k))
+        .ok()
+        .flatten()
+        .unwrap_or_default()
 }
 
 fn text_of(v: &Value) -> String {
@@ -3334,9 +3673,9 @@ fn run_step(api: &dyn Api, refs: &mut HashMap<String, Value>, step: &Value) -> R
     let args_spec = field(step, "args");
     let mut args = resolve_args(api, refs, &args_spec)?;
     let names = ref_names(&args_spec);
-    let result = if let Some(class) = get_opt(step, &Value::from("new")) {
+    let result = if let Some(class) = get_opt(step, &Value::from("new"))? {
         api.construct(&text_of(&class), &mut args)
-    } else if let Some(class) = get_opt(step, &Value::from("static")) {
+    } else if let Some(class) = get_opt(step, &Value::from("static"))? {
         api.call_static(
             &text_of(&class),
             &text_of(&field(step, "method")),
@@ -3380,7 +3719,7 @@ pub fn run(api: &dyn Api, cases_json: &[u8]) -> Vec<u8> {
         set_now(if now.is_null() {
             None
         } else {
-            Some(to_int(&now))
+            to_int(&now).ok()
         });
         let mut refs: HashMap<String, Value> = HashMap::new();
         let mut results = Vec::new();

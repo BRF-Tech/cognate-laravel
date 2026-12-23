@@ -8,7 +8,6 @@
 
 use laravel::prelude::*;
 
-use super::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Http\Controllers\MapController@store` (app/Http/Controllers/MapController.php:7).

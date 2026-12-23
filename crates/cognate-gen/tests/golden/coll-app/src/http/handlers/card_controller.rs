@@ -8,7 +8,6 @@
 
 use laravel::prelude::*;
 
-use super::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Http\Controllers\CardController@back` (app/Http/Controllers/CardController.php:18).

@@ -6,7 +6,6 @@
 use laravel::http::{Next, Request, Response, middleware};
 use laravel::prelude::*;
 
-use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
 
 /// The PHP middleware `App\Http\Middleware\ResolveClient` (`app/Http/Middleware/ResolveClient.php:12`), translated.

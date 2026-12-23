@@ -322,7 +322,7 @@ func KeyOf(v Value) Value {
 	case string:
 		return keyOfString(v)
 	}
-	TypeError("Illegal offset type")
+	TypeError("Cannot access offset of type " + TypeName(v) + " on array")
 
 	return nil
 }
@@ -387,7 +387,7 @@ func Get(v, k Value) Value {
 	case Object:
 		Throw("Error", "Cannot use object of type "+a.ClassName()+" as array")
 	}
-	ErrorException("Trying to access array offset on value of type " + TypeName(v))
+	ErrorException("Trying to access array offset on " + TypeName(v))
 
 	return nil
 }
@@ -396,11 +396,11 @@ func Get(v, k Value) Value {
 func GetOpt(v, k Value) (Value, bool) {
 	switch a := v.(type) {
 	case *Array:
-		key, ok := safeKey(k)
-		if !ok {
-			return nil, false
+		switch k.(type) {
+		case *Array, Object:
+			TypeError("Cannot access offset of type " + TypeName(k) + " in isset or empty")
 		}
-		found, ok := a.Lookup(key)
+		found, ok := a.Lookup(KeyOf(k))
 		if !ok || found == nil {
 			return nil, false
 		}
@@ -423,15 +423,6 @@ func GetOpt(v, k Value) (Value, bool) {
 	return nil, false
 }
 
-func safeKey(k Value) (Value, bool) {
-	switch k.(type) {
-	case *Array, Object:
-		return nil, false
-	}
-
-	return KeyOf(k), true
-}
-
 // arrayFor is the array a write goes into: null and false become an empty array.
 func arrayFor(v Value) *Array {
 	switch a := v.(type) {
@@ -444,7 +435,7 @@ func arrayFor(v Value) *Array {
 			return NewArray()
 		}
 	}
-	Throw("Error", "Cannot use a scalar value as an array ("+TypeName(v)+")")
+	Throw("Error", "Cannot use a scalar value as an array")
 
 	return nil
 }
@@ -529,6 +520,16 @@ func TypeName(v Value) string {
 
 // ToBool is (bool).
 func ToBool(v Value) bool {
+	if f, ok := v.(float64); ok {
+		php.FloatTo("bool", f)
+	}
+
+	return isTrue(v)
+}
+
+// isTrue is a value's truth, without what (bool) of NAN raises: a comparison with a bool or null
+// doesn't.
+func isTrue(v Value) bool {
 	switch v := v.(type) {
 	case nil:
 		return false
@@ -547,8 +548,7 @@ func ToBool(v Value) bool {
 	return true
 }
 
-// FloatToInt is (int) of a float: truncation, wrapping modulo 2^64 out of range, 0 for NaN
-// and the infinities (php.FloatToInt).
+// FloatToInt is (int) of a float (php.FloatToInt).
 func FloatToInt(f float64) int64 {
 	return php.FloatToInt(f)
 }
@@ -630,7 +630,7 @@ func ToFloat(v Value) float64 {
 
 // FloatToStr is a float as echo and (string) print it (precision=14).
 func FloatToStr(f float64) string {
-	return php.FloatString(f)
+	return php.FloatText(f)
 }
 
 // IntToStr is (string) of an int.
@@ -679,6 +679,8 @@ func ToArray(v Value) *Array {
 		return NewArray()
 	case Object:
 		return v.PublicProps()
+	case float64:
+		php.FloatTo("array", v)
 	}
 
 	return List(v)
@@ -830,7 +832,8 @@ func CoerceBool(v Value) bool {
 // The handlers' values
 // ---------------------------------------------------------------------------------------------
 
-// Hexdec is hexdec(): other characters are ignored; past PHP_INT_MAX the result is a float.
+// Hexdec is hexdec(): other characters are ignored; past PHP_INT_MAX the result is a float, which
+// warns from PHP 8.6.
 func Hexdec(s string) Value {
 	var i int64
 	var f float64
@@ -859,7 +862,12 @@ func Hexdec(s string) Value {
 		i = i*16 + int64(d)
 	}
 	if isFloat {
-		return f
+		return php.Settled("hexdec() past PHP_INT_MAX", func(version int) (float64, string) {
+			if version >= 86 {
+				return 0, "Input number is larger than PHP_INT_MAX, precision has been lost in conversion"
+			}
+			return f, ""
+		})
 	}
 
 	return i

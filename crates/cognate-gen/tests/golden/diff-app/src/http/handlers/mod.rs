@@ -8,7 +8,3 @@ pub mod note_controller;
 pub mod note_page_controller;
 pub mod route_redirects;
 pub mod storage;
-
-/// The characters PHP's `trim()` strips.
-#[allow(dead_code)]
-pub(crate) const PHP_WHITESPACE: &[char] = &[' ', '\t', '\n', '\r', '\0', '\x0B'];

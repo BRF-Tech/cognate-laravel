@@ -9,7 +9,6 @@
 
 use laravel::prelude::*;
 
-use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Http\Controllers\CardController::face` (app/Http/Controllers/CardController.php:31).
@@ -27,7 +26,7 @@ pub async fn shelf_controller_card_of(mut book: Book) -> laravel::Result<serde_j
     let shelf = { let cognate_of = book.clone(); Shelf::query().filter(Shelf::id.eq(cognate_of.shelf_id)).first().await? };
     let labels = match crate::php::must(shelf.clone(), "labels")?.labels { Some(value) => value, None => serde_json::json!([]) };
     let others = crate::php::coll_values(&serde_json::json!(crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&crate::php::unwrap_or_default(match shelf.clone() { Some(cognate_of) => Some(Book::query().filter(Book::shelf_id.eq(cognate_of.id)).order_by(Book::title).get().await?), None => None })).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "title": (crate::php::json_leaf(&(b.title.clone()))?), "price": (crate::php::json_leaf(&(b.price))?) }))); } crate::php::keyed_array(cognate_out) }))?))?;
-    return Ok(serde_json::json!({ "book": (crate::php::json_leaf(&(book.title.clone()))?), "shelf": (crate::php::json_leaf(&(crate::php::must(shelf.clone(), "name")?.name))?), "span": (crate::php::json_leaf(&(crate::php::json_int(crate::php::json_or(crate::errors::json_get(&labels.clone(), "span", false)?, serde_json::json!(3_i64)))))?), "labels": (crate::php::json_leaf(&(crate::php::must(shelf.clone(), "labels")?.labels))?), "others": (crate::php::json_leaf(&(others.clone()))?) }));
+    return Ok(serde_json::json!({ "book": (crate::php::json_leaf(&(book.title.clone()))?), "shelf": (crate::php::json_leaf(&(crate::php::must(shelf.clone(), "name")?.name))?), "span": (crate::php::json_leaf(&(crate::php::json_int(crate::php::json_or(crate::errors::json_get(&labels.clone(), "span", false)?, serde_json::json!(3_i64)))?))?), "labels": (crate::php::json_leaf(&(crate::php::must(shelf.clone(), "labels")?.labels))?), "others": (crate::php::json_leaf(&(others.clone()))?) }));
 }
 
 /// PHP: `App\Models\Book::priceTag` (app/Models/Book.php:22).

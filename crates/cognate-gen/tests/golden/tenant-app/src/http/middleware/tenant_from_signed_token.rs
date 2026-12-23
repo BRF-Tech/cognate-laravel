@@ -6,7 +6,6 @@
 use laravel::http::{Next, Request, Response, middleware};
 use laravel::prelude::*;
 
-use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
 
 /// The PHP middleware `App\Http\Middleware\TenantFromSignedToken` (`app/Http/Middleware/TenantFromSignedToken.php:16`), translated.

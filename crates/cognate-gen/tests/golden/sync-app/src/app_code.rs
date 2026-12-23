@@ -9,7 +9,6 @@
 
 use laravel::prelude::*;
 
-use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Console\Commands\PullWeather::impatiently` (app/Console/Commands/PullWeather.php:82).

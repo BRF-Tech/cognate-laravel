@@ -38,7 +38,7 @@ impl SignedTicket {
             return Ok(php_rt::Value::Null);
         }
         let body = php_rt::json_decode_assoc(&self.decode(php_rt::expect_str(php_rt::get(&parts, &php_rt::Value::from(1_i64))?)?)?);
-        if !php_rt::is_array(&body) || (php_rt::to_int(&match php_rt::get_opt(&body, &php_rt::Value::Str(php_rt::Str::from("until"))) { Some(v) => v, None => php_rt::Value::from(0_i64) }) < now) {
+        if !php_rt::is_array(&body) || (php_rt::to_int(&match php_rt::get_opt(&body, &php_rt::Value::Str(php_rt::Str::from("until")))? { Some(v) => v, None => php_rt::Value::from(0_i64) })? < now) {
             return Ok(php_rt::Value::Null);
         }
         return Ok(body.clone());
@@ -51,7 +51,7 @@ impl SignedTicket {
 
     /// PHP: `->encode()` (app/Services/Ticket/SignedTicket.php:51).
     pub(crate) fn encode(&self, raw: php_rt::Str) -> php_rt::Result<php_rt::Str> {
-        return Ok(php_rt::rtrim(&php_rt::strtr(&php_rt::base64_encode(&raw.clone()), &php_rt::Str::from("+/"), &php_rt::Str::from("-_")), Some(&php_rt::Str::from("="))));
+        return Ok(php_rt::rtrim(&php_rt::strtr(&php_rt::base64_encode(&raw.clone()), &php_rt::Str::from("+/"), &php_rt::Str::from("-_")), Some(&php_rt::Str::from("=")))?);
     }
 
     /// PHP: `->issue()` (app/Services/Ticket/SignedTicket.php:17).

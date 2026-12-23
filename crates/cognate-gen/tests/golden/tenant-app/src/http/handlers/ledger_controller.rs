@@ -8,7 +8,6 @@
 
 use laravel::prelude::*;
 
-use super::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Http\Controllers\LedgerController@storeClosedAt` (app/Http/Controllers/LedgerController.php:20).

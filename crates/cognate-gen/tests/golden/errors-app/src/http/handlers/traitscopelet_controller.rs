@@ -8,7 +8,6 @@
 
 use laravel::prelude::*;
 
-use super::PHP_WHITESPACE;
 use crate::models::*;
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@index` (app/Http/Controllers/TraitscopeletController.php:12).

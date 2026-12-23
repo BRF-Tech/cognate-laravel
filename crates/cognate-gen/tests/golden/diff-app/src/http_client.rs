@@ -685,7 +685,7 @@ pub fn http_build_query(data: &serde_json::Value, rfc3986: bool) -> laravel::Res
                     Some(i) => i.to_string(),
                     // A float as PHP prints it (`precision` 14), then encoded: PHP 8's
                     // `http_build_query(['b' => 1e20])` is `b=1.0E%2B20`.
-                    None => encode(&crate::php::float_text(n.as_f64().unwrap_or(0.0)), rfc3986),
+                    None => encode(&crate::php::float_to_string(n.as_f64().unwrap_or(0.0)), rfc3986),
                 },
                 serde_json::Value::String(s) => encode(s, rfc3986),
             };

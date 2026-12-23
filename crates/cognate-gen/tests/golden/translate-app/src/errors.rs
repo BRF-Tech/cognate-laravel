@@ -1422,6 +1422,7 @@ fn php_classes(class: &str) -> &'static [&'static str] {
         "UnexpectedValueException" => &["UnexpectedValueException", "RuntimeException", "Exception", "Throwable"],
         "OutOfBoundsException" => &["OutOfBoundsException", "RuntimeException", "Exception", "Throwable"],
         "Error" => &["Error", "Throwable"],
+        "UnhandledMatchError" => &["UnhandledMatchError", "Error", "Throwable"],
         "TypeError" => &["TypeError", "Error", "Throwable"],
         "ValueError" => &["ValueError", "Error", "Throwable"],
         "ArithmeticError" => &["ArithmeticError", "Error", "Throwable"],

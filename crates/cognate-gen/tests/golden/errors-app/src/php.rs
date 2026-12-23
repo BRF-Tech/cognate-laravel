@@ -4,7 +4,8 @@
 //! PHP's semantics where translated handlers and the app's translated methods (`src/app_code.rs`)
 //! need them on JSON values (PHP arrays and `mixed`) and between PHP's and the columns' types:
 //! `in_array`, `empty`, `(int)`, `??`, `+` on arrays, `strict_types` checks, PHP's warnings and
-//! errors on null. Each one follows PHP 8.4's rule for the case it names; an error is what PHP
+//! errors on null. Each one follows PHP 8.4's rule for the case it names, or, where PHP 8.3
+//! to 8.6 differ, the app's PHP versions' (`src/php_version.rs`); an error is what PHP
 //! throws, raised as the app's `Exception` (a `500` unless the app's render callbacks say
 //! otherwise), or, where PHP goes on and this code doesn't follow it, [`not_translated`] (a `501`).
 
@@ -39,6 +40,14 @@ pub fn not_translated(message: impl Into<String>) -> laravel::Error {
             errors: Value::Null,
         },
     )
+}
+
+/// What a rule of `crate::php_version` answers: PHP's warning is Laravel's `ErrorException`.
+fn versioned<T>(answer: crate::php_version::Answer<T>) -> laravel::Result<T> {
+    answer.map_err(|stop| match stop {
+        crate::php_version::Stop::Warns(message) => error(&["ErrorException", "Exception", "Throwable"], message),
+        crate::php_version::Stop::Unsettled(why) => not_translated(why),
+    })
 }
 
 /// PostgreSQL NUMERIC special values reach PHP as text. Match only the driver's
@@ -324,24 +333,24 @@ pub fn int_empty(v: i64) -> bool {
 }
 
 /// PHP's `(int)` of an array value.
-pub fn json_int(v: Value) -> i64 {
-    match v {
+pub fn json_int(v: Value) -> laravel::Result<i64> {
+    Ok(match v {
         Value::Null => 0,
         Value::Bool(b) => i64::from(b),
         Value::Number(n) => match n.as_i64() {
             Some(i) => i,
-            None => float_to_int(n.as_f64().unwrap_or(0.0)),
+            None => versioned(crate::php_version::float_to_int(n.as_f64().unwrap_or(0.0), float_export))?,
         },
         Value::String(s) => string_to_int(s.as_bytes()),
         Value::Array(a) => i64::from(!a.is_empty()),
         Value::Object(o) => i64::from(!o.is_empty()),
-    }
+    })
 }
 
 /// `$request->integer($key, $default)` (Laravel 13 `InteractsWithData::integer`): `intval()` of
 /// the input, the default when the request doesn't have the key.
-pub fn input_integer(v: Option<Value>, default: i64) -> i64 {
-    v.map_or(default, json_int)
+pub fn input_integer(v: Option<Value>, default: i64) -> laravel::Result<i64> {
+    v.map_or(Ok(default), json_int)
 }
 
 /// `mb_substr($s, $start, $length)` in UTF-8 (PHP 8 `ext/mbstring`): a negative start counts
@@ -463,17 +472,17 @@ fn case_properties(c: char) -> (bool, bool) {
     (ignorable, cased)
 }
 
-/// PHP 8's `(int)` of a float: truncated, out-of-range and non-finite values wrap or give 0.
-fn float_to_int(f: f64) -> i64 {
-    if !f.is_finite() {
-        return 0;
-    }
-    if f >= -9.223_372_036_854_776e18 && f < 9.223_372_036_854_776e18 {
-        return f as i64;
-    }
-    let m = f.trunc() % 18_446_744_073_709_551_616.0;
-    let m = if m < 0.0 { m + 18_446_744_073_709_551_616.0 } else { m };
-    (m as u64) as i64
+/// `trim($s)`, `ltrim($s)` and `rtrim($s)` (`crate::php_version::trimmed`).
+pub fn trim(s: &str) -> laravel::Result<String> {
+    versioned(crate::php_version::trim(s, true, true)).map(str::to_owned)
+}
+
+pub fn ltrim(s: &str) -> laravel::Result<String> {
+    versioned(crate::php_version::trim(s, true, false)).map(str::to_owned)
+}
+
+pub fn rtrim(s: &str) -> laravel::Result<String> {
+    versioned(crate::php_version::trim(s, false, true)).map(str::to_owned)
 }
 
 /// `$a + $b` on arrays: `$a`, then the keys of `$b` it doesn't have. Anything but two arrays
@@ -662,7 +671,7 @@ pub fn bind_opt_int(v: Value) -> laravel::Result<Option<i64>> {
         Value::Number(n) => match n.as_i64() {
             Some(i) => Ok(Some(i)),
             None => {
-                let text = float_text(n.as_f64().unwrap_or(f64::NAN));
+                let text = float_to_string(n.as_f64().unwrap_or(0.0));
                 text.parse::<i64>().map(Some).map_err(|_| bad(text))
             }
         },
@@ -763,7 +772,7 @@ pub fn json_text(v: Value) -> String {
         Value::String(s) => s,
         Value::Number(n) => match n.as_i64() {
             Some(i) => i.to_string(),
-            None => float_text(n.as_f64().unwrap_or(0.0)),
+            None => float_to_string(n.as_f64().unwrap_or(0.0)),
         },
         Value::Array(_) | Value::Object(_) => "Array".to_owned(),
     }
@@ -813,23 +822,26 @@ pub fn model_ids(key: &impl ModelIds) -> Vec<String> {
 }
 
 /// A float as PHP prints it with `precision=14` (`echo`, string conversion): php_rt's
-/// `float_to_string`, which the generator copies into this file (see the end).
-pub fn float_text(f: f64) -> String {
-    float_to_string(f)
+/// `float_to_string`, which the generator copies into this file (see the end). NAN is a text on
+/// the versions that let it be one (`crate::php_version::float_to`).
+pub fn float_text(f: f64) -> laravel::Result<String> {
+    versioned(crate::php_version::float_to("string", f))?;
+    Ok(float_to_string(f))
 }
 
-/// A nullable float as response text. Null is empty and non-finite values keep their spelling.
-pub fn opt_float_text(v: Option<f64>) -> String {
-    v.map(float_text).unwrap_or_default()
+/// A nullable float as response text. Null is empty.
+pub fn opt_float_text(v: Option<f64>) -> laravel::Result<String> {
+    v.map_or(Ok(String::new()), float_text)
 }
 
 /// Laravel binds a float as text (PDO::PARAM_STR, precision 14). Bind the double
 /// represented by that text on PostgreSQL, including its special float values.
 pub fn float_param(value: f64) -> laravel::Result<f64> {
+    versioned(crate::php_version::float_to("string", value))?;
     if !value.is_finite() {
         return Ok(value);
     }
-    float_text(value)
+    float_to_string(value)
         .parse::<f64>()
         .map_err(|_| not_translated("PHP's float parameter text cannot be bound as a double"))
 }
@@ -1298,8 +1310,7 @@ pub fn empty_vec<T>() -> Vec<T> {
 }
 
 /// PHP's array key of a value: an integer-like string (`"7"`, `"-3"`, not `"07"`) is an integer,
-/// a boolean is 0 or 1, `null` is `""`, a float is truncated; an array is PHP's `TypeError`
-/// ("Illegal offset type").
+/// a boolean is 0 or 1, `null` is `""`, a float is truncated; an array is PHP's `TypeError`.
 fn php_key(k: &Value) -> laravel::Result<Result<i64, String>> {
     Ok(match k {
         Value::String(s) => match s.parse::<i64>() {
@@ -1308,11 +1319,11 @@ fn php_key(k: &Value) -> laravel::Result<Result<i64, String>> {
         },
         Value::Number(n) => match n.as_i64() {
             Some(i) => Ok(i),
-            None => Ok(n.as_f64().unwrap_or(0.0).trunc() as i64),
+            None => Ok(versioned(crate::php_version::float_to_int(n.as_f64().unwrap_or(0.0), float_export))?),
         },
         Value::Bool(b) => Ok(i64::from(*b)),
         Value::Null => Err(String::new()),
-        _ => return Err(type_error("Illegal offset type".to_owned())),
+        _ => return Err(type_error("Cannot access offset of type array on array".to_owned())),
     })
 }
 
@@ -2021,22 +2032,20 @@ pub fn with_positions<T>(items: Vec<T>) -> Vec<(Value, T)> {
     items.into_iter().enumerate().map(|(i, item)| (Value::from(i as i64), item)).collect()
 }
 
-/// What PHP's `password_get_info()` makes of a stored value (PHP 8.4 `ext/standard/password.c`,
+/// What PHP's `password_get_info()` makes of a stored value (`ext/standard/password.c`,
 /// `php_password_algo_identify_ex`): the text between the first two `$` names the algorithm.
-/// bcrypt (`2y`) also needs 60 bytes, and its cost is the number after `$2y$`; Argon2 (`argon2i`,
-/// `argon2id`) has no check. `None`: not a hash PHP knows, `$2b$` and `$2a$` included.
-pub fn password_info(v: &str) -> Option<(&'static str, Option<i64>)> {
-    let rest = v.strip_prefix('$')?;
-    let ident = &rest[..rest.find('$')?];
-    match ident {
-        "2y" if v.len() == 60 => {
-            let digits: String = v[4..].chars().take_while(char::is_ascii_digit).collect();
-            Some(("bcrypt", digits.parse().ok()))
+/// bcrypt (`2y`) also needs 60 bytes and, by the app's PHP versions, a cost
+/// (`crate::php_version::bcrypt_cost`); Argon2 (`argon2i`, `argon2id`) has no check. `None`: not a hash PHP knows, `$2b$` and `$2a$` included.
+pub fn password_info(v: &str) -> laravel::Result<Option<(&'static str, Option<i64>)>> {
+    let ident = v.strip_prefix('$').and_then(|rest| rest.split_once('$'));
+    Ok(match ident {
+        Some(("2y", _)) => {
+            versioned(crate::php_version::bcrypt_cost(v.as_bytes()))?.map(|cost| ("bcrypt", Some(cost)))
         }
-        "argon2i" => Some(("argon2i", None)),
-        "argon2id" => Some(("argon2id", None)),
+        Some(("argon2i", _)) => Some(("argon2i", None)),
+        Some(("argon2id", _)) => Some(("argon2id", None)),
         _ => None,
-    }
+    })
 }
 
 /// PHP's `hashed` cast when a value is set (Laravel 13 `HasAttributes::castAttributeAsHashedString`,
@@ -2048,7 +2057,7 @@ pub fn password_info(v: &str) -> Option<(&'static str, Option<i64>)> {
 /// not supported.".
 pub async fn hashed_cast(value: &str) -> laravel::Result<laravel::hash::PasswordHash> {
     const RUNTIME: &[&str] = &["RuntimeException", "Exception", "Throwable"];
-    match password_info(value) {
+    match password_info(value)? {
         Some((algo, cost)) => {
             let rounds = i64::from(laravel::config().hashing.rounds);
             if algo == "bcrypt" && cost.is_some_and(|c| c <= rounds) {
@@ -2386,7 +2395,9 @@ mod tests {
             assert_eq!(sqlite_float_param(input).unwrap().to_bits(), want, "{input:e}");
         }
         for input in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            assert_eq!(float_param(input).unwrap().to_bits(), input.to_bits());
+            // From PHP 8.5 NAN as a text throws.
+            let bound = crate::php_version::on(&[83, 84], || float_param(input));
+            assert_eq!(bound.unwrap().to_bits(), input.to_bits());
             let error = sqlite_float_param(input).unwrap_err();
             crate::errors::guard_tests::assert_guard("SQLite float parameter", &error);
             assert_eq!(
@@ -2468,7 +2479,7 @@ mod tests {
         );
         // Floats as PHP's `json_encode` writes them (`serialize_precision=-1`, no `.0`).
         assert_eq!(php_json_encode(&json!([1.0, 1e25, 0.1, -0.0, 1e-7])), "[1,1.0e+25,0.1,-0,1.0e-7]");
-        assert_eq!(float_text(0.1 + 0.2), "0.3");
+        assert_eq!(float_text(0.1 + 0.2).unwrap(), "0.3");
         assert_eq!(float_export(1e25), "1.0E+25");
     }
 
@@ -2792,17 +2803,17 @@ mod tests {
             (".", 0),
             ("0000000000000000000001", 1),
         ] {
-            assert_eq!(json_int(Value::String(text.into())), want, "{text}");
+            assert_eq!(json_int(Value::String(text.into())).unwrap(), want, "{text}");
         }
-        assert_eq!(json_int(serde_json::json!(3.99)), 3);
+        assert_eq!(json_int(serde_json::json!(3.99)).unwrap(), 3);
         assert_eq!(json_text(serde_json::json!(1.5)), "1.5");
         assert_eq!(json_text(serde_json::json!(0.1)), "0.1");
         assert_eq!(json_text(serde_json::json!(1e20)), "1.0E+20");
         assert_eq!(json_text(serde_json::json!(0.00001)), "1.0E-5");
         assert_eq!(json_text(serde_json::json!(true)), "1");
-        assert_eq!(json_int(serde_json::json!(true)), 1);
-        assert_eq!(json_int(serde_json::json!([])), 0);
-        assert_eq!(json_int(serde_json::json!([0])), 1);
+        assert_eq!(json_int(serde_json::json!(true)).unwrap(), 1);
+        assert_eq!(json_int(serde_json::json!([])).unwrap(), 0);
+        assert_eq!(json_int(serde_json::json!([0])).unwrap(), 1);
     }
 
     #[test]
@@ -2826,12 +2837,18 @@ mod tests {
     #[test]
     fn password_info_reads_hashes_like_php() {
         let bcrypt = "$2y$12$L6Bc/AlTQHyd9liGgGEZyOFLPHNgyxeEPfgYfBCVxJ7JIlwxyVU3u";
-        assert_eq!(password_info(bcrypt), Some(("bcrypt", Some(12))));
-        assert_eq!(password_info(&bcrypt.replace("$2y$", "$2b$")), None);
-        assert_eq!(password_info(&bcrypt[..59]), None);
-        assert_eq!(password_info("$argon2id$v=19$m=65536,t=4,p=1$c2FsdA$aGFzaA"), Some(("argon2id", None)));
-        assert_eq!(password_info("quiet-please"), None);
-        assert_eq!(password_info("$"), None);
+        assert_eq!(password_info(bcrypt).unwrap(), Some(("bcrypt", Some(12))));
+        assert_eq!(password_info(&bcrypt.replace("$2y$", "$2b$")).unwrap(), None);
+        assert_eq!(password_info(&bcrypt[..59]).unwrap(), None);
+        assert_eq!(password_info("$argon2id$v=19$m=65536,t=4,p=1$c2FsdA$aGFzaA").unwrap(), Some(("argon2id", None)));
+        assert_eq!(password_info("quiet-please").unwrap(), None);
+        assert_eq!(password_info("$").unwrap(), None);
+        // PHP 8.3 takes any cost, or none (10); later versions don't call such a text a hash.
+        let malformed = bcrypt.replace("$12$", "$xx$");
+        let on = |php| crate::php_version::on(php, || password_info(&malformed));
+        assert_eq!(on(&[83]).unwrap(), Some(("bcrypt", Some(10))));
+        assert_eq!(on(&[84]).unwrap(), None);
+        crate::errors::guard_tests::assert_guard("$2y$xx$", &on(&[83, 84]).unwrap_err());
     }
 
     #[test]
@@ -2911,17 +2928,18 @@ mod tests {
     #[test]
     fn input_integer_like_php() {
         use serde_json::json;
-        assert_eq!(super::input_integer(None, 7), 7);
-        assert_eq!(super::input_integer(Some(json!(null)), 7), 0);
-        assert_eq!(super::input_integer(Some(json!(" 12abc")), 7), 12);
-        assert_eq!(super::input_integer(Some(json!("1e3")), 7), 1000);
-        assert_eq!(super::input_integer(Some(json!("-4.9")), 7), -4);
-        assert_eq!(super::input_integer(Some(json!("-1e30")), 7), i64::MIN);
-        assert_eq!(super::input_integer(Some(json!("1e30")), 7), i64::MAX);
-        assert_eq!(super::input_integer(Some(json!("12.")), 7), 12);
-        assert_eq!(super::input_integer(Some(json!([null])), 7), 1);
-        assert_eq!(super::input_integer(Some(json!(2.7)), 7), 2);
-        assert_eq!(super::input_integer(Some(json!(true)), 7), 1);
+        let input_integer = |v, default| super::input_integer(v, default).unwrap();
+        assert_eq!(input_integer(None, 7), 7);
+        assert_eq!(input_integer(Some(json!(null)), 7), 0);
+        assert_eq!(input_integer(Some(json!(" 12abc")), 7), 12);
+        assert_eq!(input_integer(Some(json!("1e3")), 7), 1000);
+        assert_eq!(input_integer(Some(json!("-4.9")), 7), -4);
+        assert_eq!(input_integer(Some(json!("-1e30")), 7), i64::MIN);
+        assert_eq!(input_integer(Some(json!("1e30")), 7), i64::MAX);
+        assert_eq!(input_integer(Some(json!("12.")), 7), 12);
+        assert_eq!(input_integer(Some(json!([null])), 7), 1);
+        assert_eq!(input_integer(Some(json!(2.7)), 7), 2);
+        assert_eq!(input_integer(Some(json!(true)), 7), 1);
     }
 }
 
@@ -3091,7 +3109,7 @@ pub(crate) mod secure_casts_tests {
             .scope(async || {
                 for &(name, given, stored, kept, thrown) in HASHED_CASES {
                     let got = hashed_cast(given).await;
-                    if given.len() > 72 && password_info(given).is_none() {
+                    if given.len() > 72 && password_info(given).unwrap().is_none() {
                         crate::errors::guard_tests::assert_guard(name, &got.unwrap_err());
                         continue;
                     }

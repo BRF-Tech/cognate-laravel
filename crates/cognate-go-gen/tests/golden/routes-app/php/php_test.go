@@ -1521,7 +1521,15 @@ func TestDateFromTextLikePHP(t *testing.T) {
 	}
 }
 
+// onPHP runs a test as an app of these PHP versions.
+func onPHP(t *testing.T, versions ...int) {
+	old := Versions
+	t.Cleanup(func() { Versions = old })
+	Versions = versions
+}
+
 func TestViewEchoFloatsLikePHP(t *testing.T) {
+	onPHP(t, 84)
 	old := Views
 	t.Cleanup(func() { Views = old })
 	Views = fstest.MapFS{
@@ -2825,7 +2833,7 @@ func TestPasswordInfoReadsHashesLikePHP(t *testing.T) {
 	for _, c := range []struct {
 		value string
 		algo  string
-		cost  int
+		cost  int64
 		ok    bool
 	}{
 		{bcrypt, "bcrypt", 12, true},
@@ -2841,6 +2849,47 @@ func TestPasswordInfoReadsHashesLikePHP(t *testing.T) {
 			t.Errorf("PasswordInfo(%q) = %q, %d, %v; want %q, %d, %v", c.value, algo, cost, ok, c.algo, c.cost, c.ok)
 		}
 	}
+	// PHP 8.3 takes any cost, or none (10); later versions don't call such a text a hash.
+	malformed := strings.Replace(bcrypt, "$12$", "$xx$", 1)
+	onPHP(t, 83)
+	if algo, cost, ok := PasswordInfo(malformed); algo != "bcrypt" || cost != 10 || !ok {
+		t.Errorf("on 8.3: %q, %d, %v", algo, cost, ok)
+	}
+	Versions = []int{84}
+	if _, _, ok := PasswordInfo(malformed); ok {
+		t.Error("a hash on 8.4")
+	}
+	Versions = []int{83, 84}
+	raised := func() (err error) {
+		defer Raised(&err)
+		PasswordInfo(malformed)
+		return nil
+	}()
+	if !failsClosed(raised) {
+		t.Errorf("on both: %v, want the 501", raised)
+	}
+}
+
+// Raised makes a panic with PHP's exception the block's error, and lets any other go on.
+func TestRaisedIsTheBlocksError(t *testing.T) {
+	onPHP(t, 85)
+	block := func(body func()) (err error) {
+		defer Raised(&err)
+		body()
+		return nil
+	}
+	if err := block(func() { FloatToInt(1e30) }); err == nil || !Caught(err).InstanceOf("ErrorException") {
+		t.Errorf("%v, want the ErrorException", err)
+	}
+	if err := block(func() {}); err != nil {
+		t.Errorf("%v, want nil", err)
+	}
+	defer func() {
+		if got := recover(); got != "other" {
+			t.Errorf("recovered %v, want the other panic", got)
+		}
+	}()
+	_ = block(func() { panic("other") })
 }
 
 // An array value bound to an integer column, as PHP binds it (Connection::prepareBindings(): a
@@ -4223,6 +4272,7 @@ func exportedFloat(t *testing.T, s string) float64 {
 
 // The text sent to both drivers is the bound column of float-writes.json.
 func TestFloatParamsLikePHP(t *testing.T) {
+	onPHP(t, 84)
 	for _, c := range floatAnswers {
 		f := exportedFloat(t, c.exact)
 		if got := FloatParam(f); got != c.text {
@@ -4240,6 +4290,7 @@ func TestFloatParamsLikePHP(t *testing.T) {
 // The database applies its own affinity to the text. These are the SQLite
 // create and where cases from PHP's float-writes.json, including TEXT in a REAL column.
 func TestSQLiteFloatParamsLikePHP(t *testing.T) {
+	onPHP(t, 84)
 	conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, sqlite.Driver)
 	if err != nil {
 		t.Fatal(err)
@@ -4289,6 +4340,7 @@ func TestSQLiteFloatParamsLikePHP(t *testing.T) {
 // Str writes a float as PHP's (string) does (precision 14), and the JSON encoder writes a
 // finite float as json_encode does (serialize_precision -1), on every float of the shared table.
 func TestFloatWritersLikePHP(t *testing.T) {
+	onPHP(t, 84)
 	for _, c := range floatAnswers {
 		f := exportedFloat(t, c.exact)
 		if got := Str(f); got != c.text {

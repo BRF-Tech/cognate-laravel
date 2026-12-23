@@ -6,7 +6,6 @@
 use laravel::http::{Next, Request, Response, middleware};
 use laravel::prelude::*;
 
-use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
 
 /// The PHP middleware `App\Http\Middleware\TenantFromAccessKey` (`app/Http/Middleware/TenantFromAccessKey.php:15`), translated.

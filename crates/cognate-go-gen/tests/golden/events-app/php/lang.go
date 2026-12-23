@@ -285,7 +285,7 @@ func choose(line string, number float64, locale string) string {
 	segments := strings.Split(line, "|")
 	for _, part := range segments {
 		if value, ok := extract(part, number); ok {
-			return strings.Trim(value, PHPWhitespace)
+			return Trim(value)
 		}
 	}
 	for i, part := range segments {

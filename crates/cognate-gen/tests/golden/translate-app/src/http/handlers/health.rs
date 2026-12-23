@@ -68,7 +68,7 @@ pub async fn up() -> laravel::Result<Response> {
                     HTTP request received.
 
                                             Response rendered in "#);
-    page.push_str(&crate::php::float_text((started.elapsed().as_secs_f64() * 1000.0).round()));
+    page.push_str(&crate::php::float_text((started.elapsed().as_secs_f64() * 1000.0).round())?);
     page.push_str(r"ms.
                                     </p>
             </div>

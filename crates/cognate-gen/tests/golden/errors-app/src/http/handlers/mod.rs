@@ -22,7 +22,3 @@ pub mod timelet_controller;
 pub mod tracelet_controller;
 pub mod traitscopelet_controller;
 pub mod trashlet_controller;
-
-/// The characters PHP's `trim()` strips.
-#[allow(dead_code)]
-pub(crate) const PHP_WHITESPACE: &[char] = &[' ', '\t', '\n', '\r', '\0', '\x0B'];

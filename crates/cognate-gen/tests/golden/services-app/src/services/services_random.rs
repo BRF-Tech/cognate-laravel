@@ -48,7 +48,7 @@ impl HmacStream {
     /// PHP: `->next()` (app/Services/Random/HmacStream.php:27).
     pub fn next(&mut self) -> php_rt::Result<f64> {
         let mac = php_rt::hash_hmac(&php_rt::Str::from("sha256"), &php_rt::concat(&[php_rt::concat(&[php_rt::concat(&[php_rt::concat(&[self.salt.clone(), php_rt::Str::from("|")]), php_rt::int_to_str(self.round)]), php_rt::Str::from("|")]), php_rt::int_to_str(self.n)]), &self.secret.clone(), false)?;
-        let value = php_rt::div(&php_rt::Value::Int(php_rt::to_int(&php_rt::hexdec(&php_rt::substr(&mac.clone(), 0_i64, Some(8_i64))))), &php_rt::Value::Int(HmacStream::SCALE))?;
+        let value = php_rt::div(&php_rt::Value::Int(php_rt::to_int(&php_rt::hexdec(&php_rt::substr(&mac.clone(), 0_i64, Some(8_i64)))?)?), &php_rt::Value::Int(HmacStream::SCALE))?;
         if self.keep_log {
             php_rt::set_path(&mut self.log, &[None], php_rt::array_lit(vec![(Some(php_rt::Value::Str(php_rt::Str::from("n"))), php_rt::Value::from(self.n)), (Some(php_rt::Value::Str(php_rt::Str::from("mac"))), php_rt::Value::Str(mac.clone())), (Some(php_rt::Value::Str(php_rt::Str::from("value"))), php_rt::Value::Str(php_rt::sprintf(&php_rt::Str::from("%.10f"), &[value.clone()])?))])?)?;
         }

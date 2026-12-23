@@ -6,7 +6,6 @@
 use laravel::http::{Next, Request, Response, middleware};
 use laravel::prelude::*;
 
-use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
 
 /// The PHP middleware `App\Http\Middleware\SetTurkish` (`app/Http/Middleware/SetTurkish.php:11`), translated.

@@ -8,7 +8,3 @@ pub mod health;
 pub mod post_controller;
 pub mod storage;
 pub mod user_controller;
-
-/// The characters PHP's `trim()` strips.
-#[allow(dead_code)]
-pub(crate) const PHP_WHITESPACE: &[char] = &[' ', '\t', '\n', '\r', '\0', '\x0B'];

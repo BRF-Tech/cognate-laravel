@@ -8,7 +8,6 @@
 
 use laravel::prelude::*;
 
-use super::PHP_WHITESPACE;
 use crate::models::*;
 use crate::php::Json;
 
@@ -71,7 +70,7 @@ return Ok(serde_json::json!({ "name": (crate::php::json_leaf(&(s.name.clone()))?
     }))?) }));
 }).await?; cognate_out.push((cognate_k, serde_json::json!(crate::php::json_leaf(&(cognate_v.clone()))?))); } crate::php::keyed_array(cognate_out) }))?))?))?))?;
     let tags = crate::php::coll_values(&serde_json::json!(crate::php::json_leaf(&(crate::php::coll_unique(&serde_json::json!(crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for (cognate_k, cognate_item) in crate::php::foreach_entries(&serde_json::json!(crate::php::json_leaf(&(crate::php::coll_collapse({ let mut cognate_out = Vec::new(); for (_, s) in (&Shelf::query().filter(Shelf::labels.is_not_null()).order_by(Shelf::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push(serde_json::json!(crate::php::json_leaf(&(match s.labels.clone() { Some(value) => value, None => serde_json::json!([]) }))?)); } cognate_out })?))?))? { let t = crate::php::strict_text(cognate_item)?; cognate_out.push((cognate_k, serde_json::json!(crate::php::json_leaf(&(if t.clone().contains(&":".to_owned()) { t.clone() } else { format!("tag:{}", t.clone()) }))?))); } crate::php::keyed_array(cognate_out) }))?))?))?))?;
-    Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(rows.clone()))?), "tags": (crate::php::json_finite(&(tags.clone()))?), "joined": (crate::php::json_finite(&(format!("# {}", crate::php::implode(" ".to_owned(), tags.clone())?).trim_matches(PHP_WHITESPACE).to_owned()))?), "quiet": (crate::php::json_finite(&(crate::php::mb_strtolower(&"ÇAĞRI Ünal".to_owned())?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(rows.clone()))?), "tags": (crate::php::json_finite(&(tags.clone()))?), "joined": (crate::php::json_finite(&(crate::php::trim(&format!("# {}", crate::php::implode(" ".to_owned(), tags.clone())?))?))?), "quiet": (crate::php::json_finite(&(crate::php::mb_strtolower(&"ÇAĞRI Ünal".to_owned())?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GenreController@page` (app/Http/Controllers/GenreController.php:77).

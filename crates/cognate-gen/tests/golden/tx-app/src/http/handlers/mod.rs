@@ -5,7 +5,3 @@
 
 pub mod dispatch;
 pub mod order_controller;
-
-/// The characters PHP's `trim()` strips.
-#[allow(dead_code)]
-pub(crate) const PHP_WHITESPACE: &[char] = &[' ', '\t', '\n', '\r', '\0', '\x0B'];

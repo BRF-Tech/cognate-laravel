@@ -44,7 +44,7 @@ impl Taxon {
     /// PHP: `::find()` (app/Services/Flora/Taxon.php:27).
     pub fn find(code: php_rt::Str) -> php_rt::Result<Option<Taxon>> {
         let key = php_rt::strtoupper(&code.clone());
-        let row = match php_rt::get_opt(&Taxon::const_known()?, &php_rt::Value::Str(key.clone())) { Some(v) => v, None => php_rt::Value::Null };
+        let row = match php_rt::get_opt(&Taxon::const_known()?, &php_rt::Value::Str(key.clone()))? { Some(v) => v, None => php_rt::Value::Null };
         if php_rt::identical(&row, &php_rt::Value::Null) {
             return Ok(None);
         }

@@ -44,7 +44,7 @@ func Str(v any) string {
 		}
 		return strconv.FormatInt(*v, 10)
 	case float64:
-		return FloatString(v)
+		return FloatText(v)
 	case time.Time:
 		return v.In(Zone).Format("2006-01-02 15:04:05")
 	case *time.Time:
@@ -86,7 +86,7 @@ func Truthy(v any) bool {
 	case int64:
 		return v != 0
 	case float64:
-		return v != 0
+		return FloatTo("bool", v) != 0
 	case Object:
 		return len(v) > 0
 	case []any:
@@ -95,14 +95,6 @@ func Truthy(v any) bool {
 
 	return true
 }
-
-// PHPWhitespace is what PHP's trim() strips.
-const PHPWhitespace = " \t\n\r\x00\x0B"
-
-// Trim, LTrim and RTrim are PHP's trim(), ltrim() and rtrim() with their default characters.
-func Trim(s string) string  { return strings.Trim(s, PHPWhitespace) }
-func LTrim(s string) string { return strings.TrimLeft(s, PHPWhitespace) }
-func RTrim(s string) string { return strings.TrimRight(s, PHPWhitespace) }
 
 // StrToLower and StrToUpper are PHP 8's strtolower() and strtoupper(): ASCII only.
 // They work on bytes: every other byte stays as it is, one that isn't UTF-8 included, so an offset

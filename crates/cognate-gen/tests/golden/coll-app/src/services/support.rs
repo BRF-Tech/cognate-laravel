@@ -73,7 +73,7 @@ impl GenreCatalog {
     pub fn find(&self, code: php_rt::Str) -> php_rt::Result<Option<Genre>> {
         let mut aisles: php_rt::Value = php_rt::Value::Null;
         let mut label: php_rt::Value = php_rt::Value::Null;
-        if !(php_rt::get_opt(&GenreCatalog::const_genres()?, &php_rt::Value::Str(code.clone())).is_some()) {
+        if !(php_rt::get_opt(&GenreCatalog::const_genres()?, &php_rt::Value::Str(code.clone()))?.is_some()) {
             return Ok(None);
         }
         {

@@ -8,7 +8,6 @@
 
 use laravel::prelude::*;
 
-use super::PHP_WHITESPACE;
 use crate::models::*;
 use crate::php::Json;
 
@@ -46,7 +45,7 @@ pub async fn get_greet_name(Params(name): Params<String>, cognate_locale: crate:
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn hello(Params(name): Params<String>) -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(format!("Hello {}", name.clone().trim_matches(PHP_WHITESPACE).to_owned())).into_response())
+    Ok(laravel::view::Html::raw(format!("Hello {}", crate::php::trim(&name.clone())?)).into_response())
 }
 
 /// PHP: `Closure (routes/web.php:28)` (routes/web.php:28).
