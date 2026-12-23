@@ -83,3 +83,28 @@ Route::middleware('web')->group(function () {
     Route::get('ledger-form', [LedgerController::class, 'form'])->name('ledger.form');
     Route::post('ledger', [LedgerController::class, 'store'])->name('ledger.store');
 });
+
+// Handlers that return API resources.
+Route::middleware('api')->controller(\App\Http\Controllers\ShelfController::class)->group(function (): void {
+    Route::get('api/shelves', 'index');
+    Route::post('api/shelves', 'store');
+    Route::get('api/books', 'books');
+    Route::get('api/shelves/{shelf}', 'show');
+    Route::patch('api/shelves/{shelf}', 'rename');
+    Route::get('api/shelves/{shelf}/full', 'full');
+    Route::get('api/shelves/{shelf}/loaded', 'loaded');
+    Route::get('api/shelves/{shelf}/inside', 'inside');
+    Route::get('api/shelves/{shelf}/more', 'more');
+    Route::get('api/shelves/{shelf}/accepted', 'accepted');
+    Route::get('api/rooms/{room}', 'room');
+});
+
+// Handlers that answer with a page of models.
+Route::middleware('api')->controller(\App\Http\Controllers\BookPageController::class)->group(function (): void {
+    Route::get('api/pages/books', 'books');
+    Route::get('api/pages/own', 'own');
+    Route::get('api/pages/shelves/{shelf}', 'json');
+    Route::get('api/pages/kept', 'kept');
+    Route::get('api/pages/simple', 'simple');
+    Route::get('api/pages/rest', 'rest');
+});

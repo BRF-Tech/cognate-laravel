@@ -240,12 +240,13 @@ impl Target for LaravelRust {
         add(
             "src/http/mod.rs",
             format!(
-                "{HEADER}\npub mod handlers;\npub mod inputs;\n{}pub mod middleware;\n{}",
+                "{HEADER}\npub mod handlers;\npub mod inputs;\n{}pub mod middleware;\n{}{}",
                 if login.is_some() {
                     "pub mod login;\n"
                 } else {
                     ""
                 },
+                if app.pages { "pub mod page;\n" } else { "" },
                 match (php_input, app.inputs.is_empty()) {
                     (true, false) => "pub mod php_input;\npub mod rules;\n",
                     (true, true) => "pub mod php_input;\n",
@@ -261,6 +262,15 @@ impl Target for LaravelRust {
         }
         if let Some(login) = login {
             add("src/http/login.rs", login);
+        }
+        if app.pages {
+            add(
+                "src/http/page.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/page.rs")
+                ),
+            );
         }
         add("src/http/handlers/mod.rs", handlers_mod(app));
         if !app.dispatchers.is_empty() {
@@ -4584,6 +4594,7 @@ fn rust_ty(t: &Ty) -> String {
         Ty::Record(fqn) => crate::body::app::record_type(fqn),
         Ty::Php(_) => "crate::php_rt::Value".into(),
         Ty::Groups(m) => format!("Vec<(serde_json::Value, Vec<{m}>)>"),
+        Ty::Page(m) => format!("Vec<{m}>"),
     }
 }
 

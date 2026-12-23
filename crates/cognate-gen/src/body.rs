@@ -40,6 +40,10 @@ pub mod loops;
 pub mod mass;
 #[path = "body_methods.rs"]
 pub mod methods;
+#[path = "body_page.rs"]
+pub mod page;
+#[path = "body_resource.rs"]
+pub mod resource;
 #[path = "body_seed.rs"]
 pub mod seed;
 #[path = "body_session.rs"]
@@ -525,6 +529,9 @@ pub enum Ty {
     /// Models grouped by a column's value (`groupBy('col')`): `(PHP key, models)` pairs, the
     /// groups in the order their first model came (`body_console.rs`).
     Groups(String),
+    /// A page of models `paginate()` gave (`body_page.rs`): the models are in the variable, what
+    /// the paginator knows besides them in one of its own.
+    Page(String),
 }
 
 /// How a body reads a validated value, which PHP leaves in the type the request gave it
@@ -611,7 +618,7 @@ fn case_has(case: &Expr, what: &str) -> bool {
 fn view_models<'a>(app: &'a AppCtx<'_>, tys: &[Ty]) -> Vec<&'a crate::ir::Model> {
     fn models_of(ty: &Ty, out: &mut Vec<String>) {
         match ty {
-            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) => {
+            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) | Ty::Page(m) => {
                 out.push(m.clone())
             }
             Ty::Opt(t) => models_of(t, out),
@@ -1451,6 +1458,11 @@ struct T<'c, 'a> {
     /// Variables holding models a query with `with()` gave, and the relation paths it loaded
     /// (`a`, `a.b`): reads of those relations read the loaded value (v0.11, `body_app.rs`).
     loaded: BTreeMap<String, std::collections::BTreeSet<String>>,
+    /// A route handler's PHP statements: what a returned resource's model holds is followed
+    /// through them (`body_resource.rs`).
+    php_body: Option<Vec<Stmt>>,
+    /// The expression being translated is an answer's JSON, where a paginator is its own array.
+    shows_pages: bool,
     /// A middleware's `$next` ran in `keep_tenant`: after it, the tenant is the one the request
     /// initialized (v0.11).
     kept_tenant: bool,
@@ -1662,9 +1674,16 @@ pub fn translate(
     input: Option<(&str, &str, &ir::Input)>,
     binds: &RouteBinds,
 ) -> (Body, Counts) {
+    let shown = resource::shown_loads(f);
+    let f = shown.as_ref().unwrap_or(f);
+    let hoisted = resource::hoist(ctx, f);
+    let f = hoisted.as_ref().unwrap_or(f);
+    let paged = page::hoist(f);
+    let f = paged.as_ref().unwrap_or(f);
     let writes = mass::rewritten_body(f, ctx);
     let f = writes.as_ref().unwrap_or(f);
     let mut t = T::new(ctx, BTreeMap::new());
+    t.php_body = Some(f.body.clone());
     t.created_reads = tx::created_reads(&f.body);
     t.mass_vars = mass::mass_vars(&f.body);
     t.shown_models = mass::shown(&f.body, &t.number_columns());
@@ -3137,6 +3156,8 @@ impl<'c, 'a> T<'c, 'a> {
             observe_into: None,
             created_raw: None,
             loaded: BTreeMap::new(),
+            php_body: None,
+            shows_pages: false,
             kept_tenant: false,
             changes_why: None,
             changes: changes::State::default(),
@@ -4025,6 +4046,9 @@ impl T<'_, '_> {
         {
             return out;
         }
+        if let Some(out) = self.page_stmt(line, s) {
+            return out;
+        }
         match s {
             Stmt::Return(_, Some(e)) => {
                 let v = self.response(line, e)?;
@@ -4710,6 +4734,25 @@ impl T<'_, '_> {
 
     /// A value returned from a handler, as a response.
     fn response(&mut self, line: u32, e: &Expr) -> Option<E> {
+        if let Some(out) = self.resource_response(line, e) {
+            return out;
+        }
+        let shows = std::mem::replace(&mut self.shows_pages, !page::is_view(e));
+        let out = self.response_rules(line, e);
+        self.shows_pages = shows;
+        out
+    }
+
+    fn response_rules(&mut self, line: u32, e: &Expr) -> Option<E> {
+        if let Expr::Var(name) = e
+            && let Some(Ty::Page(_)) = self.vars.get(name)
+        {
+            let (v, ty) = self.expr(line, e)?;
+            return Some(E::JsonResponse {
+                value: Box::new(self.json(v, &ty)),
+                status: 200,
+            });
+        }
         match e {
             Expr::Call(name, args) if name == "response" => match args.len() {
                 0 => {
@@ -4937,6 +4980,16 @@ impl T<'_, '_> {
                                     relations: load,
                                 }
                             }
+                        }
+                        Ty::Page(_) => {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "a paginator in a view",
+                                format!("`${k}`"),
+                            );
+                            ok = false;
+                            self.page_view(&v)?
                         }
                         _ => self.json(v, &ty),
                     };
@@ -5929,6 +5982,9 @@ impl T<'_, '_> {
 
     /// A value as JSON for a response body.
     fn json(&self, v: E, ty: &Ty) -> E {
+        if let Some(page) = self.page_json(&v) {
+            return page;
+        }
         self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
         if let Some(held) = self.held_json(&v, ty) {
@@ -6010,6 +6066,9 @@ impl T<'_, '_> {
             return out;
         }
         if let Some(out) = self.exc_expr(line, e) {
+            return out;
+        }
+        if let Some(out) = self.resource_expr(line, e) {
             return out;
         }
         // Carbon on a point in time (v0.12, `body_carbon.rs`), before the collection rules

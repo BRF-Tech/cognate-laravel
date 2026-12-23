@@ -642,8 +642,9 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
         }
         if *fixture == "routes-app" {
             // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
-            // route-methods table's rows, the barges routes', for validate-order.json's, and the
-            // chests routes', for row-routes.json's.
+            // route-methods table's rows, the barges routes', for validate-order.json's, the
+            // chests routes', for row-routes.json's, and the shelves routes', for
+            // api-resources.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
@@ -657,6 +658,8 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "ChestUpdateInput",
                     "LedgerStoreInput",
                     "RaftShowInput",
+                    "ShelfRenameInput",
+                    "ShelfStoreInput",
                     "SkiffAttachInput",
                     "SkiffStoreInput"
                 ],
@@ -774,6 +777,8 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "ChestMoveInput",
             "ChestStoreInput",
             "ChestUpdateInput",
+            "ShelfRenameInput",
+            "ShelfStoreInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
         ]
@@ -811,6 +816,8 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:ChestStoreInput",
             "input:ChestUpdateInput",
             "input:LedgerStoreInput",
+            "input:ShelfRenameInput",
+            "input:ShelfStoreInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
         ],
@@ -823,7 +830,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 11, "{warned:?}");
+    assert_eq!(warned.len(), 13, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"

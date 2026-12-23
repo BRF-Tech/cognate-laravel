@@ -93,6 +93,8 @@ pub struct AppCtx<'a> {
     pub guard_attributes: RefCell<BTreeSet<String>>,
     /// A translated function reads the request it runs in (`crate::request_context`).
     pub request_context: std::cell::Cell<bool>,
+    /// A translated body answers with a paginator (`crate::http::page`).
+    pub pages: std::cell::Cell<bool>,
     /// The provider model classes of the PHP guards whose users translated bodies read.
     pub guard_classes: RefCell<BTreeSet<String>>,
     /// A body sends a request with Laravel's `Http` client (`body_http.rs`): the crate gets
@@ -201,6 +203,7 @@ impl<'a> AppCtx<'a> {
             tenant_used: std::cell::Cell::new(false),
             guard_attributes: RefCell::new(BTreeSet::new()),
             request_context: std::cell::Cell::new(false),
+            pages: std::cell::Cell::new(false),
             records: RefCell::new(BTreeMap::new()),
             guard_classes: RefCell::new(BTreeSet::new()),
             http_client: std::cell::Cell::new(false),
@@ -858,6 +861,17 @@ pub enum AppE {
     /// `$request->input('key')`'s value, `None` when the request doesn't have the key
     /// (`crate::http::middleware::input_value`).
     InputValue(String),
+    /// What `->paginate()`'s paginator knows besides its models, as JSON (`body_page.rs`): the
+    /// total rows (-1: a `simplePaginate()`, which doesn't count), the call's `$perPage` (0: the model's own), the pages beside the current one,
+    /// whether it carries the request's query, and its links' words.
+    PageState {
+        total: Box<E>,
+        per_page: Box<E>,
+        sides: i64,
+        query: bool,
+        previous: Box<E>,
+        next: Box<E>,
+    },
     /// `new X(..)` of a record: the struct with its fields.
     RecordNew {
         ty: String,
@@ -1047,6 +1061,9 @@ pub enum QEnd {
     Update(Vec<(String, E)>),
     /// `pluck('col')` a loop goes over: the column's values in its own type (v0.11).
     PluckList(String),
+    /// The page's rows (`PageState`): `offset(..)->limit(..)->get()`. With `true`, a
+    /// `simplePaginate()`: one row more is read, which only tells that another page follows.
+    Page(Box<E>, bool),
 }
 
 /// App-level statements (`S::App`).
@@ -4714,7 +4731,7 @@ pub(super) fn eager_paths(v: &E) -> Option<std::collections::BTreeSet<String>> {
         || q.with_rust.len() != q.with.len()
         || !matches!(
             q.end,
-            QEnd::Get | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
+            QEnd::Get | QEnd::Page(..) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
         )
         || !q.guards.is_empty()
     {
@@ -7641,7 +7658,7 @@ impl T<'_, '_> {
     /// A model value made JSON (`json()`): its secure columns, noted for the statement.
     pub(super) fn note_secure_json(&self, ty: &Ty) {
         let name = match ty {
-            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) => {
+            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) | Ty::Page(m) => {
                 m
             }
             Ty::Opt(inner) => return self.note_secure_json(inner),
@@ -7699,7 +7716,7 @@ impl T<'_, '_> {
             return;
         }
         let name = match ty {
-            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) => {
+            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) | Ty::Page(m) => {
                 m
             }
             Ty::Opt(inner) => return self.note_left_out_json(v, inner),
@@ -8786,8 +8803,14 @@ impl T<'_, '_> {
             // every segment is a relation of the model before it. A constrained load (a closure)
             // changes what the relation returns: a gap.
             ("with", _) => {
-                for a in args {
-                    match &a.value {
+                let paths = args.iter().flat_map(|a| match &a.value {
+                    Expr::Array(items) if items.iter().all(|i| i.key.is_none() && !i.spread) => {
+                        items.iter().map(|i| &i.value).collect()
+                    }
+                    value => vec![value],
+                });
+                for path in paths {
+                    match path {
                         Expr::Str(r) if self.relation_path(&m.name, r) => {
                             q.with.push(r.clone());
                             if let Some(steps) = self.relation_steps(&m.name, r) {
@@ -8796,7 +8819,7 @@ impl T<'_, '_> {
                         }
                         _ => {
                             // A segment whose relation points at a model PHP keeps: why.
-                            let kept = match &a.value {
+                            let kept = match path {
                                 Expr::Str(r) => self.ctx.app.and_then(|app| {
                                     let mut cur = m.name.clone();
                                     for seg in r.split('.') {

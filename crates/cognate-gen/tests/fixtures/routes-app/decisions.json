@@ -114,7 +114,35 @@
       "note": "synthetic: a test fixture's answer for the barges routes (a bound model and a validated body), so the route takes requests from anyone"
     },
     {
-      "id": "D-9",
+      "id": "D-10",
+      "unit": "input:ShelfStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/ShelfController.php",
+          "sha256": "06609d6fb8cd117b876b922eacf7b8cfcc96d8ace8c159d2037431c179650ef5"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the routes that answer with API resources, so the route takes requests from anyone"
+    },
+    {
+      "id": "D-11",
+      "unit": "input:ShelfRenameInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/ShelfController.php",
+          "sha256": "06609d6fb8cd117b876b922eacf7b8cfcc96d8ace8c159d2037431c179650ef5"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the routes that answer with API resources, so the route takes requests from anyone"
+    },
+    {
+      "id": "D-12",
       "unit": "input:ChestStoreInput",
       "answer": "anyone",
       "by": "fixture",
@@ -128,7 +156,7 @@
       "note": "synthetic: a test fixture's answer for the chests routes (rules that ask for a row), so the route takes requests from anyone"
     },
     {
-      "id": "D-10",
+      "id": "D-13",
       "unit": "input:ChestUpdateInput",
       "answer": "anyone",
       "by": "fixture",
@@ -142,7 +170,7 @@
       "note": "synthetic: a test fixture's answer for the chests routes (rules that ask for a row), so the route takes requests from anyone"
     },
     {
-      "id": "D-11",
+      "id": "D-14",
       "unit": "input:ChestMoveInput",
       "answer": "anyone",
       "by": "fixture",

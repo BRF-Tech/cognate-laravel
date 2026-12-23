@@ -66,6 +66,8 @@ pub struct Output {
     pub guard_attributes: Vec<String>,
     /// A translated function reads the request it runs in (`src/request_context.rs`).
     pub request_context: bool,
+    /// A translated body answers with a paginator (`src/http/page.rs`).
+    pub pages: bool,
     /// The app's value classes that hold models (`src/app_code.rs` structs).
     pub records: Vec<body::app::RecordDef>,
     /// The jobs, commands and policies, translated with the same app-level rules.
@@ -1182,6 +1184,7 @@ pub(crate) fn analyze_with_tables(
         own_login: app.own_login.get(),
         guard_attributes: app.guard_attributes.borrow().iter().cloned().collect(),
         request_context: app.request_context.get(),
+        pages: app.pages.get(),
         records: app.records.borrow().values().cloned().collect(),
         tenant_bodies: app.tenant_used.get(),
         classes,
