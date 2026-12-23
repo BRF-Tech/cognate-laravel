@@ -2825,7 +2825,7 @@ fn strings(list: &[String]) -> String {
 /// Whether the input says who may submit it with `#[validate(..)]` (no `authorize` function).
 fn attribute_auth(a: &Authorization) -> bool {
     match a {
-        Authorization::Authenticated { .. } => true,
+        Authorization::Authenticated { .. } | Authorization::FormRequest { .. } => true,
         Authorization::Decided { answer, .. } => answer != "middleware",
         _ => false,
     }
@@ -3051,6 +3051,18 @@ fn input_module(m: &InputModule, lines: Option<&str>) -> String {
                     routes.join(", ")
                 );
             }
+            Authorization::FormRequest { class, authorize } => {
+                let _ = match authorize {
+                    Some(at) => writeln!(
+                        s,
+                        "///\n/// cognate: who may submit it is `{class}::authorize()`'s answer ({at}), which the handler asks\n/// before these rules run."
+                    ),
+                    None => writeln!(
+                        s,
+                        "///\n/// cognate: `{class}` has no `authorize()`, so Laravel lets every request through."
+                    ),
+                };
+            }
             Authorization::Decided {
                 id,
                 by,
@@ -3082,6 +3094,7 @@ fn input_module(m: &InputModule, lines: Option<&str>) -> String {
             Authorization::Decided { answer, .. } if answer == "authenticated" => {
                 s.push_str("#[validate(authenticated)]\n");
             }
+            Authorization::FormRequest { .. } => s.push_str("#[validate(anyone)]\n"),
             Authorization::Decided { answer, .. } if answer == "anyone" => {
                 s.push_str("#[validate(anyone)]\n");
             }

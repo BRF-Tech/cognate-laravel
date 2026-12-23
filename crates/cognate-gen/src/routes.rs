@@ -3301,12 +3301,9 @@ impl Builder {
                         // it, and the translated body asks it.
                         let form = form.as_ref().filter(|_| i == 0);
                         let auth = match (inputs::authorization(&routes), form) {
-                            (Authorization::Undecided { .. }, Some(o)) => Authorization::Decided {
-                                id: format!("{}::authorize()", o.class),
-                                by: "the app".to_owned(),
-                                at: format!("{}:{}", o.file, o.line),
-                                answer: "anyone".to_owned(),
-                                middleware: Vec::new(),
+                            (Authorization::Undecided { .. }, Some(o)) => Authorization::FormRequest {
+                                class: o.class.clone(),
+                                authorize: o.authorize.clone(),
                             },
                             (auth, _) => auth,
                         };
@@ -3822,6 +3819,19 @@ impl Builder {
             Authorization::Derived { middleware, .. } => (
                 Status::Generated,
                 format!("authorization derived from {}", middleware.join(", ")),
+            ),
+            Authorization::FormRequest { class, authorize } => (
+                if input.untranslated.is_empty() {
+                    Status::Generated
+                } else {
+                    Status::Partial
+                },
+                match authorize {
+                    Some(at) => format!("the app's `{class}::authorize()` answers ({at})"),
+                    None => format!(
+                        "the app's `{class}` has no `authorize()`: Laravel lets every request through"
+                    ),
+                },
             ),
             Authorization::Decided { id, .. } => (
                 if input.untranslated.is_empty() {

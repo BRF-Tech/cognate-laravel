@@ -160,6 +160,19 @@ fn input(i: &Input) -> String {
             );
             Some(passed(middleware))
         }
+        Authorization::FormRequest { class, authorize } => {
+            let _ = match authorize {
+                Some(at) => write!(
+                    doc,
+                    "Who may submit it: `{class}::authorize()` answers ({at}), and the handler asks it before these rules run."
+                ),
+                None => write!(
+                    doc,
+                    "Who may submit it: anyone, since `{class}` has no `authorize()`."
+                ),
+            };
+            None
+        }
         Authorization::Decided { id, answer, .. } if answer == "anyone" => {
             let _ = write!(
                 doc,

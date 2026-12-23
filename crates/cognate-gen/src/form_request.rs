@@ -78,6 +78,8 @@ pub(crate) struct Opened {
     /// The class's file, which its rules and `authorize()` are in, and the line of its rules.
     pub file: String,
     pub line: u32,
+    /// `authorize()`'s `file:line`, when the class or an app parent has one.
+    pub authorize: Option<String>,
 }
 
 /// The handler `f` with its form request opened: `None` when it takes none, else why the class
@@ -201,7 +203,9 @@ fn opened(facts: &Facts, f: &FunctionLike, at: usize, class: String) -> Result<O
         (Some((file, m)), _) | (None, Some((file, m))) => (file.clone(), m.line),
         (None, None) => (read.file, read.line),
     };
+    let authorize = read.authorize.map(|(file, m)| format!("{file}:{}", m.line));
     Ok(Opened {
+        authorize,
         handler,
         class,
         file,
