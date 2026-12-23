@@ -28,7 +28,7 @@ func TestRedirectFlash(t *testing.T) {
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 21 {
+	if len(cases) != 22 {
 		t.Fatalf("%d cases", len(cases))
 	}
 	kept := map[string]any{}

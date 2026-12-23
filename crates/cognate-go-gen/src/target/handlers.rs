@@ -6017,6 +6017,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                     E::Func(name, _) if name == cognate_gen::body::redirect::BACK => {
                         format!("php.RedirectBack(r, {status})")
                     }
+                    E::Func(name, args)
+                        if name == cognate_gen::body::redirect::INTENDED && args.len() == 1 =>
+                    {
+                        let v = self.text(&args[0])?;
+                        format!("php.RedirectIntended(r, {}, {status})", bare(v))
+                    }
                     other => {
                         let v = self.text(other)?;
                         format!("php.Redirect(r, {}, {status})", bare(v))

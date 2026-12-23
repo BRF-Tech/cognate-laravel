@@ -49,6 +49,7 @@ foreach ([
     ['/flash/refuse?name=Ada&email=a%40b.test&password=secret', 'http://localhost/form', null],
     ['/flash/refuse?email=a%40b.test', null, null],
     ['/flash/message', null, null],
+    ['/flash/intended', 'http://localhost/form', '/flash/done'],
     ['/flash/store?name=Adele', 'http://localhost/form', null],
     ['/flash/store?name=Al&email=no&password=secret&password_confirmation=x&current_password=y&page=2', 'http://localhost/form', null],
     ['/flash/store', null, '/flash/done'],

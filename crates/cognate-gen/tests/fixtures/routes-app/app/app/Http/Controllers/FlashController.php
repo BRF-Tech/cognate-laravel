@@ -38,6 +38,11 @@ class FlashController
         return redirect()->back(303);
     }
 
+    public function intended(): RedirectResponse
+    {
+        return redirect()->intended('/flash/done?from=intended')->with('status', 'in');
+    }
+
     public function input(): RedirectResponse
     {
         return back()->withInput();

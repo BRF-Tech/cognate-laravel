@@ -12,7 +12,7 @@ fn app() -> laravel::Application {
 async fn redirects_and_their_flash_answer_as_php(app: laravel::Application) {
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/redirect-flash.json")).unwrap();
-    assert_eq!(cases.len(), 21);
+    assert_eq!(cases.len(), 22);
 
     let mut wrong = Vec::new();
     for case in &cases {

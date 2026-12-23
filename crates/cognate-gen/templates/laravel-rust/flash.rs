@@ -22,6 +22,14 @@ pub fn previous(request: &Request) -> String {
     }
 }
 
+/// `redirect()->intended($fallback)`: the page a guest was sent to the login from, once.
+pub fn intended(request: &Request, fallback: &str) -> laravel::Result<String> {
+    Ok(match request.session()?.pull::<String>("url.intended") {
+        Some(url) => php_url(&url),
+        None => laravel::url::to(fallback),
+    })
+}
+
 /// `$request->fullUrl()` of a URL as laravel-rust keeps it: no trailing slash, and the query as
 /// Symfony writes it.
 fn php_url(url: &str) -> String {

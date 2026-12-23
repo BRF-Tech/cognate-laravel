@@ -84,4 +84,5 @@ Route::middleware('web')->controller(FlashController::class)->group(function ():
     Route::get('flash/refuse', 'refuse');
     Route::get('flash/message', 'message');
     Route::get('flash/store', 'store');
+    Route::get('flash/intended', 'intended');
 });

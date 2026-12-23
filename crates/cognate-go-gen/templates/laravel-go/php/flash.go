@@ -80,6 +80,19 @@ func RedirectBack(r *web.Request, status int) *web.Response {
 	return RedirectResponse(previousURL(r), status)
 }
 
+// RedirectIntended is redirect()->intended($fallback): to the page a guest was sent to the login
+// from, once. Without a session PHP fails.
+func RedirectIntended(r *web.Request, fallback string, status int) *web.Response {
+	if !r.HasSession() {
+		return web.Fail(errors.New("redirect()->intended() on a route without a session"))
+	}
+	if url, ok := r.Session().Pull[string]("url.intended"); ok {
+		return RedirectResponse(phpURL(url), status)
+	}
+
+	return Redirect(r, fallback, status)
+}
+
 // invalidRedirect is Handler::invalid(): back to the form, with its input and the messages.
 func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 	to := previousURL(r)

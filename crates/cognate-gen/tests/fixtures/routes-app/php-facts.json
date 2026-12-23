@@ -991,7 +991,7 @@
           "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
           "Illuminate\\Routing\\Middleware\\SubstituteBindings"
         ],
-        "path": "app/Http/Controllers/FlashController.php:41",
+        "path": "app/Http/Controllers/FlashController.php:46",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -1015,7 +1015,7 @@
           "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
           "Illuminate\\Routing\\Middleware\\SubstituteBindings"
         ],
-        "path": "app/Http/Controllers/FlashController.php:46",
+        "path": "app/Http/Controllers/FlashController.php:51",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -1039,7 +1039,7 @@
           "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
           "Illuminate\\Routing\\Middleware\\SubstituteBindings"
         ],
-        "path": "app/Http/Controllers/FlashController.php:51",
+        "path": "app/Http/Controllers/FlashController.php:56",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -1063,12 +1063,36 @@
           "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
           "Illuminate\\Routing\\Middleware\\SubstituteBindings"
         ],
-        "path": "app/Http/Controllers/FlashController.php:56",
+        "path": "app/Http/Controllers/FlashController.php:61",
         "wheres": {
           "pin": "[0-9]+"
         },
         "defaults": [],
         "order": 58
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "flash/intended",
+        "name": null,
+        "action": "App\\Http\\Controllers\\FlashController@intended",
+        "middleware": [
+          "web"
+        ],
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "path": "app/Http/Controllers/FlashController.php:41",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 59
       }
     ],
     "models": [

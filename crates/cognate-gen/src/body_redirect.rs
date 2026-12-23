@@ -33,6 +33,9 @@ impl Flash {
 /// `$destination` of a redirect to `url()->previous()`.
 pub const BACK: &str = "redirect_back";
 
+/// `$destination` of a redirect to the page a guest was sent away from, else to its argument.
+pub const INTENDED: &str = "redirect_intended";
+
 /// Session keys the framework or Laravel gives a meaning of their own.
 const RESERVED: &[&str] = &["errors", "url"];
 
@@ -147,6 +150,25 @@ impl T<'_, '_> {
                 };
                 self.redirect_session(line, "back()")?;
                 Some((E::Func(BACK.to_owned(), Vec::new()), status))
+            }
+            "intended" => {
+                if args.len() > 2 || args.iter().any(|a| a.spread || a.name.is_some()) {
+                    return self.redirect_gap(
+                        line,
+                        "redirect()->intended() with headers or named arguments",
+                        String::new(),
+                    );
+                }
+                let fallback = match args.first() {
+                    Some(a) => self.destination(line, &a.value)?,
+                    None => E::Str("/".to_owned()),
+                };
+                let status = match args.get(1) {
+                    Some(a) => self.status(line, Some(&a.value))?,
+                    None => 302,
+                };
+                self.redirect_session(line, "redirect()->intended()")?;
+                Some((E::Func(INTENDED.to_owned(), vec![fallback]), status))
             }
             other => self.redirect_gap(line, &format!("redirect()->{other}()"), String::new()),
         }

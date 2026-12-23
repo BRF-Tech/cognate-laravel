@@ -5246,6 +5246,15 @@ fn response(e: &E) -> String {
                 E::Func(name, _) if name == crate::body::redirect::BACK => {
                     "crate::http::flash::previous(&request)".to_owned()
                 }
+                E::Func(name, args)
+                    if name == crate::body::redirect::INTENDED && args.len() == 1 =>
+                {
+                    let fallback = match &args[0] {
+                        E::Str(path) => lit(path),
+                        other => format!("&{}", expr(other)),
+                    };
+                    format!("crate::http::flash::intended(&request, {fallback})?")
+                }
                 E::Str(path) => format!("laravel::url::to({})", lit(path)),
                 // `url::to` leaves a full URL as it is, like PHP's `url()`.
                 other => format!("laravel::url::to(&{})", expr(other)),
