@@ -988,7 +988,7 @@ impl T<'_, '_> {
                     // The rest of `$var`'s uses are followed as its own; this one is known.
                     Expr::Var(v) => {
                         let mut h = self.held_in(&without(body, e), v, depth + 1);
-                        if h.unsure.is_some() && self.vars.get(v).is_none() {
+                        if h.unsure.is_some() && !self.vars.contains_key(v) {
                             h = Held::unsure("an unknown variable");
                         }
                         h

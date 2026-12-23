@@ -794,7 +794,7 @@ pub fn app_expr(e: &AppE) -> String {
             expr(next)
         ),
         AppE::Php {
-            op: op @ ("page_array" | "page_resource"),
+            op: op @ ("page_array" | "page_resource" | "page_view"),
             args,
         } if args.len() == 3 => format!(
             "crate::http::page::{op}({}, {})",

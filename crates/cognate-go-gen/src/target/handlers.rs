@@ -3911,11 +3911,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                     Ty::Json,
                 )
             }
-            ("page_resource", [Ty::Json, _, Ty::Models(_)]) => {
+            ("page_resource" | "page_view", [Ty::Json, _, Ty::Models(_)]) => {
                 self.uses("app/php");
+                let f = if op == "page_view" { "PageView" } else { "PageResource" };
                 (
                     format!(
-                        "php.PageResource({}, {}, len({}))",
+                        "php.{f}({}, {}, len({}))",
                         code(0),
                         code(1),
                         code(2)

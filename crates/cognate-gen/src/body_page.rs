@@ -342,15 +342,28 @@ impl T<'_, '_> {
                 "only its JSON in an answer is translated".to_owned(),
             ));
         }
-        let ty = Ty::Models(model.clone());
-        let rows = self.json(E::Var(name.clone(), ty.clone()), &ty);
-        Some(E::App(Box::new(AppE::Php {
-            op: "page_array",
+        Some(self.page_value("page_array", name, model))
+    }
+
+    /// What a view has of the paginator in `$name`: `items` with what the paginator knows
+    /// (`page_view` in page.rs and `PageView` in page.go).
+    pub(super) fn page_view(&self, v: &E) -> Option<E> {
+        let E::Var(name, Ty::Page(model)) = v else {
+            return None;
+        };
+        Some(self.page_value("page_view", name, model))
+    }
+
+    fn page_value(&self, op: &'static str, name: &str, model: &str) -> E {
+        let ty = Ty::Models(model.to_owned());
+        let rows = self.json(E::Var(name.to_owned(), ty.clone()), &ty);
+        E::App(Box::new(AppE::Php {
+            op,
             args: vec![
                 E::Var(state_of(name), Ty::Json),
                 rows,
-                E::Var(name.clone(), ty),
+                E::Var(name.to_owned(), ty),
             ],
-        })))
+        }))
     }
 }

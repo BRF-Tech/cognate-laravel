@@ -5,6 +5,7 @@ package php
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -27,7 +28,7 @@ func PageState(r *web.Request, total, perPage, sides int64, withQuery bool, prev
 	if page == math.MaxInt64 || page-1 > math.MaxInt64/perPage {
 		return nil, NotTranslatedHere("a page past PHP's integers")
 	}
-	query := Object{}
+	query := []any{}
 	if withQuery {
 		var err error
 		if query, err = pageQuery(r.URL.RawQuery); err != nil {
@@ -42,11 +43,13 @@ func PageState(r *web.Request, total, perPage, sides int64, withQuery bool, prev
 	return Object{
 		{Key: "total", Value: total},
 		{Key: "per_page", Value: perPage},
-		{Key: "page", Value: page},
-		{Key: "last", Value: max(last, 1)},
-		{Key: "sides", Value: sides},
+		{Key: "current_page", Value: page},
+		{Key: "last_page", Value: max(last, 1)},
+		{Key: "on_each_side", Value: sides},
 		{Key: "path", Value: strings.TrimRight(Root(r)+r.URL.EscapedPath(), "/")},
+		{Key: "page_name", Value: "page"},
 		{Key: "query", Value: query},
+		{Key: "fragment", Value: nil},
 		{Key: "previous", Value: previous},
 		{Key: "next", Value: next},
 	}, nil
@@ -78,9 +81,9 @@ func pageNumber(input *any) int64 {
 	return n
 }
 
-// pageQuery is $request->query() for the links: text by name, without `page` and without what the
+// pageQuery is $request->query() for the links: `[name, text]` in PHP's order, without `page` and without what the
 // global middleware makes null.
-func pageQuery(raw string) (Object, error) {
+func pageQuery(raw string) ([]any, error) {
 	out := Object{}
 	for _, part := range strings.Split(raw, "&") {
 		if part == "" {
@@ -109,8 +112,14 @@ func pageQuery(raw string) (Object, error) {
 		}
 		out.Set(key, value)
 	}
+	pairs := []any{}
+	for _, p := range out {
+		if p.Value != nil {
+			pairs = append(pairs, []any{p.Key, p.Value})
+		}
+	}
 
-	return out, nil
+	return pairs, nil
 }
 
 func pageInt(state any, key string) int64 {
@@ -130,7 +139,7 @@ func pageValue(state any, key string) any {
 
 // PageOffset is the rows before the page.
 func PageOffset(state any) int {
-	return int((pageInt(state, "page") - 1) * pageInt(state, "per_page"))
+	return int((pageInt(state, "current_page") - 1) * pageInt(state, "per_page"))
 }
 
 // PageLimit is the most rows of a page.
@@ -138,13 +147,13 @@ func PageLimit(state any) int {
 	return int(pageInt(state, "per_page"))
 }
 
-// pageURL is $paginator->url($page).
-func pageURL(state any, page int64) string {
+// PageURL is $paginator->url($page).
+func PageURL(state any, page int64) string {
 	var parts []string
-	query, _ := pageValue(state, "query").(Object)
+	query, _ := pageValue(state, "query").([]any)
 	for _, p := range query {
-		if text, ok := p.Value.(string); ok {
-			parts = append(parts, rawURLEncode(p.Key)+"="+rawURLEncode(text))
+		if pair, ok := p.([]any); ok && len(pair) == 2 {
+			parts = append(parts, rawURLEncode(Str(pair[0]))+"="+rawURLEncode(Str(pair[1])))
 		}
 	}
 	parts = append(parts, "page="+strconv.FormatInt(max(page, 1), 10))
@@ -159,12 +168,12 @@ func pageLink(state any, there bool, page int64) (any, any) {
 		return nil, nil
 	}
 
-	return pageURL(state, page), page
+	return PageURL(state, page), page
 }
 
 // pageLinks is $paginator->linkCollection().
 func pageLinks(state any) []any {
-	page, last, sides := pageInt(state, "page"), pageInt(state, "last"), pageInt(state, "sides")
+	page, last, sides := pageInt(state, "current_page"), pageInt(state, "last_page"), pageInt(state, "on_each_side")
 	// UrlWindow: the ranges of pages, dots between them.
 	window := sides + 4
 	var ranges [][2]int64
@@ -197,7 +206,7 @@ func pageLinks(state any) []any {
 			})
 		}
 		for n := r[0]; n <= r[1]; n++ {
-			out = append(out, link(pageURL(state, n), strconv.FormatInt(n, 10), n, n == page))
+			out = append(out, link(PageURL(state, n), strconv.FormatInt(n, 10), n, n == page))
 		}
 	}
 	at, number = pageLink(state, page < last, page+1)
@@ -207,7 +216,7 @@ func pageLinks(state any) []any {
 
 // PageArray is $paginator->toArray() with its models' JSON, count of them.
 func PageArray(state, data any, count int) any {
-	page, last, perPage := pageInt(state, "page"), pageInt(state, "last"), pageInt(state, "per_page")
+	page, last, perPage := pageInt(state, "current_page"), pageInt(state, "last_page"), pageInt(state, "per_page")
 	var from, to any
 	if count > 0 {
 		first := (page-1)*perPage + 1
@@ -219,10 +228,10 @@ func PageArray(state, data any, count int) any {
 	return Object{
 		{Key: "current_page", Value: page},
 		{Key: "data", Value: data},
-		{Key: "first_page_url", Value: pageURL(state, 1)},
+		{Key: "first_page_url", Value: PageURL(state, 1)},
 		{Key: "from", Value: from},
 		{Key: "last_page", Value: last},
-		{Key: "last_page_url", Value: pageURL(state, last)},
+		{Key: "last_page_url", Value: PageURL(state, last)},
 		{Key: "links", Value: pageLinks(state)},
 		{Key: "next_page_url", Value: next},
 		{Key: "path", Value: pageValue(state, "path")},
@@ -231,6 +240,22 @@ func PageArray(state, data any, count int) any {
 		{Key: "to", Value: to},
 		{Key: "total", Value: pageInt(state, "total")},
 	}
+}
+
+// PageView is what a view has of the paginator: what it knows, with `items`, `from` and `to`.
+func PageView(state, items any, count int) any {
+	known, _ := state.(Object)
+	out := slices.Clone(known)
+	var from, to any
+	if count > 0 {
+		first := (pageInt(state, "current_page")-1)*pageInt(state, "per_page") + 1
+		from, to = first, first+int64(count)-1
+	}
+	out.Set("from", from)
+	out.Set("to", to)
+	out.Set("items", items)
+
+	return out
 }
 
 // PageResource is a resource collection of the page: `data`, and `links` and `meta` in place of

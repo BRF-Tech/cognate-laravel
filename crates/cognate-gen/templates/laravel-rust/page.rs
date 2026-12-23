@@ -27,17 +27,19 @@ pub async fn state(
     let query = if with_query {
         query_of(request.uri().query().unwrap_or(""))?
     } else {
-        Map::new()
+        Vec::new()
     };
     let path = format!("{}{}", request.origin(), request.path());
     Ok(json!({
         "total": total,
         "per_page": per_page,
-        "page": page,
-        "last": (total / per_page + i64::from(total % per_page > 0)).max(1),
-        "sides": sides,
+        "current_page": page,
+        "last_page": (total / per_page + i64::from(total % per_page > 0)).max(1),
+        "on_each_side": sides,
         "path": path.trim_end_matches('/'),
+        "page_name": "page",
         "query": query,
+        "fragment": null,
         "previous": previous,
         "next": next,
     }))
@@ -59,10 +61,10 @@ fn page_number(input: Option<Value>) -> i64 {
     }
 }
 
-/// `$request->query()` for the links: text by name, without `page` and without what the global
+/// `$request->query()` for the links: `[name, text]` in PHP's order, without `page` and without what the global
 /// middleware makes null.
-fn query_of(raw: &str) -> laravel::Result<Map<String, Value>> {
-    let mut out = Map::new();
+fn query_of(raw: &str) -> laravel::Result<Vec<Value>> {
+    let mut out: Map<String, Value> = Map::new();
     for part in raw.split('&').filter(|p| !p.is_empty()) {
         let (key, value) = part.split_once('=').unwrap_or((part, ""));
         let (Ok(key), Ok(value)) = (
@@ -101,7 +103,11 @@ fn query_of(raw: &str) -> laravel::Result<Map<String, Value>> {
         };
         out.insert(key, value);
     }
-    Ok(out)
+    Ok(out
+        .into_iter()
+        .filter(|(_, value)| !value.is_null())
+        .map(|(key, value)| json!([key, value]))
+        .collect())
 }
 
 fn int(state: &Value, key: &str) -> i64 {
@@ -110,7 +116,7 @@ fn int(state: &Value, key: &str) -> i64 {
 
 /// The rows before the page.
 pub fn offset(state: &Value) -> u64 {
-    u64::try_from((int(state, "page") - 1) * int(state, "per_page")).unwrap_or(0)
+    u64::try_from((int(state, "current_page") - 1) * int(state, "per_page")).unwrap_or(0)
 }
 
 /// The most rows of a page.
@@ -118,12 +124,12 @@ pub fn limit(state: &Value) -> u64 {
     u64::try_from(int(state, "per_page")).unwrap_or(0)
 }
 
-/// `$paginator->url($page)`.
-fn url(state: &Value, page: i64) -> String {
+/// `$paginator->page_url($page)`.
+pub fn page_url(state: &Value, page: i64) -> String {
     let mut parts: Vec<String> = Vec::new();
-    if let Some(query) = state["query"].as_object() {
-        for (key, value) in query {
-            if let Some(text) = value.as_str() {
+    if let Some(query) = state["query"].as_array() {
+        for pair in query {
+            if let (Some(key), Some(text)) = (pair[0].as_str(), pair[1].as_str()) {
                 parts.push(format!(
                     "{}={}",
                     raw_url_encode(key.as_bytes()),
@@ -143,9 +149,9 @@ fn url(state: &Value, page: i64) -> String {
 /// `$paginator->linkCollection()`.
 fn links(state: &Value) -> Vec<Value> {
     let (page, last, sides) = (
-        int(state, "page"),
-        int(state, "last"),
-        int(state, "sides"),
+        int(state, "current_page"),
+        int(state, "last_page"),
+        int(state, "on_each_side"),
     );
     // `UrlWindow`: the ranges of pages, dots between them.
     let window = sides + 4;
@@ -159,7 +165,7 @@ fn links(state: &Value) -> Vec<Value> {
         vec![(1, 2), (page - sides, page + sides), (last - 1, last)]
     };
     let mut out = vec![json!({
-        "url": (page > 1).then(|| url(state, page - 1)),
+        "url": (page > 1).then(|| page_url(state, page - 1)),
         "label": state["previous"],
         "page": (page > 1).then(|| page - 1),
         "active": false,
@@ -170,7 +176,7 @@ fn links(state: &Value) -> Vec<Value> {
         }
         for n in from..=to {
             out.push(json!({
-                "url": url(state, n),
+                "url": page_url(state, n),
                 "label": n.to_string(),
                 "page": n,
                 "active": n == page,
@@ -178,7 +184,7 @@ fn links(state: &Value) -> Vec<Value> {
         }
     }
     out.push(json!({
-        "url": (page < last).then(|| url(state, page + 1)),
+        "url": (page < last).then(|| page_url(state, page + 1)),
         "label": state["next"],
         "page": (page < last).then(|| page + 1),
         "active": false,
@@ -187,10 +193,11 @@ fn links(state: &Value) -> Vec<Value> {
 }
 
 /// `$paginator->toArray()` with its models' JSON.
+#[allow(dead_code)]
 pub fn page_array(state: Value, data: Value) -> Value {
     let (page, last, per_page) = (
-        int(&state, "page"),
-        int(&state, "last"),
+        int(&state, "current_page"),
+        int(&state, "last_page"),
         int(&state, "per_page"),
     );
     let count = data.as_array().map_or(0, |rows| rows.len() as i64);
@@ -198,18 +205,29 @@ pub fn page_array(state: Value, data: Value) -> Value {
     json!({
         "current_page": page,
         "data": data,
-        "first_page_url": url(&state, 1),
+        "first_page_url": page_url(&state, 1),
         "from": (count > 0).then_some(from),
         "last_page": last,
-        "last_page_url": url(&state, last),
+        "last_page_url": page_url(&state, last),
         "links": links(&state),
-        "next_page_url": (page < last).then(|| url(&state, page + 1)),
+        "next_page_url": (page < last).then(|| page_url(&state, page + 1)),
         "path": state["path"],
         "per_page": per_page,
-        "prev_page_url": (page > 1).then(|| url(&state, page - 1)),
+        "prev_page_url": (page > 1).then(|| page_url(&state, page - 1)),
         "to": (count > 0).then_some(from + count - 1),
         "total": state["total"],
     })
+}
+
+/// What a view has of the paginator: what it knows, with `items`, `from` and `to`.
+#[allow(dead_code)]
+pub fn page_view(mut state: Value, items: Value) -> Value {
+    let from = (int(&state, "current_page") - 1) * int(&state, "per_page") + 1;
+    let count = items.as_array().map_or(0, |rows| rows.len() as i64);
+    state["from"] = json!((count > 0).then_some(from));
+    state["to"] = json!((count > 0).then_some(from + count - 1));
+    state["items"] = items;
+    state
 }
 
 /// A resource collection of the page: `data`, and `links` and `meta` in place of the paginator's
