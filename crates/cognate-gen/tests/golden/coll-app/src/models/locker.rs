@@ -12,8 +12,6 @@ use super::*;
 pub struct Locker {
     pub id: i64,
     pub code: String,
-    #[serde(skip)]
-    pub contents: Option<serde_json::Value>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

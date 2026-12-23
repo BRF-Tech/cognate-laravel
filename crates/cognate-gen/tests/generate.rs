@@ -156,8 +156,14 @@ use std::path::{Path, PathBuf};
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "common/framework_routes.rs"]
+mod framework_routes;
 #[path = "common/model_events.rs"]
 mod model_events;
+#[path = "common/model_json.rs"]
+mod model_json;
+#[path = "common/model_rows.rs"]
+mod model_rows;
 #[path = "common/model_writes.rs"]
 mod model_writes;
 #[path = "common/objects.rs"]
@@ -211,6 +217,8 @@ const FIXTURES: &[&str] = &[
     "handles-app",
     "keyed-app",
     "writes-app",
+    "yard-app",
+    "cellar-app",
 ];
 
 fn root() -> PathBuf {
@@ -269,6 +277,8 @@ fn options(fixture: &str) -> Options {
             "keyed-fixture-rust",
         ),
         "writes-app" => (fixtures.join("app"), "writes-fixture-rust"),
+        "yard-app" => (fixtures.join("app"), "yard-fixture-rust"),
+        "cellar-app" => (fixtures.join("app"), "cellar-fixture-rust"),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
     Options {
@@ -628,7 +638,8 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
         }
         if *fixture == "routes-app" {
             // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
-            // route-methods table's rows, and the barges routes', for validate-order.json's.
+            // route-methods table's rows, the barges routes', for validate-order.json's, and the
+            // chests routes', for row-routes.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
@@ -637,6 +648,9 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "BargeRigInput",
                     "BargeSealInput",
                     "BargeWeighInput",
+                    "ChestMoveInput",
+                    "ChestStoreInput",
+                    "ChestUpdateInput",
                     "RaftShowInput",
                     "SkiffAttachInput",
                     "SkiffStoreInput"
@@ -752,6 +766,9 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "BargeRigInput",
             "BargeSealInput",
             "BargeWeighInput",
+            "ChestMoveInput",
+            "ChestStoreInput",
+            "ChestUpdateInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
         ]
@@ -785,6 +802,9 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:BargeRigInput",
             "input:BargeSealInput",
             "input:BargeWeighInput",
+            "input:ChestMoveInput",
+            "input:ChestStoreInput",
+            "input:ChestUpdateInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
         ],
@@ -797,7 +817,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 7, "{warned:?}");
+    assert_eq!(warned.len(), 10, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -1647,30 +1667,33 @@ fn inputs_take_their_authorization_from_middleware() {
         inputs.contains("#[validate(authenticated)]\npub struct NoteStoreInput"),
         "{inputs}"
     );
-    assert!(inputs.contains("pub body: Option<String>,"), "{inputs}");
+    assert!(
+        inputs.contains("(\"body\", &[Rule::Text(\"nullable\"), Rule::Text(\"string\")]),"),
+        "{inputs}"
+    );
 }
 
 #[test]
 fn a_guard_prefix_stops_before_the_first_write() {
-    let out = outputs("tenant-app");
-    let notes = &out["src/http/handlers/note_controller.rs"];
-    let archive = &notes[notes.find("pub async fn archive").expect("archive")..];
-    // The guard is translated and answers like PHP (`abort_if(.., 404)`); the first write
-    // (`$note->delete()`) and everything after it isn't: the handler answers 501 from there, and
-    // nothing before the cut writes.
-    assert!(archive.contains("Exception::http(404"), "{archive}");
+    let out = outputs("diff-app");
+    let update = handler_fn(&out, "NoteController", "update").expect("update");
+    // The guards are translated and answer like PHP (the binding's 404, `validate()`'s 422); the
+    // first write (`$note->update()`) and everything after it isn't, as a later statement has a
+    // gap: the handler answers 501 from there, and nothing before the cut writes.
+    assert!(update.contains("model_not_found("), "{update}");
+    assert!(update.contains("NoteUpdateInput"), "{update}");
     assert!(
-        archive.contains("return Err(crate::php::not_translated(\"the rest of the body, from app/Http/Controllers/NoteController.php:"),
-        "{archive}"
+        update.contains("return Err(crate::php::not_translated(\"the rest of the body, from app/Http/Controllers/NoteController.php:"),
+        "{update}"
     );
-    assert!(!archive.contains("delete"), "{archive}");
-    assert!(!archive.contains("no_content"), "{archive}");
-    let generated = cognate_gen::generate(&options("tenant-app")).unwrap();
+    assert!(!update.contains("model::update!"), "{update}");
+    assert!(!update.contains("model::create!"), "{update}");
+    let generated = cognate_gen::generate(&options("diff-app")).unwrap();
     let unit = generated
         .report
         .units
         .iter()
-        .find(|u| u.id == "handler:App\\Http\\Controllers\\NoteController@archive")
+        .find(|u| u.id == "handler:App\\Http\\Controllers\\NoteController@update")
         .expect("unit");
     assert_eq!(
         unit.status,
@@ -1680,11 +1703,11 @@ fn a_guard_prefix_stops_before_the_first_write() {
     assert!(
         unit.reasons
             .iter()
-            .any(|r| r.contains("NoteController.php:21 (its first write)")),
+            .any(|r| r.contains("NoteController.php:57 (its first write)")),
         "{unit:#?}"
     );
     // A guard prefix is never a complete route: the differential test judges only its error
-    // paths, and the success path answers 501. The other four note routes are complete, so is
+    // paths, and the success path answers 501. tenant-app's five note routes are complete, so is
     // the access-key query by its `$hidden` digest (`AccessKeyController@byDigest`), each route
     // of the security-cast controller (`SafeController`) whose body is translated in full,
     // Sketch's three (a JSON column whose cast model:show doesn't report), the two JSONs of a
@@ -1700,13 +1723,14 @@ fn a_guard_prefix_stops_before_the_first_write() {
     // JSON 501), Sword's JSON (the relations keyed on columns their models leave out aren't
     // generated, its own columns are), Bracer's and Vambrace's JSONs (Laravel 13's
     // mass-assignment attributes), Couter's 2 reads of `label` (its left-out timestamps make only
-    // its writes 501), Scabbard's 2 writes with literal keys and Bevor's view that doesn't read
+    // its writes 501), Scabbard's 3 writes with literal keys or validated input and Bevor's view that doesn't read
     // its left-out `rating`, the read and the write of a column model:show didn't report whose
     // type the migrated database gives and whose cast the model's own literal `casts()` gives
     // (`ReefController`), and each route of `FathomletController` translated in full (the app's
     // PHP range decides which: `php_version_keyed_sites_follow_the_apps_declared_php_range`).
     // `plumb` and `fathom` count PlumbController's and FathomletController's routes as they are
     // generated.
+    let generated = cognate_gen::generate(&options("tenant-app")).unwrap();
     let generated_of = |controller: &str| {
         let prefix = format!("handler:App\\Http\\Controllers\\{controller}@");
         generated
@@ -1723,7 +1747,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
     let fathom = generated_of("FathomletController");
     assert_eq!(
         generated.report.routes.complete - fathom,
-        4 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 2 + 1 + 2
+        5 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 3 + 1 + 2
     );
 }
 
@@ -1936,7 +1960,7 @@ fn the_v0_11_collection_and_view_rules() {
     );
     assert!(out.contains_key("resources/views-ns/catalog/cover.html"));
     assert!(out.contains_key("resources/views-ns/catalog/spine.html"));
-    assert!(genres.contains("crate::php::php_json_encode"), "{genres}");
+    assert!(genres.contains("crate::php::PhpJson::text"), "{genres}");
     let shelves = &out["src/http/handlers/shelf_controller.rs"];
     assert!(
         shelves.contains(".with(Shelf::books.with(Book::shelf))"),
@@ -4937,7 +4961,7 @@ fn json_columns_and_nullsafe_chains() {
 /// has no attributes for them. tenant-app's Sketch declares the cast in its own `$casts` and
 /// extends Eloquent's `Model` with no trait, so its cast set is provable: the Rust target renders
 /// a read of `layers`, the model as JSON and create() as it renders any `jsonb` column, the field
-/// holding a `serde_json::Value`, with no gap. Mural takes the cast from a trait's casts(), so its
+/// holding a `crate::php::PhpJson`, with no gap. Mural takes the cast from a trait's casts(), so its
 /// cast set isn't provable and the same three answer 501
 /// (`a_model_whose_cast_set_isn_t_provable_leaves_out_the_columns_model_show_didn_t_list`). The
 /// Go target's tests are golden.rs' `a_json_column_cast_only_in_the_model_s_own_source_renders`
@@ -4964,7 +4988,7 @@ fn a_json_cast_model_show_doesn_t_report_renders_only_on_a_provable_cast_set() {
         .expect("src/models/sketch.rs")
         .contents;
     assert!(
-        code.contains("pub layers: Option<serde_json::Value>,"),
+        code.contains("pub layers: Option<crate::php::PhpJson>,"),
         "{code}"
     );
 }
@@ -6344,8 +6368,8 @@ const TRAIT_CAST_PATHS: &[(&str, &str, &str, &[&str])] = &[
 /// `hashed` column, bumps `updated_at` and calls the `updated` observer exactly when the hash
 /// changed, as `originalIsEquivalent` compares the hashes (php/tests/fixtures/secure-casts.json's
 /// `dirty`: the same plain text is a new hash, a hash is kept); an `encrypted` one answers 501. A
-/// value cached with a collection cast from a trait (cache-app `Galley`) answers 501: PHP caches
-/// the collection object.
+/// column with a collection cast from a trait (cache-app `Galley`) is left out, and caching it
+/// answers 501.
 #[test]
 fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
     let out = outputs("errors-app");
@@ -6353,7 +6377,7 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
     let mut bad = cast_path_rows(&report, TRAIT_CAST_PATHS);
     let body = |m: &str| handler_fn(&out, "HeirletController", m).unwrap_or_default();
     // `firstOrCreate()`'s model is `cognate_upserted`, the others' `heirlet`.
-    let list = ".hlist.as_ref().map(crate::php::php_json_encode)));";
+    let list = ".hlist.as_ref().map(crate::php::PhpJson::text)));";
     for (method, part) in [
         ("freshList", list),
         ("keepList", list),
@@ -6424,23 +6448,28 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
         Some(u) if u["status"] != "generated" => {}
         other => bad.push(format!("command:ferry:galley: {other:?}")),
     }
-    let named = units
-        .iter()
-        .filter(|u| {
-            u["id"]
-                .as_str()
-                .is_some_and(|id| id.contains("Galley") || id == "command:ferry:galley")
-        })
-        .flat_map(|u| u["gaps"].as_array().into_iter().flatten())
-        .any(|g| {
-            g["evidence"]
-                .as_str()
-                .is_some_and(|e| e.contains("Galley::$stores") && e.contains("AsCollection"))
-        });
-    if !named {
-        bad.push(
-            "ferry:galley: no gap naming `Galley::$stores` and its `AsCollection` cast".to_owned(),
-        );
+    // The model leaves the column out, naming its cast; the command's read of it names the column.
+    for (id, words) in [
+        (
+            "command:ferry:galley",
+            ["Galley::$stores", "Cache::rememberForever"],
+        ),
+        (
+            "model:App\\Models\\Galley",
+            ["`galleys.stores`", "AsCollection"],
+        ),
+    ] {
+        let named = units
+            .iter()
+            .filter(|u| u["id"] == id)
+            .flat_map(|u| u["gaps"].as_array().into_iter().flatten())
+            .any(|g| {
+                let text = g.to_string();
+                words.iter().all(|w| text.contains(w))
+            });
+        if !named {
+            bad.push(format!("{id}: no gap naming {words:?}"));
+        }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
@@ -8118,7 +8147,7 @@ const VIEW_LEFT_OUT_PATHS: &[(&str, &str, &str, &[&str])] = &[
 ];
 
 /// tenant-app's writes of `Scabbard`, which leaves out `sword_id`, with keys that aren't literal
-/// (the request's input, validated input): each answers 501; the same writes with literal keys
+/// (the request's input): each answers 501; the same writes with literal keys or validated input
 /// are exact.
 const DYNAMIC_WRITE_PATHS: &[(&str, &str, &str, &[&str])] = &[
     (
@@ -8127,19 +8156,19 @@ const DYNAMIC_WRITE_PATHS: &[(&str, &str, &str, &[&str])] = &[
         "501",
         &["create() with a computed array"],
     ),
-    (
-        "ScabbardController",
-        "validatedStore",
-        "501",
-        &["create() with a computed array"],
-    ),
+    ("ScabbardController", "validatedStore", "exact", &[]),
     (
         "ScabbardController",
         "rename",
         "501",
         &["update() with a computed array"],
     ),
-    ("ScabbardController", "fill", "501", &["->fill()"]),
+    (
+        "ScabbardController",
+        "fill",
+        "501",
+        &["update() with a computed array"],
+    ),
     (
         "ScabbardController",
         "keep",
@@ -8846,6 +8875,44 @@ fn a_package_version_outside_the_checked_range_keeps_the_model() {
         &outputs_of(&opts),
         &[("Apiary", "kept", words), ("Hive", "generated", generated)],
     );
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Sanctum's `HasApiTokens` adds the token relation and methods to a model, no scope and no cast,
+/// so the model that uses it is generated as it was without it: at the checked versions only.
+#[test]
+fn a_model_with_sanctums_tokens_is_generated() {
+    let source = root().join("../../php/tests/fixtures/granary-app/app/Models/Member.php");
+    let source = std::fs::read_to_string(source).unwrap();
+    let at = source.rfind("extends Model").expect("Member extends Model");
+    let brace = at + source[at..].find('{').unwrap() + 1;
+    let tokens = format!(
+        "{}\n    use \\Laravel\\Sanctum\\HasApiTokens;\n{}",
+        &source[..brace],
+        &source[brace..]
+    );
+    let lock = |version: &str| {
+        serde_json::json!({"packages": [{"name": "laravel/sanctum", "version": version}]})
+            .to_string()
+    };
+    let generated: &[&str] = &[];
+    let newer: &[&str] = &["global scope", "laravel/sanctum", "4.6.0"];
+    let mut bad = Vec::new();
+    for (version, state, words) in [
+        ("v4.0.0", "generated", generated),
+        ("v4.5.0", "generated", generated),
+        ("v4.6.0", "kept", newer),
+    ] {
+        let out = granary_with(&[
+            ("app/Models/Member.php", &tokens),
+            ("composer.lock", &lock(version)),
+        ]);
+        bad.extend(model_rows(
+            &format!("granary-app with laravel/sanctum {version}"),
+            &out,
+            &[("Member", state, words)],
+        ));
+    }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
@@ -9729,6 +9796,67 @@ fn the_calls_followed_by_name_still_count_against_a_route() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// yard-app: a model's JSON and its JSON columns are PHP's, or the handler answers 501 naming why
+/// (`common/model_json.rs`).
+#[test]
+fn a_model_s_json_is_php_s_or_a_named_501() {
+    let out = outputs("yard-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = model_json::check("rust", &report);
+    let tile = &out["src/models/tile.rs"];
+    for column in ["key", "load", "first", "get"] {
+        let rename = format!("#[serde(rename = \"{column}\")]");
+        if !tile.contains(&rename) {
+            bad.push(format!("tile.rs: no {rename}\n{tile}"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A whole number given to `forceFill()` is written in the width of its column: PostgreSQL's
+/// `integer` is an `i32`.
+#[test]
+fn force_fill_writes_a_number_as_wide_as_its_column() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    let mut opts = options("yard-app");
+    route_middleware::copy(&opts.app_dir, &app);
+    let controller = app.join("app/Http/Controllers/YardController.php");
+    let text = std::fs::read_to_string(&controller).unwrap();
+    let row = "$row = Deck::findOrFail($id);\n        ";
+    let was = format!("{row}$row->update(['tags' => ['z' => 'q/r', 'y' => 2.0, 'x' => 'ığ']]);");
+    assert_eq!(text.matches(&was).count(), 1);
+    let now = format!("{row}$row->forceFill(['hits' => 3, 'freight' => 4])->saveQuietly();");
+    let text = text.replace(&was, &now);
+    std::fs::write(&controller, text).unwrap();
+    opts.app_dir = app;
+    let generated = cognate_gen::generate(&opts).expect("generate");
+    let handler = generated
+        .files
+        .iter()
+        .find(|f| f.path == "src/http/handlers/yard_controller.rs")
+        .map(|f| f.contents.as_str())
+        .unwrap();
+    assert!(
+        handler.contains("cognate_v0 = crate::php::to_i32(3_i64)?;"),
+        "{handler}"
+    );
+    assert!(
+        handler.contains("cognate_v1 = Some(crate::php::to_i32(4_i64)?);"),
+        "{handler}"
+    );
+}
+
+/// cellar-app: a validated array given to a model and a model's delete() do what PHP does, or the
+/// handler answers 501 naming why (`common/model_rows.rs`).
+#[test]
+fn a_model_s_whole_writes_and_deletes_are_php_s_or_a_named_501() {
+    let out = outputs("cellar-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = model_rows::check("rust", &report);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// What is wrong with writes-app's routes of one group of cases (`common/model_writes.rs`), on
 /// both Laravel versions.
 fn model_writes(group: &str) -> Vec<String> {
@@ -9765,7 +9893,7 @@ fn a_write_that_touches_parents_is_a_gap() {
 }
 
 /// `create()`, `update()` and the like keep the keys the model fills and drop the others, as PHP
-/// does; an array the code builds has no keys to filter yet, so its write isn't translated.
+/// does, in an array the code builds too.
 #[test]
 fn a_write_fills_what_the_model_fills() {
     let bad = model_writes("fills");
@@ -11355,6 +11483,19 @@ fn a_broken_file_outside_the_running_app_changes_nothing() {
     let (expected, got) = (files(&expected), files(&generated));
     let difference = unparsed_files::first_difference(&expected, &got);
     assert!(difference.is_none(), "{difference:?}");
+}
+
+/// The framework's and Sanctum's own routes leave the app without a bridge where the generated app
+/// answers them, and go to PHP where it can't prove the answer.
+#[test]
+fn the_routes_laravel_registers_need_no_php_app() {
+    let opts = options("tx-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    framework_routes::check(&generate, &opts.app_dir, &opts.php_facts, "src/bridge.rs");
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

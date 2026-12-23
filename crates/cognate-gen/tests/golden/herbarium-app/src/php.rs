@@ -580,6 +580,38 @@ pub fn json_or(a: Value, b: Value) -> Value {
     if a.is_null() { b } else { a }
 }
 
+/// Whether an array has a key, null or not (`array_key_exists`).
+pub fn json_has(a: &Value, key: &str) -> bool {
+    a.get(key).is_some()
+}
+
+/// A value the request sent for a column that can't be null. A null one is the database's error
+/// in PHP.
+pub fn sent<T>(v: Option<T>) -> laravel::Result<T> {
+    v.ok_or_else(|| not_translated("null written to a column that isn't nullable"))
+}
+
+/// A model's JSON with the column `key` after the ones in `before` unless the array had it when the
+/// body set it (`there`): PHP's array then keeps its place.
+pub fn json_moved(mut row: Value, key: &str, before: &[&str], there: bool) -> Value {
+    if !there
+        && let Value::Object(map) = &mut row
+        && let Some(value) = map.shift_remove(key)
+    {
+        let at = map.keys().rposition(|k| before.contains(&k.as_str())).map_or(0, |i| i + 1);
+        map.shift_insert(at, key.to_owned(), value);
+    }
+    row
+}
+
+/// A model's JSON without the columns the request left out.
+pub fn json_sent(mut row: Value, sent: &[(&str, bool)]) -> Value {
+    if let Value::Object(map) = &mut row {
+        map.retain(|k, _| !sent.iter().any(|(c, there)| c == k && !there));
+    }
+    row
+}
+
 /// `$a ?? $b` on optional values.
 pub fn or_else<T>(a: Option<T>, b: Option<T>) -> Option<T> {
     a.or(b)
@@ -852,6 +884,58 @@ pub fn sqlite_float_param(value: f64) -> laravel::Result<f64> {
         return Err(not_translated("PHP stores NAN/INF as text on SQLite"));
     }
     float_param(value)
+}
+
+/// `Str::trim()` with no characters named: `\s`, `INVISIBLE_CHARACTERS` and `trim()`'s own.
+fn str_trim(s: &str) -> &str {
+    s.trim_matches(|c: char| {
+        c.is_whitespace()
+            || matches!(c,
+                '\0' | '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180e}'
+                | '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2065}' | '\u{206a}'..='\u{206f}' | '\u{2800}' | '\u{3164}'
+                | '\u{feff}' | '\u{ffa0}' | '\u{1d159}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0020}')
+    })
+}
+
+/// The text the global `TrimStrings` leaves of the input `key`, its keys joined with dots.
+pub fn trimmed<'a>(key: &str, text: &'a str) -> &'a str {
+    trimmed_but(TRIM_EXCEPT, key, text)
+}
+
+fn trimmed_but<'a>(except: &[&str], key: &str, text: &'a str) -> &'a str {
+    if except.iter().any(|pattern| crate::errors::str_is(pattern, key)) {
+        text
+    } else {
+        str_trim(text)
+    }
+}
+
+/// What the global `TrimStrings` and `ConvertEmptyStringsToNull` leave of the input `key`.
+pub fn cleaned(key: &str, v: Value) -> Value {
+    cleaned_but(TRIM_EXCEPT, key, v)
+}
+
+/// [`cleaned`], with the keys `TrimStrings` leaves as they are.
+pub fn cleaned_but(except: &[&str], key: &str, v: Value) -> Value {
+    match v {
+        Value::String(s) => match trimmed_but(except, key, &s) {
+            "" => Value::Null,
+            t if t.len() == s.len() => Value::String(s),
+            t => Value::String(t.to_owned()),
+        },
+        Value::Array(a) => Value::Array(
+            a.into_iter().enumerate().map(|(i, v)| cleaned_but(except, &format!("{key}.{i}"), v)).collect(),
+        ),
+        Value::Object(o) => Value::Object(
+            o.into_iter()
+                .map(|(k, v)| {
+                    let v = cleaned_but(except, &format!("{key}.{k}"), v);
+                    (k, v)
+                })
+                .collect(),
+        ),
+        other => other,
+    }
 }
 
 /// `is_string($x)` on an array value.
@@ -1633,12 +1717,182 @@ pub fn json_finite<T: ?Sized + serde::Serialize>(v: &T) -> laravel::Result<Value
         .map_err(|e| laravel::Error::new(laravel::http::StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
+/// A created model's JSON: the attributes PHP's model holds, `columns` in their order, without
+/// the row's other columns (`left`), then the relations loaded on it.
+pub fn json_held<T: ?Sized + serde::Serialize>(
+    model: &T,
+    columns: &[&str],
+    left: &[&str],
+) -> laravel::Result<Value> {
+    let Value::Object(mut row) = json_finite(model)? else {
+        return Err(not_translated("a model whose JSON isn't an object"));
+    };
+    let mut out = serde_json::Map::new();
+    for c in columns {
+        if let Some(v) = row.get_mut(*c) {
+            out.insert((*c).to_owned(), v.take());
+        }
+    }
+    for (k, v) in row {
+        if !columns.contains(&k.as_str()) && !left.contains(&k.as_str()) {
+            out.insert(k, v);
+        }
+    }
+    Ok(Value::Object(out))
+}
+
 /// PHP's `json_encode($value)` with no flags (v0.11): `/` escaped as `\\/`, every non-ASCII
 /// character as `\\uXXXX` (UTF-16), integers as written, floats with `serialize_precision=-1`
 /// (the shortest text that reads back the same, no `.0` for a whole number). What Eloquent
 /// stores for an `array` cast (`castAttributeAsJson`).
 pub fn php_json_encode(v: &Value) -> String {
     php_json_encode_flags(v, 0)
+}
+
+/// A JSON column's value under Eloquent's `array` or `json` cast. The column holds
+/// [`php_json_encode`]'s text (`castAttributeAsJson`) and the attribute is what
+/// `json_decode($text, true)` gives of it (`fromJson`), so a value written reads back as PHP
+/// reads it: `{}` is `[]`, keys `0..n` in order are a list, `1.0` is the integer 1. Text
+/// `json_decode` refuses is null.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PhpJson(Value);
+
+impl PhpJson {
+    /// The text PHP writes for it.
+    pub fn text(&self) -> String {
+        php_json_encode(&self.0)
+    }
+
+    /// `json_decode($text, true)`. Arrays nested deeper than serde_json reads answer 501.
+    fn read(text: &str) -> laravel::Result<Self> {
+        match serde_json::from_str(text) {
+            Ok(v) => Ok(Self(php_array(v))),
+            Err(e) if e.to_string().starts_with("recursion limit exceeded") => {
+                Err(not_translated("a JSON column nested deeper than 128 levels isn't read"))
+            }
+            Err(e) if e.to_string().starts_with("number out of range") => {
+                Err(not_translated("a JSON column's number past a float's range isn't read"))
+            }
+            Err(_) => Ok(Self(Value::Null)),
+        }
+    }
+}
+
+/// A decoded JSON value as PHP's arrays hold it.
+fn php_array(v: Value) -> Value {
+    match v {
+        Value::Number(n) if n.is_u64() && n.as_i64().is_none() => {
+            Value::from(n.as_f64().unwrap_or_default())
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(php_array).collect()),
+        Value::Object(map) => {
+            if map.keys().enumerate().all(|(i, k)| *k == i.to_string()) {
+                Value::Array(map.into_iter().map(|(_, x)| php_array(x)).collect())
+            } else {
+                Value::Object(map.into_iter().map(|(k, x)| (k, php_array(x))).collect())
+            }
+        }
+        other => other,
+    }
+}
+
+impl From<Value> for PhpJson {
+    fn from(v: Value) -> Self {
+        let v = php_array(v);
+        // As the attribute reads back; what can't be read back is kept as given.
+        Self::read(&php_json_encode(&v)).unwrap_or(Self(v))
+    }
+}
+
+/// A value given to a nullable column of an `array` cast, which leaves null as it is.
+pub fn opt_php_json(v: Value) -> Option<PhpJson> {
+    (!v.is_null()).then(|| PhpJson::from(v))
+}
+
+impl std::ops::Deref for PhpJson {
+    type Target = Value;
+
+    fn deref(&self) -> &Value {
+        &self.0
+    }
+}
+
+/// A model's JSON attribute as translated code holds it: the value, or an optional one.
+pub trait JsonOf {
+    type Out;
+    fn json_of(self) -> Self::Out;
+}
+
+impl JsonOf for PhpJson {
+    type Out = Value;
+    fn json_of(self) -> Value {
+        self.0
+    }
+}
+
+impl JsonOf for Option<PhpJson> {
+    type Out = Option<Value>;
+    fn json_of(self) -> Option<Value> {
+        self.map(|v| v.0)
+    }
+}
+
+/// [`JsonOf`] as a function.
+pub fn json_of<T: JsonOf>(v: T) -> T::Out {
+    v.json_of()
+}
+
+impl laravel::db::Nullable for PhpJson {
+    fn null() -> laravel::db::Value<'static> {
+        <String as laravel::db::Nullable>::null()
+    }
+}
+
+impl From<PhpJson> for laravel::db::Value<'_> {
+    fn from(v: PhpJson) -> Self {
+        (&v).into()
+    }
+}
+
+impl From<&PhpJson> for laravel::db::Value<'_> {
+    fn from(v: &PhpJson) -> Self {
+        if v.0.is_null() {
+            <String as laravel::db::Nullable>::null()
+        } else {
+            v.text().into()
+        }
+    }
+}
+
+impl From<&&PhpJson> for laravel::db::Value<'_> {
+    fn from(v: &&PhpJson) -> Self {
+        (*v).into()
+    }
+}
+
+impl laravel::db::Decode for PhpJson {
+    fn decode(row: &laravel::db::Row, index: usize) -> laravel::Result<Self> {
+        // SQLite may hold the text as a blob.
+        let text = String::decode(row, index).or_else(|e| {
+            Vec::<u8>::decode(row, index)
+                .ok()
+                .and_then(|b| String::from_utf8(b).ok())
+                .ok_or(e)
+        })?;
+        Self::read(&text)
+    }
+}
+
+impl serde::Serialize for PhpJson {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for PhpJson {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Value::deserialize(d).map(Self::from)
+    }
 }
 
 /// `json_encode`'s flags this encoder follows, with PHP's values (ext/json `php_json.h`).
@@ -3827,6 +4081,9 @@ mod mb_case_tests {
         }
     }
 }
+
+/// The input `TrimStrings` leaves as it is: Laravel's own and the app's (`*` for any text).
+const TRIM_EXCEPT: &[&str] = &["current_password", "password", "password_confirmation"];
 
 pub use self::float_param as db_float_param;
 

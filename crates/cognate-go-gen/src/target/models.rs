@@ -49,7 +49,7 @@ pub(super) fn loaded_relations_method(m: &Model) -> Option<String> {
 }
 
 /// The Go type of a column, pointer when nullable.
-fn field_type(t: &FieldType, nullable: bool) -> (String, bool) {
+pub(super) fn field_type(t: &FieldType, nullable: bool) -> (String, bool) {
     let (base, time) = match t {
         FieldType::I16 | FieldType::I32 | FieldType::I64 => ("int64", false),
         FieldType::F32 | FieldType::F64 => ("float64", false),

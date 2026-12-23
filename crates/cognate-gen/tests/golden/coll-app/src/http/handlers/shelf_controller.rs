@@ -29,8 +29,8 @@ pub async fn card(Params(code): Params<String>) -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn note(Params(code): Params<String>) -> laravel::Result<Response> {
     let book = match Book::query().filter(Book::title.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Book", Vec::new())) };
-    let entry = laravel::model::create!(TrailEntry { action: "noted".to_owned(), actor: "api".to_owned(), changes: Some(serde_json::json!({ "title": (crate::php::json_leaf(&(book.title.clone()))?), "path": ("a/b".to_owned()), "price": (crate::php::json_leaf(&(book.price))?) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(entry.id))?), "changes": (crate::php::json_finite(&(entry.changes.clone()))?) })).checked()?.with_status(201))
+    let entry = { let cognate_j0 = crate::php::opt_php_json(serde_json::json!({ "title": (crate::php::json_leaf(&(book.title.clone()))?), "path": ("a/b".to_owned()), "price": (crate::php::json_leaf(&(book.price))?) })); let mut cognate_row = laravel::model::create!(TrailEntry { action: "noted".to_owned(), actor: "api".to_owned(), changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(entry.id))?), "changes": (crate::php::json_finite(&(crate::php::json_of(entry.changes.clone())))?) })).checked()?.with_status(201))
 }
 
 /// PHP: `App\Http\Controllers\ShelfController@summary` (app/Http/Controllers/ShelfController.php:59).
@@ -108,13 +108,11 @@ pub async fn index() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::php_input::validate::<ShelfStoreInput>(
-        &mut request, ShelfStoreInput::PHP_ODD_KEYS, ShelfStoreInput::PHP_KEYS, ShelfStoreInput::PHP_QUERY_TEXT,
-    ).await?;
-    let shelf = laravel::model::create!(Shelf { name: data.name.clone(), opens_at: crate::php::opt_date_from_text(data.opens_at.clone())?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let data = crate::http::rules::validate::<ShelfStoreInput>(&mut request, &[]).await?;
+    let shelf = laravel::model::create!(Shelf { name: crate::http::rules::text("name", data.index("name")?)?, opens_at: crate::php::opt_date_from_text(crate::http::rules::opt_text("opens_at", data.value("opens_at")?)?)?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("name".to_owned(), serde_json::json!(shelf.name.clone())); cognate_raw.insert("opens_at".to_owned(), serde_json::json!(shelf.opens_at.map(crate::php::wall_text))); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(shelf.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(shelf.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(shelf.id)); serde_json::Value::Object(cognate_raw) };
     let _ = crate::app_code::book_observer_created_shelf(shelf.clone(), cognate_attributes.clone()).await?;
-    let count = match data.count.clone() { Some(value) => value, None => 1_i64 };
+    let count = match crate::http::rules::opt_int("count", data.value("count")?)? { Some(value) => value, None => 1_i64 };
     let mut made = 0_i64;
     let mut volume = 1_i64;
     while volume <= count {
@@ -135,11 +133,11 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
 pub async fn relabel(Params(name): Params<String>) -> laravel::Result<Response> {
     let mut shelf = match Shelf::query().filter(Shelf::name.eq(name.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", Vec::new())) };
     let cognate_was_shelf_labels = shelf.labels.clone();
-    shelf.labels = Some(serde_json::json!({ "en": (crate::php::json_leaf(&(name.clone()))?), "path": ("a/b".to_owned()) }));
-    if !crate::php::json_identical_opt(shelf.labels.as_ref(), cognate_was_shelf_labels.as_ref()) {
+    shelf.labels = crate::php::opt_php_json(serde_json::json!({ "en": (crate::php::json_leaf(&(name.clone()))?), "path": ("a/b".to_owned()) }));
+    if !crate::php::json_identical_opt(shelf.labels.as_deref(), cognate_was_shelf_labels.as_deref()) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
         laravel::model::update!(Shelf::query().filter(Shelf::id.eq(shelf.id)) { labels: shelf.labels.clone(), updated_at: cognate_now.clone() }).await?;
         shelf.updated_at = cognate_now;
     }
-    Ok(Json(serde_json::json!({ "labels": (crate::php::json_finite(&(shelf.labels.clone()))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "labels": (crate::php::json_finite(&(crate::php::json_of(shelf.labels.clone())))?) })).checked()?.into_response())
 }

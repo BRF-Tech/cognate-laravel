@@ -15,7 +15,7 @@ pub struct Crossing {
     pub port: String,
     pub minutes: i64,
     pub position: i64,
-    pub extras: Option<serde_json::Value>,
+    pub extras: Option<crate::php::PhpJson>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

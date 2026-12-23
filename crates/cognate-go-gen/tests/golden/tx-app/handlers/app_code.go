@@ -33,7 +33,6 @@ func AppInvoiceObserverCreated(r *web.Request, invoice models.Invoice) error {
 		return err
 	}
 	_ = cognate_go5
-	cognate_go2.UpdatedAt = php.FromDB(cognate_go4)
 	cognate_go2.Revision += cognate_go3
 	return nil
 }
@@ -60,14 +59,15 @@ func AppCheckoutReopen(r *web.Request, number string) (models.Order, error) {
 	cognate_go1 := number
 	cognate_go2 := int64(0)
 	cognate_go3 := "open"
-	cognate_go4, cognate_go5, err := php.FirstOrCreate[models.Order](r, "orders", db.Values{"number": cognate_go1}, db.Values{"total": cognate_go2, "status": cognate_go3, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))})
+	cognate_go4 := int64(0)
+	cognate_go5, cognate_go6, err := php.FirstOrCreate[models.Order](r, "orders", db.Values{"number": cognate_go1}, db.Values{"total": cognate_go2, "status": cognate_go3, "revision": cognate_go4, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))})
 	if err != nil {
 		return models.Order{}, err
 	}
-	_ = cognate_go5
-	order := cognate_go4
+	_ = cognate_go6
+	order := cognate_go5
 	_ = order
-	cognate_created_order := cognate_go5
+	cognate_created_order := cognate_go6
 	_ = cognate_created_order
 	if !(cognate_created_order) {
 		if err := AppCheckoutBump(r, &order); err != nil {

@@ -236,6 +236,12 @@
     },
     "unwired": {}
   },
+  "needs_php": [
+    {
+      "part": "tenancy",
+      "why": "PHP resolves the tenant"
+    }
+  ],
   "deferred": [
     {
       "kind": "feature tests (#[laravel::test])",

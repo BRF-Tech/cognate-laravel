@@ -130,7 +130,7 @@ func OrderControllerBill(r *web.Request, params []string) *web.Response {
 // Routes: `POST api/orders/{order}/confirm`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
+// - an app-level statement (body_app): AppS::Dispatch
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func OrderControllerConfirm(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

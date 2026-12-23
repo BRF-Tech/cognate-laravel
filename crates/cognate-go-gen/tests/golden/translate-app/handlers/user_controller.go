@@ -9,6 +9,7 @@ import (
 	"app/models"
 	"app/php"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -54,9 +55,42 @@ func UserControllerStore(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST users/{user}/password/{password}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func UserControllerPassword(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	user_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\User", params[0]))
+	}
+	_ = user_key
+	password := params[1]
+	_ = password
+	cognate_go1, err := php.Bind[models.User](r, user_key, "App\\Models\\User")
+	if err != nil {
+		return web.Fail(err)
+	}
+	user := cognate_go1
+	_ = user
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5, err := php.HashedCast(r, password)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go6 := cognate_go5
+	cognate_go2["password"] = cognate_go6
+	cognate_go3 = cognate_go3 || cognate_go6 != user.Password
+	if cognate_go3 {
+		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go7
+		if _, err := model.Query[models.User]().Where("id", "=", user.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		user.Password = cognate_go6
+		user.UpdatedAt = php.FromDB(cognate_go7)
+	}
+	cognate_go8, err := php.DecryptOpt(r, user.Note)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "note", Value: cognate_go8}}, 200)
 }

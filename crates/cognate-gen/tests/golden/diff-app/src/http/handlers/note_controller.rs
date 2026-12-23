@@ -41,7 +41,6 @@ pub async fn store() -> laravel::Result<Response> {
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - query on a relation of this kind at app/Http/Controllers/NoteController.php:65
 /// - ->…->delete() at app/Http/Controllers/NoteController.php:65
-/// - ->delete() at app/Http/Controllers/NoteController.php:66
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(note_key): Params<i64>) -> laravel::Result<Response> {
     let note = match Note::find(note_key).await? {
@@ -81,9 +80,7 @@ pub async fn update(Params(note_key): Params<i64>, mut request: laravel::http::R
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
-    let data = crate::http::php_input::validate::<NoteUpdateInput>(
-        &mut request, NoteUpdateInput::PHP_ODD_KEYS, NoteUpdateInput::PHP_KEYS, NoteUpdateInput::PHP_QUERY_TEXT,
-    ).await?;
+    let data = crate::http::rules::validate::<NoteUpdateInput>(&mut request, &[]).await?;
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NoteController.php:57, isn't translated (see cognate/report.json)"));
 }
 

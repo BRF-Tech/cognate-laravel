@@ -51,11 +51,39 @@ func TouchesControllerLeafCreate(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET|HEAD api/touches/{code}/leafUpdate`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TouchesControllerLeafUpdate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Leaf]().Where("label", "=", code), "App\\Models\\Leaf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go1
+	_ = row
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := code
+	cognate_go2["label"] = cognate_go5
+	cognate_go3 = cognate_go3 || cognate_go5 != row.Label
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Leaf]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Label = cognate_go5
+		row.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Leaf]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.Count(r, model.Query[models.Book]().Where("label", "=", code).WhereNotNull("updated_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go7}, {Key: "touched", Value: cognate_go8}}, 200)
 }
 
 // TouchesControllerPageCreate is PHP's `App\Http\Controllers\TouchesController@pageCreate` (app/Http/Controllers/TouchesController.php:14).
@@ -115,7 +143,6 @@ func TouchesControllerPageIncrement(r *web.Request, params []string) *web.Respon
 		return web.Fail(err)
 	}
 	_ = cognate_go4
-	row.UpdatedAt = php.FromDB(cognate_go3)
 	row.Hits += cognate_go2
 	cognate_go5, err := php.Count(r, model.Query[models.Page]().Where("label", "=", code))
 	if err != nil {
@@ -132,11 +159,26 @@ func TouchesControllerPageIncrement(r *web.Request, params []string) *web.Respon
 //
 // Routes: `GET|HEAD api/touches/{code}/pageMass`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query that ends this way: QEnd::Update
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TouchesControllerPageMass(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1 := int64(2)
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3, err := model.Query[models.Page]().Where("label", "=", code).Update(r, db.Values{"hits": cognate_go1, "updated_at": cognate_go2})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go3
+	cognate_go4, err := php.Count(r, model.Query[models.Page]().Where("label", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go5, err := php.Count(r, model.Query[models.Book]().Where("label", "=", code).WhereNotNull("updated_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go4}, {Key: "touched", Value: cognate_go5}}, 200)
 }
 
 // TouchesControllerPageSame is PHP's `App\Http\Controllers\TouchesController@pageSame` (app/Http/Controllers/TouchesController.php:51).

@@ -19,7 +19,7 @@ pub struct Heirlet {
     pub hnote: Option<String>,
     #[serde(skip)]
     pub hpin: Option<PasswordHash>,
-    pub hlist: Option<serde_json::Value>,
+    pub hlist: Option<crate::php::PhpJson>,
     pub hat: Option<DbTime>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,

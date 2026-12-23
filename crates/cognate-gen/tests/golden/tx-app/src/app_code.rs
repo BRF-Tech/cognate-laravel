@@ -18,10 +18,9 @@ pub async fn invoice_observer_created(mut invoice: Invoice) -> laravel::Result<(
         return Ok(());
     };
     {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
+        let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = 1_i64;
-        laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { updated_at: cognate_v0.clone(), revision += cognate_a0 }).await?;
-        order.updated_at = cognate_v0.into();
+        laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { updated_at: cognate_r0, revision += cognate_a0 }).await?;
         order.revision += cognate_a0;
     }
     return Ok(());
@@ -56,7 +55,7 @@ pub async fn checkout_place(mut number: String, mut total: i64) -> laravel::Resu
 
 /// PHP: `App\Services\Checkout::reopen` (app/Services/Checkout.php:30).
 pub async fn checkout_reopen(mut number: String) -> laravel::Result<Order> {
-    let (mut order, cognate_created_order) = { let cognate_f0 = number.clone(); let cognate_v0 = 0_i64; let cognate_v1 = "open".to_owned(); let (cognate_upserted, cognate_created) = match Order::first_or_create(Order::number.eq(cognate_f0.clone()), laravel::model::create!(Order { total: cognate_v0.clone(), status: cognate_v1.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; (cognate_upserted, cognate_created) };
+    let (mut order, cognate_created_order) = { let cognate_f0 = number.clone(); let cognate_v0 = 0_i64; let cognate_v1 = "open".to_owned(); let cognate_v2 = 0_i64; let (cognate_upserted, cognate_created) = match Order::first_or_create(Order::number.eq(cognate_f0.clone()), laravel::model::create!(Order { total: cognate_v0.clone(), status: cognate_v1.clone(), revision: cognate_v2.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; (cognate_upserted, cognate_created) };
     if !cognate_created_order {
         let _ = { crate::app_code::checkout_bump(std::borrow::BorrowMut::<Order>::borrow_mut(&mut order)).await? };
     }

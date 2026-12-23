@@ -78,8 +78,7 @@ func NoteControllerIndex(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/notes/{id}/archive`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/NoteController.php:21` (its first write); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func NoteControllerArchive(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -100,7 +99,12 @@ func NoteControllerArchive(r *web.Request, params []string) *web.Response {
 	}
 	cognate_go3 := *note
 	_ = cognate_go3
-	return php.NotTranslated()
+	cognate_go4, err := model.Query[models.Note]().Where("id", "=", cognate_go3.ID).Delete(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go4
+	return php.NoContent()
 }
 
 // NoteControllerSeen is PHP's `App\Http\Controllers\NoteController@seen` (app/Http/Controllers/NoteController.php:27).

@@ -76,8 +76,8 @@
   "coverage": {
     "methods_total": 21,
     "methods_translated": 12,
-    "expressions_total": 364,
-    "expressions_translated": 197
+    "expressions_total": 368,
+    "expressions_translated": 199
   },
   "units": [
     {
@@ -252,7 +252,7 @@
           "class": "not_yet",
           "construct": "laravel-go: an app-level statement (body_app)",
           "location": "app/Http/Controllers/OrderController.php:24",
-          "evidence": "AppS::Fill"
+          "evidence": "AppS::Dispatch"
         }
       ],
       "file": "routes/api.go",
@@ -317,7 +317,7 @@
           "class": "not_yet",
           "construct": "laravel-go: an app-level statement (body_app)",
           "location": "app/Http/Controllers/OrderController.php:24",
-          "evidence": "AppS::Fill"
+          "evidence": "AppS::Dispatch"
         }
       ],
       "file": "handlers/order_controller.go",
@@ -532,7 +532,7 @@
       "file": "services/services.go",
       "source": "app/Services/Checkout.php:11",
       "details": {
-        "expressions": 51,
+        "expressions": 53,
         "expressions_translated": 0,
         "methods": 4,
         "methods_translated": 1
@@ -614,8 +614,8 @@
       "file": "handlers/app_code.go",
       "source": "app/Services/Checkout.php:30",
       "details": {
-        "expressions": 18,
-        "expressions_translated": 18,
+        "expressions": 20,
+        "expressions_translated": 20,
         "methods": 1,
         "methods_translated": 1,
         "rust": "checkout_reopen"

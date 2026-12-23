@@ -11,6 +11,7 @@ import (
 	"io"
 	"math"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -53,6 +54,57 @@ func (o *Object) Set(key string, value any) {
 // Arrayable is a value with its own array form, as Eloquent's toArray() gives a model's.
 type Arrayable interface {
 	PHPArray() Object
+}
+
+// Held is a created model's array: the attributes PHP's model holds, columns in their order,
+// without the row's other columns (left), then the relations loaded on it. A model the request
+// found (created is false) has every column.
+func Held(model Arrayable, created bool, columns, left []string) Object {
+	row := model.PHPArray()
+	if !created {
+		return row
+	}
+	out := make(Object, 0, len(row))
+	for _, c := range columns {
+		if v, ok := row.Get(c); ok {
+			out = append(out, Pair{Key: c, Value: v})
+		}
+	}
+	for _, p := range row {
+		if !slices.Contains(columns, p.Key) && !slices.Contains(left, p.Key) {
+			out = append(out, p)
+		}
+	}
+
+	return out
+}
+
+// HeldMoved is a model's JSON with the column key after the ones in before unless the array had it
+// when the body set it (there): PHP's array then keeps its place.
+func HeldMoved(row Object, key string, before []string, there bool) Object {
+	at := slices.IndexFunc(row, func(p Pair) bool { return p.Key == key })
+	if there || at < 0 {
+		return row
+	}
+	moved := row[at]
+	row = slices.Delete(row, at, at+1)
+	to := 0
+	for i, p := range row {
+		if slices.Contains(before, p.Key) {
+			to = i + 1
+		}
+	}
+
+	return slices.Insert(row, to, moved)
+}
+
+// HeldSent is a model's JSON without the columns the request left out.
+func HeldSent(row Object, sent map[string]bool) Object {
+	return slices.DeleteFunc(row, func(p Pair) bool {
+		there, ok := sent[p.Key]
+
+		return ok && !there
+	})
 }
 
 // JSONColumn is a JSON column as Eloquent's `array` cast reads it (fromJson(): null for an empty
@@ -195,7 +247,8 @@ func JSONCastPtr(v any, class, key string) (*string, error) {
 	if check.msg != "" {
 		return nil, Thrown("Unable to encode attribute ["+key+"] for model ["+class+"] to JSON: "+check.msg+".", JSONEncodingException...)
 	}
-	text := JSONEncode(v, 0)
+	// PHP's array: a list when its keys are 0..n-1 in order.
+	text := JSONEncode(phpArray(v), 0)
 
 	return &text, nil
 }

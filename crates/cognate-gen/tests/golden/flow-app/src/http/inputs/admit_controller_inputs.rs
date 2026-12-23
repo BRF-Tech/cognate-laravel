@@ -8,28 +8,35 @@
 use laravel::http::Request;
 use laravel::validation::ValidatesRequest;
 
+use crate::http::rules::{Input, Rule, Rules};
+
 /// From `$request->validate([...])` in `App\Http\Controllers\AdmitController@store` (app/Http/Controllers/AdmitController.php:18).
 ///
 /// cognate: decision `D-1` (fixture, 2026-12-03; `--decisions`): left to the route's middleware: `authorize` lets the request through only when
 /// one of them did (App\Http\Middleware\ResolveClient). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
 #[laravel::input]
 pub struct AdmitStoreInput {
-    #[validate(required, max_length(40))]
-    pub holder: String,
-    #[validate(required, max_length(40))]
-    pub code: String,
-    #[validate(max_length(100))]
-    pub note: Option<String>,
+    pub holder: Option<serde_json::Value>,
+    pub code: Option<serde_json::Value>,
+    pub note: Option<serde_json::Value>,
 }
 
-impl AdmitStoreInput {
-    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
-    pub const PHP_ODD_KEYS: bool = false;
-    /// The PHP field names consumed by this validator.
-    pub const PHP_KEYS: &'static [&'static str] = &["holder", "code", "note"];
-    /// All fields are plain text with request-independent checks.
-    pub const PHP_QUERY_TEXT: bool = false;
+impl Input for AdmitStoreInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("holder", &[Rule::Text("required"), Rule::Text("string"), Rule::Text("max:40")]),
+            ("code", &[Rule::Text("required"), Rule::Text("string"), Rule::Text("max:40")]),
+            ("note", &[Rule::Text("nullable"), Rule::Text("string"), Rule::Text("max:100")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
 }
 
 impl ValidatesRequest for AdmitStoreInput {

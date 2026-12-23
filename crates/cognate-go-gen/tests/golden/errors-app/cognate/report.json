@@ -23,9 +23,9 @@
   "summary": {
     "units": 770,
     "by_status": {
-      "generated": 102,
+      "generated": 118,
       "kept-in-PHP": 17,
-      "partial": 651
+      "partial": 635
     },
     "by_kind": {
       "command": {
@@ -45,8 +45,8 @@
         "partial": 2
       },
       "handler": {
-        "generated": 45,
-        "partial": 320
+        "generated": 53,
+        "partial": 312
       },
       "job": {
         "partial": 1
@@ -66,15 +66,15 @@
         "partial": 5
       },
       "route": {
-        "generated": 45,
-        "partial": 320
+        "generated": 53,
+        "partial": 312
       }
     }
   },
   "routes": {
     "total": 365,
     "registered": 365,
-    "complete": 45,
+    "complete": 53,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 120,
@@ -157,9 +157,8 @@
       "not translated yet: call of `Sievelet::codeRows()`, not translated": 1,
       "not translated yet: call of `Trashlet::codeRows()`, not translated": 1,
       "not translated yet: get() of the columns of a time column without a date cast": 1,
-      "not translated yet: laravel-go: a query that ends this way": 1,
       "not translated yet: laravel-go: an app-level expression (body_app)": 3,
-      "not translated yet: laravel-go: an app-level statement (body_app)": 11,
+      "not translated yet: laravel-go: an app-level statement (body_app)": 3,
       "not translated yet: laravel-go: an upsert whose model has observers": 1,
       "not translated yet: pluck() of a column whose cast isn't modelled here yet": 6,
       "not translated yet: pluck() of a time column without a date cast": 1,
@@ -179,9 +178,9 @@
   },
   "coverage": {
     "methods_total": 372,
-    "methods_translated": 53,
+    "methods_translated": 62,
     "expressions_total": 2605,
-    "expressions_translated": 524
+    "expressions_translated": 613
   },
   "lang": {
     "locales": [
@@ -3356,18 +3355,10 @@
     {
       "kind": "route",
       "id": "route:POST chronlets/{chronlet}/update-created_at",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:223",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST chronlets/{chronlet}/update-created_at",
         "php": "App\\Http\\Controllers\\ChronletController@updateCreatedAt"
       }
@@ -3389,18 +3380,10 @@
     {
       "kind": "route",
       "id": "route:POST chronlets/{chronlet}/update-jstamp",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:25",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST chronlets/{chronlet}/update-jstamp",
         "php": "App\\Http\\Controllers\\ChronletController@updateJstamp"
       }
@@ -3408,18 +3391,10 @@
     {
       "kind": "route",
       "id": "route:POST chronlets/{chronlet}/update-jstamp-null",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:237",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST chronlets/{chronlet}/update-jstamp-null",
         "php": "App\\Http\\Controllers\\ChronletController@updateJstampNull"
       }
@@ -3431,14 +3406,6 @@
       "reasons": [
         "See `handler:App\\Http\\Controllers\\ChronletController@updateJstampText` for the scope of the 501 response."
       ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:244",
-          "evidence": "AppS::Fill"
-        }
-      ],
       "file": "routes/web.go",
       "details": {
         "body": "stub",
@@ -3449,18 +3416,10 @@
     {
       "kind": "route",
       "id": "route:POST chronlets/{chronlet}/update-kstamp",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:47",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST chronlets/{chronlet}/update-kstamp",
         "php": "App\\Http\\Controllers\\ChronletController@updateKstamp"
       }
@@ -3468,18 +3427,10 @@
     {
       "kind": "route",
       "id": "route:POST chronlets/{chronlet}/update-label-jstamp",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:259",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST chronlets/{chronlet}/update-label-jstamp",
         "php": "App\\Http\\Controllers\\ChronletController@updateLabelJstamp"
       }
@@ -4389,18 +4340,10 @@
     {
       "kind": "route",
       "id": "route:POST lockers/{id}/query-update-label",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query that ends this way",
-          "location": "app/Http/Controllers/LockerController.php:60",
-          "evidence": "QEnd::Update"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST lockers/{id}/query-update-label",
         "php": "App\\Http\\Controllers\\LockerController@queryUpdateLabel"
       }
@@ -4640,18 +4583,10 @@
     {
       "kind": "route",
       "id": "route:POST lockers/{locker}/update-label",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/LockerController.php:46",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST lockers/{locker}/update-label",
         "php": "App\\Http\\Controllers\\LockerController@updateLabel"
       }
@@ -4659,18 +4594,10 @@
     {
       "kind": "route",
       "id": "route:POST lockers/{locker}/update-pin",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/LockerController.php:454",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST lockers/{locker}/update-pin",
         "php": "App\\Http\\Controllers\\LockerController@updatePin"
       }
@@ -7079,22 +7006,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ChronletController@updateCreatedAt",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:223",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/chronlet_controller.go",
       "source": "app/Http/Controllers/ChronletController.php:223",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -7132,43 +7051,27 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ChronletController@updateJstamp",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:25",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/chronlet_controller.go",
       "source": "app/Http/Controllers/ChronletController.php:25",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ChronletController@updateJstampNull",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:237",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/chronlet_controller.go",
       "source": "app/Http/Controllers/ChronletController.php:237",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -7176,7 +7079,6 @@
       "id": "handler:App\\Http\\Controllers\\ChronletController@updateJstampText",
       "status": "partial",
       "reasons": [
-        "The handler returns 501 before running any checks in the body.",
         "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
       ],
       "gaps": [
@@ -7185,63 +7087,41 @@
           "construct": "text written to a date column in a form only strtotime() reads",
           "location": "app/Http/Controllers/ChronletController.php:246",
           "evidence": "`jstamp`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads `Y-m-d`, `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z`/offset, as PHP stores them (the text's own wall time), and answers 501 for other text"
-        },
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:244",
-          "evidence": "AppS::Fill"
         }
       ],
       "file": "handlers/chronlet_controller.go",
       "source": "app/Http/Controllers/ChronletController.php:244",
       "details": {
         "expressions": 11,
-        "expressions_translated": 0,
+        "expressions_translated": 11,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ChronletController@updateKstamp",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:47",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/chronlet_controller.go",
       "source": "app/Http/Controllers/ChronletController.php:47",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ChronletController@updateLabelJstamp",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/ChronletController.php:259",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/chronlet_controller.go",
       "source": "app/Http/Controllers/ChronletController.php:259",
       "details": {
         "expressions": 11,
-        "expressions_translated": 0,
+        "expressions_translated": 11,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -10225,22 +10105,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateLabel",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query that ends this way",
-          "location": "app/Http/Controllers/LockerController.php:60",
-          "evidence": "QEnd::Update"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/locker_controller.go",
       "source": "app/Http/Controllers/LockerController.php:60",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0,
+        "expressions_translated": 13,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -10965,43 +10837,27 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LockerController@updateLabel",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/LockerController.php:46",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/locker_controller.go",
       "source": "app/Http/Controllers/LockerController.php:46",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LockerController@updatePin",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/LockerController.php:454",
-          "evidence": "AppS::Fill"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/locker_controller.go",
       "source": "app/Http/Controllers/LockerController.php:454",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0,
+        "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -13798,6 +13654,12 @@
         },
         {
           "class": "not_yet",
+          "construct": "JSON of a model the request created",
+          "location": "app/Http/Controllers/TimeletController.php:55",
+          "evidence": "`Timelet`: `ustamp`: PHP keeps a Opt(Str) given to a Timestamp column as given"
+        },
+        {
+          "class": "not_yet",
           "construct": "JSON of a model with a time column without a date cast",
           "location": "app/Http/Controllers/TimeletController.php:55",
           "evidence": "`timelets.ustamp` (no date cast), `timelets.rstamp` (no date cast), `timelets.udate` (no date cast): PHP shows the text as stored, and the generated model holds a point in time"
@@ -15662,12 +15524,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: an app-level statement (body_app)",
-      "count": 22,
-      "first": "app/Http/Controllers/ChronletController.php:223"
-    },
-    {
-      "class": "not_yet",
       "construct": "->save()",
       "count": 17,
       "first": "app/Http/Controllers/BinletController.php:38"
@@ -15761,6 +15617,12 @@
       "construct": "laravel-go: an app-level expression (body_app)",
       "count": 6,
       "first": "app/Http/Controllers/HeirletController.php:81"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go: an app-level statement (body_app)",
+      "count": 6,
+      "first": "app/Http/Controllers/HeirletController.php:65"
     },
     {
       "class": "not_yet",
@@ -15962,12 +15824,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: a query that ends this way",
-      "count": 2,
-      "first": "app/Http/Controllers/LockerController.php:60"
-    },
-    {
-      "class": "not_yet",
       "construct": "laravel-go: an upsert whose model has observers",
       "count": 2,
       "first": "app/Http/Controllers/HeirletController.php:31"
@@ -16151,6 +16007,12 @@
       "construct": "Heaplet::withTrashed()->get()",
       "count": 1,
       "first": "app/Http/Controllers/HeapletController.php:88"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model the request created",
+      "count": 1,
+      "first": "app/Http/Controllers/TimeletController.php:55"
     },
     {
       "class": "not_yet",
