@@ -2015,7 +2015,8 @@ impl Conv<'_> {
                 if let Some(at) = self.loop_vars.iter().rposition(|l| l == v) {
                     return self.loops.get(at)?.clone();
                 }
-                let own = self.mode.component || self.scoped.contains(v) || self.php_vars.contains(v);
+                let own =
+                    self.mode.component || self.scoped.contains(v) || self.php_vars.contains(v);
                 (!own).then(|| (v.clone(), String::new()))
             }
             Expr::Prop { object, name, .. } => {
@@ -2102,7 +2103,11 @@ impl Conv<'_> {
                 "isNotEmpty" => return Some(format!("(({})|length != 0)", read(self, "items"))),
                 "total" | "lastPage" => {
                     self.result.counted_pages.insert(var.to_owned());
-                    let key = if method == "total" { method } else { "last_page" };
+                    let key = if method == "total" {
+                        method
+                    } else {
+                        "last_page"
+                    };
                     return Some(read(self, key));
                 }
                 _ => {}
@@ -2616,9 +2621,11 @@ fn is_variable(name: &str) -> bool {
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// The attributes of a component tag from the end of its name, the index after its `>`, and
-/// whether it closes itself.
-fn tag_attributes(s: &str) -> Result<(Vec<(String, Attribute)>, usize, bool), String> {
+/// A component tag's attributes, the index after its `>`, and whether it closes itself.
+type TagAttributes = (Vec<(String, Attribute)>, usize, bool);
+
+/// The attributes of a component tag from the end of its name.
+fn tag_attributes(s: &str) -> Result<TagAttributes, String> {
     let mut out = Vec::new();
     let mut i = 0;
     loop {

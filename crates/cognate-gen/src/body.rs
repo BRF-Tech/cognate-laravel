@@ -4829,7 +4829,14 @@ impl T<'_, '_> {
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
-                    let deep = match self.view_paths(line, k, &i.value, &ty, &entry.paths, &entry.source) {
+                    let deep = match self.view_paths(
+                        line,
+                        k,
+                        &i.value,
+                        &ty,
+                        &entry.paths,
+                        &entry.source,
+                    ) {
                         Some(d) => d,
                         None => {
                             ok = false;
@@ -5085,7 +5092,11 @@ impl T<'_, '_> {
         };
         let mut found = std::collections::BTreeSet::new();
         for m in view_models(app, tys) {
-            for r in m.relations.iter().filter(|r| untraced.contains(&r.php_name)) {
+            for r in m
+                .relations
+                .iter()
+                .filter(|r| untraced.contains(&r.php_name))
+            {
                 found.insert(format!("`{}::{}`", m.name, r.php_name));
             }
         }
