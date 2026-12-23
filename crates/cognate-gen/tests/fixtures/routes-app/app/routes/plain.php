@@ -74,3 +74,43 @@ Route::middleware('api')->group(function () {
     Route::put('api/chests/{chest}', [\App\Http\Controllers\ChestController::class, 'update']);
     Route::put('api/chests/{chest}/move', [\App\Http\Controllers\ChestController::class, 'move']);
 });
+
+// Handlers that return API resources.
+Route::middleware('api')->controller(\App\Http\Controllers\ShelfController::class)->group(function (): void {
+    Route::get('api/shelves', 'index');
+    Route::post('api/shelves', 'store');
+    Route::get('api/books', 'books');
+    Route::get('api/shelves/{shelf}', 'show');
+    Route::patch('api/shelves/{shelf}', 'rename');
+    Route::get('api/shelves/{shelf}/full', 'full');
+    Route::get('api/shelves/{shelf}/loaded', 'loaded');
+    Route::get('api/shelves/{shelf}/inside', 'inside');
+    Route::get('api/shelves/{shelf}/more', 'more');
+    Route::get('api/shelves/{shelf}/accepted', 'accepted');
+    Route::get('api/rooms/{room}', 'room');
+});
+
+// Handlers that answer with a page of models.
+Route::middleware('api')->controller(\App\Http\Controllers\BookPageController::class)->group(function (): void {
+    Route::get('api/pages/books', 'books');
+    Route::get('api/pages/own', 'own');
+    Route::get('api/pages/shelves/{shelf}', 'json');
+    Route::get('api/pages/kept', 'kept');
+    Route::get('api/pages/simple', 'simple');
+    Route::get('api/pages/rest', 'rest');
+});
+
+// Redirects that read and write the session.
+Route::middleware('web')->controller(\App\Http\Controllers\FlashController::class)->group(function (): void {
+    Route::get('flash/done', 'done')->name('flash.done');
+    Route::get('flash/named/{who}', 'named');
+    Route::get('flash/helper', 'helper');
+    Route::get('flash/facade', 'facade');
+    Route::get('flash/back', 'back');
+    Route::get('flash/plain-back', 'plainBack');
+    Route::get('flash/input', 'input');
+    Route::get('flash/refuse', 'refuse');
+    Route::get('flash/message', 'message');
+    Route::get('flash/store', 'store');
+    Route::get('flash/intended', 'intended');
+});

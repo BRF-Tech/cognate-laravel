@@ -4,11 +4,34 @@
 package routes
 
 import (
+	"app/handlers"
+	"app/php"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 )
 
 // Web registers the routes in PHP's `web` group (sessions, encrypted cookies, CSRF).
 func Web(route *routing.Router, _ *config.Config) {
-	_ = route
+	// GET|HEAD flash/back (App\Http\Controllers\FlashController@back)
+	route.Get("/flash/back", php.Params(handlers.FlashControllerBack))
+	// GET|HEAD flash/done (App\Http\Controllers\FlashController@done)
+	route.Get("/flash/done", php.Params(handlers.FlashControllerDone)).Name("flash.done")
+	// GET|HEAD flash/facade (App\Http\Controllers\FlashController@facade)
+	route.Get("/flash/facade", php.Params(handlers.FlashControllerFacade))
+	// GET|HEAD flash/helper (App\Http\Controllers\FlashController@helper)
+	route.Get("/flash/helper", php.Params(handlers.FlashControllerHelper))
+	// GET|HEAD flash/input (App\Http\Controllers\FlashController@input)
+	route.Get("/flash/input", php.Params(handlers.FlashControllerInput))
+	// GET|HEAD flash/intended (App\Http\Controllers\FlashController@intended)
+	route.Get("/flash/intended", php.Params(handlers.FlashControllerIntended))
+	// GET|HEAD flash/message (App\Http\Controllers\FlashController@message)
+	route.Get("/flash/message", php.Params(handlers.FlashControllerMessage))
+	// GET|HEAD flash/named/{who} (App\Http\Controllers\FlashController@named)
+	route.Get("/flash/named/{who}", php.Params(handlers.FlashControllerNamed, "who"))
+	// GET|HEAD flash/plain-back (App\Http\Controllers\FlashController@plainBack)
+	route.Get("/flash/plain-back", php.Params(handlers.FlashControllerPlainBack))
+	// GET|HEAD flash/refuse (App\Http\Controllers\FlashController@refuse)
+	route.Get("/flash/refuse", php.Params(handlers.FlashControllerRefuse))
+	// GET|HEAD flash/store (App\Http\Controllers\FlashController@store)
+	route.Get("/flash/store", php.Params(handlers.FlashControllerStore))
 }

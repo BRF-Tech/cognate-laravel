@@ -26,11 +26,14 @@ pub async fn listed() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/v1/shrouds-paged`.
 ///
-/// cognate: body not translated (not translated yet: Shroud::query()->paginate()).
-/// - Shroud::query()->paginate() at app/Http/Controllers/ShroudController.php:58
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn paged() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\ShroudController@paged isn't translated (see cognate/report.json)"))
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/ShroudController.php:58` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - JSON of a model its own code serializes at app/Http/Controllers/ShroudController.php:58
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn paged(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let cognate_cognate_paginator_page = { let cognate_size = 10_i64; let cognate_total = i64::try_from(Shroud::query().count().await?).unwrap_or(i64::MAX); crate::http::page::state(&mut request, cognate_total, cognate_size, 3, false, "&laquo; Previous".to_owned(), "Next &raquo;".to_owned()).await? };
+    let cognate_paginator = Shroud::query().offset(crate::http::page::offset(&cognate_cognate_paginator_page)).limit(crate::http::page::limit(&cognate_cognate_paginator_page)).get().await?;
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShroudController.php:58, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@resources` (app/Http/Controllers/ShroudController.php:66).

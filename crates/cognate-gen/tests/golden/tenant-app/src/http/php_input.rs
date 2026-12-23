@@ -414,6 +414,7 @@ pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
     (&["POST"], "/api/v1/notes/{id}/archive", None),
     (&["POST"], "/api/v1/scabbards/validatedStore", None),
     (&["POST"], "/api/v1/shoals", None),
+    (&["GET", "HEAD"], "/api/v1/shrouds-paged", None),
 ];
 
 /// The rules above on laravel-rust itself (the version this app pins): which source PHP reads

@@ -340,7 +340,16 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         E::Func(_, args) => each_call_in_list(args, f),
         E::JsonResponse { value, status: _ } => each_call(value, f),
         E::Text { value, status: _ } => each_call(value, f),
-        E::Redirect { to, status: _ } => each_call(to, f),
+        E::Redirect {
+            to,
+            status: _,
+            flash,
+        } => {
+            each_call(to, f);
+            for value in flash.iter().flat_map(super::redirect::Flash::values) {
+                each_call(value, f);
+            }
+        }
         E::NoContent => {}
         E::Some(x) => each_call(x, f),
         E::View {
@@ -584,6 +593,18 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             }
         }
         AppE::InputValue(_) => {}
+        AppE::PageState {
+            total,
+            per_page,
+            sides: _,
+            query: _,
+            previous,
+            next,
+        } => {
+            for x in [total, per_page, previous, next] {
+                each_call(x, f);
+            }
+        }
         AppE::RecordNew { ty: _, fields } => each_call_in_pairs(fields, f),
         AppE::RecordField { base, field: _ } => each_call(base, f),
         // `new X(..)` of literals (`exceptions::ExcLit`): no body expression.
@@ -717,6 +738,7 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
     }
     match end {
         QEnd::Get => {}
+        QEnd::Page(x, _) => each_call(x, f),
         QEnd::First => {}
         QEnd::FirstOrFail => {}
         QEnd::Count => {}

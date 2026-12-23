@@ -12,5 +12,26 @@ use laravel::prelude::*;
 use crate::http::{handlers, middleware};
 
 pub fn routes(route: &mut Router) {
-    let _ = route;
+    // GET|HEAD flash/back
+    route.get("/flash/back", handlers::flash_controller::back);
+    // GET|HEAD flash/done (name: flash.done)
+    route.get("/flash/done", handlers::flash_controller::done);
+    // GET|HEAD flash/facade
+    route.get("/flash/facade", handlers::flash_controller::facade);
+    // GET|HEAD flash/helper
+    route.get("/flash/helper", handlers::flash_controller::helper);
+    // GET|HEAD flash/input
+    route.get("/flash/input", handlers::flash_controller::input);
+    // GET|HEAD flash/intended
+    route.get("/flash/intended", handlers::flash_controller::intended);
+    // GET|HEAD flash/message
+    route.get("/flash/message", handlers::flash_controller::message);
+    // GET|HEAD flash/named/{who}
+    route.get("/flash/named/{who}", handlers::flash_controller::named);
+    // GET|HEAD flash/plain-back
+    route.get("/flash/plain-back", handlers::flash_controller::plain_back);
+    // GET|HEAD flash/refuse
+    route.get("/flash/refuse", handlers::flash_controller::refuse);
+    // GET|HEAD flash/store
+    route.get("/flash/store", handlers::flash_controller::store);
 }

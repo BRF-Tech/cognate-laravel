@@ -16,14 +16,14 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 2,
+      "tables": 5,
       "views": 0
     }
   },
   "summary": {
-    "units": 121,
+    "units": 183,
     "by_status": {
-      "generated": 111,
+      "generated": 173,
       "partial": 10
     },
     "by_kind": {
@@ -37,20 +37,20 @@
         "generated": 1
       },
       "handler": {
-        "generated": 47,
+        "generated": 75,
         "partial": 4
       },
       "input": {
-        "generated": 11
+        "generated": 14
       },
       "migration": {
         "generated": 1
       },
       "model": {
-        "generated": 2
+        "generated": 5
       },
       "route": {
-        "generated": 46,
+        "generated": 74,
         "partial": 6
       },
       "service": {
@@ -59,9 +59,9 @@
     }
   },
   "routes": {
-    "total": 52,
-    "registered": 52,
-    "complete": 46,
+    "total": 80,
+    "registered": 80,
+    "complete": 74,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: form request parameter": 1,
@@ -72,10 +72,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 51,
-    "methods_translated": 47,
-    "expressions_total": 373,
-    "expressions_translated": 330
+    "methods_total": 79,
+    "methods_translated": 75,
+    "expressions_total": 610,
+    "expressions_translated": 567
   },
   "units": [
     {
@@ -91,6 +91,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Book",
+      "status": "generated",
+      "file": "src/models/book.rs",
+      "source": "app/Models/Book.php",
+      "details": {
+        "fields": 6,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Chest",
       "status": "generated",
       "file": "src/models/chest.rs",
@@ -101,12 +112,34 @@
       }
     },
     {
+      "kind": "model",
+      "id": "model:App\\Models\\Room",
+      "status": "generated",
+      "file": "src/models/room.rs",
+      "source": "app/Models/Room.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Shelf",
+      "status": "generated",
+      "file": "src/models/shelf.rs",
+      "source": "app/Models/Shelf.php",
+      "details": {
+        "fields": 5,
+        "relations": 2
+      }
+    },
+    {
       "kind": "migration",
       "id": "migration:base",
       "status": "generated",
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 2,
+        "tables": 5,
         "views": 0
       }
     },
@@ -129,6 +162,318 @@
         "body": "translated",
         "diff_key": "DELETE route-methods/kites/{kite}",
         "php": "App\\Http\\Controllers\\KiteController@destroy"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/books",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShelfController.php:20",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/books",
+        "php": "App\\Http\\Controllers\\ShelfController@books"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/pages/books",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookPageController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/pages/books",
+        "php": "App\\Http\\Controllers\\BookPageController@books"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/pages/kept",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookPageController.php:31",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/pages/kept",
+        "php": "App\\Http\\Controllers\\BookPageController@kept"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/pages/own",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookPageController.php:21",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/pages/own",
+        "php": "App\\Http\\Controllers\\BookPageController@own"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/pages/rest",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookPageController.php:41",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/pages/rest",
+        "php": "App\\Http\\Controllers\\BookPageController@rest"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/pages/shelves/{shelf}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookPageController.php:26",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/pages/shelves/{shelf}",
+        "php": "App\\Http\\Controllers\\BookPageController@json"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/pages/simple",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookPageController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/pages/simple",
+        "php": "App\\Http\\Controllers\\BookPageController@simple"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/rooms/{room}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShelfController.php:74",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/rooms/{room}",
+        "php": "App\\Http\\Controllers\\ShelfController@room"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/shelves",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShelfController.php:15",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/shelves",
+        "php": "App\\Http\\Controllers\\ShelfController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/shelves/{shelf}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShelfController.php:27",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/shelves/{shelf}",
+        "php": "App\\Http\\Controllers\\ShelfController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/shelves/{shelf}/accepted",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShelfController.php:69",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/shelves/{shelf}/accepted",
+        "php": "App\\Http\\Controllers\\ShelfController@accepted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/shelves/{shelf}/full",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShelfController.php:32",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/shelves/{shelf}/full",
+        "php": "App\\Http\\Controllers\\ShelfController@full"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/shelves/{shelf}/inside",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShelfController.php:59",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/shelves/{shelf}/inside",
+        "php": "App\\Http\\Controllers\\ShelfController@inside"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/shelves/{shelf}/loaded",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShelfController.php:37",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/shelves/{shelf}/loaded",
+        "php": "App\\Http\\Controllers\\ShelfController@loaded"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/shelves/{shelf}/more",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShelfController.php:64",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/shelves/{shelf}/more",
+        "php": "App\\Http\\Controllers\\ShelfController@more"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/back",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:31",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/back",
+        "php": "App\\Http\\Controllers\\FlashController@back"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/done",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:11",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/done",
+        "php": "App\\Http\\Controllers\\FlashController@done"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/facade",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:26",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/facade",
+        "php": "App\\Http\\Controllers\\FlashController@facade"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/helper",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:21",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/helper",
+        "php": "App\\Http\\Controllers\\FlashController@helper"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/input",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:46",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/input",
+        "php": "App\\Http\\Controllers\\FlashController@input"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/intended",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:41",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/intended",
+        "php": "App\\Http\\Controllers\\FlashController@intended"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/message",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:56",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/message",
+        "php": "App\\Http\\Controllers\\FlashController@message"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/named/{who}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:16",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/named/{who}",
+        "php": "App\\Http\\Controllers\\FlashController@named"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/plain-back",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/plain-back",
+        "php": "App\\Http\\Controllers\\FlashController@plainBack"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/refuse",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:51",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/refuse",
+        "php": "App\\Http\\Controllers\\FlashController@refuse"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD flash/store",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/FlashController.php:61",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET flash/store",
+        "php": "App\\Http\\Controllers\\FlashController@store"
       }
     },
     {
@@ -637,6 +982,18 @@
     },
     {
       "kind": "route",
+      "id": "route:PATCH api/shelves/{shelf}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShelfController.php:51",
+      "details": {
+        "body": "translated",
+        "diff_key": "PATCH api/shelves/{shelf}",
+        "php": "App\\Http\\Controllers\\ShelfController@rename"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/chests",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -645,6 +1002,18 @@
         "body": "translated",
         "diff_key": "POST api/chests",
         "php": "App\\Http\\Controllers\\ChestController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/shelves",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShelfController.php:44",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/shelves",
+        "php": "App\\Http\\Controllers\\ShelfController@store"
       }
     },
     {
@@ -919,6 +1288,84 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookPageController@books",
+      "status": "generated",
+      "file": "src/http/handlers/book_page_controller.rs",
+      "source": "app/Http/Controllers/BookPageController.php:12",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookPageController@json",
+      "status": "generated",
+      "file": "src/http/handlers/book_page_controller.rs",
+      "source": "app/Http/Controllers/BookPageController.php:26",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookPageController@kept",
+      "status": "generated",
+      "file": "src/http/handlers/book_page_controller.rs",
+      "source": "app/Http/Controllers/BookPageController.php:31",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookPageController@own",
+      "status": "generated",
+      "file": "src/http/handlers/book_page_controller.rs",
+      "source": "app/Http/Controllers/BookPageController.php:21",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookPageController@rest",
+      "status": "generated",
+      "file": "src/http/handlers/book_page_controller.rs",
+      "source": "app/Http/Controllers/BookPageController.php:41",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookPageController@simple",
+      "status": "generated",
+      "file": "src/http/handlers/book_page_controller.rs",
+      "source": "app/Http/Controllers/BookPageController.php:36",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ChestController@move",
       "status": "generated",
       "file": "src/http/handlers/chest_controller.rs",
@@ -1095,6 +1542,149 @@
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@back",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:31",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@done",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:11",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@facade",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:26",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@helper",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:21",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@input",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:46",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@intended",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:41",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@message",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:56",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@named",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:16",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@plainBack",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:36",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@refuse",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:51",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FlashController@store",
+      "status": "generated",
+      "file": "src/http/handlers/flash_controller.rs",
+      "source": "app/Http/Controllers/FlashController.php:61",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 17,
         "methods": 1,
         "methods_translated": 1
       }
@@ -1396,6 +1986,149 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@accepted",
+      "status": "generated",
+      "file": "src/http/handlers/shelf_controller.rs",
+      "source": "app/Http/Controllers/ShelfController.php:69",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@books",
+      "status": "generated",
+      "file": "src/http/handlers/shelf_controller.rs",
+      "source": "app/Http/Controllers/ShelfController.php:20",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@full",
+      "status": "generated",
+      "file": "src/http/handlers/shelf_controller.rs",
+      "source": "app/Http/Controllers/ShelfController.php:32",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@index",
+      "status": "generated",
+      "file": "src/http/handlers/shelf_controller.rs",
+      "source": "app/Http/Controllers/ShelfController.php:15",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@inside",
+      "status": "generated",
+      "file": "src/http/handlers/shelf_controller.rs",
+      "source": "app/Http/Controllers/ShelfController.php:59",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@loaded",
+      "status": "generated",
+      "file": "src/http/handlers/shelf_controller.rs",
+      "source": "app/Http/Controllers/ShelfController.php:37",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@more",
+      "status": "generated",
+      "file": "src/http/handlers/shelf_controller.rs",
+      "source": "app/Http/Controllers/ShelfController.php:64",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@rename",
+      "status": "generated",
+      "file": "src/http/handlers/shelf_controller.rs",
+      "source": "app/Http/Controllers/ShelfController.php:51",
+      "details": {
+        "expressions": 16,
+        "expressions_translated": 16,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@room",
+      "status": "generated",
+      "file": "src/http/handlers/shelf_controller.rs",
+      "source": "app/Http/Controllers/ShelfController.php:74",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@show",
+      "status": "generated",
+      "file": "src/http/handlers/shelf_controller.rs",
+      "source": "app/Http/Controllers/ShelfController.php:27",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@store",
+      "status": "generated",
+      "file": "src/http/handlers/shelf_controller.rs",
+      "source": "app/Http/Controllers/ShelfController.php:44",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 17,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SkiffController@attach",
       "status": "generated",
       "file": "src/http/handlers/skiff_controller.rs",
@@ -1568,7 +2301,7 @@
       "id": "input:ChestMoveInput",
       "status": "generated",
       "reasons": [
-        "authorization from decision `D-11` (fixture at 2026-12-23): anyone"
+        "authorization from decision `D-14` (fixture at 2026-12-23): anyone"
       ],
       "file": "src/http/inputs/chest_controller_inputs.rs",
       "source": "app/Http/Controllers/ChestController.php:38",
@@ -1581,7 +2314,7 @@
       "id": "input:ChestStoreInput",
       "status": "generated",
       "reasons": [
-        "authorization from decision `D-9` (fixture at 2026-12-23): anyone"
+        "authorization from decision `D-12` (fixture at 2026-12-23): anyone"
       ],
       "file": "src/http/inputs/chest_controller_inputs.rs",
       "source": "app/Http/Controllers/ChestController.php:16",
@@ -1594,12 +2327,25 @@
       "id": "input:ChestUpdateInput",
       "status": "generated",
       "reasons": [
-        "authorization from decision `D-10` (fixture at 2026-12-23): anyone"
+        "authorization from decision `D-13` (fixture at 2026-12-23): anyone"
       ],
       "file": "src/http/inputs/chest_controller_inputs.rs",
       "source": "app/Http/Controllers/ChestController.php:29",
       "details": {
         "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:FlashStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-15` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "src/http/inputs/flash_controller_inputs.rs",
+      "source": "app/Http/Controllers/FlashController.php:63",
+      "details": {
+        "fields": 2
       }
     },
     {
@@ -1611,6 +2357,32 @@
       ],
       "file": "src/http/inputs/raft_controller_inputs.rs",
       "source": "app/Http/Controllers/RaftController.php:11",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:ShelfRenameInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-11` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "src/http/inputs/shelf_controller_inputs.rs",
+      "source": "app/Http/Controllers/ShelfController.php:53",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:ShelfStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-10` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "src/http/inputs/shelf_controller_inputs.rs",
+      "source": "app/Http/Controllers/ShelfController.php:46",
       "details": {
         "fields": 1
       }
@@ -1739,21 +2511,28 @@
     },
     {
       "unit": "input:ChestMoveInput",
-      "decision": "D-11",
+      "decision": "D-14",
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-23"
     },
     {
       "unit": "input:ChestStoreInput",
-      "decision": "D-9",
+      "decision": "D-12",
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-23"
     },
     {
       "unit": "input:ChestUpdateInput",
-      "decision": "D-10",
+      "decision": "D-13",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:FlashStoreInput",
+      "decision": "D-15",
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-23"
@@ -1764,6 +2543,20 @@
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-10"
+    },
+    {
+      "unit": "input:ShelfRenameInput",
+      "decision": "D-11",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:ShelfStoreInput",
+      "decision": "D-10",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
     },
     {
       "unit": "input:SkiffAttachInput",
@@ -1871,10 +2664,13 @@
     "decision `D-8` (fixture at 2026-12-23) lets anyone submit `input:BargeRigInput`: an explicit human answer, never a default",
     "decision `D-7` (fixture at 2026-12-23) lets anyone submit `input:BargeSealInput`: an explicit human answer, never a default",
     "decision `D-6` (fixture at 2026-12-23) lets anyone submit `input:BargeWeighInput`: an explicit human answer, never a default",
-    "decision `D-9` (fixture at 2026-12-23) lets anyone submit `input:ChestStoreInput`: an explicit human answer, never a default",
-    "decision `D-10` (fixture at 2026-12-23) lets anyone submit `input:ChestUpdateInput`: an explicit human answer, never a default",
-    "decision `D-11` (fixture at 2026-12-23) lets anyone submit `input:ChestMoveInput`: an explicit human answer, never a default",
+    "decision `D-12` (fixture at 2026-12-23) lets anyone submit `input:ChestStoreInput`: an explicit human answer, never a default",
+    "decision `D-13` (fixture at 2026-12-23) lets anyone submit `input:ChestUpdateInput`: an explicit human answer, never a default",
+    "decision `D-14` (fixture at 2026-12-23) lets anyone submit `input:ChestMoveInput`: an explicit human answer, never a default",
+    "decision `D-15` (fixture at 2026-12-23) lets anyone submit `input:FlashStoreInput`: an explicit human answer, never a default",
     "decision `D-1` (fixture at 2026-12-10) lets anyone submit `input:RaftShowInput`: an explicit human answer, never a default",
+    "decision `D-10` (fixture at 2026-12-23) lets anyone submit `input:ShelfStoreInput`: an explicit human answer, never a default",
+    "decision `D-11` (fixture at 2026-12-23) lets anyone submit `input:ShelfRenameInput`: an explicit human answer, never a default",
     "decision `D-2` (fixture at 2026-12-10) lets anyone submit `input:SkiffStoreInput`: an explicit human answer, never a default",
     "decision `D-3` (fixture at 2026-12-10) lets anyone submit `input:SkiffAttachInput`: an explicit human answer, never a default",
     "no audit.json given: package routes and config files are recognised by namespace and name only"

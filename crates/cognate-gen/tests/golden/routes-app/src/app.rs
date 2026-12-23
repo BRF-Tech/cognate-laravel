@@ -85,6 +85,9 @@ pub fn configure() -> ApplicationBuilder {
                 api.prepend(crate::route_check::route_check);
             });
         })
+        .with_errors(|errors, _| {
+            crate::errors::native_csrf(errors);
+        })
         // The JSON PHP's exception handler sends, then
         // Laravel's HTML error pages (src/errors.rs).
         .with_errors(|errors, _| {

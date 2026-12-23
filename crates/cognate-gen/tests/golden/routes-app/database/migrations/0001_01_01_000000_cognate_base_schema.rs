@@ -19,8 +19,35 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("books", |table| {
+            table.id();
+            table.big_integer("shelf_id").nullable();
+            table.string("title");
+            table.big_integer("pages");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("chests", |table| {
             table.id();
+            table.string("name");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("rooms", |table| {
+            table.id();
+            table.string("name");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("shelves", |table| {
+            table.id();
+            table.big_integer("room_id").nullable();
             table.string("name");
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();

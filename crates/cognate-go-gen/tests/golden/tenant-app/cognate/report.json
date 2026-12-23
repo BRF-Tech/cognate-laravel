@@ -79,7 +79,7 @@
     "complete": 70,
     "body_only": 1,
     "stub_categories": {
-      "guard prefix": 107,
+      "guard prefix": 108,
       "not translated yet: Besagew::findOrFail()": 1,
       "not translated yet: Bin::create()": 1,
       "not translated yet: Ingot::create()": 1,
@@ -90,7 +90,6 @@
       "not translated yet: Mural::create()": 1,
       "not translated yet: Quill::create()": 1,
       "not translated yet: Shelf::create()": 1,
-      "not translated yet: Shroud::query()->paginate()": 1,
       "not translated yet: Spindle::create()": 1,
       "not translated yet: attribute the generator doesn't read": 2,
       "not translated yet: create() with a computed array": 1,
@@ -129,8 +128,8 @@
   "coverage": {
     "methods_total": 242,
     "methods_translated": 78,
-    "expressions_total": 1561,
-    "expressions_translated": 709
+    "expressions_total": 1564,
+    "expressions_translated": 714
   },
   "units": [
     {
@@ -9455,21 +9454,23 @@
       "id": "handler:App\\Http\\Controllers\\ShroudController@paged",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: Shroud::query()->paginate()"
+        "guard prefix: translated up to app/Http/Controllers/ShroudController.php:58 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "Shroud::query()->paginate()",
+          "construct": "JSON of a model its own code serializes",
           "location": "app/Http/Controllers/ShroudController.php:58",
-          "evidence": ""
+          "evidence": "`Shroud::getHidden()` (app/Models/Shroud.php:14): PHP's JSON of the model goes through it"
         }
       ],
       "file": "handlers/shroud_controller.go",
       "source": "app/Http/Controllers/ShroudController.php:56",
       "details": {
-        "expressions": 3,
-        "expressions_translated": 0,
+        "cut": "app/Http/Controllers/ShroudController.php:58",
+        "cut_reason": "gap",
+        "expressions": 6,
+        "expressions_translated": 5,
         "methods": 1,
         "methods_translated": 0
       }
@@ -10618,15 +10619,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "cast model:show didn't confirm, not modelled on the column's type",
+      "construct": "JSON of a model its own code serializes",
       "count": 11,
-      "first": "app/Models/Crate.php"
+      "first": "app/Http/Controllers/CowlController.php:12"
     },
     {
       "class": "not_yet",
-      "construct": "JSON of a model its own code serializes",
-      "count": 10,
-      "first": "app/Http/Controllers/CowlController.php:12"
+      "construct": "cast model:show didn't confirm, not modelled on the column's type",
+      "count": 11,
+      "first": "app/Models/Crate.php"
     },
     {
       "class": "not_yet",
@@ -10969,12 +10970,6 @@
       "construct": "Shroud::findOrFail()->toJson()",
       "count": 1,
       "first": "app/Http/Controllers/ShroudController.php:38"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Shroud::query()->paginate()",
-      "count": 1,
-      "first": "app/Http/Controllers/ShroudController.php:58"
     },
     {
       "class": "not_yet",

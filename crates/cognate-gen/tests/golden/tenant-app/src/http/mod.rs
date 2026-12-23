@@ -4,5 +4,6 @@
 pub mod handlers;
 pub mod inputs;
 pub mod middleware;
+pub mod page;
 pub mod php_input;
 pub mod rules;

@@ -13,7 +13,7 @@ import (
 
 // ChestStoreInput is from `$request->validate([...])` in `App\Http\Controllers\ChestController@store` (app/Http/Controllers/ChestController.php:16).
 //
-// Who may submit it: anyone (decision `D-9`, an explicit answer, never a default).
+// Who may submit it: anyone (decision `D-12`, an explicit answer, never a default).
 type ChestStoreInput = php.Validated
 
 // ValidateChestStoreInput validates the request's input as PHP's validate() does.
@@ -33,7 +33,7 @@ var chestStoreInputRules = php.RuleSet{
 
 // ChestUpdateInput is from `$request->validate([...])` in `App\Http\Controllers\ChestController@update` (app/Http/Controllers/ChestController.php:29).
 //
-// Who may submit it: anyone (decision `D-10`, an explicit answer, never a default).
+// Who may submit it: anyone (decision `D-13`, an explicit answer, never a default).
 type ChestUpdateInput = php.Validated
 
 // ValidateChestUpdateInput validates the request's input as PHP's validate() does. ignored is what its `unique`
@@ -50,7 +50,7 @@ var chestUpdateInputRules = php.RuleSet{
 
 // ChestMoveInput is from `$request->validate([...])` in `App\Http\Controllers\ChestController@move` (app/Http/Controllers/ChestController.php:38).
 //
-// Who may submit it: anyone (decision `D-11`, an explicit answer, never a default).
+// Who may submit it: anyone (decision `D-14`, an explicit answer, never a default).
 type ChestMoveInput = php.Validated
 
 // ValidateChestMoveInput validates the request's input as PHP's validate() does. ignored is what its `unique`

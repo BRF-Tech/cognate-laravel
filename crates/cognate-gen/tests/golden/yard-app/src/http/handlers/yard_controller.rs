@@ -391,7 +391,7 @@ pub async fn stamp(Params(id_text): Params<String>) -> laravel::Result<Response>
         laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { updated_at: cognate_r0, hits += cognate_a0 }).await?;
         row.hits += cognate_a0;
     }
-    Ok(Json(serde_json::json!({ "at": (crate::php::json_finite(&(crate::clock::at(row.updated_at)))?), "hits": (crate::php::json_finite(&(i64::from(row.hits)))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "at": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(row.updated_at))))?), "hits": (crate::php::json_finite(&(i64::from(row.hits)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\YardController@twice` (app/Http/Controllers/YardController.php:375).
@@ -946,8 +946,8 @@ pub async fn k_plain() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/new/kResource`.
 ///
-/// cognate: body not translated (not translated yet: new KegResource).
-/// - new KegResource at app/Http/Controllers/YardController.php:1023
+/// cognate: body not translated (not translated yet: read of a column a create() wasn't given).
+/// - read of a column a create() wasn't given at app/Http/Controllers/YardController.php:1023: `Keg::state`: null in PHP, the table's default here
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn k_resource() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\YardController@kResource isn't translated (see cognate/report.json)"))
@@ -1260,14 +1260,16 @@ pub async fn ranked() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/ports/{id}/berths`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/YardController.php:529` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - JSON of a model with a relation PHP loaded on it at app/Http/Controllers/YardController.php:529
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn berths(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\YardController::berths(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let port = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Port::query().filter(Port::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Port", cognate_find_ids)) } };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/YardController.php:529, isn't translated (see cognate/report.json)"));
+    let cognate_port_1 = {
+        let mut loaded = port.clone();
+        loaded.load(Port::berths).await?;
+        loaded
+    };
+    Ok(Json(crate::php::json_finite(&(cognate_port_1.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\YardController@eager` (app/Http/Controllers/YardController.php:555).
@@ -1331,11 +1333,16 @@ pub async fn lazy(Params(id_text): Params<String>) -> laravel::Result<Response> 
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/YardController.php:1100` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - JSON of a model with a relation PHP loaded on it at app/Http/Controllers/YardController.php:1100
+/// - JSON of a many-to-many relation's models at app/Http/Controllers/YardController.php:1100
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn loaded(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\YardController::loaded(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let port = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Port::query().filter(Port::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Port", cognate_find_ids)) } };
+    let cognate_port_1 = {
+        let mut loaded = port.clone();
+        loaded.load(Port::flags).await?;
+        loaded
+    };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/YardController.php:1100, isn't translated (see cognate/report.json)"));
 }
 
@@ -1343,14 +1350,16 @@ pub async fn loaded(Params(id_text): Params<String>) -> laravel::Result<Response
 ///
 /// Routes: `GET|HEAD api/ports/{id}/missing`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/YardController.php:537` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - JSON of a model with a relation PHP loaded on it at app/Http/Controllers/YardController.php:537
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn missing(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\YardController::missing(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let port = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Port::query().filter(Port::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Port", cognate_find_ids)) } };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/YardController.php:537, isn't translated (see cognate/report.json)"));
+    let cognate_port_1 = {
+        let mut loaded = port.clone();
+        loaded.load(Port::berths).await?;
+        loaded
+    };
+    Ok(Json(serde_json::json!({ "port": (crate::php::json_finite(&(cognate_port_1.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\YardController@plain` (app/Http/Controllers/YardController.php:601).

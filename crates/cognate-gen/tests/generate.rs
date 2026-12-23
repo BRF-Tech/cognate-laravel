@@ -638,8 +638,9 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
         }
         if *fixture == "routes-app" {
             // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
-            // route-methods table's rows, the barges routes', for validate-order.json's, and the
-            // chests routes', for row-routes.json's.
+            // route-methods table's rows, the barges routes', for validate-order.json's, the
+            // chests routes', for row-routes.json's, and the shelves routes', for
+            // api-resources.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
@@ -651,7 +652,10 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "ChestMoveInput",
                     "ChestStoreInput",
                     "ChestUpdateInput",
+                    "FlashStoreInput",
                     "RaftShowInput",
+                    "ShelfRenameInput",
+                    "ShelfStoreInput",
                     "SkiffAttachInput",
                     "SkiffStoreInput"
                 ],
@@ -769,6 +773,9 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "ChestMoveInput",
             "ChestStoreInput",
             "ChestUpdateInput",
+            "FlashStoreInput",
+            "ShelfRenameInput",
+            "ShelfStoreInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
         ]
@@ -805,6 +812,9 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:ChestMoveInput",
             "input:ChestStoreInput",
             "input:ChestUpdateInput",
+            "input:FlashStoreInput",
+            "input:ShelfRenameInput",
+            "input:ShelfStoreInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
         ],
@@ -817,7 +827,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 10, "{warned:?}");
+    assert_eq!(warned.len(), 13, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -7348,7 +7358,7 @@ const OVERRIDE_PATHS: &[(&str, &str, &str, &[&str])] = &[
     ("ShroudController", "attrs", "501", &["attributesToArray()"]),
     ("ShroudController", "encoded", "501", &["json_encode()"]),
     ("ShroudController", "responded", "501", &["getHidden()"]),
-    ("ShroudController", "paged", "501", &["paginate()"]),
+    ("ShroudController", "paged", "501", &["getHidden()"]),
     ("ShroudController", "resource", "501", &["new JsonResource"]),
     (
         "ShroudController",

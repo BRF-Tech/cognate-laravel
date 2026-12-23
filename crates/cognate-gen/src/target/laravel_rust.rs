@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::{OutFile, Target};
+use crate::body::redirect::Flash;
 use crate::body::{Absent, Body, E, HParam, InputRead, QueryEnd, S, Ty};
 use crate::ir::*;
 use crate::names::{self, raw_string_literal, string_literal as lit};
@@ -237,7 +238,13 @@ impl Target for LaravelRust {
         add(
             "src/http/mod.rs",
             format!(
-                "{HEADER}\npub mod handlers;\npub mod inputs;\npub mod middleware;\n{}",
+                "{HEADER}\n{}pub mod handlers;\npub mod inputs;\npub mod middleware;\n{}{}",
+                if carries_flash(app) {
+                    "pub mod flash;\n"
+                } else {
+                    ""
+                },
+                if app.pages { "pub mod page;\n" } else { "" },
                 match (php_input, app.inputs.is_empty()) {
                     (true, false) => "pub mod php_input;\npub mod rules;\n",
                     (true, true) => "pub mod php_input;\n",
@@ -250,6 +257,25 @@ impl Target for LaravelRust {
             if !app.inputs.is_empty() {
                 add("src/http/rules.rs", rules_rs(app));
             }
+        }
+        if app.pages {
+            add(
+                "src/http/page.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/page.rs")
+                ),
+            );
+        }
+        if carries_flash(app) {
+            add(
+                "src/http/flash.rs",
+                format!(
+                    "{HEADER}\n{}{}",
+                    include_str!("../../templates/laravel-rust/flash.rs"),
+                    include_str!("../../templates/laravel-rust/query_string.rs")
+                ),
+            );
         }
         add("src/http/handlers/mod.rs", handlers_mod(app));
         if !app.dispatchers.is_empty() {
@@ -1492,7 +1518,12 @@ fn guest(app: &App) -> (String, String) {
         Some(login) => (
             String::new(),
             format!(
-                "    // A guest (`Handler::unauthenticated`): JSON, or the redirect to the `login` route.\n    if e.is(AUTHENTICATION_EXCEPTION[0]) {{\n        let answer = if !should_render_json(&e, request) {{\n            crate::php::redirect_response(laravel::url::to({}), 302).ok()\n        }} else if !expects_json(request) {{\n            Some(unauthenticated_json(&e))\n        }} else {{\n            None\n        }};\n        if let Some(answer) = answer {{\n            return crate::route_check::miss_cache_headers(error, request, false, answer);\n        }}\n    }}\n",
+                "    // A guest (`Handler::unauthenticated`): JSON, or the redirect to the `login` route.\n    if e.is(AUTHENTICATION_EXCEPTION[0]) {{\n        let answer = if !should_render_json(&e, request) {{\n{}            crate::php::redirect_response(laravel::url::to({}), 302).ok()\n        }} else if !expects_json(request) {{\n            Some(unauthenticated_json(&e))\n        }} else {{\n            None\n        }};\n        if let Some(answer) = answer {{\n            return crate::route_check::miss_cache_headers(error, request, false, answer);\n        }}\n    }}\n",
+                if carries_flash(app) {
+                    "            crate::http::flash::remember_intended(request, !expects_json(request));\n"
+                } else {
+                    ""
+                },
                 lit(login)
             ),
         ),
@@ -3458,6 +3489,45 @@ fn takes_request(app: &App, module: &str, function: &str) -> bool {
         .any(|h| reads_request(&h.body))
 }
 
+/// What a redirect leaves in the session (`src/http/flash.rs`).
+fn flash_stmt(flash: &Flash) -> String {
+    match flash {
+        Flash::With { key, value } => format!(
+            "    crate::http::flash::with(&request, {}, &{})?;\n",
+            lit(key),
+            expr(value)
+        ),
+        Flash::Errors(fields) => {
+            let fields: Vec<String> = fields
+                .iter()
+                .map(|(key, messages)| {
+                    let list: Vec<String> = messages
+                        .iter()
+                        .map(|m| format!("{}.to_string()", expr(m)))
+                        .collect();
+                    format!("({}, vec![{}])", lit(key), list.join(", "))
+                })
+                .collect();
+            format!(
+                "    crate::http::flash::errors(&request, vec![{}])?;\n",
+                fields.join(", ")
+            )
+        }
+        Flash::Input(only) => {
+            let only = only.as_ref().map_or("None".to_owned(), |keys| {
+                let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
+                format!("Some(&[{}])", keys.join(", "))
+            });
+            format!("    crate::http::flash::input(&mut request, {only}).await?;\n")
+        }
+    }
+}
+
+/// Whether a handler's redirect reads or writes the session: the crate gets `src/http/flash.rs`.
+fn carries_flash(app: &App) -> bool {
+    app.redirect_session && !super::bridge::php_session_used(app)
+}
+
 fn reads_request(body: &Body) -> bool {
     matches!(body, Body::Translated(t) if t.params.iter().any(|p| matches!(p, HParam::Request { .. } | HParam::Valid { .. })))
 }
@@ -4576,6 +4646,7 @@ fn rust_ty(t: &Ty) -> String {
         Ty::Record(fqn) => crate::body::app::record_type(fqn),
         Ty::Php(_) => "crate::php_rt::Value".into(),
         Ty::Groups(m) => format!("Vec<(serde_json::Value, Vec<{m}>)>"),
+        Ty::Page(m) => format!("Vec<{m}>"),
     }
 }
 
@@ -5266,12 +5337,24 @@ fn response(e: &E) -> String {
                 format!("{body}.with_status({status})")
             }
         }
-        E::Redirect { to, status } => {
+        E::Redirect { to, status, flash } => {
             // PHP's `redirect('/path')` answers with an absolute `Location`; so does `url::to`.
             let target = match &**to {
                 // `redirect()->away($path)`: the `Location` is the path as given.
                 E::Func(name, args) if name == "redirect_away" && args.len() == 1 => {
                     format!("{}.to_string()", expr(&args[0]))
+                }
+                E::Func(name, _) if name == crate::body::redirect::BACK => {
+                    "crate::http::flash::previous(&request)".to_owned()
+                }
+                E::Func(name, args)
+                    if name == crate::body::redirect::INTENDED && args.len() == 1 =>
+                {
+                    let fallback = match &args[0] {
+                        E::Str(path) => lit(path),
+                        other => format!("&{}", expr(other)),
+                    };
+                    format!("crate::http::flash::intended(&request, {fallback})?")
                 }
                 E::Str(path) => format!("laravel::url::to({})", lit(path)),
                 // `url::to` leaves a full URL as it is, like PHP's `url()`.
@@ -5280,7 +5363,14 @@ fn response(e: &E) -> String {
             // v0.11: Laravel's `Redirector` answers with Symfony's `RedirectResponse`: the HTML
             // page its `setTargetUrl()` writes and `text/html; charset=utf-8`, where
             // laravel-rust's `Redirect` has no body (`crate::php::redirect_response`).
-            format!("crate::php::redirect_response({target}, {status})?")
+            if flash.is_empty() {
+                return format!("crate::php::redirect_response({target}, {status})?");
+            }
+            let mut s = format!("{{\n    let cognate_to = {target};\n");
+            for f in flash {
+                s.push_str(&flash_stmt(f));
+            }
+            s + &format!("    crate::php::redirect_response(cognate_to, {status})?\n}}")
         }
         E::NoContent => "laravel::http::NoContent.into_response()".to_owned(),
         E::View {
