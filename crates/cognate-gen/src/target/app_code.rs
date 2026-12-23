@@ -1049,6 +1049,23 @@ pub fn app_expr(e: &AppE) -> String {
             [a, E::Str(k)] => format!("crate::php::json_has(&{}, {})", expr(a), lit(k)),
             _ => unreachable!("json_has takes an array and a key"),
         },
+        AppE::Php {
+            op: "load_order",
+            args,
+        } => match args.as_slice() {
+            [value, E::Str(paths)] => {
+                let paths: Vec<String> = paths
+                    .split(',')
+                    .map(|p| lit(&p.replace("r#", "")))
+                    .collect();
+                format!(
+                    "crate::php::load_order({}, &[{}])",
+                    json(value),
+                    paths.join(", ")
+                )
+            }
+            _ => unreachable!("load_order takes JSON and the paths"),
+        },
         AppE::Php { op, args } => {
             let a: Vec<String> = args.iter().map(expr).collect();
             let q = if FALLIBLE.contains(op) { "?" } else { "" };
