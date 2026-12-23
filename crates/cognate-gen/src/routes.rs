@@ -868,7 +868,9 @@ pub(crate) fn analyze_with_tables(
                 class: GapClass::NoEquivalent,
             });
             let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::KeptInPhp)
-                .reason("The generator cannot register this route with its PHP pattern and methods.")
+                .reason(
+                    "The generator cannot register this route with its PHP pattern and methods.",
+                )
                 .detail("diff_key", r.diff_key());
             unit.gaps.push(Gap {
                 class: GapClass::NoEquivalent,
@@ -1308,7 +1310,10 @@ fn forwarded_package(facts: &Facts, r: &PhpRoute) -> Option<(String, String)> {
         "Livewire component" => "livewire/livewire".to_owned(),
         other => other.trim_end_matches(" route").to_owned(),
     };
-    Some((package, format!("{why}. PHP must handle the entire request")))
+    Some((
+        package,
+        format!("{why}. PHP must handle the entire request"),
+    ))
 }
 
 /// The package a (b) gap names: its construct's class or function, or its evidence.
@@ -3226,7 +3231,10 @@ impl Builder {
                                 class: GapClass::NotYet,
                                 construct: "route registered by Laravel itself".to_owned(),
                                 location: Some(file.to_owned()),
-                                evidence: format!("The generator has no mapping for the framework route `{}`.", r.uri),
+                                evidence: format!(
+                                    "The generator has no mapping for the framework route `{}`.",
+                                    r.uri
+                                ),
                                 bridge: None,
                             });
                         } else {

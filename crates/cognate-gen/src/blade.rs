@@ -1260,7 +1260,11 @@ impl Conv<'_> {
                     }
                     Some(Expr::Str(k)) if k == "app.url" => Some("app_url".to_owned()),
                     _ => {
-                        self.gap(GapClass::NotYet, "config() in a view", "only `app.name`, `app.url` and `app.locale` are converted");
+                        self.gap(
+                            GapClass::NotYet,
+                            "config() in a view",
+                            "only `app.name`, `app.url` and `app.locale` are converted",
+                        );
                         None
                     }
                 };

@@ -363,8 +363,9 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
         return Output {
             pages: None,
             views: Vec::new(),
-            unit: unit
-                .reason("No error view was converted. The generated app keeps its default error pages."),
+            unit: unit.reason(
+                "No error view was converted. The generated app keeps its default error pages.",
+            ),
             json: None,
         };
     }

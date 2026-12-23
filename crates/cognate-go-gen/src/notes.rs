@@ -271,8 +271,8 @@ pub fn apply(generated: &mut Generated, mut notes: Notes) {
         }
         if let Some(reasons) = notes.reasons.get(&u.id) {
             // A whole stub does not run even the prefix the analysis could translate.
-            let blocked = matches!(u.kind, Kind::Handler | Kind::Function)
-                && notes.whole.contains_key(&u.id);
+            let blocked =
+                matches!(u.kind, Kind::Handler | Kind::Function) && notes.whole.contains_key(&u.id);
             // The analysis records the cut as the first reason for both kinds of body.
             if blocked
                 && let Some(cut) = u.details.get("cut").and_then(|v| v.as_str())

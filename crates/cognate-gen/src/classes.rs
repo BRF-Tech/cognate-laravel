@@ -475,7 +475,9 @@ fn job_middleware(class: &php::Class, file: &str, gaps: &mut Vec<Gap>) {
             class: GapClass::NotYet,
             construct: "job middleware of the app's own".to_owned(),
             location: Some(format!("{file}:{}", m.line)),
-            evidence: "The generator cannot translate the app's middleware classes into job middleware.".to_owned(),
+            evidence:
+                "The generator cannot translate the app's middleware classes into job middleware."
+                    .to_owned(),
             bridge: None,
         });
         return;
@@ -622,7 +624,8 @@ fn job(
                     class: GapClass::NotYet,
                     construct: "job failed() hook that reads the attempt".to_owned(),
                     location: Some(format!("{file}:{}", f.line)),
-                    evidence: "The generator cannot supply the attempt to the job's `failed` hook.".to_owned(),
+                    evidence: "The generator cannot supply the attempt to the job's `failed` hook."
+                        .to_owned(),
                     bridge: None,
                 }),
                 Ok(s) if out.runtime_gaps.is_empty() => failed = Some((var, s)),

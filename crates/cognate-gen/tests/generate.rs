@@ -2536,10 +2536,16 @@ fn a_first_provider_check_reports_the_guard_operation() {
     let copy = tempfile::tempdir().unwrap();
     copy_tree(&opts.app_dir, copy.path());
     opts.app_dir = copy.path().to_owned();
-    let path = opts.app_dir.join("app/Http/Controllers/OrderController.php");
+    let path = opts
+        .app_dir
+        .join("app/Http/Controllers/OrderController.php");
     let content = std::fs::read_to_string(&path).unwrap();
     assert!(content.contains("Auth::guard('staff')->check()"));
-    let edited = content.replacen("Auth::guard('staff')->check()", "Auth::guard('web')->check()", 1);
+    let edited = content.replacen(
+        "Auth::guard('staff')->check()",
+        "Auth::guard('web')->check()",
+        1,
+    );
     std::fs::write(path, edited).unwrap();
 
     let generated = cognate_gen::generate(&opts).unwrap();

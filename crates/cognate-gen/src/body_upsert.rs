@@ -662,7 +662,8 @@ impl T<'_, '_> {
             gap(
                 self,
                 "that sets nothing beyond its find",
-                "The generator requires at least one value for the model's `create()` call.".to_owned(),
+                "The generator requires at least one value for the model's `create()` call."
+                    .to_owned(),
             );
             return None;
         }

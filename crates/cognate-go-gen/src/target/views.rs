@@ -782,5 +782,8 @@ fn an_error_view_names_the_unsupported_template_variable() {
     )];
     let (files, converted, failed) = convert_all(&views);
     assert!(files.is_empty() && converted.is_empty());
-    assert_eq!(failed["errors::404"], "unsupported template variable `loop`");
+    assert_eq!(
+        failed["errors::404"],
+        "unsupported template variable `loop`"
+    );
 }

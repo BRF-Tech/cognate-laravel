@@ -4102,7 +4102,8 @@ impl T<'_, '_> {
                     line,
                     GapClass::NotYet,
                     "the request after `$next`",
-                    "The generator cannot translate reads of the request after `$next` returns.".to_owned(),
+                    "The generator cannot translate reads of the request after `$next` returns."
+                        .to_owned(),
                 );
                 Some(None)
             }

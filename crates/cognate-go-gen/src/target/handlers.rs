@@ -474,7 +474,10 @@ pub(super) fn gap_of(u: &Unsupported, location: Option<String>) -> Gap {
         },
         location,
         evidence: if u.services {
-            format!("The Go target cannot translate `{}` in this form.", u.construct)
+            format!(
+                "The Go target cannot translate `{}` in this form.",
+                u.construct
+            )
         } else {
             u.evidence.clone()
         },
@@ -492,7 +495,10 @@ fn a_service_gap_and_its_review_describe_the_target_limitation() {
     };
     let gap = gap_of(&issue, None);
     assert_eq!(gap.construct, crate::notes::SERVICES_GAP);
-    assert_eq!(gap.evidence, "The Go target cannot translate `call` in this form.");
+    assert_eq!(
+        gap.evidence,
+        "The Go target cannot translate `call` in this form."
+    );
 
     let recorder = crate::notes::Recorder::default();
     recorder.gap("handler", gap);
