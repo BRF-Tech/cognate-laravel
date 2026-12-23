@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -27,7 +28,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// pairs is a JSON object's members in their order.
+// pairs is a JSON object's members in their order, or a list's values by their index.
 type pairs []struct {
 	key   string
 	value json.RawMessage
@@ -40,6 +41,17 @@ func (p *pairs) UnmarshalJSON(text []byte) error {
 		return err
 	}
 	if open == json.Delim('[') {
+		var values []json.RawMessage
+		if err := json.Unmarshal(text, &values); err != nil {
+			return err
+		}
+		for i, value := range values {
+			*p = append(*p, struct {
+				key   string
+				value json.RawMessage
+			}{strconv.Itoa(i), value})
+		}
+
 		return nil
 	}
 	for in.More() {
