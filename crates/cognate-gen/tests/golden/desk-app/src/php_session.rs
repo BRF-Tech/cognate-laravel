@@ -556,6 +556,7 @@ fn url_decode(text: &str) -> Vec<u8> {
 }
 
 /// PHP's `rawurldecode`: `%XX` a byte, `+` itself.
+#[allow(dead_code)]
 fn raw_url_decode(text: &str) -> Vec<u8> {
     decode(text, false)
 }
