@@ -733,6 +733,7 @@ fn analyze_with_models(
         csrf: csrf_settings,
         http: facts.http_settings.clone(),
         flash_readers: r.flash_readers.clone(),
+        validates_first: r.validates_first.clone(),
     };
     // The calls that round a float, when the app's PHP versions round some differently.
     app.guards = guards::read(&facts, &app, &units);

@@ -327,7 +327,8 @@ X-Cognate-Directive-Signature: hex HMAC-SHA256(the answering app's key,
   `cognate-bridge/v1/peer/laravel-rust`; PHP's the bridge key), so a browser can't forge one. The
   connector strips any copy a client sends.
 - **Kinds.** `reroute` (to `php`, reason `flash_pending`), answered with an empty `409` before
-  the app's handler ran, by a generated Rust or Go app (the shared vectors list each audience's:
+  the app's handler ran, or once its first validation refused a form and nothing had been written
+  ([below](#a-form-the-generated-app-refuses)), by a generated Rust or Go app (the shared vectors list each audience's:
   `signing.directive.flash_reroute`, with nonces that sign nothing). Unknown kinds are ignored and logged: no routing change is the safe
   default. A badly signed directive is a `502`.
 
@@ -350,6 +351,21 @@ exists and is always right. When a request can't be replayed (its body was too l
 the generated app answers its loud `500` instead of a directive: fail closed, on the rare path of
 a large upload posted while a flash is pending. Two tabs behave as in PHP: whichever session
 request comes first consumes the flash.
+
+### A form the generated app refuses
+
+A form that fails validation goes back to its page with the messages and the old input in the
+session. When a generated app owns the form's route but the page is PHP's, they belong in PHP's
+session, which the app can't write. It decides by the page (`Referer`):
+
+- **The last page the app itself served this browser** is its own: its own session carries the
+  messages to it.
+- **Any other page**: the app answers the same signed `reroute`, and PHP runs the request again,
+  redirects and flashes natively. It does so only when the connector holds the body, and the
+  request's first validation refused it on a route that validates before anything else (no write in
+  the handler or in the route's middleware before it), so nothing happens twice.
+- **Everything else** (no connector, a body it doesn't hold, a later validation or a
+  `ValidationException` the app throws itself) answers `501`.
 
 The touch stays on every `web` request a generated app serves. It is `StartSession`: it keeps
 PHP's session alive, gives PHP's CSRF token to the converted views, keeps PHP's previous URL, and

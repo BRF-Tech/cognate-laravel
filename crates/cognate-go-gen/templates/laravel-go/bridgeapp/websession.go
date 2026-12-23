@@ -40,6 +40,11 @@ type touchedKey struct{}
 // peeks; a pending flash stays in PHP's session and the answer is an empty 409 whose directive,
 // signed with this app's peer key (laravel-go) and bound to the connector's nonce, tells the
 // connector to send the request to PHP, which shows the flash.
+//
+// A form PHP refuses (php.InvalidForm) leaves its messages and input in PHP's session, which this
+// app can't write. The page this app served last gets them from its own session; for another page
+// the connector sends the same request to PHP in the same way, as long as nothing has been written
+// yet; the rest answers 501.
 type PhpSession struct{}
 
 // Handle runs the request with PHP's session started.
@@ -65,7 +70,7 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 
 		return web.Fail(php.HTTP(http.StatusInternalServerError, "Server Error"))
 	}
-	r = r.WithContext(context.WithValue(r.Context(), touchedKey{}, touched))
+	r = php.WithFirstValidation(r.WithContext(context.WithValue(r.Context(), touchedKey{}, touched)))
 	res := next(r)
 	if touched.Config == nil {
 		return res
@@ -76,6 +81,10 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return res.WithCookie(php.SessionCookie(r, cfg, touched.ID))
+}
+
+func init() {
+	php.RerouteToPHP = func(r *web.Request) *web.Response { return flashReroute(php.CognateNonce(r)) }
 }
 
 // flashReroute is the empty 409 whose signed directive tells the connector to send the request

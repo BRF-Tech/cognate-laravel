@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\NoteController;
 use App\Http\Controllers\OrderController;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\StampReport;
@@ -11,3 +12,6 @@ Route::get('/audit/orders/{order}', [OrderController::class, 'show'])
     ->middleware(EnsureRole::class.':auditor,lenient');
 Route::get('/staff', [OrderController::class, 'staff']);
 Route::get('/staff/leave', [OrderController::class, 'leave']);
+Route::get('/notes/new', [NoteController::class, 'form']);
+Route::post('/notes', [NoteController::class, 'store']);
+Route::post('/notes/stages', [NoteController::class, 'stages']);

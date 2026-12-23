@@ -40,6 +40,14 @@
 //! reroute directive ([`reroute`]); the connector sends the same request to PHP, which shows the
 //! flash and ages it as it does on its own. Without the connector, or for a body it doesn't hold,
 //! the `500` above stays.
+//!
+//! A form PHP refuses (`Handler::invalid`) goes back to the page before it with its messages and
+//! its input in PHP's session, which this app can't write. When that page is the last one this app
+//! served the browser, laravel-rust's own session carries them to it. Any other page may be PHP's,
+//! which would show the form without a word: behind the connector the same request goes to PHP
+//! ([`reroute`]), which redirects with its own session, as long as nothing has been written yet
+//! ([`VALIDATES_FIRST`]) and the connector holds the body. Everything else answers `501`
+//! ([`invalid_form`]).
 
 #![allow(dead_code)]
 
@@ -136,8 +144,25 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         token: Some(token.clone()),
         xsrf: touched.xsrf,
     });
+    let form = Form::of(&mut request, nonce);
     let mut response = next.run(request).await;
     crate::php::check_json_gap()?;
+    // Only a refused form leaves a flash here: a translated redirect that flashes needs PHP's
+    // session, and answers `501` before this.
+    if response.status().is_redirection() && response.extensions().get::<laravel::session::Flash>().is_some() {
+        match form.refused() {
+            InvalidForm::Own => {}
+            InvalidForm::Reroute(nonce) => {
+                let app_key = laravel::config().app.key.clone().unwrap_or_default();
+                return reroute(&app_key, &nonce);
+            }
+            InvalidForm::NotHere => {
+                return Err(crate::php::not_translated(
+                    "a refused form whose messages and input belong in PHP's session",
+                ));
+            }
+        }
+    }
     // A session write that gave the session another ID (`regenerate()`, `migrate()`) sent its
     // cookie with the handler's response: the new ID's token comes from PHP, and this cookie
     // takes its place.
@@ -491,6 +516,96 @@ fn after_touch(touched: &cognate::SessionTouched, peek: bool, reader: bool) -> F
     Flash::Shown
 }
 
+/// Whether the request's first validation refused it, as `src/http/rules.rs` runs it: a refusal
+/// after one that passed isn't, since the app may have written something in between.
+#[derive(Debug, Clone, Default)]
+pub struct FirstRefusal(std::sync::Arc<std::sync::atomic::AtomicU8>);
+
+impl FirstRefusal {
+    pub fn validated(request: &Request, refused: bool) {
+        use std::sync::atomic::Ordering::Relaxed;
+        if let Some(first) = request.extension::<FirstRefusal>() {
+            let _ = first.0.compare_exchange(0, if refused { 1 } else { 2 }, Relaxed, Relaxed);
+        }
+    }
+
+    fn refused(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Relaxed) == 1
+    }
+}
+
+/// What `php_session` knows of a request before it runs, for a validation that refuses it.
+struct Form {
+    /// The page PHP sends the browser back to is the last one this app served it.
+    own: bool,
+    /// The connector's nonce, when PHP can answer the request after its first validation.
+    nonce: Option<String>,
+    first: FirstRefusal,
+}
+
+/// Where a refused form's messages and input go.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum InvalidForm {
+    /// This app's own session: its page shows them.
+    Own,
+    /// PHP answers the request, for the connector's nonce.
+    Reroute(String),
+    NotHere,
+}
+
+impl Form {
+    fn of(request: &mut Request, nonce: Option<String>) -> Form {
+        let first = FirstRefusal::default();
+        request.extensions_mut().insert(first.clone());
+        let last = request
+            .extension::<laravel::session::Session>()
+            .and_then(laravel::session::Session::previous_url);
+        let referer = request.headers().get("referer").and_then(|v| v.to_str().ok());
+        let held = replayable(request) && validates_first(request);
+        Form {
+            own: same_page(referer, last.as_deref()),
+            nonce: nonce.filter(|_| held),
+            first,
+        }
+    }
+
+    fn refused(self) -> InvalidForm {
+        invalid_form(self.own, self.first.refused(), self.nonce)
+    }
+}
+
+/// `first`: the request's first validation refused it, so nothing ran after one that passed.
+fn invalid_form(own: bool, first: bool, nonce: Option<String>) -> InvalidForm {
+    match nonce {
+        _ if own => InvalidForm::Own,
+        Some(nonce) if first => InvalidForm::Reroute(nonce),
+        _ => InvalidForm::NotHere,
+    }
+}
+
+/// The form's page (`Referer`) is the last page this app's own session saw. One spelled another
+/// way counts as another page.
+fn same_page(referer: Option<&str>, last: Option<&str>) -> bool {
+    match (referer, last) {
+        (Some(referer), Some(last)) => {
+            !referer.is_empty() && referer.trim_end_matches('/') == last.trim_end_matches('/')
+        }
+        _ => false,
+    }
+}
+
+/// The request's route validates before it writes anything ([`VALIDATES_FIRST`]).
+fn validates_first(request: &Request) -> bool {
+    request.current_route().is_some_and(|route| {
+        is_flash_reader(
+            VALIDATES_FIRST,
+            request.method().as_str(),
+            route.uri(),
+            route.domain(),
+        )
+    })
+}
+
 /// The connector's nonce for this request (`X-Cognate-Nonce`, one value), when it sent it.
 fn connector_nonce(request: &Request) -> Option<String> {
     let mut values = request.headers().get_all(HEADER_COGNATE_NONCE).iter();
@@ -840,6 +955,29 @@ mod php_session_tests {
         assert_eq!(after_touch(&touched(false, true), true, true), Flash::Reroute);
         assert_eq!(after_touch(&touched(false, true), false, true), Flash::Fail);
         assert_eq!(after_touch(&touched(false, true), false, false), Flash::Fail);
+    }
+
+    #[test]
+    fn a_refused_form_never_loses_its_messages() {
+        let nonce = || Some("0123456789abcdef0123456789abcdef".to_owned());
+        for first in [false, true] {
+            assert_eq!(invalid_form(true, first, nonce()), InvalidForm::Own);
+            assert_eq!(invalid_form(true, first, None), InvalidForm::Own);
+            assert_eq!(invalid_form(false, first, None), InvalidForm::NotHere);
+        }
+        assert_eq!(invalid_form(false, false, nonce()), InvalidForm::NotHere);
+        assert_eq!(invalid_form(false, true, nonce()), InvalidForm::Reroute(nonce().unwrap()));
+    }
+
+    #[test]
+    fn a_form_is_this_apps_when_its_page_is_the_last_one_it_served() {
+        let page = Some("https://shop.test/orders/new");
+        assert!(same_page(page, page));
+        assert!(same_page(Some("https://shop.test/"), Some("https://shop.test")));
+        assert!(!same_page(page, Some("https://shop.test/orders")));
+        assert!(!same_page(page, None));
+        assert!(!same_page(None, page));
+        assert!(!same_page(Some(""), Some("")));
     }
 
     #[test]

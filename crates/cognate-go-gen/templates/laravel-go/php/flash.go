@@ -4,6 +4,7 @@
 package php
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -110,8 +111,16 @@ func RedirectIntended(r *web.Request, fallback string, status int) *web.Response
 // invalidRedirect is Handler::invalid(): back to the form, with its input and the messages.
 func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 	to := previousURL(r)
-	if !OwnSession || !r.HasSession() {
+	if !r.HasSession() {
 		return RedirectResponse(to, 302)
+	}
+	if !OwnSession {
+		switch InvalidForm(ownPage(r), firstRefused(r), CognateNonce(r) != "" && Replayable(r) && validatesFirst(r)) {
+		case InvalidReroute:
+			return RerouteToPHP(r)
+		case InvalidNotHere:
+			return web.Fail(NotTranslatedHere("a refused form whose messages and input belong in PHP's session"))
+		}
 	}
 	in, _ := input(r)
 	bag := "default"
@@ -137,6 +146,80 @@ func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 	flashErrors(r, bag, fields)
 
 	return RedirectResponse(to, 302)
+}
+
+// An InvalidOutcome is where a refused form's messages and input go when the web routes keep PHP's
+// session, which this app can't write. PHP sends the browser back to the form's page; one this app
+// didn't serve last may be PHP's, which would show the form without a word.
+type InvalidOutcome int
+
+const (
+	// InvalidOwn: this app's own session, whose page shows them.
+	InvalidOwn InvalidOutcome = iota
+	// InvalidReroute: PHP answers the request, and redirects with its own session.
+	InvalidReroute
+	// InvalidNotHere: 501.
+	InvalidNotHere
+)
+
+// InvalidForm is the outcome for a form whose page is the last one this app served (own), refused
+// by the request's first validation or a later one, in a request PHP can still answer (held) or not.
+func InvalidForm(own, first, held bool) InvalidOutcome {
+	switch {
+	case own:
+		return InvalidOwn
+	case first && held:
+		return InvalidReroute
+	}
+
+	return InvalidNotHere
+}
+
+// RerouteToPHP tells the connector to send the request to PHP; bridgeapp sets it.
+var RerouteToPHP func(*web.Request) *web.Response
+
+// ValidatesFirst is the web routes, by PHP route, that validate the request before anything else
+// (routes.ValidatesFirst): when that refuses it, nothing has been written yet.
+var ValidatesFirst []string
+
+func validatesFirst(r *web.Request) bool {
+	id := cognateOwn(r)
+
+	return id != "" && slices.Contains(ValidatesFirst, id)
+}
+
+type firstValidationKey struct{}
+
+// WithFirstValidation is the request that remembers how its first validation went.
+func WithFirstValidation(r *web.Request) *web.Request {
+	return r.WithContext(context.WithValue(r.Context(), firstValidationKey{}, new(int)))
+}
+
+const (
+	validationPassed = iota + 1
+	validationRefused
+)
+
+// validated keeps how the request's first validation went. A refusal after one that passed isn't a
+// first one: the app may have written something in between.
+func validated(r *web.Request, outcome int) {
+	if first, ok := r.Context().Value(firstValidationKey{}).(*int); ok && *first == 0 {
+		*first = outcome
+	}
+}
+
+func firstRefused(r *web.Request) bool {
+	first, ok := r.Context().Value(firstValidationKey{}).(*int)
+
+	return ok && *first == validationRefused
+}
+
+// ownPage reports whether the form's page (the Referer) is the last one this app's own session saw.
+// One spelled another way counts as another page.
+func ownPage(r *web.Request) bool {
+	referer := strings.TrimRight(r.Header.Get("Referer"), "/")
+
+	return referer != "" && referer == strings.TrimRight(r.Session().PreviousURL(), "/")
 }
 
 // previousURL is url()->previous(): the Referer, else the last page the session saw, else the root.

@@ -115,6 +115,69 @@
             },
             {
                 "domain": null,
+                "method": "POST",
+                "uri": "notes",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@store",
+                "middleware": [
+                    "web"
+                ],
+                "path": "app/Http/Controllers/NoteController.php:15",
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "notes/new",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@form",
+                "middleware": [
+                    "web"
+                ],
+                "path": "app/Http/Controllers/NoteController.php:10",
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "notes/stages",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@stages",
+                "middleware": [
+                    "web"
+                ],
+                "path": "app/Http/Controllers/NoteController.php:22",
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
                 "method": "GET|HEAD",
                 "uri": "orders/{order}",
                 "name": null,

@@ -254,7 +254,10 @@ impl Target for LaravelRust {
         if php_input {
             add("src/http/php_input.rs", php_input_rs(app));
             if !app.inputs.is_empty() {
-                add("src/http/rules.rs", rules_rs(app));
+                add(
+                    "src/http/rules.rs",
+                    super::bridge::first_refusal(app, &rules_rs(app)),
+                );
             }
         }
         if carries_flash(app) {

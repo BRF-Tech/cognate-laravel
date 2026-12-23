@@ -1224,6 +1224,11 @@ installs two middleware at the end of the `web` group in place of Laravel Rust's
   passed gets `XSRF-TOKEN` (not with `originOnly`, nor when the app's class turns
   `$addHttpCookie` off); a `419` has only the session cookie, as in PHP. A route that leaves the
   middleware out (`->withoutMiddleware(..)`) gets neither the check nor `XSRF-TOKEN`.
+- **A form PHP refuses** leaves its messages and old input in PHP's session, which the Rust app
+  can't write. They stay in the Rust app's own session only when the page the browser goes back to
+  is the last one this app served it. For any other page `php_session` hands the request to PHP
+  behind the connector, if the route validates before anything else (`VALIDATES_FIRST`), and
+  answers `501` where it can't ([the rule](connector.md#a-form-the-generated-app-refuses)).
 - **The cookies** are Symfony's: `expires` from the app's clock (`crate::clock`, the recorded
   time in a replay, as PHP's frozen Carbon) plus `session.lifetime`, `Max-Age` against the real
   time, the path, domain, `samesite` and `partitioned` from `config('session')`, `secure` from
@@ -4434,7 +4439,8 @@ differential test covers behaviour, on the same requests.
 
 The [Rust application tests](../crates/cognate-gen/tests/app-tests) and
 [Go application tests](../crates/cognate-go-gen/tests/app-tests) send HTTP requests
-to the generated `routes-app`. They check unmatched API paths and `in` and `not_in`
+to the generated `routes-app`, and `bridge_form.rs` and the
+[Go bridge tests](../crates/cognate-go-gen/tests/bridge-tests) to `bridge-app`. They check unmatched API paths and `in` and `not_in`
 rules against the [API responses](../crates/cognate-gen/tests/fixtures/api-not-found.json)
 and [validation responses](../crates/cognate-gen/tests/fixtures/in-rule.json) from
 Laravel 12 and 13. A request for a missing row with an input the rules refuse gets the row's `404`,

@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+
+/** Forms whose refusals go back to their page with the messages in the session. */
+class NoteController extends Controller
+{
+    public function form()
+    {
+        return ['form' => 'note'];
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate(['title' => 'required|max:5']);
+
+        return ['title' => $data['title']];
+    }
+
+    public function stages(Request $request)
+    {
+        $request->validate(['title' => 'required']);
+        $data = $request->validate(['body' => 'required']);
+
+        return ['body' => $data['body']];
+    }
+}

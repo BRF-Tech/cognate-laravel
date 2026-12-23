@@ -20,6 +20,7 @@ pub struct Output {
     pub routes: ir::Routes,
     /// The `web` routes that may show PHP's flash (php-session-csrf, `flash.rs`).
     pub flash_readers: Vec<ir::FlashReader>,
+    pub validates_first: Vec<ir::ValidatesFirst>,
     pub dispatchers: Vec<ir::Dispatcher>,
     /// The Laravel Rust target's registration in PHP's order across patterns.
     pub rust_order: ir::RustOrder,
@@ -1137,6 +1138,9 @@ pub(crate) fn analyze_with_tables(
         },
         &views,
     );
+    let validates_first = crate::flash::validates_first(facts, &routes, &handlers, &middleware);
+    rust_order.validates_first =
+        crate::flash::validates_first(facts, &order_routes, &handlers, &middleware);
     let view_files = views.files();
     Output {
         routes,
@@ -1147,6 +1151,7 @@ pub(crate) fn analyze_with_tables(
         middleware,
         handlers,
         flash_readers,
+        validates_first,
         inputs: b
             .inputs
             .into_values()

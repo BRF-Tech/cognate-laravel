@@ -19,7 +19,8 @@ use std::path::Path;
 
 use regex::Regex;
 
-use crate::body::{AppFn, Body, walk};
+use crate::body::app::AppE;
+use crate::body::{AppFn, Body, E, HParam, S, walk};
 use crate::facts::Facts;
 use crate::ir;
 use crate::view_files::Views;
@@ -74,6 +75,83 @@ pub fn readers(input: &Inputs<'_>, views: &Views<'_>) -> Vec<ir::FlashReader> {
         }
     }
     out
+}
+
+/// The `web` routes whose first validation runs before anything is written
+/// ([`ir::ValidatesFirst`]): the handler's first statement after its route bindings validates, and
+/// every middleware on the route is Laravel's own check or a translated one that writes nothing
+/// and calls none of the app's functions.
+pub fn validates_first(
+    facts: &Facts,
+    routes: &ir::Routes,
+    handlers: &[ir::HandlerModule],
+    middleware: &[ir::MiddlewareStub],
+) -> Vec<ir::ValidatesFirst> {
+    let quiet = |path: &str| {
+        let module = path.split("::").next().unwrap_or(path);
+        middleware
+            .iter()
+            .find(|s| s.module == module)
+            .is_some_and(|s| writes_nothing(facts, s))
+    };
+    let mut out = Vec::new();
+    for r in &routes.web {
+        let ir::RouteTarget::Handler { module, function } = &r.target else {
+            continue;
+        };
+        let first = handlers
+            .iter()
+            .filter(|m| &m.module == module)
+            .flat_map(|m| &m.handlers)
+            .any(|h| &h.function == function && starts_with_validation(&h.body));
+        let quiet = r.middleware.iter().all(|m| match m {
+            ir::MiddlewareRef::Stub(path) => quiet(path),
+            _ => true,
+        });
+        if first && quiet {
+            out.push(ir::ValidatesFirst {
+                methods: r.methods.clone(),
+                uri: r.uri.clone(),
+                domain: r.domain.clone(),
+            });
+        }
+    }
+    out
+}
+
+fn starts_with_validation(body: &Body) -> bool {
+    let Body::Translated(t) = body else {
+        return false;
+    };
+    t.params.iter().any(|p| matches!(p, HParam::Valid { .. }))
+        || matches!(
+            t.stmts.get(t.bindings()),
+            Some(S::Let { value: E::App(e), .. })
+                if matches!(&**e, AppE::Validated { .. } | AppE::ValidatedJson { .. })
+        )
+}
+
+fn writes_nothing(facts: &Facts, stub: &ir::MiddlewareStub) -> bool {
+    let Some(stmts) = &stub.body else {
+        return false;
+    };
+    if stub.source.is_none() {
+        // The route's bindings, looked up before its middleware (`Router::bind_first`).
+        return true;
+    }
+    let Some((_, parsed)) = facts.class(&stub.php_class) else {
+        return false;
+    };
+    let Some(class) = parsed.class(&stub.php_class) else {
+        return false;
+    };
+    let injected = crate::body::injected(class);
+    walk::renders(stmts).calls.is_empty()
+        && class.method("handle").is_some_and(|h| {
+            !h.body
+                .iter()
+                .any(|s| crate::body::php_writes(s, &injected))
+        })
 }
 
 struct Analysis<'a, 'v> {

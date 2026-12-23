@@ -105,8 +105,12 @@ where
         }
     }
     match check(rules, &data, &files, ignored).await? {
-        Ok(data) => Ok(Valid { data, files: files.into_iter().map(|(key, _)| key).collect() }),
+        Ok(data) => {
+            // cognate: passed
+            Ok(Valid { data, files: files.into_iter().map(|(key, _)| key).collect() })
+        }
         Err(invalid) => {
+            // cognate: refused
             // PHP's old input has the query's keys; without a body to merge them into,
             // laravel-rust's hasn't.
             if !request.expects_json() && !crate::http::php_input::merges_query(request) {

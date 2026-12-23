@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod api_not_found;
+mod bridge_form;
 mod driver_values;
 mod http_settings;
 mod in_rule;
