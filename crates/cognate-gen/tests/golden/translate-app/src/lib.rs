@@ -6,6 +6,7 @@
 
 pub mod console;
 pub mod console_php;
+pub mod cors;
 pub mod bridge;
 pub mod http;
 pub mod jobs;

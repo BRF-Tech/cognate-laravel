@@ -14,8 +14,10 @@ use crate::http::{handlers, middleware};
 pub fn routes(route: &mut Router) {
     // GET|HEAD storage/{path} (name: storage.local)
     route.get("/storage/{*path}", handlers::storage::serve_local)
-        .middleware(crate::route_check::route_check);
+        .middleware(crate::route_check::route_check)
+        .middleware(laravel::auth::Authenticate::via::<crate::http::middleware::NoSession>().optional());
     // PUT storage/{path} (name: storage.local.upload)
     route.put("/storage/{*path}", handlers::storage::receive_local)
-        .middleware(crate::route_check::route_check);
+        .middleware(crate::route_check::route_check)
+        .middleware(laravel::auth::Authenticate::via::<crate::http::middleware::NoSession>().optional());
 }

@@ -107,8 +107,9 @@ func databaseURL(env *config.Env) string {
 // first, and the session guard of the app's user model on the web routes.
 func stacks(m *laravel.Middleware, _ *config.Config) {
 	m.Global.Remove(middleware.SecurityHeaders{}, middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
-	// config/cors.php.
-	m.Global.Replace(middleware.HandleCORS{Paths: []string{"harbour/*"}, AllowedOrigins: []string{"https://quay.example", "https://*.pier.example"}, AllowedMethods: []string{"GET", "POST"}, ExposedHeaders: []string{"X-Tide"}, MaxAge: 600 * time.Second, AllowCredentials: true})
+	// PHP's CORS headers (php/cors.go).
+	m.Global.Remove(middleware.HandleCORS{})
+	m.Global.Prepend(php.CORS{Paths: []string{"harbour/*"}, Origins: []string{"https://quay.example", "https://*.pier.example"}, Methods: []string{"GET", "POST"}, Exposed: []string{"X-Tide"}, MaxAge: "600", Credentials: true})
 	m.Global.Prepend(php.Replay{IdleConnections: 2})
 	m.Global.Append(php.Localized)
 	// The connector's route check, first in both stacks (php/cognate.go), and behind the

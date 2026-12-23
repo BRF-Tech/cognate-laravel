@@ -231,7 +231,8 @@ func methodNotAllowed(r *web.Request, allowed []string) *web.Response {
 
 // routerOptions is PHP's answer to an OPTIONS request whose path routes take with other
 // methods only, where Laravel Go's router answered it (routing/table.go:377-385: a 200 with Allow
-// sorted and joined by ", "): methodNotAllowed's. Any other response stays.
+// sorted and joined by ", "): methodNotAllowed's, with the headers the global middleware gave it.
+// Any other response stays.
 func routerOptions(r *web.Request, res *web.Response) *web.Response {
 	if r.Method != http.MethodOptions || res == nil || res.Status != http.StatusOK || len(res.Body) != 0 {
 		return res
@@ -248,7 +249,14 @@ func routerOptions(r *web.Request, res *web.Response) *web.Response {
 		return res
 	}
 
-	return methodNotAllowed(r, allowed)
+	answer := methodNotAllowed(r, allowed)
+	for name, values := range res.Header {
+		if _, own := answer.Header[name]; !own {
+			answer.Header[name] = values
+		}
+	}
+
+	return answer
 }
 
 // matchPaths matches an escaped request path against a route's paths.
