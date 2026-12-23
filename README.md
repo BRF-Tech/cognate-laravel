@@ -71,8 +71,8 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | Models and relations | Yes; some relations in JSON answer 501 | Fewer: only belongs-to, has-one and has-many relations load |
 | Models with `SoftDeletes`, or a package trait such as `HasApiTokens` | 501 where the model is used | 501 where the model is used |
 | `create([...])`, `update([...])` with the keys written out | Yes; some cases answer 501 | Yes; more cases answer 501 |
-| `create($data)`, `update($data)` with a whole array | 501 | 501 |
-| `$model->delete()` | 501 | 501 |
+| `create($data)`, `update($data)`, `fill($data)` with a whole array | Yes, for the array `$request->validate([...])` returned, changed or not; 501 for any other array | The same |
+| `$model->delete()`, `destroy($id)` | Yes; 501 when an observer listens to `deleting`, or its `deleted` can't be translated | The same |
 | `paginate()` | 501 | 501 |
 | API resources | 501 | 501 |
 | `redirect()->with(...)` | 501 | 501 |
