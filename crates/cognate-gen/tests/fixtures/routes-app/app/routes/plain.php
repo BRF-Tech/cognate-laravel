@@ -70,3 +70,18 @@ Route::middleware('api')->group(function () {
     Route::patch('api/barges/{barge}/rig/{rig}', [\App\Http\Controllers\BargeController::class, 'rig']);
     Route::patch('api/barges/{barge}/load', [\App\Http\Controllers\BargeController::class, 'load']);
 });
+
+// Handlers that return API resources.
+Route::middleware('api')->controller(\App\Http\Controllers\ShelfController::class)->group(function (): void {
+    Route::get('api/shelves', 'index');
+    Route::post('api/shelves', 'store');
+    Route::get('api/books', 'books');
+    Route::get('api/shelves/{shelf}', 'show');
+    Route::patch('api/shelves/{shelf}', 'rename');
+    Route::get('api/shelves/{shelf}/full', 'full');
+    Route::get('api/shelves/{shelf}/loaded', 'loaded');
+    Route::get('api/shelves/{shelf}/inside', 'inside');
+    Route::get('api/shelves/{shelf}/more', 'more');
+    Route::get('api/shelves/{shelf}/accepted', 'accepted');
+    Route::get('api/rooms/{room}', 'room');
+});

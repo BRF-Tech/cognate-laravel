@@ -112,6 +112,34 @@
         }
       },
       "note": "synthetic: a test fixture's answer for the barges routes (a bound model and a validated body), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-10",
+      "unit": "input:ShelfStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/ShelfController.php",
+          "sha256": "788e6fa34e41be791bc9ad53aaaa0261e1067a9ad2ddb6e4e36cc8d8f04d404b"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the routes that answer with API resources, so the route takes requests from anyone"
+    },
+    {
+      "id": "D-11",
+      "unit": "input:ShelfRenameInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/ShelfController.php",
+          "sha256": "788e6fa34e41be791bc9ad53aaaa0261e1067a9ad2ddb6e4e36cc8d8f04d404b"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the routes that answer with API resources, so the route takes requests from anyone"
     }
   ]
 }

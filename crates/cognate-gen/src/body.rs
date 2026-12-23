@@ -28,6 +28,8 @@ pub mod island;
 pub mod loops;
 #[path = "body_methods.rs"]
 pub mod methods;
+#[path = "body_resource.rs"]
+pub mod resource;
 #[path = "body_seed.rs"]
 pub mod seed;
 #[path = "body_session.rs"]
@@ -1329,6 +1331,9 @@ struct T<'c, 'a> {
     /// Variables holding models a query with `with()` gave, and the relation paths it loaded
     /// (`a`, `a.b`): reads of those relations read the loaded value (v0.11, `body_app.rs`).
     loaded: BTreeMap<String, std::collections::BTreeSet<String>>,
+    /// A route handler's PHP statements: what a returned resource's model holds is followed
+    /// through them (`body_resource.rs`).
+    php_body: Option<Vec<Stmt>>,
     /// A middleware's `$next` ran in `keep_tenant`: after it, the tenant is the one the request
     /// initialized (v0.11).
     kept_tenant: bool,
@@ -1540,7 +1545,10 @@ pub fn translate(
     input: Option<(&str, &str, &ir::Input)>,
     binds: &RouteBinds,
 ) -> (Body, Counts) {
+    let hoisted = resource::hoist(ctx, f);
+    let f = hoisted.as_ref().unwrap_or(f);
     let mut t = T::new(ctx, BTreeMap::new());
+    t.php_body = Some(f.body.clone());
     t.created_reads = tx::created_reads(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
@@ -2970,6 +2978,7 @@ impl<'c, 'a> T<'c, 'a> {
             observe_into: None,
             created_raw: None,
             loaded: BTreeMap::new(),
+            php_body: None,
             kept_tenant: false,
             changes_why: None,
             changes: changes::State::default(),
@@ -4537,6 +4546,9 @@ impl T<'_, '_> {
 
     /// A value returned from a handler, as a response.
     fn response(&mut self, line: u32, e: &Expr) -> Option<E> {
+        if let Some(out) = self.resource_response(line, e) {
+            return out;
+        }
         match e {
             Expr::Call(name, args) if name == "response" => match args.len() {
                 0 => {
@@ -5627,6 +5639,9 @@ impl T<'_, '_> {
             return out;
         }
         if let Some(out) = self.exc_expr(line, e) {
+            return out;
+        }
+        if let Some(out) = self.resource_expr(line, e) {
             return out;
         }
         // Carbon on a point in time (v0.12, `body_carbon.rs`), before the collection rules
