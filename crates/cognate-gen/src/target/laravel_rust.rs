@@ -1532,7 +1532,12 @@ fn guest(app: &App) -> (String, String) {
         Some(login) => (
             String::new(),
             format!(
-                "    // A guest (`Handler::unauthenticated`): JSON, or the redirect to the `login` route.\n    if e.is(AUTHENTICATION_EXCEPTION[0]) {{\n        let answer = if !should_render_json(&e, request) {{\n            crate::php::redirect_response(laravel::url::to({}), 302).ok()\n        }} else if !expects_json(request) {{\n            Some(unauthenticated_json(&e))\n        }} else {{\n            None\n        }};\n        if let Some(answer) = answer {{\n            return crate::route_check::miss_cache_headers(error, request, false, answer);\n        }}\n    }}\n",
+                "    // A guest (`Handler::unauthenticated`): JSON, or the redirect to the `login` route.\n    if e.is(AUTHENTICATION_EXCEPTION[0]) {{\n        let answer = if !should_render_json(&e, request) {{\n{}            crate::php::redirect_response(laravel::url::to({}), 302).ok()\n        }} else if !expects_json(request) {{\n            Some(unauthenticated_json(&e))\n        }} else {{\n            None\n        }};\n        if let Some(answer) = answer {{\n            return crate::route_check::miss_cache_headers(error, request, false, answer);\n        }}\n    }}\n",
+                if carries_flash(app) {
+                    "            crate::http::flash::remember_intended(request, !expects_json(request));\n"
+                } else {
+                    ""
+                },
                 lit(login)
             ),
         ),

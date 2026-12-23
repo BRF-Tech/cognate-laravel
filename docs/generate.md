@@ -751,8 +751,6 @@ What differs:
 - Neither framework reads `X-Forwarded-Port` and `X-Forwarded-Prefix`. Behind a trusted proxy that
   sends one, PHP's absolute URLs have the port or the prefix, and the generated app's don't. A port
   in `X-Forwarded-Host` is kept.
-- `redirect()->intended()` goes to the page a guest asked for only after a `GET` request; PHP
-  remembers the previous page for the other methods.
 - On Forge's and Vapor's own domains (`*.on-forge.com`, `*.on-vapor.com`) newer Laravel releases
   trust the platform's proxy when the app names none. Set `TRUSTED_PROXIES` there, or `ip()` is the
   proxy's address and URLs start with `http`. On Laravel Cloud the generated app trusts it as PHP
