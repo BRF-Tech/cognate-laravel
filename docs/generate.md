@@ -4350,7 +4350,9 @@ The [Rust application tests](../crates/cognate-gen/tests/app-tests) and
 to the generated `routes-app`. They check unmatched API paths and `in` and `not_in`
 rules against the [API responses](../crates/cognate-gen/tests/fixtures/api-not-found.json)
 and [validation responses](../crates/cognate-gen/tests/fixtures/in-rule.json) from
-Laravel 12 and 13. They also check what happens when the request body stalls.
+Laravel 12 and 13. A request for a missing row with an input the rules refuse gets the row's `404`,
+as in [Laravel](../crates/cognate-gen/tests/fixtures/validate-order.json): a route's models are
+bound before its action validates. They also check what happens when the request body stalls.
 
 The driver tests read and write the [same set of values](../crates/cognate-gen/tests/fixtures/driver-values.json)
 through models on both targets. SQLite runs by default. CI also runs each suite with its own PostgreSQL server.

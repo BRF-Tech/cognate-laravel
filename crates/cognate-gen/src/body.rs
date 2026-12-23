@@ -87,6 +87,34 @@ pub struct Translated {
     pub runtime_gaps: Vec<Gap>,
 }
 
+impl Translated {
+    /// How many of the leading statements bind the route's models and coerce its `int`
+    /// parameters. PHP does both before the action's first statement: the models in a middleware
+    /// (`SubstituteBindings`), the coercions at the call. A target validates the input
+    /// ([`HParam::Valid`]) after them, so a missing model answers 404 whatever the input is.
+    pub fn bindings(&self) -> usize {
+        self.stmts
+            .iter()
+            .take_while(|s| match s {
+                S::Let {
+                    value: E::Bind { .. },
+                    ..
+                } => true,
+                S::Let {
+                    value: E::App(a), ..
+                } => matches!(
+                    &**a,
+                    AppE::Php {
+                        op: "route_int" | "opt_route_int",
+                        ..
+                    }
+                ),
+                _ => false,
+            })
+            .count()
+    }
+}
+
 /// Where a handler's translation stopped: everything before it is translated and has no side
 /// effect (no write, no service call, no dispatch), so stopping there with a 501 fails closed
 /// exactly like a handler that isn't translated at all, and the paths that end before it

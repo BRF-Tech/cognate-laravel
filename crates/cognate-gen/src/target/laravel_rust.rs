@@ -4724,7 +4724,8 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
                 crate::body::LOCALE_VAR
             )),
             // PHP's `validate()` reads `input()` (src/http/php_input.rs): the handler takes the
-            // request and validates it first, where the `Valid<T>` extractor did.
+            // request and validates it after the route's bindings, where the action's first
+            // statement runs.
             HParam::Valid { var, input, .. } => {
                 args.push("mut request: laravel::http::Request".to_owned());
                 let _ = write!(
@@ -4739,10 +4740,15 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
             )),
         }
     }
-    let mut body = String::new();
-    own_stmts(&mut body, &t.stmts, 1, true);
-    body.insert_str(0, &absent_prelude);
-    body.insert_str(0, &valid_prelude);
+    let mut body = absent_prelude;
+    if valid_prelude.is_empty() {
+        own_stmts(&mut body, &t.stmts, 1, true);
+    } else {
+        let (bindings, rest) = t.stmts.split_at(t.bindings());
+        own_stmts(&mut body, bindings, 1, false);
+        body.push_str(&valid_prelude);
+        own_stmts(&mut body, rest, 1, true);
+    }
     // Validating (src/http/php_input.rs `before_validate`) reads the body into the request.
     if body.contains("&mut request") {
         for a in &mut args {

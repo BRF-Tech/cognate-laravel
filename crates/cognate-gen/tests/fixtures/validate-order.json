@@ -1,0 +1,194 @@
+[
+    {
+        "path": "/api/barges/1",
+        "sent": "{\"name\":\"j\"}",
+        "status": 200,
+        "body": "barge=1 name=j"
+    },
+    {
+        "path": "/api/barges/1",
+        "sent": "{\"note\":\"j\"}",
+        "status": 422,
+        "body": "{\"message\":\"The name field is required.\",\"errors\":{\"name\":[\"The name field is required.\"]}}"
+    },
+    {
+        "path": "/api/barges/1",
+        "sent": "{\"name\":",
+        "status": 422,
+        "body": "{\"message\":\"The name field is required.\",\"errors\":{\"name\":[\"The name field is required.\"]}}"
+    },
+    {
+        "path": "/api/barges/9",
+        "sent": "{\"name\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    },
+    {
+        "path": "/api/barges/9",
+        "sent": "{\"note\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    },
+    {
+        "path": "/api/barges/9",
+        "sent": "{\"name\":",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    },
+    {
+        "path": "/api/barges/1/chests/1",
+        "sent": "{\"name\":\"j\"}",
+        "status": 200,
+        "body": "barge=1 chest=1 name=j"
+    },
+    {
+        "path": "/api/barges/1/chests/1",
+        "sent": "{\"note\":\"j\"}",
+        "status": 422,
+        "body": "{\"message\":\"The name field is required.\",\"errors\":{\"name\":[\"The name field is required.\"]}}"
+    },
+    {
+        "path": "/api/barges/1/chests/8",
+        "sent": "{\"note\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Chest] 8\"\n}"
+    },
+    {
+        "path": "/api/barges/9/chests/1",
+        "sent": "{\"note\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    },
+    {
+        "path": "/api/barges/9/chests/8",
+        "sent": "{\"note\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    },
+    {
+        "path": "/api/barges/1/tons/5",
+        "sent": "{\"name\":\"j\"}",
+        "status": 200,
+        "body": "barge=1 tons=5 name=j"
+    },
+    {
+        "path": "/api/barges/1/tons/5",
+        "sent": "{\"note\":\"j\"}",
+        "status": 422,
+        "body": "{\"message\":\"The name field is required.\",\"errors\":{\"name\":[\"The name field is required.\"]}}"
+    },
+    {
+        "path": "/api/barges/1/tons/x",
+        "sent": "{\"note\":\"j\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/barges/9/tons/5",
+        "sent": "{\"note\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    },
+    {
+        "path": "/api/barges/9/tons/x",
+        "sent": "{\"note\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    },
+    {
+        "path": "/api/barges/1/seal",
+        "sent": "{\"name\":\"j\",\"open\":true}",
+        "status": 200,
+        "body": "barge=1 name=j"
+    },
+    {
+        "path": "/api/barges/1/seal",
+        "sent": "{\"note\":\"j\",\"open\":true}",
+        "status": 422,
+        "body": "{\"message\":\"The name field is required.\",\"errors\":{\"name\":[\"The name field is required.\"]}}"
+    },
+    {
+        "path": "/api/barges/1/seal",
+        "sent": "{\"note\":\"j\"}",
+        "status": 400,
+        "body": "{\n    \"message\": \"not open\"\n}"
+    },
+    {
+        "path": "/api/barges/2/seal",
+        "sent": "{\"note\":\"j\"}",
+        "status": 409,
+        "body": "{\n    \"message\": \"already sealed\"\n}"
+    },
+    {
+        "path": "/api/barges/9/seal",
+        "sent": "{\"note\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    },
+    {
+        "path": "/api/barges/1/rig/sloop",
+        "sent": "{\"name\":\"j\"}",
+        "status": 200,
+        "body": "barge=1 rig=sloop name=j"
+    },
+    {
+        "path": "/api/barges/1/rig/sloop",
+        "sent": "{\"note\":\"j\"}",
+        "status": 422,
+        "body": "{\"message\":\"The name field is required.\",\"errors\":{\"name\":[\"The name field is required.\"]}}"
+    },
+    {
+        "path": "/api/barges/1/rig/brig",
+        "sent": "{\"note\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"Case [brig] not found on Backed Enum [App\\\\Enums\\\\Rig].\"\n}"
+    },
+    {
+        "path": "/api/barges/9/rig/sloop",
+        "sent": "{\"note\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    },
+    {
+        "path": "/api/barges/9/rig/brig",
+        "sent": "{\"note\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"Case [brig] not found on Backed Enum [App\\\\Enums\\\\Rig].\"\n}"
+    },
+    {
+        "path": "/api/barges/1/load",
+        "sent": "{\"name\":\"j\"}",
+        "status": 200,
+        "body": "barge=1 name=j"
+    },
+    {
+        "path": "/api/barges/1/load",
+        "sent": "{\"note\":\"j\"}",
+        "status": 422,
+        "body": "{\"message\":\"The name field is required.\",\"errors\":{\"name\":[\"The name field is required.\"]}}"
+    },
+    {
+        "path": "/api/barges/1/load",
+        "sent": "{\"note\":\"j\",\"crew\":\"none\"}",
+        "status": 403,
+        "body": "{\n    \"message\": \"This action is unauthorized.\"\n}"
+    },
+    {
+        "path": "/api/barges/9/load",
+        "sent": "{\"name\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    },
+    {
+        "path": "/api/barges/9/load",
+        "sent": "{\"note\":\"j\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    },
+    {
+        "path": "/api/barges/9/load",
+        "sent": "{\"note\":\"j\",\"crew\":\"none\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Barge] 9\"\n}"
+    }
+]

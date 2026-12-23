@@ -628,10 +628,19 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
         }
         if *fixture == "routes-app" {
             // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
-            // route-methods table's rows.
+            // route-methods table's rows, and the barges routes', for validate-order.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
-                ["RaftShowInput", "SkiffAttachInput", "SkiffStoreInput"],
+                [
+                    "BargeMoveInput",
+                    "BargeRenameInput",
+                    "BargeRigInput",
+                    "BargeSealInput",
+                    "BargeWeighInput",
+                    "RaftShowInput",
+                    "SkiffAttachInput",
+                    "SkiffStoreInput"
+                ],
                 "{found:?}"
             );
             for (input, action) in [
@@ -737,7 +746,15 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
     opts.app_dir = app;
     assert_eq!(
         answered_anyone(&opts).keys().collect::<Vec<_>>(),
-        ["SkiffAttachInput", "SkiffStoreInput"]
+        [
+            "BargeMoveInput",
+            "BargeRenameInput",
+            "BargeRigInput",
+            "BargeSealInput",
+            "BargeWeighInput",
+            "SkiffAttachInput",
+            "SkiffStoreInput"
+        ]
     );
     let generated = cognate_gen::generate(&opts).expect("generate");
     let report = serde_json::to_value(&generated.report).unwrap();
@@ -762,7 +779,15 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .collect();
     assert_eq!(
         decided,
-        ["input:SkiffAttachInput", "input:SkiffStoreInput"],
+        [
+            "input:BargeMoveInput",
+            "input:BargeRenameInput",
+            "input:BargeRigInput",
+            "input:BargeSealInput",
+            "input:BargeWeighInput",
+            "input:SkiffAttachInput",
+            "input:SkiffStoreInput"
+        ],
         "{}",
         report["decided"]
     );
@@ -772,7 +797,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 2, "{warned:?}");
+    assert_eq!(warned.len(), 7, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
