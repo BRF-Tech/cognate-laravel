@@ -2077,7 +2077,9 @@ that writes the PHP app's session (`$request->session()->..`, `session()->..`, `
   handler) and sent once, with PHP's order, when the handler has its outcome, as PHP's
   `StartSession` saves the session once after the action (also when the action threw: the
   routing pipeline renders the exception first). The body's database writes and transactions
-  run before it, as in PHP. When PHP's session got another ID (`regenerate()`, `migrate()`, a
+  run before it, as in PHP. A handler that calls `regenerate()` and renders a view with a CSRF token
+  (`@csrf`, `csrf_token()`) answers `501`: PHP prints the new token, which the app doesn't have yet.
+  When PHP's session got another ID (`regenerate()`, `migrate()`, a
   new session that a `put` started), the answer carries PHP's session cookie, which the response
   sets; the `web` group's `EncryptCookies` encrypts it as PHP's does (the same `APP_KEY`,
   [compat.md](compat.md#cookies)). An outcome that is an error can't carry it: the session is
