@@ -1018,3 +1018,18 @@ fn an_error_view_names_the_unsupported_template_variable() {
         "unsupported template variable `loop`"
     );
 }
+
+/// What Laravel's pagination views and `links()` ask of a paginator has a form on this target.
+#[test]
+fn a_page_with_every_read_of_a_paginator_converts() {
+    let page = "@if ($p->hasPages())\n@if ($p->onFirstPage())\n1\n@endif\n\
+        {{ $p->currentPage() }} {{ $p->firstItem() }} {{ $p->lastItem() }} {{ $p->count() }}\n\
+        {{ $p->previousPageUrl() }} {{ $p->nextPageUrl() }} {{ $p->perPage() }}\n\
+        @if ($p->hasMorePages() && $p->isNotEmpty())\n{{ $p->total() }} {{ $p->lastPage() }}\n@endif\n\
+        @endif\n{{ $p->links() }}\n";
+    let view = cognate_gen::blade::convert(page);
+    assert!(view.gaps.is_empty(), "{:?}", view.gaps);
+    if let Err(why) = convert(&view.template) {
+        panic!("{why}: {}", view.template);
+    }
+}
