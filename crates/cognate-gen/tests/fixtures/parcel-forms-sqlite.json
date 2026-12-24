@@ -1,0 +1,1367 @@
+[
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2&state=on+the+way&grams=7&note=x",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"on the way\",\"grams\":7,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2&state=on+the+way&grams=7&note=x",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"on the way\",\"grams\":7,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=packed&grams=40",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":40,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=packed&grams=40",
+        "status": 422,
+        "body": "{\"message\":\"The grams has already been taken.\",\"errors\":{\"grams\":[\"The grams has already been taken.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=packed&grams=90&crew=none",
+        "status": 403,
+        "body": "{\n    \"message\": \"This action is unauthorized.\"\n}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=packed&grams=90&crew=none",
+        "status": 403,
+        "body": "{\n    \"message\": \"This action is unauthorized.\"\n}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"2\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"2\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=+2&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=+2&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\" 2\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\" 2\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2+&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2+&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"2 \",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"2 \",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=%2B2&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=%2B2&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"+2\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"+2\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=02&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=02&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"02\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"02\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2.0&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2.0&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"2.0\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"2.0\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2e0&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2e0&state=packed&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"2e0\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"2e0\",\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=9&state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=9&state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"9\",\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"9\",\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=-1&state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=-1&state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"-1\",\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"-1\",\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=abc&state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=abc&state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"abc\",\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"abc\",\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2abc&state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=2abc&state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"2abc\",\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"2abc\",\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=&state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field is required.\",\"errors\":{\"depot_id\":[\"The depot id field is required.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=&state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field is required.\",\"errors\":{\"depot_id\":[\"The depot id field is required.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"\",\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field is required.\",\"errors\":{\"depot_id\":[\"The depot id field is required.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":\"\",\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field is required.\",\"errors\":{\"depot_id\":[\"The depot id field is required.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field is required.\",\"errors\":{\"depot_id\":[\"The depot id field is required.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "state=packed&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field is required.\",\"errors\":{\"depot_id\":[\"The depot id field is required.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":2,\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":2,\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":9,\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":9,\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":2.0,\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":2.0,\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":2,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":2.5,\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":2.5,\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected depot id is invalid.\",\"errors\":{\"depot_id\":[\"The selected depot id is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":true,\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":true,\"state\":\"packed\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":null,\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field is required.\",\"errors\":{\"depot_id\":[\"The depot id field is required.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":null,\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field is required.\",\"errors\":{\"depot_id\":[\"The depot id field is required.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":[],\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field is required.\",\"errors\":{\"depot_id\":[\"The depot id field is required.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":[],\"state\":\"packed\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field is required.\",\"errors\":{\"depot_id\":[\"The depot id field is required.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=received&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"received\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=received&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"received\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\"received\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"received\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\"received\",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"received\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=+received+&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"received\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=+received+&grams=90",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"received\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\" received \",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"received\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\" received \",\"grams\":90}",
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"received\",\"grams\":90,\"updated_at\":\"now\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=Received&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=Received&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\"Received\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\"Received\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=lost&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=lost&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\"lost\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\"lost\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The state field is required.\",\"errors\":{\"state\":[\"The state field is required.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&state=&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The state field is required.\",\"errors\":{\"state\":[\"The state field is required.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\"\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The state field is required.\",\"errors\":{\"state\":[\"The state field is required.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":\"\",\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The state field is required.\",\"errors\":{\"state\":[\"The state field is required.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The state field is required.\",\"errors\":{\"state\":[\"The state field is required.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "depot_id=1&grams=90",
+        "status": 422,
+        "body": "{\"message\":\"The state field is required.\",\"errors\":{\"state\":[\"The state field is required.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":1,\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":1,\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":true,\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":true,\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":null,\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The state field is required.\",\"errors\":{\"state\":[\"The state field is required.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":null,\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The state field is required.\",\"errors\":{\"state\":[\"The state field is required.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":[\"packed\"],\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 404,
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Parcel] 3\"\n}"
+        }
+    },
+    {
+        "method": "PUT",
+        "path": "/api/parcels/1",
+        "type": "application/json",
+        "sent": "{\"depot_id\":1,\"state\":[\"packed\"],\"grams\":90}",
+        "status": 422,
+        "body": "{\"message\":\"The selected state is invalid.\",\"errors\":{\"state\":[\"The selected state is invalid.\"]}}",
+        "row": "/api/parcels/1",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":1,\"state\":\"packed\",\"grams\":90,\"updated_at\":\"2026-01-02T03:04:05.000000Z\"}"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/parcels/open",
+        "type": null,
+        "sent": null,
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "row": "/api/parcels/3",
+        "then": {
+            "status": 200,
+            "body": "{\"depot\":null,\"state\":\"on the way\",\"grams\":1,\"updated_at\":\"now\"}"
+        }
+    }
+]

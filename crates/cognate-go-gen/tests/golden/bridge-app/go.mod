@@ -2,7 +2,10 @@ module app
 
 go 1.27
 
-require go.laravel.com v0.5.0
+require (
+	go.laravel.com v0.5.0
+	modernc.org/sqlite v1.62.0
+)
 
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
@@ -47,7 +50,6 @@ require (
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
-	modernc.org/sqlite v1.62.0 // indirect
 )
 
 require github.com/brf-tech/cognate-laravel/go v0.0.0

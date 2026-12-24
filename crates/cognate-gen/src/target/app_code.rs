@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 
 use super::{HEADER, expr, json, not_translated, own_stmts, rust_ty, stmt, top};
-use crate::body::app::LoadPath;
+use crate::body::app::{LoadPath, When};
 use crate::body::{AppE, AppFn, AppQuery, AppS, ColTy, E, FIND_KEY, QEnd, Ty};
 use crate::ir::{App, FieldType, RelationKind};
 use crate::names::{self, string_literal as lit};
@@ -16,6 +16,8 @@ const FALLIBLE: &[&str] = &[
     "tiny_read",
     "opt_tiny_read",
     "config_json",
+    "int_from_text",
+    "opt_int_from_text",
     "bind_int",
     "bind_opt_int",
     "bind_text",
@@ -40,9 +42,11 @@ const FALLIBLE: &[&str] = &[
     "must_some",
     "decrypt",
     "decrypt_opt",
+    "int_key",
     "text_int_key",
     "where_opt_text",
     "where_opt_int",
+    "where_opt_int_text",
     "date_from_text",
     "opt_date_from_text",
     "date_cast_from_text",
@@ -58,9 +62,85 @@ const FALLIBLE: &[&str] = &[
     "input_integer",
     "float_text",
     "opt_float_text",
+    "ids_fit",
+    "password_fits",
+    "hashed_fits",
+    "opt_hashed_fits",
 ];
 
 const REFRESH: &str = "crate::models::cognate_refresh_";
+
+/// The text of a literal argument.
+fn literal(e: &E) -> &str {
+    match e {
+        E::Str(s) => s,
+        _ => unreachable!("a literal argument"),
+    }
+}
+
+/// `attach()`, `detach()`, `sync()` and `toggle()` of a many-to-many relation (`body_pivot.rs`).
+fn join_table_call(op: &str, args: &[E]) -> String {
+    let [table, own, related, created, updated, key, ids] = args else {
+        unreachable!("a join table, a key and ids");
+    };
+    let stamp = |e: &E| match literal(e) {
+        "" => "None".to_owned(),
+        column => format!("Some({})", lit(column)),
+    };
+    let call = match op {
+        "pivot_attach" => "attach",
+        "pivot_detach" => "detach",
+        "pivot_toggle" => "toggle",
+        _ => "sync",
+    };
+    let keep = match op {
+        "pivot_sync" => ", false",
+        "pivot_keep" => ", true",
+        _ => "",
+    };
+    format!(
+        "crate::php::JoinTable {{ table: {}, own: {}, related: {}, created_at: {}, updated_at: {} }}.{call}({}, {}{keep}).await?",
+        lit(literal(table)),
+        lit(literal(own)),
+        lit(literal(related)),
+        stamp(created),
+        stamp(updated),
+        expr(key),
+        expr(ids),
+    )
+}
+
+/// A model's JSON with the `pivot`s it shows (`T::pivots_shown`).
+fn with_pivots(args: &[E]) -> String {
+    let list = |e: &E| {
+        let names: Vec<String> = literal(e)
+            .split(',')
+            .filter(|n| !n.is_empty())
+            .map(lit)
+            .collect();
+        format!("&[{}]", names.join(", "))
+    };
+    let at: Vec<String> = args[1..]
+        .chunks(7)
+        .map(|p| {
+            format!(
+                "crate::php::PivotAt {{ path: {}, own: ({}, {}), related: ({}, {}), name: {}, relations: {} }}",
+                list(&p[0]),
+                lit(literal(&p[1])),
+                lit(literal(&p[2])),
+                lit(literal(&p[3])),
+                lit(literal(&p[4])),
+                lit(literal(&p[5])),
+                list(&p[6]),
+            )
+        })
+        .collect();
+    format!(
+        "crate::php::with_pivots({}, &[{}])",
+        json(&args[0]),
+        at.join(", ")
+    )
+}
 
 /// Emit one helper per model that a generated body refreshes. Only the Rust
 /// target knows the relation fields and the methods its model derive adds.
@@ -776,6 +856,19 @@ pub fn app_expr(e: &AppE) -> String {
                 _ => valid,
             }
         }
+        AppE::Upload(u) => {
+            let of = expr(&u.of);
+            let key = lit(&u.key);
+            match &u.store {
+                None => format!("{of}.has_file({key})"),
+                Some((directory, disk)) => format!(
+                    "crate::http::rules::store_file({of}.file({key})?, &({}), &crate::http::rules::Disk {{ root: {}, public: {:?} }}).await?",
+                    expr(directory),
+                    lit(&disk.root),
+                    disk.public
+                ),
+            }
+        }
         AppE::ValidatedPick { of, keys } => {
             let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
             format!("{}.only(&[{}])?", expr(of), keys.join(", "))
@@ -800,21 +893,11 @@ pub fn app_expr(e: &AppE) -> String {
             )
         }
         AppE::RouteParam(name) => format!("request.route({}).map(str::to_owned)", lit(name)),
-        AppE::RouteKey { name, class, int } => {
-            let key = if *int {
-                format!(
-                    "match text.parse::<i64>() {{ Ok(key) => key, Err(_) => return Err(crate::errors::Exception::model_not_found({}, crate::php::model_ids(&text.to_owned()))) }}",
-                    lit(class)
-                )
-            } else {
-                "text.to_owned()".to_owned()
-            };
-            format!(
-                "match request.route({}) {{ Some(text) => {key}, None => return Err({}) }}",
-                lit(name),
-                not_translated("the request without the route parameter isn't translated here")
-            )
-        }
+        AppE::RouteKey(name) => format!(
+            "match request.route({}) {{ Some(text) => text.to_owned(), None => return Err({}) }}",
+            lit(name),
+            not_translated("the request without the route parameter isn't translated here")
+        ),
         AppE::ClientIp => "Some(request.ip().to_string())".to_owned(),
         AppE::Url(path) => format!("laravel::url::to(&{})", expr(path)),
         AppE::InputValue(key) => format!(
@@ -1049,6 +1132,44 @@ pub fn app_expr(e: &AppE) -> String {
             [a, E::Str(k)] => format!("crate::php::json_has(&{}, {})", expr(a), lit(k)),
             _ => unreachable!("json_has takes an array and a key"),
         },
+        AppE::Php { op, args } if op.starts_with("pivot_") => join_table_call(op, args),
+        AppE::Php {
+            op: "with_pivots",
+            args,
+        } => with_pivots(args),
+        // A case of a column's enum, as the model's type.
+        AppE::Php {
+            op: "enum_case",
+            args,
+        } => match args.as_slice() {
+            [E::Str(name), E::Str(case), _] => format!("crate::models::{name}::{case}"),
+            _ => unreachable!("enum_case takes an enum, a case and its value"),
+        },
+        // A conversion for its 501 alone.
+        AppE::Php {
+            op: "only_stops",
+            args,
+        } => {
+            let call = expr(&args[0]);
+            let call = call.strip_suffix('?').unwrap_or(&call);
+            format!("crate::php::only_stops({call})?")
+        }
+        AppE::Php {
+            op: op @ ("enum_from_text" | "opt_enum_from_text"),
+            args,
+        } => match args.as_slice() {
+            [text, E::Str(name)] => {
+                format!("crate::php::{op}::<crate::models::{name}>({})?", expr(text))
+            }
+            _ => unreachable!("{op} takes text and an enum"),
+        },
+        AppE::Php {
+            op: op @ ("hash_make" | "hash_check"),
+            args,
+        } => {
+            let a: Vec<String> = args.iter().map(expr).collect();
+            format!("crate::php::{op}({}).await?", a.join(", "))
+        }
         AppE::Php {
             op: "load_order",
             args,
@@ -1559,7 +1680,7 @@ fn model_coll(op: &crate::body::coll::CollOp) -> String {
 ///
 /// `soft`: the paths (from the query's model) whose related model leaves out its soft-deleted
 /// rows.
-fn eager_tree(paths: &[LoadPath], soft: &[(String, String)]) -> String {
+pub(super) fn eager_tree(paths: &[LoadPath], soft: &[(String, String)]) -> String {
     let mut kept: Vec<(LoadPath, AppQuery)> = Vec::new();
     for path in paths {
         let mut at = String::new();
@@ -1740,6 +1861,62 @@ fn column(value: &E, col: &ColTy) -> String {
     }
 }
 
+/// One clause of a query, its value as Rust code (not read by one that takes none).
+fn clause(m: &str, f: &str, op: &str, value: &str) -> String {
+    match op {
+        "is_null" | "is_not_null" => format!("{m}::{f}.{op}()"),
+        "eq_raw" => format!("{m}::{f}.eq({value})"),
+        "like" => format!("crate::php::like({m}::{f}.expr(), {value})"),
+        op => format!("{m}::{f}.{op}({value})"),
+    }
+}
+
+/// A clause of `when()`: its values are worked out only when the test holds, then given to the
+/// builder's own `when_some`.
+fn conditional(m: &str, when: &When) -> String {
+    let takes = |op: &str| !matches!(op, "is_null" | "is_not_null");
+    let values: Vec<String> = when
+        .any
+        .iter()
+        .filter(|(_, op, _)| takes(op))
+        .map(|(_, _, v)| top(v))
+        .collect();
+    let names: Vec<String> = match values.len() {
+        1 => vec!["value".to_owned()],
+        n => (1..=n).map(|i| format!("value{i}")).collect(),
+    };
+    let mut name = names.iter();
+    let clauses: Vec<String> = when
+        .any
+        .iter()
+        .map(|(f, op, _)| {
+            let value = if takes(op) { name.next() } else { None };
+            clause(m, f, op, value.map_or("", String::as_str))
+        })
+        .collect();
+    let clauses = clauses.join(" | ");
+    let mut test = if when.guards.is_empty() {
+        top(&when.test)
+    } else {
+        expr(&when.test)
+    };
+    for (binding, value, _) in &when.guards {
+        let _ = write!(test, " && let Some({binding}) = {}", expr(value));
+    }
+    let tuple = |list: &[String]| match list {
+        [one] => one.clone(),
+        list => format!("({})", list.join(", ")),
+    };
+    if values.is_empty() {
+        return format!(".when({test}, |query| query.filter({clauses}))");
+    }
+    format!(
+        ".when_some(if {test} {{ Some({}) }} else {{ None }}, |query, {}| query.filter({clauses}))",
+        tuple(&values),
+        tuple(&names)
+    )
+}
+
 /// A query's conditions and order, as calls on its builder.
 fn clauses(q: &AppQuery) -> String {
     let m = &q.model;
@@ -1770,20 +1947,15 @@ fn clauses(q: &AppQuery) -> String {
                 } else {
                     "is_not_in"
                 };
-                let list = format!("crate::php::int_list({})?", expr(v));
-                let list = match &op[op.len() - 3..] {
-                    "i32" => format!(
-                        "{list}.into_iter().map(|v| v.map(crate::php::to_i32).transpose()).collect::<laravel::Result<Vec<Option<i32>>>>()?"
-                    ),
-                    "i16" => format!(
-                        "{list}.into_iter().map(|v| v.map(crate::php::to_i16).transpose()).collect::<laravel::Result<Vec<Option<i16>>>>()?"
-                    ),
-                    _ => list,
-                };
+                let bits = &op[op.len() - 2..];
+                let list = format!("crate::php::int_list({}, {bits})?", expr(v));
                 let _ = write!(s, ".filter({m}::{f}.expr().{method}({list}))");
             }
             "eq_raw" => {
                 let _ = write!(s, ".filter({m}::{f}.eq({}))", top(v));
+            }
+            "like" => {
+                let _ = write!(s, ".filter({})", clause(m, f, op, &top(v)));
             }
             op => {
                 let _ = write!(s, ".filter({m}::{f}.{op}({}))", top(v));
@@ -1793,11 +1965,7 @@ fn clauses(q: &AppQuery) -> String {
     for group in &q.groups {
         let clauses: Vec<String> = group
             .iter()
-            .map(|(f, op, v)| match *op {
-                "is_null" | "is_not_null" => format!("{m}::{f}.{op}()"),
-                "eq_raw" => format!("{m}::{f}.eq({})", top(v)),
-                op => format!("{m}::{f}.{op}({})", top(v)),
-            })
+            .map(|(f, op, v)| clause(m, f, op, &top(v)))
             .collect();
         let _ = write!(s, ".filter({})", clauses.join(" | "));
     }
@@ -1816,6 +1984,9 @@ fn query(q: &AppQuery) -> String {
     let m = &q.model;
     let mut s = format!("{m}::query()");
     s.push_str(&clauses(q));
+    for when in &q.whens {
+        s.push_str(&conditional(m, when));
+    }
     if let Some(n) = q.limit {
         let _ = write!(s, ".limit({n})");
     }
@@ -2021,6 +2192,7 @@ mod tests {
             connection: None,
             filters: Vec::new(),
             groups: Vec::new(),
+            whens: Vec::new(),
             order: Vec::new(),
             limit: None,
             lock: None,

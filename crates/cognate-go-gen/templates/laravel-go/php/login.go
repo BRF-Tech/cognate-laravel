@@ -4,12 +4,20 @@
 package php
 
 import (
+	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/cookie"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -67,9 +75,10 @@ func Attempt[U auth.Authenticatable](r *web.Request, email, password any, rememb
 }
 
 // Login is Auth::login($user, $remember). PHP gives a user without a remember token one of 60
-// letters and digits; the framework's own has another form, so the user gets PHP's first.
+// letters and digits, and the cookie is PHP's (recallerCookie): the framework's own token and cookie
+// have another form.
 func Login[U auth.Authenticatable](r *web.Request, user U, remember bool) error {
-	if remember && user.AuthRememberToken() == "" {
+	if remember && !truthyText(user.AuthRememberToken()) {
 		if err := cycleRememberToken(r, &user); err != nil {
 			return err
 		}
@@ -80,8 +89,94 @@ func Login[U auth.Authenticatable](r *web.Request, user U, remember bool) error 
 		user = row
 	}
 
-	return auth.Login(r, &user, remember)
+	if err := auth.Login(r, &user, false); err != nil || !remember {
+		return err
+	}
+	current, ok := r.Context().Value(recallerKey{}).(*recaller)
+	if !ok {
+		return NotTranslatedHere("a login outside the web group")
+	}
+	value := user.AuthIdentifier() + "|" + user.AuthRememberToken() + "|" + passwordMAC(r, user.AuthPassword())
+	// SessionGuard::$rememberDuration: 576000 minutes.
+	current.answer = cookie.New(recallerCookie, value, 576000*time.Minute)
+
+	return nil
 }
+
+// recallerCookie is SessionGuard::getRecallerName() of the web guard: the hash is of the guard's
+// class name. The cookie's name and value are PHP's, so that either app takes the other's.
+const recallerCookie = "remember_web_59ba36addc2b2f9401580f014c7f58ea4e30989d"
+
+// recaller is a request's remember cookie: whether it sent one, and the one its answer sets.
+type recaller struct {
+	sent   bool
+	answer *http.Cookie
+}
+
+type recallerKey struct{}
+
+// Remembered logs the user a request's remember cookie names in where the session has none, as
+// SessionGuard::user() does; and sends the cookie a login or a logout leaves with the answer.
+type Remembered[U auth.Authenticatable] struct{}
+
+// Handle runs after auth.Session.
+func (Remembered[U]) Handle(r *web.Request, next web.Next) *web.Response {
+	current := &recaller{}
+	if value := r.CookieValue(recallerCookie); truthyText(value) {
+		current.sent = true
+		if auth.User[U](r) == nil {
+			user, err := recalled[U](r, value)
+			if err != nil {
+				return web.Fail(err)
+			}
+			if user != nil {
+				if err := auth.Login(r, user, false); err != nil {
+					return web.Fail(err)
+				}
+			}
+		}
+	}
+	res := next(r.WithContext(context.WithValue(r.Context(), recallerKey{}, current)))
+	if current.answer != nil {
+		res.WithCookie(current.answer)
+	}
+
+	return res
+}
+
+// recalled is SessionGuard::userFromRecaller(): the user of `id|token|password hash's MAC`, while
+// the token is the one stored and the password hasn't changed.
+func recalled[U auth.Authenticatable](r *web.Request, value string) (*U, error) {
+	segments := strings.Split(value, "|")
+	if len(segments) < 3 || strings.TrimSpace(segments[0]) == "" || strings.TrimSpace(segments[1]) == "" {
+		return nil, nil
+	}
+	user, err := auth.ModelUsers[U]{}.Find(r.Context(), segments[0])
+	if err != nil || user == nil {
+		return nil, err
+	}
+	token, password := (*user).AuthRememberToken(), (*user).AuthPassword()
+	if !truthyText(token) || !hmac.Equal([]byte(token), []byte(segments[1])) || password == "" {
+		return nil, nil
+	}
+	// Before Laravel 12 the cookie held the password's hash itself, which PHP still takes.
+	if !hmac.Equal([]byte(passwordMAC(r, password)), []byte(segments[2])) && !hmac.Equal([]byte(password), []byte(segments[2])) {
+		return nil, nil
+	}
+
+	return user, nil
+}
+
+// passwordMAC is SessionGuard::hashPasswordForCookie(): keyed with app.key as it is written.
+func passwordMAC(r *web.Request, hash string) string {
+	mac := hmac.New(sha256.New, []byte(config.From(r).App.Key))
+	mac.Write([]byte(hash))
+
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// truthyText reports whether PHP takes the text for something: "" and "0" are nothing.
+func truthyText(text string) bool { return text != "" && text != "0" }
 
 func cycleRememberToken[U auth.Authenticatable](r *web.Request, user *U) error {
 	return auth.ModelUsers[U]{}.UpdateRememberToken(r.Context(), user, rememberToken())
@@ -110,7 +205,15 @@ func rememberToken() string {
 // Logout is Auth::logout(), then $request->session()->invalidate(): the session ends here. PHP
 // gives the user a new remember token only when there is one.
 func Logout[U auth.Authenticatable](r *web.Request) error {
-	if user := auth.User[U](r); user != nil && (*user).AuthRememberToken() != "" {
+	if current, ok := r.Context().Value(recallerKey{}).(*recaller); ok {
+		current.answer = nil
+		if current.sent {
+			// CookieJar::forget() dates a cookie five years back.
+			current.answer = cookie.Forget(recallerCookie)
+			current.answer.Expires = Now(r.Context()).Add(-2628000 * time.Minute)
+		}
+	}
+	if user := auth.User[U](r); user != nil && truthyText((*user).AuthRememberToken()) {
 		if err := cycleRememberToken(r, user); err != nil {
 			return err
 		}

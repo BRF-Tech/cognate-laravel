@@ -33,6 +33,15 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
+        // The SQLite file keeps the journal mode PHP gives it (src/sqlite.rs).
+        .with_config(|config, _| {
+            let mode: Option<String> = None;
+            crate::sqlite::keep_journal_mode(
+                &mut config.database,
+                &config.app.base_path,
+                mode.as_deref(),
+            );
+        })
         // PHP's CORS headers (src/cors.rs).
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::HandleCors>();
@@ -41,6 +50,16 @@ pub fn configure() -> ApplicationBuilder {
         // PHP answers whatever `Host` a request names.
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::TrustHosts>();
+        })
+        // PHP sends no X-Frame-Options or X-Content-Type-Options of its own.
+        .with_middleware(|middleware, _| {
+            middleware.remove::<laravel::http::middleware::SecurityHeaders>();
+        })
+        // PHP's session cookie (`config('session.cookie')`), unless SESSION_COOKIE names another.
+        .with_config(|config, env| {
+            if env.get::<String>("SESSION_COOKIE").is_none() {
+                config.session.cookie = "harbour-session".to_owned();
+            }
         })
         // PHP's `input()`: the query added to the body's input when it is read, from the
         // request's real method and Content-Type, before any middleware reads it
@@ -54,7 +73,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
                 web.remove::<laravel::http::middleware::PreventRequestForgery>();
-                web.append(crate::http::php_input::NativeCsrf(crate::http::php_input::LARAVEL_MAJOR));
+                web.append(crate::http::php_input::NativeCsrf(&crate::http::php_input::CSRF));
             });
         })
         // Behind the connector, only its address may name the client (X-Forwarded-For,

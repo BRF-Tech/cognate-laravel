@@ -16,10 +16,10 @@ use crate::http::inputs::barge_controller_inputs::*;
 /// Routes: `PATCH api/barges/{barge}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn rename(Params(barge_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let barge = match Barge::find(barge_key).await? {
+pub async fn rename(Params(barge_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let barge = match Barge::query().filter(Barge::id.eq(crate::php::int_key(barge_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key.clone()))),
     };
     let data = crate::http::rules::validate::<BargeRenameInput>(&mut request, &[]).await?;
     Ok(laravel::view::Html::raw(format!("barge={} name={}", barge.id, crate::http::rules::text("name", data.index("name")?)?)).into_response())
@@ -30,14 +30,14 @@ pub async fn rename(Params(barge_key): Params<i64>, mut request: laravel::http::
 /// Routes: `PATCH api/barges/{barge}/chests/{chest}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn move_(Params((barge_key, chest_key)): Params<(i64, i64)>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let barge = match Barge::find(barge_key).await? {
+pub async fn move_(Params((barge_key, chest_key)): Params<(String, String)>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let barge = match Barge::query().filter(Barge::id.eq(crate::php::int_key(barge_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key.clone()))),
     };
-    let chest = match Chest::find(chest_key).await? {
+    let chest = match Chest::query().filter(Chest::id.eq(crate::php::int_key(chest_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chest", crate::php::model_ids(&chest_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chest", crate::php::model_ids(&chest_key.clone()))),
     };
     let data = crate::http::rules::validate::<BargeMoveInput>(&mut request, &[]).await?;
     Ok(laravel::view::Html::raw(format!("barge={} chest={} name={}", barge.id, chest.id, crate::http::rules::text("name", data.index("name")?)?)).into_response())
@@ -48,10 +48,10 @@ pub async fn move_(Params((barge_key, chest_key)): Params<(i64, i64)>, mut reque
 /// Routes: `PATCH api/barges/{barge}/load`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn load(Params(barge_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let barge = match Barge::find(barge_key).await? {
+pub async fn load(Params(barge_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let barge = match Barge::query().filter(Barge::id.eq(crate::php::int_key(barge_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key.clone()))),
     };
     if !(crate::http::middleware::input_text(&mut request, "crew").await? != Some("none".to_owned())) {
         return Err(crate::errors::Exception::http(403, "This action is unauthorized.".to_owned()));
@@ -77,10 +77,10 @@ pub async fn rig() -> laravel::Result<Response> {
 /// Routes: `PATCH api/barges/{barge}/seal`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn seal(Params(barge_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let barge = match Barge::find(barge_key).await? {
+pub async fn seal(Params(barge_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let barge = match Barge::query().filter(Barge::id.eq(crate::php::int_key(barge_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key.clone()))),
     };
     if barge.name.clone() == "sealed".to_owned() {
         return Err(crate::errors::Exception::http(409, "already sealed".to_owned()));
@@ -97,10 +97,10 @@ pub async fn seal(Params(barge_key): Params<i64>, mut request: laravel::http::Re
 /// Routes: `PATCH api/barges/{barge}/tons/{tons}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn weigh(Params((barge_key, tons_text)): Params<(i64, String)>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let barge = match Barge::find(barge_key).await? {
+pub async fn weigh(Params((barge_key, tons_text)): Params<(String, String)>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let barge = match Barge::query().filter(Barge::id.eq(crate::php::int_key(barge_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key.clone()))),
     };
     let tons = crate::php::route_int(tons_text.clone(), "App\\Http\\Controllers\\BargeController::weigh(): Argument #3 ($tons) must be of type int, string given".to_owned())?;
     let data = crate::http::rules::validate::<crate::http::inputs::barge_controller_inputs::BargeWeighInput>(&mut request, &[]).await?;

@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 $root = getcwd();
 require $root.'/vendor/autoload.php';
-foreach (['Enums/Stock', 'Models/Room', 'Models/Shelf', 'Models/Book', 'Http/Resources/RoomResource', 'Http/Resources/ShelfResource', 'Http/Resources/BookResource', 'Http/Controllers/BookPageController'] as $class) {
+foreach (['Enums/Stock', 'Enums/Binding', 'Enums/Wear', 'Models/Room', 'Models/Shelf', 'Models/Book', 'Http/Resources/RoomResource', 'Http/Resources/ShelfResource', 'Http/Resources/BookResource', 'Http/Controllers/BookPageController'] as $class) {
     require __DIR__.'/routes-app/app/app/'.$class.'.php';
 }
 
@@ -37,6 +37,10 @@ Route::middleware('api')->controller(BookPageController::class)->group(function 
     Route::get('api/pages/kept', 'kept');
     Route::get('api/pages/simple', 'simple');
     Route::get('api/pages/rest', 'rest');
+    Route::get('api/pages/found', 'found');
+    Route::get('api/pages/like', 'like');
+    Route::get('api/pages/counted', 'counted');
+    Route::get('api/pages/busy', 'busy');
 });
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 
@@ -56,6 +60,12 @@ foreach ([
     'api/pages/kept?sort=name&page=12', 'api/pages/kept?page=27', 'api/pages/kept?page=5',
     'api/pages/simple', 'api/pages/simple?page=2&a=1', 'api/pages/simple?page=4', 'api/pages/simple?page=5',
     'api/pages/rest', 'api/pages/rest?page=2', 'api/pages/rest?per_page=30',
+    'api/pages/found', 'api/pages/found?search=book', 'api/pages/found?search=BOOK+2&page=2', 'api/pages/found?search=0', 'api/pages/found?search=',
+    'api/pages/found?search=%25', 'api/pages/found?search=k__0', 'api/pages/found?search=%5C', 'api/pages/found?search=%27%22', 'api/pages/found?search=%C3%89',
+    'api/pages/found?shelf=1&page=3', 'api/pages/found?shelf=1&search=3', 'api/pages/found?shelf=0', 'api/pages/found?over=199&page=2', 'api/pages/found?over=0', 'api/pages/found?over=250',
+    'api/pages/found?loose=1', 'api/pages/found?loose=0&search=1', 'api/pages/found?loose=&search=2&shelf=2',
+    'api/pages/like', 'api/pages/like?pattern=book+1_', 'api/pages/like?pattern=0', 'api/pages/like?pattern=Book+7', 'api/pages/like?pattern=',
+    'api/pages/counted', 'api/pages/counted?page=2', 'api/pages/counted?page=3', 'api/pages/busy', 'api/pages/busy?page=2',
 ] as $path) {
     $request = Illuminate\Http\Request::create('/'.$path, 'GET', server: ['HTTP_ACCEPT' => 'application/json']);
     $response = $kernel->handle($request);

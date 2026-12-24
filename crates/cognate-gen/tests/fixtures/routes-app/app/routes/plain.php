@@ -122,6 +122,30 @@ Route::middleware('api')->controller(\App\Http\Controllers\BookPageController::c
     Route::get('api/pages/rest', 'rest');
 });
 
+// Rows written before the last validated value is read.
+Route::middleware('api')->controller(\App\Http\Controllers\HamperController::class)->group(function (): void {
+    Route::post('api/hampers', 'store');
+    Route::post('api/hampers/weigh', 'weigh');
+    Route::post('api/hampers/ship', 'ship');
+    Route::post('api/hampers/crew', 'crew');
+    Route::post('api/hampers/book', 'book');
+    Route::post('api/hampers/seal', 'seal');
+    Route::post('api/hampers/pack', 'pack');
+    Route::post('api/hampers/recheck', 'recheck');
+});
+
+// A created or updated model as the answer, with a column and a relation its JSON leaves out.
+Route::middleware('api')->controller(\App\Http\Controllers\SatchelController::class)->group(function (): void {
+    Route::post('api/satchels', 'store');
+    Route::post('api/satchels/open', 'open');
+    Route::post('api/satchels/wear', 'wear');
+    Route::put('api/satchels/{satchel}', 'change');
+    Route::put('api/panniers/{pannier}', 'swap');
+    Route::post('api/satchels/send', 'send');
+    Route::post('api/satchels/carry', 'carry');
+    Route::put('api/panniers/{pannier}/strap', 'strap');
+});
+
 // Redirects that read and write the session.
 Route::middleware('web')->controller(\App\Http\Controllers\FlashController::class)->group(function (): void {
     Route::get('flash/done', 'done')->name('flash.done');
@@ -137,6 +161,43 @@ Route::middleware('web')->controller(\App\Http\Controllers\FlashController::clas
     Route::get('flash/intended', 'intended');
 });
 
+// Handlers that write a many-to-many relation's join table.
+Route::middleware('api')->controller(\App\Http\Controllers\BandController::class)->group(function (): void {
+    Route::get('api/bands', 'index');
+    Route::put('api/bands/{band}/skills', 'sync');
+    Route::put('api/bands/{band}/given', 'given');
+    Route::delete('api/bands/{band}/skills', 'clear');
+    Route::patch('api/bands/{band}/keep', 'keep');
+    Route::patch('api/bands/{band}/toggle', 'toggle');
+    Route::post('api/bands/{band}/skills/{skill}', 'attach');
+    Route::post('api/bands/{band}/skills', 'add');
+    Route::delete('api/bands/{band}/skills/{skill}', 'detach');
+    Route::patch('api/bands/{band}/leave', 'leave');
+    Route::delete('api/bands/{band}/all', 'none');
+    Route::put('api/bands/{band}/together', 'together');
+    Route::put('api/bands/{band}/trainings', 'train');
+    Route::get('api/bands/{band}/day', 'day');
+});
+
+// Clauses a query has only when the request asks for them.
+Route::middleware('api')->controller(\App\Http\Controllers\BookPageController::class)->group(function (): void {
+    Route::get('api/pages/found', 'found');
+    Route::get('api/pages/like', 'like');
+    Route::get('api/pages/counted', 'counted');
+    Route::get('api/pages/busy', 'busy');
+});
+
+// Counts of a query, a relation and a collection.
+Route::middleware('api')->controller(\App\Http\Controllers\ParcelCountController::class)->group(function (): void {
+    Route::get('api/counts', 'all');
+    Route::get('api/counts/scoped', 'scoped');
+    Route::get('api/counts/listed', 'listed');
+    Route::get('api/counts/chosen', 'chosen');
+    Route::get('api/counts/odd', 'odd');
+    Route::get('api/counts/depots/{depot}', 'depot');
+    Route::get('api/counts/depots/{depot}/loaded', 'loaded');
+});
+
 // Models a request creates without every column, and updates with the keys it may leave out.
 Route::middleware('api')->controller(\App\Http\Controllers\BookIntakeController::class)->group(function (): void {
     Route::post('api/books', 'store');
@@ -146,4 +207,31 @@ Route::middleware('api')->controller(\App\Http\Controllers\BookIntakeController:
     Route::post('api/books/given', 'given');
     Route::post('api/books/page', 'page');
     Route::patch('api/books/{book}', 'change');
+    Route::post('api/shelves/{shelf}/books', 'shelve');
+    Route::patch('api/books/{book}/refile', 'refile');
+});
+
+// Text compared with an integer column: the database reads it.
+Route::middleware('api')->controller(\App\Http\Controllers\TextKeyController::class)->group(function (): void {
+    Route::get('api/keys/same/{text}', 'same');
+    Route::get('api/keys/shelf/{text}', 'shelf');
+    Route::get('api/keys/other/{text}', 'other');
+    Route::get('api/keys/below/{text}', 'below');
+    Route::get('api/keys/either/{text}', 'either');
+    Route::get('api/keys/found/{text}', 'found');
+    Route::get('api/keys/sure/{text}', 'sure');
+    Route::get('api/keys/asked', 'asked');
+    Route::get('api/keys/asked-shelf', 'askedShelf');
+    Route::get('api/keys/asked-found', 'askedFound');
+    Route::get('api/keys/listed', 'listed');
+    Route::get('api/keys/maybe', 'maybe');
+    Route::get('api/keys/bound/{book}', 'bound');
+});
+
+// A form's text written to an integer column and to a column with an enum cast.
+Route::middleware('api')->controller(\App\Http\Controllers\ParcelFormController::class)->group(function (): void {
+    Route::post('api/parcels', 'store');
+    Route::put('api/parcels/{parcel}', 'change');
+    Route::post('api/parcels/open', 'open');
+    Route::get('api/parcels/{parcel}', 'show');
 });

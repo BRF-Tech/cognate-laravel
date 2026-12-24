@@ -19,7 +19,59 @@ use crate::php::Json;
 pub async fn books(cognate_locale: crate::lang::Locale, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let cognate_books_page = { let cognate_size = crate::php::input_integer(crate::http::middleware::input_value(&mut request, "per_page").await?, 15_i64)?; let cognate_total = i64::try_from(Book::query().count().await?).unwrap_or(i64::MAX); crate::http::page::state(&mut request, cognate_total, cognate_size, 3, false, cognate_locale.trans("pagination.previous", &[], None), cognate_locale.trans("pagination.next", &[], None)).await? };
     let books = Book::query().order_by(Book::id).with(Book::shelf).offset(crate::http::page::offset(&cognate_books_page)).limit(crate::http::page::limit(&cognate_books_page)).get().await?;
-    Ok(Json(crate::php::json_finite(&(crate::http::page::page_resource(cognate_books_page.clone(), { let mut cognate_out = Vec::new(); for cognate_item in books.clone() { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?), "shelf": (crate::php::json_leaf(&(match { let cognate_of = cognate_item.clone(); (*cognate_of.shelf).clone() } { Some(cognate_of) => Some(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_of.id))?), "name": (crate::php::json_leaf(&(cognate_of.name.clone()))?), "made": { "at": (crate::php::json_leaf(&(crate::php::opt_time_json(crate::clock::at(cognate_of.created_at))))?) } })), None => None }))?) })); } serde_json::Value::Array(cognate_out) })))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::http::page::page_resource(cognate_books_page.clone(), { let mut cognate_out = Vec::new(); for cognate_item in books.clone() { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "binding": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).binding).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned)).unwrap_or_default()))?), "kept": { "wear": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).wear).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))))?) }, "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?), "shelf": (crate::php::json_leaf(&(match { let cognate_of = cognate_item.clone(); (*cognate_of.shelf).clone() } { Some(cognate_of) => Some(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_of.id))?), "name": (crate::php::json_leaf(&(cognate_of.name.clone()))?), "made": { "at": (crate::php::json_leaf(&(crate::php::opt_time_json(crate::clock::at(cognate_of.created_at))))?) } })), None => None }))?) })); } serde_json::Value::Array(cognate_out) })))?).checked()?.into_response())
+}
+
+/// PHP: `App\Http\Controllers\BookPageController@busy` (app/Http/Controllers/BookPageController.php:80).
+///
+/// Routes: `GET|HEAD api/pages/busy`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn busy(cognate_locale: crate::lang::Locale, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let mut cognate_shelves_page = { let cognate_size = 1_i64; let cognate_total = -1_i64; crate::http::page::state(&mut request, cognate_total, cognate_size, 3, false, cognate_locale.trans("pagination.previous", &[], None), cognate_locale.trans("pagination.next", &[], None)).await? };
+    let shelves = crate::http::page::simple(Shelf::query().order_by(Shelf::id.desc()).with_count(Shelf::books).offset(crate::http::page::offset(&cognate_shelves_page)).limit(crate::http::page::limit(&cognate_shelves_page)).get().await?, &mut cognate_shelves_page);
+    Ok(Json(crate::php::json_finite(&(crate::http::page::page_array(cognate_shelves_page.clone(), serde_json::json!(crate::php::json_leaf(&(shelves.clone()))?))))?).checked()?.into_response())
+}
+
+/// PHP: `App\Http\Controllers\BookPageController@counted` (app/Http/Controllers/BookPageController.php:75).
+///
+/// Routes: `GET|HEAD api/pages/counted`.
+///
+/// cognate: body not translated (not translated yet: withCount() whose JSON has another order than PHP's).
+/// - withCount() whose JSON has another order than PHP's at app/Http/Controllers/BookPageController.php:77: `Shelf`
+/// - undefined variable at app/Http/Controllers/BookPageController.php:77: `$cognate_paginator`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn counted() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BookPageController@counted isn't translated (see cognate/report.json)"))
+}
+
+/// PHP: `App\Http\Controllers\BookPageController@found` (app/Http/Controllers/BookPageController.php:46).
+///
+/// Routes: `GET|HEAD api/pages/found`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn found(cognate_locale: crate::lang::Locale, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let cognate_books_page = { let cognate_size = 5_i64; let cognate_total = i64::try_from(Book::query().when_some(if crate::php::opt_text_truthy(crate::http::middleware::input_text(&mut request, "search").await?) { Some({
+        let cognate_i2 = crate::http::middleware::input_text(&mut request, "search").await?.as_deref().map(crate::php_rt::Str::from);
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(php_rt::concat(&[php_rt::Str::from("%"), php_rt::to_str(&match cognate_i2.clone() { Some(v) => php_rt::Value::Str(v), None => php_rt::Value::Null })?, php_rt::Str::from("%")]))
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_text(&cognate_value)?
+    }) } else { None }, |query, value| query.filter(crate::php::like(Book::title.expr(), value))).when_some(if crate::php::opt_text_truthy(crate::http::middleware::input_text(&mut request, "shelf").await?) { Some(crate::php::int_key(crate::http::middleware::input_text(&mut request, "shelf").await?, 64_i64, "eq".to_owned())?) } else { None }, |query, value| query.filter(Book::shelf_id.eq(value))).when_some(if crate::php::input_integer(crate::http::middleware::input_value(&mut request, "over").await?, 0_i64)? != 0_i64 { Some(crate::php::input_integer(crate::http::middleware::input_value(&mut request, "over").await?, 0_i64)?) } else { None }, |query, value| query.filter(Book::pages.gt(value))).when(crate::php::input_filled(crate::http::middleware::input_value(&mut request, "loose").await?), |query| query.filter(Book::shelf_id.is_null())).count().await?).unwrap_or(i64::MAX); crate::http::page::state(&mut request, cognate_total, cognate_size, 3, true, cognate_locale.trans("pagination.previous", &[], None), cognate_locale.trans("pagination.next", &[], None)).await? };
+    let books = Book::query().order_by(Book::id).when_some(if crate::php::opt_text_truthy(crate::http::middleware::input_text(&mut request, "search").await?) { Some({
+        let cognate_i5 = crate::http::middleware::input_text(&mut request, "search").await?.as_deref().map(crate::php_rt::Str::from);
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(php_rt::concat(&[php_rt::Str::from("%"), php_rt::to_str(&match cognate_i5.clone() { Some(v) => php_rt::Value::Str(v), None => php_rt::Value::Null })?, php_rt::Str::from("%")]))
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_text(&cognate_value)?
+    }) } else { None }, |query, value| query.filter(crate::php::like(Book::title.expr(), value))).when_some(if crate::php::opt_text_truthy(crate::http::middleware::input_text(&mut request, "shelf").await?) { Some(crate::php::int_key(crate::http::middleware::input_text(&mut request, "shelf").await?, 64_i64, "eq".to_owned())?) } else { None }, |query, value| query.filter(Book::shelf_id.eq(value))).when_some(if crate::php::input_integer(crate::http::middleware::input_value(&mut request, "over").await?, 0_i64)? != 0_i64 { Some(crate::php::input_integer(crate::http::middleware::input_value(&mut request, "over").await?, 0_i64)?) } else { None }, |query, value| query.filter(Book::pages.gt(value))).when(crate::php::input_filled(crate::http::middleware::input_value(&mut request, "loose").await?), |query| query.filter(Book::shelf_id.is_null())).with(Book::shelf).offset(crate::http::page::offset(&cognate_books_page)).limit(crate::http::page::limit(&cognate_books_page)).get().await?;
+    Ok(Json(crate::php::json_finite(&(crate::http::page::page_resource(cognate_books_page.clone(), { let mut cognate_out = Vec::new(); for cognate_item in books.clone() { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "binding": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).binding).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned)).unwrap_or_default()))?), "kept": { "wear": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).wear).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))))?) }, "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?), "shelf": (crate::php::json_leaf(&(match { let cognate_of = cognate_item.clone(); (*cognate_of.shelf).clone() } { Some(cognate_of) => Some(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_of.id))?), "name": (crate::php::json_leaf(&(cognate_of.name.clone()))?), "made": { "at": (crate::php::json_leaf(&(crate::php::opt_time_json(crate::clock::at(cognate_of.created_at))))?) } })), None => None }))?) })); } serde_json::Value::Array(cognate_out) })))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\BookPageController@kept` (app/Http/Controllers/BookPageController.php:31).
@@ -30,7 +82,36 @@ pub async fn books(cognate_locale: crate::lang::Locale, mut request: laravel::ht
 pub async fn kept(cognate_locale: crate::lang::Locale, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let cognate_cognate_resource_page = { let cognate_size = 1_i64; let cognate_total = i64::try_from(Book::query().filter(Book::pages.gt(100_i64)).count().await?).unwrap_or(i64::MAX); crate::http::page::state(&mut request, cognate_total, cognate_size, 1, true, cognate_locale.trans("pagination.previous", &[], None), cognate_locale.trans("pagination.next", &[], None)).await? };
     let cognate_resource = Book::query().filter(Book::pages.gt(100_i64)).order_by(Book::id).offset(crate::http::page::offset(&cognate_cognate_resource_page)).limit(crate::http::page::limit(&cognate_cognate_resource_page)).get().await?;
-    Ok(Json(crate::php::json_finite(&(crate::http::page::page_resource(cognate_cognate_resource_page.clone(), { let mut cognate_out = Vec::new(); for cognate_item in cognate_resource.clone() { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?) })); } serde_json::Value::Array(cognate_out) })))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::http::page::page_resource(cognate_cognate_resource_page.clone(), { let mut cognate_out = Vec::new(); for cognate_item in cognate_resource.clone() { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "binding": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).binding).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned)).unwrap_or_default()))?), "kept": { "wear": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).wear).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))))?) }, "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?) })); } serde_json::Value::Array(cognate_out) })))?).checked()?.into_response())
+}
+
+/// PHP: `App\Http\Controllers\BookPageController@like` (app/Http/Controllers/BookPageController.php:62).
+///
+/// Routes: `GET|HEAD api/pages/like`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn like(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let pattern = crate::php::input_text_or(crate::http::middleware::input_value(&mut request, "pattern").await?, "%".to_owned())?;
+    let books = Book::query().filter(crate::php::like(Book::title.expr(), {
+        let pattern = pattern.clone().as_deref().map(crate::php_rt::Str::from);
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(php_rt::concat(&[php_rt::Str::from(""), php_rt::to_str(&match pattern.clone() { Some(v) => php_rt::Value::Str(v), None => php_rt::Value::Null })?]))
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_text(&cognate_value)?
+    })).order_by(Book::id.desc()).when_some(if crate::php::opt_text_truthy(pattern.clone()) { Some(({
+        let pattern = pattern.clone().as_deref().map(crate::php_rt::Str::from);
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(php_rt::concat(&[php_rt::Str::from("%"), php_rt::to_str(&match pattern.clone() { Some(v) => php_rt::Value::Str(v), None => php_rt::Value::Null })?]))
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_text(&cognate_value)?
+    }, 200_i64)) } else { None }, |query, (value1, value2)| query.filter(crate::php::like(Book::title.expr(), value1) | Book::pages.ge(value2))).get().await?;
+    Ok(Json(crate::php::json_finite(&(books.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\BookPageController@own` (app/Http/Controllers/BookPageController.php:21).
@@ -52,7 +133,7 @@ pub async fn own(cognate_locale: crate::lang::Locale, mut request: laravel::http
 pub async fn rest(cognate_locale: crate::lang::Locale, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let mut cognate_cognate_resource_page = { let cognate_size = crate::php::input_integer(crate::http::middleware::input_value(&mut request, "per_page").await?, 0_i64)?; let cognate_total = -1_i64; crate::http::page::state(&mut request, cognate_total, cognate_size, 3, false, cognate_locale.trans("pagination.previous", &[], None), cognate_locale.trans("pagination.next", &[], None)).await? };
     let cognate_resource = crate::http::page::simple(Book::query().order_by(Book::id).with(Book::shelf).offset(crate::http::page::offset(&cognate_cognate_resource_page)).limit(crate::http::page::limit(&cognate_cognate_resource_page)).get().await?, &mut cognate_cognate_resource_page);
-    Ok(Json(crate::php::json_finite(&(crate::http::page::page_resource(cognate_cognate_resource_page.clone(), { let mut cognate_out = Vec::new(); for cognate_item in cognate_resource.clone() { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?), "shelf": (crate::php::json_leaf(&(match { let cognate_of = cognate_item.clone(); (*cognate_of.shelf).clone() } { Some(cognate_of) => Some(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_of.id))?), "name": (crate::php::json_leaf(&(cognate_of.name.clone()))?), "made": { "at": (crate::php::json_leaf(&(crate::php::opt_time_json(crate::clock::at(cognate_of.created_at))))?) } })), None => None }))?) })); } serde_json::Value::Array(cognate_out) })))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::http::page::page_resource(cognate_cognate_resource_page.clone(), { let mut cognate_out = Vec::new(); for cognate_item in cognate_resource.clone() { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "binding": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).binding).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned)).unwrap_or_default()))?), "kept": { "wear": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).wear).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))))?) }, "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?), "shelf": (crate::php::json_leaf(&(match { let cognate_of = cognate_item.clone(); (*cognate_of.shelf).clone() } { Some(cognate_of) => Some(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_of.id))?), "name": (crate::php::json_leaf(&(cognate_of.name.clone()))?), "made": { "at": (crate::php::json_leaf(&(crate::php::opt_time_json(crate::clock::at(cognate_of.created_at))))?) } })), None => None }))?) })); } serde_json::Value::Array(cognate_out) })))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\BookPageController@json` (app/Http/Controllers/BookPageController.php:26).
@@ -60,10 +141,10 @@ pub async fn rest(cognate_locale: crate::lang::Locale, mut request: laravel::htt
 /// Routes: `GET|HEAD api/pages/shelves/{shelf}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn json(Params(shelf_key): Params<i64>, cognate_locale: crate::lang::Locale, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let shelf = match Shelf::find(shelf_key).await? {
+pub async fn json(Params(shelf_key): Params<String>, cognate_locale: crate::lang::Locale, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let shelf = match Shelf::query().filter(Shelf::id.eq(crate::php::int_key(shelf_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key.clone()))),
     };
     let cognate_cognate_paginator_page = { let cognate_size = 1_i64; let cognate_total = i64::try_from(Book::query().filter(Book::shelf_id.eq(shelf.id)).count().await?).unwrap_or(i64::MAX); crate::http::page::state(&mut request, cognate_total, cognate_size, 3, true, cognate_locale.trans("pagination.previous", &[], None), cognate_locale.trans("pagination.next", &[], None)).await? };
     let cognate_paginator = Book::query().filter(Book::shelf_id.eq(shelf.id)).order_by(Book::id).offset(crate::http::page::offset(&cognate_cognate_paginator_page)).limit(crate::http::page::limit(&cognate_cognate_paginator_page)).get().await?;

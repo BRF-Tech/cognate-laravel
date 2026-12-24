@@ -1,0 +1,6 @@
+[
+    "CREATE TABLE depots (id BIGINT PRIMARY KEY, name VARCHAR NOT NULL, created_at TIMESTAMP, updated_at TIMESTAMP)",
+    "CREATE TABLE parcels (id BIGINT PRIMARY KEY, depot_id BIGINT, state VARCHAR NOT NULL, grams BIGINT NOT NULL, created_at TIMESTAMP, updated_at TIMESTAMP, deleted_at TIMESTAMP)",
+    "INSERT INTO depots (id, name) VALUES (1, 'north'), (2, 'south')",
+    "INSERT INTO parcels (id, depot_id, state, grams, deleted_at) VALUES (1, 1, 'received', 1500, NULL), (2, 1, 'received', 40, NULL), (3, 1, 'packed', 90, NULL), (4, NULL, 'on the way', 2000, NULL), (5, NULL, 'received', 1000, NULL), (6, 1, 'on the way', 999, NULL), (7, 1, 'received', 5000, '2026-01-02 03:04:05'), (8, 2, 'packed', 10, '2026-01-02 03:04:05'), (9, NULL, 'on the way', 50, '2026-01-02 03:04:05'), (10, 1, 'packed', 700, NULL)"
+]

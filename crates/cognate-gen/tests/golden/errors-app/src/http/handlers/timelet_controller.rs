@@ -19,10 +19,10 @@ use crate::php::Json;
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a column the model leaves out at app/Http/Controllers/TimeletController.php:105
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn chronlet_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn chronlet_tstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TimeletController.php:105, isn't translated (see cognate/report.json)"));
 }
@@ -32,10 +32,10 @@ pub async fn chronlet_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Resu
 /// Routes: `GET hidelets/{hidelet}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn hidden(Params(hidelet_key): Params<i64>) -> laravel::Result<Response> {
-    let hidelet = match Hidelet::find(hidelet_key).await? {
+pub async fn hidden(Params(hidelet_key): Params<String>) -> laravel::Result<Response> {
+    let hidelet = match Hidelet::query().filter(Hidelet::id.eq(crate::php::int_key(hidelet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Hidelet", crate::php::model_ids(&hidelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Hidelet", crate::php::model_ids(&hidelet_key.clone()))),
     };
     Ok(Json(crate::php::json_finite(&(hidelet.clone()))?).checked()?.into_response())
 }
@@ -176,10 +176,10 @@ pub async fn store_text(mut request: laravel::http::Request) -> laravel::Result<
 /// - JSON of a model with a column the model leaves out at app/Http/Controllers/TimeletController.php:60
 /// - JSON of a model with a time column without a date cast at app/Http/Controllers/TimeletController.php:60
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn show(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
-    let timelet = match Timelet::find(timelet_key).await? {
+pub async fn show(Params(timelet_key): Params<String>) -> laravel::Result<Response> {
+    let timelet = match Timelet::query().filter(Timelet::id.eq(crate::php::int_key(timelet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TimeletController.php:60, isn't translated (see cognate/report.json)"));
 }
@@ -192,10 +192,10 @@ pub async fn show(Params(timelet_key): Params<i64>) -> laravel::Result<Response>
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a date column without a date cast at app/Http/Controllers/TimeletController.php:117
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn day(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
-    let timelet = match Timelet::find(timelet_key).await? {
+pub async fn day(Params(timelet_key): Params<String>) -> laravel::Result<Response> {
+    let timelet = match Timelet::query().filter(Timelet::id.eq(crate::php::int_key(timelet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TimeletController.php:117, isn't translated (see cognate/report.json)"));
 }
@@ -205,10 +205,10 @@ pub async fn day(Params(timelet_key): Params<i64>) -> laravel::Result<Response> 
 /// Routes: `GET timelets/{timelet}/label`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn label(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
-    let timelet = match Timelet::find(timelet_key).await? {
+pub async fn label(Params(timelet_key): Params<String>) -> laravel::Result<Response> {
+    let timelet = match Timelet::query().filter(Timelet::id.eq(crate::php::int_key(timelet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(timelet.label.clone()))?) })).checked()?.into_response())
 }
@@ -221,10 +221,10 @@ pub async fn label(Params(timelet_key): Params<i64>) -> laravel::Result<Response
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a time column without a date cast at app/Http/Controllers/TimeletController.php:70
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn stamp(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
-    let timelet = match Timelet::find(timelet_key).await? {
+pub async fn stamp(Params(timelet_key): Params<String>) -> laravel::Result<Response> {
+    let timelet = match Timelet::query().filter(Timelet::id.eq(crate::php::int_key(timelet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TimeletController.php:70, isn't translated (see cognate/report.json)"));
 }
@@ -234,10 +234,10 @@ pub async fn stamp(Params(timelet_key): Params<i64>) -> laravel::Result<Response
 /// Routes: `GET timelets/{timelet}/stamp-set`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn stamp_set(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
-    let timelet = match Timelet::find(timelet_key).await? {
+pub async fn stamp_set(Params(timelet_key): Params<String>) -> laravel::Result<Response> {
+    let timelet = match Timelet::query().filter(Timelet::id.eq(crate::php::int_key(timelet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "set": (crate::php::json_finite(&(crate::clock::at(timelet.ustamp).is_some()))?) })).checked()?.into_response())
 }

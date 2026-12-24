@@ -84,10 +84,10 @@ impl Input for NoteAttachInput {
     };
     const FILES: &'static [&'static str] = &["file"];
 
-    fn files(&self) -> Vec<&'static str> {
+    fn files(&self) -> Vec<(&'static str, UploadedFile)> {
         let mut out = Vec::new();
-        if self.file.is_some() {
-            out.push("file");
+        if let Some(file) = &self.file {
+            out.push(("file", file.clone()));
         }
         out
     }

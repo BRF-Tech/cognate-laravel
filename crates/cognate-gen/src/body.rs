@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 pub mod app;
 #[path = "body_carbon.rs"]
 pub mod carbon;
+#[path = "body_cases.rs"]
+mod cases;
 #[path = "body_changes.rs"]
 pub mod changes;
 #[path = "body_coll.rs"]
@@ -44,10 +46,18 @@ pub mod mass;
 pub mod methods;
 #[path = "body_page.rs"]
 pub mod page;
+#[path = "body_pivot.rs"]
+pub mod pivot;
+#[path = "body_reads.rs"]
+mod reads;
 #[path = "body_redirect.rs"]
 pub mod redirect;
 #[path = "body_resource.rs"]
 pub mod resource;
+#[path = "body_scope.rs"]
+mod scope;
+#[path = "body_scope_args.rs"]
+mod scope_args;
 #[path = "body_seed.rs"]
 pub mod seed;
 #[path = "body_session.rs"]
@@ -58,12 +68,16 @@ pub mod soft;
 pub mod try_;
 #[path = "body_tx.rs"]
 pub mod tx;
+#[path = "body_upload.rs"]
+pub mod upload;
 #[path = "body_upsert.rs"]
 pub mod upsert;
 #[path = "body_views.rs"]
 pub mod views;
 #[path = "body_walk.rs"]
 pub mod walk;
+#[path = "body_when.rs"]
+mod when;
 #[path = "body_worker.rs"]
 pub mod worker;
 #[path = "body_writes.rs"]
@@ -108,6 +122,9 @@ pub struct Translated {
     /// Gaps of a body translated in full that fails closed on a path laravel-rust can't follow
     /// (a job pushed now inside a transaction, `body_tx.rs`): the unit stays `partial`.
     pub runtime_gaps: Vec<Gap>,
+    /// What the body does statement by statement, for the 501s it may answer after a write
+    /// (`late.rs`); empty for a prefix, which writes nothing.
+    pub parts: Vec<crate::late::Part>,
 }
 
 impl Translated {
@@ -243,19 +260,18 @@ const WRITE_FUNCTIONS: &[&str] = &[
 /// Whether a PHP statement may write: a write method or function, a static call on a facade
 /// that does I/O, or a call on a constructor-injected service.
 pub fn php_writes(s: &Stmt, injected: &BTreeMap<String, String>) -> bool {
-    let mut hit = false;
+    php_write_count(s, injected) > 0
+}
+
+/// How many calls that may write [`php_writes`] finds in a statement.
+fn php_write_count(s: &Stmt, injected: &BTreeMap<String, String>) -> usize {
+    let mut hits = 0;
     php::visit_stmt(s, &mut |e| match e {
         Expr::MethodCall { object, method, .. } => {
-            if WRITE_METHODS.contains(&method.to_ascii_lowercase().as_str()) {
-                hit = true;
-            }
-            if let Expr::Prop {
-                object: o, name, ..
-            } = &**object
-                && matches!(&**o, Expr::Var(t) if t == "this")
-                && injected.contains_key(name)
-            {
-                hit = true;
+            let service = matches!(&**object, Expr::Prop { object: o, name, .. }
+                if matches!(&**o, Expr::Var(t) if t == "this") && injected.contains_key(name));
+            if service || WRITE_METHODS.contains(&method.to_ascii_lowercase().as_str()) {
+                hits += 1;
             }
         }
         Expr::StaticCall { class, method, .. } => {
@@ -278,13 +294,13 @@ pub fn php_writes(s: &Stmt, injected: &BTreeMap<String, String>) -> bool {
                         | "Redis"
                 )
             {
-                hit = true;
+                hits += 1;
             }
         }
-        Expr::Call(name, _) if WRITE_FUNCTIONS.contains(&name.as_str()) => hit = true,
+        Expr::Call(name, _) if WRITE_FUNCTIONS.contains(&name.as_str()) => hits += 1,
         _ => {}
     });
-    hit
+    hits
 }
 
 #[derive(Debug, Clone)]
@@ -888,6 +904,10 @@ pub enum E {
         class: String,
         key: Box<E>,
         column: Option<String>,
+        /// The width in bits of an integer key, which the database compares with the route's text
+        /// (`crate::php::int_key`): `/notes/abc` finds no row on SQLite and is PostgreSQL's error.
+        /// 8 is SQLite's one-byte integer. `None` for a text key and for `column`.
+        bits: Option<i64>,
         /// Without the rows PHP soft-deleted.
         soft: bool,
     },
@@ -910,7 +930,10 @@ pub enum E {
     Load {
         model: String,
         value: Box<E>,
+        /// Fields, the ones of a nested path (`comments.user`) with a dot between.
         relations: Vec<String>,
+        /// The same paths as the target's eager loads: each step's model and field.
+        paths: Vec<app::LoadPath>,
         /// The relations whose related model PHP soft-deletes, with that model. `None`: one
         /// can't leave the deleted rows out.
         soft: Option<Vec<(String, String)>>,
@@ -1028,12 +1051,12 @@ pub enum E {
         key: String,
         strict: bool,
     },
-    /// `Model::find($value)` with a JSON value: the value as the model's key (`int`: an integer
-    /// key), no query for null.
+    /// `Model::find($value)` with a JSON value or text: the value as the model's key (`int`: the
+    /// bits of an integer key), no query for null.
     FindJson {
         model: String,
         key: Box<E>,
-        int: bool,
+        int: Option<i64>,
     },
     /// A translated service's method: `new()` (a constructor without parameters), then the call.
     /// `returns`: `json` | `str` | `int` | `float` | `bool`.
@@ -1135,7 +1158,8 @@ pub fn input_types(input: &ir::Input) -> BTreeMap<String, Ty> {
             ir::InputType::Int => Ty::Int,
             ir::InputType::Float => Ty::Float,
             ir::InputType::Bool => Ty::Bool,
-            ir::InputType::List | ir::InputType::File => continue,
+            ir::InputType::List => Ty::Json,
+            ir::InputType::File => continue,
         };
         let ty = match field.presence {
             ir::Presence::Required => base,
@@ -1144,6 +1168,14 @@ pub fn input_types(input: &ir::Input) -> BTreeMap<String, Ty> {
         out.insert(field.key.clone().unwrap_or_else(|| field.name.clone()), ty);
     }
     out
+}
+
+/// The type a validated field is read as: a list as the JSON it is, null in it.
+pub(super) fn read_as(ty: Ty) -> Ty {
+    match ty {
+        Ty::Opt(inner) if *inner == Ty::Json => Ty::Json,
+        ty => ty,
+    }
 }
 
 impl Ctx<'_> {
@@ -1430,6 +1462,8 @@ struct T<'c, 'a> {
     sets_locale: bool,
     /// The `Illuminate\Http\Request` parameter's variable.
     request_var: Option<String>,
+    /// The names of the route's parameters, where they are known (a handler's).
+    route_names: Option<Vec<String>>,
     /// A middleware's `Closure $next` parameter.
     next_var: Option<String>,
     /// The variable that holds the response `$next` returned (`$response = $next($request);`):
@@ -1671,6 +1705,23 @@ impl Default for RouteBinds {
     }
 }
 
+/// The width in bits of the integer key of `model` ([`E::Bind`]).
+fn key_bits(ctx: &Ctx<'_>, model: &str) -> i64 {
+    let fields = ctx.app.and_then(|a| a.model(model)).map(|m| &m.fields);
+    if fields.is_some_and(|f| f.iter().any(|f| f.name == "id" && f.sqlite_tiny)) {
+        return 8;
+    }
+    let id = ctx
+        .fields
+        .get(model)
+        .and_then(|f| f.iter().find(|(n, _, _)| n == "id"));
+    match id.map(|(_, ft, _)| ft) {
+        Some(FieldType::I16) => 16,
+        Some(FieldType::I32) => 32,
+        _ => 64,
+    }
+}
+
 /// The column PHP's route model binding of `$name` (`hint`, the model `model`) queries: `None`
 /// for the `id` key, the column otherwise (a text column the model maps); `Err` (construct,
 /// evidence) when it isn't translated.
@@ -1737,6 +1788,12 @@ pub fn translate(
     let f = writes.as_ref().unwrap_or(f);
     let mut t = T::new(ctx, BTreeMap::new());
     t.php_body = Some(f.body.clone());
+    t.route_names = Some(
+        (ctx.host_params.iter().map(String::as_str))
+            .chain(uri_params.iter().map(|u| u.trim_end_matches('?')))
+            .map(str::to_owned)
+            .collect(),
+    );
     t.created_reads = tx::created_reads(&f.body);
     t.mass_vars = mass::mass_vars(&f.body);
     t.shown_models = mass::shown(&f.body, &t.number_columns());
@@ -1753,6 +1810,7 @@ pub fn translate(
     let mut route_vars = Vec::new();
     // Handler variable -> the column its route model binding queries, where it isn't the key.
     let mut bind_columns: BTreeMap<String, String> = BTreeMap::new();
+    let mut bind_bits: BTreeMap<String, i64> = BTreeMap::new();
     let mut taken_params = vec![false; uri_params.len()];
     for p in &f.params {
         let hint = p.hint.as_deref().unwrap_or("");
@@ -1854,7 +1912,12 @@ pub fn translate(
                             .and_then(|f| f.iter().find(|(n, _, _)| n == "id"))
                             .and_then(|(_, ft, _)| field_ty(ft));
                         match key {
-                            Some(k @ (Ty::Int | Ty::Str)) => (k, Some(s.clone())),
+                            Some(Ty::Str) => (Ty::Str, Some(s.clone())),
+                            // PHP binds the route's text and the database reads it.
+                            Some(Ty::Int) => {
+                                bind_bits.insert(p.name.clone(), key_bits(ctx, s));
+                                (Ty::Str, Some(s.clone()))
+                            }
                             _ => {
                                 t.gap(
                                     f.line,
@@ -2015,6 +2078,7 @@ pub fn translate(
                         .unwrap_or_default(),
                     key: Box::new(E::Var(format!("{name}_key"), key_ty.clone())),
                     column: bind_columns.get(name).cloned(),
+                    bits: bind_bits.get(name).copied(),
                     soft: ctx.app.and_then(|a| a.model(model)).is_some_and(|m| m.soft),
                 },
                 mutable: false,
@@ -2046,6 +2110,10 @@ pub fn translate(
     // (line, statements translated before it, gaps before it).
     let mut first_write: Option<(u32, usize, usize)> = None;
     let mut first_gap: Option<(u32, usize, usize)> = None;
+    // The statements that may read the input after a write (`reads`).
+    let mut after_write: Option<reads::AfterWrite> = None;
+    let mut marks: Vec<reads::Mark> = Vec::new();
+    let late = reads::validates_late(&f.body);
     for (i, s) in f.body.iter().enumerate() {
         if resolved.is_some_and(|at| i == at + 1) {
             stmts.append(&mut int_lets);
@@ -2083,9 +2151,28 @@ pub fn translate(
             stmts.extend(t.mass_input(var, name));
             continue;
         }
+        if let Some((_, line)) = late.filter(|(at, _)| *at == i) {
+            t.gaps.push(late_validate_gap(&ctx.file, line));
+            if first_gap.is_none() {
+                first_gap = Some((line, stmts.len(), t.gaps.len() - 1));
+            }
+            ok = false;
+            continue;
+        }
         if let Some(r) = t.tenant_rest(s, &f.body[i + 1..]) {
-            match r {
-                Some(v) => stmts.extend(v),
+            if let Some((_, line)) = late {
+                t.gaps.push(late_validate_gap(&ctx.file, line));
+            }
+            match r.filter(|_| late.is_none()) {
+                Some(v) => {
+                    let at = stmts.len();
+                    after_write = after_write.or(Some(reads::AfterWrite {
+                        write: at,
+                        reads: at,
+                    }));
+                    marks.push(reads::mark(s, at, &ctx.effectful_injected(), true));
+                    stmts.extend(v)
+                }
                 None => {
                     if first_gap.is_none() {
                         first_gap = Some((s.line(), stmts.len(), 0));
@@ -2103,6 +2190,13 @@ pub fn translate(
                 if first_write.is_none() && t.package_calls > calls {
                     first_write = Some((s.line(), at, before));
                 }
+                after_write = after_write.or_else(|| {
+                    let source = std::slice::from_ref(s);
+                    let package = t.package_calls > calls;
+                    reads::after_write(source, &out, at, &ctx.effectful_injected(), package)
+                });
+                let package = t.package_calls > calls;
+                marks.push(reads::mark(s, at, &ctx.effectful_injected(), package));
                 t.credit_stmt(s);
                 stmts.extend(out);
             }
@@ -2151,6 +2245,13 @@ pub fn translate(
                     *keep += 1;
                 }
             }
+            for m in marks.iter_mut().filter(|m| m.at >= prelude_len) {
+                m.at += 1;
+            }
+            if let Some(after) = &mut after_write {
+                after.write += 1;
+                after.reads += 1;
+            }
         }
         params.push(HParam::Request {
             mutable: t.needs_request,
@@ -2179,6 +2280,7 @@ pub fn translate(
                 stmts,
                 cut: Some(cut),
                 runtime_gaps: Vec::new(),
+                parts: Vec::new(),
             }),
             counts,
         );
@@ -2190,6 +2292,15 @@ pub fn translate(
         // PHP never runs what follows a statement that ends every path.
         if let Some(at) = stmts.iter().position(|s| leaves(std::slice::from_ref(s))) {
             stmts.truncate(at + 1);
+        }
+        let mut parts = Vec::new();
+        if let Some(after) = after_write {
+            let valid = params.iter().find_map(|p| match p {
+                HParam::Valid { var, .. } => Some((var.as_str(), prelude_len)),
+                _ => None,
+            });
+            parts = reads::parts(&stmts, &marks, valid, Some(after), &[]);
+            reads::check_first(&mut stmts, valid, after, &[]);
         }
         login::guard_param(&mut params, &stmts, ctx.app);
         // A called function stops at its guard prefix: so does this handler, where it does.
@@ -2213,6 +2324,7 @@ pub fn translate(
                 stmts,
                 cut: inherited,
                 runtime_gaps: t.runtime_gaps.clone(),
+                parts,
             }),
             counts,
         )
@@ -2225,6 +2337,20 @@ pub fn translate(
             }),
             counts,
         )
+    }
+}
+
+/// The gap of a `validate()` that runs after a write: its rules answer 501 for a value they have
+/// no answer for, which would leave the rows written before it.
+fn late_validate_gap(file: &str, line: u32) -> Gap {
+    Gap {
+        class: GapClass::NotYet,
+        construct: "validate() after a write".to_owned(),
+        location: Some(format!("{file}:{line}")),
+        evidence: "a value the rules answer 501 for would leave what was written before it; \
+                   validating before the first write is translated"
+            .to_owned(),
+        bridge: None,
     }
 }
 
@@ -3192,6 +3318,7 @@ impl<'c, 'a> T<'c, 'a> {
             uses_locale: false,
             sets_locale: false,
             request_var: None,
+            route_names: None,
             next_var: None,
             response_var: None,
             needs_request: false,
@@ -4776,18 +4903,19 @@ impl T<'_, '_> {
             return out.map(|e| (e, Ty::Model(m)));
         }
         let mut fields = Vec::new();
+        let mut paths = Vec::new();
         for n in wanted {
-            if n.contains('.') {
-                self.gap(
-                    line,
-                    GapClass::NotYet,
-                    "nested eager loading",
-                    format!("`{n}`"),
-                );
-                return None;
-            }
-            match rels.get(&n) {
-                Some(f) => fields.push(f.clone()),
+            let steps = match n.contains('.') {
+                true if self.relation_path(&m, &n) => self.relation_steps(&m, &n),
+                true => None,
+                false => rels.get(&n).map(|f| vec![(m.clone(), f.clone())]),
+            };
+            match steps {
+                Some(steps) => {
+                    let path: Vec<&str> = steps.iter().map(|(_, f)| f.as_str()).collect();
+                    fields.push(path.join("."));
+                    paths.push(steps);
+                }
                 None => {
                     self.gap(
                         line,
@@ -4805,6 +4933,7 @@ impl T<'_, '_> {
                 model: m.clone(),
                 value: Box::new(o),
                 relations: fields,
+                paths,
             },
             Ty::Model(m),
         ))
@@ -5074,7 +5203,8 @@ impl T<'_, '_> {
                                     }
                                 }
                             }
-                            if !deep.is_empty() {
+                            let loads = !deep.is_empty() || !load.is_empty();
+                            let v = if !deep.is_empty() {
                                 self.view_load(line, v, false, deep)?
                             } else if load.is_empty() {
                                 v
@@ -5083,9 +5213,15 @@ impl T<'_, '_> {
                                     soft: self.soft_loads(m, &load),
                                     model: m.clone(),
                                     value: Box::new(v),
+                                    paths: load
+                                        .iter()
+                                        .map(|f| vec![(m.clone(), f.clone())])
+                                        .collect(),
                                     relations: load,
                                 }
-                            }
+                            };
+                            self.view_writes(k, m, &v, loads, &entry.written);
+                            v
                         }
                         Ty::Page(_) => {
                             let (state, rows, model) = self.page_view(&v)?;
@@ -5342,6 +5478,57 @@ impl T<'_, '_> {
                 && (*scope == 0 || self.scopes.contains(scope))
                 && (p == path || p.starts_with(&format!("{path}.")))
         })
+    }
+
+    /// The view writes the model it has under `key`, or one of its relations, as JSON: what PHP's
+    /// JSON of `value` shows and the generated model doesn't, or the other way round, is a gap. A
+    /// view that writes only columns of it writes what the model holds.
+    fn view_writes(
+        &self,
+        key: &str,
+        model: &str,
+        value: &E,
+        loads: bool,
+        written: &std::collections::BTreeSet<(String, String)>,
+    ) {
+        let whole = |path: &str| {
+            let Some(app) = self.ctx.app else {
+                return true;
+            };
+            let mut cur = model.to_owned();
+            path.split('.').filter(|s| !s.is_empty()).all(|segment| {
+                let relation = app
+                    .model(&cur)
+                    .and_then(|m| m.relations.iter().find(|r| r.php_name == segment));
+                if let Some(r) = relation {
+                    cur = r.target.clone();
+                }
+                relation.is_some()
+            })
+        };
+        if !written
+            .iter()
+            .any(|(var, path)| var.is_empty() || var == key && whole(path))
+        {
+            return;
+        }
+        let ty = Ty::Model(model.to_owned());
+        let pivots = self.pivots_shown(value, &ty).is_some();
+        // Only for its gaps: the view has the model itself.
+        self.json_value(value.clone(), &ty);
+        let mut extras = self.json_extras.borrow_mut();
+        if pivots {
+            extras.push((
+                "a view writes a model with a loaded pivot as JSON",
+                format!("`${key}`"),
+            ));
+        }
+        if loads {
+            extras.push((
+                "a view writes a model as JSON and reads a relation the handler doesn't load",
+                format!("`${key}`: PHP loads it where the view reads it"),
+            ));
+        }
     }
 
     /// A relation read on a value whose origin the view doesn't show (a component's own
@@ -5737,6 +5924,7 @@ impl T<'_, '_> {
         let mut uses_user = false;
         let mut paths = std::collections::BTreeSet::new();
         let mut untraced = std::collections::BTreeSet::new();
+        let mut written = std::collections::BTreeSet::new();
         let mut asks = std::collections::BTreeMap::new();
         let mut cases = std::collections::BTreeSet::new();
         for c in &candidates {
@@ -5764,6 +5952,7 @@ impl T<'_, '_> {
                     uses_user |= entry.uses_user;
                     paths.extend(entry.paths);
                     untraced.extend(entry.untraced);
+                    written.extend(entry.written);
                     asks.extend(entry.asks);
                     cases.extend(entry.cases);
                     converted.push(c.clone());
@@ -5870,7 +6059,8 @@ impl T<'_, '_> {
                                     }
                                 }
                             }
-                            if !deep.is_empty() {
+                            let loads = !deep.is_empty() || !load.is_empty();
+                            let v = if !deep.is_empty() {
                                 self.view_load(line, v, false, deep)?
                             } else if load.is_empty() {
                                 v
@@ -5879,9 +6069,15 @@ impl T<'_, '_> {
                                     soft: self.soft_loads(m, &load),
                                     model: m.clone(),
                                     value: Box::new(v),
+                                    paths: load
+                                        .iter()
+                                        .map(|f| vec![(m.clone(), f.clone())])
+                                        .collect(),
                                     relations: load,
                                 }
-                            }
+                            };
+                            self.view_writes(k, m, &v, loads, &written);
+                            v
                         }
                         Ty::Models(_) if !deep.is_empty() => {
                             let v = self.view_load(line, v, true, deep)?;
@@ -6206,6 +6402,20 @@ impl T<'_, '_> {
 
     /// A value as JSON for a response body.
     fn json(&self, v: E, ty: &Ty) -> E {
+        let Some(mut pivots) = self.pivots_shown(&v, ty) else {
+            return self.json_value(v, ty);
+        };
+        pivots.insert(0, self.json_value(v, ty));
+        if let Some(app) = self.ctx.app {
+            app.pivots.set(true);
+        }
+        E::App(Box::new(AppE::Php {
+            op: "with_pivots",
+            args: pivots,
+        }))
+    }
+
+    fn json_value(&self, v: E, ty: &Ty) -> E {
         if let Some(page) = self.page_json(&v) {
             return page;
         }
@@ -6687,11 +6897,15 @@ impl T<'_, '_> {
         };
         let model = self.ctx.structs[class].clone();
         let (key, key_ty) = self.expr(line, Expr::positional(args, 0)?)?;
-        let find = if key_ty == Ty::Json {
-            let int = self.ctx.fields.get(&model).is_some_and(|f| {
-                f.iter()
-                    .any(|(n, ft, _)| n == "id" && matches!(ft, FieldType::I64 | FieldType::I32))
-            });
+        let int = self.ctx.fields.get(&model).and_then(|f| {
+            f.iter().find_map(|(n, ft, _)| match ft {
+                FieldType::I64 if n == "id" => Some(64),
+                FieldType::I32 if n == "id" => Some(32),
+                _ => None,
+            })
+        });
+        let text = key_ty == Ty::Str || matches!(&key_ty, Ty::Opt(t) if **t == Ty::Str);
+        let find = if key_ty == Ty::Json || (int.is_some() && text) {
             E::FindJson {
                 model: model.clone(),
                 key: Box::new(key),
@@ -6988,10 +7202,13 @@ impl T<'_, '_> {
                 Ty::Json,
             )),
             (Ty::Input(_), Expr::Str(k)) => match self.input_fields.get(k).cloned() {
-                Some(ty) => Some((
-                    E::InputField(Box::new(o), k.clone(), ty.clone(), InputRead::Exact, false),
-                    ty,
-                )),
+                Some(ty) => {
+                    let ty = read_as(ty);
+                    Some((
+                        E::InputField(Box::new(o), k.clone(), ty.clone(), InputRead::Exact, false),
+                        ty,
+                    ))
+                }
                 None => {
                     self.gap(
                         line,

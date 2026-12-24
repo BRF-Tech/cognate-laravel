@@ -91,10 +91,10 @@ pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - query on a relation to a model PHP keeps at app/Http/Controllers/BootletController.php:46
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result<Response> {
-    let holdlet = match Holdlet::find(holdlet_key).await? {
+pub async fn relation_query(Params(holdlet_key): Params<String>) -> laravel::Result<Response> {
+    let holdlet = match Holdlet::query().filter(Holdlet::id.eq(crate::php::int_key(holdlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/BootletController.php:46, isn't translated (see cognate/report.json)"));
 }

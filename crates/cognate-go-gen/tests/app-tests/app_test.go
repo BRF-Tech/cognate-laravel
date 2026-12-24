@@ -91,7 +91,7 @@ func TestNativeCSRFWithEncryptedCookies(t *testing.T) {
 		stacks := opt.Middleware
 		opt.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
 			stacks(m, cfg)
-			php.WrapNativeCSRF(m.Web)
+			php.WrapNativeCSRF(m.Web, php.CSRFRules{})
 		}
 		opt.Routes.Web = func(routes *routing.Router, _ *config.Config) {
 			ok := func(*web.Request) *web.Response { return web.NoContent() }

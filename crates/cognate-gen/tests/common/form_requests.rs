@@ -108,7 +108,7 @@ fn cases() -> Vec<Case> {
             "a file as a property",
             "public function rules(): array\n{\nreturn ['kind' => ['nullable', 'image']];\n}".to_owned(),
             "return response()->json(['kind' => $form->kind]);",
-            Some("$request"),
+            None,
         ),
         (
             "defaults of another type than text",
@@ -170,7 +170,9 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
             Some(why) => {
                 assert_ne!(unit.status, Status::Generated, "{what}");
                 assert!(
-                    unit.gaps.iter().any(|g| g.evidence.contains(why)),
+                    unit.gaps
+                        .iter()
+                        .any(|g| g.construct.contains(why) || g.evidence.contains(why)),
                     "{what}: {:?}",
                     unit.gaps
                 );

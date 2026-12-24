@@ -8,7 +8,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, LoadPath, QEnd, ROW_ONLY};
+use cognate_gen::body::app::{
+    self, AppE, AppQuery, AppS, ColTy, FIND_KEY, LoadPath, QEnd, ROW_ONLY, When,
+};
 use cognate_gen::body::login::{LoginE, Via};
 use cognate_gen::body::redirect::Flash;
 use cognate_gen::body::upsert::{Cmp, Upsert};
@@ -632,6 +634,8 @@ struct Gen<'a, 'c> {
     cx: &'a Ctx<'c>,
     out: String,
     depth: usize,
+    /// The expression runs before the app's first write, for its 501 alone.
+    only_stops: bool,
     tmp: usize,
     scopes: Vec<BTreeMap<String, Ty>>,
     /// The Go name of a variable narrowed under another one (`let Some(x) = x`: Go can't
@@ -664,6 +668,8 @@ struct Gen<'a, 'c> {
     /// The body reads the request's input by key (`php.InputText`, `php.InputOpt`): it answers
     /// 501 first for an input not read here (`input_guard`).
     reads_input: bool,
+    /// The body reads uploaded files by their keys, which `input_guard` lets through.
+    uploads: bool,
     /// A read that may encounter unsupported SQLite storage at runtime.
     tiny: Option<String>,
     adapters: Vec<(String, String)>,
@@ -675,6 +681,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             cx,
             out: String::new(),
             depth: 1,
+            only_stops: false,
             tmp: 0,
             scopes: vec![BTreeMap::new()],
             aliases: vec![BTreeMap::new()],
@@ -690,6 +697,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             passed: Vec::new(),
             snapshots: BTreeMap::new(),
             reads_input: false,
+            uploads: false,
             tiny: None,
             adapters: Vec::new(),
         }
@@ -711,7 +719,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.ret(&format!("{z}, php.NotTranslatedHere(why)"))
             }
         };
-        format!("\tif why := php.InputNotHere(r); why != \"\" {{\n\t\t{fail}\n\t}}\n")
+        let asks = if self.uploads {
+            "FormNotHere"
+        } else {
+            "InputNotHere"
+        };
+        format!("\tif why := php.{asks}(r); why != \"\" {{\n\t\t{fail}\n\t}}\n")
     }
 
     /// A body's result with the gaps of the statements it went past (`all_gaps`): the first gap
@@ -1496,6 +1509,14 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.uses("go.laravel.com/db");
         let values = self.hold("db.Values{}".to_owned());
         let dirty = self.hold("false".to_owned());
+        // The columns another one is set with, and whether each changed.
+        let mut changed = BTreeMap::new();
+        for of in sent.iter().filter_map(|(_, c)| app::fill_changed(c)) {
+            if !changed.contains_key(of) {
+                let flag = self.hold("false".to_owned());
+                changed.insert(of.to_owned(), flag);
+            }
+        }
         // How the model takes each value, run where the row was written.
         let mut takes = Vec::new();
         for (f, v, cmp) in sets {
@@ -1504,10 +1525,13 @@ impl<'a, 'c> Gen<'a, 'c> {
             };
             self.check_tiny(m, f, &target);
             let has = match sent.iter().find(|(x, _)| x == f) {
-                Some((_, c)) => {
-                    let has = bare(self.expr(c)?.0);
-                    Some(self.hold(has))
-                }
+                Some((_, c)) => match app::fill_changed(c).and_then(|of| changed.get(of)) {
+                    Some(flag) => Some(flag.clone()),
+                    None => {
+                        let has = bare(self.expr(c)?.0);
+                        Some(self.hold(has))
+                    }
+                },
                 None => None,
             };
             let go_field = format!("{target}.{}", model_field(m, f));
@@ -1545,7 +1569,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                     "{values}[{}] = {bound}",
                     quote(&model_column(m, f))
                 ));
-                self.line(&format!("{dirty} = {dirty} || {differs}"));
+                match changed.get(f) {
+                    Some(flag) => {
+                        self.line(&format!("{flag} = {differs}"));
+                        self.line(&format!("{dirty} = {dirty} || {flag}"));
+                    }
+                    None => self.line(&format!("{dirty} = {dirty} || {differs}")),
+                }
                 // A time as Eloquent reads back what it wrote (php.FromDB).
                 let takes = if is_time(&ty) {
                     format!("php.FromDB({held})")
@@ -2158,7 +2188,11 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn fallible(&mut self, call: String) -> String {
         let t = self.temp();
         self.line(&format!("{t}, err := {call}"));
-        self.line("if err != nil {");
+        self.line(if self.only_stops {
+            "if err = php.OnlyStops(err); err != nil {"
+        } else {
+            "if err != nil {"
+        });
         self.depth += 1;
         self.fail_line("err");
         self.depth -= 1;
@@ -2186,7 +2220,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             .iter()
             .filter(|p| !matches!(p, HParam::Valid { .. }))
         {
-            self.param(p, &t.stmts)?;
+            self.param(p)?;
         }
         self.stmts(&t.stmts[..binds])?;
         for p in t
@@ -2194,7 +2228,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             .iter()
             .filter(|p| matches!(p, HParam::Valid { .. }))
         {
-            self.param(p, &t.stmts)?;
+            self.param(p)?;
         }
         self.stmts(&t.stmts[binds..])?;
         if !terminates(&t.stmts) {
@@ -2205,7 +2239,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(std::mem::take(&mut self.out))
     }
 
-    fn param(&mut self, p: &HParam, stmts: &[S]) -> R<()> {
+    fn param(&mut self, p: &HParam) -> R<()> {
         match p {
             HParam::Params(list) => {
                 for (i, (var, ty, absent)) in list.iter().enumerate() {
@@ -2235,44 +2269,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                         (Ty::Str, _) => {
                             self.line(&format!("{v} := params[{i}]"));
                         }
-                        (Ty::Int, Absent::Int(n)) => {
-                            self.uses("app/php");
-                            self.line(&format!("{v} := int64({n})"));
-                            self.line(&format!("if params[{i}] != \"\" {{"));
-                            self.depth += 1;
-                            self.line("var ok bool");
-                            self.line(&format!("{v}, ok = php.ParamInt(params[{i}])"));
-                            self.line("if !ok {");
-                            self.depth += 1;
-                            self.line("return php.Abort(404, \"\")");
-                            self.depth -= 1;
-                            self.line("}");
-                            self.depth -= 1;
-                            self.line("}");
-                        }
                         (Ty::Opt(inner), Absent::Null) if **inner == Ty::Str => {
                             self.uses("app/php");
                             self.line(&format!("var {v} *string"));
                             self.line(&format!("if params[{i}] != \"\" {{"));
                             self.depth += 1;
                             self.line(&format!("{v} = php.Ptr(params[{i}])"));
-                            self.depth -= 1;
-                            self.line("}");
-                        }
-                        (Ty::Int, _) => {
-                            self.uses("app/php");
-                            self.line(&format!("{v}, ok := php.ParamInt(params[{i}])"));
-                            self.line("if !ok {");
-                            self.depth += 1;
-                            // PHP's route model binding queries the text as it came: no row,
-                            // so its 404 names the text.
-                            match first_bind_of(stmts, var) {
-                                Some(class) => self.line(&format!(
-                                    "return web.Fail(php.ModelNotFound({}, params[{i}]))",
-                                    quote(&class)
-                                )),
-                                None => self.line("return php.Abort(404, \"\")"),
-                            }
                             self.depth -= 1;
                             self.line("}");
                         }
@@ -2328,6 +2330,40 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.temp();
                 self.line(&format!("{t} := auth.User[models.{model}](r)"));
                 Ok((t, Ty::OptModel(model.clone())))
+            }
+            LoginE::User {
+                via: Via::Token,
+                model,
+            } => {
+                self.model(model)?;
+                self.uses("app/models");
+                self.uses("go.laravel.com/auth");
+                let t = self.temp();
+                self.line(&format!("{t} := auth.User[models.{model}](r)"));
+                Ok((t, Ty::OptModel(model.clone())))
+            }
+            LoginE::IssueToken { user, name } => {
+                let Some(tokens) = &self.cx.app.tokens else {
+                    return unsupported("->createToken()", "without the app's tokens");
+                };
+                let (user, ty) = self.expr(user)?;
+                let Ty::Model(model) = &ty else {
+                    return unsupported("->createToken()", format!("{ty:?}"));
+                };
+                let key = model_field(self.model(model)?, &tokens.key.0);
+                let (name, _) = self.expr(name)?;
+                self.uses("app/php");
+                let t = self.fallible(format!(
+                    "php.IssueToken(r, {}, {user}.{key}, {})",
+                    quote(&tokens.morph),
+                    bare(name)
+                ));
+                Ok((t, Ty::Str))
+            }
+            LoginE::ForgetToken => {
+                self.uses("app/php");
+                self.fails("php.ForgetToken(r)");
+                Ok(nothing())
             }
             LoginE::Attempt {
                 model,
@@ -3176,7 +3212,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let (base, _) = self.expr(o)?;
                 self.uses("app/php");
                 let args = format!("({base}, {}, {or_null})", quote(key));
-                if *read == InputRead::Raw {
+                if *read == InputRead::Raw || *ty == Ty::Json {
                     return Ok((format!("php.InputRaw{args}"), Ty::Json));
                 }
                 let (scalar, pointer) = match ty {
@@ -3226,6 +3262,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 class,
                 key,
                 column: None,
+                bits: None,
                 soft: false,
             } => {
                 self.model(model)?;
@@ -3246,6 +3283,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 class,
                 key,
                 column,
+                bits,
                 soft,
             } => {
                 self.model(model)?;
@@ -3260,6 +3298,19 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 self.uses("app/models");
                 self.uses("go.laravel.com/model");
+                if let Some(bits) = bits {
+                    // The database reads the route's text (8: SQLite's one-byte integer).
+                    let id = self.fallible(if *bits == 8 {
+                        format!("php.TextIntKey({k})")
+                    } else {
+                        format!("php.IntKey(r, {k}, {bits}, \"eq\")")
+                    });
+                    let t = self.fallible(format!(
+                        "php.QueryFirstOrMissing(r, model.Query[models.{model}]().Where(\"id\", \"=\", {id}){kept}, {k}, {})",
+                        quote(class)
+                    ));
+                    return Ok((t, Ty::Model(model.clone())));
+                }
                 let found = self.fallible(format!(
                     "php.First(r, model.Query[models.{model}]().Where({}, \"=\", {k}){kept})",
                     quote(column)
@@ -3293,6 +3344,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 model,
                 value,
                 relations,
+                paths,
                 soft,
             } => {
                 let m = self.model(model)?;
@@ -3300,23 +3352,39 @@ impl<'a, 'c> Gen<'a, 'c> {
                 if !matches!(vty, Ty::Model(_)) {
                     return unsupported("load() on a value that may be null", format!("{vty:?}"));
                 }
-                let mut names = Vec::new();
-                for rel in relations {
-                    match m.relations.iter().find(|x| &x.field == rel) {
-                        Some(x) if super::models::loadable(x) => {
-                            self.tiny_json(&Ty::Model(x.target.clone()));
-                            names.push(quote(rel));
-                        }
-                        _ => {
+                let names: Vec<String> = relations.iter().map(|r| quote(r)).collect();
+                let mut steps = Vec::new();
+                for (path, rel) in paths.iter().zip(relations) {
+                    let mut marks = Vec::new();
+                    for (of, field) in path {
+                        let found = self.model(of)?.relations.iter().find(|x| &x.field == field);
+                        let Some(x) = found.filter(|x| super::models::loadable(x)) else {
                             return unsupported(
                                 "loading a relation of this kind",
                                 format!("{}::{rel}", m.class),
                             );
-                        }
+                        };
+                        self.tiny_json(&Ty::Model(x.target.clone()));
+                        marks.push((field.clone(), pascal(field)));
                     }
+                    steps.push(marks);
+                }
+                let nested = steps.iter().any(|p| p.len() > 1);
+                if nested && soft.as_deref().is_some_and(|s| !s.is_empty()) {
+                    // Loading a relation again with its condition drops what was loaded below it.
+                    return unsupported(
+                        "a nested load() through a model with soft deletes",
+                        format!("{}::{}", m.class, relations.join(", ")),
+                    );
                 }
                 self.uses("app/php");
-                let t = self.fallible(format!("php.Load(r, {}, {})", bare(v), names.join(", ")));
+                let load = if nested { "LoadPaths" } else { "Load" };
+                let t = self.fallible(format!("php.{load}(r, {}, {})", bare(v), names.join(", ")));
+                if nested {
+                    for l in mark_lines(&t, "val", &names.join(", "), &steps) {
+                        self.line(&l);
+                    }
+                }
                 // Load has no condition: these relations are loaded again with theirs.
                 for (path, target) in soft.as_deref().unwrap_or_default() {
                     self.model(target)?;
@@ -3423,15 +3491,16 @@ impl<'a, 'c> Gen<'a, 'c> {
                     Ty::Opt(Box::new(Ty::Str)),
                 )
             }
-            // `Model::find($value)` with an array value: its key, no query for null.
+            // `Model::find($value)` with an array value or text: its key, no query for null.
             E::FindJson { model, key, int } => {
                 self.model(model)?;
                 let (code, _) = self.expr(key)?;
                 self.uses("app/php");
                 self.uses("app/models");
                 let t = self.fallible(format!(
-                    "php.FindJSON[models.{model}](r, {}, {int})",
-                    bare(code)
+                    "php.FindJSON[models.{model}](r, {}, {})",
+                    bare(code),
+                    int.unwrap_or(0)
                 ));
                 (t, Ty::OptModel(model.clone()))
             }
@@ -3602,7 +3671,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     (t, Ty::Json)
                 }
                 AppE::RouteParam(name) => (format!("r.PathValue({})", quote(name)), Ty::Str),
-                AppE::RouteKey { name, class, int } => {
+                AppE::RouteKey(name) => {
                     self.uses("app/php");
                     let text = self.hold(format!("r.PathValue({})", quote(name)));
                     // As `php.Params` does for the handler.
@@ -3611,17 +3680,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     self.fail_line("php.NotTranslatedHere(\"a request without the route parameter, or with an encoded slash (%2F) in its path\")");
                     self.depth -= 1;
                     self.line("}");
-                    if !int {
-                        return Ok((text, Ty::Str));
-                    }
-                    let key = self.temp();
-                    self.line(&format!("{key}, ok := php.ParamInt({text})"));
-                    self.line("if !ok {");
-                    self.depth += 1;
-                    self.fail_line(&format!("php.ModelNotFound({}, {text})", quote(class)));
-                    self.depth -= 1;
-                    self.line("}");
-                    (key, Ty::Int)
+                    (text, Ty::Str)
                 }
                 AppE::Attribute { name, ty } => {
                     self.uses("app/php");
@@ -3906,6 +3965,28 @@ impl<'a, 'c> Gen<'a, 'c> {
                         _ => (t, Ty::Input(name.to_owned())),
                     }
                 }
+                AppE::Upload(u) => {
+                    self.uploads = true;
+                    let of = self.expr(&u.of)?.0;
+                    match &u.store {
+                        None => (format!("{of}.HasFile({})", quote(&u.key)), Ty::Bool),
+                        Some((directory, disk)) => {
+                            self.uses("app/php");
+                            let directory = self.expr(directory)?.0;
+                            let modes = match disk.public {
+                                Some(true) => "Directory: 0o755, File: 0o644",
+                                Some(false) => "Directory: 0o700, File: 0o600",
+                                None => "Directory: 0o700",
+                            };
+                            let call = format!(
+                                "{of}.StoreFile(r, {}, {directory}, php.Disk{{Root: {}, {modes}}})",
+                                quote(&u.key),
+                                quote(&disk.root)
+                            );
+                            (self.fallible(call), Ty::Str)
+                        }
+                    }
+                }
                 AppE::ValidatedPick { of, keys } => {
                     let keys: Vec<String> = keys.iter().map(|k| quote(k)).collect();
                     let of = self.expr(of)?.0;
@@ -4033,8 +4114,47 @@ impl<'a, 'c> Gen<'a, 'c> {
                     describe_e(e),
                 );
             }
-            E::Console(_) => {
-                return unsupported("a console expression (body_console)", describe_e(e));
+            E::Console(c) => {
+                let cognate_gen::body::console::ConsoleE::EnumValue {
+                    model,
+                    field,
+                    nullable,
+                } = &**c
+                else {
+                    return unsupported("a console expression (body_console)", describe_e(e));
+                };
+                let (base, oty) = self.expr(model)?;
+                let Ty::Model(m) = &oty else {
+                    return unsupported("a field of this kind of value", format!("{oty:?}"));
+                };
+                let model = self.model(m)?;
+                let listed =
+                    model
+                        .fields
+                        .iter()
+                        .find(|f| &f.name == field)
+                        .and_then(|f| match &f.ty {
+                            FieldType::Enum(n) => self.cx.app.enums.iter().find(|e| &e.name == n),
+                            _ => None,
+                        });
+                let Some(listed) = listed else {
+                    return unsupported("an enum the IR doesn't list", field.clone());
+                };
+                let mut args = vec![
+                    format!("{base}.{}", model_field(model, field)),
+                    quote(&listed.php_class),
+                ];
+                args.extend(listed.variants.iter().map(|(_, v)| quote(v)));
+                let args = args.join(", ");
+                self.uses("app/php");
+                if *nullable {
+                    (
+                        format!("php.CaseValueOrNull({args})"),
+                        Ty::Opt(Box::new(Ty::Str)),
+                    )
+                } else {
+                    (format!("php.CaseValue({args})"), Ty::Str)
+                }
             }
             E::Http(_) => return unsupported("Laravel's HTTP client", describe_e(e)),
             E::Trans {
@@ -4104,9 +4224,107 @@ impl<'a, 'c> Gen<'a, 'c> {
         })
     }
 
+    /// `attach()`, `detach()`, `sync()` and `toggle()` of a many-to-many relation, as
+    /// `php.JoinTable` runs them.
+    fn join_table_call(&mut self, op: &str, args: &[E]) -> R<(String, Ty)> {
+        let [table @ .., key, ids] = args else {
+            return unsupported("a many-to-many relation's write", op);
+        };
+        let mut fields = Vec::new();
+        for (name, value) in ["Table", "Own", "Related", "CreatedAt", "UpdatedAt"]
+            .iter()
+            .zip(table)
+        {
+            if let E::Str(s) = value
+                && !s.is_empty()
+            {
+                fields.push(format!("{name}: {}", quote(s)));
+            }
+        }
+        let key = bare(self.expr(key)?.0);
+        let ids = bare(self.expr(ids)?.0);
+        self.uses("app/php");
+        let (call, keep, ty) = match op {
+            "pivot_attach" => ("Attach", "", Ty::Null),
+            "pivot_detach" => ("Detach", "", Ty::Int),
+            "pivot_toggle" => ("Toggle", "", Ty::Json),
+            "pivot_keep" => ("Sync", ", true", Ty::Json),
+            _ => ("Sync", ", false", Ty::Json),
+        };
+        let t = self.fallible(format!(
+            "php.JoinTable{{{}}}.{call}(r, {key}, {ids}{keep})",
+            fields.join(", ")
+        ));
+        Ok((t, ty))
+    }
+
     /// `AppE::Php`: one of the runtime operations of Cognate's `src/php.rs` (PHP's semantics on
     /// JSON values and conversions), with the type Cognate's translation gave it.
     fn php_op(&mut self, op: &str, args: &[E]) -> R<(String, Ty)> {
+        if op.starts_with("pivot_") {
+            return self.join_table_call(op, args);
+        }
+        // The Go models show their `pivot`s themselves (`models.rs`).
+        if op == "with_pivots" {
+            return self.expr(&args[0]);
+        }
+        // A conversion before the first write, for its 501 alone.
+        if op == "only_stops" {
+            self.uses("app/php");
+            self.only_stops = true;
+            let answer = self.expr(&args[0]);
+            self.only_stops = false;
+            return answer;
+        }
+        if let ("ids_fit" | "password_fits" | "hashed_fits" | "opt_hashed_fits", [value]) =
+            (op, args)
+        {
+            self.uses("app/php");
+            let value = match op {
+                "ids_fit" => bare(self.expr(value)?.0),
+                "password_fits" => self.json_value(value)?,
+                "hashed_fits" => format!("php.Ptr({})", bare(self.expr(value)?.0)),
+                _ => bare(self.expr(value)?.0),
+            };
+            let call = match op {
+                "ids_fit" => "IDsFit",
+                "password_fits" => "PasswordFits",
+                _ => "HashedFits",
+            };
+            let t = self.fallible(format!("php.{call}({value})"));
+            return Ok((t, Ty::Bool));
+        }
+        if let ("enum_from_text" | "opt_enum_from_text", [text, E::Str(name)]) = (op, args) {
+            let Some(listed) = self.cx.app.enums.iter().find(|e| &e.name == name) else {
+                return unsupported("an enum the IR doesn't list", name.clone());
+            };
+            let cases: Vec<String> = listed.variants.iter().map(|(_, v)| quote(v)).collect();
+            let cases = cases.join(", ");
+            self.uses("app/php");
+            let (text, ty) = self.expr(text)?;
+            let to = if op == "enum_from_text" {
+                "EnumFromText"
+            } else {
+                "OptEnumFromText"
+            };
+            let t = self.fallible(format!("php.{to}({}, {cases})", bare(text)));
+            return Ok((t, ty));
+        }
+        if let ("hash_make" | "hash_check", [password, hash @ ..]) = (op, args) {
+            self.uses("app/php");
+            let password = self.json_value(password)?;
+            return Ok(match hash.first() {
+                None => {
+                    let t = self.fallible(format!("php.HashMake(r, {password})"));
+                    (t, Ty::Str)
+                }
+                Some(hash) => {
+                    let (hash, _) = self.expr(hash)?;
+                    let t = self.fallible(format!("php.HashCheck({password}, {})", bare(hash)));
+                    (t, Ty::Bool)
+                }
+            });
+        }
         let mut a = Vec::new();
         for x in args {
             a.push(self.expr(x)?);
@@ -4282,10 +4500,28 @@ impl<'a, 'c> Gen<'a, 'c> {
                     Ty::Json,
                 )
             }
+            // Text or an array value compared with an integer column, as the database takes it.
+            ("int_key", [Ty::Str | Ty::Opt(_) | Ty::Json, Ty::Int, Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!(
+                    "php.IntKey(r, {}, {}, {})",
+                    code(0),
+                    code(1),
+                    code(2)
+                ));
+                (t, Ty::Json)
+            }
+            // A case of a column's enum: the value PHP binds.
+            ("enum_case", [Ty::Str, Ty::Str, Ty::Str]) => (code(2), Ty::Str),
             ("text_int_key", [Ty::Str]) => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.TextIntKey({})", code(0)));
                 (t, Ty::Int)
+            }
+            ("where_opt_int_text", [Ty::Opt(x)]) if **x == Ty::Str => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.WhereOptIntText({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Int)))
             }
             // `null` into an optional slot (a model or a value): nil.
             ("none", []) => ("nil".to_owned(), Ty::Null),
@@ -4333,6 +4569,15 @@ impl<'a, 'c> Gen<'a, 'c> {
                     Ty::Json,
                 )
             }
+            ("sent_or_list", [Ty::Opt(v)]) if **v == Ty::Json => {
+                self.uses("app/php");
+                (format!("php.SentOr({}, []any{{}})", code(0)), Ty::Json)
+            }
+            // PHP's truthiness of a text that may be null.
+            ("opt_text_truthy", [Ty::Opt(v)]) if **v == Ty::Str => {
+                self.uses("app/php");
+                (format!("php.Truthy({})", code(0)), Ty::Bool)
+            }
             ("input_text_or", [Ty::Opt(v), Ty::Str]) if **v == Ty::Json => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.InputTextOr({}, {})", code(0), code(1)));
@@ -4375,6 +4620,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                     Ty::Int,
                 )
             }
+            // `$request->filled('key')`.
+            ("input_filled", [Ty::Opt(v)]) if **v == Ty::Json => {
+                self.uses("app/php");
+                (format!("php.InputFilled({})", code(0)), Ty::Bool)
+            }
             // `$request->boolean('key')` (Cognate's `filter_bool` of the input as text).
             // A list or an object is false there, not an untranslated text.
             ("filter_bool", [Ty::Opt(v)]) if **v == Ty::Str => {
@@ -4407,6 +4657,16 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.OptUncastTimeText({})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Time)))
             }
+            ("int_from_text", [Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.IntFromText({})", code(0)));
+                (t, Ty::Int)
+            }
+            ("opt_int_from_text", [Ty::Opt(v)]) if **v == Ty::Str => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptIntFromText({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Int)))
+            }
             // An array value bound to an integer column, as PHP binds it (php.BindInt).
             ("bind_int", [Ty::Json]) => {
                 self.uses("app/php");
@@ -4429,6 +4689,15 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.DecryptOpt(r, {})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Str)))
+            }
+            // `ValidationException::withMessages([..])`: the fields and messages in order.
+            ("validation_error", texts) if texts.iter().all(|t| **t == Ty::Str) => {
+                self.uses("app/php");
+                let pairs: Vec<String> = (0..a.len()).map(code).collect();
+                (
+                    format!("php.WithMessages({})", pairs.join(", ")),
+                    Ty::Exc("Illuminate\\Validation\\ValidationException".to_owned()),
+                )
             }
             // A `hashed` column read: the Go model holds the hash's text already.
             ("hash_text", [Ty::Str]) => (code(0), Ty::Str),
@@ -5963,6 +6232,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             "mb_strtoupper" if str1 => (format!("php.MbStrToUpper({})", s(0)), Ty::Str),
             "ucfirst" if str1 => (format!("php.UcFirst({})", s(0)), Ty::Str),
             "strlen" if str1 => (format!("php.StrLen({})", s(0)), Ty::Int),
+            "php_truthy" if str1 => (format!("php.Truthy({})", s(0)), Ty::Bool),
             "str_contains" if str2 => {
                 self.uses("strings");
                 (format!("strings.Contains({}, {})", s(0), s(1)), Ty::Bool)
@@ -5989,6 +6259,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 format!("php.MbSubstr({}, {}, php.Ptr({}))", s(0), s(1), s(2)),
                 Ty::Str,
             ),
+            // A route parameter's text in a named route's URL.
+            "route_param" if ok(&[Ty::Str]) => (format!("php.RouteParam({})", s(0)), Ty::Str),
             _ => {
                 return unsupported(
                     format!("{name}() with these argument types"),
@@ -6073,7 +6345,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let call = if op.ends_with("_text") {
                     format!("php.TextBindings({})", bare(vc))
                 } else {
-                    format!("php.IntBindings({}, {})", bare(vc), &op[op.len() - 2..])
+                    format!("php.IntBindings(r, {}, {})", bare(vc), &op[op.len() - 2..])
                 };
                 let list = self.fallible(call);
                 let method = if op.starts_with("is_in") {
@@ -6094,6 +6366,11 @@ impl<'a, 'c> Gen<'a, 'c> {
             ("is_not_null", true) => format!(".OrWhereRaw({})", raw("is not null")),
             ("is_in", false) => format!(".WhereIn({qcol}, {})", bare(vc)),
             ("is_not_in", false) => format!(".WhereNotIn({qcol}, {})", bare(vc)),
+            ("like", _) => {
+                self.uses("app/php");
+                let method = if or { "OrWhereLike" } else { "WhereLike" };
+                format!(".{method}({qcol}, {}, php.LikeMatchesCase(r))", bare(vc))
+            }
             (cmp, _) => {
                 let sql = match cmp {
                     "eq" => "=",
@@ -6141,6 +6418,56 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(b)
     }
 
+    /// A clause of `when()`: the query so far in a variable, and the clause added to it, its values
+    /// worked out only when the test holds.
+    fn conditional(&mut self, m: &Model, query: String, when: &When) -> R<String> {
+        self.uses("go.laravel.com/model");
+        self.uses("app/models");
+        let q = self.hold(query);
+        let test = self.condition(&when.test)?;
+        self.line(&format!("if {test} {{"));
+        self.depth += 1;
+        self.push_scope(BTreeMap::new());
+        let added = self.conditional_clause(m, &q, when);
+        self.pop_scope();
+        let guards = added?;
+        for _ in 0..=guards {
+            self.depth -= 1;
+            self.line("}");
+        }
+        Ok(q)
+    }
+
+    /// The statements in the `if`; how many more it opened.
+    fn conditional_clause(&mut self, m: &Model, q: &str, when: &When) -> R<usize> {
+        for (binding, value, ty) in &when.guards {
+            let (code, vt) = self.expr(value)?;
+            if is_handle(ty) || vt != Ty::Opt(Box::new(ty.clone())) {
+                return unsupported(
+                    "an optional value of another type compared in a query",
+                    format!("{vt:?} for {ty:?}"),
+                );
+            }
+            let held = self.hold(bare(code));
+            self.line(&format!("if {held} != nil {{"));
+            self.depth += 1;
+            self.narrow(binding, ty.clone(), format!("*{held}"));
+        }
+        let model = &m.name;
+        let clause = match when.any.as_slice() {
+            [(f, op, v)] => self.clause(m, f, op, v, false)?,
+            any => {
+                let mut inner = String::new();
+                for (i, (f, op, v)) in any.iter().enumerate() {
+                    inner.push_str(&self.clause(m, f, op, v, i > 0)?);
+                }
+                format!(".WhereGroup({})", self.query_closure(model, &inner))
+            }
+        };
+        self.line(&format!("{q} = {q}{clause}"));
+        Ok(when.guards.len())
+    }
+
     /// A query of the app-level rules (`AppE::Query`): its clauses, groups, order, limit, row
     /// lock and eager loads, and what it returns.
     fn app_query(&mut self, q: &AppQuery) -> R<(String, Ty)> {
@@ -6168,6 +6495,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         let model = q.model.clone();
         let mut b = format!("model.Query[models.{model}]()");
         b.push_str(&self.builder_clauses(m, q)?);
+        for when in &q.whens {
+            b = self.conditional(m, b, when)?;
+        }
         if let Some(n) = q.limit {
             let _ = write!(b, ".Limit({n})");
         }
@@ -6309,13 +6639,33 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let (k, ty) = self.expr(key)?;
                 let k = self.float_param(k, &ty);
                 self.uses("app/php");
+                // Laravel Go's `Find` parses a text key itself, so a key the database reads is a
+                // clause of the query.
+                let read =
+                    matches!(key, E::App(a) if matches!(&**a, AppE::Php { op: "int_key", .. }));
+                let b = if read {
+                    format!(
+                        "{b}.Where({}, \"=\", {})",
+                        quote(&model_column(m, "id")),
+                        bare(k.clone())
+                    )
+                } else {
+                    b
+                };
                 if *fail {
                     let k = bare(k);
-                    let t = self.fallible(format!(
-                        "php.QueryFindOrFail(r, {b}, {k}, {}, {})",
-                        given.unwrap_or_else(|| k.clone()),
-                        quote(&class)
-                    ));
+                    let given = given.unwrap_or_else(|| k.clone());
+                    let t = self.fallible(if read {
+                        format!(
+                            "php.QueryFirstOrMissing(r, {b}, {given}, {})",
+                            quote(&class)
+                        )
+                    } else {
+                        format!(
+                            "php.QueryFindOrFail(r, {b}, {k}, {given}, {})",
+                            quote(&class)
+                        )
+                    });
                     if !with.is_empty() {
                         for l in mark_lines(&t, "val", &marks, &paths) {
                             self.line(&l);
@@ -6323,7 +6673,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                     }
                     (t, Ty::Model(model))
                 } else {
-                    let t = self.fallible(format!("php.QueryFind(r, {b}, {})", bare(k)));
+                    let t = self.fallible(if read {
+                        format!("php.First(r, {b})")
+                    } else {
+                        format!("php.QueryFind(r, {b}, {})", bare(k))
+                    });
                     if !with.is_empty() {
                         for l in mark_lines(&t, "ptr", &marks, &paths) {
                             self.line(&l);
@@ -7064,22 +7418,6 @@ fn terminates(stmts: &[S]) -> bool {
         }) => branches.iter().all(|(_, b)| terminates(b)) && terminates(o),
         _ => false,
     }
-}
-
-/// The class of the first route model binding of a variable, for its 404 when the text isn't
-/// an integer.
-fn first_bind_of(stmts: &[S], var: &str) -> Option<String> {
-    for s in stmts {
-        if let S::Let {
-            value: E::Bind { class, key, .. },
-            ..
-        } = s
-            && matches!(&**key, E::Var(v, _) if v == var)
-        {
-            return Some(class.clone());
-        }
-    }
-    None
 }
 
 fn describe_s(s: &S) -> String {

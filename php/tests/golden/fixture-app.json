@@ -3099,7 +3099,8 @@
                 },
                 "cookies": {
                     "clear": [],
-                    "serialize": false
+                    "serialize": false,
+                    "session": "fixture_session"
                 },
                 "signature": {
                     "except": []

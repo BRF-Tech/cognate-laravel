@@ -63,11 +63,13 @@ func ClosuresHello(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD hi/{who}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - route_param() with these argument types: [Str]
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ClosuresGetHiWho(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	who := params[0]
+	_ = who
+	cognate_go1 := who + " & co/x"
+	cognate_go2 := "/hello/" + php.RouteParam(cognate_go1)
+	return php.Redirect(r, cognate_go2, 302)
 }
 
 // ClosuresGetIp is PHP's `Closure (routes/web.php:31)` (routes/web.php:31).

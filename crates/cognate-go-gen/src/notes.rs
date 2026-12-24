@@ -41,6 +41,8 @@ pub struct Notes {
     pub untranslated: BTreeMap<String, (usize, usize)>,
     /// Unit id -> its run-time guards (`cognate_gen::guards`), for `details.run_time_guards`.
     pub guards: BTreeMap<String, Vec<String>>,
+    /// Unit id -> why it may answer 501 after its first write (`cognate_gen::late`).
+    pub late: BTreeMap<String, Vec<String>>,
 }
 
 /// The stub category of a unit that fails closed from `gap`, worded as the analysis words its own
@@ -140,6 +142,9 @@ impl Recorder {
             notes.whole.contains_key(unit) || closed.contains(unit)
         });
         notes.guards = found;
+        notes.late = cognate_gen::late::found(app);
+        let Notes { late, whole, .. } = &mut *notes;
+        late.retain(|id, _| !whole.contains_key(id) && !closed.contains(id));
     }
 
     /// Part of `unit` the analysis translated doesn't run in the Go code: `methods` and
@@ -322,6 +327,8 @@ pub fn apply(generated: &mut Generated, mut notes: Notes) {
     // A kind the target doesn't render has become a stub above.
     notes.guards.retain(|id, _| !notes.whole.contains_key(id));
     cognate_gen::guards::note(report, &notes.guards);
+    notes.late.retain(|id, _| !notes.whole.contains_key(id));
+    cognate_gen::late::note(report, &notes.late);
     report.review.extend(notes.review);
     report.warnings.extend(notes.warnings);
     report.finish();

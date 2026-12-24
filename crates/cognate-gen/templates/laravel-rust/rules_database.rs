@@ -21,7 +21,8 @@ async fn row_exists(table: &str, column: &str, value: &Value, skip: Option<(&str
     let mut input = Map::new();
     let mut rule = if whole(column)? {
         // SQLite finds no number for a word; PostgreSQL refuses the query.
-        if SQLITE && text.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        let sqlite = matches!(laravel::db::default_connection()?.driver(), laravel::db::Driver::Sqlite);
+        if sqlite && text.starts_with(|c: char| c.is_ascii_alphabetic()) {
             return Ok(false);
         }
         input.insert("v".to_owned(), number(&text)?.into());

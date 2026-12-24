@@ -675,7 +675,8 @@
                 },
                 "cookies": {
                     "clear": [],
-                    "serialize": false
+                    "serialize": false,
+                    "session": "kiln_fixture_session"
                 },
                 "signature": {
                     "except": []

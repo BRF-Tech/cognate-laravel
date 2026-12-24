@@ -19,6 +19,7 @@ type Shelf struct {
 	UpdatedAt        *time.Time `db:"updated_at"`
 	Room             *Room      `model:"belongs_to,foreign_key=room_id,owner_key=id"`
 	Books            []Book     `model:"has_many,foreign_key=shelf_id,local_key=id"`
+	BooksCount       *int       `model:"count"`
 	cognate_goLoaded []string
 }
 
@@ -50,6 +51,9 @@ func (m Shelf) PHPArray() php.Object {
 	out = append(out, php.Pair{Key: "name", Value: m.Name})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
+	if m.BooksCount != nil {
+		out = append(out, php.Pair{Key: "books_count", Value: int64(*m.BooksCount)})
+	}
 	for _, name := range m.cognate_goLoaded {
 		switch name {
 		case "room":

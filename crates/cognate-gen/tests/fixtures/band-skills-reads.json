@@ -1,0 +1,5 @@
+[
+    "SELECT coalesce(group_concat(line, ', '), '') FROM (SELECT rowid || ' ' || band_id || ' ' || skill_id AS line FROM band_skill ORDER BY rowid)",
+    "SELECT coalesce(group_concat(line, ', '), '') FROM (SELECT rowid || ' ' || band_id || ' ' || skill_id || ' ' || coalesce(created_at, '-') || ' ' || coalesce(updated_at, '-') AS line FROM trainings ORDER BY rowid)",
+    "SELECT coalesce(group_concat(line, ', '), '') FROM (SELECT id || ' ' || name AS line FROM bands ORDER BY id)"
+]

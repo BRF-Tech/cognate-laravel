@@ -158,6 +158,9 @@ jobs:
             driver_values::sqlite_dates::date_casts_use_the_app_zone
             driver_values::postgres_requires_an_explicit_target
             driver_values::values_on_postgres
+            parcel_counts::a_count_on_postgres_answers_as_php
+            text_keys::text_on_an_integer_column_of_postgres_answers_as_php
+            parcel_forms::a_forms_text_is_written_to_postgres_as_php
           )
           bash .github/scripts/rust-tests.sh "${required[*]}" \
             cargo test --locked --manifest-path crates/cognate-gen/tests/app-tests/Cargo.toml

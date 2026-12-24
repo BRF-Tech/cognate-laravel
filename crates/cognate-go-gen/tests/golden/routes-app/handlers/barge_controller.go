@@ -9,6 +9,7 @@ import (
 	"app/inputs"
 	"app/models"
 	"app/php"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -18,24 +19,25 @@ import (
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func BargeControllerRename(r *web.Request, params []string) *web.Response {
-	barge_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
-	}
+	barge_key := params[0]
 	_ = barge_key
-	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	cognate_go1, err := php.IntKey(r, barge_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	barge := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Barge]().Where("id", "=", cognate_go1), barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go2
 	_ = barge
 	data, err := inputs.ValidateBargeRenameInput(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	_ = data
-	cognate_go2 := "barge=" + php.Str(barge.ID) + " name=" + php.InputExact[string](data, "name", false)
-	return php.HTMLResponse(cognate_go2, 200)
+	cognate_go3 := "barge=" + php.Str(barge.ID) + " name=" + php.InputExact[string](data, "name", false)
+	return php.HTMLResponse(cognate_go3, 200)
 }
 
 // BargeControllerMove is PHP's `App\Http\Controllers\BargeController@move` (app/Http/Controllers/BargeController.php:20).
@@ -44,35 +46,37 @@ func BargeControllerRename(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func BargeControllerMove(r *web.Request, params []string) *web.Response {
-	barge_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
-	}
+	barge_key := params[0]
 	_ = barge_key
-	chest_key, ok := php.ParamInt(params[1])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chest", params[1]))
-	}
+	chest_key := params[1]
 	_ = chest_key
-	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	cognate_go1, err := php.IntKey(r, barge_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	barge := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Barge]().Where("id", "=", cognate_go1), barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go2
 	_ = barge
-	cognate_go2, err := php.Bind[models.Chest](r, chest_key, "App\\Models\\Chest")
+	cognate_go3, err := php.IntKey(r, chest_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	chest := cognate_go2
+	cognate_go4, err := php.QueryFirstOrMissing(r, model.Query[models.Chest]().Where("id", "=", cognate_go3), chest_key, "App\\Models\\Chest")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chest := cognate_go4
 	_ = chest
 	data, err := inputs.ValidateBargeMoveInput(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	_ = data
-	cognate_go3 := "barge=" + php.Str(barge.ID) + " chest=" + php.Str(chest.ID) + " name=" + php.InputExact[string](data, "name", false)
-	return php.HTMLResponse(cognate_go3, 200)
+	cognate_go5 := "barge=" + php.Str(barge.ID) + " chest=" + php.Str(chest.ID) + " name=" + php.InputExact[string](data, "name", false)
+	return php.HTMLResponse(cognate_go5, 200)
 }
 
 // BargeControllerLoad is PHP's `App\Http\Controllers\BargeController@load` (app/Http/Controllers/BargeController.php:54).
@@ -84,28 +88,29 @@ func BargeControllerLoad(r *web.Request, params []string) *web.Response {
 	if why := php.InputNotHere(r); why != "" {
 		return web.Fail(php.NotTranslatedHere(why))
 	}
-	barge_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
-	}
+	barge_key := params[0]
 	_ = barge_key
-	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	cognate_go1, err := php.IntKey(r, barge_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	barge := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Barge]().Where("id", "=", cognate_go1), barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go2
 	_ = barge
 	if !(!php.SameOpt(php.InputText(r, "crew"), php.Ptr("none"))) {
 		return php.Abort(403, "This action is unauthorized.")
 	}
-	cognate_go2, err := inputs.ValidateBargeLoadInput(r)
+	cognate_go3, err := inputs.ValidateBargeLoadInput(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	validated := cognate_go2
+	validated := cognate_go3
 	_ = validated
-	cognate_go3 := "barge=" + php.Str(barge.ID) + " name=" + php.InputExact[string](validated, "name", false)
-	return php.HTMLResponse(cognate_go3, 200)
+	cognate_go4 := "barge=" + php.Str(barge.ID) + " name=" + php.InputExact[string](validated, "name", false)
+	return php.HTMLResponse(cognate_go4, 200)
 }
 
 // BargeControllerRig is PHP's `App\Http\Controllers\BargeController@rig` (app/Http/Controllers/BargeController.php:47).
@@ -129,16 +134,17 @@ func BargeControllerSeal(r *web.Request, params []string) *web.Response {
 	if why := php.InputNotHere(r); why != "" {
 		return web.Fail(php.NotTranslatedHere(why))
 	}
-	barge_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
-	}
+	barge_key := params[0]
 	_ = barge_key
-	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	cognate_go1, err := php.IntKey(r, barge_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	barge := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Barge]().Where("id", "=", cognate_go1), barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go2
 	_ = barge
 	if barge.Name == "sealed" {
 		return php.Abort(409, "already sealed")
@@ -146,14 +152,14 @@ func BargeControllerSeal(r *web.Request, params []string) *web.Response {
 	if !(php.FilterBool(php.InputScalar(r, "open"))) {
 		return php.Abort(400, "not open")
 	}
-	cognate_go2, err := inputs.ValidateBargeSealInput(r)
+	cognate_go3, err := inputs.ValidateBargeSealInput(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	data := cognate_go2
+	data := cognate_go3
 	_ = data
-	cognate_go3 := "barge=" + php.Str(barge.ID) + " name=" + php.InputExact[string](data, "name", false)
-	return php.HTMLResponse(cognate_go3, 200)
+	cognate_go4 := "barge=" + php.Str(barge.ID) + " name=" + php.InputExact[string](data, "name", false)
+	return php.HTMLResponse(cognate_go4, 200)
 }
 
 // BargeControllerWeigh is PHP's `App\Http\Controllers\BargeController@weigh` (app/Http/Controllers/BargeController.php:27).
@@ -162,31 +168,32 @@ func BargeControllerSeal(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func BargeControllerWeigh(r *web.Request, params []string) *web.Response {
-	barge_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
-	}
+	barge_key := params[0]
 	_ = barge_key
 	tons_text := params[1]
 	_ = tons_text
-	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	cognate_go1, err := php.IntKey(r, barge_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	barge := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Barge]().Where("id", "=", cognate_go1), barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go2
 	_ = barge
-	cognate_go2, err := php.RouteInt(tons_text, "App\\Http\\Controllers\\BargeController::weigh(): Argument #3 ($tons) must be of type int, string given")
+	cognate_go3, err := php.RouteInt(tons_text, "App\\Http\\Controllers\\BargeController::weigh(): Argument #3 ($tons) must be of type int, string given")
 	if err != nil {
 		return web.Fail(err)
 	}
-	tons := cognate_go2
+	tons := cognate_go3
 	_ = tons
-	cognate_go3, err := inputs.ValidateBargeWeighInput(r)
+	cognate_go4, err := inputs.ValidateBargeWeighInput(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	data := cognate_go3
+	data := cognate_go4
 	_ = data
-	cognate_go4 := "barge=" + php.Str(barge.ID) + " tons=" + php.Str(tons) + " name=" + php.InputExact[string](data, "name", false)
-	return php.HTMLResponse(cognate_go4, 200)
+	cognate_go5 := "barge=" + php.Str(barge.ID) + " tons=" + php.Str(tons) + " name=" + php.InputExact[string](data, "name", false)
+	return php.HTMLResponse(cognate_go5, 200)
 }

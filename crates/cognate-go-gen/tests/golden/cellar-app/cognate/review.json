@@ -20,7 +20,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -47,13 +47,67 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       "owner_fix": [
         "Put an authenticating middleware on `POST api/mass/direct`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassDirtyoneRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassDirtyoneRowInput`? Reached by POST api/mass/dirtyone.",
+      "found": [
+        "`POST api/mass/dirtyone` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-3",
+        "unit": "input:MassDirtyoneRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/dirtyone`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassDirtytwoRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassDirtytwoRowInput`? Reached by POST api/mass/dirtytwo.",
+      "found": [
+        "`POST api/mass/dirtytwo` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-4",
+        "unit": "input:MassDirtytwoRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/dirtytwo`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
       ]
     },
     {
@@ -65,7 +119,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-3",
+        "id": "R-5",
         "unit": "input:MassFillsaveRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -74,7 +128,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -92,7 +146,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-4",
+        "id": "R-6",
         "unit": "input:MassFillthenRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -101,7 +155,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -119,7 +173,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-5",
+        "id": "R-7",
         "unit": "input:MassFirstorRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -128,7 +182,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -146,7 +200,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-6",
+        "id": "R-8",
         "unit": "input:MassFirstorallRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -155,7 +209,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -173,7 +227,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-7",
+        "id": "R-9",
         "unit": "input:MassGuardedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -182,7 +236,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -200,7 +254,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-8",
+        "id": "R-10",
         "unit": "input:MassHelperRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -209,7 +263,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -227,7 +281,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-9",
+        "id": "R-11",
         "unit": "input:MassInlineRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -236,7 +290,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -254,7 +308,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-10",
+        "id": "R-12",
         "unit": "input:MassInlinejsonRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -263,7 +317,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -281,7 +335,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-11",
+        "id": "R-13",
         "unit": "input:MassKindreadRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -290,7 +344,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -308,7 +362,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-12",
+        "id": "R-14",
         "unit": "input:MassLiteralRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -317,7 +371,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -335,7 +389,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-13",
+        "id": "R-15",
         "unit": "input:MassMergeRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -344,7 +398,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -362,7 +416,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-14",
+        "id": "R-16",
         "unit": "input:MassMergefillRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -371,7 +425,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -389,7 +443,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-15",
+        "id": "R-17",
         "unit": "input:MassMergeunderRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -398,7 +452,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -416,7 +470,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-16",
+        "id": "R-18",
         "unit": "input:MassNeededRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -425,7 +479,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -443,7 +497,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-17",
+        "id": "R-19",
         "unit": "input:MassNewfillRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -452,7 +506,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -470,7 +524,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-18",
+        "id": "R-20",
         "unit": "input:MassNewreturnedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -479,7 +533,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -497,7 +551,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-19",
+        "id": "R-21",
         "unit": "input:MassNewsaveRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -506,7 +560,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -524,7 +578,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-20",
+        "id": "R-22",
         "unit": "input:MassNewsetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -533,7 +587,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -551,7 +605,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-21",
+        "id": "R-23",
         "unit": "input:MassPlainrulesRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -560,7 +614,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -578,7 +632,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-22",
+        "id": "R-24",
         "unit": "input:MassPlusRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -587,7 +641,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -605,7 +659,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-23",
+        "id": "R-25",
         "unit": "input:MassPlusunderRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -614,7 +668,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -632,7 +686,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-24",
+        "id": "R-26",
         "unit": "input:MassQuietRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -641,7 +695,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -659,7 +713,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-25",
+        "id": "R-27",
         "unit": "input:MassQuietidRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -668,7 +722,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -686,7 +740,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-26",
+        "id": "R-28",
         "unit": "input:MassQuietupdateRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -695,7 +749,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -713,7 +767,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-27",
+        "id": "R-29",
         "unit": "input:MassRelatedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -722,7 +776,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -740,7 +794,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-28",
+        "id": "R-30",
         "unit": "input:MassRelatedsetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -749,7 +803,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -767,7 +821,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-29",
+        "id": "R-31",
         "unit": "input:MassRenamedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -776,7 +830,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -794,7 +848,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-30",
+        "id": "R-32",
         "unit": "input:MassReturnedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -803,7 +857,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -821,7 +875,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-31",
+        "id": "R-33",
         "unit": "input:MassSetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -830,7 +884,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -848,7 +902,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-32",
+        "id": "R-34",
         "unit": "input:MassSetelseRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -857,7 +911,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -875,7 +929,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-33",
+        "id": "R-35",
         "unit": "input:MassSetifRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -884,7 +938,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -902,7 +956,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-34",
+        "id": "R-36",
         "unit": "input:MassSetnewRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -911,7 +965,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -929,7 +983,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-35",
+        "id": "R-37",
         "unit": "input:MassSetreadRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -938,7 +992,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -956,7 +1010,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-36",
+        "id": "R-38",
         "unit": "input:MassSoftuniqueRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -965,7 +1019,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -983,7 +1037,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-37",
+        "id": "R-39",
         "unit": "input:MassSpreadRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -992,7 +1046,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1010,7 +1064,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-38",
+        "id": "R-40",
         "unit": "input:MassStateRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1019,7 +1073,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1037,7 +1091,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-39",
+        "id": "R-41",
         "unit": "input:MassTransactionRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1046,7 +1100,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1064,7 +1118,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-40",
+        "id": "R-42",
         "unit": "input:MassTwiceRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1073,7 +1127,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1091,7 +1145,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-41",
+        "id": "R-43",
         "unit": "input:MassTxinsideRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1100,7 +1154,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1118,7 +1172,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-42",
+        "id": "R-44",
         "unit": "input:MassTxreturnedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1127,7 +1181,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1145,7 +1199,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-43",
+        "id": "R-45",
         "unit": "input:MassUnsetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1154,7 +1208,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1172,7 +1226,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-44",
+        "id": "R-46",
         "unit": "input:MassUnsetifRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1181,7 +1235,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1199,7 +1253,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-45",
+        "id": "R-47",
         "unit": "input:MassUpdateRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1208,7 +1262,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1226,7 +1280,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-46",
+        "id": "R-48",
         "unit": "input:MassUpdateinlineRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1235,7 +1289,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1253,7 +1307,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-47",
+        "id": "R-49",
         "unit": "input:MassUpdatemergeRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1262,7 +1316,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1280,7 +1334,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-48",
+        "id": "R-50",
         "unit": "input:MassUpdateopenRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1289,13 +1343,40 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       "owner_fix": [
         "Put an authenticating middleware on `POST api/mass/updateopen`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "input:MassUpdateoptionsRowInput",
+      "kind": "authorization",
+      "question": "Who may submit `MassUpdateoptionsRowInput`? Reached by POST api/mass/updateoptions.",
+      "found": [
+        "`POST api/mass/updateoptions` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-51",
+        "unit": "input:MassUpdateoptionsRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/mass/updateoptions`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
       ]
     },
     {
@@ -1307,7 +1388,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-49",
+        "id": "R-52",
         "unit": "input:MassUpdatesetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1316,7 +1397,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1334,7 +1415,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-50",
+        "id": "R-53",
         "unit": "input:MassUpdateunsetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1343,7 +1424,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1361,7 +1442,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-51",
+        "id": "R-54",
         "unit": "input:MassUpsertRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1370,7 +1451,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1388,7 +1469,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-52",
+        "id": "R-55",
         "unit": "input:MassUpsertallRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1397,7 +1478,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1415,7 +1496,7 @@
       ],
       "why": "a route reaches the input without a middleware that checks who the caller is",
       "proposed": {
-        "id": "R-53",
+        "id": "R-56",
         "unit": "input:MassWholeRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1424,7 +1505,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1447,7 +1528,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -1462,13 +1543,43 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
         "id": "R-3",
+        "unit": "input:MassDirtyoneRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-4",
+        "unit": "input:MassDirtytwoRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-5",
         "unit": "input:MassFillsaveRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1477,13 +1588,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-4",
+        "id": "R-6",
         "unit": "input:MassFillthenRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1492,13 +1603,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-5",
+        "id": "R-7",
         "unit": "input:MassFirstorRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1507,13 +1618,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-6",
+        "id": "R-8",
         "unit": "input:MassFirstorallRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1522,13 +1633,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-7",
+        "id": "R-9",
         "unit": "input:MassGuardedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1537,13 +1648,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-8",
+        "id": "R-10",
         "unit": "input:MassHelperRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1552,13 +1663,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-9",
+        "id": "R-11",
         "unit": "input:MassInlineRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1567,13 +1678,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-10",
+        "id": "R-12",
         "unit": "input:MassInlinejsonRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1582,13 +1693,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-11",
+        "id": "R-13",
         "unit": "input:MassKindreadRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1597,13 +1708,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-12",
+        "id": "R-14",
         "unit": "input:MassLiteralRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1612,13 +1723,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-13",
+        "id": "R-15",
         "unit": "input:MassMergeRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1627,13 +1738,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-14",
+        "id": "R-16",
         "unit": "input:MassMergefillRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1642,13 +1753,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-15",
+        "id": "R-17",
         "unit": "input:MassMergeunderRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1657,13 +1768,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-16",
+        "id": "R-18",
         "unit": "input:MassNeededRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1672,13 +1783,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-17",
+        "id": "R-19",
         "unit": "input:MassNewfillRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1687,13 +1798,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-18",
+        "id": "R-20",
         "unit": "input:MassNewreturnedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1702,13 +1813,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-19",
+        "id": "R-21",
         "unit": "input:MassNewsaveRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1717,13 +1828,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-20",
+        "id": "R-22",
         "unit": "input:MassNewsetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1732,13 +1843,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-21",
+        "id": "R-23",
         "unit": "input:MassPlainrulesRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1747,13 +1858,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-22",
+        "id": "R-24",
         "unit": "input:MassPlusRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1762,13 +1873,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-23",
+        "id": "R-25",
         "unit": "input:MassPlusunderRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1777,13 +1888,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-24",
+        "id": "R-26",
         "unit": "input:MassQuietRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1792,13 +1903,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-25",
+        "id": "R-27",
         "unit": "input:MassQuietidRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1807,13 +1918,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-26",
+        "id": "R-28",
         "unit": "input:MassQuietupdateRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1822,13 +1933,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-27",
+        "id": "R-29",
         "unit": "input:MassRelatedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1837,13 +1948,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-28",
+        "id": "R-30",
         "unit": "input:MassRelatedsetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1852,13 +1963,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-29",
+        "id": "R-31",
         "unit": "input:MassRenamedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1867,13 +1978,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-30",
+        "id": "R-32",
         "unit": "input:MassReturnedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1882,13 +1993,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-31",
+        "id": "R-33",
         "unit": "input:MassSetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1897,13 +2008,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-32",
+        "id": "R-34",
         "unit": "input:MassSetelseRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1912,13 +2023,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-33",
+        "id": "R-35",
         "unit": "input:MassSetifRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1927,13 +2038,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-34",
+        "id": "R-36",
         "unit": "input:MassSetnewRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1942,13 +2053,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-35",
+        "id": "R-37",
         "unit": "input:MassSetreadRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1957,13 +2068,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-36",
+        "id": "R-38",
         "unit": "input:MassSoftuniqueRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1972,13 +2083,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-37",
+        "id": "R-39",
         "unit": "input:MassSpreadRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -1987,13 +2098,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-38",
+        "id": "R-40",
         "unit": "input:MassStateRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2002,13 +2113,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-39",
+        "id": "R-41",
         "unit": "input:MassTransactionRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2017,13 +2128,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-40",
+        "id": "R-42",
         "unit": "input:MassTwiceRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2032,13 +2143,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-41",
+        "id": "R-43",
         "unit": "input:MassTxinsideRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2047,13 +2158,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-42",
+        "id": "R-44",
         "unit": "input:MassTxreturnedRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2062,13 +2173,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-43",
+        "id": "R-45",
         "unit": "input:MassUnsetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2077,13 +2188,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-44",
+        "id": "R-46",
         "unit": "input:MassUnsetifRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2092,13 +2203,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-45",
+        "id": "R-47",
         "unit": "input:MassUpdateRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2107,13 +2218,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-46",
+        "id": "R-48",
         "unit": "input:MassUpdateinlineRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2122,13 +2233,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-47",
+        "id": "R-49",
         "unit": "input:MassUpdatemergeRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2137,13 +2248,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-48",
+        "id": "R-50",
         "unit": "input:MassUpdateopenRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2152,13 +2263,28 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-49",
+        "id": "R-51",
+        "unit": "input:MassUpdateoptionsRowInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-23",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/MassController.php",
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      {
+        "id": "R-52",
         "unit": "input:MassUpdatesetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2167,13 +2293,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-50",
+        "id": "R-53",
         "unit": "input:MassUpdateunsetRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2182,13 +2308,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-51",
+        "id": "R-54",
         "unit": "input:MassUpsertRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2197,13 +2323,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-52",
+        "id": "R-55",
         "unit": "input:MassUpsertallRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2212,13 +2338,13 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
       },
       {
-        "id": "R-53",
+        "id": "R-56",
         "unit": "input:MassWholeRowInput",
         "answer": "authenticated",
         "middleware": [],
@@ -2227,7 +2353,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/MassController.php",
-            "sha256": "cb8d2f42389cb1564cc416647b5e30ae89333e6a52f23b8599e84b65283e063b"
+            "sha256": "f199c33dedc50d7c507d8d74cbe70ccc22a2a598e091161fbc7945631ccaf139"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"

@@ -1197,11 +1197,9 @@ pub async fn v_make() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/ports/flags`.
 ///
-/// cognate: body not translated (not translated yet: JSON of a many-to-many relation's models).
-/// - JSON of a many-to-many relation's models at app/Http/Controllers/YardController.php:1082: `Port::flags`: PHP shows each of them with its `pivot`, which the generated model doesn't read
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn flags() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\YardController@flags isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(crate::php::with_pivots(serde_json::json!(crate::php::json_leaf(&(Port::query().order_by(Port::id).with(Port::flags).get().await?))?), &[crate::php::PivotAt { path: &["flags"], own: ("id", "port_id"), related: ("id", "flag_id"), name: "pivot", relations: &[] }])))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\YardController@looped` (app/Http/Controllers/YardController.php:571).
@@ -1332,10 +1330,7 @@ pub async fn lazy(Params(id_text): Params<String>) -> laravel::Result<Response> 
 ///
 /// Routes: `GET|HEAD api/ports/{id}/loaded`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/YardController.php:1100` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - JSON of a many-to-many relation's models at app/Http/Controllers/YardController.php:1100
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn loaded(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\YardController::loaded(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let port = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Port::query().filter(Port::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Port", cognate_find_ids)) } };
@@ -1344,7 +1339,7 @@ pub async fn loaded(Params(id_text): Params<String>) -> laravel::Result<Response
         loaded.load(Port::flags).await?;
         loaded
     };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/YardController.php:1100, isn't translated (see cognate/report.json)"));
+    Ok(Json(crate::php::json_finite(&(crate::php::with_pivots(serde_json::json!(crate::php::json_leaf(&(cognate_port_1.clone()))?), &[crate::php::PivotAt { path: &["flags"], own: ("id", "port_id"), related: ("id", "flag_id"), name: "pivot", relations: &[] }])))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\YardController@missing` (app/Http/Controllers/YardController.php:532).

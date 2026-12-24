@@ -4,7 +4,7 @@
         "path": "/api/shelves",
         "sent": null,
         "status": 200,
-        "body": "{\"data\":[{\"id\":1,\"name\":\"oak\\/pine\",\"books\":[{\"id\":1,\"title\":\"Tides\",\"pages\":120,\"long\":false},{\"id\":2,\"title\":\"Winds <\\u00e9>\",\"pages\":301,\"long\":true}],\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}},{\"id\":2,\"name\":\"loose\",\"books\":[],\"made\":{\"at\":null}}]}",
+        "body": "{\"data\":[{\"id\":1,\"name\":\"oak\\/pine\",\"books\":[{\"id\":1,\"title\":\"Tides\",\"pages\":120,\"binding\":\"cloth\",\"kept\":{\"wear\":null},\"long\":false},{\"id\":2,\"title\":\"Winds <\\u00e9>\",\"pages\":301,\"binding\":\"half-calf\",\"kept\":{\"wear\":\"worn\"},\"long\":true}],\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}},{\"id\":2,\"name\":\"loose\",\"books\":[],\"made\":{\"at\":null}}]}",
         "refused": false
     },
     {
@@ -12,7 +12,7 @@
         "path": "/api/books",
         "sent": null,
         "status": 200,
-        "body": "{\"data\":[{\"id\":1,\"title\":\"Tides\",\"pages\":120,\"long\":false,\"shelf\":{\"id\":1,\"name\":\"oak\\/pine\",\"room\":{\"id\":1,\"name\":\"attic\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\"},\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}}},{\"id\":2,\"title\":\"Winds <\\u00e9>\",\"pages\":301,\"long\":true,\"shelf\":{\"id\":1,\"name\":\"oak\\/pine\",\"room\":{\"id\":1,\"name\":\"attic\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\"},\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}}},{\"id\":3,\"title\":\"Knots\",\"pages\":300,\"long\":false,\"shelf\":null}]}",
+        "body": "{\"data\":[{\"id\":1,\"title\":\"Tides\",\"pages\":120,\"binding\":\"cloth\",\"kept\":{\"wear\":null},\"long\":false,\"shelf\":{\"id\":1,\"name\":\"oak\\/pine\",\"room\":{\"id\":1,\"name\":\"attic\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\"},\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}}},{\"id\":2,\"title\":\"Winds <\\u00e9>\",\"pages\":301,\"binding\":\"half-calf\",\"kept\":{\"wear\":\"worn\"},\"long\":true,\"shelf\":{\"id\":1,\"name\":\"oak\\/pine\",\"room\":{\"id\":1,\"name\":\"attic\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\"},\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}}},{\"id\":3,\"title\":\"Knots\",\"pages\":300,\"binding\":\"cloth\",\"kept\":{\"wear\":\"new\"},\"long\":false,\"shelf\":null}]}",
         "refused": false
     },
     {
@@ -44,7 +44,7 @@
         "path": "/api/shelves/1/full",
         "sent": null,
         "status": 200,
-        "body": "{\"data\":{\"id\":1,\"name\":\"oak\\/pine\",\"room\":{\"id\":1,\"name\":\"attic\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\"},\"books\":[{\"id\":1,\"title\":\"Tides\",\"pages\":120,\"long\":false},{\"id\":2,\"title\":\"Winds <\\u00e9>\",\"pages\":301,\"long\":true}],\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}}}",
+        "body": "{\"data\":{\"id\":1,\"name\":\"oak\\/pine\",\"room\":{\"id\":1,\"name\":\"attic\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\"},\"books\":[{\"id\":1,\"title\":\"Tides\",\"pages\":120,\"binding\":\"cloth\",\"kept\":{\"wear\":null},\"long\":false},{\"id\":2,\"title\":\"Winds <\\u00e9>\",\"pages\":301,\"binding\":\"half-calf\",\"kept\":{\"wear\":\"worn\"},\"long\":true}],\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}}}",
         "refused": false
     },
     {
@@ -132,7 +132,95 @@
         "path": "/api/shelves",
         "sent": null,
         "status": 200,
-        "body": "{\"data\":[{\"id\":1,\"name\":\"low\",\"books\":[{\"id\":1,\"title\":\"Tides\",\"pages\":120,\"long\":false},{\"id\":2,\"title\":\"Winds <\\u00e9>\",\"pages\":301,\"long\":true}],\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}},{\"id\":2,\"name\":\"loose\",\"books\":[],\"made\":{\"at\":null}},{\"id\":3,\"name\":\"top\",\"books\":[],\"made\":{\"at\":\"now\"}}]}",
+        "body": "{\"data\":[{\"id\":1,\"name\":\"low\",\"books\":[{\"id\":1,\"title\":\"Tides\",\"pages\":120,\"binding\":\"cloth\",\"kept\":{\"wear\":null},\"long\":false},{\"id\":2,\"title\":\"Winds <\\u00e9>\",\"pages\":301,\"binding\":\"half-calf\",\"kept\":{\"wear\":\"worn\"},\"long\":true}],\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}},{\"id\":2,\"name\":\"loose\",\"books\":[],\"made\":{\"at\":null}},{\"id\":3,\"name\":\"top\",\"books\":[],\"made\":{\"at\":\"now\"}}]}",
+        "refused": false
+    },
+    {
+        "method": "POST",
+        "path": "/api/shelves/1/books",
+        "sent": "{\"title\":\"Eddy\",\"pages\":4,\"other\":1}",
+        "status": 200,
+        "body": "{\"id\":4,\"title\":\"Eddy\",\"pages\":4}",
+        "refused": false
+    },
+    {
+        "method": "POST",
+        "path": "/api/shelves/2/books",
+        "sent": "{\"title\":\"Gale\",\"pages\":5,\"note\":\"new\"}",
+        "status": 200,
+        "body": "{\"id\":5,\"title\":\"Gale\",\"pages\":5}",
+        "refused": false
+    },
+    {
+        "method": "POST",
+        "path": "/api/shelves/1/books",
+        "sent": "{\"title\":\"Eddy\",\"pages\":4,\"note\":null}",
+        "status": 200,
+        "body": "{\"id\":6,\"title\":\"Eddy\",\"pages\":4}",
+        "refused": false
+    },
+    {
+        "method": "POST",
+        "path": "/api/shelves/1/books",
+        "sent": "{\"note\":\"new\"}",
+        "status": 422,
+        "body": "{\"message\":\"The title field is required. (and 1 more error)\",\"errors\":{\"title\":[\"The title field is required.\"],\"pages\":[\"The pages field is required.\"]}}",
+        "refused": false
+    },
+    {
+        "method": "POST",
+        "path": "/api/shelves/1/books",
+        "sent": "{\"title\":\"Eddy\",\"pages\":4,\"crew\":\"none\"}",
+        "status": 403,
+        "body": "{\n    \"message\": \"This action is unauthorized.\"\n}",
+        "refused": false
+    },
+    {
+        "method": "POST",
+        "path": "/api/shelves/9/books",
+        "sent": "{\"title\":\"Eddy\",\"pages\":4}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Shelf] 9\"\n}",
+        "refused": false
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/books/4",
+        "sent": "{}",
+        "status": 200,
+        "body": "{\"data\":{\"title\":\"Eddy\",\"pages\":4,\"copies\":1,\"shelf_id\":1}}",
+        "refused": false
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/books/5",
+        "sent": "{}",
+        "status": 200,
+        "body": "{\"data\":{\"title\":\"Gale\",\"pages\":5,\"copies\":2,\"shelf_id\":2}}",
+        "refused": false
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/books/4/refile",
+        "sent": "{\"title\":\"Foam\",\"pages\":6,\"note\":\"x\",\"copies\":9}",
+        "status": 200,
+        "body": "{\"data\":{\"title\":\"Foam\",\"pages\":6,\"copies\":1,\"shelf_id\":1}}",
+        "refused": false
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/books/4/refile",
+        "sent": "{\"title\":\"Foam\"}",
+        "status": 422,
+        "body": "{\"message\":\"The pages field is required.\",\"errors\":{\"pages\":[\"The pages field is required.\"]}}",
+        "refused": false
+    },
+    {
+        "method": "GET",
+        "path": "/api/books",
+        "sent": null,
+        "status": 200,
+        "body": "{\"data\":[{\"id\":1,\"title\":\"Tides\",\"pages\":120,\"binding\":\"cloth\",\"kept\":{\"wear\":null},\"long\":false,\"shelf\":{\"id\":1,\"name\":\"low\",\"room\":{\"id\":1,\"name\":\"attic\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\"},\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}}},{\"id\":2,\"title\":\"Winds <\\u00e9>\",\"pages\":301,\"binding\":\"half-calf\",\"kept\":{\"wear\":\"worn\"},\"long\":true,\"shelf\":{\"id\":1,\"name\":\"low\",\"room\":{\"id\":1,\"name\":\"attic\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\"},\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}}},{\"id\":3,\"title\":\"Knots\",\"pages\":300,\"binding\":\"cloth\",\"kept\":{\"wear\":\"new\"},\"long\":false,\"shelf\":null},{\"id\":4,\"title\":\"Foam\",\"pages\":6,\"binding\":\"cloth\",\"kept\":{\"wear\":null},\"long\":false,\"shelf\":{\"id\":1,\"name\":\"low\",\"room\":{\"id\":1,\"name\":\"attic\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\"},\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}}},{\"id\":5,\"title\":\"Gale\",\"pages\":5,\"binding\":\"cloth\",\"kept\":{\"wear\":null},\"long\":false,\"shelf\":{\"id\":2,\"name\":\"loose\",\"room\":null,\"made\":{\"at\":null}}},{\"id\":6,\"title\":\"Eddy\",\"pages\":4,\"binding\":\"cloth\",\"kept\":{\"wear\":null},\"long\":false,\"shelf\":{\"id\":1,\"name\":\"low\",\"room\":{\"id\":1,\"name\":\"attic\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\"},\"made\":{\"at\":\"2026-01-02T03:04:05.000000Z\"}}}]}",
         "refused": false
     },
     {

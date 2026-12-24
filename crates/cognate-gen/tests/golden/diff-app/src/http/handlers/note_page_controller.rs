@@ -41,10 +41,10 @@ pub async fn create() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD notes/{note}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn show(Params(note_key): Params<i64>) -> laravel::Result<Response> {
-    let note = match Note::find(note_key).await? {
+pub async fn show(Params(note_key): Params<String>) -> laravel::Result<Response> {
+    let note = match Note::query().filter(Note::id.eq(crate::php::int_key(note_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key.clone()))),
     };
     Ok(laravel::view::view("notes.show", serde_json::json!({ "note": (crate::php::view_float(&({
         let mut loaded = note.clone();

@@ -79,13 +79,30 @@ pub async fn anything(Params(id_text): Params<String>) -> laravel::Result<Respon
 ///
 /// Routes: `GET|HEAD api/try/database`.
 ///
-/// cognate: body not translated (not translated yet: query value of another type than its column).
-/// - query value of another type than its column at app/Http/Controllers/TryController.php:127: `id`: Opt(Str)
-/// - undefined variable at app/Http/Controllers/TryController.php:132: `$packet`
-/// - undefined variable at app/Http/Controllers/TryController.php:132: `$packet`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn database() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TryController@database isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn database(request: laravel::http::Request) -> laravel::Result<Response> {
+    #[allow(unused_mut)]
+    let (mut packet,) = match async {
+        let packet = Packet::query().filter(Packet::id.eq(crate::php::int_key(crate::http::middleware::query_text(&request, "id")?, 64_i64, "eq".to_owned())?)).first().await?;
+        Ok::<_, laravel::Error>((packet,))
+    }
+    .await
+    {
+        Ok(cognate_value) => cognate_value,
+        Err(cognate_error_126) => {
+            let cognate_caught = crate::errors::Exception::caught(&cognate_error_126, &[("Member", "App\\Models\\Member"), ("Packet", "App\\Models\\Packet")]);
+            if !crate::errors::Exception::raised_as_php(&cognate_error_126, &cognate_caught) {
+                return Err(crate::errors::Exception::not_raised_as_php());
+            }
+            if cognate_caught.is("Illuminate\\Database\\QueryException") {
+                #[allow(unused_variables)]
+                let e = cognate_caught.clone();
+                return Ok(Json(serde_json::json!({ "caught": ("query".to_owned()) })).checked()?.with_status(400));
+            }
+            return Err(cognate_error_126);
+        }
+    };
+    Ok(Json(serde_json::json!({ "found": (crate::php::json_finite(&(packet.clone().is_some()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@exact` (app/Http/Controllers/TryController.php:19).

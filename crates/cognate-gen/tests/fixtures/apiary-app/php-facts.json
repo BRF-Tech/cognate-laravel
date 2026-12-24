@@ -1179,7 +1179,8 @@
                 },
                 "cookies": {
                     "clear": [],
-                    "serialize": false
+                    "serialize": false,
+                    "session": "apiary_fixture_session"
                 },
                 "signature": {
                     "except": []

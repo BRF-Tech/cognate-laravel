@@ -630,7 +630,8 @@ const ATTRIBUTES_GUARDS: &[&str] = &["Fillable", "Guarded", "Unguarded"];
 /// `#[Appends]` with literal names, merged into `$hidden`, `$visible` and `$appends` as
 /// `mergeHidden()`, `mergeVisible()` and `mergeAppends()` do); one that makes the cast set and
 /// the visibility not provable (`ATTRIBUTES_NOT_PROVABLE`, `ATTRIBUTES_RUN`); allowed, as
-/// changing neither (`attributes::ALLOWED` and, on the class, `ATTRIBUTES_GUARDS`); or any
+/// changing neither (`attributes::ALLOWED`, on the class `ATTRIBUTES_GUARDS`, and `#[Scope]` on
+/// a method: `marks_a_scope`); or any
 /// other, on the class, a method, a parameter, a property or a
 /// closure in a method's body (`attributes::of_class`), which makes them not provable too,
 /// naming it where it stands. A
@@ -685,6 +686,7 @@ pub(crate) fn model_attributes(c: &php::Class) -> ModelAttributes {
                 out.why.push(format!("`{m}()` carries `#[{n}]`"));
             }
             _ if crate::attributes::ALLOWED.contains(&a.name.as_str()) => {}
+            _ if marks_a_scope(c, &site, &a) => {}
             _ => out.why.push(site.reason(&a.name)),
         }
     }
@@ -1568,6 +1570,7 @@ fn analyze_with(
                     let mut args = Vec::new();
                     let optional;
                     let mut joined = None;
+                    let mut pivot = None;
                     match kind {
                         "BelongsTo" => {
                             let fk = keys.get("foreignKey").map_or_else(
@@ -1665,14 +1668,14 @@ fn analyze_with(
                                 },
                                 str::to_owned,
                             );
-                            let Some(pivot) = schema.table(&table) else {
+                            let Some(pivot_table) = schema.table(&table) else {
                                 gaps[i].push(gap(
                                     "relation whose pivot table isn't in the schema",
                                     format!("{at}: `{table}`"),
                                 ));
                                 continue;
                             };
-                            if let Some(g) = absent(pivot, &fpk).or_else(|| absent(pivot, &rpk)) {
+                            if let Some(g) = absent(pivot_table, &fpk).or_else(|| absent(pivot_table, &rpk)) {
                                 gaps[i].push(g);
                                 continue;
                             }
@@ -1683,6 +1686,7 @@ fn analyze_with(
                                 ));
                                 continue;
                             }
+                            pivot = Some(join_table(&call, pivot_table, &fpk, &rpk, driver, [parent, other]));
                             let (ra, rb) = (names::snake(&p.name), names::snake(&target));
                             let mut rpair = [ra.clone(), rb.clone()];
                             rpair.sort();
@@ -1715,6 +1719,7 @@ fn analyze_with(
                         keys: joined,
                         order: order.clone(),
                         counted: false,
+                        pivot,
                     });
                 }
                 "MorphMany" | "MorphOne" => {
@@ -1745,6 +1750,7 @@ fn analyze_with(
                         keys: None,
                         order: Vec::new(),
                         counted: false,
+                        pivot: None,
                     });
                 }
                 "MorphTo" => {
@@ -1872,6 +1878,7 @@ fn analyze_with(
             keys: None,
             order: Vec::new(),
             counted: false,
+            pivot: None,
         });
     }
 
@@ -2050,6 +2057,16 @@ fn kept_without_key(p: &Pending) -> Option<String> {
     ))
 }
 
+/// Whether `a` is Eloquent's `#[Scope]` on a protected method of `c`: it only names a local
+/// scope, which a query reads where it calls it (`body_scope.rs`).
+fn marks_a_scope(c: &php::Class, site: &Site, a: &php::Attr) -> bool {
+    a.args.is_empty()
+        && a.name.strip_prefix(ELOQUENT_ATTRIBUTES) == Some("Scope")
+        && matches!(site, Site::Method(name) if c.method(name).is_some_and(|m| {
+            m.visibility == php::Visibility::Protected && !m.is_static
+        }))
+}
+
 /// Eloquent's attributes that leave a model generated when its own class carries them: read
 /// exactly (`#[Hidden]`, `#[Visible]`, `#[Appends]`: `model_attributes`), changing neither the
 /// cast set, the visibility nor what the generator translates (`ATTRIBUTES_GUARDS`), or read
@@ -2068,8 +2085,9 @@ const ATTRIBUTES_KEPT_GENERATED: &[&str] = &[
 /// property or a parameter of it, or a parent or a trait of the app's own
 /// (`attributes::of_class` on each), carries an attribute the generator doesn't read exactly.
 /// Every attribute keeps the model in PHP but `attributes::ALLOWED` anywhere,
-/// `ATTRIBUTES_KEPT_GENERATED` on the model's own class, and a `#[Table]` there that names only
-/// the table the facts give; exact support comes per attribute. `None`: none does.
+/// `ATTRIBUTES_KEPT_GENERATED` on the model's own class, a `#[Table]` there that names only
+/// the table the facts give, and `#[Scope]` on a protected method of it (`marks_a_scope`);
+/// exact support comes per attribute. `None`: none does.
 fn kept_by_attributes(facts: &Facts, class: &str, table: &str) -> Option<String> {
     let class = class.trim_start_matches('\\');
     let mut names = vec![class.to_owned()];
@@ -2109,6 +2127,9 @@ fn kept_by_attributes(facts: &Facts, class: &str, table: &str) -> Option<String>
                 if eloquent == Some("Table") && table_named(&a.args) == Some(table) {
                     continue;
                 }
+            }
+            if name == class && marks_a_scope(c, &site, &a) {
+                continue;
             }
             let why = site.reason(&a.name);
             out.push(if name == class {
@@ -3051,6 +3072,96 @@ fn relation_call(method: &php::FunctionLike) -> Option<RelationCall> {
     }
 }
 
+/// The join table a `belongsToMany()` call reads and writes: `withPivot()`, `withTimestamps()`
+/// (`BelongsToMany.php`; the same on Laravel 12 and 13) and `as()`. `keys`: the key columns of the
+/// model and of the related one.
+fn join_table(
+    call: &RelationCall,
+    table: &Table,
+    own: &str,
+    related: &str,
+    driver: Driver,
+    keys: [&str; 2],
+) -> ir::Pivot {
+    let mut p = ir::Pivot {
+        table: table.name.clone(),
+        own: own.to_owned(),
+        related: related.to_owned(),
+        own_key: keys[0].to_owned(),
+        related_key: keys[1].to_owned(),
+        columns: Vec::new(),
+        created: None,
+        updated: None,
+        accessor: "pivot".to_owned(),
+        unread: None,
+    };
+    let mut stamps = ["created_at".to_owned(), "updated_at".to_owned()];
+    for (method, args) in call.chain.iter().zip(&call.chain_args) {
+        let read = match (method.as_str(), args.as_slice()) {
+            ("as", [Expr::Str(name)]) => {
+                p.accessor.clone_from(name);
+                true
+            }
+            ("withPivot", args) => {
+                let given: Vec<&Expr> = match args {
+                    [Expr::Array(items)] => items.iter().map(|i| &i.value).collect(),
+                    many => many.iter().collect(),
+                };
+                let names: Vec<String> = given
+                    .iter()
+                    .filter_map(|e| e.as_str().map(str::to_owned))
+                    .collect();
+                let read = names.len() == given.len();
+                p.columns.extend(names);
+                read
+            }
+            ("withTimestamps", args) if args.len() <= 2 => (0..2).all(|i| match args.get(i) {
+                None | Some(Expr::Null) => {
+                    p.columns.push(stamps[i].clone());
+                    true
+                }
+                Some(Expr::Str(name)) => {
+                    stamps[i].clone_from(name);
+                    p.columns.push(name.clone());
+                    true
+                }
+                Some(Expr::Bool(false)) => true,
+                Some(_) => false,
+            }),
+            _ => false,
+        };
+        if !read {
+            p.unread = Some(format!("`->{method}()` isn't read"));
+        }
+    }
+    let mut seen = BTreeSet::from([own.to_owned(), related.to_owned()]);
+    p.columns.retain(|c| seen.insert(c.clone()));
+    let [created, updated] = stamps;
+    p.created = p.columns.contains(&created).then_some(created);
+    p.updated = p.columns.contains(&updated).then_some(updated);
+    let ty = |name: &str| {
+        let column = table.columns.iter().find(|c| c.name == name)?;
+        match driver {
+            // Written as text with no zone; `timestamptz` reads it in the session's.
+            Driver::Postgres if column.ty.contains("with time zone") => None,
+            Driver::Postgres => pg_type(&column.ty),
+            Driver::Sqlite => sqlite_type(&column.ty),
+        }
+    };
+    for (column, want) in [(Some(own), FieldType::I64), (Some(related), FieldType::I64)]
+        .into_iter()
+        .chain([&p.created, &p.updated].map(|c| (c.as_deref(), FieldType::Timestamp)))
+    {
+        if let Some(column) = column
+            && ty(column) != Some(want.clone())
+        {
+            p.unread
+                .get_or_insert_with(|| format!("the type of `{}.{column}`", table.name));
+        }
+    }
+    p
+}
+
 /// The app's morph map (`Relation::morphMap([...])` and friends) from its providers.
 fn morph_map(facts: &Facts) -> Vec<(String, String)> {
     let mut files = facts.php_files_in("app/Providers");
@@ -3211,6 +3322,17 @@ fn app_classes(facts: &Facts, class: &str) -> (SourceChain, Option<String>) {
         out.push((rel, c, file));
     }
     (out, outside)
+}
+
+/// Whether a model's JSON leaves out the relation loaded under `name`, as it does a column
+/// (`HasAttributes::getArrayableItems()`, which `relationsToArray()` calls too; the join table's
+/// row is such a relation, `pivot` or the name `as()` gives). model:show doesn't say so: it lists
+/// a relation whether or not `$hidden` names it. A list that isn't literal counts as hiding.
+pub(crate) fn hides_relation(facts: &Facts, class: &str, name: &str) -> bool {
+    let (chain, _) = app_classes(facts, class);
+    chain
+        .iter()
+        .any(|(_, c, file)| visibility_set(file, c).map_or(true, |s| s.hides(name)))
 }
 
 /// The attributes PHP appends to model `php`'s JSON (`$appends`): those model:show reports
@@ -4197,6 +4319,11 @@ mod tests {
             ),
             (
                 "",
+                "    #[\\Illuminate\\Database\\Eloquent\\Attributes\\Scope]\n    public function active($q) {}",
+                "attribute `Illuminate\\Database\\Eloquent\\Attributes\\Scope` on `active()`",
+            ),
+            (
+                "",
                 "    #[Marked]\n    protected $guarded = [];",
                 "attribute `App\\Models\\Marked` on `$guarded`",
             ),
@@ -4216,6 +4343,11 @@ mod tests {
         let set = post_casts(
             "extends Model",
             "    #[\\Override]\n    public function getRouteKeyName()\n    {\n        return 'id';\n    }",
+        );
+        assert!(set.is_ok(), "{set:?}");
+        let set = post_casts(
+            "extends Model",
+            "    #[\\Illuminate\\Database\\Eloquent\\Attributes\\Scope]\n    protected function active($q) {}",
         );
         assert!(set.is_ok(), "{set:?}");
     }

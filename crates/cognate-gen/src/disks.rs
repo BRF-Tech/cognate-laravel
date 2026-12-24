@@ -175,6 +175,39 @@ pub fn analyze(facts: &Facts) -> Served {
     served
 }
 
+/// A local disk an app's code writes to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalDisk {
+    /// As [`ServedDisk::root`].
+    pub root: String,
+    /// `visibility`: whether files are public; `None` leaves them to the process.
+    pub public: Option<bool>,
+}
+
+/// The disk `name`, if it is a local one whose settings are all known here.
+pub fn local(facts: &Facts, name: &str) -> Result<LocalDisk, String> {
+    let (_, items) = disk_config(facts, name).map_err(|(_, why)| why)?;
+    let key = |i: &ArrayItem| i.key.as_ref().and_then(Expr::as_str).map(str::to_owned);
+    for item in &items {
+        match key(item).as_deref() {
+            Some("driver") if item.value == Expr::Str("local".to_owned()) => {}
+            Some("root" | "url" | "visibility" | "serve" | "throw" | "report") => {}
+            Some(other) => return Err(format!("its `{other}` isn't read here")),
+            None => return Err("a setting without a name".to_owned()),
+        }
+    }
+    let public = match get(&items, "visibility") {
+        None => None,
+        Some(Expr::Str(v)) if v == "public" => Some(true),
+        Some(Expr::Str(v)) if v == "private" => Some(false),
+        Some(_) => return Err("its `visibility` isn't read here".to_owned()),
+    };
+    Ok(LocalDisk {
+        root: root(get(&items, "root"))?,
+        public,
+    })
+}
+
 /// The disk's entry: the app's `config/filesystems.php`, else Laravel's own config file, else
 /// Laravel 11-13's default `local` disk.
 #[allow(clippy::type_complexity)]

@@ -45,6 +45,8 @@ pub struct ViewEntry {
     /// What they read on values of unknown origin (`blade::Converted::untraced`), and through a
     /// variable that a view sets for the one it includes.
     pub untraced: BTreeSet<String>,
+    /// What they write as JSON (`blade::Converted::written`).
+    pub written: BTreeSet<(String, String)>,
     /// The variables they read as a paginator (`blade::Converted::pages`), and those whose rows
     /// they count.
     pub pages: BTreeSet<String>,
@@ -361,6 +363,7 @@ impl<'f> Views<'f> {
         let mut counted_pages = BTreeSet::new();
         let mut paths = BTreeSet::new();
         let mut untraced = BTreeSet::new();
+        let mut written = BTreeSet::new();
         // What each view reads of the handler's variables that isn't a paginator to it.
         let mut others: Vec<(String, BTreeSet<String>)> = Vec::new();
         let mut flash = Vec::new();
@@ -399,6 +402,14 @@ impl<'f> Views<'f> {
                     let rest = rest.filter(|v| !c.pages.contains(*v)).cloned().collect();
                     others.push((rel.clone(), rest));
                     untraced.extend(c.untraced.iter().cloned());
+                    // A value the view around it set can be any of the handler's.
+                    written.extend(c.written.iter().map(|w| {
+                        if set.contains(&w.0) {
+                            Default::default()
+                        } else {
+                            w.clone()
+                        }
+                    }));
                     for (v, path) in &c.paths {
                         if set.contains(v) {
                             untraced.extend(path.split('.').map(str::to_owned));
@@ -498,6 +509,7 @@ impl<'f> Views<'f> {
             counted_pages,
             paths,
             untraced,
+            written,
         })
     }
 
@@ -539,6 +551,10 @@ impl blade::ViewApp for Views<'_> {
         self.enums.get(name).cloned()
     }
 
+    fn laravel(&self) -> Option<String> {
+        released(self.facts.laravel_version.as_deref()?)
+    }
+
     fn compiles(&self, word: &str) -> Option<bool> {
         Some(self.compiled.as_ref()?.contains(&word.to_lowercase()))
     }
@@ -549,6 +565,15 @@ impl blade::ViewApp for Views<'_> {
         }
         self.registered.as_ref()?.contains(word).then_some(true)
     }
+}
+
+/// `Application::VERSION` of an installed release (`v13.45.0`, `13.45.0`); a branch
+/// (`13.x-dev`) has another.
+fn released(installed: &str) -> Option<String> {
+    let version = installed.trim_start_matches('v');
+    let numbers: Vec<&str> = version.split('.').collect();
+    let numeric = |n: &&str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit());
+    (numbers.len() == 3 && numbers.iter().all(numeric)).then(|| version.to_owned())
 }
 
 /// What makes `links()` render another view, or other links.
@@ -623,7 +648,7 @@ fn a_release_before_13_8_preloads_a_chunks_own_imports() {
 }
 
 /// The first of the app's own files that names `class` and calls one of `methods`: "`m()` in f".
-fn app_calls(facts: &Facts, class: &str, methods: &[&str]) -> Option<String> {
+pub(crate) fn app_calls(facts: &Facts, class: &str, methods: &[&str]) -> Option<String> {
     app_code(facts, |rel, text| {
         let called =
             |m: &&&str| text.contains(&format!("::{m}(")) || text.contains(&format!("->{m}("));
@@ -761,4 +786,22 @@ fn livewire_navigate(app_dir: &std::path::Path) -> bool {
     provider.contains("Features\\SupportNavigate\\SupportNavigate::class")
         && feature.contains("Vite::useScriptTagAttributes(['data-navigate-track'=>'reload',]);")
         && feature.contains("Vite::useStyleTagAttributes(['data-navigate-track'=>'reload',]);")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::released;
+
+    #[test]
+    fn only_a_release_names_its_version() {
+        for (installed, version) in [
+            ("v12.75.0", Some("12.75.0")),
+            ("13.45.0", Some("13.45.0")),
+            ("13.x-dev", None),
+            ("dev-master", None),
+            ("v13.0.0-beta.1", None),
+        ] {
+            assert_eq!(released(installed).as_deref(), version, "{installed}");
+        }
+    }
 }

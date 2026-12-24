@@ -56,15 +56,20 @@ func LoggedIn(r *web.Request) bool {
 // is the route's (a 500), also where the app renders its errors as JSON.
 var Authenticate = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 	if !LoggedIn(r) {
-		if LoginURL == "" && !ExpectsJSON(r) {
-			return web.Fail(&Exception{Classes: RouteNotFoundClasses, Message: "Route [login] not defined."})
-		}
-
-		return web.Fail(Unauthenticated())
+		return web.Fail(guest(r))
 	}
 
 	return next(r)
 })
+
+// guest is what `auth` raises for a guest.
+func guest(r *web.Request) error {
+	if LoginURL == "" && !ExpectsJSON(r) {
+		return &Exception{Classes: RouteNotFoundClasses, Message: "Route [login] not defined."}
+	}
+
+	return Unauthenticated()
+}
 
 // HomeURL is where RedirectIfAuthenticated sends a logged-in user: the `dashboard` route,
 // else the `home` route, else `/` (Laravel 13 RedirectIfAuthenticated::defaultRedirectUri).

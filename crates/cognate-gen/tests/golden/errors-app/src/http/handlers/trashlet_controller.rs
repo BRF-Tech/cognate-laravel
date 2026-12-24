@@ -47,10 +47,10 @@ pub async fn bind_trashed() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD scoped/trashlets/bound/{trashlet}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn bind(Params(trashlet_key): Params<i64>) -> laravel::Result<Response> {
-    let trashlet = match Trashlet::query().filter(Trashlet::id.eq(trashlet_key)).filter(Trashlet::deleted_at.is_null()).first().await? {
+pub async fn bind(Params(trashlet_key): Params<String>) -> laravel::Result<Response> {
+    let trashlet = match Trashlet::query().filter(Trashlet::id.eq(crate::php::int_key(trashlet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Trashlet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key.clone()))),
     };
     Ok(Json(crate::php::json_finite(&(trashlet.clone()))?).checked()?.into_response())
 }
@@ -60,10 +60,10 @@ pub async fn bind(Params(trashlet_key): Params<i64>) -> laravel::Result<Response
 /// Routes: `POST scoped/trashlets/bound/{trashlet}/delete`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn delete(Params(trashlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut trashlet = match Trashlet::query().filter(Trashlet::id.eq(trashlet_key)).filter(Trashlet::deleted_at.is_null()).first().await? {
+pub async fn delete(Params(trashlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut trashlet = match Trashlet::query().filter(Trashlet::id.eq(crate::php::int_key(trashlet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Trashlet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key.clone()))),
     };
     let cognate_deleted_at33 = crate::clock::now();
     let _ = i64::try_from(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)).update_values(laravel::db::Values::new().set(Trashlet::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at33.clone()))).set(Trashlet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
@@ -77,10 +77,10 @@ pub async fn delete(Params(trashlet_key): Params<i64>) -> laravel::Result<Respon
 /// Routes: `POST scoped/trashlets/bound/{trashlet}/force-delete`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn force_delete(Params(trashlet_key): Params<i64>) -> laravel::Result<Response> {
-    let trashlet = match Trashlet::query().filter(Trashlet::id.eq(trashlet_key)).filter(Trashlet::deleted_at.is_null()).first().await? {
+pub async fn force_delete(Params(trashlet_key): Params<String>) -> laravel::Result<Response> {
+    let trashlet = match Trashlet::query().filter(Trashlet::id.eq(crate::php::int_key(trashlet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Trashlet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key.clone()))),
     };
     let _ = i64::try_from(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)).delete().await?).unwrap_or(i64::MAX);
     Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
@@ -91,10 +91,10 @@ pub async fn force_delete(Params(trashlet_key): Params<i64>) -> laravel::Result<
 /// Routes: `POST scoped/trashlets/bound/{trashlet}/save`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save(Params(trashlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut trashlet = match Trashlet::query().filter(Trashlet::id.eq(trashlet_key)).filter(Trashlet::deleted_at.is_null()).first().await? {
+pub async fn save(Params(trashlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut trashlet = match Trashlet::query().filter(Trashlet::id.eq(crate::php::int_key(trashlet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Trashlet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key.clone()))),
     };
     let cognate_was_trashlet_code = trashlet.code.clone();
     trashlet.code = "b".to_owned();
@@ -111,10 +111,10 @@ pub async fn save(Params(trashlet_key): Params<i64>) -> laravel::Result<Response
 /// Routes: `GET|HEAD scoped/trashlets/bound/{trashlet}/trashed`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn trashed(Params(trashlet_key): Params<i64>) -> laravel::Result<Response> {
-    let trashlet = match Trashlet::query().filter(Trashlet::id.eq(trashlet_key)).filter(Trashlet::deleted_at.is_null()).first().await? {
+pub async fn trashed(Params(trashlet_key): Params<String>) -> laravel::Result<Response> {
+    let trashlet = match Trashlet::query().filter(Trashlet::id.eq(crate::php::int_key(trashlet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Trashlet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Trashlet", crate::php::model_ids(&trashlet_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "t": (crate::php::json_finite(&(crate::clock::at(trashlet.deleted_at).is_some()))?) })).checked()?.into_response())
 }
@@ -205,10 +205,10 @@ pub async fn first_or_create() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD scoped/trashlets/holdlet-page/{holdlet}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn relation_page(Params(holdlet_key): Params<i64>) -> laravel::Result<Response> {
-    let holdlet = match Holdlet::find(holdlet_key).await? {
+pub async fn relation_page(Params(holdlet_key): Params<String>) -> laravel::Result<Response> {
+    let holdlet = match Holdlet::query().filter(Holdlet::id.eq(crate::php::int_key(holdlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key.clone()))),
     };
     Ok(laravel::view::view("holdlet", serde_json::json!({ "holdlet": (crate::php::view_float(&({ let mut cognate_of = holdlet.clone(); cognate_of.load_missing(Holdlet::trashlets.query(|cognate_q| cognate_q.filter(Trashlet::deleted_at.is_null()))).await?; cognate_of }))?) })).into_response())
 }
@@ -218,10 +218,10 @@ pub async fn relation_page(Params(holdlet_key): Params<i64>) -> laravel::Result<
 /// Routes: `GET|HEAD scoped/trashlets/holdlet-query/{holdlet}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result<Response> {
-    let holdlet = match Holdlet::find(holdlet_key).await? {
+pub async fn relation_query(Params(holdlet_key): Params<String>) -> laravel::Result<Response> {
+    let holdlet = match Holdlet::query().filter(Holdlet::id.eq(crate::php::int_key(holdlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key.clone()))),
     };
     Ok(Json(crate::php::json_finite(&(Trashlet::query().filter(Trashlet::holdlet_id.eq(holdlet.id)).filter(Trashlet::deleted_at.is_null()).order_by(Trashlet::id).get().await?))?).checked()?.into_response())
 }

@@ -47,7 +47,7 @@ CI runs [common packages](docs/bridge.md#the-package-matrix) from Rust end to en
 
 ## 2. Convert
 
-> **Many routes of ordinary apps still answer `501` today.** In one sample blog app with 52 routes, 35 gave PHP's answer on Laravel Rust and 34 on Laravel Go, not counting headers. The others answered 501. We are working on the common patterns in [the table below](#what-works-and-what-answers-501). [Connect](#1-connect) doesn't depend on any of this.
+> **Some routes of ordinary apps still answer `501` today.** In one sample blog app with 52 routes, 51 gave PHP's answer on Laravel Rust and on Laravel Go, with SQLite and with PostgreSQL. The other one, which stores an uploaded image, answered 501. An app that uses more of Laravel gets more of them; [the table below](#what-works-and-what-answers-501) says what works. [Connect](#1-connect) doesn't depend on any of this.
 
 1. **Collect facts.** `cognate-facts` reads types, routes and models from a copy of the PHP app.
 2. **Audit.** `cargo cognate audit` reports what needs care and how each Composer package maps.
@@ -58,7 +58,7 @@ A translated route is a candidate until the comparison passes. The same input gi
 
 ### What works, and what answers 501
 
-The rule: **what the generator can't translate isn't guessed. The route answers `501 Not Implemented`, and `cognate/report.json` says why**, with the file and line. A handler that is only partly translated stops before its first write.
+The rule: **what the generator can't translate isn't guessed. The route answers `501 Not Implemented`, and `cognate/report.json` says why**, with the file and line. A handler that is only partly translated stops before its first write. A few translated handlers can still answer 501 after a write and keep what they wrote; the report [names them](docs/generate.md#a-501-after-a-write).
 
 This is a goal we test against, not a guarantee. Known differences from PHP are still being closed, so compare every route before you rely on it.
 
@@ -76,7 +76,9 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | `withCount('comments')` | Yes; a condition, an alias or `orderBy('comments_count')` answers 501 | The same; many-to-many relations answer 501 |
 | `create([...])`, `update([...])` with the keys written out | Yes; some cases answer 501 | Yes; more cases answer 501 |
 | `create($data)`, `update($data)`, `fill($data)` with a whole array | Yes, for the array `$request->validate([...])` returned, changed or not; 501 for any other array | The same |
+| `$post->tags()->sync($ids)`, `attach()`, `detach()`, `syncWithoutDetaching()`, `toggle()` | Yes, with integer ids; attributes for the join table answer 501 | The same |
 | `$model->delete()`, `destroy($id)` | Yes; 501 when an observer listens to `deleting`, or its `deleted` can't be translated | The same |
+| `->when($value, fn ($query) => $query->where(...))`, `where($column, 'like', ...)` | Yes, for `where()` clauses on the request's own input or a variable; other callbacks answer 501 | The same |
 | `paginate()`, `simplePaginate()` in JSON answers | Yes; `cursorPaginate()` and `appends()` answer 501 | The same |
 | `{{ $posts->links() }}` and a page in a view | Translated for Laravel's own Tailwind view; not compared with PHP yet | The same |
 | API resources (`new PostResource($post)`, `PostResource::collection($posts)`, `whenLoaded()`) | Yes, for a class with one `toArray()` that returns an array; `when()`, `mergeWhen()` and `ResourceCollection` classes answer 501 | The same |
@@ -95,8 +97,7 @@ Some limits to know first:
 - The generators write code for SQLite and PostgreSQL only. `--database` stops at any other URL and `--schema` at a file from any other database, MySQL and MariaDB among them, and a generated Go app stops at start when `DB_CONNECTION` names neither. Support for MySQL and MariaDB is planned.
 - Feature tests, event listeners, notifications and mail aren't generated.
 - Dynamic PHP, such as `eval` or a method name computed at run time, is mostly reported and not translated.
-- A generated app changes the journal mode of its SQLite file, which PHP leaves alone: Rust leaves the file in WAL mode, Go sets it to DELETE. While another program holds a WAL file open, a Go request can fail with "database is locked". Give the generated app its own copy of the file.
-- Without the bridge's PHP session, the generated app checks request forgery with Laravel's defaults, not your `preventRequestForgery()` settings. With `originOnly`, a request from another site passes if it carries the session's valid token, where PHP answers 403.
+- On SQLite the generated app keeps the file's journal mode, as PHP does. Laravel Rust reads it when it starts, so don't change it while the app runs. If the generator can't read the setting in `config/database.php`, [set `DB_JOURNAL_MODE`](docs/generate.md#database-connections-and-transaction-errors).
 - The generated app doesn't share PHP's session store. Without the bridge, a user logged in to PHP is a guest there.
 - Some answers differ in form: some error pages aren't PHP's, and request body limits are the target framework's.
 

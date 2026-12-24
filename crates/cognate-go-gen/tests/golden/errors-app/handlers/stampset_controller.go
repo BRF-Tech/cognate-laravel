@@ -8,6 +8,7 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -18,16 +19,17 @@ import (
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:38` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func StampsetControllerFormatRead(r *web.Request, params []string) *web.Response {
-	formatset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Formatset", params[0]))
-	}
+	formatset_key := params[0]
 	_ = formatset_key
-	cognate_go1, err := php.Bind[models.Formatset](r, formatset_key, "App\\Models\\Formatset")
+	cognate_go1, err := php.IntKey(r, formatset_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	formatset := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Formatset]().Where("id", "=", cognate_go1), formatset_key, "App\\Models\\Formatset")
+	if err != nil {
+		return web.Fail(err)
+	}
+	formatset := cognate_go2
 	_ = formatset
 	return php.NotTranslated()
 }

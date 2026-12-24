@@ -4,6 +4,7 @@ package apptests
 
 import (
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -79,5 +80,24 @@ func TestCORSAnswersAsTheAppsConfigSays(t *testing.T) {
 		if got := res.Header().Get("Access-Control-Allow-Origin"); got != want {
 			t.Errorf("GET %s from %s allows %q, want %q", c.path, c.origin, got, want)
 		}
+	}
+}
+
+// PHP adds neither security header, and the session's cookie has the PHP app's name.
+func TestAPageHasPHPsHeadersAndSessionCookie(t *testing.T) {
+	app := production(t)
+	res := httptest.NewRecorder()
+	app.ServeHTTP(res, httptest.NewRequest("GET", "/flash/input", nil))
+	for _, name := range []string{"X-Frame-Options", "X-Content-Type-Options"} {
+		if got := res.Header().Get(name); got != "" {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+	var names []string
+	for _, c := range res.Result().Cookies() {
+		names = append(names, c.Name)
+	}
+	if !slices.Contains(names, "harbour-session") {
+		t.Errorf("the cookies are %v", names)
 	}
 }

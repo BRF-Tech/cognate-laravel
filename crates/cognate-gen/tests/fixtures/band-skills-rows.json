@@ -1,0 +1,10 @@
+[
+    "CREATE TABLE bands (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR NOT NULL, formed_on DATE, created_at DATETIME, updated_at DATETIME)",
+    "CREATE TABLE skills (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR NOT NULL)",
+    "CREATE TABLE band_skill (band_id INTEGER NOT NULL REFERENCES bands (id), skill_id INTEGER NOT NULL REFERENCES skills (id), PRIMARY KEY (band_id, skill_id))",
+    "CREATE TABLE trainings (band_id INTEGER NOT NULL, skill_id INTEGER NOT NULL, created_at DATETIME, updated_at DATETIME)",
+    "INSERT INTO bands (id, name, formed_on, created_at, updated_at) VALUES (1, 'deck', '2024-02-29', '2026-01-02 03:04:05', '2026-01-02 03:04:05'), (2, 'galley', NULL, NULL, NULL)",
+    "INSERT INTO skills (id, name) VALUES (1, 'knots'), (2, 'sails'), (3, 'maps'), (4, 'stoves')",
+    "INSERT INTO band_skill (band_id, skill_id) VALUES (1, 2), (2, 1), (1, 1)",
+    "INSERT INTO trainings (band_id, skill_id, created_at, updated_at) VALUES (1, 1, '2026-01-02 03:04:05', '2026-01-02 03:04:05'), (1, 2, '2026-01-02 03:04:05', NULL), (2, 2, NULL, NULL)"
+]

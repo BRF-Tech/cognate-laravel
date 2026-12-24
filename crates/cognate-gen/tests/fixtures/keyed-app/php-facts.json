@@ -2369,7 +2369,8 @@
                 },
                 "cookies": {
                     "clear": [],
-                    "serialize": false
+                    "serialize": false,
+                    "session": "keyed_fixture_session"
                 },
                 "signature": {
                     "except": []

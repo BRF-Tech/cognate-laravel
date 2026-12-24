@@ -117,10 +117,10 @@ pub async fn post(Params(post_key): Params<String>) -> laravel::Result<Response>
 /// Routes: `GET|HEAD api/posts-by-id/{post}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn by_id(Params(post_key): Params<i64>) -> laravel::Result<Response> {
-    let post = match Post::query().filter(Post::id.eq(post_key)).filter(Post::deleted_at.is_null()).first().await? {
+pub async fn by_id(Params(post_key): Params<String>) -> laravel::Result<Response> {
+    let post = match Post::query().filter(Post::id.eq(crate::php::int_key(post_key.clone(), 64_i64, "eq".to_owned())?)).filter(Post::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "slug": (crate::php::json_finite(&(post.slug.clone()))?) })).checked()?.into_response())
 }

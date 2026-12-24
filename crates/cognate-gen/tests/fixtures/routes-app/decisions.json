@@ -198,7 +198,7 @@
       "note": "synthetic: a test fixture's answer for the ledger pages (components, route() and validation errors in views), so the form takes requests from anyone"
     },
     {
-      "id": "D-9",
+      "id": "D-16",
       "unit": "input:FlashStoreInput",
       "answer": "anyone",
       "by": "fixture",
@@ -212,7 +212,21 @@
       "note": "synthetic: a test fixture's answer for a page whose failed validation goes back with its input, so the route takes requests from anyone"
     },
     {
-      "id": "D-16",
+      "id": "D-17",
+      "unit": "input:BandSyncInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/BandController.php",
+          "sha256": "615c2ec36dbddf2a7d1aa3b5f1765b62bd44da414f29b797a94759a614566265"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for a write of a many-to-many relation, so the route takes requests from anyone"
+    },
+    {
+      "id": "D-18",
       "unit": "input:BookIntakeChangeInput",
       "answer": "anyone",
       "by": "fixture",
@@ -220,10 +234,248 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/BookIntakeController.php",
-          "sha256": "b205d65b75a7ced59aea41e6e4b5e778485b37c47544017da2ba9177479950a5"
+          "sha256": "4d0beebef36932809b1494df3be991e8b3f6ebfeec34c563546add213a1cf908"
         }
       },
       "note": "synthetic: a test fixture's answer for an update with the keys a request may leave out, so the route takes requests from anyone"
+    },
+    {
+      "id": "D-19",
+      "unit": "input:HamperStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/HamperController.php",
+          "sha256": "12f23615c97e283d00c853cee32e47116694850daf7e715eb6dbf76a38438943"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the hampers routes (rows written before the last validated value is read), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-20",
+      "unit": "input:HamperWeighInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/HamperController.php",
+          "sha256": "12f23615c97e283d00c853cee32e47116694850daf7e715eb6dbf76a38438943"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the hampers routes (rows written before the last validated value is read), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-21",
+      "unit": "input:HamperShipInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/HamperController.php",
+          "sha256": "12f23615c97e283d00c853cee32e47116694850daf7e715eb6dbf76a38438943"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the hampers routes (rows written before the last validated value is read), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-22",
+      "unit": "input:HamperCrewInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/HamperController.php",
+          "sha256": "12f23615c97e283d00c853cee32e47116694850daf7e715eb6dbf76a38438943"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the hampers routes (rows written before the last validated value is read), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-23",
+      "unit": "input:HamperBookInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/HamperController.php",
+          "sha256": "12f23615c97e283d00c853cee32e47116694850daf7e715eb6dbf76a38438943"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the hampers routes (rows written before the last validated value is read), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-24",
+      "unit": "input:HamperSealInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/HamperController.php",
+          "sha256": "12f23615c97e283d00c853cee32e47116694850daf7e715eb6dbf76a38438943"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the hampers routes (rows written before the last validated value is read), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-25",
+      "unit": "input:HamperPackInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/HamperController.php",
+          "sha256": "12f23615c97e283d00c853cee32e47116694850daf7e715eb6dbf76a38438943"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the hampers routes (rows written before the last validated value is read), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-26",
+      "unit": "input:HamperRecheckInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/HamperController.php",
+          "sha256": "12f23615c97e283d00c853cee32e47116694850daf7e715eb6dbf76a38438943"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the hampers routes (rows written before the last validated value is read), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-27",
+      "unit": "input:HamperRecheckInput2",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/HamperController.php",
+          "sha256": "12f23615c97e283d00c853cee32e47116694850daf7e715eb6dbf76a38438943"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the hampers routes (rows written before the last validated value is read), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-28",
+      "unit": "input:SatchelStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SatchelController.php",
+          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-29",
+      "unit": "input:SatchelOpenInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SatchelController.php",
+          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-30",
+      "unit": "input:SatchelWearInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SatchelController.php",
+          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-31",
+      "unit": "input:SatchelChangeInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SatchelController.php",
+          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-32",
+      "unit": "input:SatchelSwapInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SatchelController.php",
+          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-33",
+      "unit": "input:SatchelSendInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SatchelController.php",
+          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-34",
+      "unit": "input:SatchelCarryInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SatchelController.php",
+          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-35",
+      "unit": "input:SatchelStrapInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SatchelController.php",
+          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
     }
   ]
 }

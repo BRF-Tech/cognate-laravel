@@ -60,7 +60,7 @@ type Validated struct {
 
 // Array is the array itself.
 func (v Validated) Array() Object {
-	return append(Object{}, v.data...)
+	return append(Object{}, noFiles(v.data)...)
 }
 
 // Only is $request->safe()->only(keys): the fields under those keys the request has, in that order.
@@ -74,13 +74,16 @@ func (v Validated) Only(keys ...string) Object {
 		}
 	}
 
-	return out
+	return noFiles(out)
 }
 
 // Validate is $request->validate(): the ValidationException, or the validated array. An input that
 // isn't read here (InputNotHere) answers its 501 first. ignored is what its `unique` rules leave out.
 func (s RuleSet) Validate(r *web.Request, ignored ...string) (Validated, error) {
 	in, why := input(r)
+	if why == withFiles {
+		in, why = s.withUploads(r, in)
+	}
 	if why != "" {
 		return Validated{}, NotTranslatedHere(why)
 	}
@@ -368,8 +371,9 @@ func (v *validator) hasNumericRule(field string) bool {
 
 // dependent are the rules whose arguments name other fields (Validator::$dependentRules).
 var dependent = []string{
-	"After", "AfterOrEqual", "Before", "BeforeOrEqual", "Confirmed", "Different", "Gt", "Gte", "Lt", "Lte", "RequiredIf",
-	"RequiredWith", "RequiredWithout", "Same", "Unique",
+	"AcceptedIf", "After", "AfterOrEqual", "Before", "BeforeOrEqual", "Confirmed", "DeclinedIf", "Different", "Gt", "Gte",
+	"Lt", "Lte", "RequiredIf", "RequiredUnless", "RequiredWith", "RequiredWithAll", "RequiredWithout",
+	"RequiredWithoutAll", "Same", "Unique",
 }
 
 // notImplicit are Laravel's rules that run only for a field the request has.
@@ -389,7 +393,8 @@ var notImplicit = []string{
 // implicit are the rules that run for a field the request doesn't have too, those run here
 // (Validator::$implicitRules).
 var implicit = []string{
-	"Accepted", "Declined", "Filled", "Present", "Required", "RequiredIf", "RequiredWith", "RequiredWithout",
+	"Accepted", "AcceptedIf", "Declined", "DeclinedIf", "Filled", "Present", "Required", "RequiredIf", "RequiredUnless",
+	"RequiredWith", "RequiredWithAll", "RequiredWithout", "RequiredWithoutAll",
 }
 
 // field runs one field's rules (Validator::passes, validateAttribute, shouldStopValidating).
@@ -428,7 +433,13 @@ func (v *validator) field(key string) {
 			}
 		}
 		v.sized = ""
-		if !v.passes(call, key, value, present) {
+		passes := false
+		if file, isFile := value.(*File); isFile {
+			passes = v.filePasses(call, file)
+		} else {
+			passes = v.passes(call, key, value, present)
+		}
+		if !passes {
 			v.fail(key, call)
 			implicitFailed = implicitFailed || always
 		}
@@ -489,6 +500,8 @@ func (v *validator) message(key string, call ruleCall) string {
 		case 3:
 			sent, _ := v.get(key)
 			switch sent.(type) {
+			case *File:
+				stop("the name of an uploaded file in a validation message")
 			case Object, []any:
 				value = ":input"
 			default:
@@ -544,7 +557,10 @@ func (v *validator) defaultMessage(key, name, rule string) string {
 	path := []string{rule}
 	if slices.Contains(sizeRules, name) {
 		kind := "string"
-		if v.hasNumericRule(key) {
+		sent, _ := v.get(key)
+		if _, isFile := sent.(*File); isFile {
+			kind = "file"
+		} else if v.hasNumericRule(key) {
 			kind = "numeric"
 		} else if v.call(key, "Array", "List") != nil {
 			kind = "array"

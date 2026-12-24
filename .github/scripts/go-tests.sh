@@ -7,6 +7,21 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then
 fi
 cd "$1"
 name=${PWD##*/}
+# PostgreSQL is left out only when asked, and never in CI.
+if [[ -z ${COGNATE_TEST_PG_URL:-} && ${GITHUB_ACTIONS:-} != true && ${COGNATE_SKIP_PG_TESTS:-} == 1 ]]; then
+  without_pg=yes
+else
+  without_pg=no
+  unset COGNATE_SKIP_PG_TESTS
+fi
+pg_tests=(
+  apptests:TestValuesOnPostgreSQL
+  apptests:TestALostConnectionRetriesOutsideATransaction
+  apptests:TestRowRulesOnPostgreSQL
+  apptests:TestACountOnPostgreSQLAnswersAsPHP
+  apptests:TestTextOnAnIntegerColumnOfPostgreSQLAnswersAsPHP
+  apptests:TestAFormsTextIsWrittenToPostgreSQLAsPHP
+)
 if [[ ${GITHUB_ACTIONS:-} == true && ( $name == app-tests || ${COGNATE_DRIVER_SUITE:-} == true ) ]]; then
   if [[ $name != app-tests || ! go.mod -ef "$ci_root/crates/cognate-go-gen/tests/app-tests/go.mod" ]]; then
     echo "::error::Expected the Go app-tests module"
@@ -54,7 +69,7 @@ case "$name" in
       start_test_postgres driver
       : "${COGNATE_TEST_PG_URL:?PostgreSQL is mandatory for the app tests}"
     fi
-    if [[ -n ${COGNATE_TEST_PG_URL:-} ]]; then required+=(apptests:TestValuesOnPostgreSQL apptests:TestALostConnectionRetriesOutsideATransaction); fi
+    if [[ $without_pg == no ]]; then required+=("${pg_tests[@]}"); fi
     ;;
 esac
 
@@ -81,7 +96,8 @@ if [[ $name == tenant-app ]]; then
     echo "::error::$name: gofmt -l lists $unformatted"
     exit 1
   fi
-  if [[ -n ${COGNATE_TEST_PG_URL:-} ]]; then
+  if [[ $without_pg == no ]]; then
+    : "${COGNATE_TEST_PG_URL:?The tenant test needs PostgreSQL. COGNATE_SKIP_PG_TESTS=1 leaves it out.}"
     required+=(app/php:TestTenantReplayReconnect)
     if ! CGO_ENABLED=1 go test -race -count=1 -timeout=90s -json \
       -overlay=../../tenant-tests/overlay.json -run '^TestTenantReplayReconnect$' ./php >> "$log"; then
@@ -98,21 +114,26 @@ if [[ $name == tenant-app ]]; then
 fi
 
 # No subtest or similarly named test can stand in for the expected test.
-passed=$(jq -r --arg pg "${COGNATE_TEST_PG_URL:+yes}" '
-  select(.Test != null) |
-  if .Action == "skip" then
-    if $pg == "" and .Package == "apptests" and (.Test | IN("TestValuesOnPostgreSQL", "TestALostConnectionRetriesOutsideATransaction"))
-    then empty else error("Skipped \(.Package):\(.Test)") end
-  elif .Action == "pass" and (.Test | contains("/") | not) then "\(.Package):\(.Test)"
-  else empty end
-' "$log")
-if [[ $name == app-tests && -z ${COGNATE_TEST_PG_URL:-} ]]; then
-  echo "PostgreSQL not exercised (no test database configured)"
-  if ! jq -es 'any(.[]; .Action == "skip" and .Package == "apptests" and .Test == "TestValuesOnPostgreSQL")' "$log" >/dev/null; then
-    echo "::error::$name: missing PostgreSQL test"
+passed=$(jq -r 'select(.Test != null and .Action == "pass" and (.Test | contains("/") | not)) | "\(.Package):\(.Test)"' "$log")
+# A skipped test fails the run, except those of PostgreSQL where it is left out.
+skipped=$(jq -r 'select(.Test != null and .Action == "skip") | "\(.Package):\(.Test)"' "$log")
+allowed=()
+if [[ $name == app-tests && $without_pg == yes ]]; then
+  allowed=("${pg_tests[@]}")
+  echo "PostgreSQL not exercised (COGNATE_SKIP_PG_TESTS)"
+fi
+while read -r test; do
+  if [[ -n $test && " ${allowed[*]} " != *" $test "* ]]; then
+    echo "::error::$name: skipped $test"
     exit 1
   fi
-fi
+done <<< "$skipped"
+for test in "${allowed[@]}"; do
+  if ! grep -Fxq "$test" <<< "$skipped"; then
+    echo "::error::$name: missing PostgreSQL test $test"
+    exit 1
+  fi
+done
 awk -F: -v app="$name" 'NF == 2 { n[$1]++ } END {
   for (pkg in n) print app, pkg, n[pkg], "passed"
 }' <<< "$passed"

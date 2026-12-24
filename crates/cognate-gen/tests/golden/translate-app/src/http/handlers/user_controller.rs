@@ -26,10 +26,10 @@ pub async fn store(Params(name): Params<String>) -> laravel::Result<Response> {
 /// Routes: `POST users/{user}/password/{password}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn password(Params((user_key, password)): Params<(i64, String)>) -> laravel::Result<Response> {
-    let mut user = match User::find(user_key).await? {
+pub async fn password(Params((user_key, password)): Params<(String, String)>) -> laravel::Result<Response> {
+    let mut user = match User::query().filter(User::id.eq(crate::php::int_key(user_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\User", crate::php::model_ids(&user_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\User", crate::php::model_ids(&user_key.clone()))),
     };
     {
         let cognate_v0 = crate::php::hashed_cast(&password.clone()).await?;

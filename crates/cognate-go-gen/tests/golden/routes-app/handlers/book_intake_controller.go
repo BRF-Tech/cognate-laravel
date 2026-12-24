@@ -14,7 +14,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// BookIntakeControllerStore is PHP's `App\Http\Controllers\BookIntakeController@store` (app/Http/Controllers/BookIntakeController.php:12).
+// BookIntakeControllerStore is PHP's `App\Http\Controllers\BookIntakeController@store` (app/Http/Controllers/BookIntakeController.php:14).
 //
 // Routes: `POST api/books`.
 //
@@ -33,29 +33,29 @@ func BookIntakeControllerStore(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "title", Value: book.Title}, {Key: "pages", Value: book.Pages}, {Key: "copies", Value: nil}, {Key: "shelf_id", Value: nil}}}}, 201)
 }
 
-// BookIntakeControllerBound is PHP's `App\Http\Controllers\BookIntakeController@bound` (app/Http/Controllers/BookIntakeController.php:36).
+// BookIntakeControllerBound is PHP's `App\Http\Controllers\BookIntakeController@bound` (app/Http/Controllers/BookIntakeController.php:38).
 //
 // Routes: `POST api/books/bound`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: read of a column a create() wasn't given).
-// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:40
+// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:42
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func BookIntakeControllerBound(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// BookIntakeControllerBranch is PHP's `App\Http\Controllers\BookIntakeController@branch` (app/Http/Controllers/BookIntakeController.php:26).
+// BookIntakeControllerBranch is PHP's `App\Http\Controllers\BookIntakeController@branch` (app/Http/Controllers/BookIntakeController.php:28).
 //
 // Routes: `POST api/books/branch`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: condition that isn't a boolean).
-// - condition that isn't a boolean at app/Http/Controllers/BookIntakeController.php:29
+// - condition that isn't a boolean at app/Http/Controllers/BookIntakeController.php:31
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func BookIntakeControllerBranch(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// BookIntakeControllerGiven is PHP's `App\Http\Controllers\BookIntakeController@given` (app/Http/Controllers/BookIntakeController.php:43).
+// BookIntakeControllerGiven is PHP's `App\Http\Controllers\BookIntakeController@given` (app/Http/Controllers/BookIntakeController.php:45).
 //
 // Routes: `POST api/books/given`.
 //
@@ -75,89 +75,205 @@ func BookIntakeControllerGiven(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "title", Value: book.Title}, {Key: "copies", Value: book.Copies}}, 200)
 }
 
-// BookIntakeControllerPage is PHP's `App\Http\Controllers\BookIntakeController@page` (app/Http/Controllers/BookIntakeController.php:50).
+// BookIntakeControllerPage is PHP's `App\Http\Controllers\BookIntakeController@page` (app/Http/Controllers/BookIntakeController.php:52).
 //
 // Routes: `POST api/books/page`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: read of a column a create() wasn't given).
-// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:54
+// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:56
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func BookIntakeControllerPage(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// BookIntakeControllerPlain is PHP's `App\Http\Controllers\BookIntakeController@plain` (app/Http/Controllers/BookIntakeController.php:19).
+// BookIntakeControllerPlain is PHP's `App\Http\Controllers\BookIntakeController@plain` (app/Http/Controllers/BookIntakeController.php:21).
 //
 // Routes: `POST api/books/plain`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: read of a column a create() wasn't given).
-// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:23
+// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:25
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func BookIntakeControllerPlain(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// BookIntakeControllerChange is PHP's `App\Http\Controllers\BookIntakeController@change` (app/Http/Controllers/BookIntakeController.php:57).
+// BookIntakeControllerChange is PHP's `App\Http\Controllers\BookIntakeController@change` (app/Http/Controllers/BookIntakeController.php:59).
 //
 // Routes: `PATCH api/books/{book}`.
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func BookIntakeControllerChange(r *web.Request, params []string) *web.Response {
-	book_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Book", params[0]))
-	}
+	book_key := params[0]
 	_ = book_key
-	cognate_go1, err := php.Bind[models.Book](r, book_key, "App\\Models\\Book")
+	cognate_go1, err := php.IntKey(r, book_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	book := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Book]().Where("id", "=", cognate_go1), book_key, "App\\Models\\Book")
+	if err != nil {
+		return web.Fail(err)
+	}
+	book := cognate_go2
 	_ = book
-	cognate_go2, err := inputs.ValidateBookIntakeChangeInput(r)
+	cognate_go3, err := inputs.ValidateBookIntakeChangeInput(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognateInput1 := cognate_go2
+	cognateInput1 := cognate_go3
 	_ = cognateInput1
 	var cognate_sent_cognate_input1 any = cognateInput1.Array()
 	_ = cognate_sent_cognate_input1
-	cognate_go3 := db.Values{}
-	cognate_go4 := false
-	cognate_go5 := php.JSONHas(cognate_sent_cognate_input1, "title")
-	cognate_go6 := book.Title
+	cognate_go4 := db.Values{}
+	cognate_go5 := false
+	cognate_go6 := php.JSONHas(cognate_sent_cognate_input1, "title")
+	cognate_go7 := book.Title
+	if cognate_go6 {
+		cognate_go8 := php.InputExact[string](cognateInput1, "title", false)
+		cognate_go4["title"] = cognate_go8
+		cognate_go5 = cognate_go5 || cognate_go8 != book.Title
+		cognate_go7 = cognate_go8
+	}
+	cognate_go9 := php.JSONHas(cognate_sent_cognate_input1, "pages")
+	cognate_go10 := book.Pages
+	if cognate_go9 {
+		cognate_go11 := php.InputExact[int64](cognateInput1, "pages", false)
+		cognate_go4["pages"] = cognate_go11
+		cognate_go5 = cognate_go5 || cognate_go11 != book.Pages
+		cognate_go10 = cognate_go11
+	}
+	cognate_go12 := php.JSONHas(cognate_sent_cognate_input1, "shelf_id")
+	cognate_go13 := book.ShelfId
+	if cognate_go12 {
+		cognate_go14 := php.InputExactPtr[int64](cognateInput1, "shelf_id", false)
+		cognate_go4["shelf_id"] = cognate_go14
+		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go14, book.ShelfId)
+		cognate_go13 = cognate_go14
+	}
 	if cognate_go5 {
-		cognate_go7 := php.InputExact[string](cognateInput1, "title", false)
-		cognate_go3["title"] = cognate_go7
-		cognate_go4 = cognate_go4 || cognate_go7 != book.Title
-		cognate_go6 = cognate_go7
-	}
-	cognate_go8 := php.JSONHas(cognate_sent_cognate_input1, "pages")
-	cognate_go9 := book.Pages
-	if cognate_go8 {
-		cognate_go10 := php.InputExact[int64](cognateInput1, "pages", false)
-		cognate_go3["pages"] = cognate_go10
-		cognate_go4 = cognate_go4 || cognate_go10 != book.Pages
-		cognate_go9 = cognate_go10
-	}
-	cognate_go11 := php.JSONHas(cognate_sent_cognate_input1, "shelf_id")
-	cognate_go12 := book.ShelfId
-	if cognate_go11 {
-		cognate_go13 := php.InputExactPtr[int64](cognateInput1, "shelf_id", false)
-		cognate_go3["shelf_id"] = cognate_go13
-		cognate_go4 = cognate_go4 || !php.SameOpt(cognate_go13, book.ShelfId)
-		cognate_go12 = cognate_go13
-	}
-	if cognate_go4 {
-		cognate_go14 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go3["updated_at"] = cognate_go14
-		if _, err := model.Query[models.Book]().Where("id", "=", book.ID).Update(r, cognate_go3); err != nil {
+		cognate_go15 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4["updated_at"] = cognate_go15
+		if _, err := model.Query[models.Book]().Where("id", "=", book.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)
 		}
-		book.Title = cognate_go6
-		book.Pages = cognate_go9
-		book.ShelfId = cognate_go12
-		book.UpdatedAt = php.FromDB(cognate_go14)
+		book.Title = cognate_go7
+		book.Pages = cognate_go10
+		book.ShelfId = cognate_go13
+		book.UpdatedAt = php.FromDB(cognate_go15)
 	}
 	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "title", Value: book.Title}, {Key: "pages", Value: book.Pages}, {Key: "copies", Value: book.Copies}, {Key: "shelf_id", Value: book.ShelfId}}}}, 200)
+}
+
+// BookIntakeControllerRefile is PHP's `App\Http\Controllers\BookIntakeController@refile` (app/Http/Controllers/BookIntakeController.php:81).
+//
+// Routes: `PATCH api/books/{book}/refile`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func BookIntakeControllerRefile(r *web.Request, params []string) *web.Response {
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	book_key := params[0]
+	_ = book_key
+	cognate_go1, err := php.IntKey(r, book_key, 64, "eq")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Book]().Where("id", "=", cognate_go1), book_key, "App\\Models\\Book")
+	if err != nil {
+		return web.Fail(err)
+	}
+	book := cognate_go2
+	_ = book
+	if !(!php.SameOpt(php.InputText(r, "crew"), php.Ptr("none"))) {
+		return php.Abort(403, "This action is unauthorized.")
+	}
+	cognate_go3, err := inputs.ValidateBookIntakeRefileInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	validated := cognate_go3
+	_ = validated
+	var cognate_sent_validated any = validated.Array()
+	_ = cognate_sent_validated
+	cognate_go4 := db.Values{}
+	cognate_go5 := false
+	cognate_go7 := php.InputExact[int64](validated, "pages", false)
+	cognate_go4["pages"] = cognate_go7
+	cognate_go5 = cognate_go5 || cognate_go7 != book.Pages
+	cognate_go9 := php.InputExact[string](validated, "title", false)
+	cognate_go4["title"] = cognate_go9
+	cognate_go5 = cognate_go5 || cognate_go9 != book.Title
+	if cognate_go5 {
+		cognate_go10 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4["updated_at"] = cognate_go10
+		if _, err := model.Query[models.Book]().Where("id", "=", book.ID).Update(r, cognate_go4); err != nil {
+			return web.Fail(err)
+		}
+		book.Pages = cognate_go7
+		book.Title = cognate_go9
+		book.UpdatedAt = php.FromDB(cognate_go10)
+	}
+	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "title", Value: book.Title}, {Key: "pages", Value: book.Pages}, {Key: "copies", Value: book.Copies}, {Key: "shelf_id", Value: book.ShelfId}}}}, 200)
+}
+
+// BookIntakeControllerShelve is PHP's `App\Http\Controllers\BookIntakeController@shelve` (app/Http/Controllers/BookIntakeController.php:70).
+//
+// Routes: `POST api/shelves/{shelf}/books`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func BookIntakeControllerShelve(r *web.Request, params []string) *web.Response {
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	shelf_key := params[0]
+	_ = shelf_key
+	cognate_go1, err := php.IntKey(r, shelf_key, 64, "eq")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Shelf]().Where("id", "=", cognate_go1), shelf_key, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go2
+	_ = shelf
+	if !(!php.SameOpt(php.InputText(r, "crew"), php.Ptr("none"))) {
+		return php.Abort(403, "This action is unauthorized.")
+	}
+	cognate_go3, err := inputs.ValidateBookIntakeShelveInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	validated := cognate_go3
+	_ = validated
+	var cognate_sent_validated any = validated.Array()
+	_ = cognate_sent_validated
+	cognate_has_1_copies := false
+	_ = cognate_has_1_copies
+	cognate_set_1_copies := (*int64)(nil)
+	_ = cognate_set_1_copies
+	if php.InputFilled(php.InputOpt(r, "note")) {
+		cognate_set_1_copies = php.Ptr(int64(2))
+		cognate_has_1_copies = true
+	}
+	cognate_go4 := shelf.ID
+	cognate_go5 := php.InputExact[string](validated, "title", false)
+	cognate_go6 := php.InputExact[int64](validated, "pages", false)
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go9 := db.Values{"shelf_id": cognate_go4, "title": cognate_go5, "pages": cognate_go6, "created_at": cognate_go7, "updated_at": cognate_go8}
+	if cognate_has_1_copies {
+		cognate_go10, err := php.Sent(cognate_set_1_copies)
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go9["copies"] = cognate_go10
+	}
+	cognate_go11, err := php.Create[models.Book](r, "books", cognate_go9, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	book := cognate_go11
+	_ = book
+	return php.JSONResponse(php.Object{{Key: "id", Value: book.ID}, {Key: "title", Value: book.Title}, {Key: "pages", Value: book.Pages}}, 200)
 }

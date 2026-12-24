@@ -40,6 +40,13 @@ const ROWS: &[(&str, &str, &str)] = &[
     ("updateopen", "", ""),
     ("fillsave", "", ""),
     ("fillthen", "", ""),
+    ("dirtyone", "", ""),
+    ("dirtytwo", "", ""),
+    (
+        "updateoptions",
+        "update() with options",
+        "update() with options",
+    ),
     ("newsave", "", ""),
     ("newset", "", ""),
     ("newfill", "", ""),

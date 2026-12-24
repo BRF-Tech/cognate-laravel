@@ -121,24 +121,58 @@ func Abort(status int, message string) *web.Response {
 	return web.Fail(HTTP(status, message))
 }
 
-// WrapNativeCSRF adapts the default web check in place, keeping its exclusions
-// (including replay), token handling and cookie writes. The PHP session bridge
-// has its own check.
-func WrapNativeCSRF(stack web.Stack) {
+// CSRFRules is what the PHP app's CSRF configuration says that Laravel Go's own check has no
+// field for.
+type CSRFRules struct {
+	// NoCookie is `$addHttpCookie = false`: no XSRF-TOKEN.
+	NoCookie bool
+	// Unread is what the generator couldn't read (cognate/review.json): a write answers 501,
+	// never with the defaults in its place.
+	Unread string
+}
+
+// WrapNativeCSRF adapts the web group's check in place, keeping its settings (the app's own, or
+// the replay's exclusion), token handling and cookie writes. The PHP session bridge has its own
+// check.
+func WrapNativeCSRF(stack web.Stack, rules CSRFRules) {
 	for i, entry := range stack {
 		if check, ok := entry.(middleware.ValidateCSRFToken); ok {
-			stack[i] = nativeCSRF{check}
+			stack[i] = NativeCSRF{check, rules}
 		}
 	}
 }
 
-type nativeCSRF struct{ middleware.ValidateCSRFToken }
+// NativeCSRF is the web group's check on this app's own session. A route of an app that leaves
+// PHP's CSRF middleware out leaves this one out.
+type NativeCSRF struct {
+	middleware.ValidateCSRFToken
+	Rules CSRFRules
+}
 
-func (m nativeCSRF) Handle(r *web.Request, next web.Next) *web.Response {
-	site := r.Header.Get("Sec-Fetch-Site")
-	if !r.HasSession() || IsReading(r) || r.Is(m.Except...) ||
-		CSRFStepOf(site, LaravelMajor == 13, m.OriginOnly, m.AllowSameSite) != CSRFToken {
-		return m.ValidateCSRFToken.Handle(r, next)
+// Handle checks the request before the action, as PHP's middleware does.
+func (m NativeCSRF) Handle(r *web.Request, next web.Next) *web.Response {
+	guard := m.ValidateCSRFToken
+	reading := IsReading(r)
+	if !r.HasSession() {
+		return guard.Handle(r, next)
+	}
+	if m.Rules.Unread != "" && !reading {
+		return web.Fail(NotTranslatedHere("the app's CSRF configuration isn't translated (" + m.Rules.Unread + "; cognate/review.json)"))
+	}
+	step := CSRFPass
+	if !reading && !InExceptArray(r, m.Except) {
+		step = CSRFStepOf(r.Header.Get("Sec-Fetch-Site"), LaravelMajor == 13, m.OriginOnly, m.AllowSameSite)
+	}
+	switch {
+	case step == CSRFOriginMismatch:
+		return Abort(http.StatusForbidden, "Origin mismatch.")
+	case step == CSRFPass && m.Rules.NoCookie:
+		return next(r)
+	case step == CSRFPass:
+		// Only the cookie is left to write.
+		guard.Except = []string{"*"}
+
+		return guard.Handle(r, next)
 	}
 
 	// PHP reads input('_token') before either header. Laravel Go binds
@@ -172,18 +206,25 @@ func (m nativeCSRF) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	checked := web.NewRequest(req).WithContext(r.Context())
 	checked.SetSession(r.Session())
-	guard := m.ValidateCSRFToken
 	guard.Except = nil // The original path was already checked above.
+	guard.OriginOnly = false
 	validate := func(check *web.Request) *web.Response {
 		passed := false
 		res := guard.Handle(check, func(*web.Request) *web.Response {
 			passed = true
+			if m.Rules.NoCookie {
+				// The check adds its cookie to the response it gets, so the app's isn't that one.
+				return web.NoContent()
+			}
 			return next(parsed)
 		})
 		// Translate only the middleware's own failure, before the kernel
 		// copies X-Csrf-Error onto the application's response.
 		if !passed && errors.Is(res.Cause(), middleware.ErrCSRFTokenMismatch) {
 			return Abort(419, "CSRF token mismatch.")
+		}
+		if passed && m.Rules.NoCookie {
+			return next(parsed)
 		}
 
 		return res
@@ -284,6 +325,22 @@ func Validation(errors Object) *Exception {
 	}
 
 	return &Exception{Classes: ValidationExceptionClasses, Message: message, Errors: errors}
+}
+
+// WithMessages is ValidationException::withMessages(): fields and messages in turn. A field keeps a
+// message once (MessageBag::add).
+func WithMessages(pairs ...string) *Exception {
+	var errors Object
+	for i := 0; i+1 < len(pairs); i += 2 {
+		field, message := pairs[i], pairs[i+1]
+		held, _ := errors.Get(field)
+		list, _ := held.([]any)
+		if !slices.Contains(list, any(message)) {
+			errors.Set(field, append(list, any(message)))
+		}
+	}
+
+	return Validation(errors)
 }
 
 // verbs is Router::$verbs, the order PHP lists a 405's supported methods in.
@@ -542,4 +599,14 @@ func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 	page := LTrim(view.Before + html + view.After)
 	// Its cache headers come from RouteClaim (PageCacheControl, PrepareCacheHeaders).
 	return HTMLResponse(page, status), true
+}
+
+// OnlyStops is err where the generated code stops (NotTranslatedHere), before the app's first
+// write. Any other error is PHP's, which the write itself raises.
+func OnlyStops(err error) error {
+	if e, ok := errors.AsType[*Exception](err); ok && e.InstanceOf(NotTranslatedClass) {
+		return err
+	}
+
+	return nil
 }

@@ -12,6 +12,10 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "../../cognate-gen/tests/common/api_tokens.rs"]
+mod api_tokens;
+#[path = "../../cognate-gen/tests/common/enum_json.rs"]
+mod enum_json;
 #[path = "../../cognate-gen/tests/common/form_requests.rs"]
 mod form_requests;
 #[path = "../../cognate-gen/tests/common/framework_routes.rs"]
@@ -44,6 +48,8 @@ mod queue_drivers;
 mod report_counts;
 #[path = "../../cognate-gen/tests/common/route_middleware.rs"]
 mod route_middleware;
+#[path = "../../cognate-gen/tests/common/scope_guard.rs"]
+mod scope_guard;
 #[path = "../../cognate-gen/tests/common/soft_deletes.rs"]
 mod soft_deletes;
 #[path = "../../cognate-gen/tests/common/stub_reach.rs"]
@@ -211,6 +217,67 @@ fn read_tree(dir: &Path, base: &Path, out: &mut BTreeMap<String, String>) {
             out.insert(rel, std::fs::read_to_string(&path).unwrap());
         }
     }
+}
+
+/// A 501 at run time comes before the first write where the request's value decides it. The report
+/// names the routes where it may come later, each with its place and reason, and a `validate()`
+/// after a write is a gap.
+#[test]
+fn a_501_that_may_follow_a_write_is_named() {
+    let out = outputs("routes-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let unit = |id: String| {
+        let units = report["units"].as_array().unwrap();
+        units.iter().find(|u| u["id"] == id.as_str()).unwrap()
+    };
+    let controller = "app/Http/Controllers/HamperController.php";
+    let source = include_str!(
+        "../../cognate-gen/tests/fixtures/routes-app/app/app/Http/Controllers/HamperController.php"
+    );
+    let line = 1 + source[..source.find("trim(").unwrap()]
+        .matches('\n')
+        .count();
+    let why = "a value for an integer column that isn't written as a whole number";
+    for (action, reasons) in [
+        ("ship", None),
+        ("crew", None),
+        ("book", None),
+        ("seal", None),
+        (
+            "pack",
+            Some(serde_json::json!([format!("{controller}:{line}: {why}")])),
+        ),
+    ] {
+        for id in [
+            format!("route:POST api/hampers/{action}"),
+            format!("handler:App\\Http\\Controllers\\HamperController@{action}"),
+        ] {
+            let unit = unit(id);
+            // `book` writes a date the request sends as text: a form only PHP's parser reads
+            // answers 501, before the first write.
+            let status = if action == "book" {
+                "partial"
+            } else {
+                "generated"
+            };
+            assert_eq!(unit["status"], status, "{unit}");
+            assert_eq!(
+                unit["details"].get("stops_after_write"),
+                reasons.as_ref(),
+                "{unit}"
+            );
+        }
+    }
+    let book = unit("handler:App\\Http\\Controllers\\HamperController@book".to_owned());
+    let gaps = book["gaps"].as_array().unwrap();
+    assert_eq!(gaps.len(), 1, "{book}");
+    assert_eq!(gaps[0]["construct"], DATE_TEXT_GAP, "{book}");
+    let late = unit("handler:App\\Http\\Controllers\\HamperController@recheck".to_owned());
+    assert_eq!(late["status"], "partial", "{late}");
+    assert_eq!(
+        late["gaps"][0]["construct"], "validate() after a write",
+        "{late}"
+    );
 }
 
 #[test]
@@ -1306,7 +1373,13 @@ fn only_fresh_and_refresh_use_the_writer() {
     let files = outputs("tx-app");
     let reload = handler_fn(&files, "OrderController", "reload").unwrap();
     assert!(files["handlers/order_controller.go"].contains("\"go.laravel.com/db\""));
-    assert!(reload.contains("php.Bind[models.Order](r, "), "{reload}");
+    assert!(
+        reload.contains("php.IntKey(r, order_key, 64, \"eq\")")
+            && reload.contains(
+                "php.QueryFirstOrMissing(r, model.Query[models.Order]().Where(\"id\", \"=\", "
+            ),
+        "{reload}"
+    );
     assert_eq!(reload.matches("db.Writer(r)").count(), 2, "{reload}");
     assert!(
         reload.contains("php.Find[models.Order](db.Writer(r), (order).ID)"),
@@ -1762,6 +1835,80 @@ fn the_go_runtimes_csrf_table_is_the_shared_one() {
     assert_eq!(
         rows, shared,
         "copy php/tests/fixtures/csrf-rules.json into php_test.go"
+    );
+}
+
+/// An app whose visitors' session is its own checks with the PHP app's CSRF configuration too.
+#[test]
+fn the_native_go_csrf_check_takes_the_apps_configuration() {
+    let opts = options("routes-app");
+    let render = |change: &dyn Fn(&mut cognate_gen::ir::App)| -> (String, String) {
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let mut analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        change(&mut analysis.app);
+        let target = cognate_go_gen::LaravelGo::new(Some("../../../../../go".to_owned()));
+        let generated = cognate_go_gen::render(analysis, &target);
+        let file = |path: &str| {
+            let found = generated.files.iter().find(|f| f.path == path);
+            found.unwrap_or_else(|| panic!("{path}")).contents.clone()
+        };
+        (file("bootstrap/app.go"), file("routes/web.go"))
+    };
+
+    let (app, web) = render(&|_| {});
+    assert!(
+        app.contains("\tphp.WrapNativeCSRF(m.Web, php.CSRFRules{})\n"),
+        "{app}"
+    );
+    assert!(
+        !app.contains("m.Web.Replace(middleware.ValidateCSRFToken"),
+        "{app}"
+    );
+    assert!(!web.contains("php.NativeCSRF"), "{web}");
+
+    let (app, web) = render(&|app| {
+        let write = |r: &&cognate_gen::ir::Route| r.methods == ["POST"];
+        let route = app
+            .routes
+            .web
+            .iter()
+            .find(write)
+            .expect("a POST route")
+            .clone();
+        app.csrf.except = vec!["hooks/*".to_owned()];
+        app.csrf.allow_same_site = true;
+        app.csrf.add_http_cookie = false;
+        app.csrf.evidence = vec!["bootstrap/app.php:9: preventRequestForgery(..)".to_owned()];
+        app.csrf.excluded_routes = vec![cognate_gen::ir::CsrfExcludedRoute {
+            methods: route.methods.clone(),
+            domain: route.domain.clone(),
+            uri: route.uri.clone(),
+            php: format!("{} {}", route.methods.join("|"), route.php_uri),
+        }];
+    });
+    let set = "\tm.Web.Replace(middleware.ValidateCSRFToken{Except: []string{\"hooks/*\"}, AllowSameSite: true})\n";
+    let at = app.find(set).unwrap_or_else(|| panic!("{app}"));
+    // The replay's exclusion comes after the app's settings, and the adapted check last.
+    let replay = app
+        .find("m.Replace(middleware.ValidateCSRFToken{Except: []string{\"*\"}})")
+        .unwrap();
+    let wrap = app
+        .find("\tphp.WrapNativeCSRF(m.Web, php.CSRFRules{NoCookie: true})\n")
+        .unwrap();
+    assert!(at < replay && replay < wrap, "{app}");
+    assert!(web.contains("php.NativeCSRF{}"), "{web}");
+
+    let (app, _) = render(&|app| app.csrf.class = None);
+    assert!(
+        app.contains("\tm.Web.Remove(middleware.ValidateCSRFToken{})\n"),
+        "{app}"
+    );
+
+    let (app, _) =
+        render(&|app| app.csrf.unread = vec!["bootstrap/app.php:9: computed".to_owned()]);
+    assert!(
+        app.contains("php.CSRFRules{Unread: \"bootstrap/app.php:9: computed\"}"),
+        "{app}"
     );
 }
 
@@ -4685,10 +4832,10 @@ fn a_mass_assignment_attribute_keeps_the_cast_set_and_the_visibility_provable_on
 /// (`Surcoat`'s `#[WithoutTimestamps]`, `Brigandine`'s `#[Table]` with more than its table,
 /// `Pauldron`'s `#[Connection]`, `Cuisse`'s `#[UsePolicy]` naming another policy than the naming
 /// convention's, `Aventail`'s attribute of the app's own) or on a method (`Hauberk`'s
-/// `#[Initialize]`, `Poleyn`'s `#[Scope]`). Generated: the attributes the generator reads or that
+/// `#[Initialize]`). Generated: the attributes the generator reads or that
 /// change nothing it translates (`#[Hidden]`, `#[Visible]`, `#[Appends]`, `#[Fillable]`,
-/// `#[Guarded]`, `#[Unguarded]`, marina-app's `#[ObservedBy]`), and a `#[Table]` naming only the
-/// table model:show reports (`Tasset`).
+/// `#[Guarded]`, `#[Unguarded]`, marina-app's `#[ObservedBy]`), a `#[Table]` naming only the
+/// table model:show reports (`Tasset`), and a local scope's `#[Scope]` (`Poleyn`).
 const KEPT_MODELS: &[(&str, &str, bool, &str)] = &[
     (
         "errors-app",
@@ -4738,12 +4885,7 @@ const KEPT_MODELS: &[(&str, &str, bool, &str)] = &[
         true,
         "attribute `Illuminate\\Database\\Eloquent\\Attributes\\Initialize` on `primeLevel()`",
     ),
-    (
-        "tenant-app",
-        "Poleyn",
-        true,
-        "attribute `Illuminate\\Database\\Eloquent\\Attributes\\Scope` on `plain()`",
-    ),
+    ("tenant-app", "Poleyn", false, ""),
     ("tenant-app", "Gambeson", false, ""),
     ("tenant-app", "Jupon", false, ""),
     ("tenant-app", "Coif", false, ""),
@@ -5563,11 +5705,13 @@ fn route_model_binding_queries_the_column_php_does() {
         let f = go_func(h, name);
         assert!(
             f.contains(&format!(
-                "model.Query[models.Post]().Where(\"{column}\", \"=\", post_key).WhereNull(\"deleted_at\")"
-            )),
+                "model.Query[models.Post]().Where(\"{column}\", \"=\", "
+            )) && f.contains(").WhereNull(\"deleted_at\")"),
             "{f}"
         );
     }
+    let f = go_func(h, "KeyedControllerById");
+    assert!(f.contains("php.IntKey(r, post_key, 64, \"eq\")"), "{f}");
     assert!(!h.contains("php.Bind["), "{h}");
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
     let gaps = |method: &str| -> Vec<String> {
@@ -7471,6 +7615,57 @@ fn a_broken_file_outside_the_running_app_changes_nothing() {
     assert!(difference.is_none(), "{difference:?}");
 }
 
+/// Sanctum's tokens and `Hash::` are the generated app's own with the defaults only.
+#[test]
+fn an_api_token_is_issued_read_and_ended() {
+    let opts = options("diff-app");
+    let SchemaSource::File(schema) = &opts.schema else {
+        panic!("the fixture's schema is a file");
+    };
+    let generate = |app: &std::path::Path, facts: &std::path::Path, schema: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        opts.schema = SchemaSource::File(schema.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    api_tokens::check(&generate, &opts.app_dir, &opts.php_facts, schema);
+}
+
+/// A model with local scopes stays in PHP when a global scope reaches it too.
+#[test]
+fn a_global_scope_keeps_a_models_local_scopes_in_php_on_go() {
+    let opts = options("routes-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("routes-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    scope_guard::check(
+        &generate,
+        &opts.app_dir,
+        &opts.php_facts,
+        "models/parcel.go",
+    );
+}
+
+/// An API resource shows an enum column as its case's value.
+#[test]
+fn an_api_resource_shows_an_enums_value() {
+    let opts = options("routes-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("routes-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    enum_json::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
 /// The framework's and Sanctum's own routes leave the app without a bridge where the generated app
 /// answers them, and go to PHP where it can't prove the answer.
 #[test]
@@ -7504,6 +7699,8 @@ fn a_handler_reads_the_user_and_logs_in_and_out() {
         cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
     };
     login::check(&generate, &opts.app_dir, &opts.php_facts);
+    login::check_uploads(&generate, &opts.app_dir, &opts.php_facts);
+    login::check_writes(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// PHP prints the token its session has after the action; the bridge has the one before it.
@@ -7623,7 +7820,10 @@ fn a_missing_model_answers_before_the_middleware_after_the_bindings() {
         bind: "handlers.MiddlewareBindOrder",
         role: "handlers.MiddlewareEnsureRole(\"manager\")",
         file: "handlers/middleware.go",
-        lookup: ["r.PathValue(\"order\")", "php.Bind[models.Order](r, "],
+        lookup: [
+            "r.PathValue(\"order\")",
+            "php.QueryFirstOrMissing(r, model.Query[models.Order]().Where(\"id\", \"=\", ",
+        ],
     }
     .check(&opts.app_dir, &opts.php_facts);
 }

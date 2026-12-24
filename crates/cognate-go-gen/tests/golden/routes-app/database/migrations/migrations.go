@@ -21,14 +21,22 @@ func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
 		"create table \"anchors\" (\"id\" integer primary key autoincrement not null, \"barge_id\" integer not null, \"name\" varchar not null)",
 		"create table \"badges\" (\"id\" integer primary key autoincrement not null, \"crew_id\" integer, \"giver_id\" integer not null)",
+		"create table \"band_skill\" (\"band_id\" integer not null, \"skill_id\" integer not null, primary key (\"band_id\", \"skill_id\"))",
+		"create table \"bands\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"formed_on\" date, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"barge_port\" (\"barge_id\" integer not null, \"port_id\" integer not null)",
 		"create table \"barges\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
-		"create table \"books\" (\"id\" integer primary key autoincrement not null, \"shelf_id\" integer, \"title\" varchar not null, \"pages\" integer not null, \"copies\" integer not null default 1, \"stock\" varchar not null default 'in', \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"books\" (\"id\" integer primary key autoincrement not null, \"shelf_id\" integer, \"title\" varchar not null, \"pages\" integer not null, \"copies\" integer not null default 1, \"stock\" varchar not null default 'in', \"binding\" varchar not null default 'cloth', \"wear\" varchar, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"chests\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"crews\" (\"id\" integer primary key autoincrement not null, \"barge_id\" integer not null, \"name\" varchar not null, \"deleted_at\" datetime)",
+		"create table \"depots\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"hampers\" (\"id\" integer primary key autoincrement not null, \"barge_id\" integer not null, \"tons\" integer not null, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"parcels\" (\"id\" integer primary key autoincrement not null, \"depot_id\" integer, \"state\" varchar not null, \"grams\" integer not null, \"created_at\" datetime, \"updated_at\" datetime, \"deleted_at\" datetime)",
 		"create table \"ports\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null)",
 		"create table \"rooms\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"satchels\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"note\" varchar, \"clasp\" varchar not null default 'brass', \"rank\" integer not null default 5, \"depot_id\" integer)",
 		"create table \"shelves\" (\"id\" integer primary key autoincrement not null, \"room_id\" integer, \"name\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"skills\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null)",
+		"create table \"trainings\" (\"band_id\" integer not null, \"skill_id\" integer not null, \"created_at\" datetime, \"updated_at\" datetime)",
 	} {
 		if _, err := db.Exec(ctx, statement); err != nil {
 			return err

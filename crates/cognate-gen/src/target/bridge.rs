@@ -20,17 +20,18 @@ pub fn php_session_used(app: &App) -> bool {
     app.bridge.shares_session() && !app.routes.web.is_empty()
 }
 
-/// `src/php_session.rs`: the template, then the app's CSRF configuration and its `web` routes'
-/// PHP names.
-pub fn php_session_module(app: &App) -> String {
-    let mut s = format!(
-        "{HEADER}\n{}",
-        include_str!("../../templates/laravel-rust/php_session.rs").replace(
-            "// cognate: query_string.rs\n",
-            include_str!("../../templates/laravel-rust/query_string.rs")
-        )
-    );
-    s.push_str(include_str!("../../templates/laravel-rust/csrf_input.rs"));
+/// What decides a request's CSRF check before its token, for `src/php_session.rs` and for the
+/// native check in `src/http/php_input.rs`.
+pub(super) fn csrf_rules() -> String {
+    include_str!("../../templates/laravel-rust/csrf_rules.rs").replace(
+        "// cognate: query_string.rs\n",
+        include_str!("../../templates/laravel-rust/query_string.rs"),
+    )
+}
+
+/// The app's CSRF configuration as a constant (`ir::CsrfConfig`), with where it was read.
+pub(super) fn csrf_const(app: &App) -> String {
+    let mut s = String::new();
     let c = &app.csrf;
     s.push_str("\n/// The `web` group's CSRF middleware, as the PHP app configures it (read from its code):\n");
     let _ = writeln!(s, "/// {}.", c.rules);
@@ -80,6 +81,22 @@ pub fn php_session_module(app: &App) -> String {
     });
     let _ = writeln!(s, "    unread: {},", option(unread.as_deref()));
     s.push_str("};\n");
+    s
+}
+
+/// `src/php_session.rs`: the template, then the app's CSRF configuration and its `web` routes'
+/// PHP names.
+pub fn php_session_module(app: &App) -> String {
+    let mut s = format!(
+        "{HEADER}\n{}",
+        include_str!("../../templates/laravel-rust/php_session.rs")
+            .replace("// cognate: csrf_rules.rs\n", &csrf_rules())
+    );
+    s.push_str(include_str!("../../templates/laravel-rust/csrf_input.rs"));
+    s.push_str(&csrf_const(app));
+    let strings = |list: &[String]| list.iter().map(|x| lit(x)).collect::<Vec<_>>().join(", ");
+    let option =
+        |v: Option<&str>| v.map_or_else(|| "None".to_owned(), |v| format!("Some({})", lit(v)));
     // The previous route `storeCurrentUrl` keeps: a GET route's PHP name, by its Laravel Rust URI
     // and domain. A URI whose GET routes have different names (or none) has no entry.
     let mut names: Vec<(&str, Option<&str>, Option<&str>)> = Vec::new();

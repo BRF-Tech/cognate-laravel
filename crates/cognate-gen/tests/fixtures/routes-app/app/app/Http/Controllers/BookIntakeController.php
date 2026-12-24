@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\BookShelveRequest;
 use App\Http\Resources\BookIntakeResource;
 use App\Models\Book;
+use App\Models\Shelf;
 use Illuminate\Http\Request;
 
 /** Models a request creates without every column, and updates with the keys it may leave out. */
@@ -61,6 +63,25 @@ class BookIntakeController
             'pages' => 'required|sometimes|integer',
             'shelf_id' => 'sometimes|nullable|integer',
         ]));
+
+        return new BookIntakeResource($book);
+    }
+
+    public function shelve(BookShelveRequest $request, Shelf $shelf)
+    {
+        $data = $request->safe()->except(['note']);
+        if ($request->filled('note')) {
+            $data['copies'] = 2;
+        }
+        $book = $shelf->books()->create($data);
+
+        return response()->json(['id' => $book->id, 'title' => $book->title, 'pages' => $book->pages]);
+    }
+
+    public function refile(BookShelveRequest $request, Book $book)
+    {
+        $data = $request->safe()->only(['pages', 'title']);
+        $book->update($data);
 
         return new BookIntakeResource($book);
     }

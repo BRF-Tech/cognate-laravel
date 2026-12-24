@@ -4,7 +4,7 @@ package apptests
 // types the generator gives a column: a baseline of today's version, which a run on another one is
 // compared with. crates/cognate-gen/tests/fixtures/driver-values.json has the columns and the values,
 // driver-values.go.json the answers; COGNATE_BLESS=1 writes them. SQLite always runs; PostgreSQL runs
-// when COGNATE_TEST_PG_URL names a database the test may write a table to.
+// on the database COGNATE_TEST_PG_URL names, which the test may write a table to.
 
 import (
 	"context"
@@ -249,14 +249,27 @@ func TestValuesOnSQLite(t *testing.T) {
 	checkDriverValues(t, "sqlite", "sqlite::memory:", sqlite.Driver)
 }
 
-func TestValuesOnPostgreSQL(t *testing.T) {
+// postgresURL is the PostgreSQL database a test runs on. Without one the test fails: a skipped test
+// looks like one that passed. COGNATE_SKIP_PG_TESTS=1 leaves PostgreSQL out on a machine that has
+// none.
+func postgresURL(t *testing.T) string {
+	t.Helper()
 	url := os.Getenv("COGNATE_TEST_PG_URL")
 	if url == "" {
-		t.Skip("COGNATE_TEST_PG_URL isn't set")
+		if os.Getenv("COGNATE_SKIP_PG_TESTS") == "1" {
+			t.Skip("COGNATE_SKIP_PG_TESTS leaves PostgreSQL out")
+		}
+		t.Fatal("COGNATE_TEST_PG_URL isn't set. COGNATE_SKIP_PG_TESTS=1 leaves PostgreSQL out.")
 	}
 	if !explicitDatabase(url) {
 		t.Fatal("COGNATE_TEST_PG_URL must be a PostgreSQL URL with an explicit host and database")
 	}
+
+	return url
+}
+
+func TestValuesOnPostgreSQL(t *testing.T) {
+	url := postgresURL(t)
 	// pgx reads these during connection setup. Keep this test serial.
 	for _, name := range []string{
 		"PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGSERVICE", "PGSERVICEFILE", "PGOPTIONS", "PGTARGETSESSIONATTRS",

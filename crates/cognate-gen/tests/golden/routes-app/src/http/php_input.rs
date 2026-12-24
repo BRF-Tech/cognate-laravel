@@ -426,23 +426,60 @@ pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
     (&["GET", "HEAD"], "/ledger-crews", None),
     (&["GET", "HEAD"], "/ledger-crews/short", None),
     (&["GET", "HEAD"], "/ledger-form", None),
+    (&["POST"], "/stops", None),
+    (&["PUT"], "/api/bands/{band}/given", None),
+    (&["PATCH"], "/api/bands/{band}/keep", None),
+    (&["PATCH"], "/api/bands/{band}/leave", None),
+    (&["POST"], "/api/bands/{band}/skills", None),
+    (&["PUT"], "/api/bands/{band}/skills", None),
+    (&["PUT"], "/api/bands/{band}/together", None),
+    (&["PATCH"], "/api/bands/{band}/toggle", None),
+    (&["PUT"], "/api/bands/{band}/trainings", None),
     (&["PATCH"], "/api/barges/{barge}", None),
     (&["PATCH"], "/api/barges/{barge}/chests/{chest}", None),
     (&["PATCH"], "/api/barges/{barge}/load", None),
     (&["PATCH"], "/api/barges/{barge}/seal", None),
     (&["PATCH"], "/api/barges/{barge}/tons/{tons}", None),
     (&["PATCH"], "/api/books/{book}", None),
+    (&["PATCH"], "/api/books/{book}/refile", None),
     (&["POST"], "/api/chests", None),
     (&["PUT"], "/api/chests/{chest}", None),
     (&["PUT"], "/api/chests/{chest}/move", None),
+    (&["GET", "HEAD"], "/api/counts/chosen", None),
+    (&["POST"], "/api/hampers", None),
+    (&["POST"], "/api/hampers/book", None),
+    (&["POST"], "/api/hampers/crew", None),
+    (&["POST"], "/api/hampers/pack", None),
+    (&["POST"], "/api/hampers/seal", None),
+    (&["POST"], "/api/hampers/ship", None),
+    (&["POST"], "/api/hampers/weigh", None),
+    (&["GET", "HEAD"], "/api/keys/asked", None),
+    (&["GET", "HEAD"], "/api/keys/asked-found", None),
+    (&["GET", "HEAD"], "/api/keys/asked-shelf", None),
+    (&["GET", "HEAD"], "/api/keys/listed", None),
+    (&["GET", "HEAD"], "/api/keys/maybe", None),
     (&["GET", "HEAD"], "/api/pages/books", None),
+    (&["GET", "HEAD"], "/api/pages/busy", None),
+    (&["GET", "HEAD"], "/api/pages/found", None),
     (&["GET", "HEAD"], "/api/pages/kept", None),
+    (&["GET", "HEAD"], "/api/pages/like", None),
     (&["GET", "HEAD"], "/api/pages/own", None),
     (&["GET", "HEAD"], "/api/pages/rest", None),
     (&["GET", "HEAD"], "/api/pages/shelves/{shelf}", None),
     (&["GET", "HEAD"], "/api/pages/simple", None),
+    (&["PUT"], "/api/panniers/{pannier}", None),
+    (&["PUT"], "/api/panniers/{pannier}/strap", None),
+    (&["POST"], "/api/parcels", None),
+    (&["PUT"], "/api/parcels/{parcel}", None),
+    (&["POST"], "/api/satchels", None),
+    (&["POST"], "/api/satchels/carry", None),
+    (&["POST"], "/api/satchels/open", None),
+    (&["POST"], "/api/satchels/send", None),
+    (&["POST"], "/api/satchels/wear", None),
+    (&["PUT"], "/api/satchels/{satchel}", None),
     (&["POST"], "/api/shelves", None),
     (&["PATCH"], "/api/shelves/{shelf}", None),
+    (&["POST"], "/api/shelves/{shelf}/books", None),
     (&["GET", "HEAD"], "/route-methods/rafts/{raft}", None),
     (&["POST"], "/route-methods/skiffs", None),
     (&["PUT"], "/route-methods/skiffs", None),
@@ -530,21 +567,67 @@ pub async fn check_csrf_sources(app: &laravel::Application) {
 
 use laravel::http::Middleware;
 
-/// Keep the native web session and its cookie. Laravel 12 always requires a token for
-/// writes. Laravel 13 checks the origin first. Unknown majors require the token too.
-pub(crate) struct NativeCsrf(pub(crate) Option<u64>);
+/// The web group's CSRF check on this app's own session, as the PHP app configures it
+/// ([`CSRF`]). Laravel 12 always requires a token for writes. Laravel 13 checks the origin
+/// first. Unknown majors require the token too.
+pub(crate) struct NativeCsrf(pub(crate) &'static PhpCsrf);
+
+#[cfg(test)]
+impl PhpCsrf {
+    /// Laravel's own configuration, for a major with the origin step or without it.
+    pub const fn defaults(origin_check: bool) -> PhpCsrf {
+        PhpCsrf {
+            class: Some("Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery"),
+            except: &[],
+            origin_only: false,
+            allow_same_site: false,
+            origin_check,
+            add_http_cookie: true,
+            excluded: &[],
+            unread: None,
+        }
+    }
+}
 
 impl Middleware for NativeCsrf {
     async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
         use laravel::http::middleware::{PreventRequestForgery, TokenMismatch};
         use subtle::ConstantTimeEq;
 
+        let csrf = self.0;
+        if csrf.class.is_none() || excluded(csrf, &request) {
+            // No CSRF middleware runs: no check, and no XSRF-TOKEN.
+            return Ok(next.run(request).await);
+        }
         let guard = PreventRequestForgery::new();
-        let same_origin = request.header("sec-fetch-site") == Some("same-origin");
-        if matches!(*request.method(), Method::HEAD | Method::GET | Method::OPTIONS)
-            || (self.0 == Some(13) && same_origin)
+        // shouldAddXsrfTokenCookie()
+        let adds = csrf.add_http_cookie && !csrf.origin_only;
+        let reading = matches!(*request.method(), Method::HEAD | Method::GET | Method::OPTIONS);
+        if let Some(unread) = csrf.unread
+            && !reading
         {
-            return guard.handle(request, next).await;
+            return Err(crate::php::not_translated(format!(
+                "the app's CSRF configuration isn't translated ({unread}; cognate/review.json)"
+            )));
+        }
+        let step = if reading || crate::replay::is_replay_copy() || in_except(csrf, &request) {
+            CsrfStep::Pass
+        } else {
+            csrf_step(request.headers().get("sec-fetch-site").map(|v| v.as_bytes()), csrf)
+        };
+        match step {
+            CsrfStep::Pass if !adds => return Ok(next.run(request).await),
+            CsrfStep::Pass => {
+                // Only this invocation skips the check: the native cookie and Precognition
+                // handling stay intact.
+                let path = request.path().to_owned();
+                return guard.except([path]).handle(request, next).await;
+            }
+            // OriginMismatchException, rendered as a 403 HttpException (`prepareException`).
+            CsrfStep::OriginMismatch => {
+                return Err(crate::errors::Exception::http(403, "Origin mismatch."));
+            }
+            CsrfStep::Token => {}
         }
 
         here(&request)?;
@@ -556,7 +639,8 @@ impl Middleware for NativeCsrf {
         }
         // Delegate whenever the native checker would select the same credential.
         // PHP's ?: also skips "0", and a non-text header must never fall through.
-        if !same_origin && !query_only && field.as_str() != Some("0")
+        let same_origin = request.header("sec-fetch-site") == Some("same-origin");
+        if adds && !same_origin && !query_only && field.as_str() != Some("0")
             && header != Some(b"0".as_slice())
             && request.headers().get("x-csrf-token").is_none_or(|h| h.to_str().is_ok())
         {
@@ -583,12 +667,280 @@ impl Middleware for NativeCsrf {
         if token.is_empty() || !bool::from(token.as_slice().ct_eq(session.token().as_bytes())) {
             return Err(TokenMismatch.into());
         }
-        // Already verified against this request's session. Only this invocation skips the
-        // second check so the native cookie and Precognition handling stay intact.
+        if !adds {
+            return Ok(next.run(request).await);
+        }
+        // Already verified against this request's session: no second check, as above.
         let path = request.path().to_owned();
         guard.except([path]).handle(request, next).await
     }
 }
+
+/// The `web` group's CSRF middleware as the PHP app configures it (`ir::CsrfConfig`).
+pub struct PhpCsrf {
+    /// The middleware the group runs; `None` when the app took it out.
+    pub class: Option<&'static str>,
+    /// `getExcludedPaths()`.
+    pub except: &'static [&'static str],
+    pub origin_only: bool,
+    pub allow_same_site: bool,
+    /// Laravel 13's origin step (`hasValidOrigin`): false for Laravel 12's `VerifyCsrfToken`, and
+    /// for an app whose Laravel major php-facts doesn't record (the token only).
+    pub origin_check: bool,
+    /// `$addHttpCookie`.
+    pub add_http_cookie: bool,
+    /// The routes that leave it out: their PHP methods, domain and Laravel Rust URI.
+    pub excluded: &'static [(&'static [&'static str], Option<&'static str>, &'static str)],
+    /// What the generator couldn't read (cognate/review.json): the check refuses with
+    /// `501`, never with the defaults in its place.
+    pub unread: Option<&'static str>,
+}
+
+/// Whether the current route leaves the CSRF middleware out (`->withoutMiddleware(..)`).
+fn excluded(csrf: &PhpCsrf, request: &Request) -> bool {
+    let Some(route) = request.current_route() else {
+        return false;
+    };
+    let method = request.method().as_str();
+    csrf.excluded.iter().any(|(methods, domain, uri)| {
+        *uri == route.uri() && *domain == route.domain() && methods.contains(&method)
+    })
+}
+
+/// `inExceptArray` (Concerns/ExcludesPaths.php:13-24): each path, trimmed of `/` unless it is
+/// `/`, against the full URL and the decoded path (`Request::fullUrlIs`, `Request::is`).
+fn in_except(csrf: &PhpCsrf, request: &Request) -> bool {
+    if csrf.except.is_empty() {
+        return false;
+    }
+    let url = full_url(request);
+    let path = decoded_path(request);
+    csrf.except.iter().any(|except| {
+        let except = if *except == "/" {
+            *except
+        } else {
+            except.trim_matches('/')
+        };
+        str_is(except, url.as_bytes()) || str_is(except, &path)
+    })
+}
+
+/// What PHP's CSRF middleware decides before the token, for a request that isn't reading or
+/// excepted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CsrfStep {
+    /// The request goes on without a token.
+    Pass,
+    /// `originOnly` refuses it: `OriginMismatchException`, a 403.
+    OriginMismatch,
+    /// The token decides (`tokensMatch`).
+    Token,
+}
+
+/// Laravel 13's origin step (`hasValidOrigin`, :143-160): `Sec-Fetch-Site: same-origin` passes,
+/// `same-site` with `allowSameSite`, and `originOnly` refuses the rest. Laravel 12's
+/// `VerifyCsrfToken::handle` has no such step, nor does an app whose Laravel major php-facts
+/// doesn't record (`origin_check: false`): the token decides.
+fn csrf_step(sec_fetch_site: Option<&[u8]>, csrf: &PhpCsrf) -> CsrfStep {
+    if !csrf.origin_check {
+        return CsrfStep::Token;
+    }
+    match sec_fetch_site {
+        Some(b"same-origin") => CsrfStep::Pass,
+        Some(b"same-site") if csrf.allow_same_site => CsrfStep::Pass,
+        _ if csrf.origin_only => CsrfStep::OriginMismatch,
+        _ => CsrfStep::Token,
+    }
+}
+
+/// `Str::is` (Support/Str.php:557-591): `*` matches anything, other characters themselves, over
+/// the whole value; a value that isn't UTF-8 matches only exactly (the `u` pattern fails).
+fn str_is(pattern: &str, value: &[u8]) -> bool {
+    if pattern == "*" || pattern.as_bytes() == value {
+        return true;
+    }
+    if std::str::from_utf8(value).is_err() {
+        return false;
+    }
+    glob(pattern.as_bytes(), value)
+}
+
+fn glob(pattern: &[u8], value: &[u8]) -> bool {
+    let (mut p, mut v) = (0, 0);
+    let mut star: Option<(usize, usize)> = None;
+    while v < value.len() {
+        if p < pattern.len() && pattern[p] == b'*' {
+            star = Some((p, v));
+            p += 1;
+        } else if p < pattern.len() && pattern[p] == value[v] {
+            p += 1;
+            v += 1;
+        } else if let Some((sp, sv)) = star {
+            p = sp + 1;
+            v = sv + 1;
+            star = Some((sp, sv + 1));
+        } else {
+            return false;
+        }
+    }
+    pattern[p..].iter().all(|b| *b == b'*')
+}
+
+/// `Request::decodedPath()` (Http/Request.php:186-201): the path without its outer `/` (`/` for
+/// the root), percent-decoded.
+fn decoded_path(request: &Request) -> Vec<u8> {
+    let path = request.path().trim_matches('/');
+    raw_url_decode(if path.is_empty() { "/" } else { path })
+}
+
+/// PHP's `rawurldecode`: `%XX` a byte, `+` itself.
+fn raw_url_decode(text: &str) -> Vec<u8> {
+    decode(text, false)
+}
+
+/// `Request::fullUrl()` (Http/Request.php): the URL without trailing `/`, then `?` (`/?` at the
+/// root) and the query string as Symfony normalizes it (`Request::normalizeQueryString`).
+fn full_url(request: &Request) -> String {
+    let path = request.path();
+    let url = format!("{}{path}", request.origin());
+    let url = url.trim_end_matches('/');
+    match request
+        .uri()
+        .query()
+        .map(normalize_query)
+        .filter(|q| !q.is_empty())
+    {
+        Some(query) => format!("{url}{}{query}", if path == "/" { "/?" } else { "?" }),
+        None => url.to_owned(),
+    }
+}
+
+/// Symfony's `Request::normalizeQueryString` (`HeaderUtils::parseQuery`, `ksort`,
+/// `http_build_query(.., PHP_QUERY_RFC3986)`) for parameters without brackets; a query with a
+/// `[..]` parameter is kept as it was sent.
+fn normalize_query(query: &str) -> String {
+    let mut pairs: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
+    for part in query.split('&') {
+        let (key, value) = part.split_once('=').unwrap_or((part, ""));
+        let mut key = url_decode(key);
+        if let Some(nul) = key.iter().position(|b| *b == 0) {
+            key.truncate(nul);
+        }
+        let start = key.iter().position(|b| *b != b' ').unwrap_or(key.len());
+        let key = key[start..].to_vec();
+        if key.contains(&b'[') {
+            return query.to_owned();
+        }
+        if key.is_empty() {
+            continue;
+        }
+        let value = url_decode(value);
+        match pairs.iter_mut().find(|(k, _)| *k == key) {
+            Some(pair) => pair.1 = value,
+            None => pairs.push((key, value)),
+        }
+    }
+    pairs.sort_by(|(a, _), (b, _)| php_key_cmp(a, b));
+    pairs
+        .iter()
+        .map(|(k, v)| format!("{}={}", raw_url_encode(k), raw_url_encode(v)))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+/// `ksort`'s comparison of two array keys (PHP 8, `SORT_REGULAR`): a decimal integer key is an
+/// int; numeric strings compare as numbers, anything else byte by byte.
+fn php_key_cmp(a: &[u8], b: &[u8]) -> std::cmp::Ordering {
+    fn int_key(k: &[u8]) -> Option<i64> {
+        let text = std::str::from_utf8(k).ok()?;
+        let digits = text.strip_prefix('-').unwrap_or(text);
+        let canonical = !digits.is_empty()
+            && digits.bytes().all(|b| b.is_ascii_digit())
+            && (digits == "0" || !digits.starts_with('0'))
+            && text != "-0";
+        canonical.then(|| text.parse().ok()).flatten()
+    }
+    fn numeric(k: &[u8]) -> Option<f64> {
+        let text = std::str::from_utf8(k).ok()?;
+        let text = text.trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{0B}' | '\u{0C}'));
+        let body = text.strip_prefix(['+', '-']).unwrap_or(text);
+        let (mantissa, exponent) = match body.find(['e', 'E']) {
+            Some(i) => (&body[..i], Some(&body[i + 1..])),
+            None => (body, None),
+        };
+        let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+        let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+        let ok = (!whole.is_empty() || !fraction.is_empty())
+            && digits(whole)
+            && digits(fraction)
+            && exponent.is_none_or(|e| {
+                let e = e.strip_prefix(['+', '-']).unwrap_or(e);
+                !e.is_empty() && digits(e)
+            });
+        ok.then(|| text.parse().ok()).flatten()
+    }
+    if let (Some(x), Some(y)) = (int_key(a), int_key(b)) {
+        return x.cmp(&y);
+    }
+    if let (Some(x), Some(y)) = (numeric(a), numeric(b)) {
+        return x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal);
+    }
+    a.cmp(b)
+}
+
+/// PHP's `urldecode`: `+` is a space, `%XX` a byte.
+fn url_decode(text: &str) -> Vec<u8> {
+    decode(text, true)
+}
+
+fn decode(text: &str, plus: bool) -> Vec<u8> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' if plus => out.push(b' '),
+            b'%' if i + 2 < bytes.len()
+                && bytes[i + 1].is_ascii_hexdigit()
+                && bytes[i + 2].is_ascii_hexdigit() =>
+            {
+                let hex = |b: u8| (b as char).to_digit(16).unwrap_or(0) as u8;
+                out.push(hex(bytes[i + 1]) * 16 + hex(bytes[i + 2]));
+                i += 2;
+            }
+            b => out.push(b),
+        }
+        i += 1;
+    }
+    out
+}
+
+/// PHP's `rawurlencode`: everything but `A-Za-z0-9-_.~` as `%XX`.
+fn raw_url_encode(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len());
+    for b in bytes {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(*b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// The `web` group's CSRF middleware, as the PHP app configures it (read from its code):
+/// php-facts records Laravel 13.45.0: PreventRequestForgery's rules (a `Sec-Fetch-Site` that says same-origin passes before the token, PreventRequestForgery.php:143-160).
+/// Laravel's defaults (the app's code changes nothing).
+pub const CSRF: PhpCsrf = PhpCsrf {
+    class: Some("Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery"),
+    except: &[],
+    origin_only: false,
+    allow_same_site: false,
+    origin_check: true,
+    add_http_cookie: true,
+    excluded: &[],
+    unread: None,
+};
 
 /// The rules above on laravel-rust itself (the version this app pins): which source PHP reads
 /// per shape, laravel-rust's input tree as PHP's `input()` in every order the readers may come

@@ -63,7 +63,9 @@ func (m Barge) PHPArray() php.Object {
 		case "crews":
 			out = append(out, php.Pair{Key: "crews", Value: php.List(m.Crews)})
 		case "ports":
-			out = append(out, php.Pair{Key: "ports", Value: php.List(m.Ports)})
+			out = append(out, php.Pair{Key: "ports", Value: php.PivotList(m.Ports, "pivot", func(v Port) (php.Object, int) {
+				return php.Object{{Key: "barge_id", Value: m.ID}, {Key: "port_id", Value: v.ID}}, len(v.cognate_goLoaded)
+			})})
 		}
 	}
 

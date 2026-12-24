@@ -766,6 +766,31 @@ pub(crate) fn no_session_by_default(facts: &crate::facts::Facts) -> Option<Strin
     }
 }
 
+/// Why the remember cookie isn't the one the generated app writes and reads: the `web` guard's,
+/// kept for Laravel's 400 days.
+pub(super) fn other_recaller(facts: &crate::facts::Facts) -> Option<String> {
+    let file = facts.parse("config/auth.php")?;
+    let config = file.returned()?;
+    let guard = match item(config, "defaults").and_then(|d| item(d, "guard")) {
+        None => "web",
+        Some(Expr::Str(guard)) => guard,
+        Some(Expr::Call(n, args)) if n == "env" => match Expr::positional(args, 1) {
+            Some(Expr::Str(guard)) => guard,
+            _ => "",
+        },
+        Some(_) => "",
+    };
+    if guard != "web" {
+        return Some("the remember cookie of a default guard other than `web`".to_owned());
+    }
+    item(config, "guards")
+        .and_then(|g| item(g, guard))
+        .and_then(|g| item(g, "remember"))
+        .map(|_| {
+            "config/auth.php gives the guard's remember cookie a lifetime (`remember`)".to_owned()
+        })
+}
+
 /// A bridge service name for a package: `[a-z][a-z0-9_]{0,63}`.
 pub(super) fn service_name(package: &str) -> String {
     let mut s: String = package

@@ -196,7 +196,7 @@ $check($old === [
     'proxies' => ['at' => null, 'headers' => null, 'config' => null],
     'trim' => ['except' => [], 'skip' => 0],
     'empty_to_null' => ['skip' => 0],
-    'cookies' => ['clear' => [], 'serialize' => false],
+    'cookies' => ['clear' => [], 'serialize' => false, 'session' => 'app-session'],
     'signature' => ['except' => []],
     'guests' => 'default',
     'users' => 'default',

@@ -41,6 +41,10 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::TrustHosts>();
         })
+        // PHP sends no X-Frame-Options or X-Content-Type-Options of its own.
+        .with_middleware(|middleware, _| {
+            middleware.remove::<laravel::http::middleware::SecurityHeaders>();
+        })
         // PHP's `input()`: the query added to the body's input when it is read, from the
         // request's real method and Content-Type, before any middleware reads it
         // (src/http/php_input.rs).

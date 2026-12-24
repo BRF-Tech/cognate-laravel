@@ -65,12 +65,20 @@ pub struct Output {
     pub php_guards: Vec<String>,
     /// A translated handler reads the user of the app's own guard, or logs in or out.
     pub own_login: bool,
+    /// The generated app issues or reads the app's API tokens.
+    pub own_tokens: bool,
     /// Attributes translated bodies read on those guards' users.
     pub guard_attributes: Vec<String>,
     /// A translated function reads the request it runs in (`src/request_context.rs`).
     pub request_context: bool,
     /// A translated body answers with a paginator (`src/http/page.rs`).
+    pub likes: bool,
+    /// The keys `$request->key` reads.
+    pub request_properties: Vec<String>,
     pub pages: bool,
+    /// The bodies write a many-to-many relation's join table; a JSON answer shows a `pivot`.
+    pub pivot_writes: bool,
+    pub pivots: bool,
     /// The app's value classes that hold models (`src/app_code.rs` structs).
     pub records: Vec<body::app::RecordDef>,
     /// The jobs, commands and policies, translated with the same app-level rules.
@@ -195,6 +203,8 @@ struct Builder {
     user_model: Option<(String, String)>,
     /// Why a handler can't ask that guard, or log in and out of it.
     no_login: Option<String>,
+    /// Why the app's API tokens aren't issued or read here (`body::login::tokens`).
+    no_tokens: Option<String>,
     /// Why the framework's login can't answer as PHP's does (`body::login::unlike_php`).
     login_refused: Option<String>,
     /// The handlers' writes to the PHP session (`session_write`), by handler unit.
@@ -231,6 +241,7 @@ pub fn analyze(
         None,
         false,
         false,
+        &Err("the database's tables aren't known here".to_owned()),
         classes,
     )
 }
@@ -249,6 +260,7 @@ pub(crate) fn analyze_with_tables(
     driver: Option<ir::Driver>,
     sqlite_date_json: bool,
     php_session: bool,
+    tokens: &Result<body::login::Tokens, String>,
     classes: &ClassesFn<'_>,
 ) -> Output {
     let mut b = Builder {
@@ -304,6 +316,7 @@ pub(crate) fn analyze_with_tables(
         "the app's pages use PHP's session (cognate/report.json, `session`), which holds the login: the app's own guard would take a logged-in visitor for a guest".to_owned()
     });
     b.login_refused = body::login::unlike_php(facts);
+    b.no_tokens = tokens.as_ref().err().cloned();
     let mut redirect_routes: Vec<ir::RedirectRoute> = Vec::new();
     let mut redirect_names: BTreeSet<String> = BTreeSet::new();
 
@@ -721,6 +734,29 @@ pub(crate) fn analyze_with_tables(
                 bind_at.get_or_insert(middleware.len());
             }
             let mapped = map_middleware(m);
+            // Sanctum's guard asks the session's first, so only a route without one is only the
+            // token's.
+            if mapped.is_none() && is_sanctum(m) {
+                let why = match &b.no_tokens {
+                    _ if is_web => {
+                        Some("a route with a session, whose user comes first".to_owned())
+                    }
+                    why => why.clone(),
+                };
+                middleware.push(match why {
+                    None => {
+                        app.own_tokens.set(true);
+                        MiddlewareRef::AuthenticateToken
+                    }
+                    Some(why) => {
+                        let why = format!("authentication on the `sanctum` guard: {why}");
+                        let module_fn = b.guardless_stub(m, &why);
+                        stubbed.push((m.clone(), why, GapClass::NotYet));
+                        MiddlewareRef::Stub(module_fn)
+                    }
+                });
+                continue;
+            }
             // A guard middleware without a session guard to run it on, or whose login is in PHP's
             // session: a 501 stub. Without a session PHP's guard finds nobody either.
             let no_guard = no_guard
@@ -1239,9 +1275,14 @@ pub(crate) fn analyze_with_tables(
         adapters: app.adapters.uses.borrow().clone(),
         php_guards: app.php_guards.borrow().iter().cloned().collect(),
         own_login: app.own_login.get(),
+        own_tokens: app.own_tokens.get(),
         guard_attributes: app.guard_attributes.borrow().iter().cloned().collect(),
         request_context: app.request_context.get(),
+        likes: app.likes.get(),
+        request_properties: app.request_properties.borrow().iter().cloned().collect(),
         pages: app.pages.get(),
+        pivot_writes: app.pivot_writes.get(),
+        pivots: app.pivots.get(),
         redirect_session: app.redirect_session.get(),
         records: app.records.borrow().values().cloned().collect(),
         tenant_bodies: app.tenant_used.get(),
@@ -2653,6 +2694,14 @@ fn method_set(methods: &[String]) -> BTreeSet<String> {
     set
 }
 
+/// `auth:sanctum`.
+fn is_sanctum(m: &str) -> bool {
+    matches!(
+        m,
+        "auth:sanctum" | "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    )
+}
+
 /// Laravel middleware with a Laravel Rust counterpart.
 fn map_middleware(m: &str) -> Option<MiddlewareRef> {
     let (name, params) = m.split_once(':').unwrap_or((m, ""));
@@ -3012,26 +3061,16 @@ impl Builder {
                 )));
             };
             let own = uri.as_ref().ok()?.params.iter().find(|p| p.0 == *name);
-            let int = match (own, ty) {
-                (Some((_, _, false)), body::Ty::Int) => true,
-                (Some((_, _, false)), body::Ty::Str) => false,
-                _ => {
-                    return Some(Err(format!(
-                        "`{{{name}}}` isn't a whole segment of text or an integer"
-                    )));
-                }
-            };
+            if !matches!((own, ty), (Some((_, _, false)), body::Ty::Str)) {
+                return Some(Err(format!("`{{{name}}}` isn't a whole segment of text")));
+            }
             let own = own.map(|p| p.1.clone()).unwrap_or_default();
             let by = column
                 .as_ref()
                 .map(|c| format!(" by {c}"))
                 .unwrap_or_default();
             what.push(format!("{{{own}}}: {class}{by}"));
-            let read = body::AppE::RouteKey {
-                name: own,
-                class: class.clone(),
-                int,
-            };
+            let read = body::AppE::RouteKey(own);
             for (name, value) in [
                 (var.clone(), body::E::App(Box::new(read))),
                 (format!("_{name}"), bind.clone()),
@@ -3371,11 +3410,23 @@ impl Builder {
             }),
             ..Default::default()
         };
+        guard.no_tokens = self.no_tokens.clone();
+        let same =
+            |x: &&PhpRoute| x.action == r.action && (r.action != "Closure" || x.path == r.path);
+        // Every route of the action finds its user by a token, which needs no session.
+        if self.no_tokens.is_none()
+            && facts
+                .routes
+                .iter()
+                .filter(same)
+                .all(|x| !is_web(&x.middleware) && x.middleware.iter().any(|m| is_sanctum(m)))
+        {
+            guard.via = body::login::Via::Token;
+            guard.model = self.user_model.as_ref().map(|(name, _)| name.clone());
+            return guard;
+        }
         let mut why = self.no_login.clone();
-        for x in &facts.routes {
-            if x.action != r.action || (r.action == "Closure" && x.path != r.path) {
-                continue;
-            }
+        for x in facts.routes.iter().filter(same) {
             if !is_web(&x.middleware) {
                 why.get_or_insert_with(|| {
                     format!("`{}` has no session to find a user in", x.label())
@@ -3633,6 +3684,9 @@ impl Builder {
                                         body::input_types(&input),
                                     ),
                                 );
+                                app.input_files
+                                    .borrow_mut()
+                                    .insert(name.clone(), body::upload::files(&input, &f.body));
                                 app.ignored
                                     .borrow_mut()
                                     .insert(name.clone(), input.rules.ignored.clone());

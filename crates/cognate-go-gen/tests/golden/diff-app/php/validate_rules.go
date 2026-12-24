@@ -5,6 +5,7 @@ package php
 
 import (
 	"encoding/json"
+	"maps"
 	"math/big"
 	"regexp"
 	"slices"
@@ -22,75 +23,83 @@ import (
 
 // ruleNames are the rules run here, with the name their messages have.
 var ruleNames = map[string]string{
-	"Accepted":        "accepted",
-	"After":           "after",
-	"AfterOrEqual":    "after_or_equal",
-	"Alpha":           "alpha",
-	"AlphaDash":       "alpha_dash",
-	"AlphaNum":        "alpha_num",
-	"Array":           "array",
-	"Ascii":           "ascii",
-	"Before":          "before",
-	"BeforeOrEqual":   "before_or_equal",
-	"Between":         "between",
-	"Boolean":         "boolean",
-	"Confirmed":       "confirmed",
-	"CurrentPassword": "current_password",
-	"Date":            "date",
-	"DateEquals":      "date_equals",
-	"DateFormat":      "date_format",
-	"Decimal":         "decimal",
-	"Declined":        "declined",
-	"Different":       "different",
-	"Digits":          "digits",
-	"DigitsBetween":   "digits_between",
-	"Distinct":        "distinct",
-	"DoesntStartWith": "doesnt_start_with",
-	"Email":           "email",
-	"EndsWith":        "ends_with",
-	"Exists":          "exists",
-	"File":            "file",
-	"Filled":          "filled",
-	"Gt":              "gt",
-	"Gte":             "gte",
-	"HexColor":        "hex_color",
-	"Image":           "image",
-	"In":              "in",
-	"Integer":         "integer",
-	"Ip":              "ip",
-	"Ipv4":            "ipv4",
-	"Ipv6":            "ipv6",
-	"Json":            "json",
-	"List":            "list",
-	"Lowercase":       "lowercase",
-	"Lt":              "lt",
-	"Lte":             "lte",
-	"MacAddress":      "mac_address",
-	"Max":             "max",
-	"Mimes":           "mimes",
-	"Mimetypes":       "mimetypes",
-	"Min":             "min",
-	"MultipleOf":      "multiple_of",
-	"NotIn":           "not_in",
-	"NotRegex":        "not_regex",
-	"Numeric":         "numeric",
-	"Present":         "present",
-	"Prohibited":      "prohibited",
-	"Regex":           "regex",
-	"Required":        "required",
-	"RequiredIf":      "required_if",
-	"RequiredWith":    "required_with",
-	"RequiredWithout": "required_without",
-	"Same":            "same",
-	"Size":            "size",
-	"StartsWith":      "starts_with",
-	"String":          "string",
-	"Timezone":        "timezone",
-	"Ulid":            "ulid",
-	"Unique":          "unique",
-	"Uppercase":       "uppercase",
-	"Url":             "url",
-	"Uuid":            "uuid",
+	"Accepted":           "accepted",
+	"AcceptedIf":         "accepted_if",
+	"After":              "after",
+	"AfterOrEqual":       "after_or_equal",
+	"Alpha":              "alpha",
+	"AlphaDash":          "alpha_dash",
+	"AlphaNum":           "alpha_num",
+	"Array":              "array",
+	"Ascii":              "ascii",
+	"Before":             "before",
+	"BeforeOrEqual":      "before_or_equal",
+	"Between":            "between",
+	"Boolean":            "boolean",
+	"Confirmed":          "confirmed",
+	"CurrentPassword":    "current_password",
+	"Date":               "date",
+	"DateEquals":         "date_equals",
+	"DateFormat":         "date_format",
+	"Decimal":            "decimal",
+	"Declined":           "declined",
+	"DeclinedIf":         "declined_if",
+	"Different":          "different",
+	"Digits":             "digits",
+	"DigitsBetween":      "digits_between",
+	"Distinct":           "distinct",
+	"DoesntEndWith":      "doesnt_end_with",
+	"DoesntStartWith":    "doesnt_start_with",
+	"Email":              "email",
+	"EndsWith":           "ends_with",
+	"Exists":             "exists",
+	"File":               "file",
+	"Filled":             "filled",
+	"Gt":                 "gt",
+	"Gte":                "gte",
+	"HexColor":           "hex_color",
+	"Image":              "image",
+	"In":                 "in",
+	"Integer":            "integer",
+	"Ip":                 "ip",
+	"Ipv4":               "ipv4",
+	"Ipv6":               "ipv6",
+	"Json":               "json",
+	"List":               "list",
+	"Lowercase":          "lowercase",
+	"Lt":                 "lt",
+	"Lte":                "lte",
+	"MacAddress":         "mac_address",
+	"Max":                "max",
+	"MaxDigits":          "max_digits",
+	"Mimes":              "mimes",
+	"Mimetypes":          "mimetypes",
+	"Min":                "min",
+	"MinDigits":          "min_digits",
+	"MultipleOf":         "multiple_of",
+	"NotIn":              "not_in",
+	"NotRegex":           "not_regex",
+	"Numeric":            "numeric",
+	"Present":            "present",
+	"Prohibited":         "prohibited",
+	"Regex":              "regex",
+	"Required":           "required",
+	"RequiredIf":         "required_if",
+	"RequiredUnless":     "required_unless",
+	"RequiredWith":       "required_with",
+	"RequiredWithAll":    "required_with_all",
+	"RequiredWithout":    "required_without",
+	"RequiredWithoutAll": "required_without_all",
+	"Same":               "same",
+	"Size":               "size",
+	"StartsWith":         "starts_with",
+	"String":             "string",
+	"Timezone":           "timezone",
+	"Ulid":               "ulid",
+	"Unique":             "unique",
+	"Uppercase":          "uppercase",
+	"Url":                "url",
+	"Uuid":               "uuid",
 }
 
 // sizeRules have a message per kind of value (Validator::$sizeRules).
@@ -98,92 +107,101 @@ var sizeRules = []string{"Size", "Between", "Min", "Max", "Gt", "Lt", "Gte", "Lt
 
 // ruleMessages are Laravel's English lines (Illuminate/Translation/lang/en/validation.php).
 var ruleMessages = map[string]string{
-	"accepted":          "The :attribute field must be accepted.",
-	"after":             "The :attribute field must be a date after :date.",
-	"after_or_equal":    "The :attribute field must be a date after or equal to :date.",
-	"alpha":             "The :attribute field must only contain letters.",
-	"alpha_dash":        "The :attribute field must only contain letters, numbers, dashes, and underscores.",
-	"alpha_num":         "The :attribute field must only contain letters and numbers.",
-	"array":             "The :attribute field must be an array.",
-	"ascii":             "The :attribute field must only contain single-byte alphanumeric characters and symbols.",
-	"before":            "The :attribute field must be a date before :date.",
-	"before_or_equal":   "The :attribute field must be a date before or equal to :date.",
-	"between.array":     "The :attribute field must have between :min and :max items.",
-	"between.numeric":   "The :attribute field must be between :min and :max.",
-	"between.string":    "The :attribute field must be between :min and :max characters.",
-	"boolean":           "The :attribute field must be true or false.",
-	"confirmed":         "The :attribute field confirmation does not match.",
-	"date":              "The :attribute field must be a valid date.",
-	"date_equals":       "The :attribute field must be a date equal to :date.",
-	"date_format":       "The :attribute field must match the format :format.",
-	"decimal":           "The :attribute field must have :decimal decimal places.",
-	"declined":          "The :attribute field must be declined.",
-	"different":         "The :attribute field and :other must be different.",
-	"digits":            "The :attribute field must be :digits digits.",
-	"digits_between":    "The :attribute field must be between :min and :max digits.",
-	"distinct":          "The :attribute field has a duplicate value.",
-	"doesnt_start_with": "The :attribute field must not start with one of the following: :values.",
-	"email":             "The :attribute field must be a valid email address.",
-	"enum":              "The selected :attribute is invalid.",
-	"ends_with":         "The :attribute field must end with one of the following: :values.",
-	"exists":            "The selected :attribute is invalid.",
-	"file":              "The :attribute field must be a file.",
-	"filled":            "The :attribute field must have a value.",
-	"gt.array":          "The :attribute field must have more than :value items.",
-	"gt.numeric":        "The :attribute field must be greater than :value.",
-	"gt.string":         "The :attribute field must be greater than :value characters.",
-	"gte.array":         "The :attribute field must have :value items or more.",
-	"gte.numeric":       "The :attribute field must be greater than or equal to :value.",
-	"gte.string":        "The :attribute field must be greater than or equal to :value characters.",
-	"hex_color":         "The :attribute field must be a valid hexadecimal color.",
-	"image":             "The :attribute field must be an image.",
-	"in":                "The selected :attribute is invalid.",
-	"integer":           "The :attribute field must be an integer.",
-	"ip":                "The :attribute field must be a valid IP address.",
-	"ipv4":              "The :attribute field must be a valid IPv4 address.",
-	"ipv6":              "The :attribute field must be a valid IPv6 address.",
-	"json":              "The :attribute field must be a valid JSON string.",
-	"list":              "The :attribute field must be a list.",
-	"lowercase":         "The :attribute field must be lowercase.",
-	"lt.array":          "The :attribute field must have less than :value items.",
-	"lt.numeric":        "The :attribute field must be less than :value.",
-	"lt.string":         "The :attribute field must be less than :value characters.",
-	"lte.array":         "The :attribute field must not have more than :value items.",
-	"lte.numeric":       "The :attribute field must be less than or equal to :value.",
-	"lte.string":        "The :attribute field must be less than or equal to :value characters.",
-	"mac_address":       "The :attribute field must be a valid MAC address.",
-	"max.array":         "The :attribute field must not have more than :max items.",
-	"max.numeric":       "The :attribute field must not be greater than :max.",
-	"max.string":        "The :attribute field must not be greater than :max characters.",
-	"mimes":             "The :attribute field must be a file of type: :values.",
-	"mimetypes":         "The :attribute field must be a file of type: :values.",
-	"min.array":         "The :attribute field must have at least :min items.",
-	"min.numeric":       "The :attribute field must be at least :min.",
-	"min.string":        "The :attribute field must be at least :min characters.",
-	"multiple_of":       "The :attribute field must be a multiple of :value.",
-	"not_in":            "The selected :attribute is invalid.",
-	"not_regex":         "The :attribute field format is invalid.",
-	"numeric":           "The :attribute field must be a number.",
-	"present":           "The :attribute field must be present.",
-	"prohibited":        "The :attribute field is prohibited.",
-	"regex":             "The :attribute field format is invalid.",
-	"required":          "The :attribute field is required.",
-	"required_if":       "The :attribute field is required when :other is :value.",
-	"required_with":     "The :attribute field is required when :values is present.",
-	"required_without":  "The :attribute field is required when :values is not present.",
-	"current_password":  "The password is incorrect.",
-	"same":              "The :attribute field must match :other.",
-	"size.array":        "The :attribute field must contain :size items.",
-	"size.numeric":      "The :attribute field must be :size.",
-	"size.string":       "The :attribute field must be :size characters.",
-	"starts_with":       "The :attribute field must start with one of the following: :values.",
-	"string":            "The :attribute field must be a string.",
-	"timezone":          "The :attribute field must be a valid timezone.",
-	"ulid":              "The :attribute field must be a valid ULID.",
-	"unique":            "The :attribute has already been taken.",
-	"uppercase":         "The :attribute field must be uppercase.",
-	"url":               "The :attribute field must be a valid URL.",
-	"uuid":              "The :attribute field must be a valid UUID.",
+	"accepted":             "The :attribute field must be accepted.",
+	"accepted_if":          "The :attribute field must be accepted when :other is :value.",
+	"after":                "The :attribute field must be a date after :date.",
+	"after_or_equal":       "The :attribute field must be a date after or equal to :date.",
+	"alpha":                "The :attribute field must only contain letters.",
+	"alpha_dash":           "The :attribute field must only contain letters, numbers, dashes, and underscores.",
+	"alpha_num":            "The :attribute field must only contain letters and numbers.",
+	"array":                "The :attribute field must be an array.",
+	"ascii":                "The :attribute field must only contain single-byte alphanumeric characters and symbols.",
+	"before":               "The :attribute field must be a date before :date.",
+	"before_or_equal":      "The :attribute field must be a date before or equal to :date.",
+	"between.array":        "The :attribute field must have between :min and :max items.",
+	"between.numeric":      "The :attribute field must be between :min and :max.",
+	"between.string":       "The :attribute field must be between :min and :max characters.",
+	"boolean":              "The :attribute field must be true or false.",
+	"confirmed":            "The :attribute field confirmation does not match.",
+	"current_password":     "The password is incorrect.",
+	"date":                 "The :attribute field must be a valid date.",
+	"date_equals":          "The :attribute field must be a date equal to :date.",
+	"date_format":          "The :attribute field must match the format :format.",
+	"decimal":              "The :attribute field must have :decimal decimal places.",
+	"declined":             "The :attribute field must be declined.",
+	"declined_if":          "The :attribute field must be declined when :other is :value.",
+	"different":            "The :attribute field and :other must be different.",
+	"digits":               "The :attribute field must be :digits digits.",
+	"digits_between":       "The :attribute field must be between :min and :max digits.",
+	"distinct":             "The :attribute field has a duplicate value.",
+	"doesnt_end_with":      "The :attribute field must not end with one of the following: :values.",
+	"doesnt_start_with":    "The :attribute field must not start with one of the following: :values.",
+	"email":                "The :attribute field must be a valid email address.",
+	"ends_with":            "The :attribute field must end with one of the following: :values.",
+	"enum":                 "The selected :attribute is invalid.",
+	"exists":               "The selected :attribute is invalid.",
+	"file":                 "The :attribute field must be a file.",
+	"filled":               "The :attribute field must have a value.",
+	"gt.array":             "The :attribute field must have more than :value items.",
+	"gt.numeric":           "The :attribute field must be greater than :value.",
+	"gt.string":            "The :attribute field must be greater than :value characters.",
+	"gte.array":            "The :attribute field must have :value items or more.",
+	"gte.numeric":          "The :attribute field must be greater than or equal to :value.",
+	"gte.string":           "The :attribute field must be greater than or equal to :value characters.",
+	"hex_color":            "The :attribute field must be a valid hexadecimal color.",
+	"image":                "The :attribute field must be an image.",
+	"in":                   "The selected :attribute is invalid.",
+	"integer":              "The :attribute field must be an integer.",
+	"ip":                   "The :attribute field must be a valid IP address.",
+	"ipv4":                 "The :attribute field must be a valid IPv4 address.",
+	"ipv6":                 "The :attribute field must be a valid IPv6 address.",
+	"json":                 "The :attribute field must be a valid JSON string.",
+	"list":                 "The :attribute field must be a list.",
+	"lowercase":            "The :attribute field must be lowercase.",
+	"lt.array":             "The :attribute field must have less than :value items.",
+	"lt.numeric":           "The :attribute field must be less than :value.",
+	"lt.string":            "The :attribute field must be less than :value characters.",
+	"lte.array":            "The :attribute field must not have more than :value items.",
+	"lte.numeric":          "The :attribute field must be less than or equal to :value.",
+	"lte.string":           "The :attribute field must be less than or equal to :value characters.",
+	"mac_address":          "The :attribute field must be a valid MAC address.",
+	"max.array":            "The :attribute field must not have more than :max items.",
+	"max.file":             "The :attribute field must not be greater than :max kilobytes.",
+	"max.numeric":          "The :attribute field must not be greater than :max.",
+	"max.string":           "The :attribute field must not be greater than :max characters.",
+	"max_digits":           "The :attribute field must not have more than :max digits.",
+	"mimes":                "The :attribute field must be a file of type: :values.",
+	"mimetypes":            "The :attribute field must be a file of type: :values.",
+	"min.array":            "The :attribute field must have at least :min items.",
+	"min.numeric":          "The :attribute field must be at least :min.",
+	"min.string":           "The :attribute field must be at least :min characters.",
+	"min_digits":           "The :attribute field must have at least :min digits.",
+	"multiple_of":          "The :attribute field must be a multiple of :value.",
+	"not_in":               "The selected :attribute is invalid.",
+	"not_regex":            "The :attribute field format is invalid.",
+	"numeric":              "The :attribute field must be a number.",
+	"present":              "The :attribute field must be present.",
+	"prohibited":           "The :attribute field is prohibited.",
+	"regex":                "The :attribute field format is invalid.",
+	"required":             "The :attribute field is required.",
+	"required_if":          "The :attribute field is required when :other is :value.",
+	"required_unless":      "The :attribute field is required unless :other is in :values.",
+	"required_with":        "The :attribute field is required when :values is present.",
+	"required_with_all":    "The :attribute field is required when :values are present.",
+	"required_without":     "The :attribute field is required when :values is not present.",
+	"required_without_all": "The :attribute field is required when none of :values are present.",
+	"same":                 "The :attribute field must match :other.",
+	"size.array":           "The :attribute field must contain :size items.",
+	"size.numeric":         "The :attribute field must be :size.",
+	"size.string":          "The :attribute field must be :size characters.",
+	"starts_with":          "The :attribute field must start with one of the following: :values.",
+	"string":               "The :attribute field must be a string.",
+	"timezone":             "The :attribute field must be a valid timezone.",
+	"ulid":                 "The :attribute field must be a valid ULID.",
+	"unique":               "The :attribute has already been taken.",
+	"uppercase":            "The :attribute field must be uppercase.",
+	"url":                  "The :attribute field must be a valid URL.",
+	"uuid":                 "The :attribute field must be a valid UUID.",
 }
 
 // passes is validate<Rule>().
@@ -209,10 +227,23 @@ func (v *validator) passes(call ruleCall, key string, value any, present bool) b
 		return !slices.ContainsFunc(v.need(call, 1), func(other string) bool { return v.filledAt(other) }) || filled(value)
 	case "RequiredWithout":
 		return !slices.ContainsFunc(v.need(call, 1), func(other string) bool { return !v.filledAt(other) }) || filled(value)
+	case "RequiredWithAll":
+		return slices.ContainsFunc(v.need(call, 1), func(other string) bool { return !v.filledAt(other) }) || filled(value)
+	case "RequiredWithoutAll":
+		return slices.ContainsFunc(v.need(call, 1), func(other string) bool { return v.filledAt(other) }) || filled(value)
 	case "RequiredIf":
-		return !v.otherIs(call) || filled(value)
+		_, has := v.get(v.need(call, 2)[0])
+		return !has || !v.otherIs(call) || filled(value)
+	case "RequiredUnless":
+		return v.otherIs(call) || filled(value)
 	case "Prohibited":
 		return !filled(value)
+	case "AcceptedIf", "DeclinedIf":
+		if !v.otherIs(call) {
+			return true
+		}
+		call.name = strings.TrimSuffix(call.name, "If")
+		return v.passes(call, key, value, present)
 	case "Accepted":
 		return oneOf(value, "yes", "on", "1", int64(1), true, "true")
 	case "Declined":
@@ -249,7 +280,7 @@ func (v *validator) passes(call ruleCall, key string, value any, present bool) b
 		_, isList := value.([]any)
 		return isList
 	case "File", "Image", "Mimes", "Mimetypes":
-		// A request with a file stops before the rules (InputNotHere).
+		// An uploaded file has rules of its own (filePasses).
 		return false
 	case "Max", "Min", "Between", "Size":
 		return v.sizePasses(call, key, value)
@@ -306,6 +337,12 @@ func (v *validator) passes(call ruleCall, key string, value any, present bool) b
 	case "Digits":
 		n := count(call, 0, 1)
 		return scalarText(value) && allDigits(Str(value)) && len(Str(value)) == n
+	case "MinDigits":
+		n := count(call, 0, 1)
+		return scalarText(value) && allDigits(Str(value)) && len(Str(value)) >= n
+	case "MaxDigits":
+		n := count(call, 0, 1)
+		return scalarText(value) && allDigits(Str(value)) && len(Str(value)) <= n
 	case "DigitsBetween":
 		min, max := count(call, 0, 2), count(call, 1, 2)
 		if !scalarText(value) {
@@ -335,16 +372,16 @@ func (v *validator) passes(call ruleCall, key string, value any, present bool) b
 		return len(match[1]) >= min && len(match[1]) <= count(call, 1, 2)
 	case "MultipleOf":
 		return multipleOf(call, value)
-	case "StartsWith", "DoesntStartWith", "EndsWith":
+	case "StartsWith", "DoesntStartWith", "EndsWith", "DoesntEndWith":
 		if !scalarText(value) {
 			return false
 		}
 		has := strings.HasPrefix
-		if call.name == "EndsWith" {
+		if strings.HasSuffix(call.name, "EndWith") || call.name == "EndsWith" {
 			has = strings.HasSuffix
 		}
 		found := slices.ContainsFunc(v.need(call, 0), func(part string) bool { return part != "" && has(Str(value), part) })
-		return found != (call.name == "DoesntStartWith")
+		return found != strings.HasPrefix(call.name, "Doesnt")
 	case "Lowercase":
 		return isText && unchangedBy(MbStrToLower, text)
 	case "Uppercase":
@@ -427,7 +464,7 @@ func (v *validator) replaceParams(line, key string, call ruleCall) string {
 		return line
 	}
 	// cased is replaceWhileKeepingCase(): `:x`, `:X` and `:Xx`.
-	cased := func(names map[string]string) string {
+	casedPairs := func(names map[string]string) map[string]string {
 		pairs := map[string]string{}
 		for name, value := range names {
 			pairs[":"+name] = value
@@ -439,9 +476,10 @@ func (v *validator) replaceParams(line, key string, call ruleCall) string {
 			}
 		}
 
-		return strtr(line, pairs)
+		return pairs
 	}
-	listed := func(parts []string, glue string) string {
+	cased := func(names map[string]string) string { return strtr(line, casedPairs(names)) }
+	listedPairs := func(parts []string, glue string) map[string]string {
 		pairs := map[string]string{":values": strings.Join(parts, glue)}
 		if strings.Contains(line, ":VALUES") {
 			pairs[":VALUES"] = MbStrToUpper(pairs[":values"])
@@ -454,8 +492,9 @@ func (v *validator) replaceParams(line, key string, call ruleCall) string {
 			pairs[":Values"] = strings.Join(first, glue)
 		}
 
-		return strtr(line, pairs)
+		return pairs
 	}
+	listed := func(parts []string, glue string) string { return strtr(line, listedPairs(parts, glue)) }
 	param := func(i int) string {
 		if i < len(call.params) {
 			return call.params[i]
@@ -466,9 +505,9 @@ func (v *validator) replaceParams(line, key string, call ruleCall) string {
 	switch call.name {
 	case "Between", "DigitsBetween":
 		return each(":min", param(0), ":max", param(1))
-	case "Min":
+	case "Min", "MinDigits":
 		return each(":min", param(0))
-	case "Max":
+	case "Max", "MaxDigits":
 		return each(":max", param(0))
 	case "Size":
 		return each(":size", param(0))
@@ -483,11 +522,11 @@ func (v *validator) replaceParams(line, key string, call ruleCall) string {
 			return each(":decimal", param(0)+"-"+param(1))
 		}
 		return each(":decimal", param(0))
-	case "In", "NotIn", "StartsWith", "EndsWith", "DoesntStartWith":
+	case "In", "NotIn", "StartsWith", "EndsWith", "DoesntStartWith", "DoesntEndWith":
 		return listed(call.params, ", ")
 	case "Mimes", "Mimetypes":
 		return each(":values", strings.Join(call.params, ", "))
-	case "RequiredWith", "RequiredWithout":
+	case "RequiredWith", "RequiredWithAll", "RequiredWithout", "RequiredWithoutAll":
 		parts := make([]string, len(call.params))
 		for i, other := range call.params {
 			parts[i] = v.displayable(other)
@@ -495,7 +534,11 @@ func (v *validator) replaceParams(line, key string, call ruleCall) string {
 		return listed(parts, " / ")
 	case "Same", "Different":
 		return cased(map[string]string{"other": v.displayable(param(0))})
-	case "RequiredIf":
+	case "RequiredUnless":
+		pairs := casedPairs(map[string]string{"other": v.displayable(param(0))})
+		maps.Copy(pairs, listedPairs(call.params[1:], ", "))
+		return strtr(line, pairs)
+	case "AcceptedIf", "DeclinedIf", "RequiredIf":
 		other, _ := v.get(param(0))
 		return cased(map[string]string{"other": v.displayable(param(0)), "value": displayableValue(other)})
 	case "Gt", "Gte", "Lt", "Lte":
@@ -563,13 +606,11 @@ func (v *validator) filledAt(key string) bool {
 	return filled(value)
 }
 
-// otherIs is required_if's condition (parseDependentRuleParameters).
+// otherIs reports whether the field of the first argument has one of the values after it
+// (parseDependentRuleParameters and in_array). A field the request doesn't have is null.
 func (v *validator) otherIs(call ruleCall) bool {
 	params := v.need(call, 2)
-	other, has := v.get(params[0])
-	if !has {
-		return false
-	}
+	other, _ := v.get(params[0])
 	_, isBool := other.(bool)
 	toBool := isBool || slices.ContainsFunc(v.rules[params[0]], func(c ruleCall) bool { return !c.object && c.text == "boolean" })
 	for _, param := range params[1:] {

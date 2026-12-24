@@ -12,6 +12,34 @@ use laravel::prelude::*;
 use crate::http::{handlers, middleware};
 
 pub fn routes(route: &mut Router) {
+    // GET|HEAD api/bands
+    route.get("/bands", handlers::band_controller::index);
+    // DELETE api/bands/{band}/all
+    route.delete("/bands/{band}/all", handlers::band_controller::none);
+    // GET|HEAD api/bands/{band}/day
+    route.get("/bands/{band}/day", handlers::band_controller::day);
+    // PUT api/bands/{band}/given
+    route.put("/bands/{band}/given", handlers::band_controller::given);
+    // PATCH api/bands/{band}/keep
+    route.patch("/bands/{band}/keep", handlers::band_controller::keep);
+    // PATCH api/bands/{band}/leave
+    route.patch("/bands/{band}/leave", handlers::band_controller::leave);
+    // DELETE api/bands/{band}/skills
+    route.delete("/bands/{band}/skills", handlers::band_controller::clear);
+    // POST api/bands/{band}/skills
+    route.post("/bands/{band}/skills", handlers::band_controller::add);
+    // PUT api/bands/{band}/skills
+    route.put("/bands/{band}/skills", handlers::band_controller::sync);
+    // DELETE api/bands/{band}/skills/{skill}
+    route.delete("/bands/{band}/skills/{skill}", handlers::band_controller::detach);
+    // POST api/bands/{band}/skills/{skill}
+    route.post("/bands/{band}/skills/{skill}", handlers::band_controller::attach);
+    // PUT api/bands/{band}/together
+    route.put("/bands/{band}/together", handlers::band_controller::together);
+    // PATCH api/bands/{band}/toggle
+    route.patch("/bands/{band}/toggle", handlers::band_controller::toggle);
+    // PUT api/bands/{band}/trainings
+    route.put("/bands/{band}/trainings", handlers::band_controller::train);
     // PATCH api/barges/{barge}
     route.patch("/barges/{barge}", handlers::barge_controller::rename);
     // PATCH api/barges/{barge}/chests/{chest}
@@ -50,16 +78,82 @@ pub fn routes(route: &mut Router) {
     route.patch("/books/plain", handlers::dispatch::dispatch_books_plain);
     // PATCH api/books/{book}
     route.patch("/books/{book}", handlers::book_intake_controller::change);
+    // PATCH api/books/{book}/refile
+    route.patch("/books/{book}/refile", handlers::book_intake_controller::refile);
     // POST api/chests
     route.post("/chests", handlers::chest_controller::store);
     // PUT api/chests/{chest}
     route.put("/chests/{chest}", handlers::chest_controller::update);
     // PUT api/chests/{chest}/move
     route.put("/chests/{chest}/move", handlers::chest_controller::move_);
+    // GET|HEAD api/counts
+    route.get("/counts", handlers::parcel_count_controller::all);
+    // GET|HEAD api/counts/chosen
+    route.get("/counts/chosen", handlers::parcel_count_controller::chosen);
+    // GET|HEAD api/counts/depots/{depot}
+    route.get("/counts/depots/{depot}", handlers::parcel_count_controller::depot);
+    // GET|HEAD api/counts/depots/{depot}/loaded
+    route.get("/counts/depots/{depot}/loaded", handlers::parcel_count_controller::loaded);
+    // GET|HEAD api/counts/listed
+    route.get("/counts/listed", handlers::parcel_count_controller::listed);
+    // GET|HEAD api/counts/odd
+    route.get("/counts/odd", handlers::parcel_count_controller::odd);
+    // GET|HEAD api/counts/scoped
+    route.get("/counts/scoped", handlers::parcel_count_controller::scoped);
+    // POST api/hampers
+    route.post("/hampers", handlers::hamper_controller::store);
+    // POST api/hampers/book
+    route.post("/hampers/book", handlers::hamper_controller::book);
+    // POST api/hampers/crew
+    route.post("/hampers/crew", handlers::hamper_controller::crew);
+    // POST api/hampers/pack
+    route.post("/hampers/pack", handlers::hamper_controller::pack);
+    // POST api/hampers/recheck
+    route.post("/hampers/recheck", handlers::hamper_controller::recheck);
+    // POST api/hampers/seal
+    route.post("/hampers/seal", handlers::hamper_controller::seal);
+    // POST api/hampers/ship
+    route.post("/hampers/ship", handlers::hamper_controller::ship);
+    // POST api/hampers/weigh
+    route.post("/hampers/weigh", handlers::hamper_controller::weigh);
+    // GET|HEAD api/keys/asked
+    route.get("/keys/asked", handlers::text_key_controller::asked);
+    // GET|HEAD api/keys/asked-found
+    route.get("/keys/asked-found", handlers::text_key_controller::asked_found);
+    // GET|HEAD api/keys/asked-shelf
+    route.get("/keys/asked-shelf", handlers::text_key_controller::asked_shelf);
+    // GET|HEAD api/keys/below/{text}
+    route.get("/keys/below/{text}", handlers::text_key_controller::below);
+    // GET|HEAD api/keys/bound/{book}
+    route.get("/keys/bound/{book}", handlers::text_key_controller::bound);
+    // GET|HEAD api/keys/either/{text}
+    route.get("/keys/either/{text}", handlers::text_key_controller::either);
+    // GET|HEAD api/keys/found/{text}
+    route.get("/keys/found/{text}", handlers::text_key_controller::found);
+    // GET|HEAD api/keys/listed
+    route.get("/keys/listed", handlers::text_key_controller::listed);
+    // GET|HEAD api/keys/maybe
+    route.get("/keys/maybe", handlers::text_key_controller::maybe);
+    // GET|HEAD api/keys/other/{text}
+    route.get("/keys/other/{text}", handlers::text_key_controller::other);
+    // GET|HEAD api/keys/same/{text}
+    route.get("/keys/same/{text}", handlers::text_key_controller::same);
+    // GET|HEAD api/keys/shelf/{text}
+    route.get("/keys/shelf/{text}", handlers::text_key_controller::shelf);
+    // GET|HEAD api/keys/sure/{text}
+    route.get("/keys/sure/{text}", handlers::text_key_controller::sure);
     // GET|HEAD api/pages/books
     route.get("/pages/books", handlers::book_page_controller::books);
+    // GET|HEAD api/pages/busy
+    route.get("/pages/busy", handlers::book_page_controller::busy);
+    // GET|HEAD api/pages/counted
+    route.get("/pages/counted", handlers::book_page_controller::counted);
+    // GET|HEAD api/pages/found
+    route.get("/pages/found", handlers::book_page_controller::found);
     // GET|HEAD api/pages/kept
     route.get("/pages/kept", handlers::book_page_controller::kept);
+    // GET|HEAD api/pages/like
+    route.get("/pages/like", handlers::book_page_controller::like);
     // GET|HEAD api/pages/own
     route.get("/pages/own", handlers::book_page_controller::own);
     // GET|HEAD api/pages/rest
@@ -68,8 +162,42 @@ pub fn routes(route: &mut Router) {
     route.get("/pages/shelves/{shelf}", handlers::book_page_controller::json);
     // GET|HEAD api/pages/simple
     route.get("/pages/simple", handlers::book_page_controller::simple);
+    // PUT api/panniers/{pannier}
+    route.put("/panniers/{pannier}", handlers::satchel_controller::swap);
+    // PUT api/panniers/{pannier}/strap
+    route.put("/panniers/{pannier}/strap", handlers::satchel_controller::strap);
+    // POST api/parcels
+    route.post("/parcels", handlers::parcel_form_controller::store);
+    // POST api/parcels/open
+    route.post("/parcels/open", handlers::parcel_form_controller::open);
+    // GET|HEAD|PUT api/parcels/{parcel}
+    route.on(&[Method::GET, Method::PUT], "/parcels/open", handlers::dispatch::dispatch_parcels_open);
+    // GET|HEAD api/parcels/{parcel}
+    route.get("/parcels/{parcel}", handlers::parcel_form_controller::show);
+    // PUT api/parcels/{parcel}
+    route.put("/parcels/{parcel}", handlers::parcel_form_controller::change);
     // GET|HEAD api/rooms/{room}
     route.get("/rooms/{room}", handlers::shelf_controller::room);
+    // POST api/satchels
+    route.post("/satchels", handlers::satchel_controller::store);
+    // POST api/satchels/carry
+    route.post("/satchels/carry", handlers::satchel_controller::carry);
+    // PUT api/satchels/{satchel}
+    route.put("/satchels/carry", handlers::dispatch::dispatch_satchels_carry);
+    // POST api/satchels/open
+    route.post("/satchels/open", handlers::satchel_controller::open);
+    // PUT api/satchels/{satchel}
+    route.put("/satchels/open", handlers::dispatch::dispatch_satchels_open);
+    // POST api/satchels/send
+    route.post("/satchels/send", handlers::satchel_controller::send);
+    // PUT api/satchels/{satchel}
+    route.put("/satchels/send", handlers::dispatch::dispatch_satchels_send);
+    // POST api/satchels/wear
+    route.post("/satchels/wear", handlers::satchel_controller::wear);
+    // PUT api/satchels/{satchel}
+    route.put("/satchels/wear", handlers::dispatch::dispatch_satchels_wear);
+    // PUT api/satchels/{satchel}
+    route.put("/satchels/{satchel}", handlers::satchel_controller::change);
     // GET|HEAD api/shelves
     route.get("/shelves", handlers::shelf_controller::index);
     // POST api/shelves
@@ -80,6 +208,8 @@ pub fn routes(route: &mut Router) {
     route.patch("/shelves/{shelf}", handlers::shelf_controller::rename);
     // GET|HEAD api/shelves/{shelf}/accepted
     route.get("/shelves/{shelf}/accepted", handlers::shelf_controller::accepted);
+    // POST api/shelves/{shelf}/books
+    route.post("/shelves/{shelf}/books", handlers::book_intake_controller::shelve);
     // GET|HEAD api/shelves/{shelf}/full
     route.get("/shelves/{shelf}/full", handlers::shelf_controller::full);
     // GET|HEAD api/shelves/{shelf}/inside

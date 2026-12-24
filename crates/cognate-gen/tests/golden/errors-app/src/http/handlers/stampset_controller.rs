@@ -18,10 +18,10 @@ use crate::models::*;
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a time column whose cast status is unknown at app/Http/Controllers/StampsetController.php:38
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn format_read(Params(formatset_key): Params<i64>) -> laravel::Result<Response> {
-    let formatset = match Formatset::find(formatset_key).await? {
+pub async fn format_read(Params(formatset_key): Params<String>) -> laravel::Result<Response> {
+    let formatset = match Formatset::query().filter(Formatset::id.eq(crate::php::int_key(formatset_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Formatset", crate::php::model_ids(&formatset_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Formatset", crate::php::model_ids(&formatset_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/StampsetController.php:38, isn't translated (see cognate/report.json)"));
 }

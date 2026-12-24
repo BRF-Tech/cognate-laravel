@@ -43,7 +43,7 @@ func ShelfControllerBooks(r *web.Request, params []string) *web.Response {
 			}
 			cognate_go4 = php.Object{{Key: "id", Value: cognate_go5.ID}, {Key: "name", Value: cognate_go5.Name}, {Key: "room", Value: cognate_go7}, {Key: "made", Value: php.Object{{Key: "at", Value: cognate_go5.CreatedAt}}}}
 		}
-		cognate_go2 = append(cognate_go2, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "long", Value: cognate_item.Pages > int64(300)}, {Key: "shelf", Value: cognate_go4}})
+		cognate_go2 = append(cognate_go2, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "binding", Value: php.CaseValue(cognate_item.Binding, "App\\Enums\\Binding", "cloth", "half-calf")}, {Key: "kept", Value: php.Object{{Key: "wear", Value: php.CaseValueOrNull(cognate_item.Wear, "App\\Enums\\Wear", "new", "worn")}}}, {Key: "long", Value: cognate_item.Pages > int64(300)}, {Key: "shelf", Value: cognate_go4}})
 	}
 	return php.JSONResponse(php.Object{{Key: "data", Value: cognate_go2}}, 200)
 }
@@ -54,16 +54,17 @@ func ShelfControllerBooks(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerRoom(r *web.Request, params []string) *web.Response {
-	room_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Room", params[0]))
-	}
+	room_key := params[0]
 	_ = room_key
-	cognate_go1, err := php.Bind[models.Room](r, room_key, "App\\Models\\Room")
+	cognate_go1, err := php.IntKey(r, room_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	room := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Room]().Where("id", "=", cognate_go1), room_key, "App\\Models\\Room")
+	if err != nil {
+		return web.Fail(err)
+	}
+	room := cognate_go2
 	_ = room
 	return php.JSONResponse(php.Object{{Key: "data", Value: room}}, 200)
 }
@@ -85,7 +86,7 @@ func ShelfControllerIndex(r *web.Request, params []string) *web.Response {
 	for _, cognate_item := range cognate_resource {
 		cognate_go3 := []any{}
 		for _, cognate_item := range cognate_item.Books {
-			cognate_go3 = append(cognate_go3, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "long", Value: cognate_item.Pages > int64(300)}})
+			cognate_go3 = append(cognate_go3, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "binding", Value: php.CaseValue(cognate_item.Binding, "App\\Enums\\Binding", "cloth", "half-calf")}, {Key: "kept", Value: php.Object{{Key: "wear", Value: php.CaseValueOrNull(cognate_item.Wear, "App\\Enums\\Wear", "new", "worn")}}}, {Key: "long", Value: cognate_item.Pages > int64(300)}})
 		}
 		cognate_go2 = append(cognate_go2, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "name", Value: cognate_item.Name}, {Key: "books", Value: cognate_go3}, {Key: "made", Value: php.Object{{Key: "at", Value: cognate_item.CreatedAt}}}})
 	}
@@ -121,16 +122,17 @@ func ShelfControllerStore(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerShow(r *web.Request, params []string) *web.Response {
-	shelf_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Shelf", params[0]))
-	}
+	shelf_key := params[0]
 	_ = shelf_key
-	cognate_go1, err := php.Bind[models.Shelf](r, shelf_key, "App\\Models\\Shelf")
+	cognate_go1, err := php.IntKey(r, shelf_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	shelf := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Shelf]().Where("id", "=", cognate_go1), shelf_key, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go2
 	_ = shelf
 	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "id", Value: shelf.ID}, {Key: "name", Value: shelf.Name}, {Key: "made", Value: php.Object{{Key: "at", Value: shelf.CreatedAt}}}}}}, 200)
 }
@@ -141,35 +143,36 @@ func ShelfControllerShow(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerRename(r *web.Request, params []string) *web.Response {
-	shelf_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Shelf", params[0]))
-	}
+	shelf_key := params[0]
 	_ = shelf_key
-	cognate_go1, err := php.Bind[models.Shelf](r, shelf_key, "App\\Models\\Shelf")
+	cognate_go1, err := php.IntKey(r, shelf_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	shelf := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Shelf]().Where("id", "=", cognate_go1), shelf_key, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go2
 	_ = shelf
 	data, err := inputs.ValidateShelfRenameInput(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	_ = data
-	cognate_go2 := db.Values{}
-	cognate_go3 := false
-	cognate_go5 := php.InputExact[string](data, "name", false)
-	cognate_go2["name"] = cognate_go5
-	cognate_go3 = cognate_go3 || cognate_go5 != shelf.Name
-	if cognate_go3 {
-		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
-		if _, err := model.Query[models.Shelf]().Where("id", "=", shelf.ID).Update(r, cognate_go2); err != nil {
+	cognate_go3 := db.Values{}
+	cognate_go4 := false
+	cognate_go6 := php.InputExact[string](data, "name", false)
+	cognate_go3["name"] = cognate_go6
+	cognate_go4 = cognate_go4 || cognate_go6 != shelf.Name
+	if cognate_go4 {
+		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3["updated_at"] = cognate_go7
+		if _, err := model.Query[models.Shelf]().Where("id", "=", shelf.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
 		}
-		shelf.Name = cognate_go5
-		shelf.UpdatedAt = php.FromDB(cognate_go6)
+		shelf.Name = cognate_go6
+		shelf.UpdatedAt = php.FromDB(cognate_go7)
 	}
 	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "id", Value: shelf.ID}, {Key: "name", Value: shelf.Name}, {Key: "made", Value: php.Object{{Key: "at", Value: shelf.CreatedAt}}}}}}, 200)
 }
@@ -180,16 +183,17 @@ func ShelfControllerRename(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerAccepted(r *web.Request, params []string) *web.Response {
-	shelf_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Shelf", params[0]))
-	}
+	shelf_key := params[0]
 	_ = shelf_key
-	cognate_go1, err := php.Bind[models.Shelf](r, shelf_key, "App\\Models\\Shelf")
+	cognate_go1, err := php.IntKey(r, shelf_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	shelf := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Shelf]().Where("id", "=", cognate_go1), shelf_key, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go2
 	_ = shelf
 	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "id", Value: shelf.ID}, {Key: "name", Value: shelf.Name}, {Key: "made", Value: php.Object{{Key: "at", Value: shelf.CreatedAt}}}}}}, 202)
 }
@@ -200,35 +204,36 @@ func ShelfControllerAccepted(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerFull(r *web.Request, params []string) *web.Response {
-	shelf_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Shelf", params[0]))
-	}
+	shelf_key := params[0]
 	_ = shelf_key
-	cognate_go1, err := php.Bind[models.Shelf](r, shelf_key, "App\\Models\\Shelf")
+	cognate_go1, err := php.IntKey(r, shelf_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	shelf := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Shelf]().Where("id", "=", cognate_go1), shelf_key, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go2
 	_ = shelf
-	cognate_go2, err := php.Load(r, shelf, "room", "books")
+	cognate_go3, err := php.Load(r, shelf, "room", "books")
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_resource := cognate_go2
+	cognate_resource := cognate_go3
 	_ = cognate_resource
-	cognate_go3 := cognate_resource.Room
-	var cognate_go4 any
-	if cognate_go3 != nil {
-		cognate_go5 := *cognate_go3
-		_ = cognate_go5
-		cognate_go4 = cognate_go5
+	cognate_go4 := cognate_resource.Room
+	var cognate_go5 any
+	if cognate_go4 != nil {
+		cognate_go6 := *cognate_go4
+		_ = cognate_go6
+		cognate_go5 = cognate_go6
 	}
-	cognate_go6 := []any{}
+	cognate_go7 := []any{}
 	for _, cognate_item := range cognate_resource.Books {
-		cognate_go6 = append(cognate_go6, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "long", Value: cognate_item.Pages > int64(300)}})
+		cognate_go7 = append(cognate_go7, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "binding", Value: php.CaseValue(cognate_item.Binding, "App\\Enums\\Binding", "cloth", "half-calf")}, {Key: "kept", Value: php.Object{{Key: "wear", Value: php.CaseValueOrNull(cognate_item.Wear, "App\\Enums\\Wear", "new", "worn")}}}, {Key: "long", Value: cognate_item.Pages > int64(300)}})
 	}
-	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "id", Value: cognate_resource.ID}, {Key: "name", Value: cognate_resource.Name}, {Key: "room", Value: cognate_go4}, {Key: "books", Value: cognate_go6}, {Key: "made", Value: php.Object{{Key: "at", Value: cognate_resource.CreatedAt}}}}}}, 200)
+	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "id", Value: cognate_resource.ID}, {Key: "name", Value: cognate_resource.Name}, {Key: "room", Value: cognate_go5}, {Key: "books", Value: cognate_go7}, {Key: "made", Value: php.Object{{Key: "at", Value: cognate_resource.CreatedAt}}}}}}, 200)
 }
 
 // ShelfControllerInside is PHP's `App\Http\Controllers\ShelfController@inside` (app/Http/Controllers/ShelfController.php:59).
@@ -237,16 +242,17 @@ func ShelfControllerFull(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerInside(r *web.Request, params []string) *web.Response {
-	shelf_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Shelf", params[0]))
-	}
+	shelf_key := params[0]
 	_ = shelf_key
-	cognate_go1, err := php.Bind[models.Shelf](r, shelf_key, "App\\Models\\Shelf")
+	cognate_go1, err := php.IntKey(r, shelf_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	shelf := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Shelf]().Where("id", "=", cognate_go1), shelf_key, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go2
 	_ = shelf
 	return php.JSONResponse(php.Object{{Key: "shelf", Value: php.Object{{Key: "id", Value: shelf.ID}, {Key: "name", Value: shelf.Name}, {Key: "made", Value: php.Object{{Key: "at", Value: shelf.CreatedAt}}}}}}, 200)
 }
@@ -257,31 +263,32 @@ func ShelfControllerInside(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerLoaded(r *web.Request, params []string) *web.Response {
-	shelf_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Shelf", params[0]))
-	}
+	shelf_key := params[0]
 	_ = shelf_key
-	cognate_go1, err := php.Bind[models.Shelf](r, shelf_key, "App\\Models\\Shelf")
+	cognate_go1, err := php.IntKey(r, shelf_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	shelf := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Shelf]().Where("id", "=", cognate_go1), shelf_key, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go2
 	_ = shelf
-	cognate_go2, err := php.Load(r, shelf, "room")
+	cognate_go3, err := php.Load(r, shelf, "room")
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_shelf_0 := cognate_go2
+	cognate_shelf_0 := cognate_go3
 	_ = cognate_shelf_0
-	cognate_go3 := cognate_shelf_0.Room
-	var cognate_go4 any
-	if cognate_go3 != nil {
-		cognate_go5 := *cognate_go3
-		_ = cognate_go5
-		cognate_go4 = cognate_go5
+	cognate_go4 := cognate_shelf_0.Room
+	var cognate_go5 any
+	if cognate_go4 != nil {
+		cognate_go6 := *cognate_go4
+		_ = cognate_go6
+		cognate_go5 = cognate_go6
 	}
-	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "id", Value: cognate_shelf_0.ID}, {Key: "name", Value: cognate_shelf_0.Name}, {Key: "room", Value: cognate_go4}, {Key: "made", Value: php.Object{{Key: "at", Value: cognate_shelf_0.CreatedAt}}}}}}, 200)
+	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "id", Value: cognate_shelf_0.ID}, {Key: "name", Value: cognate_shelf_0.Name}, {Key: "room", Value: cognate_go5}, {Key: "made", Value: php.Object{{Key: "at", Value: cognate_shelf_0.CreatedAt}}}}}}, 200)
 }
 
 // ShelfControllerMore is PHP's `App\Http\Controllers\ShelfController@more` (app/Http/Controllers/ShelfController.php:64).
@@ -290,16 +297,17 @@ func ShelfControllerLoaded(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerMore(r *web.Request, params []string) *web.Response {
-	shelf_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Shelf", params[0]))
-	}
+	shelf_key := params[0]
 	_ = shelf_key
-	cognate_go1, err := php.Bind[models.Shelf](r, shelf_key, "App\\Models\\Shelf")
+	cognate_go1, err := php.IntKey(r, shelf_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	shelf := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Shelf]().Where("id", "=", cognate_go1), shelf_key, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go2
 	_ = shelf
 	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "id", Value: shelf.ID}, {Key: "name", Value: shelf.Name}, {Key: "made", Value: php.Object{{Key: "at", Value: shelf.CreatedAt}}}}}, {Key: "meta", Value: php.Object{{Key: "kind", Value: "shelf"}}}}, 200)
 }

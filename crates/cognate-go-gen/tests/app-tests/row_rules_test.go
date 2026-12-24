@@ -92,13 +92,7 @@ func TestRowRulesOnSQLite(t *testing.T) {
 }
 
 func TestRowRulesOnPostgreSQL(t *testing.T) {
-	url := os.Getenv("COGNATE_TEST_PG_URL")
-	if url == "" {
-		t.Skip("COGNATE_TEST_PG_URL isn't set")
-	}
-	if !explicitDatabase(url) {
-		t.Fatal("COGNATE_TEST_PG_URL must be a PostgreSQL URL with an explicit host and database")
-	}
+	url := postgresURL(t)
 	checkRowRules(t, 3, url, postgres.Driver, arrayInUnique)
 }
 

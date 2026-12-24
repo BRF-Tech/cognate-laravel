@@ -165,7 +165,10 @@ func input(r *web.Request) (Object, string) {
 		media, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
 		if strings.EqualFold(strings.TrimSpace(media), "multipart/form-data") {
 			_, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-			source, why = multipartBody(r, params["boundary"])
+			var files []*File
+			if source, files, why = multipartBody(r, params["boundary"]); why == "" && len(files) > 0 {
+				why = withFiles
+			}
 		} else {
 			raw, _ := r.PeekBody(maxBody)
 			source = ParseStr(string(raw))
@@ -231,6 +234,17 @@ func InputInteger(v *any, def int64) int64 {
 	}
 
 	return JSONInt(*v)
+}
+
+// InputFilled is $request->filled($key) (Laravel 13 InteractsWithData::isEmptyString): the input is
+// there and isn't null or text trim() leaves empty. false and an empty list are values.
+func InputFilled(v *any) bool {
+	if v == nil || *v == nil {
+		return false
+	}
+	text, ok := (*v).(string)
+
+	return !ok || strings.Trim(text, " \n\r\t\v\x00") != ""
 }
 
 // InputText is $request->input($key) read as text: nil when missing, null or empty (after the
@@ -311,44 +325,61 @@ func keepMultipart(r *web.Request) *web.Request {
 // multipartBody is a multipart POST's $_POST: its text fields, each name read as parse_str()
 // reads a key (PHP's rfc1867 parser registers them as its query parser does), in the body's
 // order. A file part goes into PHP's $_FILES, and $request->all() reads files with the input
-// (mergeFilesWithInput): not read here, nor a body over post_max_size or one Go's reader can't
-// read. A part with an empty filename is a file input left empty (no file, no field).
-func multipartBody(r *web.Request, boundary string) (Object, string) {
+// (mergeFilesWithInput): the second result. A body over post_max_size or one Go's reader can't
+// read isn't read here. A part with an empty filename is a file input left empty (no file, no field).
+func multipartBody(r *web.Request, boundary string) (Object, []*File, string) {
 	raw, ok := r.Context().Value(multipartKey{}).([]byte)
 	switch {
 	case !ok:
-		return nil, "a multipart body the route check didn't keep"
+		return nil, nil, "a multipart body the route check didn't keep"
 	case len(raw) > maxBody:
-		return nil, "a multipart body over PHP's post_max_size"
+		return nil, nil, "a multipart body over PHP's post_max_size"
 	}
 	reader := multipart.NewReader(bytes.NewReader(raw), boundary)
 	var pairs []string
+	var files []*File
 	for {
 		part, err := reader.NextRawPart()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return nil, "a multipart body Go's reader can't read"
+			return nil, nil, unreadMultipart
 		}
 		_, params, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
 		if err != nil {
-			return nil, "a multipart part whose Content-Disposition Go's reader can't read"
+			return nil, nil, "a multipart part whose Content-Disposition Go's reader can't read"
 		}
 		if filename, file := params["filename"]; file {
 			if filename != "" {
-				return nil, "a multipart body with a file (PHP's all() reads files with the input)"
+				data, err := io.ReadAll(part)
+				if err != nil {
+					return nil, nil, unreadMultipart
+				}
+				// PHP keeps the name after the last slash of either kind.
+				name := filename[strings.LastIndexAny(filename, `/\`)+1:]
+				files = append(files, &File{Name: name, Data: data, key: params["name"]})
 			}
 			continue
 		}
 		value, err := io.ReadAll(part)
 		if err != nil {
-			return nil, "a multipart body Go's reader can't read"
+			return nil, nil, unreadMultipart
 		}
 		pairs = append(pairs, url.QueryEscape(params["name"])+"="+url.QueryEscape(string(value)))
 	}
 
-	return ParseStr(strings.Join(pairs, "&")), ""
+	return ParseStr(strings.Join(pairs, "&")), files, ""
+}
+
+const unreadMultipart = "a multipart body Go's reader can't read"
+
+// uploads are the files of the request's multipart body.
+func uploads(r *web.Request) ([]*File, string) {
+	_, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	_, files, why := multipartBody(r, params["boundary"])
+
+	return files, why
 }
 
 // parseCheck reads the body before routing. PHP can continue with an empty

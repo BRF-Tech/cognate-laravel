@@ -68,4 +68,8 @@ func Web(route *routing.Router, _ *config.Config) {
 	route.Get("/ledger-givers", php.Params(handlers.LedgerControllerGivers)).Name("ledger.givers")
 	// GET|HEAD ledger/{page} (App\Http\Controllers\LedgerController@show)
 	route.Get("/ledger/{page}", php.Params(handlers.LedgerControllerShow, "page")).Name("ledger.show")
+	// POST stops (App\Http\Controllers\StopController@store)
+	route.Post("/stops", php.Params(handlers.StopControllerStore))
+	// GET|HEAD stops/{why} (App\Http\Controllers\StopController@stop)
+	route.Get("/stops/{why}", php.Params(handlers.StopControllerStop, "why"))
 }

@@ -15,6 +15,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -212,6 +214,23 @@ func TestCarbonFormatLikePHP(t *testing.T) {
 		if got := CarbonFormat(c.at, c.format); got != c.want {
 			t.Errorf("%s format(%q) = %q; want %q", c.zone, c.format, got, c.want)
 		}
+	}
+}
+
+func TestInputFilledLikePHP(t *testing.T) {
+	for _, c := range []struct {
+		in   any
+		want bool
+	}{
+		{nil, false}, {"", false}, {" \t\n\r\v\x00", false}, {"\u00a0", true}, {"0", true},
+		{int64(0), true}, {false, true}, {[]any{}, true}, {Object{}, true},
+	} {
+		if got := InputFilled(&c.in); got != c.want {
+			t.Errorf("InputFilled(%#v) = %v", c.in, got)
+		}
+	}
+	if InputFilled(nil) {
+		t.Error("a key the request doesn't have is filled")
 	}
 }
 
@@ -1120,7 +1139,7 @@ func TestNativeCSRFInputPrecedence(t *testing.T) {
 			body, query, header := sub(c.body), sub(c.query), sub(c.header)
 			action := false
 			stack := web.Stack{middleware.ValidateCSRFToken{}}
-			WrapNativeCSRF(stack)
+			WrapNativeCSRF(stack, CSRFRules{})
 			handle := web.Handler(func(r *web.Request) *web.Response {
 				action = true
 				raw, err := io.ReadAll(r.Body)
@@ -1155,10 +1174,74 @@ func TestNativeCSRFInputPrecedence(t *testing.T) {
 	}
 }
 
+// The app's own configuration decides as PHP's middleware does with it: the status, and whether a
+// passed request sends XSRF-TOKEN.
+func TestNativeCSRFKeepsTheAppsConfiguration(t *testing.T) {
+	major := LaravelMajor
+	t.Cleanup(func() { LaravelMajor = major })
+	LaravelMajor = 13
+	for _, c := range []struct {
+		name   string
+		check  middleware.ValidateCSRFToken
+		rules  CSRFRules
+		site   string
+		token  bool
+		want   int
+		cookie bool
+	}{
+		{"origin only", middleware.ValidateCSRFToken{OriginOnly: true}, CSRFRules{}, "same-origin", false, 204, false},
+		{"origin only", middleware.ValidateCSRFToken{OriginOnly: true}, CSRFRules{}, "cross-site", true, 403, false},
+		{"origin only", middleware.ValidateCSRFToken{OriginOnly: true}, CSRFRules{}, "", true, 403, false},
+		{"same site", middleware.ValidateCSRFToken{AllowSameSite: true}, CSRFRules{}, "same-site", false, 204, true},
+		{"same site", middleware.ValidateCSRFToken{AllowSameSite: true}, CSRFRules{}, "cross-site", false, 419, false},
+		{"default", middleware.ValidateCSRFToken{}, CSRFRules{}, "same-site", false, 419, false},
+		{"except", middleware.ValidateCSRFToken{Except: []string{"form/*"}}, CSRFRules{}, "cross-site", false, 204, true},
+		{"except the URL", middleware.ValidateCSRFToken{Except: []string{"http://example.com/form/*"}}, CSRFRules{}, "cross-site", false, 204, true},
+		{"except another", middleware.ValidateCSRFToken{Except: []string{"form"}}, CSRFRules{}, "cross-site", false, 419, false},
+		{"no cookie", middleware.ValidateCSRFToken{}, CSRFRules{NoCookie: true}, "same-origin", false, 204, false},
+		{"no cookie", middleware.ValidateCSRFToken{}, CSRFRules{NoCookie: true}, "cross-site", true, 204, false},
+		{"no cookie", middleware.ValidateCSRFToken{}, CSRFRules{NoCookie: true}, "cross-site", false, 419, false},
+		{"unread", middleware.ValidateCSRFToken{}, CSRFRules{Unread: "computed"}, "same-origin", true, 501, false},
+	} {
+		s := session.New("", nil)
+		stack := web.Stack{c.check}
+		WrapNativeCSRF(stack, c.rules)
+		action := false
+		handle := web.Handler(func(*web.Request) *web.Response {
+			action = true
+			return web.NoContent()
+		}).Through(stack...)
+		kernel := web.Kernel{
+			Handler: func(r *web.Request) *web.Response {
+				r.SetSession(s)
+				return handle(r)
+			},
+			Errors: web.Errors{Render: Render},
+		}
+		req := httptest.NewRequest(http.MethodPost, "/form/one", nil)
+		req.Header.Set("Accept", "application/json")
+		if c.site != "" {
+			req.Header.Set("Sec-Fetch-Site", c.site)
+		}
+		if c.token {
+			req.Header.Set("X-CSRF-TOKEN", s.Token())
+		}
+		out := httptest.NewRecorder()
+		kernel.ServeHTTP(out, req)
+		cookie := false
+		for _, v := range out.Result().Cookies() {
+			cookie = cookie || v.Name == "XSRF-TOKEN"
+		}
+		if out.Code != c.want || action != (c.want == 204) || cookie != c.cookie {
+			t.Errorf("%s, site %q, token %v: got %d, action=%v, cookie=%v", c.name, c.site, c.token, out.Code, action, cookie)
+		}
+	}
+}
+
 func TestNativeCSRFPrecognition(t *testing.T) {
 	s := session.New("", nil)
 	stack := web.Stack{web.HandlePrecognitiveRequests{}, middleware.ValidateCSRFToken{}}
-	WrapNativeCSRF(stack)
+	WrapNativeCSRF(stack, CSRFRules{})
 	handle := web.Handler(func(r *web.Request) *web.Response {
 		if !r.IsPrecognitive() {
 			t.Error("the action lost its precognitive state")
@@ -1195,7 +1278,7 @@ func TestNativeCSRFThroughTheKernel(t *testing.T) {
 
 	serve := func(check middleware.ValidateCSRFToken, action web.Handler, site, accept string, valid bool) *httptest.ResponseRecorder {
 		stack := web.Stack{check}
-		WrapNativeCSRF(stack)
+		WrapNativeCSRF(stack, CSRFRules{})
 		handle := action.Through(stack...)
 		s := session.New("", nil)
 		kernel := web.Kernel{
@@ -1470,7 +1553,7 @@ func TestIntBindingsLikePHP(t *testing.T) {
 		{[]any{[]any{int64(1), int64(2)}}, "", "InvalidArgumentException"},
 		{"x", "", "TypeError"},
 	} {
-		got, err := IntBindings(c.in, 64)
+		got, err := intBindings(db.Postgres, c.in, 64)
 		if c.err != "" {
 			e, ok := err.(*Exception)
 			if !ok || !e.InstanceOf(c.err) {
@@ -1482,7 +1565,7 @@ func TestIntBindingsLikePHP(t *testing.T) {
 			t.Errorf("IntBindings(%#v) = %s %v, PHP binds %s", c.in, JSONEncode(got, 0), err, c.want)
 		}
 	}
-	if _, err := IntBindings([]any{int64(3000000000)}, 32); err == nil {
+	if _, err := intBindings(db.Postgres, []any{int64(3000000000)}, 32); err == nil {
 		t.Error("a value past a 4-byte column: no error")
 	}
 }
@@ -4413,5 +4496,109 @@ func TestFloatWritersLikePHP(t *testing.T) {
 	}
 	if len(floatAnswers) != 47 {
 		t.Errorf("%d rows; want 47", len(floatAnswers))
+	}
+}
+
+func TestIntKey(t *testing.T) {
+	for _, c := range []struct {
+		dialect db.Dialect
+		in      any
+		op      string
+		want    any
+		stopped bool
+	}{
+		{db.SQLite, "1.0", "eq", "1.0", false},
+		{db.SQLite, 10.0, "eq", "10", false},
+		{db.SQLite, nil, "ne", nil, false},
+		{db.SQLite, true, "eq", int64(1), false},
+		{db.Postgres, " 1\n", "eq", int64(1), false},
+		{db.Postgres, "+1", "eq", int64(1), false},
+		{db.Postgres, "-01", "lt", int64(-1), false},
+		{db.Postgres, "0x1f", "eq", nil, true},
+		{db.Postgres, "1_000", "eq", nil, true},
+		{db.MySQL, "-12", "eq", int64(-12), false},
+		{db.MySQL, "1abc", "eq", nil, true},
+		{db.MySQL, "+1", "eq", nil, true},
+		{db.SQLite, []any{int64(1)}, "eq", nil, true},
+	} {
+		got, err := intKey(c.dialect, c.in, 64, c.op)
+		if c.stopped != failsClosed(err) || (!c.stopped && err != nil) || got != c.want {
+			t.Errorf("%v %#v: %#v %v, want %#v", c.dialect, c.in, got, err, c.want)
+		}
+	}
+	for _, text := range []string{"", "abc", "1abc", "1.0", "1e1", "+", "- 1", "a_1", "0x", "\u00a01", "9223372036854775808"} {
+		if got, err := intKey(db.Postgres, text, 64, "eq"); err == nil || failsClosed(err) {
+			t.Errorf("%q: %v %v, want PostgreSQL's error", text, got, err)
+		}
+	}
+	if got, err := intKey(db.SQLite, nil, 64, "lt"); err == nil || failsClosed(err) {
+		t.Errorf("null with <: %v %v, want Laravel's error", got, err)
+	}
+	if got, err := intKey(db.Postgres, "3000000000", 32, "eq"); err == nil || failsClosed(err) {
+		t.Errorf("past a 4-byte column: %v %v", got, err)
+	}
+}
+
+func TestWhereOptIntText(t *testing.T) {
+	for _, text := range []string{"x", "", "+2", " 2", "2.0", "99999999999999999999"} {
+		if n, err := WhereOptIntText(&text); !failsClosed(err) {
+			t.Errorf("%q: %v %v, want a 501", text, n, err)
+		}
+	}
+	text := "-12"
+	if n, err := WhereOptIntText(&text); err != nil || n == nil || *n != -12 {
+		t.Errorf("%q: %v %v", text, n, err)
+	}
+	if n, err := WhereOptIntText(nil); err != nil || n != nil {
+		t.Errorf("nil: %v %v", n, err)
+	}
+}
+
+// TestAnUploadedFileIsValidatedAndStored: the file is in the validated input under its key, its
+// name on the disk is 40 random characters and the extension of its content, and its bytes stay.
+func TestAnUploadedFileIsValidatedAndStored(t *testing.T) {
+	const png = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR and more"
+	rules := RuleSet{Fields: []RuleField{
+		{Key: "title", Rules: []string{"required", "string"}},
+		{Key: "cover", Rules: []string{"nullable", "image", "max:1"}},
+	}}
+	send := func(name, content string) (Validated, *web.Request, error) {
+		body := multipartOf([2]string{`name="title"`, "m"}, [2]string{`name="cover"; filename="` + name + `"`, content})
+		r := keepMultipart(csrfRequest("POST", "/x", "multipart/form-data; boundary=b", body, nil))
+		v, err := rules.Validate(r)
+
+		return v, r, err
+	}
+	v, r, err := send("a.txt", png)
+	if err != nil || !v.HasFile("cover") || v.HasFile("title") {
+		t.Fatalf("a picture: %v", err)
+	}
+	if why := InputNotHere(r); why == "" {
+		t.Error("a reader of the whole input takes the file for no input")
+	}
+	if title, _ := Input(r).Get("title"); title != "m" || FormNotHere(r) != "" {
+		t.Errorf("the text field beside the file: %v, %q", title, FormNotHere(r))
+	}
+	root := t.TempDir()
+	path, err := v.StoreFile(r.Context(), "cover", "covers", Disk{Root: root, Directory: 0o755, File: 0o644})
+	if err != nil || !regexp.MustCompile(`^covers/[A-Za-z0-9]{40}\.png$`).MatchString(path) {
+		t.Fatalf("StoreFile: %q, %v", path, err)
+	}
+	if stored, err := os.ReadFile(filepath.Join(root, path)); err != nil || string(stored) != png {
+		t.Errorf("the stored file: %q, %v", stored, err)
+	}
+	for _, c := range []struct{ name, content, class string }{
+		{"a.pdf", "%PDF-1.7", `Illuminate\Validation\ValidationException`},
+		{"a.php", png, `Illuminate\Validation\ValidationException`},
+		{"a.png", png + strings.Repeat("x", 1024), `Illuminate\Validation\ValidationException`},
+		{"a.png", "text", NotTranslatedClass},
+	} {
+		_, _, err := send(c.name, c.content)
+		if e, ok := errors.AsType[*Exception](err); !ok || !e.InstanceOf(c.class) {
+			t.Errorf("%s: %v, want %s", c.name, err, c.class)
+		}
+	}
+	if v, _, err := send("", ""); err != nil || v.HasFile("cover") {
+		t.Errorf("a file input left empty: %v", err)
 	}
 }

@@ -152,19 +152,16 @@ func KeyedControllerPost(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func KeyedControllerById(r *web.Request, params []string) *web.Response {
-	post_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Post", params[0]))
-	}
+	post_key := params[0]
 	_ = post_key
-	cognate_go1, err := php.First(r, model.Query[models.Post]().Where("id", "=", post_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, post_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Post", post_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Post]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), post_key, "App\\Models\\Post")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	post := cognate_go2
 	_ = post
 	return php.JSONResponse(php.Object{{Key: "slug", Value: post.Slug}}, 200)

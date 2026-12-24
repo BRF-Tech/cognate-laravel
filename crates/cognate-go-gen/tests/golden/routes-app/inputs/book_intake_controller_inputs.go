@@ -11,9 +11,9 @@ import (
 	"app/php"
 )
 
-// BookIntakeChangeInput is from `$request->validate([...])` in `App\Http\Controllers\BookIntakeController@change` (app/Http/Controllers/BookIntakeController.php:59).
+// BookIntakeChangeInput is from `$request->validate([...])` in `App\Http\Controllers\BookIntakeController@change` (app/Http/Controllers/BookIntakeController.php:61).
 //
-// Who may submit it: anyone (decision `D-16`, an explicit answer, never a default).
+// Who may submit it: anyone (decision `D-18`, an explicit answer, never a default).
 type BookIntakeChangeInput = php.Validated
 
 // ValidateBookIntakeChangeInput validates the request's input as PHP's validate() does.
@@ -26,5 +26,41 @@ var bookIntakeChangeInputRules = php.RuleSet{
 		{Key: "title", Rules: []string{"sometimes", "required", "string", "max:9"}},
 		{Key: "pages", Rules: []string{"required", "sometimes", "integer"}},
 		{Key: "shelf_id", Rules: []string{"sometimes", "nullable", "integer"}},
+	},
+}
+
+// BookIntakeRefileInput is from `$request->validate([...])` in `App\Http\Controllers\BookIntakeController@refile` (app/Http/Requests/BookShelveRequest.php:14).
+//
+// Who may submit it: `App\Http\Requests\BookShelveRequest::authorize()` answers (app/Http/Requests/BookShelveRequest.php:9), and the handler asks it before these rules run.
+type BookIntakeRefileInput = php.Validated
+
+// ValidateBookIntakeRefileInput validates the request's input as PHP's validate() does.
+func ValidateBookIntakeRefileInput(r *web.Request) (BookIntakeRefileInput, error) {
+	return bookIntakeRefileInputRules.Validate(r)
+}
+
+var bookIntakeRefileInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "title", Rules: []string{"required", "string", "max:9"}},
+		{Key: "pages", Rules: []string{"required", "integer"}},
+		{Key: "note", Rules: []string{"nullable", "string"}},
+	},
+}
+
+// BookIntakeShelveInput is from `$request->validate([...])` in `App\Http\Controllers\BookIntakeController@shelve` (app/Http/Requests/BookShelveRequest.php:14).
+//
+// Who may submit it: `App\Http\Requests\BookShelveRequest::authorize()` answers (app/Http/Requests/BookShelveRequest.php:9), and the handler asks it before these rules run.
+type BookIntakeShelveInput = php.Validated
+
+// ValidateBookIntakeShelveInput validates the request's input as PHP's validate() does.
+func ValidateBookIntakeShelveInput(r *web.Request) (BookIntakeShelveInput, error) {
+	return bookIntakeShelveInputRules.Validate(r)
+}
+
+var bookIntakeShelveInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "title", Rules: []string{"required", "string", "max:9"}},
+		{Key: "pages", Rules: []string{"required", "integer"}},
+		{Key: "note", Rules: []string{"nullable", "string"}},
 	},
 }

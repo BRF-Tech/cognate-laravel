@@ -5,6 +5,9 @@ package php
 
 import (
 	"context"
+	"encoding/json"
+	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/crypt"
@@ -155,4 +158,94 @@ func HashedCastOpt(ctx context.Context, value *string) (*string, error) {
 	}
 
 	return &hashed, nil
+}
+
+// passwordText is a password as the text PHP's bcrypt reads; a value that isn't text fails closed.
+func passwordText(value any) (string, error) {
+	switch v := value.(type) {
+	case string:
+		if !strings.ContainsRune(v, 0) {
+			return v, nil
+		}
+	case int64:
+		return strconv.FormatInt(v, 10), nil
+	case json.Number:
+		if _, err := v.Int64(); err == nil {
+			return v.String(), nil
+		}
+	}
+
+	return "", NotTranslatedHere("hashing a password that isn't text, or has a NUL byte, isn't translated here")
+}
+
+// HashMake is Hash::make($password) with Laravel's bcrypt hasher. PHP hashes the first 72 bytes of
+// a longer password; Laravel Go refuses it, so that answers 501.
+func HashMake(ctx context.Context, password any) (string, error) {
+	text, err := passwordText(password)
+	if err != nil {
+		return "", err
+	}
+	if len(text) > hash.MaxBytes {
+		return "", NotTranslatedHere("Hash::make() of a password longer than bcrypt's 72 bytes")
+	}
+
+	return hash.Make(ctx, text)
+}
+
+// PasswordFits tells whether HashMake hashes the password. A null one raises there what it raises.
+func PasswordFits(password any) (bool, error) {
+	if password == nil {
+		return true, nil
+	}
+	text, err := passwordText(password)
+	if err == nil && len(text) > hash.MaxBytes {
+		err = NotTranslatedHere("Hash::make() of a password longer than bcrypt's 72 bytes")
+	}
+
+	return err == nil, err
+}
+
+// HashedFits tells whether HashedCast hashes the text or refuses it as PHP does.
+func HashedFits(value *string) (bool, error) {
+	if value == nil || len(*value) <= hash.MaxBytes || strings.ContainsRune(*value, 0) {
+		return true, nil
+	}
+	if _, _, ok := PasswordInfo(*value); ok {
+		return true, nil
+	}
+
+	return false, NotTranslatedHere("the hashed cast of a value longer than bcrypt's 72 bytes")
+}
+
+// HashCheck is Hash::check($password, $hash): false for no hash. PHP raises an exception for a hash
+// that isn't bcrypt's $2y$; that answers 501.
+func HashCheck(password any, hashed string) (bool, error) {
+	text, err := passwordText(password)
+	if err != nil || hashed == "" {
+		return false, err
+	}
+	if !strings.HasPrefix(hashed, "$2y$") || len(hashed) != 60 {
+		return false, NotTranslatedHere("a password hash that isn't bcrypt's isn't checked here")
+	}
+
+	return hash.Check(text, hashed), nil
+}
+
+// CaseValue is the value of the case that a column cast to the backed enum class holds. PHP makes
+// the case when it reads the column: a value of no case is its ValueError.
+func CaseValue(value, class string, cases ...string) string {
+	if !slices.Contains(cases, value) {
+		panic(Thrown(`"`+value+`" is not a valid backing value for enum `+class, "ValueError", "Error", "Throwable"))
+	}
+
+	return value
+}
+
+// CaseValueOrNull is CaseValue of a nullable column.
+func CaseValueOrNull(value *string, class string, cases ...string) *string {
+	if value != nil {
+		CaseValue(*value, class, cases...)
+	}
+
+	return value
 }

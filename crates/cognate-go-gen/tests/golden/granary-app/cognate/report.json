@@ -26,8 +26,7 @@
   "summary": {
     "units": 29,
     "by_status": {
-      "generated": 27,
-      "partial": 2
+      "generated": 29
     },
     "by_kind": {
       "error_pages": {
@@ -37,8 +36,7 @@
         "generated": 1
       },
       "handler": {
-        "generated": 11,
-        "partial": 1
+        "generated": 12
       },
       "migration": {
         "generated": 1
@@ -47,27 +45,24 @@
         "generated": 2
       },
       "route": {
-        "generated": 11,
-        "partial": 1
+        "generated": 12
       }
     }
   },
   "routes": {
     "total": 12,
     "registered": 12,
-    "complete": 11,
+    "complete": 12,
     "forwarded": 0,
     "body_only": 0,
-    "stub_categories": {
-      "not translated yet: query value of another type than its column": 1
-    },
+    "stub_categories": {},
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 10,
-    "methods_translated": 9,
+    "methods_translated": 10,
     "expressions_total": 204,
-    "expressions_translated": 182
+    "expressions_translated": 204
   },
   "units": [
     {
@@ -127,13 +122,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/try/database",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/try/database",
         "php": "App\\Http\\Controllers\\TryController@database"
       }
@@ -268,37 +260,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TryController@database",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: query value of another type than its column"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "query value of another type than its column",
-          "location": "app/Http/Controllers/TryController.php:127",
-          "evidence": "`id`: Opt(Str)"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:132",
-          "evidence": "`$packet`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:132",
-          "evidence": "`$packet`"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/try_controller.go",
       "source": "app/Http/Controllers/TryController.php:124",
       "details": {
         "expressions": 22,
-        "expressions_translated": 0,
+        "expressions_translated": 22,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -467,20 +436,7 @@
     }
   ],
   "needs_decision": [],
-  "gaps": [
-    {
-      "class": "not_yet",
-      "construct": "undefined variable",
-      "count": 2,
-      "first": "app/Http/Controllers/TryController.php:132"
-    },
-    {
-      "class": "not_yet",
-      "construct": "query value of another type than its column",
-      "count": 1,
-      "first": "app/Http/Controllers/TryController.php:127"
-    }
-  ],
+  "gaps": [],
   "bridge": {
     "by_strategy": {},
     "by_package": {},

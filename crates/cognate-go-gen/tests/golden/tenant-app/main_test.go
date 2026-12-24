@@ -64,6 +64,7 @@ func TestTheModelsAreRead(t *testing.T) {
 	model.Query[models.Pennant]()
 	model.Query[models.Pennon]()
 	model.Query[models.Plumb]()
+	model.Query[models.Poleyn]()
 	model.Query[models.Prism]()
 	model.Query[models.Rack]()
 	model.Query[models.Reef]()

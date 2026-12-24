@@ -20,16 +20,17 @@ import (
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/TimeletController.php:105` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func TimeletControllerChronletTstamp(r *web.Request, params []string) *web.Response {
-	chronlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chronlet", params[0]))
-	}
+	chronlet_key := params[0]
 	_ = chronlet_key
-	cognate_go1, err := php.Bind[models.Chronlet](r, chronlet_key, "App\\Models\\Chronlet")
+	cognate_go1, err := php.IntKey(r, chronlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	chronlet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Chronlet]().Where("id", "=", cognate_go1), chronlet_key, "App\\Models\\Chronlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chronlet := cognate_go2
 	_ = chronlet
 	return php.NotTranslated()
 }
@@ -40,16 +41,17 @@ func TimeletControllerChronletTstamp(r *web.Request, params []string) *web.Respo
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TimeletControllerHidden(r *web.Request, params []string) *web.Response {
-	hidelet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Hidelet", params[0]))
-	}
+	hidelet_key := params[0]
 	_ = hidelet_key
-	cognate_go1, err := php.Bind[models.Hidelet](r, hidelet_key, "App\\Models\\Hidelet")
+	cognate_go1, err := php.IntKey(r, hidelet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	hidelet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Hidelet]().Where("id", "=", cognate_go1), hidelet_key, "App\\Models\\Hidelet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	hidelet := cognate_go2
 	_ = hidelet
 	return php.JSONResponse(hidelet, 200)
 }
@@ -241,16 +243,17 @@ func TimeletControllerStoreText(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/TimeletController.php:60` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func TimeletControllerShow(r *web.Request, params []string) *web.Response {
-	timelet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Timelet", params[0]))
-	}
+	timelet_key := params[0]
 	_ = timelet_key
-	cognate_go1, err := php.Bind[models.Timelet](r, timelet_key, "App\\Models\\Timelet")
+	cognate_go1, err := php.IntKey(r, timelet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	timelet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Timelet]().Where("id", "=", cognate_go1), timelet_key, "App\\Models\\Timelet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	timelet := cognate_go2
 	_ = timelet
 	return php.NotTranslated()
 }
@@ -262,16 +265,17 @@ func TimeletControllerShow(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/TimeletController.php:117` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func TimeletControllerDay(r *web.Request, params []string) *web.Response {
-	timelet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Timelet", params[0]))
-	}
+	timelet_key := params[0]
 	_ = timelet_key
-	cognate_go1, err := php.Bind[models.Timelet](r, timelet_key, "App\\Models\\Timelet")
+	cognate_go1, err := php.IntKey(r, timelet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	timelet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Timelet]().Where("id", "=", cognate_go1), timelet_key, "App\\Models\\Timelet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	timelet := cognate_go2
 	_ = timelet
 	return php.NotTranslated()
 }
@@ -282,16 +286,17 @@ func TimeletControllerDay(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TimeletControllerLabel(r *web.Request, params []string) *web.Response {
-	timelet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Timelet", params[0]))
-	}
+	timelet_key := params[0]
 	_ = timelet_key
-	cognate_go1, err := php.Bind[models.Timelet](r, timelet_key, "App\\Models\\Timelet")
+	cognate_go1, err := php.IntKey(r, timelet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	timelet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Timelet]().Where("id", "=", cognate_go1), timelet_key, "App\\Models\\Timelet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	timelet := cognate_go2
 	_ = timelet
 	return php.JSONResponse(php.Object{{Key: "label", Value: timelet.Label}}, 200)
 }
@@ -303,16 +308,17 @@ func TimeletControllerLabel(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/TimeletController.php:70` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func TimeletControllerStamp(r *web.Request, params []string) *web.Response {
-	timelet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Timelet", params[0]))
-	}
+	timelet_key := params[0]
 	_ = timelet_key
-	cognate_go1, err := php.Bind[models.Timelet](r, timelet_key, "App\\Models\\Timelet")
+	cognate_go1, err := php.IntKey(r, timelet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	timelet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Timelet]().Where("id", "=", cognate_go1), timelet_key, "App\\Models\\Timelet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	timelet := cognate_go2
 	_ = timelet
 	return php.NotTranslated()
 }
@@ -323,16 +329,17 @@ func TimeletControllerStamp(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TimeletControllerStampSet(r *web.Request, params []string) *web.Response {
-	timelet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Timelet", params[0]))
-	}
+	timelet_key := params[0]
 	_ = timelet_key
-	cognate_go1, err := php.Bind[models.Timelet](r, timelet_key, "App\\Models\\Timelet")
+	cognate_go1, err := php.IntKey(r, timelet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	timelet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Timelet]().Where("id", "=", cognate_go1), timelet_key, "App\\Models\\Timelet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	timelet := cognate_go2
 	_ = timelet
 	return php.JSONResponse(php.Object{{Key: "set", Value: timelet.Ustamp != nil}}, 200)
 }

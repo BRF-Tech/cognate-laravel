@@ -19,10 +19,10 @@ use crate::models::*;
 /// - JSON of a model with a column the model leaves out at app/Http/Controllers/ChronletReadController.php:17
 /// - JSON of a model with a time column without a date cast at app/Http/Controllers/ChronletReadController.php:17
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn show(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn show(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletReadController.php:17, isn't translated (see cognate/report.json)"));
 }
@@ -35,10 +35,10 @@ pub async fn show(Params(chronlet_key): Params<i64>) -> laravel::Result<Response
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a column the model leaves out at app/Http/Controllers/ChronletReadController.php:12
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn wstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletReadController.php:12, isn't translated (see cognate/report.json)"));
 }

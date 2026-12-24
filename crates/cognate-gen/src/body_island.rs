@@ -621,6 +621,7 @@ const WRITING_METHODS: &[&str] = &[
     "attach",
     "detach",
     "sync",
+    "syncWithoutDetaching",
     "toggle",
     "associate",
     "dissociate",

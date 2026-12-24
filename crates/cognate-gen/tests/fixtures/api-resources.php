@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Route;
 
 $root = getcwd();
 require $root.'/vendor/autoload.php';
-foreach (['Models/Room', 'Models/Shelf', 'Models/Book', 'Http/Resources/RoomResource', 'Http/Resources/ShelfResource', 'Http/Resources/BookResource', 'Http/Controllers/ShelfController', 'Enums/Stock', 'Http/Resources/BookIntakeResource', 'Http/Controllers/BookIntakeController'] as $class) {
+foreach (['Enums/Binding', 'Enums/Wear', 'Models/Room', 'Models/Shelf', 'Models/Book', 'Http/Resources/RoomResource', 'Http/Resources/ShelfResource', 'Http/Resources/BookResource', 'Http/Controllers/ShelfController', 'Enums/Stock', 'Http/Resources/BookIntakeResource', 'Http/Requests/BookShelveRequest', 'Http/Controllers/BookIntakeController'] as $class) {
     require __DIR__.'/routes-app/app/app/'.$class.'.php';
 }
 
@@ -52,6 +52,8 @@ Route::middleware('api')->controller(BookIntakeController::class)->group(functio
         Route::post('api/books/'.$case, $case);
     }
     Route::patch('api/books/{book}', 'change');
+    Route::post('api/shelves/{shelf}/books', 'shelve');
+    Route::patch('api/books/{book}/refile', 'refile');
 });
 app('view')->addLocation(__DIR__.'/routes-app/app/resources/views');
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
@@ -69,6 +71,12 @@ foreach ([
     ['POST', 'api/shelves', '{"name":"top"}'], ['POST', 'api/shelves', '{}'],
     ['PATCH', 'api/shelves/1', '{"name":"low"}'],
     ['GET', 'api/shelves', null],
+    ['POST', 'api/shelves/1/books', '{"title":"Eddy","pages":4,"other":1}'], ['POST', 'api/shelves/2/books', '{"title":"Gale","pages":5,"note":"new"}'],
+    ['POST', 'api/shelves/1/books', '{"title":"Eddy","pages":4,"note":null}'], ['POST', 'api/shelves/1/books', '{"note":"new"}'],
+    ['POST', 'api/shelves/1/books', '{"title":"Eddy","pages":4,"crew":"none"}'], ['POST', 'api/shelves/9/books', '{"title":"Eddy","pages":4}'],
+    ['PATCH', 'api/books/4', '{}'], ['PATCH', 'api/books/5', '{}'],
+    ['PATCH', 'api/books/4/refile', '{"title":"Foam","pages":6,"note":"x","copies":9}'], ['PATCH', 'api/books/4/refile', '{"title":"Foam"}'],
+    ['GET', 'api/books', null],
     ['POST', 'api/books', null], ['POST', 'api/books/plain', null], ['POST', 'api/books/branch', null],
     ['POST', 'api/books/bound', null], ['POST', 'api/books/given', null], ['POST', 'api/books/page', null],
     ['PATCH', 'api/books/1', '{}'], ['PATCH', 'api/books/1', '{"title":"Tide"}'], ['PATCH', 'api/books/1', '{"pages":5}'],

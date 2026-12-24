@@ -71,6 +71,7 @@ final class MiddlewareSettings
                 // Of the cookies the app may leave in clear, the two the generated app writes.
                 'clear' => is_array($clear) ? array_values(array_intersect([$config->get('session.cookie'), 'XSRF-TOKEN'], $clear)) : $clear,
                 'serialize' => self::property(self::COOKIES, 'serialize'),
+                'session' => $config->get('session.cookie'),
             ]),
             'signature' => self::known([
                 'except' => self::property(self::SIGNATURE, 'neverValidate', 'except', []),

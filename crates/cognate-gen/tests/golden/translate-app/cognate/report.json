@@ -430,7 +430,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST users/{name}",
-        "php": "App\\Http\\Controllers\\UserController@store"
+        "php": "App\\Http\\Controllers\\UserController@store",
+        "stops_after_write": [
+          "app/Http/Controllers/UserController.php:22: a value the generated code can't encrypt or decrypt"
+        ]
       }
     },
     {
@@ -441,7 +444,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST users/{user}/password/{password}",
-        "php": "App\\Http\\Controllers\\UserController@password"
+        "php": "App\\Http\\Controllers\\UserController@password",
+        "stops_after_write": [
+          "app/Http/Controllers/UserController.php:29: a value the generated code can't encrypt or decrypt"
+        ]
       }
     },
     {
@@ -552,7 +558,10 @@
         "expressions": 9,
         "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/UserController.php:29: a value the generated code can't encrypt or decrypt"
+        ]
       }
     },
     {
@@ -565,7 +574,10 @@
         "expressions": 25,
         "expressions_translated": 25,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/UserController.php:22: a value the generated code can't encrypt or decrypt"
+        ]
       }
     },
     {

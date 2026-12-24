@@ -1,0 +1,4 @@
+[
+    "CREATE TABLE books (id BIGINT PRIMARY KEY, shelf_id BIGINT, title VARCHAR(255) NOT NULL, pages BIGINT NOT NULL, copies BIGINT NOT NULL DEFAULT 1, stock VARCHAR(255) NOT NULL DEFAULT 'in', binding VARCHAR(255) NOT NULL DEFAULT 'cloth', wear VARCHAR(255), created_at TIMESTAMP, updated_at TIMESTAMP)",
+    "INSERT INTO books (id, shelf_id, title, pages) VALUES (-1, 1, 'under', 3), (0, NULL, 'none', 4), (1, 1, 'Tides', 120), (2, 0, 'abc', 301), (10, NULL, 'Knots', 300)"
+]

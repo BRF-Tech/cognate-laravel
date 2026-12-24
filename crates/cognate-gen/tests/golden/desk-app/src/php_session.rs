@@ -63,25 +63,6 @@ use cognate::protocol::{
     HEADER_COGNATE_NONCE, HEADER_COGNATE_REPLAYABLE, SigningKey, flash_reroute_directive,
 };
 
-/// The `web` group's CSRF middleware as the PHP app configures it (`ir::CsrfConfig`).
-pub struct PhpCsrf {
-    /// The middleware the group runs; `None` when the app took it out.
-    pub class: Option<&'static str>,
-    /// `getExcludedPaths()`.
-    pub except: &'static [&'static str],
-    pub origin_only: bool,
-    pub allow_same_site: bool,
-    /// Laravel 13's origin step (`hasValidOrigin`): false for Laravel 12's `VerifyCsrfToken`, and
-    /// for an app whose Laravel major php-facts doesn't record (the token only).
-    pub origin_check: bool,
-    /// `$addHttpCookie`.
-    pub add_http_cookie: bool,
-    /// The routes that leave it out: their PHP methods, domain and Laravel Rust URI.
-    pub excluded: &'static [(&'static [&'static str], Option<&'static str>, &'static str)],
-    /// What the generator couldn't read (cognate/review.json): every request is refused.
-    pub unread: Option<&'static str>,
-}
-
 /// What `php_session` learned, for `php_csrf`.
 #[derive(Debug, Clone)]
 struct PhpSession {
@@ -238,12 +219,12 @@ pub async fn php_csrf(mut request: Request, next: Next) -> laravel::Result<Respo
             "the app's CSRF configuration isn't translated ({unread}; cognate/review.json)"
         )));
     }
-    if CSRF.class.is_none() || excluded(&request) {
+    if CSRF.class.is_none() || excluded(&CSRF, &request) {
         // No CSRF middleware runs: no check, and no XSRF-TOKEN.
         return Ok(next.run(request).await);
     }
     let reading = matches!(*request.method(), Method::HEAD | Method::GET | Method::OPTIONS);
-    let step = if reading || crate::replay::is_replay_copy() || in_except(&request) {
+    let step = if reading || crate::replay::is_replay_copy() || in_except(&CSRF, &request) {
         CsrfStep::Pass
     } else {
         csrf_step(
@@ -292,63 +273,6 @@ fn no_session_store() -> laravel::Error {
         "Session store not set on request.",
         Vec::new(),
     )
-}
-
-/// Whether the current route leaves the CSRF middleware out (`->withoutMiddleware(..)`).
-fn excluded(request: &Request) -> bool {
-    let Some(route) = request.current_route() else {
-        return false;
-    };
-    let method = request.method().as_str();
-    CSRF.excluded.iter().any(|(methods, domain, uri)| {
-        *uri == route.uri() && *domain == route.domain() && methods.contains(&method)
-    })
-}
-
-/// `inExceptArray` (Concerns/ExcludesPaths.php:13-24): each path, trimmed of `/` unless it is
-/// `/`, against the full URL and the decoded path (`Request::fullUrlIs`, `Request::is`).
-fn in_except(request: &Request) -> bool {
-    if CSRF.except.is_empty() {
-        return false;
-    }
-    let url = full_url(request);
-    let path = decoded_path(request);
-    CSRF.except.iter().any(|except| {
-        let except = if *except == "/" {
-            *except
-        } else {
-            except.trim_matches('/')
-        };
-        str_is(except, url.as_bytes()) || str_is(except, &path)
-    })
-}
-
-/// What PHP's CSRF middleware decides before the token, for a request that isn't reading or
-/// excepted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CsrfStep {
-    /// The request goes on without a token.
-    Pass,
-    /// `originOnly` refuses it: `OriginMismatchException`, a 403.
-    OriginMismatch,
-    /// The token decides (`tokensMatch`).
-    Token,
-}
-
-/// Laravel 13's origin step (`hasValidOrigin`, :143-160): `Sec-Fetch-Site: same-origin` passes,
-/// `same-site` with `allowSameSite`, and `originOnly` refuses the rest. Laravel 12's
-/// `VerifyCsrfToken::handle` has no such step, nor does an app whose Laravel major php-facts
-/// doesn't record (`origin_check: false`): the token decides.
-fn csrf_step(sec_fetch_site: Option<&[u8]>, csrf: &PhpCsrf) -> CsrfStep {
-    if !csrf.origin_check {
-        return CsrfStep::Token;
-    }
-    match sec_fetch_site {
-        Some(b"same-origin") => CsrfStep::Pass,
-        Some(b"same-site") if csrf.allow_same_site => CsrfStep::Pass,
-        _ if csrf.origin_only => CsrfStep::OriginMismatch,
-        _ => CsrfStep::Token,
-    }
 }
 
 /// A PHP value as the token's lookup sees it.
@@ -418,6 +342,83 @@ fn hash_equals(known: &[u8], user: &[u8]) -> bool {
         return false;
     }
     known.iter().zip(user).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0
+}
+
+/// The `web` group's CSRF middleware as the PHP app configures it (`ir::CsrfConfig`).
+pub struct PhpCsrf {
+    /// The middleware the group runs; `None` when the app took it out.
+    pub class: Option<&'static str>,
+    /// `getExcludedPaths()`.
+    pub except: &'static [&'static str],
+    pub origin_only: bool,
+    pub allow_same_site: bool,
+    /// Laravel 13's origin step (`hasValidOrigin`): false for Laravel 12's `VerifyCsrfToken`, and
+    /// for an app whose Laravel major php-facts doesn't record (the token only).
+    pub origin_check: bool,
+    /// `$addHttpCookie`.
+    pub add_http_cookie: bool,
+    /// The routes that leave it out: their PHP methods, domain and Laravel Rust URI.
+    pub excluded: &'static [(&'static [&'static str], Option<&'static str>, &'static str)],
+    /// What the generator couldn't read (cognate/review.json): the check refuses with
+    /// `501`, never with the defaults in its place.
+    pub unread: Option<&'static str>,
+}
+
+/// Whether the current route leaves the CSRF middleware out (`->withoutMiddleware(..)`).
+fn excluded(csrf: &PhpCsrf, request: &Request) -> bool {
+    let Some(route) = request.current_route() else {
+        return false;
+    };
+    let method = request.method().as_str();
+    csrf.excluded.iter().any(|(methods, domain, uri)| {
+        *uri == route.uri() && *domain == route.domain() && methods.contains(&method)
+    })
+}
+
+/// `inExceptArray` (Concerns/ExcludesPaths.php:13-24): each path, trimmed of `/` unless it is
+/// `/`, against the full URL and the decoded path (`Request::fullUrlIs`, `Request::is`).
+fn in_except(csrf: &PhpCsrf, request: &Request) -> bool {
+    if csrf.except.is_empty() {
+        return false;
+    }
+    let url = full_url(request);
+    let path = decoded_path(request);
+    csrf.except.iter().any(|except| {
+        let except = if *except == "/" {
+            *except
+        } else {
+            except.trim_matches('/')
+        };
+        str_is(except, url.as_bytes()) || str_is(except, &path)
+    })
+}
+
+/// What PHP's CSRF middleware decides before the token, for a request that isn't reading or
+/// excepted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CsrfStep {
+    /// The request goes on without a token.
+    Pass,
+    /// `originOnly` refuses it: `OriginMismatchException`, a 403.
+    OriginMismatch,
+    /// The token decides (`tokensMatch`).
+    Token,
+}
+
+/// Laravel 13's origin step (`hasValidOrigin`, :143-160): `Sec-Fetch-Site: same-origin` passes,
+/// `same-site` with `allowSameSite`, and `originOnly` refuses the rest. Laravel 12's
+/// `VerifyCsrfToken::handle` has no such step, nor does an app whose Laravel major php-facts
+/// doesn't record (`origin_check: false`): the token decides.
+fn csrf_step(sec_fetch_site: Option<&[u8]>, csrf: &PhpCsrf) -> CsrfStep {
+    if !csrf.origin_check {
+        return CsrfStep::Token;
+    }
+    match sec_fetch_site {
+        Some(b"same-origin") => CsrfStep::Pass,
+        Some(b"same-site") if csrf.allow_same_site => CsrfStep::Pass,
+        _ if csrf.origin_only => CsrfStep::OriginMismatch,
+        _ => CsrfStep::Token,
+    }
 }
 
 /// `Str::is` (Support/Str.php:557-591): `*` matches anything, other characters themselves, over

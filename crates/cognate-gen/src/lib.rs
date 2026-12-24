@@ -41,6 +41,7 @@ pub mod http_settings;
 pub mod inputs;
 pub mod ir;
 pub mod lang;
+pub mod late;
 pub mod middleware_calls;
 pub mod model_events;
 pub mod model_writes;
@@ -194,9 +195,11 @@ pub fn generate_with(
     let guards = guards::found(&analysis.app, &Default::default(), &|unit| {
         not_here.iter().any(|(id, _)| id == unit)
     });
+    let late = late::found(&analysis.app);
     let mut generated = render(analysis, &target::default_target());
     route_order_notes(&mut generated, &not_here);
     guards::note(&mut generated.report, &guards);
+    late::note(&mut generated.report, &late);
     Ok(generated)
 }
 
@@ -348,6 +351,7 @@ fn analyze_with_models(
     // Jobs, commands and policies are translated with the handlers' app-level rules (the app's
     // own methods, the translated services), after the handlers.
     let structs = &m.structs;
+    let tokens = body::login::tokens(&facts, &m.models, &db);
     let analyze_routes = |php_session: bool| {
         routes::analyze_with_tables(
             &facts,
@@ -362,6 +366,7 @@ fn analyze_with_models(
             Some(driver),
             rules == ModelRules::Rust && driver == ir::Driver::Sqlite,
             php_session,
+            &tokens,
             &|app, fields, relations| {
                 classes::analyze(&facts, structs, fields, relations, Some(app))
             },
@@ -535,6 +540,9 @@ fn analyze_with_models(
     }
     let request_context = r.request_context;
     let paginates = r.pages;
+    let likes = r.likes;
+    let request_properties = r.request_properties.clone();
+    let (pivot_writes, pivots) = (r.pivot_writes, r.pivots);
     let redirect_session = r.redirect_session;
     let reads = |class| {
         let http = facts.http_middleware.as_ref();
@@ -684,6 +692,7 @@ fn analyze_with_models(
         php_app: facts.app_name(),
         driver,
         requires_db_sticky: c.requires_db_sticky,
+        journal_mode: c.journal_mode,
         models: m.models,
         enums: m.enums,
         morphs: m.morphs,
@@ -734,7 +743,11 @@ fn analyze_with_models(
             .collect(),
         queue: r.queue.clone(),
         request_context,
+        likes,
+        request_properties,
         pages: paginates,
+        pivot_writes,
+        pivots,
         redirect_session,
         filament_notifications,
         inertia_redirects,
@@ -750,6 +763,7 @@ fn analyze_with_models(
         csrf: csrf_settings,
         http: facts.http_settings.clone(),
         flash_readers: r.flash_readers.clone(),
+        tokens: r.own_tokens.then(|| tokens.ok()).flatten(),
         validates_first: r.validates_first.clone(),
     };
     // The calls that round a float, when the app's PHP versions round some differently.
@@ -1237,6 +1251,7 @@ pub fn summary(report: &Report) -> String {
     if let Some(d) = &report.diff_coverage {
         let _ = writeln!(s, "{}", diff_coverage::summary_line(d));
     }
+    s.push_str(&late::summary(report));
     if !report.needs_decision.is_empty() {
         let _ = writeln!(
             s,

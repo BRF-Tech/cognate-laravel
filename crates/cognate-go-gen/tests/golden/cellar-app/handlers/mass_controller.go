@@ -7,6 +7,7 @@ package handlers
 
 import (
 	"context"
+	"time"
 
 	"app/inputs"
 	"app/models"
@@ -163,6 +164,184 @@ func MassControllerDirectRow(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	return php.JSONResponse(php.Object{{Key: "data", Value: php.HeldSent(php.Held(cognate_go6, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")})}}, 201)
+}
+
+// MassControllerDirtyoneRow is PHP's `App\Http\Controllers\MassController@dirtyoneRow` (app/Http/Controllers/MassController.php:831).
+//
+// Routes: `POST api/mass/dirtyone`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func MassControllerDirtyoneRow(r *web.Request, params []string) *web.Response {
+	data, err := inputs.ValidateMassDirtyoneRowInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = data
+	var cognate_sent_data any = data.Array()
+	_ = cognate_sent_data
+	cognate_go1 := int64(1)
+	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Keg](), cognate_go1, cognate_go1, "App\\Models\\Keg")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go2
+	_ = row
+	cognate_go3 := db.Values{}
+	cognate_go4 := false
+	cognate_go5 := false
+	cognate_go7 := php.InputExact[string](data, "name", false)
+	cognate_go3["name"] = cognate_go7
+	cognate_go5 = cognate_go7 != row.Name
+	cognate_go4 = cognate_go4 || cognate_go5
+	cognate_go8 := php.JSONHas(cognate_sent_data, "kind")
+	cognate_go9 := row.Kind
+	if cognate_go8 {
+		cognate_go10 := php.InputExactPtr[string](data, "kind", false)
+		cognate_go3["kind"] = cognate_go10
+		cognate_go4 = cognate_go4 || !php.SameOpt(cognate_go10, row.Kind)
+		cognate_go9 = cognate_go10
+	}
+	cognate_go11 := php.JSONHas(cognate_sent_data, "qty")
+	cognate_go12 := row.Qty
+	if cognate_go11 {
+		cognate_go13, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go14 := cognate_go13
+		cognate_go3["qty"] = cognate_go14
+		cognate_go4 = cognate_go4 || cognate_go14 != row.Qty
+		cognate_go12 = cognate_go14
+	}
+	cognate_go15 := php.JSONHas(cognate_sent_data, "ok")
+	cognate_go16 := row.Ok
+	if cognate_go15 {
+		cognate_go17 := php.InputColumn[bool](data, "ok", false)
+		cognate_go3["ok"] = cognate_go17
+		cognate_go4 = cognate_go4 || cognate_go17 != row.Ok
+		cognate_go16 = cognate_go17
+	}
+	cognate_go18 := row.State
+	if cognate_go5 {
+		cognate_go19 := "moved"
+		cognate_go3["state"] = cognate_go19
+		cognate_go4 = cognate_go4 || cognate_go19 != row.State
+		cognate_go18 = cognate_go19
+	}
+	if cognate_go4 {
+		cognate_go20 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3["updated_at"] = cognate_go20
+		if _, err := model.Query[models.Keg]().Where("id", "=", row.ID).Update(r, cognate_go3); err != nil {
+			return web.Fail(err)
+		}
+		row.Name = cognate_go7
+		row.Kind = cognate_go9
+		row.Qty = cognate_go12
+		row.Ok = cognate_go16
+		row.State = cognate_go18
+		row.UpdatedAt = php.FromDB(cognate_go20)
+	}
+	return php.JSONResponse(row, 200)
+}
+
+// MassControllerDirtytwoRow is PHP's `App\Http\Controllers\MassController@dirtytwoRow` (app/Http/Controllers/MassController.php:844).
+//
+// Routes: `POST api/mass/dirtytwo`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func MassControllerDirtytwoRow(r *web.Request, params []string) *web.Response {
+	data, err := inputs.ValidateMassDirtytwoRowInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = data
+	var cognate_sent_data any = data.Array()
+	_ = cognate_sent_data
+	cognate_go1 := int64(1)
+	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Keg](), cognate_go1, cognate_go1, "App\\Models\\Keg")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go2
+	_ = row
+	cognate_go3 := db.Values{}
+	cognate_go4 := false
+	cognate_go5 := false
+	cognate_go6 := false
+	cognate_go8 := php.InputColumn[string](data, "name", false)
+	cognate_go3["name"] = cognate_go8
+	cognate_go5 = cognate_go8 != row.Name
+	cognate_go4 = cognate_go4 || cognate_go5
+	cognate_go9 := php.JSONHas(cognate_sent_data, "kind")
+	cognate_go10 := row.Kind
+	if cognate_go9 {
+		cognate_go11 := php.InputColumnPtr[string](data, "kind", false)
+		cognate_go3["kind"] = cognate_go11
+		cognate_go4 = cognate_go4 || !php.SameOpt(cognate_go11, row.Kind)
+		cognate_go10 = cognate_go11
+	}
+	cognate_go12 := php.JSONHas(cognate_sent_data, "qty")
+	cognate_go13 := row.Qty
+	if cognate_go12 {
+		cognate_go14, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go15 := cognate_go14
+		cognate_go3["qty"] = cognate_go15
+		cognate_go6 = cognate_go15 != row.Qty
+		cognate_go4 = cognate_go4 || cognate_go6
+		cognate_go13 = cognate_go15
+	}
+	cognate_go16 := php.JSONHas(cognate_sent_data, "ok")
+	cognate_go17 := row.Ok
+	if cognate_go16 {
+		cognate_go18 := php.InputColumn[bool](data, "ok", false)
+		cognate_go3["ok"] = cognate_go18
+		cognate_go4 = cognate_go4 || cognate_go18 != row.Ok
+		cognate_go17 = cognate_go18
+	}
+	cognate_go19 := row.State
+	if cognate_go5 {
+		cognate_go20 := "moved"
+		cognate_go3["state"] = cognate_go20
+		cognate_go4 = cognate_go4 || cognate_go20 != row.State
+		cognate_go19 = cognate_go20
+	}
+	cognate_go21 := row.CrewId
+	if cognate_go6 {
+		cognate_go22 := php.Ptr(int64(9))
+		cognate_go3["crew_id"] = cognate_go22
+		cognate_go4 = cognate_go4 || !php.SameOpt(cognate_go22, row.CrewId)
+		cognate_go21 = cognate_go22
+	}
+	cognate_go23 := row.Due
+	if cognate_go6 {
+		var cognate_go24 *time.Time
+		cognate_go3["due"] = cognate_go24
+		cognate_go4 = cognate_go4 || php.OptHeldTimeChanged(cognate_go24, row.Due)
+		cognate_go23 = php.FromDB(cognate_go24)
+	}
+	if cognate_go4 {
+		cognate_go25 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3["updated_at"] = cognate_go25
+		if _, err := model.Query[models.Keg]().Where("id", "=", row.ID).Update(r, cognate_go3); err != nil {
+			return web.Fail(err)
+		}
+		row.Name = cognate_go8
+		row.Kind = cognate_go10
+		row.Qty = cognate_go13
+		row.Ok = cognate_go17
+		row.State = cognate_go19
+		row.CrewId = cognate_go21
+		row.Due = cognate_go23
+		row.UpdatedAt = php.FromDB(cognate_go25)
+	}
+	cognate_go26, err := php.Find[models.Keg](db.Writer(r), (row).ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go26, 200)
 }
 
 // MassControllerFillsaveRow is PHP's `App\Http\Controllers\MassController@fillsaveRow` (app/Http/Controllers/MassController.php:248).
@@ -2007,19 +2186,16 @@ func MassControllerSoftforcedRow(r *web.Request, params []string) *web.Response 
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftfreshRow(r *web.Request, params []string) *web.Response {
-	cask_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Cask", params[0]))
-	}
+	cask_key := params[0]
 	_ = cask_key
-	cognate_go1, err := php.First(r, model.Query[models.Cask]().Where("id", "=", cask_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, cask_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Cask", cask_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Cask]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), cask_key, "App\\Models\\Cask")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	cask := cognate_go2
 	_ = cask
 	cognateDeletedAt818 := php.Now(r)
@@ -2050,19 +2226,16 @@ func MassControllerSoftfreshRow(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftgoneRow(r *web.Request, params []string) *web.Response {
-	cask_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Cask", params[0]))
-	}
+	cask_key := params[0]
 	_ = cask_key
-	cognate_go1, err := php.First(r, model.Query[models.Cask]().Where("id", "=", cask_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, cask_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Cask", cask_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Cask]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), cask_key, "App\\Models\\Cask")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	cask := cognate_go2
 	_ = cask
 	cognateDeletedAt639 := php.Now(r)
@@ -2085,19 +2258,16 @@ func MassControllerSoftgoneRow(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftgoneshownRow(r *web.Request, params []string) *web.Response {
-	cask_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Cask", params[0]))
-	}
+	cask_key := params[0]
 	_ = cask_key
-	cognate_go1, err := php.First(r, model.Query[models.Cask]().Where("id", "=", cask_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, cask_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Cask", cask_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Cask]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), cask_key, "App\\Models\\Cask")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	cask := cognate_go2
 	_ = cask
 	cognateDeletedAt646 := php.Now(r)
@@ -2314,19 +2484,16 @@ func MassControllerSoftrelqRow(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftsaveRow(r *web.Request, params []string) *web.Response {
-	cask_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Cask", params[0]))
-	}
+	cask_key := params[0]
 	_ = cask_key
-	cognate_go1, err := php.First(r, model.Query[models.Cask]().Where("id", "=", cask_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, cask_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Cask", cask_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Cask]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), cask_key, "App\\Models\\Cask")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	cask := cognate_go2
 	_ = cask
 	cognate_go3 := cask.Name
@@ -2350,19 +2517,16 @@ func MassControllerSoftsaveRow(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftshownRow(r *web.Request, params []string) *web.Response {
-	cask_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Cask", params[0]))
-	}
+	cask_key := params[0]
 	_ = cask_key
-	cognate_go1, err := php.First(r, model.Query[models.Cask]().Where("id", "=", cask_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, cask_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Cask", cask_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Cask]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), cask_key, "App\\Models\\Cask")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	cask := cognate_go2
 	_ = cask
 	return php.JSONResponse(cask, 200)
@@ -2520,6 +2684,10 @@ func MassControllerTransactionRow(r *web.Request, params []string) *web.Response
 		return web.Fail(err)
 	}
 	_ = data
+	_ = php.InputExactPtr[string](data, "name", true)
+	_ = php.InputExactPtr[string](data, "kind", true)
+	_ = php.InputExactPtr[int64](data, "qty", true)
+	_ = php.InputColumnPtr[bool](data, "ok", true)
 	var cognate_sent_data any = data.Array()
 	_ = cognate_sent_data
 	cognate_go7, err := php.TransactionValue(r, func(ctx context.Context) (models.Keg, error) {
@@ -2959,6 +3127,30 @@ func MassControllerUpdateopenRow(r *web.Request, params []string) *web.Response 
 		return web.Fail(err)
 	}
 	return php.JSONResponse(cognate_go16, 200)
+}
+
+// MassControllerUpdateoptionsRow is PHP's `App\Http\Controllers\MassController@updateoptionsRow` (app/Http/Controllers/MassController.php:861).
+//
+// Routes: `POST api/mass/updateoptions`.
+//
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/MassController.php:865` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
+func MassControllerUpdateoptionsRow(r *web.Request, params []string) *web.Response {
+	data, err := inputs.ValidateMassUpdateoptionsRowInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = data
+	var cognate_sent_data any = data.Array()
+	_ = cognate_sent_data
+	cognate_go1 := int64(1)
+	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Keg](), cognate_go1, cognate_go1, "App\\Models\\Keg")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go2
+	_ = row
+	return php.NotTranslated()
 }
 
 // MassControllerUpdateplainRow is PHP's `App\Http\Controllers\MassController@updateplainRow` (app/Http/Controllers/MassController.php:223).

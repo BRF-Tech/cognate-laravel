@@ -43,6 +43,10 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::TrustHosts>();
         })
+        // PHP sends no X-Frame-Options or X-Content-Type-Options of its own.
+        .with_middleware(|middleware, _| {
+            middleware.remove::<laravel::http::middleware::SecurityHeaders>();
+        })
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::replay::replay);
         })

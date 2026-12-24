@@ -142,99 +142,100 @@ func OrderControllerConfirm(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerParent(r *web.Request, params []string) *web.Response {
-	order_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Order", params[0]))
-	}
+	order_key := params[0]
 	_ = order_key
-	cognate_go1, err := php.Bind[models.Order](r, order_key, "App\\Models\\Order")
+	cognate_go1, err := php.IntKey(r, order_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	order := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Order]().Where("id", "=", cognate_go1), order_key, "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go2
 	_ = order
-	cognate_go2 := order.ParentId
-	var cognate_go5 bool
-	if cognate_go2 != nil {
-		cognate_go3 := *cognate_go2
-		_ = cognate_go3
-		cognate_go4, err := model.Query[models.Order]().Where("id", "=", cognate_go3).Exists(r)
+	cognate_go3 := order.ParentId
+	var cognate_go6 bool
+	if cognate_go3 != nil {
+		cognate_go4 := *cognate_go3
+		_ = cognate_go4
+		cognate_go5, err := model.Query[models.Order]().Where("id", "=", cognate_go4).Exists(r)
 		if err != nil {
 			return web.Fail(err)
 		}
-		cognate_go5 = cognate_go4
+		cognate_go6 = cognate_go5
 	}
-	exists := cognate_go5
+	exists := cognate_go6
 	_ = exists
-	cognate_go6 := order.ParentId
-	var cognate_go9 any
-	if cognate_go6 != nil {
-		cognate_go7 := *cognate_go6
-		_ = cognate_go7
-		cognate_go8, err := php.Pluck(r, model.Query[models.Order]().Where("id", "=", cognate_go7), "total")
+	cognate_go7 := order.ParentId
+	var cognate_go10 any
+	if cognate_go7 != nil {
+		cognate_go8 := *cognate_go7
+		_ = cognate_go8
+		cognate_go9, err := php.Pluck(r, model.Query[models.Order]().Where("id", "=", cognate_go8), "total")
 		if err != nil {
 			return web.Fail(err)
 		}
-		cognate_go9 = cognate_go8
+		cognate_go10 = cognate_go9
 	} else {
-		cognate_go9 = []any{}
+		cognate_go10 = []any{}
 	}
-	var totals any = cognate_go9
+	var totals any = cognate_go10
 	_ = totals
-	cognate_go10 := order.ParentId
-	var cognate_go13 models.Order
-	if cognate_go10 != nil {
-		cognate_go11 := *cognate_go10
-		_ = cognate_go11
-		cognate_go12, err := php.FirstOrFail(r, model.Query[models.Order]().Where("id", "=", cognate_go11), "App\\Models\\Order")
+	cognate_go11 := order.ParentId
+	var cognate_go14 models.Order
+	if cognate_go11 != nil {
+		cognate_go12 := *cognate_go11
+		_ = cognate_go12
+		cognate_go13, err := php.FirstOrFail(r, model.Query[models.Order]().Where("id", "=", cognate_go12), "App\\Models\\Order")
 		if err != nil {
 			return web.Fail(err)
 		}
-		cognate_go13 = cognate_go12
+		cognate_go14 = cognate_go13
 	} else {
 		return web.Fail(php.ModelNotFound("App\\Models\\Order", nil))
 	}
-	first := cognate_go13
+	first := cognate_go14
 	_ = first
-	cognate_go14 := order.ParentId
-	cognate_go15 := cognate_go14
-	var cognate_go20 models.Order
-	if cognate_go15 != nil {
-		cognate_go16 := *cognate_go15
-		_ = cognate_go16
-		cognate_go17 := *cognate_go14
+	cognate_go15 := order.ParentId
+	cognate_go16 := cognate_go15
+	var cognate_go21 models.Order
+	if cognate_go16 != nil {
+		cognate_go17 := *cognate_go16
 		_ = cognate_go17
-		cognate_go18 := cognate_go17
-		cognate_go19, err := php.QueryFindOrFail(r, model.Query[models.Order](), cognate_go16, cognate_go18, "App\\Models\\Order")
+		cognate_go18 := *cognate_go15
+		_ = cognate_go18
+		cognate_go19 := cognate_go18
+		cognate_go20, err := php.QueryFindOrFail(r, model.Query[models.Order](), cognate_go17, cognate_go19, "App\\Models\\Order")
 		if err != nil {
 			return web.Fail(err)
 		}
-		cognate_go20 = cognate_go19
+		cognate_go21 = cognate_go20
 	} else {
-		var cognate_go21 any
-		if cognate_go14 != nil {
-			cognate_go21 = *cognate_go14
+		var cognate_go22 any
+		if cognate_go15 != nil {
+			cognate_go22 = *cognate_go15
 		}
-		return web.Fail(php.ModelNotFound("App\\Models\\Order", cognate_go21))
-	}
-	parent := cognate_go20
-	_ = parent
-	cognate_go22 := order.ID
-	cognate_go23 := order.ParentId
-	var cognate_go27 models.Order
-	if cognate_go23 != nil {
-		cognate_go24 := *cognate_go23
-		_ = cognate_go24
-		cognate_go25 := cognate_go22
-		cognate_go26, err := php.QueryFindOrFail(r, model.Query[models.Order]().Where("id", "=", cognate_go24), cognate_go25, cognate_go25, "App\\Models\\Order")
-		if err != nil {
-			return web.Fail(err)
-		}
-		cognate_go27 = cognate_go26
-	} else {
 		return web.Fail(php.ModelNotFound("App\\Models\\Order", cognate_go22))
 	}
-	again := cognate_go27
+	parent := cognate_go21
+	_ = parent
+	cognate_go23 := order.ID
+	cognate_go24 := order.ParentId
+	var cognate_go28 models.Order
+	if cognate_go24 != nil {
+		cognate_go25 := *cognate_go24
+		_ = cognate_go25
+		cognate_go26 := cognate_go23
+		cognate_go27, err := php.QueryFindOrFail(r, model.Query[models.Order]().Where("id", "=", cognate_go25), cognate_go26, cognate_go26, "App\\Models\\Order")
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go28 = cognate_go27
+	} else {
+		return web.Fail(php.ModelNotFound("App\\Models\\Order", cognate_go23))
+	}
+	again := cognate_go28
 	_ = again
 	return php.JSONResponse(php.Object{{Key: "exists", Value: exists}, {Key: "totals", Value: totals}, {Key: "first", Value: first.Total}, {Key: "parent", Value: parent.Number}, {Key: "again", Value: again.Number}}, 200)
 }
@@ -245,35 +246,36 @@ func OrderControllerParent(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerReload(r *web.Request, params []string) *web.Response {
-	order_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Order", params[0]))
-	}
+	order_key := params[0]
 	_ = order_key
-	cognate_go1, err := php.Bind[models.Order](r, order_key, "App\\Models\\Order")
+	cognate_go1, err := php.IntKey(r, order_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	order := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Order]().Where("id", "=", cognate_go1), order_key, "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go2
 	_ = order
-	cognate_go2, err := php.Find[models.Order](db.Writer(r), (order).ID)
+	cognate_go3, err := php.Find[models.Order](db.Writer(r), (order).ID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	copy_ := cognate_go2
+	copy_ := cognate_go3
 	_ = copy_
-	cognate_go3, err := php.FirstOrFail(db.Writer(r), model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
+	cognate_go4, err := php.FirstOrFail(db.Writer(r), model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go4 := order.PHPLoadedRelations(); len(cognate_go4) != 0 {
-		cognate_go5, err := php.Load(r, cognate_go3, cognate_go4...)
+	if cognate_go5 := order.PHPLoadedRelations(); len(cognate_go5) != 0 {
+		cognate_go6, err := php.Load(r, cognate_go4, cognate_go5...)
 		if err != nil {
 			return web.Fail(err)
 		}
-		cognate_go3 = cognate_go5
+		cognate_go4 = cognate_go6
 	}
-	order = cognate_go3
+	order = cognate_go4
 	return php.JSONResponse(php.Object{{Key: "status", Value: order.Status}, {Key: "copy", Value: copy_}}, 200)
 }
 
@@ -283,44 +285,45 @@ func OrderControllerReload(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerRevise(r *web.Request, params []string) *web.Response {
-	order_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Order", params[0]))
-	}
+	order_key := params[0]
 	_ = order_key
-	cognate_go1, err := php.Bind[models.Order](r, order_key, "App\\Models\\Order")
+	cognate_go1, err := php.IntKey(r, order_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	order := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Order]().Where("id", "=", cognate_go1), order_key, "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go2
 	_ = order
-	cognate_go2 := order.Status
-	_ = cognate_go2
-	order.Status = "revised"
-	cognate_go3 := order.Revision
+	cognate_go3 := order.Status
 	_ = cognate_go3
+	order.Status = "revised"
+	cognate_go4 := order.Revision
+	_ = cognate_go4
 	order.Revision += int64(1)
-	if php.Changed(order.Status, cognate_go2) || php.Changed(order.Revision, cognate_go3) {
-		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Order]().Where("id", "=", order.ID).Update(r, db.Values{"status": order.Status, "revision": order.Revision, "updated_at": cognate_go4})
+	if php.Changed(order.Status, cognate_go3) || php.Changed(order.Revision, cognate_go4) {
+		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go6, err := model.Query[models.Order]().Where("id", "=", order.ID).Update(r, db.Values{"status": order.Status, "revision": order.Revision, "updated_at": cognate_go5})
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go5
-		order.UpdatedAt = php.FromDB(cognate_go4)
+		_ = cognate_go6
+		order.UpdatedAt = php.FromDB(cognate_go5)
 	}
-	cognate_go6, err := php.FirstOrFail(db.Writer(r), model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
+	cognate_go7, err := php.FirstOrFail(db.Writer(r), model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go7 := order.PHPLoadedRelations(); len(cognate_go7) != 0 {
-		cognate_go8, err := php.Load(r, cognate_go6, cognate_go7...)
+	if cognate_go8 := order.PHPLoadedRelations(); len(cognate_go8) != 0 {
+		cognate_go9, err := php.Load(r, cognate_go7, cognate_go8...)
 		if err != nil {
 			return web.Fail(err)
 		}
-		cognate_go6 = cognate_go8
+		cognate_go7 = cognate_go9
 	}
-	order = cognate_go6
+	order = cognate_go7
 	return php.JSONResponse(php.Object{{Key: "status", Value: order.Status}, {Key: "revision", Value: order.Revision}}, 200)
 }
 
@@ -330,16 +333,17 @@ func OrderControllerRevise(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerShip(r *web.Request, params []string) *web.Response {
-	order_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Order", params[0]))
-	}
+	order_key := params[0]
 	_ = order_key
-	cognate_go1, err := php.Bind[models.Order](r, order_key, "App\\Models\\Order")
+	cognate_go1, err := php.IntKey(r, order_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	order := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Order]().Where("id", "=", cognate_go1), order_key, "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go2
 	_ = order
 	cognate_event_67_0 := order.ID
 	_ = cognate_event_67_0

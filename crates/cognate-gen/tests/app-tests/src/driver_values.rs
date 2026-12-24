@@ -2,7 +2,7 @@
 //! the types the generator gives a column: a baseline of today's version, which a run on another
 //! one is compared with. `tests/fixtures/driver-values.json` has the columns and the values,
 //! `driver-values.rust.json` the answers; `COGNATE_BLESS=1` writes them. SQLite always runs;
-//! PostgreSQL runs when `COGNATE_TEST_PG_URL` names a database the test may write a table to.
+//! PostgreSQL runs on the database `COGNATE_TEST_PG_URL` names, which the test may write a table to.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -345,7 +345,7 @@ fn split_reads_follow_php_only_on_the_default_connection() {
 
 // The configured test URL is the only database these checks may write to.
 // Override both the process environment and the application's environment file.
-fn driver_app(url: &str) -> laravel::Application {
+pub(crate) fn driver_app(url: &str) -> laravel::Application {
     crate::routes_app(&[
         ("DB_CONNECTION", "postgres"),
         ("DATABASE_URL", url),
@@ -360,9 +360,19 @@ fn sqlite() -> laravel::Application {
     driver_app("sqlite::memory:")
 }
 
-fn postgres_url() -> Option<String> {
+/// The PostgreSQL database a test runs on. Without one the test fails: a skipped test looks like
+/// one that passed. `COGNATE_SKIP_PG_TESTS=1` leaves PostgreSQL out (`None`) on a machine that has
+/// none.
+pub(crate) fn postgres_url() -> Option<String> {
+    let none = || {
+        assert!(
+            std::env::var("COGNATE_SKIP_PG_TESTS").is_ok_and(|skip| skip == "1"),
+            "COGNATE_TEST_PG_URL isn't set. COGNATE_SKIP_PG_TESTS=1 leaves PostgreSQL out."
+        );
+        None
+    };
     match std::env::var("COGNATE_TEST_PG_URL") {
-        Ok(url) if url.is_empty() => None,
+        Ok(url) if url.is_empty() => none(),
         Ok(url) => {
             assert!(
                 explicit_database(&url),
@@ -370,7 +380,7 @@ fn postgres_url() -> Option<String> {
             );
             Some(url)
         }
-        Err(std::env::VarError::NotPresent) => None,
+        Err(std::env::VarError::NotPresent) => none(),
         Err(std::env::VarError::NotUnicode(_)) => panic!("COGNATE_TEST_PG_URL must be UTF-8"),
     }
 }
@@ -581,7 +591,7 @@ mod sqlite_cells {
 #[laravel::test(app = postgres)]
 async fn values_on_postgres() -> laravel::Result<()> {
     if postgres_url().is_none() {
-        eprintln!("not checked: COGNATE_TEST_PG_URL isn't set");
+        eprintln!("not checked: COGNATE_SKIP_PG_TESTS leaves PostgreSQL out");
         return Ok(());
     }
     assert!(

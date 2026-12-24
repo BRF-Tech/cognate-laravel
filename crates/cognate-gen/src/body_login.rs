@@ -31,6 +31,8 @@ pub(super) const ALLOWS: &str = "gate allows";
 pub enum Via {
     #[default]
     Session,
+    /// Sanctum's guard: the personal access token of the `Authorization` header.
+    Token,
 }
 
 /// The session guard as a handler sees it.
@@ -48,8 +50,13 @@ pub struct Guard {
     pub own_authorize: bool,
     /// The variable `open` reads the user into.
     pub user: Option<String>,
+    /// The handler calls other methods of its class, which may load relations on the user PHP
+    /// keeps for the request.
+    pub helped: bool,
     /// Why a call that logs in or out isn't translated, though reading the user may be.
     pub refused: Option<String>,
+    /// Why the app's API tokens aren't issued or read here.
+    pub no_tokens: Option<String>,
 }
 
 /// A change of the app's own login or session.
@@ -57,6 +64,10 @@ pub struct Guard {
 pub enum LoginE {
     /// `$request->user()`: `Option<User>`.
     User { via: Via, model: String },
+    /// `$user->createToken($name)->plainTextToken` of a user of Sanctum's.
+    IssueToken { user: Box<E>, name: Box<E> },
+    /// `$request->user()->currentAccessToken()->delete()`.
+    ForgetToken,
     /// `Auth::attempt(['email' => .., 'password' => ..], $remember)`: whether it logged in.
     Attempt {
         model: String,
@@ -218,10 +229,24 @@ fn of_user(asked: Ask, e: &Expr, user: &str, key: &str, required: bool) -> Expr 
     }
 }
 
+/// The read [`open`] puts in a handler: the logged-in user, a row the database has.
+pub(super) fn reads_user(e: &Expr) -> bool {
+    matches!(e, Expr::Call(f, _) if f == READ)
+}
+
 fn any(s: &Stmt, f: impl Fn(&Expr) -> bool) -> bool {
     let mut hit = false;
     php::visit_stmt(s, &mut |e| hit |= f(e));
     hit
+}
+
+/// A call of a method of the handler's own class.
+fn own_method(e: &Expr) -> bool {
+    match e {
+        Expr::MethodCall { object, .. } => matches!(&**object, Expr::Var(v) if v == "this"),
+        Expr::StaticCall { class, .. } => matches!(class.as_str(), "self" | "static" | "parent"),
+        _ => false,
+    }
 }
 
 /// The session method `e` calls, on the request's session.
@@ -345,6 +370,7 @@ fn name_user(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
         return;
     };
     guard.user = Some(name.clone());
+    guard.helped = f.body.iter().any(|s| any(s, own_method));
     let line = f.body[first].line();
     f.body.retain(|s| alias(s).is_none());
     let hash = {
@@ -401,6 +427,43 @@ fn name_user(f: &mut FunctionLike, guard: &mut Guard, key: &str) {
 /// What stops the framework's login from answering as PHP's does: settings of config/hashing.php
 /// and listeners of Laravel's auth events.
 pub fn unlike_php(facts: &Facts) -> Option<String> {
+    if let Some(why) = unlike_hashing(facts) {
+        return Some(why);
+    }
+    const EVENTS: &str = "Illuminate\\Auth\\Events\\";
+    const OF_LOGIN: [&str; 6] = [
+        "Attempting",
+        "Authenticated",
+        "Failed",
+        "Login",
+        "Logout",
+        "Validated",
+    ];
+    listened(facts, |e| {
+        e.strip_prefix(EVENTS)
+            .is_some_and(|e| OF_LOGIN.contains(&e))
+    })
+    .map(|e| format!("a listener of `{e}` runs when someone logs in or out"))
+}
+
+/// The first event `of` names that the app listens to, or its wildcard that may match one.
+fn listened(facts: &Facts, of: impl Fn(&str) -> bool) -> Option<String> {
+    let events = facts.events.as_ref()?;
+    events
+        .listeners
+        .keys()
+        .find(|e| of(e))
+        .or_else(|| {
+            events
+                .wildcards
+                .iter()
+                .find(|w| w.starts_with('*') || w.starts_with("Illuminate"))
+        })
+        .cloned()
+}
+
+/// A setting of config/hashing.php that makes PHP's hasher another one than the framework's.
+fn unlike_hashing(facts: &Facts) -> Option<String> {
     if let Some(file) = facts.parse("config/hashing.php") {
         let config = file.returned();
         let read = |path: &[&str]| {
@@ -415,6 +478,7 @@ pub fn unlike_php(facts: &Facts) -> Option<String> {
         for (path, want) in [
             (&["driver"][..], Expr::Str("bcrypt".to_owned())),
             (&["bcrypt", "verify"], Expr::Bool(true)),
+            (&["bcrypt", "limit"], Expr::Null),
             (&["rehash_on_login"], Expr::Bool(true)),
         ] {
             if read(path).is_some_and(|e| !plain(e, &want)) {
@@ -425,30 +489,192 @@ pub fn unlike_php(facts: &Facts) -> Option<String> {
             }
         }
     }
-    const EVENTS: &str = "Illuminate\\Auth\\Events\\";
-    const OF_LOGIN: [&str; 6] = [
-        "Attempting",
-        "Authenticated",
-        "Failed",
-        "Login",
-        "Logout",
-        "Validated",
-    ];
-    let events = facts.events.as_ref()?;
-    events
-        .listeners
-        .keys()
-        .find(|e| {
-            e.strip_prefix(EVENTS)
-                .is_some_and(|e| OF_LOGIN.contains(&e))
+    None
+}
+
+/// Laravel Sanctum's personal access tokens of an app: the user model that has them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tokens {
+    pub model: String,
+    /// What `tokenable_type` holds for it.
+    pub morph: String,
+    /// The field and the column of its key.
+    pub key: (String, String),
+}
+
+/// The app's tokens, or why the generated app can't issue and read them as Sanctum does.
+pub fn tokens(
+    facts: &Facts,
+    models: &[crate::ir::Model],
+    db: &crate::schema::DbSchema,
+) -> Result<Tokens, String> {
+    use crate::ir::FieldType;
+    const SANCTUM: &str = "Laravel\\Sanctum\\";
+    const TRAIT: &str = "Laravel\\Sanctum\\HasApiTokens";
+    let user = models
+        .iter()
+        .find(|m| m.authenticatable)
+        .ok_or("the app's user model isn't generated")?;
+    let has = |class: &str| {
+        std::iter::once(class.to_owned())
+            .chain(facts.ancestors(class))
+            .any(|c| {
+                facts.class(&c).is_some_and(|(_, f)| {
+                    f.class(&c).is_some_and(|c| {
+                        c.traits.iter().any(|t| t.trim_start_matches('\\') == TRAIT)
+                    })
+                })
+            })
+    };
+    if !has(&user.class) {
+        return Err(format!("`{}` doesn't use `{TRAIT}` itself", user.class));
+    }
+    if let Some(other) = models
+        .iter()
+        .find(|m| m.class != user.class && has(&m.class))
+    {
+        return Err(format!("`{}` has API tokens too", other.class));
+    }
+    if user.soft {
+        return Err(format!("`{}` is soft-deleted", user.class));
+    }
+    let class = facts.class(&user.class);
+    let own = class.as_ref().and_then(|(_, f)| f.class(&user.class));
+    if let Some(m) = own.and_then(|c| {
+        c.methods.iter().find(|m| {
+            [
+                "tokens",
+                "createToken",
+                "generateTokenString",
+                "currentAccessToken",
+                "withAccessToken",
+                "getMorphClass",
+            ]
+            .iter()
+            .any(|n| m.name.eq_ignore_ascii_case(n))
         })
-        .or_else(|| {
-            events
-                .wildcards
-                .iter()
-                .find(|w| w.starts_with('*') || w.starts_with("Illuminate"))
+    }) {
+        return Err(format!("`{}` has its own `{}()`", user.class, m.name));
+    }
+    let key = user
+        .fields
+        .iter()
+        .find(|f| (f.key || f.name == "id") && f.ty == FieldType::I64)
+        .ok_or_else(|| format!("the key of `{}` isn't an integer", user.class))?;
+    // The table as Sanctum's migration makes it.
+    let table = db
+        .table("personal_access_tokens")
+        .ok_or("the database has no `personal_access_tokens` table")?;
+    for column in [
+        "id",
+        "tokenable_type",
+        "tokenable_id",
+        "name",
+        "token",
+        "abilities",
+        "last_used_at",
+        "expires_at",
+        "created_at",
+        "updated_at",
+    ] {
+        let Some(c) = table.columns.iter().find(|c| c.name == column) else {
+            return Err(format!("`personal_access_tokens` has no `{column}`"));
+        };
+        if matches!(column, "id" | "tokenable_id") && !c.ty.to_ascii_lowercase().contains("int") {
+            return Err(format!(
+                "`personal_access_tokens.{column}` is `{}`, not an integer",
+                c.ty
+            ));
+        }
+    }
+    if let Some(file) = facts.parse("config/sanctum.php") {
+        let config = file.returned();
+        let read = |key: &str| super::adapters::item(config?, key);
+        let default = |e: &Expr, want: &[Expr]| {
+            let e = match e {
+                Expr::Call(n, args) if n == "env" => {
+                    Expr::positional(args, 1).unwrap_or(&Expr::Null)
+                }
+                e => e,
+            };
+            want.contains(e)
+        };
+        let web = Expr::Array(vec![crate::php::ArrayItem {
+            key: None,
+            value: Expr::Str("web".to_owned()),
+            spread: false,
+        }]);
+        for (key, want) in [
+            ("guard", vec![web]),
+            ("expiration", vec![Expr::Null]),
+            ("token_prefix", vec![Expr::Str(String::new()), Expr::Null]),
+            ("last_used_at", vec![Expr::Bool(true)]),
+        ] {
+            if read(key).is_some_and(|e| !default(e, &want)) {
+                return Err(format!(
+                    "config/sanctum.php sets `{key}` to something else than Sanctum's default"
+                ));
+            }
+        }
+    }
+    if let Some(guards) = facts.parse("config/auth.php").and_then(|f| {
+        super::adapters::item(f.returned()?, "guards")
+            .and_then(|g| super::adapters::item(g, "sanctum"))
+            .map(|_| "config/auth.php sets the `sanctum` guard itself".to_owned())
+    }) {
+        return Err(guards);
+    }
+    if let Some(call) = crate::view_files::app_calls(
+        facts,
+        "Sanctum",
+        &[
+            "usePersonalAccessTokenModel",
+            "authenticateAccessTokensUsing",
+            "getAccessTokenFromRequestUsing",
+        ],
+    ) {
+        return Err(format!("{call}: the app changes Sanctum's guard"));
+    }
+    // Every write of a token fires Eloquent's events, and the guard Sanctum's own.
+    let models = facts.events.as_ref().and_then(|e| {
+        e.wildcards
+            .iter()
+            .find(|w| w.starts_with("eloquent") || w.starts_with("Laravel"))
+            .cloned()
+    });
+    if let Some(e) = models.or_else(|| {
+        listened(facts, |e| {
+            e.starts_with(SANCTUM) || e.contains("PersonalAccessToken")
         })
-        .map(|e| format!("a listener of `{e}` runs when someone logs in or out"))
+    }) {
+        return Err(format!("the app listens to `{e}`"));
+    }
+    Ok(Tokens {
+        model: user.name.clone(),
+        morph: user.morph_name.clone(),
+        key: (
+            key.name.clone(),
+            key.column.clone().unwrap_or_else(|| key.name.clone()),
+        ),
+    })
+}
+
+/// `Hash::method(..)`.
+fn on_hash(e: &Expr) -> Option<(&str, &[Arg])> {
+    match e {
+        Expr::StaticCall {
+            class,
+            method,
+            args,
+        } if matches!(
+            class.trim_start_matches('\\'),
+            "Hash" | "Illuminate\\Support\\Facades\\Hash"
+        ) =>
+        {
+            Some((method, args))
+        }
+        _ => None,
+    }
 }
 
 /// Adds the framework's guard to the handler's arguments, before the one that reads the body.
@@ -498,6 +724,21 @@ impl T<'_, '_> {
 
     /// The read `open` put in the handler, and `Auth::attempt()`.
     pub(super) fn login_expr(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
+        if let Some((method @ ("make" | "check"), args)) = on_hash(e) {
+            return Some(self.hashing(line, method, args));
+        }
+        if let Expr::Prop { object, name, .. } = e
+            && name == "plainTextToken"
+            && let Expr::MethodCall {
+                object: user,
+                method,
+                args,
+                nullsafe: false,
+            } = &**object
+            && method == "createToken"
+        {
+            return Some(self.issue_token(line, user, args));
+        }
         if matches!(e, Expr::Call(n, _) if n == READ) {
             return Some(self.read_user(line));
         }
@@ -539,6 +780,128 @@ impl T<'_, '_> {
         (method == "attempt" && self.ctx.mode == Mode::Handler).then(|| self.attempt(line, args))
     }
 
+    /// `Hash::make($password)` and `Hash::check($password, $hash)` with Laravel's bcrypt hasher.
+    fn hashing(&mut self, line: u32, method: &str, args: &[Arg]) -> Option<(E, Ty)> {
+        let (op, what, count, ty) = match method {
+            "make" => ("hash_make", "Hash::make()", 1, Ty::Str),
+            _ => ("hash_check", "Hash::check()", 2, Ty::Bool),
+        };
+        if args.len() != count {
+            return self.login_gap(
+                line,
+                what,
+                "with options, which set another cost".to_owned(),
+            );
+        }
+        if let Some(why) = self.ctx.app.and_then(|a| unlike_hashing(a.facts)) {
+            return self.login_gap(line, what, why);
+        }
+        let (password, of) = self.expr(line, Expr::positional(args, 0)?)?;
+        if !matches!(of, Ty::Str | Ty::Json) {
+            return self.login_gap(line, what, format!("the password is {of:?}, not text"));
+        }
+        let mut given = vec![self.json(password, &of)];
+        if count == 2 {
+            let (hash, of) = self.expr(line, Expr::positional(args, 1)?)?;
+            if of != Ty::Str {
+                return self.login_gap(line, what, format!("the hash is {of:?}, not text"));
+            }
+            given.push(hash);
+        }
+        Some((E::App(Box::new(AppE::Php { op, args: given })), ty))
+    }
+
+    /// Whether the app's API tokens are the generated app's: the gap that says why not.
+    fn tokens_here(&mut self, line: u32, construct: &str) -> Option<()> {
+        let app = self.ctx.app?;
+        let why = match self.ctx.mode {
+            Mode::Handler => app.guard.borrow().no_tokens.clone(),
+            _ => Some("outside a route handler".to_owned()),
+        };
+        if let Some(why) = why {
+            self.gap(line, GapClass::NotYet, construct, why);
+            return None;
+        }
+        app.own_tokens.set(true);
+        Some(())
+    }
+
+    fn issue_token(&mut self, line: u32, user: &Expr, args: &[Arg]) -> Option<(E, Ty)> {
+        const WHAT: &str = "->createToken()";
+        self.tokens_here(line, WHAT)?;
+        let ([_], Some(name)) = (args, Expr::positional(args, 0)) else {
+            return self.login_gap(line, WHAT, "with abilities or an expiry".to_owned());
+        };
+        let (user, ty) = self.expr(line, user)?;
+        let of = self
+            .ctx
+            .app?
+            .models
+            .values()
+            .find(|m| m.authenticatable)
+            .map(|m| m.name.clone());
+        if !matches!((&ty, &of), (Ty::Model(m), Some(of)) if m == of) {
+            return self.login_gap(line, WHAT, format!("of {ty:?}, not the app's user"));
+        }
+        let (name, ty) = self.expr(line, name)?;
+        if ty != Ty::Str {
+            return self.login_gap(line, WHAT, format!("a name that is {ty:?}, not text"));
+        }
+        Some((
+            E::App(Box::new(AppE::Login(LoginE::IssueToken {
+                user: Box::new(user),
+                name: Box::new(name),
+            }))),
+            Ty::Str,
+        ))
+    }
+
+    /// `$user->currentAccessToken()->delete()` of the user Sanctum's guard gave: ends the token
+    /// the request came with.
+    fn forget_token(&mut self, line: u32, e: &Expr) -> Option<Option<Vec<S>>> {
+        let Expr::MethodCall {
+            object,
+            method,
+            args,
+            nullsafe: false,
+        } = e
+        else {
+            return None;
+        };
+        let Expr::MethodCall {
+            object: user,
+            method: current,
+            args: none,
+            nullsafe: false,
+        } = &**object
+        else {
+            return None;
+        };
+        if method != "delete" || current != "currentAccessToken" {
+            return None;
+        }
+        let guard = self.ctx.app?.guard.borrow().clone();
+        let of_guard = matches!(&**user, Expr::Var(v) if guard.user.as_ref() == Some(v));
+        if guard.via != Via::Token
+            || !guard.required
+            || !of_guard
+            || !args.is_empty()
+            || !none.is_empty()
+        {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "->currentAccessToken()",
+                "only the token of a user that `auth:sanctum` let in is known".to_owned(),
+            );
+            return Some(None);
+        }
+        Some(self.tokens_here(line, "->currentAccessToken()").map(|()| {
+            self.needs_request = true;
+            effect(LoginE::ForgetToken)
+        }))
+    }
+
     fn read_user(&mut self, line: u32) -> Option<(E, Ty)> {
         let model = self.guard_model(line, "the logged-in user")?;
         let (required, via) = {
@@ -546,7 +909,7 @@ impl T<'_, '_> {
             (guard.required, guard.via)
         };
         self.needs_request = true;
-        self.ctx.app?.own_login.set(true);
+        self.own(via);
         let user = E::App(Box::new(AppE::Login(LoginE::User {
             via,
             model: model.clone(),
@@ -583,7 +946,7 @@ impl T<'_, '_> {
             return None;
         }
         self.needs_request = true;
-        self.ctx.app?.own_login.set(true);
+        self.own(guard.via);
         let user = LoginE::User {
             via: guard.via,
             model: model.clone(),
@@ -616,9 +979,29 @@ impl T<'_, '_> {
         }
     }
 
+    /// The generated app answers who is logged in: over its own session, or over a token, which
+    /// needs none.
+    fn own(&self, via: Via) {
+        if let Some(app) = self.ctx.app {
+            match via {
+                Via::Session => app.own_login.set(true),
+                Via::Token => app.own_tokens.set(true),
+            }
+        }
+    }
+
     /// The model a call that logs in or out is for.
     fn changing(&mut self, line: u32, construct: &str) -> Option<String> {
         let model = self.guard_model(line, construct)?;
+        if self.ctx.app?.guard.borrow().via != Via::Session {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                construct,
+                "on a route without a session".to_owned(),
+            );
+            return None;
+        }
         if let Some(why) = self.ctx.app?.guard.borrow().refused.clone() {
             self.gap(line, GapClass::NotYet, construct, why);
             return None;
@@ -644,6 +1027,17 @@ impl T<'_, '_> {
     }
 
     fn remember(&mut self, line: u32, args: &[Arg], construct: &str) -> Option<E> {
+        let e = self.remembers(line, args, construct)?;
+        if !matches!(e, E::Bool(false))
+            && let Some(why) = super::adapters::other_recaller(self.ctx.app?.facts)
+        {
+            self.login_gap(line, construct, why)?;
+            return None;
+        }
+        Some(e)
+    }
+
+    fn remembers(&mut self, line: u32, args: &[Arg], construct: &str) -> Option<E> {
         match Expr::positional(args, 1) {
             None if args.len() < 2 => Some(E::Bool(false)),
             Some(e) if args.len() == 2 => match self.expr(line, e)? {
@@ -759,6 +1153,9 @@ impl T<'_, '_> {
             return None;
         }
         if let Some(out) = self.gate_stmt(line, e) {
+            return Some(out);
+        }
+        if let Some(out) = self.forget_token(line, e) {
             return Some(out);
         }
         if self.ctx.app?.guard.borrow().changes

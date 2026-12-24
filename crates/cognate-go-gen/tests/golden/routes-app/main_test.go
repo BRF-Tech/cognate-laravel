@@ -68,11 +68,18 @@ func TestABodyLaravelGoRefusesAnswers501First(t *testing.T) {
 func TestTheModelsAreRead(t *testing.T) {
 	model.Query[models.Anchor]()
 	model.Query[models.Badge]()
+	model.Query[models.Band]()
 	model.Query[models.Barge]()
 	model.Query[models.Book]()
 	model.Query[models.Chest]()
 	model.Query[models.Crew]()
+	model.Query[models.Depot]()
+	model.Query[models.Hamper]()
+	model.Query[models.Pannier]()
+	model.Query[models.Parcel]()
 	model.Query[models.Port]()
 	model.Query[models.Room]()
+	model.Query[models.Satchel]()
 	model.Query[models.Shelf]()
+	model.Query[models.Skill]()
 }

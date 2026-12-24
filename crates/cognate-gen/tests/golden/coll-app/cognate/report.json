@@ -399,7 +399,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST api/shelves/{name}/stock",
-        "php": "App\\Http\\Controllers\\GenreController@stock"
+        "php": "App\\Http\\Controllers\\GenreController@stock",
+        "stops_after_write": [
+          "app/Support/Trail.php:19: a value of the request in another type than the code reads"
+        ]
       }
     },
     {
@@ -503,7 +506,10 @@
         "expressions": 49,
         "expressions_translated": 49,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Support/Trail.php:19: a value of the request in another type than the code reads"
+        ]
       }
     },
     {
@@ -667,7 +673,10 @@
         "expressions": 69,
         "expressions_translated": 69,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Support/Trail.php:19: a value of the request in another type than the code reads"
+        ]
       }
     },
     {

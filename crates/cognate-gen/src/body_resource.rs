@@ -894,14 +894,17 @@ impl T<'_, '_> {
             let (v, ty) = self.expr(line, &read)?;
             return Some(Some(self.json(v, &ty)));
         }
-        // A column the create that made the model wasn't given.
-        if let Some(column) = this_prop(e)
-            && self.held_null(
-                &E::Var(place.var.to_owned(), Ty::Model(place.model.to_owned())),
-                column,
-            )
-        {
-            return Some(Some(self.json(E::Null, &Ty::Null)));
+        // A column the create that made the model wasn't given is null, whatever the table's default.
+        // `$this->status` of an enum cast: the resource is JSON, which writes a case's value.
+        if let Some(column) = this_prop(e) {
+            let model = E::Var(place.var.to_owned(), Ty::Model(place.model.to_owned()));
+            if self.held_null(&model, column) {
+                return Some(Some(self.json(E::Null, &Ty::Null)));
+            }
+            self.held_field(&model, column);
+            if let Some((v, ty)) = self.enum_as_json(model, place.model, column) {
+                return Some(Some(self.json(v, &ty)));
+            }
         }
         // An expression on the model, the request and literals.
         let mut value = e.clone();

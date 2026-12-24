@@ -529,7 +529,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST api/accounts/{account}/payments",
-        "php": "App\\Http\\Controllers\\PaymentController@pay"
+        "php": "App\\Http\\Controllers\\PaymentController@pay",
+        "stops_after_write": [
+          "app/Http/Controllers/PaymentController.php:21: a value for an integer column that isn't written as a whole number"
+        ]
       }
     },
     {
@@ -977,7 +980,10 @@
         "expressions": 30,
         "expressions_translated": 30,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/PaymentController.php:21: a value for an integer column that isn't written as a whole number"
+        ]
       }
     },
     {

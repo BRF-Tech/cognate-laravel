@@ -8,6 +8,7 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -18,16 +19,17 @@ import (
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/ChronletReadController.php:17` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func ChronletReadControllerShow(r *web.Request, params []string) *web.Response {
-	chronlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chronlet", params[0]))
-	}
+	chronlet_key := params[0]
 	_ = chronlet_key
-	cognate_go1, err := php.Bind[models.Chronlet](r, chronlet_key, "App\\Models\\Chronlet")
+	cognate_go1, err := php.IntKey(r, chronlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	chronlet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Chronlet]().Where("id", "=", cognate_go1), chronlet_key, "App\\Models\\Chronlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chronlet := cognate_go2
 	_ = chronlet
 	return php.NotTranslated()
 }
@@ -39,16 +41,17 @@ func ChronletReadControllerShow(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/ChronletReadController.php:12` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func ChronletReadControllerWstamp(r *web.Request, params []string) *web.Response {
-	chronlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chronlet", params[0]))
-	}
+	chronlet_key := params[0]
 	_ = chronlet_key
-	cognate_go1, err := php.Bind[models.Chronlet](r, chronlet_key, "App\\Models\\Chronlet")
+	cognate_go1, err := php.IntKey(r, chronlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	chronlet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Chronlet]().Where("id", "=", cognate_go1), chronlet_key, "App\\Models\\Chronlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chronlet := cognate_go2
 	_ = chronlet
 	return php.NotTranslated()
 }

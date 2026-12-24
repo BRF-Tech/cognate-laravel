@@ -1,0 +1,377 @@
+[
+    {
+        "path": "/api/hampers",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=oak&tons=7",
+        "status": 200,
+        "body": "{\"barge\":1,\"hamper\":1}",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=oak&tons=%2B7",
+        "status": 200,
+        "body": "{\"barge\":1,\"hamper\":1}",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=oak&tons=x",
+        "status": 422,
+        "body": "{\"message\":\"The tons field must be an integer.\",\"errors\":{\"tons\":[\"The tons field must be an integer.\"]}}",
+        "rows": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=oak",
+        "status": 422,
+        "body": "{\"message\":\"The tons field is required.\",\"errors\":{\"tons\":[\"The tons field is required.\"]}}",
+        "rows": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers",
+        "type": "application/json",
+        "sent": "{\"name\":\"oak\",\"tons\":7}",
+        "status": 200,
+        "body": "{\"barge\":1,\"hamper\":1}",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers",
+        "type": "application/json",
+        "sent": "{\"name\":\"oak\",\"tons\":7.0}",
+        "status": 200,
+        "body": "{\"barge\":1,\"hamper\":1}",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers",
+        "type": "application/json",
+        "sent": "{\"name\":\"oak\",\"tons\":true}",
+        "status": 200,
+        "body": "{\"barge\":1,\"hamper\":1}",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/weigh",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=elm&tons=8",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/weigh",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=elm&tons=8&heavy=1",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/weigh",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=elm&tons=%2B8",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/weigh",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=elm&tons=%2B8&heavy=1",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/weigh",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=elm&heavy=1",
+        "status": 422,
+        "body": "{\"message\":\"The tons field is required.\",\"errors\":{\"tons\":[\"The tons field is required.\"]}}",
+        "rows": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/ship",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=ash&depot=5&state=packed",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/ship",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=ash&depot=05&state=packed",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/ship",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=ash&depot=5&state=nope",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/crew",
+        "type": "application/json",
+        "sent": "{\"name\":\"fir\",\"skills\":[1,2]}",
+        "status": 200,
+        "body": "band=1",
+        "rows": [
+            0,
+            0,
+            0,
+            1,
+            2,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/crew",
+        "type": "application/json",
+        "sent": "{\"name\":\"fir\",\"skills\":[\"3\"]}",
+        "status": 200,
+        "body": "band=1",
+        "rows": [
+            0,
+            0,
+            0,
+            1,
+            1,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/crew",
+        "type": "application/json",
+        "sent": "{\"name\":\"fir\",\"skills\":[\"+3\"]}",
+        "status": 200,
+        "body": "band=1",
+        "rows": [
+            0,
+            0,
+            0,
+            1,
+            1,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/crew",
+        "type": "application/json",
+        "sent": "{\"name\":\"fir\",\"skills\":[1,2.5]}",
+        "status": 200,
+        "body": "band=1",
+        "rows": [
+            0,
+            0,
+            0,
+            1,
+            2,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/book",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=yew&at=2026-02-03+04:05:06",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/book",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=yew&at=next+friday",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/seal",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=box&word=wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+        ]
+    },
+    {
+        "path": "/api/hampers/seal",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=box&word=wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+        ]
+    },
+    {
+        "path": "/api/hampers/pack",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=bay&tons=7",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers/recheck",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=gum&tons=7",
+        "status": 200,
+        "body": "barge=1",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    }
+]

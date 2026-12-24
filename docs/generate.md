@@ -227,7 +227,8 @@ read. The constructs:
 - variable methods, properties, static calls, static properties and class constants
   (`$o->$m()`, `$o->{$m}()`, `$class::make()`, `Foo::{$c}`), and `new $class`;
 - variable variables (`$$name`, `${expr}`);
-- `compact()`, `extract()`, `call_user_func()`, `call_user_func_array()`.
+- `compact()`, `extract()`, `call_user_func()`, `call_user_func_array()`. `view('page', compact('a', 'b'))`
+  names its variables in the source: it is a gap only of a unit that isn't translated in full.
 
 When the translator already wrote a gap for the same statement, the precise gap replaces it; a
 unit that was `generated` and gets a `dynamic` gap becomes `partial`.
@@ -339,12 +340,12 @@ One `#[model]` struct per PHP model:
   and `#[Appends]` with literal names are read as `$hidden`, `$visible` and `$appends` are
   (merged as Eloquent merges them), `#[Fillable]`, `#[Guarded]` and `#[Unguarded]` set only
   what mass assignment reads and change neither the casts nor the visibility, and
-  `#[ObservedBy]` is read with the model's events; PHP's `#[\Override]` changes nothing
-  anywhere. Any other attribute keeps the model in PHP, the reason naming the attribute's full
-  name and where it stands: `#[Connection]`, `#[RouteKey]`, `#[Touches]`, `#[ScopedBy]`,
+  `#[ObservedBy]` is read with the model's events, and `#[Scope]` on a protected method names a
+  local scope; PHP's `#[\Override]` changes nothing anywhere. Any other attribute keeps the
+  model in PHP, the reason naming the attribute's full name and where it stands: `#[Connection]`, `#[RouteKey]`, `#[Touches]`, `#[ScopedBy]`,
   `#[UseEloquentBuilder]`, `#[CollectedBy]`, `#[WithoutIncrementing]`, `#[WithoutTimestamps]`,
-  `#[DateFormat]`, `#[UsePolicy]`, `#[UseFactory]`, `#[UseResource]`, `#[Scope]` and
-  `#[Boot]` / `#[Initialize]` methods, an attribute of the app's own or a package's, an
+  `#[DateFormat]`, `#[UsePolicy]`, `#[UseFactory]`, `#[UseResource]`,
+  `#[Boot]` / `#[Initialize]` methods, an attribute of the app's own or a package's, any other
   attribute on a method, a property or a parameter, and `#[Table]` unless it names only the
   table model:show reports. Exact support comes per attribute. A `#[Table]` naming that table
   still makes the cast set not provable, as a hooked property and a method named
@@ -412,8 +413,9 @@ One `#[model]` struct per PHP model:
   side is generated.
 - **Composite keys**: a model whose table has no single-column primary key and no `id` column
   stays in PHP; neither target has a model without one key column.
-- **Soft deletes** and **tenancy**: noted on the struct. Laravel Rust 0.1.4 has no query-level
-  soft delete, and stancl/tenancy has no counterpart.
+- **Soft deletes** and **tenancy**: noted on the struct. Laravel Rust has no query-level soft
+  delete, so the generated code adds the condition to each query ([Soft deletes](#soft-deletes)).
+  stancl/tenancy has no counterpart.
 - **The user model** (config/auth.php's `users` provider, `App\Models\User` by default) with a
   non-null hashed `password` and a text `remember_token` it keeps derives `Authenticatable`,
   its `remember_token` becomes `RememberToken`, and `src/app.rs` registers the session guard
@@ -838,8 +840,7 @@ it got the same 20 requests (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `O
 | 19 redirects (`web` and `api` group) | 301/302/307, the `Location`, `Content-Type`, `Cache-Control` and page above | the same, byte for byte |
 | braces in the parameter (`/old-notes/%7Bx%7D`) | 500 (`UrlGenerationException`) | 500 |
 
-Apart from the handler: laravel-rust adds `X-Frame-Options`, `X-Content-Type-Options` and
-`X-Request-Id` to every response; the `web` group's cookies have the same names and attributes, except that PHP also
+Apart from the handler: laravel-rust adds `X-Request-Id` to every response; the `web` group's cookies have the same names and attributes, except that PHP also
 sends `expires` and writes `samesite=lax` in lower case; `php -S` adds `Connection: close` and
 `X-Powered-By`, the Rust server `Content-Length`; the `500` pages are each framework's own. In
 `cargo cognate diff` of the diff-app fixture with the generated crate as the candidate, the seven
@@ -907,9 +908,9 @@ same key. All 43 were equal:
 | `APP_ENV=production`: valid; tampered, expired, missing signature, unsigned `PUT` | 200; 404 | 200; 404 |
 
 Error responses are each framework's own error page: status and `Content-Type` are equal, the
-page isn't. Every laravel-rust 0.1.4 response also carries `X-Frame-Options: SAMEORIGIN` and
-`X-Content-Type-Options: nosniff` (its global `SecurityHeaders` middleware) and `X-Request-Id`,
-which PHP doesn't send; they come from the framework's middleware, not from the handler.
+page isn't. Every laravel-rust response also carries `X-Request-Id`, which PHP doesn't send. Its
+`X-Frame-Options` and `X-Content-Type-Options` don't come with it: the generated app takes the
+global `SecurityHeaders` middleware out, and a header the PHP app sets itself stays.
 
 ## The app's middleware
 
@@ -982,14 +983,9 @@ routes) isn't translated: those routes are forwarded whole and PHP runs it there
 A translated middleware is a `generated` unit; one that isn't keeps its stand-in, and its unit
 lists what stopped `handle()` with file and line.
 
-Removing `X-Frame-Options` after `$next` doesn't hold in the Rust app: laravel-rust's global
-`SecurityHeaders` (laravel-rust-http 0.1.5 `src/http/middleware/security.rs:41-50`) runs outside
-the route's middleware and adds `X-Frame-Options: SAMEORIGIN` back with `or_insert`, and a route
-can't skip a global middleware (the same file, lines 19-21, documents moving it into the `web`
-group and excluding it per route). The generated app keeps it global; the `Content-Security-Policy`
-`frame-ancestors` a middleware sets still reaches the browser, and CSP's `frame-ancestors`
-supersedes `X-Frame-Options` where both are present. The differential test doesn't compare
-either header by default ([diff.md](diff.md)).
+The Rust app has no global `SecurityHeaders` (laravel-rust's own, `X-Frame-Options: SAMEORIGIN`
+and `nosniff` on every response), so a header a middleware sets or removes after `$next` is what
+the browser gets, as in PHP.
 
 ## The bridge: `http_forward`
 
@@ -1107,8 +1103,12 @@ needs it. Behind `auth` it is a user; elsewhere it may be nobody.
 | `$request->user()` | `request.user::<User>()` | `auth.User[models.User](r)` |
 | `Auth::attempt(['email' => .., 'password' => ..], $remember)` | `Auth::validate`, then `login` (`src/http/login.rs`) | `auth.Validate`, then `auth.Login` (`php/login.go`) |
 | `Auth::login($user, $remember)` | `Auth::login` | `auth.Login` |
+| the remember cookie | PHP's: its name, `id\|token\|MAC of the password's hash`, 400 days (`src/http/login.rs`) | the same (`php/login.go`) |
 | `Auth::logout()`, then `$request->session()->invalidate()` | `Auth::logout` | `auth.Logout` |
 | `$request->session()->regenerate()`, `invalidate()`, `regenerateToken()` beside a login or a logout | the framework's session | the framework's session |
+
+The remember cookie is PHP's own, encrypted with the shared `APP_KEY`: a user PHP remembers is logged
+in here, and the other way round. A changed password or a logout ends it in both.
 
 A login gives the session a new ID. A logout ends the session and gives it a new CSRF token. A wrong
 password and an unknown email give the same answer, after the same work.
@@ -1120,6 +1120,8 @@ These answer `501`, and the report says why:
 - a route without a session, or behind another guard (`auth:sanctum`);
 - credentials other than an email and a password. A condition such as `'active' => 1` is never dropped;
 - `logout()` without `invalidate()` after it, and a read of the user where the handler also logs in or out;
+- `remember` where the default guard isn't `web`, or where `config/auth.php` gives the guard a
+  `remember` lifetime of its own;
 - an app that listens to Laravel's login events, or that changes the hash driver, `bcrypt.verify` or
   `rehash_on_login` in `config/hashing.php`;
 - at run time, a user whose stored hash isn't bcrypt's `$2y$`. PHP throws there.
@@ -1252,6 +1254,11 @@ a form or JSON object's `_token` takes precedence over the query key, even when 
 A falsey value falls through to `X-CSRF-TOKEN`, then to the encrypted `X-XSRF-TOKEN`
 verified for the `XSRF-TOKEN` cookie name. A mismatch becomes `419` before the app's
 error callbacks run. The native `X-CSRF-Error: token-mismatch` header is removed.
+The check takes the app's own [configuration](#phps-session-and-csrf-check-on-the-web-routes)
+as the bridge's does: the excluded paths and routes, `originOnly` (`403 Origin mismatch.`),
+`allowSameSite`, `$addHttpCookie`, or no check when the app removes the middleware. While a part
+of it can't be read, every write on the `web` group answers `501`; Cognate never falls back to
+the defaults.
 
 **Web routes using the PHP session bridge.** PHP owns the browser's PHP session and
 decides which ID to keep. A signed session touch refreshes its lifetime and supplies
@@ -1311,8 +1318,8 @@ place; php-facts' group must hold the same class, or the `web` routes answer `50
 `excluded_middleware`: exactly those routes skip the check). A value the code computes, a call
 inside a condition, a static call in a service provider or a route file, or an app class that
 overrides a method is never guessed: a `csrf` review entry (`csrf:web`) lists what was found, and
-the generated check answers `501` on the `web` group until the code owner writes the configuration
-literally.
+the generated check answers `501` on the `web` group (on its writes only, without the PHP session
+bridge) until the code owner writes the configuration literally.
 
 **Which major's rules.** The check is generated from the Laravel major php-facts records, never
 guessed. On Laravel 13 a `POST` whose `Sec-Fetch-Site` says `same-origin` passes without a token;
@@ -1342,7 +1349,12 @@ token), so `cargo cognate diff` never sees a `419` from it. `generate --diff` ma
 The note explains that a replay skips CSRF checks and points to the review site. The check
 itself is measured against the PHP app served outside a replay copy (below).
 
-**The app's own session cookie** (`SESSION_COOKIE`, `app_rust_session`) is laravel-rust's
+**The session cookie's name** is `config('session.cookie')` of the PHP app as php-facts read it,
+in an app without the bridge and without `SESSION_COOKIE`. The generated `.env.example` sets
+`SESSION_COOKIE` to another name: while the PHP app still answers some routes of the domain, two
+sessions under one name would end each other. Take the line out once PHP answers none.
+
+**The app's own session cookie beside the bridge** (`SESSION_COOKIE`, `app_rust_session`) is laravel-rust's
 framework session, kept apart from PHP's by design; PHP never sends it. The generated
 `cognate/cognate-diff.toml` leaves it out of the differential test with an `[[ignore]]` of
 `cookie/app_rust_session`, and `cognate/report.json` names it under `known_differences` ("an extra
@@ -1604,6 +1616,29 @@ Tests: each generated file that raises a guard asserts it with `src/errors.rs`'s
 `guard_tests::assert_guard`, and `what_isnt_translated_answers_through_one_helper` (both targets)
 reads every golden app's source for a guard raised another way.
 
+### A 501 after a write
+
+A known limit. The generated code doesn't put a handler's writes into a transaction PHP doesn't
+open, so a run-time guard that stops the request after a write leaves what was written before it.
+PHP would have gone on. Where the request's own value decides, the check runs before the first
+write ([Validated inputs](#validated-inputs)) and nothing is written. These stay behind it:
+
+- a conversion of a value computed in the body (`trim($data['tons'])` for an integer column);
+- a stored value the generated model checks when it is read;
+- what a function or service of the app checks when it is called after a write;
+- a view rendered after a write.
+
+The report names each such handler and its routes in `details.stops_after_write`, with the
+`file:line` and the reason, and `cargo cognate generate` prints the list. Their status doesn't
+change. Compare these routes with the values your app gets, or serve them from PHP.
+
+The list doesn't name what almost any route could meet: a number in the answer that isn't finite,
+an answer nested deeper than 512 levels, a PostgreSQL `numeric` that is no number, and code of a
+middleware that runs after `$next`.
+
+A `$request->validate()` that runs after a write isn't translated: its rules have run-time guards
+of their own. The handler answers `501` before the write.
+
 ### JSON error bodies
 
 PHP answers an error on a request that wants JSON (`shouldReturnJson`, above) with
@@ -1788,8 +1823,7 @@ Rust's error handler renders HTML there (its `expects_json` sees no route: larav
 (`src/routing/table.rs:700-708`, `src/errors/boundary.rs:99-103`), so the page can't rebuild the
 router's message. Every error page also carries PHP's `Cache-Control: no-cache, private`; the
 responses the page doesn't make (the two `200`s, `/` and `/notes/1`, and the JSON errors) lack
-it, as Laravel Rust's responses do. All of the Rust app's responses, the pages included, carry
-Laravel Rust's `X-Frame-Options` and `X-Content-Type-Options` (see [Served disks](#served-disks)).
+it, as Laravel Rust's responses do.
 
 Since this measurement, the error handler also sends the JSON PHP's handler sends
 ([JSON error bodies](#json-error-bodies)), after asking `should_render_json` for every error, and
@@ -2207,12 +2241,20 @@ them as Laravel's validator does:
 - `exists` and `unique` ask the default connection, for a column of a model the app has.
 - `current_password` compares with the hash of the user the handler's guard gives, where the app keeps the
   session itself; with a guard's name (`current_password:api`) or in a bridged app it answers 501.
+- An uploaded file a rule asks for by its key (`file`, `image`, `max`) is read with `hasFile()` and
+  `file('cover')->store('covers', 'public')`: a local disk whose settings `config/filesystems.php`
+  names, a PNG, JPEG, GIF, WebP or PDF by its content, under 40 random characters as PHP names it. A
+  handler that also takes the whole request (`all()`, `has()`, `$request->title`) keeps its `501`.
 - An app with validation lines in its own language files gets its accepted requests answered; a
   refused one answers `501`, because the message would be the app's.
 
 A validated value the translated code uses as a number, a text or a boolean must have that PHP type,
 or the request answers `501`. On its way to a column of whole numbers, or into a query on one, the
-text of a whole number is taken too, as the database takes it.
+text of a whole number is taken too, as the database takes it. When the code may
+write a row before it reads the value, the type is checked right after the validation, so that this
+`501` leaves nothing written. So are, before the first write, the conversions of a request's value
+that have a `501` of their own: text for an integer, date or enum column, a password over 72 bytes and
+the ids of a many-to-many write.
 
 `crates/cognate-gen/tests/fixtures/rules.json` holds the answers of Laravel 13 (PHP 8.4) and
 Laravel 12 (PHP 8.3) for the rules with values of every JSON type. The tests require each answer to
@@ -2264,9 +2306,9 @@ The translator covers:
 - string concatenation and interpolation, comparisons and arithmetic on matching scalar types,
   `(string)`/`(int)` casts of scalars, `Str::uuid()`;
 - route parameters (`string $id`, `int $id`) and route model binding (`Note $note` →
-  `find_or_fail` on the parameter, which answers 404 like PHP's binding; one known difference: for
-  a path like `/notes/abc` on an integer key PostgreSQL refuses PHP's query and PHP answers 500,
-  the generated app answers 404), on the column PHP's
+  a query by the parameter, a missing row PHP's 404 naming the path's text; an integer key is
+  compared with that text as the database reads it, so `/notes/abc` is a 404 on SQLite and
+  PHP's 500 on PostgreSQL, and `/notes/01` finds the row 1 on both), on the column PHP's
   binding queries as php-facts' `bindings` record it: the key, a route's field
   (`{post:slug}`) or the model's `getRouteKeyName()` when it returns a literal column, which must
   be a text column the model maps (the path's text is compared with it). A binding php-facts
@@ -2358,10 +2400,15 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
 - **`throw`** of the app's exceptions (`new X(..)` with literal arguments, `X::factory()`), as
   `crate::errors::Exception::app`, which the app's `withExceptions` callbacks render.
 - **Eloquent.** Queries on models and through relations (`$model->relation()->where(..)`, `?->`
-  included): `where` (two or three arguments), `whereKey`, `whereNull`/`whereNotNull`,
+  included): `where` (two or three arguments; a column with an enum cast takes `=` or `!=` and one
+  of the enum's cases, `Status::Open` or its text), `whereKey`, `whereNull`/`whereNotNull`,
   `whereIn`/`whereNotIn` with a list, `orderBy`, `latest`/`oldest`, `limit`, `lockForUpdate`,
-  local scopes (`->inSeason()`, inlined from `scopeInSeason`), then `get`, `first`, `firstOrFail`,
-  `count`, `exists`, `find`/`findOrFail`, `pluck('col')->all()`; `$model->delete()`,
+  local scopes (`->inSeason()` and `Crop::ofKind($kind)`, inlined from `scopeInSeason` or from a
+  protected `inSeason` with `#[Scope]`; the body only chains on its query, and an argument is a
+  value that reads the same each time, of the type its parameter's hint names; conditions joined
+  by `orWhere` stay in a group of their own, as Laravel keeps them), then `get`,
+  `first`, `firstOrFail`, `count` (of every row the conditions match: PHP drops the order, and a
+  limit doesn't change it), `exists`, `find`/`findOrFail`, `pluck('col')->all()`; `$model->delete()`,
   `Model::findOrFail($id)->delete()` and `Model::destroy($id)` with one key, each with the model's
   `deleted` observers (a `deleting` one, which can stop it, answers 501); `Model::create([...])`,
   `$parent->relation()->create([...])`, `firstOrCreate`, `$model->update([...])`, `increment`/
@@ -2443,8 +2490,8 @@ Since v0.9 the handler rules also translate:
   back. `map()` gives the PHP array of its values, with the keys kept (a list or a map, as
   `json_encode` writes it), and `filter()`, `take()`, `values()` and `count()` on it are PHP's
   `array_filter`, `array_slice(.., true)`, `array_values` and `count`. Also `first()`, `get($key)` on
-  keyed models (PHP's key normalization: `"7"` is `7`), `isEmpty()`, `isNotEmpty()`, `count()` and
-  `all()`. Callbacks are closures with the item (and its key) whose body is one `return`. A chain
+  keyed models (PHP's key normalization: `"7"` is `7`), `isEmpty()`, `isNotEmpty()`, `count()`
+  (PHP's `count($models)` too) and `all()`. Callbacks are closures with the item (and its key) whose body is one `return`. A chain
   behind `?->` stops at the first `null`. A `foreach` over a list variable takes a copy (the list is
   read again later); a loop that writes the models of a list variable is a gap, since PHP's
   collection keeps the written objects.
@@ -2853,11 +2900,35 @@ answers 501, naming the relation, when PHP loaded it another way: a read of the 
 gave the model, the handler doesn't write it, and its last statement returns it. The check doesn't
 look at the order of the statements: a read after the JSON counts too.
 
-PHP shows the models of a many-to-many relation with their `pivot` (or the name `as()` gave it).
-That isn't generated: JSON that shows such a relation answers 501.
+PHP shows the models of a many-to-many relation with their `pivot`: the two keys of the join
+table's row. The generated JSON has it for a plain `belongsToMany()`, under the name `as()` gives
+it too. With `withPivot()` or `withTimestamps()` the JSON answers 501.
+
+PHP leaves out a loaded relation that the model's `$hidden` names, or that its `$visible` doesn't,
+and a `pivot` the related model hides in the same way. The generated model would show it, so JSON
+of such a model answers 501 and the report names the relation.
 
 A column whose name the generated code can't use for a field (`key`, `load`, `first`, `get`) has
 another field name (`key_column`); JSON, queries and writes use the column's own.
+
+### Writes of a many-to-many relation
+
+`$post->tags()->sync($ids)`, `attach()`, `detach()`, `syncWithoutDetaching()` and `toggle()` run
+PHP's statements in PHP's order: `sync()` reads the current rows, deletes the ones that aren't
+asked for and inserts each new one, and a row that stays isn't written again. As in PHP they open
+no transaction of their own, so what ran before a failed insert stays unless the handler has one.
+`withTimestamps()` sets both times on an insert.
+
+The ids are a value of the request: `$data['tags']` or `$data['tags'] ?? []` of the validated input,
+`$request->input('tags', [])`, a model or a model's key.
+
+These answer 501: attributes for the join table (`attach($id, ['note' => 'x'])`, `sync([1 =>
+[...]])`), a relation with `using()`, `wherePivot()` or keys that aren't integers, and a model with
+`$touches`.
+
+**Measured.** 44 requests in order against Laravel 13.46.0 and 12.78.0
+(`crates/cognate-gen/tests/fixtures/band-skills.php`): status, JSON body and the rows left after
+each request, on both targets.
 
 ### API resources
 
@@ -2879,13 +2950,30 @@ Laravel chooses between 200 and 201.
 **Measured.** 17 requests in order against Laravel 13.46.0 and 12.78.0
 (`crates/cognate-gen/tests/fixtures/api-resources.php`): status and JSON body on both targets.
 
+### Clauses a request asks for: `when()` and `like`
+
+`->when($request->search, fn ($query, $search) => $query->where('title', 'like', "%{$search}%"))`
+adds the callback's clauses when PHP finds the value truthy: not for a missing key, `""` or `"0"`.
+The callback is one chain of `where()`, `whereNull()`, `whereNotNull()` and `whereKey()`, a group of
+`orWhere()` too. `like` compares a text column with the pattern as it is, `%` and `_` in the
+request's text included; it ignores case on SQLite and not on PostgreSQL, as PHP's query does.
+
+`$request->key` reads the input as `$request->input('key')` does. It answers 501 in a route with a
+parameter of that name, and for a multipart form without that text, where PHP gives the uploaded
+file.
+
+These answer 501: a third argument of `when()`, a value other than a variable or the request's own
+input, other methods in the callback (`orderBy()`, `whereHas()`), and `like` on a column that isn't
+text.
+
 ### Pages: `paginate()` and `simplePaginate()`
 
 A query's page as JSON: returned as it is, in an array, or through `PostResource::collection()`,
 whose answer has `links` and `meta`. The page is the request's `page` where PHP takes it as one (a
 whole number of 1 or more), else 1; a page after the last one has no rows and the same totals. The
 URLs keep PHP's form, and `withQueryString()` adds the request's other query values.
-`onEachSide()` is followed. The size is the call's argument, or the model's 15.
+`onEachSide()` is followed, and `withCount()`'s counts are in each row. The size is the call's
+argument, or the model's 15.
 
 These answer 501: `cursorPaginate()`, `appends()`, `fragment()`, `withPath()`, `through()`, the
 other arguments of `paginate()`, a page of a many-to-many relation or of a limited or locked query,
@@ -2894,7 +2982,7 @@ and a model with a `$perPage` of its own.
 In a view, a page is looped over and `links()` prints Laravel's own Tailwind view. An app that
 publishes a pagination view of its own or calls `Paginator::useBootstrap()` gets a 501 there.
 
-**Measured.** 33 requests against Laravel 13.46.0 and 12.78.0
+**Measured.** 62 requests against Laravel 13.46.0 and 12.78.0
 (`crates/cognate-gen/tests/fixtures/api-pages.php`): status and JSON body on both targets.
 
 ### JSON of a model the request created
@@ -2966,6 +3054,15 @@ The array may be changed on the way: `$data['user_id'] = ..`, `array_merge($data
 `[...$data, ..]`, `unset($data['x'])`, `Arr::only()` and `Arr::except()`, and
 `$request->safe()->only([..])` or `->except([..])`. Any other way to build it answers 501.
 
+A form sends text. Written to an integer column, `"5"` is 5, and text that spells a number otherwise
+(`"05"`, `"5.0"`) answers 501. A column with an enum cast takes a case or text: text that is no
+case's value, which `Rule::enum()` refuses first, answers 501.
+
+Between `fill($data)` and `save()` the body may ask `if ($user->isDirty('email'))` and set other
+columns to literals there, as in `$user->email_verified_at = null;`. It is one `UPDATE`, with those
+columns in it when the asked one changed. An `else`, other statements in the block, or a column
+`fill()` doesn't set answers 501, and so does `update($data, [..])` with options.
+
 ### Soft deletes
 
 Neither Laravel Go nor Laravel Rust has a query scope for `SoftDeletes`, so the generated code
@@ -3007,6 +3104,8 @@ translated and refused forms, with PHP's answers on Laravel 12 and 13.
   `intval()` of the input as `TrimStrings` and `ConvertEmptyStringsToNull` leave it, the default
   only when the request doesn't have the key (`input_value`, which also reads `key[..]=` as an
   array, the last pair winning, as `parse_str` does).
+- **`$request->filled('key')`** (`InteractsWithData::filled`): the same input, there and not null or
+  text `trim()` leaves empty; false and an empty list are values. Several keys are still a gap.
 - **`mb_substr()`** in UTF-8, PHP 8's negative start and length rules (`crate::php::mb_substr`).
 - **Writes to a model that may be missing** (`->first()`): `$m->increment()`, `decrement()` and
   `update()` run on the model, PHP's `Error` ("Call to a member function decrement() on null")
@@ -3157,6 +3256,15 @@ setting of the PHP default connection. With `DB_READ_HOSTS` set, the generated
 application will then require an explicit boolean at startup. A connection without
 read replicas needs no extra setting. Set the corresponding option separately for
 any additional connections you configure in your own code.
+
+A generated application on SQLite keeps the journal mode of the database file, as
+PHP does. If `config/database.php` names a `journal_mode` for the `sqlite`
+connection, each connection sets it. If the generator can't read that setting, or
+the connection has `pragmas`, set `DB_JOURNAL_MODE` to the mode PHP uses: the
+application requires it at startup. The Rust target reads the mode from the file
+when it starts, so don't change the file's mode while it runs. If the file's
+header can't be read as SQLite's, the Rust application stops at startup. Unlike
+PHP, a generated application creates a missing file.
 
 A plain `fresh()` or `refresh()` reads the parent row on its writer. A missing
 row gives `null` for `fresh()` and a model-not-found response for `refresh()`.
@@ -3578,6 +3686,7 @@ rules, with the views it includes and extends:
 - PHP expressions: variables, properties and array items, literals, `.`, `??`, `?:`, comparisons,
   `isset`/`empty`, `url()`, `asset()`, `route('name')` of a route without parameters (its URL),
   `csrf_token()`, `old()`, `count()`, `config('app.name')`,
+  `app()->version()` (the Laravel release php-facts records; a development branch is a gap),
   Carbon's `toIso8601String()`, `str_replace()` with text (`php_str_replace`).
 - Translations and the locale: `__()`/`trans()` → `php_trans(key, {..}, locale)`,
   `trans_choice()` → `php_trans_choice(..)`, `@lang(..)` and `@choice(..)` unescaped, as Blade
@@ -4616,7 +4725,8 @@ For a local PostgreSQL run, set `COGNATE_TEST_PG_URL` to a dedicated test databa
 `postgresql://localhost/cognate_test`. Use one host and a database name made of letters, digits,
 underscores or hyphens. For a Unix socket, use a URL such as
 `postgresql:///cognate_test?host=/tmp&user=postgres&port=5432`. Put an optional `sslmode` last.
-An unset or empty URL skips the local PostgreSQL check.
+Without a URL the PostgreSQL tests fail. `COGNATE_SKIP_PG_TESTS=1` leaves them out on a machine
+that has no PostgreSQL; CI never sets it.
 The suites ignore inherited reader and writer settings.
 
 The test needs permission to create, write and drop its own `driver_values` table. The Go suite

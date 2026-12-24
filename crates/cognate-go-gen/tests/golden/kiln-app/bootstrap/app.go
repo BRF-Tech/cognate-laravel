@@ -68,6 +68,10 @@ func configure(cfg *config.Config, env *config.Env) {
 		}
 	}
 	php.SetConnector(env.String("TRUSTED_PROXIES", ""), env.String("APP_KEY", ""))
+	// PHP's session cookie (`config('session.cookie')`), unless SESSION_COOKIE names another.
+	if _, set := env.Lookup("SESSION_COOKIE"); !set {
+		cfg.Session.Cookie = "kiln_fixture_session"
+	}
 	// PHP keeps reads on replicas unless the connection enables sticky.
 	if _, set := env.Lookup("DB_STICKY"); !set && len(cfg.Database.ReadHosts) > 0 {
 		cfg.Database.Sticky = config.NeverSticky

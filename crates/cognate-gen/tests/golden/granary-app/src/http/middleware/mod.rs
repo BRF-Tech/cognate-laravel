@@ -153,3 +153,101 @@ pub fn attribute<T: Clone + 'static>(request: &laravel::http::Request, name: &st
         .downcast_ref::<T>()
         .cloned()
 }
+
+/// `$request->input($key)` as PHP reads it after its global `TrimStrings` and
+/// `ConvertEmptyStringsToNull`: [`input_value`], text trimmed, `None` when it is missing, empty
+/// or null. `false`, a list or an object answers 501: PHP keeps it, and it must not pass for a
+/// null.
+#[allow(dead_code)]
+pub async fn input_text(
+    request: &mut laravel::http::Request,
+    key: &str,
+) -> laravel::Result<Option<String>> {
+    match input_value(request, key).await? {
+        Some(
+            serde_json::Value::Bool(false)
+            | serde_json::Value::Array(_)
+            | serde_json::Value::Object(_),
+        ) => Err(crate::php::not_translated(format!(
+            "`false`, a list or an object sent as `{key}`, which the app reads as text"
+        ))),
+        value => Ok(scalar_text(value)),
+    }
+}
+
+/// [`input_text`] where PHP takes `false`, a list and an object as no text
+/// (`$request->boolean()`).
+#[allow(dead_code)]
+pub async fn input_scalar(
+    request: &mut laravel::http::Request,
+    key: &str,
+) -> laravel::Result<Option<String>> {
+    Ok(scalar_text(input_value(request, key).await?))
+}
+
+fn scalar_text(value: Option<serde_json::Value>) -> Option<String> {
+    match value? {
+        serde_json::Value::String(s) => Some(s),
+        serde_json::Value::Number(n) => Some(n.to_string()),
+        serde_json::Value::Bool(true) => Some("1".to_owned()),
+        _ => None,
+    }
+}
+
+/// `$request->input($key)`'s value, `None` when the request doesn't have the key: PHP's
+/// `input()` (src/http/php_input.rs: the source PHP reads for the request, then the query's keys
+/// it lacks), as `TrimStrings` and `ConvertEmptyStringsToNull` leave it (text trimmed, `""` null,
+/// inside arrays too). A key the input tree keeps with brackets (`key[..]=`) is an array, as
+/// PHP's `parse_str` makes it. A key that is a number answers 501 for a JSON body that is a list
+/// or a scalar (PHP's input has its keys `0`, `1`, ..; laravel-rust's none).
+#[allow(dead_code)]
+pub async fn input_value(
+    request: &mut laravel::http::Request,
+    key: &str,
+) -> laravel::Result<Option<serde_json::Value>> {
+    if !key.is_empty() && key.bytes().all(|b| b.is_ascii_digit()) {
+        crate::http::php_input::before_validate(request, true).await?;
+    }
+    let tree = crate::http::php_input::input_tree(request).await?;
+    let value = tree.get(key).cloned().or_else(|| bracketed(&tree, key));
+    // The keys the app reads as `$request->key`, which gives an uploaded file too.
+    let properties: &[&str] = &[];
+    if value.is_none() && properties.contains(&key) && crate::http::php_input::multipart(request) {
+        return Err(crate::php::not_translated(format!(
+            "a multipart form without the text `{key}`, which may be a file the app reads"
+        )));
+    }
+    Ok(value.map(|v| crate::php::cleaned(key, v)))
+}
+
+/// The values of the keys `key[..]` in order, when there are any: an array.
+fn bracketed(
+    tree: &serde_json::Map<String, serde_json::Value>,
+    key: &str,
+) -> Option<serde_json::Value> {
+    let values: Vec<serde_json::Value> = tree
+        .iter()
+        .filter(|(k, _)| k.strip_prefix(key).is_some_and(|rest| rest.starts_with('[')))
+        .map(|(_, v)| v.clone())
+        .collect();
+    (!values.is_empty()).then_some(serde_json::Value::Array(values))
+}
+
+/// `$request->validate([...])`'s array, as Laravel's `Validator::validated()` builds it: each
+/// rule's key the request's input has (PHP's `input()`, src/http/php_input.rs), in the rules'
+/// order, as the global `TrimStrings` and `ConvertEmptyStringsToNull` left it (text trimmed, `""`
+/// null, inside arrays too).
+#[allow(dead_code)]
+pub async fn validated_json(
+    request: &mut laravel::http::Request,
+    keys: &[&str],
+) -> laravel::Result<serde_json::Value> {
+    let tree = crate::http::php_input::input_tree(request).await?;
+    let mut out = serde_json::Map::new();
+    for key in keys {
+        if let Some(v) = tree.get(*key) {
+            out.insert((*key).to_owned(), crate::php::cleaned(key, v.clone()));
+        }
+    }
+    Ok(serde_json::Value::Object(out))
+}

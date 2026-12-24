@@ -13,6 +13,8 @@ class BookResource extends JsonResource
             'id' => $this->resource->id,
             'title' => $this->title,
             'pages' => $this->pages,
+            'binding' => $this->binding,
+            'kept' => ['wear' => $this->resource->wear],
             'long' => $this->pages > 300,
             'shelf' => new ShelfResource($this->whenLoaded('shelf')),
         ];

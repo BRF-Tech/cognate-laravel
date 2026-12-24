@@ -20,16 +20,17 @@ import (
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:529` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerShowCard(r *web.Request, params []string) *web.Response {
-	card_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Card", params[0]))
-	}
+	card_key := params[0]
 	_ = card_key
-	cognate_go1, err := php.Bind[models.Card](r, card_key, "App\\Models\\Card")
+	cognate_go1, err := php.IntKey(r, card_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	card := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Card]().Where("id", "=", cognate_go1), card_key, "App\\Models\\Card")
+	if err != nil {
+		return web.Fail(err)
+	}
+	card := cognate_go2
 	_ = card
 	return php.NotTranslated()
 }
@@ -869,16 +870,17 @@ func LockerControllerQueryUpdateVault(r *web.Request, params []string) *web.Resp
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:519` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerShow(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -890,16 +892,17 @@ func LockerControllerShow(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:524` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerShowArray(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -911,16 +914,17 @@ func LockerControllerShowArray(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:375` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerReadBag(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -932,16 +936,17 @@ func LockerControllerReadBag(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:222` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerReadItems(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -953,16 +958,17 @@ func LockerControllerReadItems(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:171` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerReadJnote(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -973,16 +979,17 @@ func LockerControllerReadJnote(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerReadLabel(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.JSONResponse(php.Object{{Key: "v", Value: locker.Label}}, 200)
 }
@@ -993,16 +1000,17 @@ func LockerControllerReadLabel(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerReadPin(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.JSONResponse(php.Object{{Key: "v", Value: locker.Pin}}, 200)
 }
@@ -1013,22 +1021,23 @@ func LockerControllerReadPin(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerReadSecret(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
-	cognate_go2, err := php.DecryptOpt(r, locker.Secret)
+	cognate_go3, err := php.DecryptOpt(r, locker.Secret)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go3}}, 200)
 }
 
 // LockerControllerReadShape is PHP's `App\Http\Controllers\LockerController@readShape` (app/Http/Controllers/LockerController.php:271).
@@ -1038,16 +1047,17 @@ func LockerControllerReadSecret(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:273` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerReadShape(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1059,16 +1069,17 @@ func LockerControllerReadShape(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:120` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerReadTags(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1080,16 +1091,17 @@ func LockerControllerReadTags(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:324` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerReadVault(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1101,16 +1113,17 @@ func LockerControllerReadVault(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:397` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerSaveBag(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1122,16 +1135,17 @@ func LockerControllerSaveBag(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:244` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerSaveItems(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1143,16 +1157,17 @@ func LockerControllerSaveItems(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:193` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerSaveJnote(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1163,28 +1178,29 @@ func LockerControllerSaveJnote(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerSaveLabel(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
-	cognate_go2 := locker.Label
-	_ = cognate_go2
+	cognate_go3 := locker.Label
+	_ = cognate_go3
 	locker.Label = "a label"
-	if php.Changed(locker.Label, cognate_go2) {
-		cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"label": locker.Label, "updated_at": cognate_go3})
+	if php.Changed(locker.Label, cognate_go3) {
+		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go5, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"label": locker.Label, "updated_at": cognate_go4})
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go4
-		locker.UpdatedAt = php.FromDB(cognate_go3)
+		_ = cognate_go5
+		locker.UpdatedAt = php.FromDB(cognate_go4)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
 }
@@ -1195,32 +1211,33 @@ func LockerControllerSaveLabel(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerSavePin(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
-	cognate_go2 := locker.Pin
-	_ = cognate_go2
-	cognate_go3, err := php.HashedCast(r, "a pin")
+	cognate_go3 := locker.Pin
+	_ = cognate_go3
+	cognate_go4, err := php.HashedCast(r, "a pin")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker.Pin = php.Ptr(cognate_go3)
-	if php.PtrChanged(locker.Pin, cognate_go2) {
-		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"pin": locker.Pin, "updated_at": cognate_go4})
+	locker.Pin = php.Ptr(cognate_go4)
+	if php.PtrChanged(locker.Pin, cognate_go3) {
+		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go6, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"pin": locker.Pin, "updated_at": cognate_go5})
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go5
-		locker.UpdatedAt = php.FromDB(cognate_go4)
+		_ = cognate_go6
+		locker.UpdatedAt = php.FromDB(cognate_go5)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
 }
@@ -1232,16 +1249,17 @@ func LockerControllerSavePin(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:91` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerSaveSecret(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1253,16 +1271,17 @@ func LockerControllerSaveSecret(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:295` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerSaveShape(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1274,16 +1293,17 @@ func LockerControllerSaveShape(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:142` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerSaveTags(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1295,16 +1315,17 @@ func LockerControllerSaveTags(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:346` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerSaveVault(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1316,16 +1337,17 @@ func LockerControllerSaveVault(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:405` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateBag(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1337,16 +1359,17 @@ func LockerControllerUpdateBag(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:252` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateItems(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1358,16 +1381,17 @@ func LockerControllerUpdateItems(r *web.Request, params []string) *web.Response 
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:201` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateJnote(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1378,30 +1402,31 @@ func LockerControllerUpdateJnote(r *web.Request, params []string) *web.Response 
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerUpdateLabel(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
-	cognate_go2 := db.Values{}
-	cognate_go3 := false
-	cognate_go5 := "a label"
-	cognate_go2["label"] = cognate_go5
-	cognate_go3 = cognate_go3 || cognate_go5 != locker.Label
-	if cognate_go3 {
-		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
-		if _, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, cognate_go2); err != nil {
+	cognate_go3 := db.Values{}
+	cognate_go4 := false
+	cognate_go6 := "a label"
+	cognate_go3["label"] = cognate_go6
+	cognate_go4 = cognate_go4 || cognate_go6 != locker.Label
+	if cognate_go4 {
+		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3["updated_at"] = cognate_go7
+		if _, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
 		}
-		locker.Label = cognate_go5
-		locker.UpdatedAt = php.FromDB(cognate_go6)
+		locker.Label = cognate_go6
+		locker.UpdatedAt = php.FromDB(cognate_go7)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
 }
@@ -1412,34 +1437,35 @@ func LockerControllerUpdateLabel(r *web.Request, params []string) *web.Response 
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerUpdatePin(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
-	cognate_go2 := db.Values{}
-	cognate_go3 := false
-	cognate_go5, err := php.HashedCast(r, "a pin")
+	cognate_go3 := db.Values{}
+	cognate_go4 := false
+	cognate_go6, err := php.HashedCast(r, "a pin")
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go6 := php.Ptr(cognate_go5)
-	cognate_go2["pin"] = cognate_go6
-	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go6, locker.Pin)
-	if cognate_go3 {
-		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go7
-		if _, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, cognate_go2); err != nil {
+	cognate_go7 := php.Ptr(cognate_go6)
+	cognate_go3["pin"] = cognate_go7
+	cognate_go4 = cognate_go4 || !php.SameOpt(cognate_go7, locker.Pin)
+	if cognate_go4 {
+		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3["updated_at"] = cognate_go8
+		if _, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
 		}
-		locker.Pin = cognate_go6
-		locker.UpdatedAt = php.FromDB(cognate_go7)
+		locker.Pin = cognate_go7
+		locker.UpdatedAt = php.FromDB(cognate_go8)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
 }
@@ -1451,16 +1477,17 @@ func LockerControllerUpdatePin(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:99` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateSecret(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1472,16 +1499,17 @@ func LockerControllerUpdateSecret(r *web.Request, params []string) *web.Response
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:303` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateShape(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1493,16 +1521,17 @@ func LockerControllerUpdateShape(r *web.Request, params []string) *web.Response 
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:150` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateTags(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }
@@ -1514,16 +1543,17 @@ func LockerControllerUpdateTags(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:354` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateVault(r *web.Request, params []string) *web.Response {
-	locker_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
-	}
+	locker_key := params[0]
 	_ = locker_key
-	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	cognate_go1, err := php.IntKey(r, locker_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	locker := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Locker]().Where("id", "=", cognate_go1), locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go2
 	_ = locker
 	return php.NotTranslated()
 }

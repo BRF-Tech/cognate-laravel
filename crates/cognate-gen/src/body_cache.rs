@@ -189,9 +189,41 @@ impl T<'_, '_> {
             E::Console(Box::new(ConsoleE::EnumValue {
                 model: m,
                 field: field.name.clone(),
+                nullable: false,
             })),
             Ty::Str,
         )))
+    }
+
+    /// `$model->column` of a column cast to a string-backed enum, where only its JSON is wanted:
+    /// `json_encode()` writes a case as its value. An enum with an interface may write itself
+    /// another way (`JsonSerializable`), so it isn't read here.
+    pub(super) fn enum_as_json(&self, model: E, name: &str, column: &str) -> Option<(E, Ty)> {
+        let app = self.ctx.app?;
+        let field = app
+            .models
+            .get(name)?
+            .fields
+            .iter()
+            .find(|f| f.column.as_deref().unwrap_or(&f.name) == column)?;
+        if !matches!(field.ty, FieldType::Enum(_)) {
+            return None;
+        }
+        let cast = field.cast.as_deref()?.trim_start_matches('\\');
+        let (_, file) = app.facts.class(cast)?;
+        if !file.class(cast)?.enum_implements.is_empty() {
+            return None;
+        }
+        let value = E::Console(Box::new(ConsoleE::EnumValue {
+            model,
+            field: field.name.clone(),
+            nullable: field.nullable,
+        }));
+        Some(if field.nullable {
+            (value, Ty::Opt(Box::new(Ty::Str)))
+        } else {
+            (value, Ty::Str)
+        })
     }
 
     /// `Cache::` statements on the PHP app's own store, or `None` to leave them to rule (A).

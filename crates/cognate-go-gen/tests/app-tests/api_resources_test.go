@@ -59,8 +59,8 @@ func TestAResourceAnswersAsPHP(t *testing.T) {
 		Refused bool `json:"refused"`
 	}
 	read("api-resources.json", &cases)
-	if len(cases) != 34 {
-		t.Fatalf("%d cases, want 34", len(cases))
+	if len(cases) != 45 {
+		t.Fatalf("%d cases, want 45", len(cases))
 	}
 	app := routesApp(t)
 	for _, c := range cases {

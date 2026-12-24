@@ -15,6 +15,7 @@ pub struct App {
     pub driver: Driver,
     /// Read replicas need an explicit setting when PHP may override its default.
     pub requires_db_sticky: bool,
+    pub journal_mode: JournalMode,
     /// `config('app.timezone')`: the zone of the generated clock (`src/clock.rs`).
     pub timezone: LangSetting,
     /// The app's own methods handlers call, translated (`src/app_code.rs`).
@@ -71,8 +72,16 @@ pub struct App {
     pub queue: Option<QueueConfig>,
     /// A translated function reads the request it runs in (`src/request_context.rs`).
     pub request_context: bool,
+    /// A translated query has a `like` clause: `crate::php::like`.
+    pub likes: bool,
+    /// The keys `$request->key` reads.
+    pub request_properties: Vec<String>,
     /// A translated body answers with a paginator (`src/http/page.rs`).
     pub pages: bool,
+    /// A translated body writes a many-to-many relation's join table (`JoinTable` in `src/php.rs`).
+    pub pivot_writes: bool,
+    /// A JSON answer shows a `pivot` (`with_pivots` in `src/php.rs`).
+    pub pivots: bool,
     /// A handler's redirect reads or writes the session (`body_redirect.rs`): `src/http/flash.rs`.
     pub redirect_session: bool,
     /// PHP runs Filament's `PublishNotifications` on every request
@@ -111,11 +120,23 @@ pub struct App {
     pub http: HttpSettings,
     /// The `web` routes that may show PHP's flash (php-session-csrf, fail closed: `flash.rs`).
     pub flash_readers: Vec<FlashReader>,
+    /// Sanctum's personal access tokens, where the generated app issues or reads them.
+    pub tokens: Option<crate::body::login::Tokens>,
     /// The `web` routes that validate the request before anything else.
     pub validates_first: Vec<ValidatesFirst>,
 }
 
 impl App {
+    /// The name the generated app's own session cookie has without `SESSION_COOKIE`: PHP's, so that a
+    /// client sees no other name once PHP answers nothing. `None` beside the bridge, where PHP's
+    /// session stays PHP's and a second cookie of its name would end it.
+    pub fn own_session_cookie(&self) -> Option<&str> {
+        if self.bridge.is_used() {
+            return None;
+        }
+        self.http.session_cookie.as_deref()
+    }
+
     /// The app as the Laravel Rust target registers its routes: [`App::rust_order`]'s route lists
     /// and dispatchers in place of the plain ones.
     pub fn in_php_order(&self) -> App {
@@ -141,6 +162,8 @@ pub struct HttpSettings {
     pub login: Option<String>,
     /// Where the `guest` middleware sends a logged-in user.
     pub home: String,
+    /// `config('session.cookie')`: the name of the PHP app's session cookie, where php-facts has it.
+    pub session_cookie: Option<String>,
     /// The input the app leaves out of `TrimStrings` ([`TRIM_EXCEPT`] aside), as `Str::is()` takes it.
     pub trim_except: Vec<String>,
 }
@@ -155,6 +178,7 @@ impl Default for HttpSettings {
             proxies: Vec::new(),
             login: None,
             home: "/".to_owned(),
+            session_cookie: None,
             trim_except: Vec::new(),
         }
     }
@@ -862,6 +886,29 @@ pub struct Relation {
     pub order: Vec<(String, bool)>,
     /// The app counts it somewhere (`withCount('posts')`): Laravel Go's model needs a field for it.
     pub counted: bool,
+    /// A many-to-many relation's join table.
+    pub pivot: Option<Pivot>,
+}
+
+/// The join table of a many-to-many relation, as PHP reads and writes it.
+#[derive(Debug, Clone)]
+pub struct Pivot {
+    pub table: String,
+    /// Its columns of this model's key and of the related one.
+    pub own: String,
+    pub related: String,
+    /// The two models' key columns.
+    pub own_key: String,
+    pub related_key: String,
+    /// What `withPivot()` and `withTimestamps()` read besides.
+    pub columns: Vec<String>,
+    /// The timestamp columns PHP writes.
+    pub created: Option<String>,
+    pub updated: Option<String>,
+    /// `pivot`, or the name `as()` gives.
+    pub accessor: String,
+    /// Why what PHP reads or writes isn't known.
+    pub unread: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1073,6 +1120,8 @@ pub enum RouteTarget {
 #[derive(Debug, Clone, PartialEq)]
 pub enum MiddlewareRef {
     Authenticate,
+    /// `auth:sanctum`: the user of a personal access token.
+    AuthenticateToken,
     RedirectIfAuthenticated,
     RequireVerifiedEmail,
     ValidateSignature,
@@ -1342,6 +1391,21 @@ pub struct Lang {
     pub json: Vec<(String, Vec<(String, String)>)>,
     /// `lang/<locale>/<group>.php` merged over the lang paths, and package overrides.
     pub groups: Vec<LangGroup>,
+}
+
+/// The journal mode of PHP's SQLite connection (`journal_mode` in config/database.php).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum JournalMode {
+    /// PHP sets none: the file keeps the one it has.
+    #[default]
+    File,
+    /// PHP sets it on each connection, unless neither the variable nor the default has a value.
+    Set {
+        env: Option<String>,
+        default: Option<String>,
+    },
+    /// The generator can't read it.
+    Unknown,
 }
 
 /// A locale setting: a constant, or an environment variable with its default.

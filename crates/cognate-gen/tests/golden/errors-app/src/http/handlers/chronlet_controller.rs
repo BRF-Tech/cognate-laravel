@@ -137,10 +137,10 @@ pub async fn upsert_wstamp() -> laravel::Result<Response> {
 /// Routes: `POST chronlets/{chronlet}/save-created_at`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save_created_at(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn save_created_at(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     let cognate_was_chronlet_created_at = chronlet.created_at.clone();
     chronlet.created_at = Some(crate::clock::db_time(crate::clock::now()));
@@ -160,10 +160,10 @@ pub async fn save_created_at(Params(chronlet_key): Params<i64>) -> laravel::Resu
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:107
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn save_fstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:107, isn't translated (see cognate/report.json)"));
 }
@@ -173,10 +173,10 @@ pub async fn save_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 /// Routes: `POST chronlets/{chronlet}/save-jstamp`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn save_jstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     let cognate_was_chronlet_jstamp = chronlet.jstamp.clone();
     chronlet.jstamp = Some(crate::clock::db_time(crate::clock::now()));
@@ -193,10 +193,10 @@ pub async fn save_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 /// Routes: `POST chronlets/{chronlet}/save-jstamp-text`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save_jstamp_text(Params(chronlet_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn save_jstamp_text(Params(chronlet_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let mut chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     let cognate_was_chronlet_jstamp = chronlet.jstamp.clone();
     chronlet.jstamp = crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time);
@@ -213,10 +213,10 @@ pub async fn save_jstamp_text(Params(chronlet_key): Params<i64>, mut request: la
 /// Routes: `POST chronlets/{chronlet}/save-kstamp`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save_kstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn save_kstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     let cognate_was_chronlet_kstamp = chronlet.kstamp.clone();
     chronlet.kstamp = crate::clock::db_time(crate::clock::now());
@@ -236,10 +236,10 @@ pub async fn save_kstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute of a type `save()`'s change check doesn't compare yet at app/Http/Controllers/ChronletController.php:85
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_pstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn save_pstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:85, isn't translated (see cognate/report.json)"));
 }
@@ -252,10 +252,10 @@ pub async fn save_pstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:173
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_qday(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn save_qday(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:173, isn't translated (see cognate/report.json)"));
 }
@@ -268,10 +268,10 @@ pub async fn save_qday(Params(chronlet_key): Params<i64>) -> laravel::Result<Res
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute of a type `save()`'s change check doesn't compare yet at app/Http/Controllers/ChronletController.php:195
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn save_qrate(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:195, isn't translated (see cognate/report.json)"));
 }
@@ -284,10 +284,10 @@ pub async fn save_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<Re
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:129
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn save_tstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:129, isn't translated (see cognate/report.json)"));
 }
@@ -300,10 +300,10 @@ pub async fn save_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute of a type `save()`'s change check doesn't compare yet at app/Http/Controllers/ChronletController.php:151
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn save_vstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:151, isn't translated (see cognate/report.json)"));
 }
@@ -316,10 +316,10 @@ pub async fn save_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:63
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn save_wstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:63, isn't translated (see cognate/report.json)"));
 }
@@ -329,10 +329,10 @@ pub async fn save_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 /// Routes: `POST chronlets/{chronlet}/update-created_at`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn update_created_at(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_created_at(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     {
         let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
@@ -355,10 +355,10 @@ pub async fn update_created_at(Params(chronlet_key): Params<i64>) -> laravel::Re
 /// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:115
 /// - ->update() at app/Http/Controllers/ChronletController.php:115
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_fstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:115, isn't translated (see cognate/report.json)"));
 }
@@ -368,10 +368,10 @@ pub async fn update_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 /// Routes: `POST chronlets/{chronlet}/update-jstamp`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn update_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_jstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     {
         let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
@@ -390,10 +390,10 @@ pub async fn update_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 /// Routes: `POST chronlets/{chronlet}/update-jstamp-null`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn update_jstamp_null(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_jstamp_null(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     {
         let cognate_v0 = crate::php::none::<crate::clock::DbTime>();
@@ -412,10 +412,10 @@ pub async fn update_jstamp_null(Params(chronlet_key): Params<i64>) -> laravel::R
 /// Routes: `POST chronlets/{chronlet}/update-jstamp-text`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn update_jstamp_text(Params(chronlet_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_jstamp_text(Params(chronlet_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let mut chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     {
         let cognate_v0 = crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time);
@@ -434,10 +434,10 @@ pub async fn update_jstamp_text(Params(chronlet_key): Params<i64>, mut request: 
 /// Routes: `POST chronlets/{chronlet}/update-kstamp`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn update_kstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_kstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     {
         let cognate_v0 = crate::clock::db_time(crate::clock::now());
@@ -456,10 +456,10 @@ pub async fn update_kstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 /// Routes: `POST chronlets/{chronlet}/update-label-jstamp`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn update_label_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_label_jstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     {
         let cognate_v0 = "a label".to_owned();
@@ -483,10 +483,10 @@ pub async fn update_label_jstamp(Params(chronlet_key): Params<i64>) -> laravel::
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:268
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_label_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_label_qrate(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:268, isn't translated (see cognate/report.json)"));
 }
@@ -499,10 +499,10 @@ pub async fn update_label_qrate(Params(chronlet_key): Params<i64>) -> laravel::R
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:93
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_pstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_pstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:93, isn't translated (see cognate/report.json)"));
 }
@@ -516,10 +516,10 @@ pub async fn update_pstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 /// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:181
 /// - ->update() at app/Http/Controllers/ChronletController.php:181
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_qday(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_qday(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:181, isn't translated (see cognate/report.json)"));
 }
@@ -532,10 +532,10 @@ pub async fn update_qday(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:203
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_qrate(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:203, isn't translated (see cognate/report.json)"));
 }
@@ -549,10 +549,10 @@ pub async fn update_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<
 /// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:137
 /// - ->update() at app/Http/Controllers/ChronletController.php:137
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_tstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:137, isn't translated (see cognate/report.json)"));
 }
@@ -566,10 +566,10 @@ pub async fn update_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 /// - write of a column whose cast can't be told at app/Http/Controllers/ChronletController.php:159
 /// - ->update() at app/Http/Controllers/ChronletController.php:159
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_vstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:159, isn't translated (see cognate/report.json)"));
 }
@@ -583,10 +583,10 @@ pub async fn update_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 /// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:71
 /// - ->update() at app/Http/Controllers/ChronletController.php:71
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+pub async fn update_wstamp(Params(chronlet_key): Params<String>) -> laravel::Result<Response> {
+    let chronlet = match Chronlet::query().filter(Chronlet::id.eq(crate::php::int_key(chronlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:71, isn't translated (see cognate/report.json)"));
 }

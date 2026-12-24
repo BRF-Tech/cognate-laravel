@@ -19,10 +19,10 @@ use crate::php::Json;
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - JSON of a model with a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:529
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn show_card(Params(card_key): Params<i64>) -> laravel::Result<Response> {
-    let card = match Card::find(card_key).await? {
+pub async fn show_card(Params(card_key): Params<String>) -> laravel::Result<Response> {
+    let card = match Card::query().filter(Card::id.eq(crate::php::int_key(card_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Card", crate::php::model_ids(&card_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Card", crate::php::model_ids(&card_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:529, isn't translated (see cognate/report.json)"));
 }
@@ -656,10 +656,10 @@ pub async fn query_update_vault(Params(id_text): Params<String>) -> laravel::Res
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - JSON of a model with a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:519
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn show(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn show(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:519, isn't translated (see cognate/report.json)"));
 }
@@ -672,10 +672,10 @@ pub async fn show(Params(locker_key): Params<i64>) -> laravel::Result<Response> 
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - ->toArray() at app/Http/Controllers/LockerController.php:524
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn show_array(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn show_array(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:524, isn't translated (see cognate/report.json)"));
 }
@@ -688,10 +688,10 @@ pub async fn show_array(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:375
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn read_bag(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn read_bag(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:375, isn't translated (see cognate/report.json)"));
 }
@@ -704,10 +704,10 @@ pub async fn read_bag(Params(locker_key): Params<i64>) -> laravel::Result<Respon
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:222
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn read_items(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn read_items(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:222, isn't translated (see cognate/report.json)"));
 }
@@ -720,10 +720,10 @@ pub async fn read_items(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:171
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn read_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn read_jnote(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:171, isn't translated (see cognate/report.json)"));
 }
@@ -733,10 +733,10 @@ pub async fn read_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// Routes: `GET|HEAD lockers/{locker}/read-label`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn read_label(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn read_label(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(locker.label.clone()))?) })).checked()?.into_response())
 }
@@ -746,10 +746,10 @@ pub async fn read_label(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// Routes: `GET|HEAD lockers/{locker}/read-pin`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn read_pin(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn read_pin(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::hash_text_opt(locker.pin.clone())))?) })).checked()?.into_response())
 }
@@ -759,10 +759,10 @@ pub async fn read_pin(Params(locker_key): Params<i64>) -> laravel::Result<Respon
 /// Routes: `GET|HEAD lockers/{locker}/read-secret`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn read_secret(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn read_secret(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::decrypt_opt(locker.secret.clone())?))?) })).checked()?.into_response())
 }
@@ -775,10 +775,10 @@ pub async fn read_secret(Params(locker_key): Params<i64>) -> laravel::Result<Res
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:273
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn read_shape(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn read_shape(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:273, isn't translated (see cognate/report.json)"));
 }
@@ -791,10 +791,10 @@ pub async fn read_shape(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:120
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn read_tags(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn read_tags(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:120, isn't translated (see cognate/report.json)"));
 }
@@ -807,10 +807,10 @@ pub async fn read_tags(Params(locker_key): Params<i64>) -> laravel::Result<Respo
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:324
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn read_vault(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn read_vault(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:324, isn't translated (see cognate/report.json)"));
 }
@@ -823,10 +823,10 @@ pub async fn read_vault(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute set of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:397
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_bag(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn save_bag(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:397, isn't translated (see cognate/report.json)"));
 }
@@ -839,10 +839,10 @@ pub async fn save_bag(Params(locker_key): Params<i64>) -> laravel::Result<Respon
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute set of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:244
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_items(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn save_items(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:244, isn't translated (see cognate/report.json)"));
 }
@@ -855,10 +855,10 @@ pub async fn save_items(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute set of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:193
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn save_jnote(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:193, isn't translated (see cognate/report.json)"));
 }
@@ -868,10 +868,10 @@ pub async fn save_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// Routes: `POST lockers/{locker}/save-label`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save_label(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let mut locker = match Locker::find(locker_key).await? {
+pub async fn save_label(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let mut locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     let cognate_was_locker_label = locker.label.clone();
     locker.label = "a label".to_owned();
@@ -888,10 +888,10 @@ pub async fn save_label(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// Routes: `POST lockers/{locker}/save-pin`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save_pin(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let mut locker = match Locker::find(locker_key).await? {
+pub async fn save_pin(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let mut locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     let cognate_was_locker_pin = locker.pin.clone();
     locker.pin = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);
@@ -911,10 +911,10 @@ pub async fn save_pin(Params(locker_key): Params<i64>) -> laravel::Result<Respon
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute set on an `encrypted` column at app/Http/Controllers/LockerController.php:91
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_secret(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn save_secret(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:91, isn't translated (see cognate/report.json)"));
 }
@@ -927,10 +927,10 @@ pub async fn save_secret(Params(locker_key): Params<i64>) -> laravel::Result<Res
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute set of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:295
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_shape(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn save_shape(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:295, isn't translated (see cognate/report.json)"));
 }
@@ -943,10 +943,10 @@ pub async fn save_shape(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute set of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:142
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_tags(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn save_tags(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:142, isn't translated (see cognate/report.json)"));
 }
@@ -959,10 +959,10 @@ pub async fn save_tags(Params(locker_key): Params<i64>) -> laravel::Result<Respo
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute set of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:346
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_vault(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn save_vault(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:346, isn't translated (see cognate/report.json)"));
 }
@@ -975,10 +975,10 @@ pub async fn save_vault(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - update() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:405
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_bag(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn update_bag(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:405, isn't translated (see cognate/report.json)"));
 }
@@ -991,10 +991,10 @@ pub async fn update_bag(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - update() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:252
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_items(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn update_items(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:252, isn't translated (see cognate/report.json)"));
 }
@@ -1007,10 +1007,10 @@ pub async fn update_items(Params(locker_key): Params<i64>) -> laravel::Result<Re
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - update() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:201
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn update_jnote(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:201, isn't translated (see cognate/report.json)"));
 }
@@ -1020,10 +1020,10 @@ pub async fn update_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Re
 /// Routes: `POST lockers/{locker}/update-label`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn update_label(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let mut locker = match Locker::find(locker_key).await? {
+pub async fn update_label(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let mut locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     {
         let cognate_v0 = "a label".to_owned();
@@ -1042,10 +1042,10 @@ pub async fn update_label(Params(locker_key): Params<i64>) -> laravel::Result<Re
 /// Routes: `POST lockers/{locker}/update-pin`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn update_pin(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let mut locker = match Locker::find(locker_key).await? {
+pub async fn update_pin(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let mut locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     {
         let cognate_v0 = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);
@@ -1067,10 +1067,10 @@ pub async fn update_pin(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - update() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:99
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_secret(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn update_secret(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:99, isn't translated (see cognate/report.json)"));
 }
@@ -1083,10 +1083,10 @@ pub async fn update_secret(Params(locker_key): Params<i64>) -> laravel::Result<R
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - update() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:303
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_shape(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn update_shape(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:303, isn't translated (see cognate/report.json)"));
 }
@@ -1099,10 +1099,10 @@ pub async fn update_shape(Params(locker_key): Params<i64>) -> laravel::Result<Re
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - update() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:150
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_tags(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn update_tags(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:150, isn't translated (see cognate/report.json)"));
 }
@@ -1115,10 +1115,10 @@ pub async fn update_tags(Params(locker_key): Params<i64>) -> laravel::Result<Res
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - update() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:354
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update_vault(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
-    let locker = match Locker::find(locker_key).await? {
+pub async fn update_vault(Params(locker_key): Params<String>) -> laravel::Result<Response> {
+    let locker = match Locker::query().filter(Locker::id.eq(crate::php::int_key(locker_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:354, isn't translated (see cognate/report.json)"));
 }

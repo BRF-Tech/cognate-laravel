@@ -193,4 +193,17 @@ mod tests {
         assert_eq!(multiple("7.5", "2.5"), Some(true));
         assert_eq!(multiple("7", "0"), Some(false));
     }
+
+    /// The content names the type, the disk's root holds the bytes under a random name.
+    #[test]
+    fn a_file_is_stored_under_a_random_name() {
+        let dir = std::env::temp_dir().join(format!("cognate-{}", laravel::str::random(12)));
+        std::fs::create_dir_all(&dir).unwrap();
+        let from = dir.join("sent");
+        let to = dir.join("disk/covers/a.png");
+        std::fs::write(&from, b"\x89PNG").unwrap();
+        write_file(&from, &to, Some(true)).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), b"\x89PNG");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

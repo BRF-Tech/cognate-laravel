@@ -34,6 +34,7 @@ fi
 if [[ $driver_ci == yes ]]; then
   start_test_postgres driver
   : "${COGNATE_TEST_PG_URL:?PostgreSQL is mandatory for the app tests}"
+  unset COGNATE_SKIP_PG_TESTS
   if ! "$@" > "$log" 2>"$RUNNER_TEMP/rust-tests.stderr"; then
     echo "::error::Rust app tests failed"
     awk '$1 == "test" && $3 == "..." && $4 == "FAILED" { print "::error::Failed test " $2 }' "$log"
@@ -45,8 +46,9 @@ fi
 awk -v required="$required" -v pg="${COGNATE_TEST_PG_URL:+yes}" '
   BEGIN { n = split(required, names, " ") }
   NF == 4 && $1 == "test" && $3 == "..." && $4 == "ok" {
-    if ($2 == "driver_values::values_on_postgres" && pg == "") {
-      print "PostgreSQL not exercised (no test database configured)"
+    # Left out by COGNATE_SKIP_PG_TESTS, else they fail without a database.
+    if ($2 ~ /_(on|of|to)_postgres(_|$)/ && pg == "") {
+      print "PostgreSQL not exercised: " $2
       optional[$2] = 1
       next
     }
