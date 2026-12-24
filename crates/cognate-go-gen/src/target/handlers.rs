@@ -3250,7 +3250,11 @@ impl<'a, 'c> Gen<'a, 'c> {
             } => {
                 self.model(model)?;
                 let column = column.as_deref().unwrap_or("id");
-                let kept = if *soft { r#".WhereNull("deleted_at")"# } else { "" };
+                let kept = if *soft {
+                    r#".WhereNull("deleted_at")"#
+                } else {
+                    ""
+                };
                 let (k, ty) = self.expr(key)?;
                 let k = self.float_param(bare(k), &ty);
                 self.uses("app/php");
@@ -4759,7 +4763,11 @@ impl<'a, 'c> Gen<'a, 'c> {
         let t = if plain.is_empty() {
             held
         } else {
-            let call = if many { "LoadManyMissing" } else { "LoadMissing" };
+            let call = if many {
+                "LoadManyMissing"
+            } else {
+                "LoadMissing"
+            };
             self.fallible(format!("php.{call}(r, {held}, {})", plain.join(", ")))
         };
         for l in mark_lines(&t, if many { "rows" } else { "val" }, &marks, &steps) {
@@ -6740,10 +6748,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             E::NoContent => "php.NoContent()".to_owned(),
             E::View {
-                name,
-                data,
-                calls,
-                ..
+                name, data, calls, ..
             } => {
                 if !calls.is_empty() {
                     return unsupported("a view that calls model methods", name.clone());

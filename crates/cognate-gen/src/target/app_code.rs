@@ -1830,7 +1830,11 @@ fn query(q: &AppQuery) -> String {
             QEnd::Get | QEnd::Page(..) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
         )
     {
-        let _ = write!(s, ".with({})", eager_tree(&q.with_rust, q.soft_with.as_deref().unwrap_or_default()));
+        let _ = write!(
+            s,
+            ".with({})",
+            eager_tree(&q.with_rust, q.soft_with.as_deref().unwrap_or_default())
+        );
     }
     if q.end.gives_models() {
         for (field, soft) in &q.counts {

@@ -226,7 +226,13 @@ impl Conv {
                 {
                     let items = self.emit(&parse_expr(items)?)?;
                     let mut scope = BTreeSet::from([key.to_owned(), value.to_owned()]);
-                    self.range("cognatePair", &format!("(items {items})"), &mut scope, tl, false);
+                    self.range(
+                        "cognatePair",
+                        &format!("(items {items})"),
+                        &mut scope,
+                        tl,
+                        false,
+                    );
                     self.action(&format!("${key} := index $cognatePair 0"), false, false);
                     self.action(&format!("${value} := index $cognatePair 1"), false, tr);
                     self.scopes.push(scope);
@@ -475,7 +481,17 @@ impl Conv {
                         parts?.join(" ")
                     )
                 }
-                ("php_e" | "php_nl2br" | "php_public_file" | "php_vite" | "php_vite_navigate" | "php_vite_flat" | "php_vite_navigate_flat" | "cognate_given", 1)
+                (
+                    "php_e"
+                    | "php_nl2br"
+                    | "php_public_file"
+                    | "php_vite"
+                    | "php_vite_navigate"
+                    | "php_vite_flat"
+                    | "php_vite_navigate_flat"
+                    | "cognate_given",
+                    1,
+                )
                 | ("php_limit" | "php_date" | "php_diff_for_humans", 3) => {
                     let parts: Result<Vec<String>, String> =
                         args.iter().map(|a| self.emit(a)).collect();

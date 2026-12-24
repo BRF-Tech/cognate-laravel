@@ -1985,9 +1985,9 @@ fn model(app: &App, m: &Model) -> String {
                 let _ = writeln!(s, "    #[serde(rename = {})]", lit(col));
             }
             match app.driver {
-                Driver::Postgres if date_cast(f) => s.push_str(
-                    "    #[serde(serialize_with = \"crate::php::date_cast_json\")]\n",
-                ),
+                Driver::Postgres if date_cast(f) => {
+                    s.push_str("    #[serde(serialize_with = \"crate::php::date_cast_json\")]\n")
+                }
                 // `SqliteDate` writes the time itself.
                 Driver::Postgres | Driver::Sqlite => {}
             }

@@ -166,7 +166,14 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         ),
     ] {
         let case = case(what, &["web"], "return view('door');", why);
-        run_with(generate, app, &starred(&facts), &case, None, Some((page, STARRED)));
+        run_with(
+            generate,
+            app,
+            &starred(&facts),
+            &case,
+            None,
+            Some((page, STARRED)),
+        );
     }
     // The login may hash the password again, and both store a remember token: the user's `save()`.
     let watched = "\n    protected static function booted(): void\n    {\n        static::saved(fn () => null);\n    }\n}\n";
