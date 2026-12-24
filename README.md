@@ -47,7 +47,7 @@ CI runs [common packages](docs/bridge.md#the-package-matrix) from Rust end to en
 
 ## 2. Convert
 
-> **Many routes of ordinary apps still answer `501` today.** In one sample blog app with 52 routes, 34 gave PHP's answer on Laravel Rust and 30 on Laravel Go. We are working on the common patterns in [the table below](#what-works-and-what-answers-501). [Connect](#1-connect) doesn't depend on any of this.
+> **Many routes of ordinary apps still answer `501` today.** In one sample blog app with 52 routes, 35 gave PHP's answer on Laravel Rust and 34 on Laravel Go, not counting headers. The others answered 501. We are working on the common patterns in [the table below](#what-works-and-what-answers-501). [Connect](#1-connect) doesn't depend on any of this.
 
 1. **Collect facts.** `cognate-facts` reads types, routes and models from a copy of the PHP app.
 2. **Audit.** `cargo cognate audit` reports what needs care and how each Composer package maps.
@@ -95,6 +95,8 @@ Some limits to know first:
 - The generators write code for SQLite and PostgreSQL only. `--database` stops at any other URL and `--schema` at a file from any other database, MySQL and MariaDB among them, and a generated Go app stops at start when `DB_CONNECTION` names neither. Support for MySQL and MariaDB is planned.
 - Feature tests, event listeners, notifications and mail aren't generated.
 - Dynamic PHP, such as `eval` or a method name computed at run time, is mostly reported and not translated.
+- A generated app changes the journal mode of its SQLite file, which PHP leaves alone: Rust leaves the file in WAL mode, Go sets it to DELETE. While another program holds a WAL file open, a Go request can fail with "database is locked". Give the generated app its own copy of the file.
+- Without the bridge's PHP session, the generated app checks request forgery with Laravel's defaults, not your `preventRequestForgery()` settings. With `originOnly`, a request from another site passes if it carries the session's valid token, where PHP answers 403.
 - The generated app doesn't share PHP's session store. Without the bridge, a user logged in to PHP is a guest there.
 - Some answers differ in form: some error pages aren't PHP's, and request body limits are the target framework's.
 
