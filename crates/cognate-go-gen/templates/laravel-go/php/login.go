@@ -4,6 +4,7 @@
 package php
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"strconv"
 	"strings"
@@ -58,18 +59,61 @@ func Attempt[U auth.Authenticatable](r *web.Request, email, password any, rememb
 	if err != nil || user == nil {
 		return false, err
 	}
-	if err := auth.Login(r, user, remember); err != nil {
+	if err := Login(r, *user, remember); err != nil {
 		return false, err
 	}
 
 	return true, nil
 }
 
+// Login is Auth::login($user, $remember). PHP gives a user without a remember token one of 60
+// letters and digits; the framework's own has another form, so the user gets PHP's first.
+func Login[U auth.Authenticatable](r *web.Request, user U, remember bool) error {
+	if remember && user.AuthRememberToken() == "" {
+		if err := cycleRememberToken(r, &user); err != nil {
+			return err
+		}
+		row, err := model.Query[U]().Where("id", "=", user.AuthIdentifier()).First(r.Context())
+		if err != nil {
+			return err
+		}
+		user = row
+	}
+
+	return auth.Login(r, &user, remember)
+}
+
+func cycleRememberToken[U auth.Authenticatable](r *web.Request, user *U) error {
+	return auth.ModelUsers[U]{}.UpdateRememberToken(r.Context(), user, rememberToken())
+}
+
+// rememberToken is Str::random(60).
+func rememberToken() string {
+	const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+	out := make([]byte, 0, 60)
+	buf := make([]byte, 96)
+	for {
+		// It never returns an error: without randomness the program ends.
+		_, _ = rand.Read(buf)
+		for _, b := range buf {
+			// 248 is the last multiple of 62 a byte reaches: the rest would favour some letters.
+			if b >= 248 {
+				continue
+			}
+			if out = append(out, letters[b%62]); len(out) == cap(out) {
+				return string(out)
+			}
+		}
+	}
+}
+
 // Logout is Auth::logout(), then $request->session()->invalidate(): the session ends here. PHP
 // gives the user a new remember token only when there is one.
 func Logout[U auth.Authenticatable](r *web.Request) error {
 	if user := auth.User[U](r); user != nil && (*user).AuthRememberToken() != "" {
-		return auth.Logout(r)
+		if err := cycleRememberToken(r, user); err != nil {
+			return err
+		}
 	}
 
 	return auth.LogoutCurrentDevice(r)

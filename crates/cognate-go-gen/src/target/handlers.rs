@@ -2354,13 +2354,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                 remember,
             } => {
                 self.model(model)?;
-                self.uses("go.laravel.com/auth");
+                self.uses("app/php");
                 let (user, _) = self.expr(user)?;
                 let (remember, ty) = self.expr(remember)?;
                 let remember = self.as_bool(remember, &ty);
-                let t = self.temp();
-                self.line(&format!("{t} := {}", bare(user)));
-                self.fails(&format!("auth.Login(r, &{t}, {})", bare(remember)));
+                self.fails(&format!("php.Login(r, {}, {})", bare(user), bare(remember)));
                 Ok(nothing())
             }
             LoginE::May { user, var, allowed } => {
