@@ -15,7 +15,7 @@ enum Rows {
     Live,
     /// Only the deleted ones: `onlyTrashed()`.
     Deleted,
-    /// Every row: `withTrashed()`, `restore()`, or no query at all (`create()`).
+    /// Every row: `withTrashed()`, `restore()`, a query's `forceDelete()`, or no query at all (`create()`).
     Every,
     /// The rest of the body, or all of it, isn't translated.
     NotTranslated,
@@ -49,10 +49,11 @@ const TRASHLET: Methods = &[
     ("find", Live),
     ("first", Live),
     ("where", Live),
-    ("queryForceDelete", Live),
     ("queryUpdate", Live),
     ("onlyTrashed", Deleted),
     ("queryRestore", Every),
+    // `Builder::forceDelete()` runs without the scope: the deleted rows go too.
+    ("queryForceDelete", Every),
     ("appMethod", NotTranslated),
     ("bindTrashed", NotTranslated),
     ("firstOrCreate", NotTranslated),

@@ -8792,9 +8792,12 @@ impl T<'_, '_> {
         };
         if m.soft {
             let asked: Vec<&str> = links.iter().filter(|l| trashed(l)).map(|l| l.0).collect();
-            let restores = links.last().is_some_and(|l| l.0 == "restore");
+            // `restore()` takes the scope off; `Builder::forceDelete()` runs the query without it.
+            let every = links
+                .last()
+                .is_some_and(|l| matches!(l.0, "restore" | "forceDelete"));
             let op = match asked.as_slice() {
-                [] if restores => None,
+                [] if every => None,
                 [] | ["withoutTrashed"] => Some("is_null"),
                 ["withTrashed"] => None,
                 ["onlyTrashed"] => Some("is_not_null"),
@@ -9705,7 +9708,12 @@ impl T<'_, '_> {
                     }
                     fields.push((f, v));
                 }
-                let fk: Vec<String> = q.filters.iter().map(|(f, _, _)| f.clone()).collect();
+                let fk: Vec<String> = q
+                    .filters
+                    .iter()
+                    .filter(|(_, op, _)| *op == "eq_raw")
+                    .map(|(f, _, _)| f.clone())
+                    .collect();
                 let mut held =
                     self.held_after_create(line, m, &items.iter().collect::<Vec<_>>(), &fk, false);
                 held.sent = sent
