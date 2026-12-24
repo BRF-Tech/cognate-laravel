@@ -283,7 +283,7 @@ pub async fn query_delete() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_force_delete() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::code.eq("a".to_owned())).delete().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Trashlet::query().filter(Trashlet::code.eq("a".to_owned())).delete().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@queryRestore` (app/Http/Controllers/TrashletController.php:138).

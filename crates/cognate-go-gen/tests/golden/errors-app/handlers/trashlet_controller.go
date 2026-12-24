@@ -454,7 +454,7 @@ func TrashletControllerQueryDelete(r *web.Request, params []string) *web.Respons
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerQueryForceDelete(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := model.Query[models.Trashlet]().WhereNull("deleted_at").Where("code", "=", "a").Delete(r)
+	cognate_go1, err := model.Query[models.Trashlet]().Where("code", "=", "a").Delete(r)
 	if err != nil {
 		return web.Fail(err)
 	}

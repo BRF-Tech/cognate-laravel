@@ -941,7 +941,7 @@ pub async fn softload_row() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softmade_row() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(crate::php::json_held(&(laravel::model::create!(Cask { name: "c4".to_owned(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?), &["name", "deleted_at", "updated_at", "created_at", "id"], &["crew_id"])?))?).checked()?.with_status(201))
+    Ok(Json(crate::php::json_finite(&(crate::php::json_held(&(laravel::model::create!(Cask { name: "c4".to_owned(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?), &["name", "updated_at", "created_at", "id"], &["crew_id", "deleted_at"])?))?).checked()?.with_status(201))
 }
 
 /// PHP: `App\Http\Controllers\MassController@softparentRow` (app/Http/Controllers/MassController.php:790).
@@ -989,7 +989,7 @@ pub async fn softquerybk_row() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softqueryfc_row() -> laravel::Result<Response> {
-    let _ = i64::try_from(Cask::query().filter(Cask::deleted_at.is_null()).filter(Cask::crew_id.eq(1_i64)).delete().await?).unwrap_or(i64::MAX);
+    let _ = i64::try_from(Cask::query().filter(Cask::crew_id.eq(1_i64)).delete().await?).unwrap_or(i64::MAX);
     Ok(Json(serde_json::json!({ "done": (true) })).checked()?.into_response())
 }
 

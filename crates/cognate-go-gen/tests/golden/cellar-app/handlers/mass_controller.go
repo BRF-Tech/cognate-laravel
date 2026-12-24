@@ -2178,7 +2178,7 @@ func MassControllerSoftmadeRow(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Held(cognate_go4, true, []string{"name", "deleted_at", "updated_at", "created_at", "id"}, []string{"crew_id"}), 201)
+	return php.JSONResponse(php.Held(cognate_go4, true, []string{"name", "updated_at", "created_at", "id"}, []string{"crew_id", "deleted_at"}), 201)
 }
 
 // MassControllerSoftparentRow is PHP's `App\Http\Controllers\MassController@softparentRow` (app/Http/Controllers/MassController.php:790).
@@ -2256,7 +2256,7 @@ func MassControllerSoftquerybkRow(r *web.Request, params []string) *web.Response
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftqueryfcRow(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := model.Query[models.Cask]().WhereNull("deleted_at").Where("crew_id", "=", int64(1)).Delete(r)
+	cognate_go1, err := model.Query[models.Cask]().Where("crew_id", "=", int64(1)).Delete(r)
 	if err != nil {
 		return web.Fail(err)
 	}
