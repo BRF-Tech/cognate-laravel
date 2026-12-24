@@ -63,6 +63,248 @@
       ],
       "indexes": [],
       "foreign_keys": []
+    },
+    {
+      "name": "rooms",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "shelves",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "room_id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "books",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "shelf_id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "title",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "pages",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "copies",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "stock",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'in'"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "anchors",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "barge_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "barge_port",
+      "columns": [
+        {
+          "name": "barge_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "port_id",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "primary_key": [],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "ports",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "crews",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "barge_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "deleted_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "badges",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "crew_id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "giver_id",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
     }
   ],
   "views": []

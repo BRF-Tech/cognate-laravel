@@ -3,8 +3,24 @@
 
 //! The app's models, one file each.
 
+mod enums;
+mod anchor;
+mod badge;
 mod barge;
+mod book;
 mod chest;
+mod crew;
+mod port;
+mod room;
+mod shelf;
 
+pub use enums::*;
+pub use anchor::Anchor;
+pub use badge::Badge;
 pub use barge::Barge;
+pub use book::Book;
 pub use chest::Chest;
+pub use crew::Crew;
+pub use port::Port;
+pub use room::Room;
+pub use shelf::Shelf;

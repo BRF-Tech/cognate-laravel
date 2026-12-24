@@ -1,0 +1,2 @@
+{{startSlot}}{{range $badge := (iter (get $ "badges"))}}<p>{{if (jtruthy (phpTruthy (get $badge "crew")))}}{{out (php (get (get $badge "crew") "name"))}}{{else}} nobody {{end}}</p>
+{{end}}{{endView}}

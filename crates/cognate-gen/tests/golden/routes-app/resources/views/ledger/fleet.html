@@ -1,0 +1,4 @@
+{% filter php_ltrim %}{% for barge in (barges)|php_values %}<h2>{{ (barge.name)|php }}</h2>
+{% for anchor in (barge.anchors)|php_values %}<p>{{ (loop.index)|php }}. {{ (anchor.name)|php }} of {{ (anchor.barge.name)|php }}</p>
+{% else %}<p>none</p>
+{% endfor %}{% endfor %}{% endfilter %}

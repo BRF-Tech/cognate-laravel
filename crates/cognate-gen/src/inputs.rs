@@ -27,6 +27,40 @@ pub fn validate_calls(body: &[php::Stmt]) -> Vec<ValidateCall> {
     out
 }
 
+/// A `$request->validate([...]);` whose result nothing takes, as one a variable of its own takes.
+pub fn name_validated(body: &mut [php::Stmt]) {
+    fn walk(body: &mut [php::Stmt], n: &mut usize) {
+        for s in body {
+            match s {
+                php::Stmt::If {
+                    branches,
+                    otherwise,
+                    ..
+                } => {
+                    for (_, b) in branches {
+                        walk(b, n);
+                    }
+                    if let Some(o) = otherwise {
+                        walk(o, n);
+                    }
+                }
+                php::Stmt::Expr(_, value) if matches!(&*value, Expr::MethodCall { object, method, .. } if method == "validate" && is_request(object)) =>
+                {
+                    let call = std::mem::replace(value, Expr::Null);
+                    *value = Expr::Assign {
+                        op: php::AssignOp::Assign,
+                        target: Box::new(Expr::Var(format!("_cognate_valid{n}"))),
+                        value: Box::new(call),
+                    };
+                    *n += 1;
+                }
+                _ => {}
+            }
+        }
+    }
+    walk(body, &mut 0);
+}
+
 /// The statements of a block, nested blocks flattened: a `validate()` inside an `if` is found at
 /// its own statement's line.
 fn collect_validate_calls(body: &[php::Stmt], out: &mut Vec<ValidateCall>) {
@@ -103,6 +137,85 @@ fn collect_validate_call(s: &php::Stmt, out: &mut Vec<ValidateCall>) {
                 });
             }
         });
+    }
+}
+
+const CURRENT_PASSWORD: &str = "current_password";
+
+/// Whether `e` is a `validate([...])` with a `current_password` rule on the default guard.
+pub fn asks_password(e: &Expr) -> bool {
+    let mut asked = false;
+    if !matches!(e, Expr::MethodCall { method, .. } if method == "validate") {
+        return false;
+    }
+    each_rules(&mut e.clone(), &mut |rules| {
+        asked |= match rules {
+            Expr::Str(s) => s.split('|').any(|r| r == CURRENT_PASSWORD),
+            Expr::Array(list) => list
+                .iter()
+                .any(|r| matches!(&r.value, Expr::Str(s) if s == CURRENT_PASSWORD)),
+            _ => false,
+        };
+    });
+    asked
+}
+
+/// Gives the `current_password` rules of a `validate([...])` the hash they compare with, the way
+/// a `unique` rule gets the row it leaves out.
+pub fn give_password(e: &mut Expr, hash: &Expr) {
+    let with_hash = |rule: &str| {
+        Expr::Binary(
+            BinOp::Concat,
+            Box::new(Expr::Str(format!("{rule},"))),
+            Box::new(hash.clone()),
+        )
+    };
+    each_rules(e, &mut |rules| match rules {
+        Expr::Str(s) if s.split('|').any(|r| r == CURRENT_PASSWORD) => {
+            let list = s
+                .split('|')
+                .filter(|r| !r.is_empty())
+                .map(|r| php::ArrayItem {
+                    key: None,
+                    value: if r == CURRENT_PASSWORD {
+                        with_hash(r)
+                    } else {
+                        Expr::Str(r.to_owned())
+                    },
+                    spread: false,
+                })
+                .collect();
+            *rules = Expr::Array(list);
+        }
+        Expr::Array(list) => {
+            for r in list {
+                if matches!(&r.value, Expr::Str(s) if s == CURRENT_PASSWORD) {
+                    r.value = with_hash(CURRENT_PASSWORD);
+                }
+            }
+        }
+        _ => {}
+    });
+}
+
+/// Each field's rules of a `validate([...])`.
+fn each_rules(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
+    if let Expr::MethodCall {
+        object,
+        method,
+        args,
+        ..
+    } = e
+        && method == "validate"
+        && is_request(object)
+        && let Some(php::Arg {
+            value: Expr::Array(items),
+            ..
+        }) = args.first_mut()
+    {
+        for item in items {
+            f(&mut item.value);
+        }
     }
 }
 
@@ -368,6 +481,14 @@ fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::P
                 return None;
             };
             let rule = rule.strip_suffix(',')?;
+            if rule == CURRENT_PASSWORD {
+                ignored.push((**id).clone());
+                return Some(ir::PhpRule::Ignoring {
+                    rule: rule.to_owned(),
+                    column: String::new(),
+                    at: ignored.len() - 1,
+                });
+            }
             let args = rule.strip_prefix("unique:")?;
             if args.split(',').count() != 2 || args.contains('"') {
                 return None;
@@ -547,9 +668,10 @@ fn field(key: &str, rules: &[String], untranslated: &mut Vec<String>) -> ir::Inp
     };
     let presence = match (has("required"), has("nullable"), has("sometimes")) {
         (true, true, _) => Presence::PresentNullable,
-        (true, false, _) => Presence::Required,
+        // `sometimes|required`: given when it is sent, and the request may leave it out.
+        (true, false, false) => Presence::Required,
         (false, true, _) => Presence::Nullable,
-        (false, false, _) => Presence::Sometimes,
+        (_, false, _) => Presence::Sometimes,
     };
     let mut out = Vec::new();
     let num = |a: Option<&str>| a.and_then(|a| a.trim().parse::<f64>().ok());
@@ -930,6 +1052,10 @@ mod tests {
             &mut u,
         );
         assert_eq!(f.rules, [Rule::Required, Rule::MaxLength(64)]);
+        assert_eq!(f.presence, Presence::Required);
+        // `validated()` has no such key when the request didn't send it.
+        let rules = ["sometimes".into(), "required".into(), "string".into()];
+        assert_eq!(field("ref", &rules, &mut u).presence, Presence::Sometimes);
         let f = field("mode", &["nullable".into(), "in:demo,live".into()], &mut u);
         assert_eq!(f.rules, [Rule::OneOf(vec!["demo".into(), "live".into()])]);
         assert!(u.is_empty());

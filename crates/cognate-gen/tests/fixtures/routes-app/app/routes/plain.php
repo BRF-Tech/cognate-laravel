@@ -4,6 +4,7 @@ use App\Http\Controllers\AnchorController;
 use App\Http\Controllers\DefaultsController;
 use App\Http\Controllers\HookController;
 use App\Http\Controllers\KiteController;
+use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\MapController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\ParamsController;
@@ -73,4 +74,76 @@ Route::middleware('api')->group(function () {
     Route::post('api/chests', [\App\Http\Controllers\ChestController::class, 'store']);
     Route::put('api/chests/{chest}', [\App\Http\Controllers\ChestController::class, 'update']);
     Route::put('api/chests/{chest}/move', [\App\Http\Controllers\ChestController::class, 'move']);
+});
+
+// Pages: anonymous components, slots, `compact()`, `route()` with parameters, `@error`.
+Route::middleware('web')->group(function () {
+    Route::get('ledger/{page}', [LedgerController::class, 'show'])->name('ledger.show');
+    Route::get('ledger-barges/{barge}', [LedgerController::class, 'barge'])->name('ledger.barge');
+    Route::get('ledger-form', [LedgerController::class, 'form'])->name('ledger.form');
+    Route::post('ledger', [LedgerController::class, 'store'])->name('ledger.store');
+    Route::get('ledger-fleet', [LedgerController::class, 'fleet'])->name('ledger.fleet');
+    Route::get('ledger-anchors', [LedgerController::class, 'anchors'])->name('ledger.anchors');
+    Route::get('ledger-barges/{barge}/anchors', [LedgerController::class, 'moored'])->name('ledger.barge.anchors');
+    Route::get('ledger-assets', [LedgerController::class, 'assets'])->name('ledger.assets');
+    Route::get('ledger-barges/{barge}/loaded', [LedgerController::class, 'loaded'])->name('ledger.barge.loaded');
+    Route::get('ledger-barges/{barge}/json', [LedgerController::class, 'json'])->name('ledger.barge.json');
+    Route::get('ledger-barges/{barge}/when', [LedgerController::class, 'when'])->name('ledger.barge.when');
+    Route::get('ledger-crews', [LedgerController::class, 'crews'])->name('ledger.crews');
+    Route::get('ledger-crews/short', [LedgerController::class, 'short'])->name('ledger.crews.short');
+    Route::get('ledger-barges/{barge}/crews', [LedgerController::class, 'aboard'])->name('ledger.barge.crews');
+    Route::get('ledger-badges', [LedgerController::class, 'badges'])->name('ledger.badges');
+    Route::get('ledger-givers', [LedgerController::class, 'givers'])->name('ledger.givers');
+    Route::get('ledger-counted', [LedgerController::class, 'counted'])->name('ledger.counted');
+});
+
+// Handlers that return API resources.
+Route::middleware('api')->controller(\App\Http\Controllers\ShelfController::class)->group(function (): void {
+    Route::get('api/shelves', 'index');
+    Route::post('api/shelves', 'store');
+    Route::get('api/books', 'books');
+    Route::get('api/shelves/{shelf}', 'show');
+    Route::patch('api/shelves/{shelf}', 'rename');
+    Route::get('api/shelves/{shelf}/full', 'full');
+    Route::get('api/shelves/{shelf}/loaded', 'loaded');
+    Route::get('api/shelves/{shelf}/inside', 'inside');
+    Route::get('api/shelves/{shelf}/more', 'more');
+    Route::get('api/shelves/{shelf}/accepted', 'accepted');
+    Route::get('api/rooms/{room}', 'room');
+});
+
+// Handlers that answer with a page of models.
+Route::middleware('api')->controller(\App\Http\Controllers\BookPageController::class)->group(function (): void {
+    Route::get('api/pages/books', 'books');
+    Route::get('api/pages/own', 'own');
+    Route::get('api/pages/shelves/{shelf}', 'json');
+    Route::get('api/pages/kept', 'kept');
+    Route::get('api/pages/simple', 'simple');
+    Route::get('api/pages/rest', 'rest');
+});
+
+// Redirects that read and write the session.
+Route::middleware('web')->controller(\App\Http\Controllers\FlashController::class)->group(function (): void {
+    Route::get('flash/done', 'done')->name('flash.done');
+    Route::get('flash/named/{who}', 'named');
+    Route::get('flash/helper', 'helper');
+    Route::get('flash/facade', 'facade');
+    Route::get('flash/back', 'back');
+    Route::get('flash/plain-back', 'plainBack');
+    Route::get('flash/input', 'input');
+    Route::get('flash/refuse', 'refuse');
+    Route::get('flash/message', 'message');
+    Route::get('flash/store', 'store');
+    Route::get('flash/intended', 'intended');
+});
+
+// Models a request creates without every column, and updates with the keys it may leave out.
+Route::middleware('api')->controller(\App\Http\Controllers\BookIntakeController::class)->group(function (): void {
+    Route::post('api/books', 'store');
+    Route::post('api/books/plain', 'plain');
+    Route::post('api/books/branch', 'branch');
+    Route::post('api/books/bound', 'bound');
+    Route::post('api/books/given', 'given');
+    Route::post('api/books/page', 'page');
+    Route::patch('api/books/{book}', 'change');
 });

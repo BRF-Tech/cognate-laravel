@@ -63,7 +63,7 @@ const CASES: &[Case] = &[
     },
 ];
 
-fn route(uri: &str, action: &str, middleware: &[&str], defaults: Value) -> Value {
+pub fn route(uri: &str, action: &str, middleware: &[&str], defaults: Value) -> Value {
     json!({
         "domain": null, "method": "GET|HEAD", "uri": uri, "name": null, "action": action,
         "middleware": middleware, "path": null, "wheres": {}, "order": 900,
@@ -132,12 +132,17 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         let units = route_units(&got);
         for id in [UP, COOKIE, ABOUT] {
             let unit = units[id];
-            assert_eq!(
-                unit.status,
-                Status::Generated,
-                "{what}: {id}: {:?}",
-                unit.gaps
-            );
+            if case.page.starts_with("@livewire") && id == ABOUT {
+                let why = &unit.bridged[0].how;
+                assert!(why.contains("not translated here: "), "{what}: {why}");
+            }
+            // PHP answers the one that is kept.
+            let status = if case.kept == Some(id) {
+                Status::Forwarded
+            } else {
+                Status::Generated
+            };
+            assert_eq!(unit.status, status, "{what}: {id}: {:?}", unit.gaps);
             assert_eq!(
                 !unit.bridged.is_empty(),
                 case.kept == Some(id),

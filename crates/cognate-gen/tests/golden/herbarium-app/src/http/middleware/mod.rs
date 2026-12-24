@@ -98,19 +98,29 @@ pub fn has_attribute(request: &laravel::http::Request, name: &str) -> bool {
 }
 
 /// `$request->query($key)` as PHP reads it after its global `TrimStrings` and
-/// `ConvertEmptyStringsToNull`: `None` when missing or empty.
-pub fn query_text(request: &laravel::http::Request, key: &str) -> Option<String> {
+/// `ConvertEmptyStringsToNull`: `None` when missing or empty. A list (`key[]=..`) answers 501.
+pub fn query_text(request: &laravel::http::Request, key: &str) -> laravel::Result<Option<String>> {
     let query = request.uri().query().unwrap_or("");
     let mut found = None;
+    let mut list = false;
     for pair in query.split('&') {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        if query_decode(k) == key {
+        let name = query_decode(k);
+        if name == key {
             found = Some(query_decode(v));
+            list = false;
+        } else if name.strip_prefix(key).is_some_and(|rest| rest.starts_with('[')) {
+            list = true;
         }
     }
-    found
+    if list {
+        return Err(crate::php::not_translated(format!(
+            "a list sent as `{key}`, which the app reads as text"
+        )));
+    }
+    Ok(found
         .map(|s| crate::php::trimmed(key, &s).to_owned())
-        .filter(|s| !s.is_empty())
+        .filter(|s| !s.is_empty()))
 }
 
 fn query_decode(s: &str) -> String {

@@ -5,7 +5,9 @@
 
 mod card;
 mod chronlet;
+mod droplet;
 mod formatset;
+mod heaplet;
 mod heirlet;
 mod heirlog;
 mod hidelet;
@@ -13,10 +15,13 @@ mod holdlet;
 mod locker;
 mod note;
 mod timelet;
+mod trashlet;
 
 pub use card::Card;
 pub use chronlet::Chronlet;
+pub use droplet::Droplet;
 pub use formatset::Formatset;
+pub use heaplet::Heaplet;
 pub use heirlet::Heirlet;
 pub use heirlog::Heirlog;
 pub use hidelet::Hidelet;
@@ -24,3 +29,4 @@ pub use holdlet::Holdlet;
 pub use locker::Locker;
 pub use note::Note;
 pub use timelet::Timelet;
+pub use trashlet::Trashlet;

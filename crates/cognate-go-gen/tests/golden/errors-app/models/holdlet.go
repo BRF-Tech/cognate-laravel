@@ -16,6 +16,9 @@ type Holdlet struct {
 	Code             string     `db:"code"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
+	Trashlets        []Trashlet `model:"has_many,foreign_key=holdlet_id,local_key=id"`
+	Heaplets         []Heaplet  `model:"has_many,foreign_key=holdlet_id,local_key=id"`
+	Droplets         []Droplet  `model:"has_many,foreign_key=holdlet_id,local_key=id"`
 	cognate_goLoaded []string
 }
 
@@ -33,6 +36,11 @@ func (m *Holdlet) PHPLoaded(relations ...string) {
 	}
 }
 
+// PHPLoadedRelations returns the top-level relation names to load again on refresh.
+func (m *Holdlet) PHPLoadedRelations() []string {
+	return slices.Clone(m.cognate_goLoaded)
+}
+
 // PHPArray is Eloquent's toArray(): the attributes without `$hidden`, then the loaded
 // relations.
 func (m Holdlet) PHPArray() php.Object {
@@ -41,6 +49,16 @@ func (m Holdlet) PHPArray() php.Object {
 	out = append(out, php.Pair{Key: "code", Value: m.Code})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
+	for _, name := range m.cognate_goLoaded {
+		switch name {
+		case "trashlets":
+			out = append(out, php.Pair{Key: "trashlets", Value: php.List(m.Trashlets)})
+		case "heaplets":
+			out = append(out, php.Pair{Key: "heaplets", Value: php.List(m.Heaplets)})
+		case "droplets":
+			out = append(out, php.Pair{Key: "droplets", Value: php.List(m.Droplets)})
+		}
+	}
 
 	return out
 }

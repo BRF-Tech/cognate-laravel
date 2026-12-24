@@ -5,6 +5,7 @@
 use std::fmt::Write as _;
 
 use super::{HEADER, expr, json, not_translated, own_stmts, rust_ty, stmt, top};
+use crate::body::app::LoadPath;
 use crate::body::{AppE, AppFn, AppQuery, AppS, ColTy, E, FIND_KEY, QEnd, Ty};
 use crate::ir::{App, FieldType, RelationKind};
 use crate::names::{self, string_literal as lit};
@@ -19,6 +20,13 @@ const FALLIBLE: &[&str] = &[
     "bind_opt_int",
     "bind_text",
     "bind_opt_text",
+    "sent_int",
+    "sent_opt_int",
+    "sent_text",
+    "sent_opt_text",
+    "sent_bool",
+    "sent_opt_bool",
+    "input_text_or",
     "strict_text",
     "strict_opt_text",
     "in_array_strict",
@@ -768,6 +776,10 @@ pub fn app_expr(e: &AppE) -> String {
                 _ => valid,
             }
         }
+        AppE::ValidatedPick { of, keys } => {
+            let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
+            format!("{}.only(&[{}])?", expr(of), keys.join(", "))
+        }
         AppE::NoneOf(_) => "None".to_owned(),
         AppE::PhpGuard { guard, ask } => {
             let user = format!(
@@ -780,9 +792,10 @@ pub fn app_expr(e: &AppE) -> String {
                 _ => format!("{user}.is_some()"),
             }
         }
+        AppE::Login(l) => super::login::expr_of(l),
         AppE::QueryParam(key) => {
             format!(
-                "crate::http::middleware::query_text(&request, {})",
+                "crate::http::middleware::query_text(&request, {})?",
                 lit(key)
             )
         }
@@ -807,6 +820,28 @@ pub fn app_expr(e: &AppE) -> String {
         AppE::InputValue(key) => format!(
             "crate::http::middleware::input_value(&mut request, {}).await?",
             lit(key)
+        ),
+        AppE::PageState {
+            total,
+            per_page,
+            sides,
+            query,
+            previous,
+            next,
+        } => format!(
+            "{{ let cognate_size = {}; let cognate_total = {}; crate::http::page::state(&mut request, cognate_total, cognate_size, {sides}, {query}, {}, {}).await? }}",
+            top(per_page),
+            top(total),
+            expr(previous),
+            expr(next)
+        ),
+        AppE::Php {
+            op: op @ ("page_array" | "page_resource" | "page_view"),
+            args,
+        } if args.len() == 3 => format!(
+            "crate::http::page::{op}({}, {})",
+            expr(&args[0]),
+            expr(&args[1])
         ),
         AppE::RecordNew { ty, fields } => {
             let fs: Vec<String> = fields
@@ -994,12 +1029,42 @@ pub fn app_expr(e: &AppE) -> String {
             out.push(')');
             out
         }
+        // `$request->boolean('key')`: a list or an object is false, not an untranslated text.
+        AppE::Php {
+            op: "filter_bool",
+            args,
+        } if matches!(args.as_slice(), [E::Input(_)]) => {
+            let [E::Input(key)] = args.as_slice() else {
+                unreachable!("matched above")
+            };
+            format!(
+                "crate::php::filter_bool(crate::http::middleware::input_scalar(&mut request, {}).await?)",
+                lit(key)
+            )
+        }
         AppE::Php {
             op: "json_has",
             args,
         } => match args.as_slice() {
             [a, E::Str(k)] => format!("crate::php::json_has(&{}, {})", expr(a), lit(k)),
             _ => unreachable!("json_has takes an array and a key"),
+        },
+        AppE::Php {
+            op: "load_order",
+            args,
+        } => match args.as_slice() {
+            [value, E::Str(paths)] => {
+                let paths: Vec<String> = paths
+                    .split(',')
+                    .map(|p| lit(&p.replace("r#", "")))
+                    .collect();
+                format!(
+                    "crate::php::load_order({}, &[{}])",
+                    json(value),
+                    paths.join(", ")
+                )
+            }
+            _ => unreachable!("load_order takes JSON and the paths"),
         },
         AppE::Php { op, args } => {
             let a: Vec<String> = args.iter().map(expr).collect();
@@ -1014,21 +1079,27 @@ pub fn app_expr(e: &AppE) -> String {
             fk,
             fk_nullable,
             other,
+            soft,
         } => {
+            let kept = if *soft {
+                format!(".filter({target}::deleted_at.is_null())")
+            } else {
+                String::new()
+            };
             let body = |o: &str| match kind {
                 RelationKind::BelongsTo => {
                     if *fk_nullable {
                         format!(
-                            "match {o}.{fk} {{ Some(key) => {target}::query().filter({target}::{other}.eq(key)).first().await?, None => None }}"
+                            "match {o}.{fk} {{ Some(key) => {target}::query().filter({target}::{other}.eq(key)){kept}.first().await?, None => None }}"
                         )
                     } else {
                         format!(
-                            "{target}::query().filter({target}::{other}.eq({o}.{fk})).first().await?"
+                            "{target}::query().filter({target}::{other}.eq({o}.{fk})){kept}.first().await?"
                         )
                     }
                 }
                 _ => format!(
-                    "{target}::query().filter({target}::{fk}.eq({o}.{other})).first().await?"
+                    "{target}::query().filter({target}::{fk}.eq({o}.{other})){kept}.first().await?"
                 ),
             };
             if *of_optional {
@@ -1129,6 +1200,35 @@ pub fn app_expr(e: &AppE) -> String {
                     read("cognate_of")
                 )
             }
+        }
+        AppE::ViewLoad {
+            value,
+            many,
+            paths,
+            clauses,
+        } => {
+            // What the conditions compare with, bound before the closures that use it.
+            let mut bound = String::new();
+            let mut held = clauses.clone();
+            for (n, (_, q)) in held.iter_mut().enumerate() {
+                for (i, (_, op, v)) in q.filters.iter_mut().enumerate() {
+                    if !matches!(*op, "is_null" | "is_not_null") {
+                        let name = format!("cognate_when{n}_{i}");
+                        let _ = write!(bound, "let {name} = {}; ", expr(v));
+                        *v = E::Var(name, Ty::Json);
+                    }
+                }
+            }
+            let list = if *many {
+                "use laravel::model::ModelList as _; "
+            } else {
+                ""
+            };
+            format!(
+                "{{ {list}{bound}let mut cognate_of = {}; cognate_of.load_missing({}).await?; cognate_of }}",
+                expr(value),
+                eager_tree_with(paths, &held, &[])
+            )
         }
         AppE::Create {
             model,
@@ -1456,7 +1556,36 @@ fn model_coll(op: &crate::body::coll::CollOp) -> String {
 /// Eager-load paths as laravel-rust descriptors: steps that share a first relation are one
 /// descriptor with its nested loads (`Post::comments.with((Comment::author, Comment::tags))`), several are a
 /// tuple.
-fn eager_tree(paths: &[Vec<(String, String)>]) -> String {
+///
+/// `soft`: the paths (from the query's model) whose related model leaves out its soft-deleted
+/// rows.
+fn eager_tree(paths: &[LoadPath], soft: &[(String, String)]) -> String {
+    let mut kept: Vec<(LoadPath, AppQuery)> = Vec::new();
+    for path in paths {
+        let mut at = String::new();
+        for (n, (_, f)) in path.iter().enumerate() {
+            if n > 0 {
+                at.push('.');
+            }
+            at.push_str(f);
+            if let Some((_, target)) = soft.iter().find(|(p, _)| *p == at)
+                && !kept.iter().any(|(p, _)| p == &path[..=n])
+            {
+                let mut q = AppQuery::of(target, "");
+                q.hide_deleted();
+                kept.push((path[..=n].to_vec(), q));
+            }
+        }
+    }
+    eager_tree_with(paths, &kept, &[])
+}
+
+/// [`eager_tree`] of the paths after `before`, with the clauses each relation's query has.
+fn eager_tree_with(
+    paths: &[LoadPath],
+    with: &[(LoadPath, AppQuery)],
+    before: &[(String, String)],
+) -> String {
     let mut firsts: Vec<(String, String)> = Vec::new();
     for p in paths {
         if let Some(head) = p.first()
@@ -1473,11 +1602,16 @@ fn eager_tree(paths: &[Vec<(String, String)>]) -> String {
                 .filter(|p| p.first() == Some(&(m.clone(), f.clone())) && p.len() > 1)
                 .map(|p| p[1..].to_vec())
                 .collect();
-            if rest.is_empty() {
-                format!("{m}::{f}")
-            } else {
-                format!("{m}::{f}.with({})", eager_tree(&rest))
+            let mut at = before.to_vec();
+            at.push((m.clone(), f.clone()));
+            let mut out = format!("{m}::{f}");
+            if let Some((_, q)) = with.iter().find(|(p, _)| *p == at) {
+                let _ = write!(out, ".query(|cognate_q| cognate_q{})", clauses(q));
             }
+            if !rest.is_empty() {
+                let _ = write!(out, ".with({})", eager_tree_with(&rest, with, &at));
+            }
+            out
         })
         .collect();
     if parts.len() == 1 {
@@ -1606,10 +1740,10 @@ fn column(value: &E, col: &ColTy) -> String {
     }
 }
 
-/// A query, run.
-fn query(q: &AppQuery) -> String {
+/// A query's conditions and order, as calls on its builder.
+fn clauses(q: &AppQuery) -> String {
     let m = &q.model;
-    let mut s = format!("{m}::query()");
+    let mut s = String::new();
     for (f, op, v) in &q.filters {
         match *op {
             "is_null" | "is_not_null" => {
@@ -1674,6 +1808,14 @@ fn query(q: &AppQuery) -> String {
             let _ = write!(s, ".order_by({m}::{f})");
         }
     }
+    s
+}
+
+/// A query, run.
+fn query(q: &AppQuery) -> String {
+    let m = &q.model;
+    let mut s = format!("{m}::query()");
+    s.push_str(&clauses(q));
     if let Some(n) = q.limit {
         let _ = write!(s, ".limit({n})");
     }
@@ -1685,13 +1827,43 @@ fn query(q: &AppQuery) -> String {
     if !q.with_rust.is_empty()
         && matches!(
             q.end,
-            QEnd::Get | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
+            QEnd::Get | QEnd::Page(..) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
         )
     {
-        let _ = write!(s, ".with({})", eager_tree(&q.with_rust));
+        let _ = write!(
+            s,
+            ".with({})",
+            eager_tree(&q.with_rust, q.soft_with.as_deref().unwrap_or_default())
+        );
+    }
+    if q.end.gives_models() {
+        for (field, soft) in &q.counts {
+            let relation = format!("{}::{field}", q.model);
+            let _ = match soft {
+                Some(target) => write!(
+                    s,
+                    ".with_count_where({relation}, {target}::deleted_at.is_null())"
+                ),
+                None => write!(s, ".with_count({relation})"),
+            };
+        }
     }
     let run = match &q.end {
         QEnd::Get => format!("{s}.get().await?"),
+        QEnd::Page(state, simple) => {
+            let state = match &**state {
+                E::Var(name, _) => name.clone(),
+                other => expr(other),
+            };
+            let rows = format!(
+                "{s}.offset(crate::http::page::offset(&{state})).limit(crate::http::page::limit(&{state})).get().await?"
+            );
+            if *simple {
+                format!("crate::http::page::simple({rows}, &mut {state})")
+            } else {
+                rows
+            }
+        }
         QEnd::First => format!("{s}.first().await?"),
         QEnd::FirstOrFail => found_or_missing(&format!("{s}.first().await?"), &q.class, false),
         // PHP's int from the row count, as a call: it needs no parentheses wherever it stands (a
@@ -1743,7 +1915,7 @@ fn query(q: &AppQuery) -> String {
     let mut run = run;
     for (binding, value, _) in q.guards.iter().rev() {
         let empty = match &q.end {
-            QEnd::Get => "Vec::new()".to_owned(),
+            QEnd::Get | QEnd::Page(..) => "Vec::new()".to_owned(),
             QEnd::First | QEnd::Find(_, false) => "None".to_owned(),
             QEnd::Count => "0_i64".to_owned(),
             QEnd::Exists => "false".to_owned(),
@@ -1857,6 +2029,9 @@ mod tests {
             end,
             guards,
             find_key,
+            soft: true,
+            soft_with: None,
+            counts: Vec::new(),
         }
     }
 

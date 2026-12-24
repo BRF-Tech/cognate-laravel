@@ -2349,6 +2349,34 @@ var cacheControlCases = []struct {
 	{"abort(404), JSON, HTTP/1.0", [][2]string{}, "HTTP/1.0", false, "", false, 404, "private, must-revalidate", "no-cache", "-1"},
 }
 
+func TestAnEmptyAnswerHasNoContentType(t *testing.T) {
+	for status, kept := range map[int]bool{200: true, 201: true, 204: false, 304: false, 404: true} {
+		h := http.Header{"Content-Type": {"application/json"}}
+		PrepareEmpty(h, status)
+		if got := h.Get("Content-Type") != ""; got != kept {
+			t.Errorf("%d: kept %v, want %v", status, got, kept)
+		}
+	}
+}
+
+func TestACookieIsWrittenAsSymfonyWritesIt(t *testing.T) {
+	now := time.Date(2024, 3, 30, 10, 0, 0, 0, time.UTC)
+	for _, c := range [][2]string{
+		{
+			"a=b; Path=/; Domain=a.test; Max-Age=7200; HttpOnly; Secure; SameSite=Lax",
+			"a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=7200; path=/; domain=a.test; secure; httponly; samesite=lax",
+		},
+		{"a=; Max-Age=0; Path=/", "a=; expires=Fri, 31 Mar 2023 09:59:59 GMT; Max-Age=0; path=/"},
+		{"a=max-age=5; Path=/", "a=max-age=5; path=/"},
+		{"a=b; Max-Age=1; Expires=Sat, 30 Mar 2024 12:00:00 GMT", "a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=1"},
+		{"a=b; Priority=High", "a=b; Priority=High"},
+	} {
+		if got := phpCookie(c[0], now); got != c[1] {
+			t.Errorf("%s: %s, not %s", c[0], got, c[1])
+		}
+	}
+}
+
 // Each case's response through the route claim and the route check, as the generated bootstrap
 // runs them, from what the app set: PHP's Cache-Control, Pragma and Expires.
 func TestTheCacheHeadersArePHPs(t *testing.T) {
@@ -3800,6 +3828,23 @@ func multipartOf(parts ...[2]string) string {
 // TestAPostsMultipartTextFieldsAreItsInput: a multipart POST's text fields are PHP's $_POST, in
 // the body's order, its names read as parse_str() reads keys; the query fills the keys the body
 // lacks. A file is read by $request->all() (not here); a file input left empty is no field.
+func TestAnInputListIsPHPsList(t *testing.T) {
+	for query, want := range map[string]string{
+		"v[]=a&v[]=b":     `["a","b"]`,
+		"v[0]=a":          `["a"]`,
+		"v[1]=a":          `{"1":"a"}`,
+		"v[x][]=a":        `{"x":["a"]}`,
+		"v[1]=a&v[0]=b":   `{"1":"a","0":"b"}`,
+		"v[]=a&v[x][]=b":  `{"0":"a","x":["b"]}`,
+		"v[][y]=a&v[][]=": `[{"y":"a"},[null]]`,
+	} {
+		r := csrfRequest("GET", "/x?"+query, "", "", nil)
+		if got := JSONEncode(SentValue(InputOpt(r, "v")), 0); got != want {
+			t.Errorf("input('v') of %s = %s; want %s", query, got, want)
+		}
+	}
+}
+
 func TestAPostsMultipartTextFieldsAreItsInput(t *testing.T) {
 	post := func(target, body string) *web.Request {
 		r := csrfRequest("POST", target, "multipart/form-data; boundary=b", body, nil)

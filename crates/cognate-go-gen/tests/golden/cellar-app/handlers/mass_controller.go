@@ -1626,7 +1626,7 @@ func MassControllerSetelseRow(r *web.Request, params []string) *web.Response {
 	_ = cognate_set_1_kind
 	cognate_has_1_kind := php.JSONHas(cognate_sent_data, "kind")
 	_ = cognate_has_1_kind
-	if php.FilterBool(php.InputText(r, "ok")) {
+	if php.FilterBool(php.InputScalar(r, "ok")) {
 		cognate_set_1_kind = php.Ptr("yes")
 		cognate_has_1_kind = true
 	} else {
@@ -1681,7 +1681,7 @@ func MassControllerSetifRow(r *web.Request, params []string) *web.Response {
 	_ = cognate_set_1_kind
 	cognate_has_1_kind := php.JSONHas(cognate_sent_data, "kind")
 	_ = cognate_has_1_kind
-	if php.FilterBool(php.InputText(r, "ok")) {
+	if php.FilterBool(php.InputScalar(r, "ok")) {
 		cognate_set_1_kind = php.Ptr("branch")
 		cognate_has_1_kind = true
 	}
@@ -1736,7 +1736,7 @@ func MassControllerSetnewRow(r *web.Request, params []string) *web.Response {
 	_ = cognate_set_1_pin
 	cognate_set_2_due := (*string)(nil)
 	_ = cognate_set_2_due
-	if php.FilterBool(php.InputText(r, "ok")) {
+	if php.FilterBool(php.InputScalar(r, "ok")) {
 		cognate_go2 := "p-" + php.InputExact[string](data, "name", true)
 		pin := cognate_go2
 		_ = pin
@@ -1831,91 +1831,148 @@ func MassControllerSetreadRow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/mass/softall`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::all()).
-// - Cask::all() at app/Http/Controllers/MassController.php:690
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftallRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Cask]().WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // MassControllerSoftbackRow is PHP's `App\Http\Controllers\MassController@softbackRow` (app/Http/Controllers/MassController.php:659).
 //
 // Routes: `POST api/mass/softback`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::onlyTrashed()->findOrFail()).
-// - Cask::onlyTrashed()->findOrFail() at app/Http/Controllers/MassController.php:661
-// - ->restore() at app/Http/Controllers/MassController.php:662
-// - undefined variable at app/Http/Controllers/MassController.php:664
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftbackRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := int64(2)
+	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Cask]().WhereNotNull("deleted_at"), cognate_go1, cognate_go1, "App\\Models\\Cask")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cask := cognate_go2
+	_ = cask
+	cognate_go3 := cask.DeletedAt
+	_ = cognate_go3
+	cask.DeletedAt = nil
+	if php.OptTimeChanged(cask.DeletedAt, cognate_go3) {
+		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go5, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(cask.DeletedAt), "updated_at": cognate_go4})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go5
+		cask.UpdatedAt = php.FromDB(cognate_go4)
+	}
+	return php.JSONResponse(cask, 200)
 }
 
 // MassControllerSoftbackanyRow is PHP's `App\Http\Controllers\MassController@softbackanyRow` (app/Http/Controllers/MassController.php:675).
 //
 // Routes: `POST api/mass/softbackany`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::withTrashed()->findOrFail()).
-// - Cask::withTrashed()->findOrFail() at app/Http/Controllers/MassController.php:677
-// - ->restore() at app/Http/Controllers/MassController.php:678
-// - undefined variable at app/Http/Controllers/MassController.php:680
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftbackanyRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := int64(1)
+	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Cask](), cognate_go1, cognate_go1, "App\\Models\\Cask")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cask := cognate_go2
+	_ = cask
+	cognate_go3 := cask.DeletedAt
+	_ = cognate_go3
+	cask.DeletedAt = nil
+	if php.OptTimeChanged(cask.DeletedAt, cognate_go3) {
+		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go5, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(cask.DeletedAt), "updated_at": cognate_go4})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go5
+		cask.UpdatedAt = php.FromDB(cognate_go4)
+	}
+	return php.JSONResponse(cask, 200)
 }
 
 // MassControllerSoftbackmissRow is PHP's `App\Http\Controllers\MassController@softbackmissRow` (app/Http/Controllers/MassController.php:667).
 //
 // Routes: `POST api/mass/softbackmiss`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::onlyTrashed()->findOrFail()).
-// - Cask::onlyTrashed()->findOrFail() at app/Http/Controllers/MassController.php:669
-// - ->restore() at app/Http/Controllers/MassController.php:670
-// - undefined variable at app/Http/Controllers/MassController.php:672
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftbackmissRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := int64(1)
+	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Cask]().WhereNotNull("deleted_at"), cognate_go1, cognate_go1, "App\\Models\\Cask")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cask := cognate_go2
+	_ = cask
+	cognate_go3 := cask.DeletedAt
+	_ = cognate_go3
+	cask.DeletedAt = nil
+	if php.OptTimeChanged(cask.DeletedAt, cognate_go3) {
+		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go5, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(cask.DeletedAt), "updated_at": cognate_go4})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go5
+		cask.UpdatedAt = php.FromDB(cognate_go4)
+	}
+	return php.JSONResponse(cask, 200)
 }
 
 // MassControllerSoftbothRow is PHP's `App\Http\Controllers\MassController@softbothRow` (app/Http/Controllers/MassController.php:703).
 //
 // Routes: `POST api/mass/softboth`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: ->…->get()).
-// - ->…->get() at app/Http/Controllers/MassController.php:705
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftbothRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Cask]().OrderBy("id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // MassControllerSoftcountRow is PHP's `App\Http\Controllers\MassController@softcountRow` (app/Http/Controllers/MassController.php:713).
 //
 // Routes: `POST api/mass/softcount`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::count()).
-// - Cask::count() at app/Http/Controllers/MassController.php:715
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftcountRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Count(r, model.Query[models.Cask]().WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "count", Value: cognate_go1}}, 200)
 }
 
 // MassControllerSoftfindRow is PHP's `App\Http\Controllers\MassController@softfindRow` (app/Http/Controllers/MassController.php:683).
 //
 // Routes: `POST api/mass/softfind`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::find()).
-// - Cask::find() at app/Http/Controllers/MassController.php:685
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftfindRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.QueryFind(r, model.Query[models.Cask]().WhereNull("deleted_at"), int64(1))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.QueryFind(r, model.Query[models.Cask]().WhereNull("deleted_at"), int64(2))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "a", Value: cognate_go1}, {Key: "b", Value: cognate_go2}}, 200)
 }
 
 // MassControllerSoftfirstRow is PHP's `App\Http\Controllers\MassController@softfirstRow` (app/Http/Controllers/MassController.php:802).
 //
 // Routes: `POST api/mass/softfirst`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::firstOrCreate()).
-// - Cask::firstOrCreate() at app/Http/Controllers/MassController.php:804
+// cognate-go: body not translated by Cognate (not translated yet: firstOrCreate() on a filtered query).
+// - firstOrCreate() on a filtered query at app/Http/Controllers/MassController.php:804
 // - undefined variable at app/Http/Controllers/MassController.php:806
 // - undefined variable at app/Http/Controllers/MassController.php:806
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -1927,80 +1984,169 @@ func MassControllerSoftfirstRow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/mass/softforced`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::withTrashed()->findOrFail()).
-// - Cask::withTrashed()->findOrFail() at app/Http/Controllers/MassController.php:653
-// - ->forceDelete() at app/Http/Controllers/MassController.php:654
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftforcedRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := int64(2)
+	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Cask](), cognate_go1, cognate_go1, "App\\Models\\Cask")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cask := cognate_go2
+	_ = cask
+	cognate_go3, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Delete(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go3
+	return php.JSONResponse(php.Object{{Key: "done", Value: true}}, 200)
 }
 
 // MassControllerSoftfreshRow is PHP's `App\Http\Controllers\MassController@softfreshRow` (app/Http/Controllers/MassController.php:816).
 //
 // Routes: `POST api/mass/softfresh/{cask}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/MassController.php:816
-// - ->delete() at app/Http/Controllers/MassController.php:818
-// - ->fresh() at app/Http/Controllers/MassController.php:820
-// - ->fresh() at app/Http/Controllers/MassController.php:820
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftfreshRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cask_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Cask", params[0]))
+	}
+	_ = cask_key
+	cognate_go1, err := php.First(r, model.Query[models.Cask]().Where("id", "=", cask_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Cask", cask_key))
+	}
+	cognate_go2 := *cognate_go1
+	cask := cognate_go2
+	_ = cask
+	cognateDeletedAt818 := php.Now(r)
+	_ = cognateDeletedAt818
+	cognate_go3 := php.Ptr(php.DBTime(cognateDeletedAt818))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, db.Values{"deleted_at": cognate_go3, "updated_at": cognate_go4})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go5
+	cask.DeletedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt818)))
+	cask.UpdatedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt818)))
+	cognate_go6, err := php.Find[models.Cask](db.Writer(r), (cask).ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go7, err := php.Must(cognate_go6, "name")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "at", Value: cognate_go7.Name}}, 200)
 }
 
 // MassControllerSoftgoneRow is PHP's `App\Http\Controllers\MassController@softgoneRow` (app/Http/Controllers/MassController.php:637).
 //
 // Routes: `POST api/mass/softgone/{cask}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/MassController.php:637
-// - ->delete() at app/Http/Controllers/MassController.php:639
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftgoneRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cask_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Cask", params[0]))
+	}
+	_ = cask_key
+	cognate_go1, err := php.First(r, model.Query[models.Cask]().Where("id", "=", cask_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Cask", cask_key))
+	}
+	cognate_go2 := *cognate_go1
+	cask := cognate_go2
+	_ = cask
+	cognateDeletedAt639 := php.Now(r)
+	_ = cognateDeletedAt639
+	cognate_go3 := php.Ptr(php.DBTime(cognateDeletedAt639))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, db.Values{"deleted_at": cognate_go3, "updated_at": cognate_go4})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go5
+	cask.DeletedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt639)))
+	cask.UpdatedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt639)))
+	return php.JSONResponse(php.Object{{Key: "done", Value: true}}, 200)
 }
 
 // MassControllerSoftgoneshownRow is PHP's `App\Http\Controllers\MassController@softgoneshownRow` (app/Http/Controllers/MassController.php:644).
 //
 // Routes: `POST api/mass/softgoneshown/{cask}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/MassController.php:644
-// - ->delete() at app/Http/Controllers/MassController.php:646
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftgoneshownRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cask_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Cask", params[0]))
+	}
+	_ = cask_key
+	cognate_go1, err := php.First(r, model.Query[models.Cask]().Where("id", "=", cask_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Cask", cask_key))
+	}
+	cognate_go2 := *cognate_go1
+	cask := cognate_go2
+	_ = cask
+	cognateDeletedAt646 := php.Now(r)
+	_ = cognateDeletedAt646
+	cognate_go3 := php.Ptr(php.DBTime(cognateDeletedAt646))
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, db.Values{"deleted_at": cognate_go3, "updated_at": cognate_go4})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go5
+	cask.DeletedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt646)))
+	cask.UpdatedAt = php.FromDB(php.Ptr(php.DBTime(cognateDeletedAt646)))
+	return php.JSONResponse(cask, 200)
 }
 
 // MassControllerSoftgroupRow is PHP's `App\Http\Controllers\MassController@softgroupRow` (app/Http/Controllers/MassController.php:718).
 //
 // Routes: `POST api/mass/softgroup`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::where()->get()).
-// - Cask::where()->get() at app/Http/Controllers/MassController.php:720
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftgroupRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Cask]().WhereNull("deleted_at").WhereGroup(func(q *model.Builder[models.Cask]) *model.Builder[models.Cask] {
+		return q.Where("name", "=", "c1").OrWhere("name", "=", "c2")
+	}))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // MassControllerSoftlistRow is PHP's `App\Http\Controllers\MassController@softlistRow` (app/Http/Controllers/MassController.php:693).
 //
 // Routes: `POST api/mass/softlist`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::orderBy()->get()).
-// - Cask::orderBy()->get() at app/Http/Controllers/MassController.php:695
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftlistRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Cask]().WhereNull("deleted_at").OrderBy("name"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // MassControllerSoftloadRow is PHP's `App\Http\Controllers\MassController@softloadRow` (app/Http/Controllers/MassController.php:783).
 //
 // Routes: `POST api/mass/softload`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/MassController.php:787` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftloadRow(r *web.Request, params []string) *web.Response {
 	cognate_go1 := int64(1)
 	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Crew](), cognate_go1, cognate_go1, "App\\Models\\Crew")
@@ -2009,26 +2155,37 @@ func MassControllerSoftloadRow(r *web.Request, params []string) *web.Response {
 	}
 	crew := cognate_go2
 	_ = crew
-	return php.NotTranslated()
+	cognate_go3, err := php.Load(r, crew, "casks")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.LoadWhere(r, &cognate_go3, "casks", func(q *model.Builder[models.Cask]) *model.Builder[models.Cask] { return q.WhereNull("deleted_at") }); err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go3, 200)
 }
 
 // MassControllerSoftmadeRow is PHP's `App\Http\Controllers\MassController@softmadeRow` (app/Http/Controllers/MassController.php:759).
 //
 // Routes: `POST api/mass/softmade`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::create()).
-// - Cask::create() at app/Http/Controllers/MassController.php:761
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftmadeRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "c4"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Cask](r, "casks", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Held(cognate_go4, true, []string{"name", "updated_at", "created_at", "id"}, []string{"crew_id", "deleted_at"}), 201)
 }
 
 // MassControllerSoftparentRow is PHP's `App\Http\Controllers\MassController@softparentRow` (app/Http/Controllers/MassController.php:790).
 //
 // Routes: `POST api/mass/softparent`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/MassController.php:794` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftparentRow(r *web.Request, params []string) *web.Response {
 	cognate_go1 := int64(1)
 	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Keg](), cognate_go1, cognate_go1, "App\\Models\\Keg")
@@ -2037,59 +2194,81 @@ func MassControllerSoftparentRow(r *web.Request, params []string) *web.Response 
 	}
 	row := cognate_go2
 	_ = row
-	return php.NotTranslated()
+	var cognate_go3 *models.Cask
+	if row.CaskId != nil {
+		cognate_go4, err := php.First(r, model.Query[models.Cask]().Where("id", "=", *row.CaskId).WhereNull("deleted_at"))
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go3 = cognate_go4
+	}
+	return php.JSONResponse(php.Object{{Key: "cask", Value: cognate_go3}}, 200)
 }
 
 // MassControllerSoftparentwRow is PHP's `App\Http\Controllers\MassController@softparentwRow` (app/Http/Controllers/MassController.php:797).
 //
 // Routes: `POST api/mass/softparentw`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: with() of a relation to a model PHP keeps).
-// - with() of a relation to a model PHP keeps at app/Http/Controllers/MassController.php:799
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftparentwRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Keg]().WithWhere("cask", func(q *model.Builder[models.Cask]) *model.Builder[models.Cask] { return q.WhereNull("deleted_at") }))
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoaded(cognate_go1, "cask")
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // MassControllerSoftqueryRow is PHP's `App\Http\Controllers\MassController@softqueryRow` (app/Http/Controllers/MassController.php:723).
 //
 // Routes: `POST api/mass/softquery`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::where()->delete()).
-// - Cask::where()->delete() at app/Http/Controllers/MassController.php:725
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftqueryRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3, err := model.Query[models.Cask]().WhereNull("deleted_at").Where("crew_id", "=", int64(1)).Update(r, db.Values{"deleted_at": cognate_go1, "updated_at": cognate_go2})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go3
+	return php.JSONResponse(php.Object{{Key: "done", Value: true}}, 200)
 }
 
 // MassControllerSoftquerybkRow is PHP's `App\Http\Controllers\MassController@softquerybkRow` (app/Http/Controllers/MassController.php:730).
 //
 // Routes: `POST api/mass/softquerybk`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::where()->restore()).
-// - Cask::where()->restore() at app/Http/Controllers/MassController.php:732
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftquerybkRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go2, err := model.Query[models.Cask]().Where("crew_id", "=", int64(1)).Update(r, db.Values{"deleted_at": nil, "updated_at": cognate_go1})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go2
+	return php.JSONResponse(php.Object{{Key: "done", Value: true}}, 200)
 }
 
 // MassControllerSoftqueryfcRow is PHP's `App\Http\Controllers\MassController@softqueryfcRow` (app/Http/Controllers/MassController.php:737).
 //
 // Routes: `POST api/mass/softqueryfc`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::where()->forceDelete()).
-// - Cask::where()->forceDelete() at app/Http/Controllers/MassController.php:739
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftqueryfcRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := model.Query[models.Cask]().Where("crew_id", "=", int64(1)).Delete(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go1
+	return php.JSONResponse(php.Object{{Key: "done", Value: true}}, 200)
 }
 
 // MassControllerSoftrelRow is PHP's `App\Http\Controllers\MassController@softrelRow` (app/Http/Controllers/MassController.php:764).
 //
 // Routes: `POST api/mass/softrel`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/MassController.php:768` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftrelRow(r *web.Request, params []string) *web.Response {
 	cognate_go1 := int64(1)
 	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Crew](), cognate_go1, cognate_go1, "App\\Models\\Crew")
@@ -2098,15 +2277,18 @@ func MassControllerSoftrelRow(r *web.Request, params []string) *web.Response {
 	}
 	crew := cognate_go2
 	_ = crew
-	return php.NotTranslated()
+	cognate_go3, err := php.Get(r, model.Query[models.Cask]().Where("crew_id", "=", crew.ID).WhereNotNull("crew_id").WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go3, 200)
 }
 
 // MassControllerSoftrelqRow is PHP's `App\Http\Controllers\MassController@softrelqRow` (app/Http/Controllers/MassController.php:771).
 //
 // Routes: `POST api/mass/softrelq`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/MassController.php:775` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftrelqRow(r *web.Request, params []string) *web.Response {
 	cognate_go1 := int64(1)
 	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Crew](), cognate_go1, cognate_go1, "App\\Models\\Crew")
@@ -2115,54 +2297,104 @@ func MassControllerSoftrelqRow(r *web.Request, params []string) *web.Response {
 	}
 	crew := cognate_go2
 	_ = crew
-	return php.NotTranslated()
+	cognate_go3, err := php.Count(r, model.Query[models.Cask]().Where("crew_id", "=", crew.ID).WhereNotNull("crew_id").WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go4, err := php.Count(r, model.Query[models.Cask]().Where("crew_id", "=", crew.ID).WhereNotNull("crew_id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "n", Value: cognate_go3}, {Key: "all", Value: cognate_go4}}, 200)
 }
 
 // MassControllerSoftsaveRow is PHP's `App\Http\Controllers\MassController@softsaveRow` (app/Http/Controllers/MassController.php:751).
 //
 // Routes: `POST api/mass/softsave/{cask}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/MassController.php:751
-// - assignment to a property or array element at app/Http/Controllers/MassController.php:753
-// - ->save() at app/Http/Controllers/MassController.php:754
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftsaveRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cask_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Cask", params[0]))
+	}
+	_ = cask_key
+	cognate_go1, err := php.First(r, model.Query[models.Cask]().Where("id", "=", cask_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Cask", cask_key))
+	}
+	cognate_go2 := *cognate_go1
+	cask := cognate_go2
+	_ = cask
+	cognate_go3 := cask.Name
+	_ = cognate_go3
+	cask.Name = "y"
+	if php.Changed(cask.Name, cognate_go3) {
+		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go5, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, db.Values{"name": cask.Name, "updated_at": cognate_go4})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go5
+		cask.UpdatedAt = php.FromDB(cognate_go4)
+	}
+	return php.JSONResponse(cask, 200)
 }
 
 // MassControllerSoftshownRow is PHP's `App\Http\Controllers\MassController@softshownRow` (app/Http/Controllers/MassController.php:632).
 //
 // Routes: `POST api/mass/softshown/{cask}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
-// - route parameter of an unsupported type at app/Http/Controllers/MassController.php:632
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftshownRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cask_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Cask", params[0]))
+	}
+	_ = cask_key
+	cognate_go1, err := php.First(r, model.Query[models.Cask]().Where("id", "=", cask_key).WhereNull("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cognate_go1 == nil {
+		return web.Fail(php.ModelNotFound("App\\Models\\Cask", cask_key))
+	}
+	cognate_go2 := *cognate_go1
+	cask := cognate_go2
+	_ = cask
+	return php.JSONResponse(cask, 200)
 }
 
 // MassControllerSofttrashRow is PHP's `App\Http\Controllers\MassController@softtrashRow` (app/Http/Controllers/MassController.php:698).
 //
 // Routes: `POST api/mass/softtrash`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: ->…->get()).
-// - ->…->get() at app/Http/Controllers/MassController.php:700
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSofttrashRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Cask]().WhereNotNull("deleted_at").OrderByDesc("deleted_at"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // MassControllerSofttrashedRow is PHP's `App\Http\Controllers\MassController@softtrashedRow` (app/Http/Controllers/MassController.php:809).
 //
 // Routes: `POST api/mass/softtrashed`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::withTrashed()->findOrFail()).
-// - Cask::withTrashed()->findOrFail() at app/Http/Controllers/MassController.php:811
-// - ->trashed() at app/Http/Controllers/MassController.php:813
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSofttrashedRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := int64(2)
+	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Cask](), cognate_go1, cognate_go1, "App\\Models\\Cask")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cask := cognate_go2
+	_ = cask
+	return php.JSONResponse(php.Object{{Key: "t", Value: cask.DeletedAt != nil}}, 200)
 }
 
 // MassControllerSoftuniqueRow is PHP's `App\Http\Controllers\MassController@softuniqueRow` (app/Http/Controllers/MassController.php:823).
@@ -2171,7 +2403,6 @@ func MassControllerSofttrashedRow(r *web.Request, params []string) *web.Response
 //
 // cognate-go: body not translated by Cognate (not translated yet: $request->merge()).
 // - $request->merge() at app/Http/Controllers/MassController.php:825
-// - $request->validate() at app/Http/Controllers/MassController.php:826
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func MassControllerSoftuniqueRow(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -2181,33 +2412,47 @@ func MassControllerSoftuniqueRow(r *web.Request, params []string) *web.Response 
 //
 // Routes: `POST api/mass/softupdate`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::where()->update()).
-// - Cask::where()->update() at app/Http/Controllers/MassController.php:746
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftupdateRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "x"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3, err := model.Query[models.Cask]().WhereNull("deleted_at").Where("crew_id", "=", int64(1)).Update(r, db.Values{"name": cognate_go1, "updated_at": cognate_go2})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go3
+	return php.JSONResponse(php.Object{{Key: "done", Value: true}}, 200)
 }
 
 // MassControllerSoftwhereRow is PHP's `App\Http\Controllers\MassController@softwhereRow` (app/Http/Controllers/MassController.php:708).
 //
 // Routes: `POST api/mass/softwhere`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Cask::where()->first()).
-// - Cask::where()->first() at app/Http/Controllers/MassController.php:710
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftwhereRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.First(r, model.Query[models.Cask]().WhereNull("deleted_at").Where("name", "=", "c2"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := model.Query[models.Cask]().WhereNull("deleted_at").Where("name", "=", "c2").Exists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "a", Value: cognate_go1}, {Key: "n", Value: cognate_go2}}, 200)
 }
 
 // MassControllerSoftwithRow is PHP's `App\Http\Controllers\MassController@softwithRow` (app/Http/Controllers/MassController.php:778).
 //
 // Routes: `POST api/mass/softwith`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: with() of a relation to a model PHP keeps).
-// - with() of a relation to a model PHP keeps at app/Http/Controllers/MassController.php:780
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftwithRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Get(r, model.Query[models.Crew]().WithWhere("casks", func(q *model.Builder[models.Cask]) *model.Builder[models.Cask] { return q.WhereNull("deleted_at") }))
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoaded(cognate_go1, "casks")
+	return php.JSONResponse(cognate_go1, 200)
 }
 
 // MassControllerSpreadRow is PHP's `App\Http\Controllers\MassController@spreadRow` (app/Http/Controllers/MassController.php:113).
@@ -2537,39 +2782,44 @@ func MassControllerUpdateinlineRow(r *web.Request, params []string) *web.Respons
 	_ = cognate_sent_cognate_input1
 	cognate_go4 := db.Values{}
 	cognate_go5 := false
-	cognate_go7 := php.InputExact[string](cognateInput1, "name", false)
-	cognate_go4["name"] = cognate_go7
-	cognate_go5 = cognate_go5 || cognate_go7 != row.Name
-	cognate_go8 := php.JSONHas(cognate_sent_cognate_input1, "kind")
-	cognate_go9 := row.Kind
-	if cognate_go8 {
-		cognate_go10 := php.InputExactPtr[string](cognateInput1, "kind", false)
-		cognate_go4["kind"] = cognate_go10
-		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go10, row.Kind)
-		cognate_go9 = cognate_go10
+	cognate_go6 := php.JSONHas(cognate_sent_cognate_input1, "name")
+	cognate_go7 := row.Name
+	if cognate_go6 {
+		cognate_go8 := php.InputExact[string](cognateInput1, "name", false)
+		cognate_go4["name"] = cognate_go8
+		cognate_go5 = cognate_go5 || cognate_go8 != row.Name
+		cognate_go7 = cognate_go8
 	}
-	cognate_go11 := php.JSONHas(cognate_sent_cognate_input1, "qty")
-	cognate_go12 := row.Qty
-	if cognate_go11 {
-		cognate_go13, err := php.ToI32(php.InputExact[int64](cognateInput1, "qty", false))
+	cognate_go9 := php.JSONHas(cognate_sent_cognate_input1, "kind")
+	cognate_go10 := row.Kind
+	if cognate_go9 {
+		cognate_go11 := php.InputExactPtr[string](cognateInput1, "kind", false)
+		cognate_go4["kind"] = cognate_go11
+		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go11, row.Kind)
+		cognate_go10 = cognate_go11
+	}
+	cognate_go12 := php.JSONHas(cognate_sent_cognate_input1, "qty")
+	cognate_go13 := row.Qty
+	if cognate_go12 {
+		cognate_go14, err := php.ToI32(php.InputExact[int64](cognateInput1, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
-		cognate_go14 := cognate_go13
-		cognate_go4["qty"] = cognate_go14
-		cognate_go5 = cognate_go5 || cognate_go14 != row.Qty
-		cognate_go12 = cognate_go14
+		cognate_go15 := cognate_go14
+		cognate_go4["qty"] = cognate_go15
+		cognate_go5 = cognate_go5 || cognate_go15 != row.Qty
+		cognate_go13 = cognate_go15
 	}
 	if cognate_go5 {
-		cognate_go15 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4["updated_at"] = cognate_go15
+		cognate_go16 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4["updated_at"] = cognate_go16
 		if _, err := model.Query[models.Keg]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)
 		}
 		row.Name = cognate_go7
-		row.Kind = cognate_go9
-		row.Qty = cognate_go12
-		row.UpdatedAt = php.FromDB(cognate_go15)
+		row.Kind = cognate_go10
+		row.Qty = cognate_go13
+		row.UpdatedAt = php.FromDB(cognate_go16)
 	}
 	return php.JSONResponse(row, 200)
 }
@@ -2669,41 +2919,46 @@ func MassControllerUpdateopenRow(r *web.Request, params []string) *web.Response 
 	_ = cognate_sent_data
 	cognate_go4 := db.Values{}
 	cognate_go5 := false
-	cognate_go7 := php.InputColumn[string](data, "name", false)
-	cognate_go4["name"] = cognate_go7
-	cognate_go5 = cognate_go5 || cognate_go7 != row.Name
-	cognate_go8 := php.JSONHas(cognate_sent_data, "kind")
-	cognate_go9 := row.Kind
-	if cognate_go8 {
-		cognate_go10 := php.InputColumnPtr[string](data, "kind", false)
-		cognate_go4["kind"] = cognate_go10
-		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go10, row.Kind)
-		cognate_go9 = cognate_go10
+	cognate_go6 := php.JSONHas(cognate_sent_data, "name")
+	cognate_go7 := row.Name
+	if cognate_go6 {
+		cognate_go8 := php.InputColumn[string](data, "name", false)
+		cognate_go4["name"] = cognate_go8
+		cognate_go5 = cognate_go5 || cognate_go8 != row.Name
+		cognate_go7 = cognate_go8
 	}
-	cognate_go11 := php.JSONHas(cognate_sent_data, "ok")
-	cognate_go12 := row.Ok
-	if cognate_go11 {
-		cognate_go13 := php.InputColumn[bool](data, "ok", false)
-		cognate_go4["ok"] = cognate_go13
-		cognate_go5 = cognate_go5 || cognate_go13 != row.Ok
-		cognate_go12 = cognate_go13
+	cognate_go9 := php.JSONHas(cognate_sent_data, "kind")
+	cognate_go10 := row.Kind
+	if cognate_go9 {
+		cognate_go11 := php.InputColumnPtr[string](data, "kind", false)
+		cognate_go4["kind"] = cognate_go11
+		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go11, row.Kind)
+		cognate_go10 = cognate_go11
+	}
+	cognate_go12 := php.JSONHas(cognate_sent_data, "ok")
+	cognate_go13 := row.Ok
+	if cognate_go12 {
+		cognate_go14 := php.InputColumn[bool](data, "ok", false)
+		cognate_go4["ok"] = cognate_go14
+		cognate_go5 = cognate_go5 || cognate_go14 != row.Ok
+		cognate_go13 = cognate_go14
 	}
 	if cognate_go5 {
-		cognate_go14 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4["updated_at"] = cognate_go14
+		cognate_go15 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4["updated_at"] = cognate_go15
 		if _, err := model.Query[models.Keg]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)
 		}
 		row.Name = cognate_go7
-		row.Kind = cognate_go9
-		row.Ok = cognate_go12
-		row.UpdatedAt = php.FromDB(cognate_go14)
+		row.Kind = cognate_go10
+		row.Ok = cognate_go13
+		row.UpdatedAt = php.FromDB(cognate_go15)
 	}
-	cognate_go15, err := php.Find[models.Keg](db.Writer(r), (row).ID)
+	cognate_go16, err := php.Find[models.Keg](db.Writer(r), (row).ID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(cognate_go15, 200)
+	return php.JSONResponse(cognate_go16, 200)
 }
 
 // MassControllerUpdateplainRow is PHP's `App\Http\Controllers\MassController@updateplainRow` (app/Http/Controllers/MassController.php:223).
@@ -2772,7 +3027,7 @@ func MassControllerUpdatesetRow(r *web.Request, params []string) *web.Response {
 	_ = cognate_set_1_kind
 	cognate_has_1_kind := php.JSONHas(cognate_sent_data, "kind")
 	_ = cognate_has_1_kind
-	if php.FilterBool(php.InputText(r, "ok")) {
+	if php.FilterBool(php.InputScalar(r, "ok")) {
 		cognate_set_1_kind = php.Ptr("set")
 		cognate_has_1_kind = true
 	}

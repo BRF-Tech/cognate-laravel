@@ -208,18 +208,163 @@ func StrictOptText(v any) (*string, error) {
 	return &s, nil
 }
 
-// BindOptText is an array value PHP binds to a text column: PHP's (string) of it, null as
-// SQL's NULL, an array PHP's "Array to string conversion".
+// BindOptText is an array value PHP binds to a text column: a bool as the integer 1 or 0
+// (Connection::prepareBindings()), anything else as PHP's (string), null as SQL's NULL, an array
+// PHP's "Array to string conversion".
 func BindOptText(v any) (*string, error) {
-	switch v.(type) {
+	switch b := v.(type) {
 	case nil:
 		return nil, nil
+	case bool:
+		s := "0"
+		if b {
+			s = "1"
+		}
+
+		return &s, nil
 	case Object, []any:
 		return nil, Thrown("Array to string conversion", "ErrorException", "Exception", "Throwable")
 	}
 	s := Str(v)
 
 	return &s, nil
+}
+
+// SentValue is $request->input($key) as an array value: null when the request doesn't have the
+// key.
+func SentValue(v *any) any {
+	if v == nil {
+		return nil
+	}
+
+	return *v
+}
+
+// SentOr is $request->input($key, $default): the default only when the request doesn't have the
+// key. A key sent empty or null is there: null.
+func SentOr(v *any, def any) any {
+	if v == nil {
+		return def
+	}
+
+	return *v
+}
+
+// InputTextOr is SentOr read as text; false, a list or an object answers 501.
+func InputTextOr(v *any, def string) (*string, error) {
+	switch x := SentOr(v, def).(type) {
+	case nil:
+		return nil, nil
+	case bool:
+		if x {
+			return Ptr("1"), nil
+		}
+	case Object, []any:
+	default:
+		return Ptr(Str(x)), nil
+	}
+
+	return nil, NotTranslatedHere("false, a list or an object sent where the app reads a text")
+}
+
+func sentOther() error {
+	return NotTranslatedHere("a request's value of another type than the column it is written to")
+}
+
+// SentOptInt is a request's own value written to an integer column (BindOptInt). own: only an
+// integer is taken. A list or an object answers 501, here and below: update() stores its JSON
+// text, create() throws.
+func SentOptInt(v any, own bool) (*int64, error) {
+	if n, ok := v.(json.Number); ok {
+		v = number(n)
+	}
+	switch v.(type) {
+	case nil, int64, int:
+	case Object, []any:
+		return nil, sentOther()
+	default:
+		if own {
+			return nil, sentOther()
+		}
+	}
+
+	return BindOptInt(v)
+}
+
+// SentInt is SentOptInt for a NOT NULL column.
+func SentInt(v any, own bool) (int64, error) {
+	n, err := SentOptInt(v, own)
+	if err != nil {
+		return 0, err
+	}
+	if n == nil {
+		return BindInt(nil)
+	}
+
+	return *n, nil
+}
+
+// SentOptText is a request's own value written to a text column (BindOptText). own: only text is
+// taken.
+func SentOptText(v any, own bool) (*string, error) {
+	switch v.(type) {
+	case nil, string:
+	case Object, []any:
+		return nil, sentOther()
+	default:
+		if own {
+			return nil, sentOther()
+		}
+	}
+
+	return BindOptText(v)
+}
+
+// SentText is SentOptText for a NOT NULL column.
+func SentText(v any, own bool) (string, error) {
+	if _, err := SentOptText(v, own); err != nil {
+		return "", err
+	}
+
+	return BindText(v)
+}
+
+// SentOptBool is a request's own value written to a boolean column: a JSON boolean, and 1, 0, "1"
+// and "0" unless own (only a boolean is taken). Another value answers 501: the databases read other
+// texts differently.
+func SentOptBool(v any, own bool) (*bool, error) {
+	switch x := v.(type) {
+	case nil:
+		return nil, nil
+	case bool:
+		return &x, nil
+	case Object, []any:
+		return nil, sentOther()
+	}
+	if own {
+		return nil, sentOther()
+	}
+	switch Str(v) {
+	case "1":
+		return Ptr(true), nil
+	case "0":
+		return Ptr(false), nil
+	}
+
+	return nil, sentOther()
+}
+
+// SentBool is SentOptBool for a NOT NULL column: null is the database's error.
+func SentBool(v any, own bool) (bool, error) {
+	b, err := SentOptBool(v, own)
+	if err != nil {
+		return false, err
+	}
+	if b == nil {
+		return false, Thrown("SQLSTATE[23502]: Not null violation", QueryException...)
+	}
+
+	return *b, nil
 }
 
 // BindText is BindOptText for a NOT NULL column: null is the database's error.

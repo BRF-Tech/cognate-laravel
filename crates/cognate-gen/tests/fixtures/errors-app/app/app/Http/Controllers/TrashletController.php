@@ -95,6 +95,11 @@ class TrashletController
         return ['id' => Trashlet::firstOrCreate(['code' => 'a'])->id];
     }
 
+    public function relationPage(Holdlet $holdlet)
+    {
+        return view('holdlet', ['holdlet' => $holdlet]);
+    }
+
     public function relationQuery(Holdlet $holdlet)
     {
         return $holdlet->trashlets()->orderBy('id')->get();

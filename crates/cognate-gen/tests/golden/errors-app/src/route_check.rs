@@ -175,6 +175,9 @@ fn cache_headers(facts: &RequestFacts, checked: bool, response: &mut Response) {
             facts.secure,
             &facts.user_agent,
         );
+        let status = response.status().as_u16();
+        crate::php::php_empty_headers(status, response.headers_mut());
+        crate::php::php_cookies(crate::clock::now().as_second(), response.headers_mut());
     }
 }
 
@@ -1153,6 +1156,7 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/scoped/trashlets/find/{id}", None, Owner::Route("GET|HEAD scoped/trashlets/find/{id}")),
     (&["GET", "HEAD"], "/scoped/trashlets/first", None, Owner::Route("GET|HEAD scoped/trashlets/first")),
     (&["POST"], "/scoped/trashlets/first-or-create", None, Owner::Route("POST scoped/trashlets/first-or-create")),
+    (&["GET", "HEAD"], "/scoped/trashlets/holdlet-page/{holdlet}", None, Owner::Route("GET|HEAD scoped/trashlets/holdlet-page/{holdlet}")),
     (&["GET", "HEAD"], "/scoped/trashlets/holdlet-query/{holdlet}", None, Owner::Route("GET|HEAD scoped/trashlets/holdlet-query/{holdlet}")),
     (&["GET", "HEAD"], "/scoped/trashlets/holdlet/{id}", None, Owner::Route("GET|HEAD scoped/trashlets/holdlet/{id}")),
     (&["GET", "HEAD"], "/scoped/trashlets/holdlets-with", None, Owner::Route("GET|HEAD scoped/trashlets/holdlets-with")),

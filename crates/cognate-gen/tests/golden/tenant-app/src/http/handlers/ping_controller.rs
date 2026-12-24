@@ -9,14 +9,14 @@
 use laravel::prelude::*;
 
 use crate::models::*;
+use crate::http::inputs::ping_controller_inputs::*;
 
 /// PHP: `App\Http\Controllers\PingController@show` (app/Http/Controllers/PingController.php:10).
 ///
 /// Routes: `GET|HEAD api/v1/pings/{id}`.
 ///
-/// cognate: body not translated (not translated yet: form request parameter).
-/// - form request parameter at app/Http/Controllers/PingController.php:10: `App\Http\Requests\PingRequest $request`: `App\Http\Requests\PingRequest` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated yet
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn show() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\PingController@show isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+#[allow(unused_variables, unused_mut)]
+pub async fn show(Params(id_text): Params<String>, request: laravel::http::Request) -> laravel::Result<Response> {
+    return Err(crate::errors::Exception::http(403, "This action is unauthorized.".to_owned()));
 }

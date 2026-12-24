@@ -9,76 +9,88 @@
 use laravel::prelude::*;
 
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\DropletController@index` (app/Http/Controllers/DropletController.php:11).
 ///
 /// Routes: `GET|HEAD scoped/droplets`.
 ///
-/// cognate: body not translated (not translated yet: Droplet::all()).
-/// - Droplet::all() at app/Http/Controllers/DropletController.php:13: `App\Models\Droplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\Concerns\Discards`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\DropletController@index isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Droplet::query().filter(Droplet::deleted_at.is_null()).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@bind` (app/Http/Controllers/DropletController.php:16).
 ///
 /// Routes: `GET|HEAD scoped/droplets/bound/{droplet}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/DropletController.php:16: `App\Models\Droplet $droplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\Concerns\Discards`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn bind() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\DropletController@bind isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn bind(Params(droplet_key): Params<i64>) -> laravel::Result<Response> {
+    let droplet = match Droplet::query().filter(Droplet::id.eq(droplet_key)).filter(Droplet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key))),
+    };
+    Ok(Json(crate::php::json_finite(&(droplet.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@delete` (app/Http/Controllers/DropletController.php:21).
 ///
 /// Routes: `POST scoped/droplets/bound/{droplet}/delete`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/DropletController.php:21: `App\Models\Droplet $droplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\Concerns\Discards`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->delete() at app/Http/Controllers/DropletController.php:23
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn delete() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\DropletController@delete isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn delete(Params(droplet_key): Params<i64>) -> laravel::Result<Response> {
+    let mut droplet = match Droplet::query().filter(Droplet::id.eq(droplet_key)).filter(Droplet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key))),
+    };
+    let cognate_deleted_at23 = crate::clock::now();
+    let _ = i64::try_from(Droplet::query().filter(Droplet::id.eq(droplet.id)).update_values(laravel::db::Values::new().set(Droplet::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at23.clone()))).set(Droplet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    droplet.deleted_at = Some(crate::clock::db_time(cognate_deleted_at23.clone()));
+    droplet.updated_at = Some(crate::clock::db_time(cognate_deleted_at23.clone()));
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@forceDelete` (app/Http/Controllers/DropletController.php:28).
 ///
 /// Routes: `POST scoped/droplets/bound/{droplet}/force-delete`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/DropletController.php:28: `App\Models\Droplet $droplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\Concerns\Discards`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->forceDelete() at app/Http/Controllers/DropletController.php:30
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn force_delete() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\DropletController@forceDelete isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn force_delete(Params(droplet_key): Params<i64>) -> laravel::Result<Response> {
+    let droplet = match Droplet::query().filter(Droplet::id.eq(droplet_key)).filter(Droplet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key))),
+    };
+    let _ = i64::try_from(Droplet::query().filter(Droplet::id.eq(droplet.id)).delete().await?).unwrap_or(i64::MAX);
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@save` (app/Http/Controllers/DropletController.php:35).
 ///
 /// Routes: `POST scoped/droplets/bound/{droplet}/save`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/DropletController.php:35: `App\Models\Droplet $droplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\Concerns\Discards`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - assignment to a property or array element at app/Http/Controllers/DropletController.php:37: only `$var = ...` is translated so far
-/// - ->save() at app/Http/Controllers/DropletController.php:38
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn save() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\DropletController@save isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn save(Params(droplet_key): Params<i64>) -> laravel::Result<Response> {
+    let mut droplet = match Droplet::query().filter(Droplet::id.eq(droplet_key)).filter(Droplet::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key))),
+    };
+    let cognate_was_droplet_code = droplet.code.clone();
+    droplet.code = "b".to_owned();
+    if droplet.code != cognate_was_droplet_code {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Droplet::query().filter(Droplet::id.eq(droplet.id)) { code: droplet.code.clone(), updated_at: cognate_now.clone() }).await?;
+        droplet.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@create` (app/Http/Controllers/DropletController.php:43).
 ///
 /// Routes: `POST scoped/droplets/create`.
 ///
-/// cognate: body not translated (not translated yet: Droplet::create()).
-/// - Droplet::create() at app/Http/Controllers/DropletController.php:45: `App\Models\Droplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\Concerns\Discards`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - Droplet::create() at app/Http/Controllers/DropletController.php:45: `App\Models\Droplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\Concerns\Discards`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn create() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\DropletController@create isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&((laravel::model::create!(Droplet { code: "a".to_owned(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?).id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@destroy` (app/Http/Controllers/DropletController.php:48).
@@ -87,7 +99,7 @@ pub async fn create() -> laravel::Result<Response> {
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/DropletController.php:50` (its first write); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Droplet::destroy() at app/Http/Controllers/DropletController.php:50
+/// - Eloquent `Droplet::destroy()` at app/Http/Controllers/DropletController.php:50
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\DropletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
@@ -98,29 +110,23 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 ///
 /// Routes: `GET|HEAD scoped/droplets/fail/{id}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/DropletController.php:55` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Droplet::findOrFail() at app/Http/Controllers/DropletController.php:55
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\DropletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/DropletController.php:55, isn't translated (see cognate/report.json)"));
+    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Droplet::query().filter(Droplet::deleted_at.is_null()).filter(Droplet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", cognate_find_ids)) } }))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@relationQuery` (app/Http/Controllers/DropletController.php:58).
 ///
 /// Routes: `GET|HEAD scoped/droplets/holdlet-query/{holdlet}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/DropletController.php:60` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - query on a relation to a model PHP keeps at app/Http/Controllers/DropletController.php:60
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result<Response> {
     let holdlet = match Holdlet::find(holdlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/DropletController.php:60, isn't translated (see cognate/report.json)"));
+    Ok(Json(crate::php::json_finite(&(Droplet::query().filter(Droplet::holdlet_id.eq(holdlet.id)).filter(Droplet::deleted_at.is_null()).order_by(Droplet::id).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@relation` (app/Http/Controllers/DropletController.php:63).
@@ -129,7 +135,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/DropletController.php:65` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - read of a relation to a model PHP keeps at app/Http/Controllers/DropletController.php:65
+/// - ->…->get() at app/Http/Controllers/DropletController.php:65
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\DropletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
@@ -140,45 +146,43 @@ pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Respon
 ///
 /// Routes: `GET|HEAD scoped/droplets/holdlets-with`.
 ///
-/// cognate: body not translated (not translated yet: with() of a relation to a model PHP keeps).
-/// - with() of a relation to a model PHP keeps at app/Http/Controllers/DropletController.php:70: `Holdlet::droplets()` -> `App\Models\Droplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\Concerns\Discards`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\DropletController@relationWith isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Holdlet::query().order_by(Holdlet::id).with(Holdlet::droplets.query(|cognate_q| cognate_q.filter(Droplet::deleted_at.is_null()))).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@queryDelete` (app/Http/Controllers/DropletController.php:73).
 ///
 /// Routes: `POST scoped/droplets/query-delete`.
 ///
-/// cognate: body not translated (not translated yet: Droplet::where()->delete()).
-/// - Droplet::where()->delete() at app/Http/Controllers/DropletController.php:75: `App\Models\Droplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\Concerns\Discards`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\DropletController@queryDelete isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Droplet::query().filter(Droplet::deleted_at.is_null()).filter(Droplet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Droplet::deleted_at.name(), Some(crate::clock::db_time(crate::clock::now()))).set(Droplet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@restore` (app/Http/Controllers/DropletController.php:78).
 ///
 /// Routes: `POST scoped/droplets/restore/{id}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/DropletController.php:80` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Droplet::withTrashed()->findOrFail() at app/Http/Controllers/DropletController.php:80
-/// - ->restore() at app/Http/Controllers/DropletController.php:81
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\DropletController::restore(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/DropletController.php:80, isn't translated (see cognate/report.json)"));
+    let mut droplet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Droplet::query().filter(Droplet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", cognate_find_ids)) } };
+    let cognate_was_droplet_deleted_at = droplet.deleted_at.clone();
+    droplet.deleted_at = crate::php::none::<crate::clock::DbTime>();
+    if crate::php::time_changed_opt(droplet.deleted_at, cognate_was_droplet_deleted_at) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Droplet::query().filter(Droplet::id.eq(droplet.id)) { deleted_at: droplet.deleted_at.clone(), updated_at: cognate_now.clone() }).await?;
+        droplet.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@withTrashed` (app/Http/Controllers/DropletController.php:86).
 ///
 /// Routes: `GET|HEAD scoped/droplets/with-trashed`.
 ///
-/// cognate: body not translated (not translated yet: Droplet::withTrashed()->get()).
-/// - Droplet::withTrashed()->get() at app/Http/Controllers/DropletController.php:88: `App\Models\Droplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\Concerns\Discards`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn with_trashed() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\DropletController@withTrashed isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Droplet::query().get().await?))?).checked()?.into_response())
 }

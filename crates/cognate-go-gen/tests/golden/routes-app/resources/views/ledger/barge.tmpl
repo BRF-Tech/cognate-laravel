@@ -1,0 +1,7 @@
+{{startSlot}}{{/*cognate-go:component views/components/layout.tmpl*/}}{{startSlot}}
+    <h1>{{out (php (get (get $ "barge") "name"))}}</h1>
+    <a href="{{out (php (route "/ledger-barges/{barge}" (dict "barge" "id") (list (get $ "barge"))))}}">By model</a>
+    <a href="{{out (php (route "/ledger-barges/{barge}" (dict "barge" "id") (list (get (get $ "barge") "id"))))}}">By key</a>
+    <p>{{out (php (date (get (get $ "barge") "created_at") "d M Y, D" false))}} and {{out (php (date (get (get $ "barge") "created_at") "l jS F y" false))}}</p>
+    <p>{{out (php (date (get (get $ "barge") "updated_at") "Y-m-d" true))}}</p>
+{{component "views/components/layout.tmpl"}}{{endView}}

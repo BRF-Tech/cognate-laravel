@@ -1870,6 +1870,12 @@ pub enum WriteKind {
     Fill,
     /// `delete()`: `deleting`, the delete, `deleted`.
     Delete,
+    /// `delete()` of a model PHP soft-deletes: `deleting`, the update, `trashed`, `deleted`.
+    SoftDelete,
+    /// `forceDelete()` of one: `delete()` between `forceDeleting` and `forceDeleted`.
+    ForceDelete,
+    /// `restore()`: `restoring` and `restored` around a `save()`, which has its own.
+    Restore,
 }
 
 impl WriteKind {
@@ -1882,6 +1888,11 @@ impl WriteKind {
             }
             WriteKind::Increment => (&["updating"], &["updated"]),
             WriteKind::Delete => (&["deleting"], &["deleted"]),
+            WriteKind::SoftDelete => (&["deleting"], &["trashed", "deleted"]),
+            WriteKind::ForceDelete => {
+                (&["forceDeleting", "deleting"], &["deleted", "forceDeleted"])
+            }
+            WriteKind::Restore => (&["restoring"], &["restored"]),
         }
     }
 }

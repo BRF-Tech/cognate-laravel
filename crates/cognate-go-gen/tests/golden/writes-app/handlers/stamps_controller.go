@@ -267,26 +267,30 @@ func StampsControllerPlainForced(r *web.Request, params []string) *web.Response 
 	}
 	row := cognate_go1
 	_ = row
-	cognate_go2 := int64(2)
-	cognate_go3, err := db.Table("plains").Where("id", "=", row.ID).Update(r, db.Values{"hits": cognate_go2})
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := int64(2)
+	cognate_go2["hits"] = cognate_go5
+	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go3 {
+		if _, err := db.Table("plains").Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Hits = cognate_go5
+	}
+	cognate_go6, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code))
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go3
-	row.Hits = cognate_go2
-	cognate_go4, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code))
+	cognate_go7, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code).WhereNotNull("created_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go5, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code).WhereNotNull("created_at"))
+	cognate_go8, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code).WhereNotNull("updated_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go6, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code).WhereNotNull("updated_at"))
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go4}, {Key: "created", Value: cognate_go5}, {Key: "updated", Value: cognate_go6}}, 200)
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go6}, {Key: "created", Value: cognate_go7}, {Key: "updated", Value: cognate_go8}}, 200)
 }
 
 // StampsControllerPlainIncrement is PHP's `App\Http\Controllers\StampsController@plainIncrement` (app/Http/Controllers/StampsController.php:259).
@@ -647,28 +651,33 @@ func StampsControllerStampedForced(r *web.Request, params []string) *web.Respons
 	}
 	row := cognate_go1
 	_ = row
-	cognate_go2 := int64(2)
-	cognate_go3 := php.Now(r)
-	cognate_go4, err := model.Query[models.Stamped]().Where("id", "=", row.ID).Update(r, db.Values{"hits": cognate_go2, "updated_at": php.DBTime(cognate_go3)})
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := int64(2)
+	cognate_go2["hits"] = cognate_go5
+	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go3 {
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go2["updated_at"] = cognate_go6
+		if _, err := model.Query[models.Stamped]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Hits = cognate_go5
+		row.UpdatedAt = php.FromDB(cognate_go6)
+	}
+	cognate_go7, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code))
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go4
-	row.Hits = cognate_go2
-	row.UpdatedAt = php.Ptr(php.ModelTime(cognate_go3))
-	cognate_go5, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code))
+	cognate_go8, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("created_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go6, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("created_at"))
+	cognate_go9, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("updated_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go7, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("updated_at"))
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go5}, {Key: "created", Value: cognate_go6}, {Key: "updated", Value: cognate_go7}}, 200)
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go7}, {Key: "created", Value: cognate_go8}, {Key: "updated", Value: cognate_go9}}, 200)
 }
 
 // StampsControllerStampedIncrement is PHP's `App\Http\Controllers\StampsController@stampedIncrement` (app/Http/Controllers/StampsController.php:120).
@@ -1201,26 +1210,30 @@ func StampsControllerUndatedForced(r *web.Request, params []string) *web.Respons
 	}
 	row := cognate_go1
 	_ = row
-	cognate_go2 := int64(2)
-	cognate_go3, err := db.Table("undateds").Where("id", "=", row.ID).Update(r, db.Values{"hits": cognate_go2})
+	cognate_go2 := db.Values{}
+	cognate_go3 := false
+	cognate_go5 := int64(2)
+	cognate_go2["hits"] = cognate_go5
+	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go3 {
+		if _, err := db.Table("undateds").Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
+			return web.Fail(err)
+		}
+		row.Hits = cognate_go5
+	}
+	cognate_go6, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code))
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go3
-	row.Hits = cognate_go2
-	cognate_go4, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code))
+	cognate_go7, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code).WhereNotNull("created_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go5, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code).WhereNotNull("created_at"))
+	cognate_go8, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code).WhereNotNull("updated_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go6, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code).WhereNotNull("updated_at"))
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go4}, {Key: "created", Value: cognate_go5}, {Key: "updated", Value: cognate_go6}}, 200)
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go6}, {Key: "created", Value: cognate_go7}, {Key: "updated", Value: cognate_go8}}, 200)
 }
 
 // StampsControllerUndatedIncrement is PHP's `App\Http\Controllers\StampsController@undatedIncrement` (app/Http/Controllers/StampsController.php:398).

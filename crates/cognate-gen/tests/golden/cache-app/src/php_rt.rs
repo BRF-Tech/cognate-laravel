@@ -2845,23 +2845,49 @@ fn sprintf_float(
 // ---------------------------------------------------------------------------------------------
 
 pub const JSON_HEX_TAG: i64 = 1;
+pub const JSON_HEX_AMP: i64 = 2;
+pub const JSON_HEX_APOS: i64 = 4;
+pub const JSON_HEX_QUOT: i64 = 8;
 pub const JSON_FORCE_OBJECT: i64 = 16;
 pub const JSON_UNESCAPED_SLASHES: i64 = 64;
 pub const JSON_PRETTY_PRINT: i64 = 128;
 pub const JSON_UNESCAPED_UNICODE: i64 = 256;
 pub const JSON_PRESERVE_ZERO_FRACTION: i64 = 1024;
+pub const JSON_UNESCAPED_LINE_TERMINATORS: i64 = 2048;
 pub const JSON_THROW_ON_ERROR: i64 = 4_194_304;
+/// The flags [`json_encode`] follows.
+const JSON_FOLLOWED: i64 = JSON_HEX_TAG
+    | JSON_HEX_AMP
+    | JSON_HEX_APOS
+    | JSON_HEX_QUOT
+    | JSON_FORCE_OBJECT
+    | JSON_UNESCAPED_SLASHES
+    | JSON_PRETTY_PRINT
+    | JSON_UNESCAPED_UNICODE
+    | JSON_PRESERVE_ZERO_FRACTION
+    | JSON_UNESCAPED_LINE_TERMINATORS
+    | JSON_THROW_ON_ERROR;
+/// `json_encode`'s default depth.
+const JSON_DEPTH: usize = 512;
 
-fn json_str(out: &mut Vec<u8>, s: &[u8], flags: i64) -> bool {
-    let Ok(text) = std::str::from_utf8(s) else {
-        return false;
-    };
+/// `Err` with `json_last_error_msg()`'s text where PHP's encoder stops.
+type Encoded = std::result::Result<(), &'static str>;
+
+fn json_str(out: &mut Vec<u8>, s: &[u8], flags: i64) -> Encoded {
+    let text = std::str::from_utf8(s)
+        .map_err(|_| "Malformed UTF-8 characters, possibly incorrectly encoded")?;
+    let on = |flag: i64| flags & flag != 0;
     out.push(b'"');
     for c in text.chars() {
         match c {
+            '"' if on(JSON_HEX_QUOT) => out.extend_from_slice(b"\\u0022"),
+            '<' if on(JSON_HEX_TAG) => out.extend_from_slice(b"\\u003C"),
+            '>' if on(JSON_HEX_TAG) => out.extend_from_slice(b"\\u003E"),
+            '&' if on(JSON_HEX_AMP) => out.extend_from_slice(b"\\u0026"),
+            '\'' if on(JSON_HEX_APOS) => out.extend_from_slice(b"\\u0027"),
             '"' => out.extend_from_slice(b"\\\""),
             '\\' => out.extend_from_slice(b"\\\\"),
-            '/' if flags & JSON_UNESCAPED_SLASHES == 0 => out.extend_from_slice(b"\\/"),
+            '/' if !on(JSON_UNESCAPED_SLASHES) => out.extend_from_slice(b"\\/"),
             '\u{8}' => out.extend_from_slice(b"\\b"),
             '\u{c}' => out.extend_from_slice(b"\\f"),
             '\n' => out.extend_from_slice(b"\\n"),
@@ -2870,7 +2896,11 @@ fn json_str(out: &mut Vec<u8>, s: &[u8], flags: i64) -> bool {
             c if (c as u32) < 0x20 => {
                 out.extend_from_slice(format!("\\u{:04x}", c as u32).as_bytes())
             }
-            c if (c as u32) >= 0x80 && flags & JSON_UNESCAPED_UNICODE == 0 => {
+            c if (c as u32) >= 0x80
+                && (!on(JSON_UNESCAPED_UNICODE)
+                    || matches!(c, '\u{2028}' | '\u{2029}')
+                        && !on(JSON_UNESCAPED_LINE_TERMINATORS)) =>
+            {
                 let mut buf = [0u16; 2];
                 for u in c.encode_utf16(&mut buf) {
                     out.extend_from_slice(format!("\\u{u:04x}").as_bytes());
@@ -2883,10 +2913,10 @@ fn json_str(out: &mut Vec<u8>, s: &[u8], flags: i64) -> bool {
         }
     }
     out.push(b'"');
-    true
+    Ok(())
 }
 
-fn json_value(out: &mut Vec<u8>, v: &Value, flags: i64, depth: usize) -> bool {
+fn json_value(out: &mut Vec<u8>, v: &Value, flags: i64, depth: usize) -> Encoded {
     let pretty = flags & JSON_PRETTY_PRINT != 0;
     let newline = |out: &mut Vec<u8>, d: usize| {
         if pretty {
@@ -2900,7 +2930,7 @@ fn json_value(out: &mut Vec<u8>, v: &Value, flags: i64, depth: usize) -> bool {
         Value::Int(i) => out.extend_from_slice(i.to_string().as_bytes()),
         Value::Float(f) => {
             if !f.is_finite() {
-                return false;
+                return Err("Inf and NaN cannot be JSON encoded");
             }
             let mut t = float_repr(*f);
             if flags & JSON_PRESERVE_ZERO_FRACTION != 0 && !t.contains(['.', 'e']) {
@@ -2908,7 +2938,7 @@ fn json_value(out: &mut Vec<u8>, v: &Value, flags: i64, depth: usize) -> bool {
             }
             out.extend_from_slice(t.as_bytes());
         }
-        Value::Str(s) => return json_str(out, s.as_bytes(), flags),
+        Value::Str(s) => json_str(out, s.as_bytes(), flags)?,
         Value::Array(a) => {
             let as_list = a.is_list() && flags & JSON_FORCE_OBJECT == 0;
             out.push(if as_list { b'[' } else { b'{' });
@@ -2922,14 +2952,10 @@ fn json_value(out: &mut Vec<u8>, v: &Value, flags: i64, depth: usize) -> bool {
                         Key::Int(n) => n.to_string().into_bytes(),
                         Key::Str(s) => s.as_bytes().to_vec(),
                     };
-                    if !json_str(out, &key, flags) {
-                        return false;
-                    }
+                    json_str(out, &key, flags)?;
                     out.extend_from_slice(if pretty { b": " } else { b":" });
                 }
-                if !json_value(out, x, flags, depth + 1) {
-                    return false;
-                }
+                json_value(out, x, flags, depth + 1)?;
             }
             if !a.is_empty() {
                 newline(out, depth);
@@ -2948,13 +2974,9 @@ fn json_value(out: &mut Vec<u8>, v: &Value, flags: i64, depth: usize) -> bool {
                     Key::Int(n) => n.to_string().into_bytes(),
                     Key::Str(s) => s.as_bytes().to_vec(),
                 };
-                if !json_str(out, &key, flags) {
-                    return false;
-                }
+                json_str(out, &key, flags)?;
                 out.extend_from_slice(if pretty { b": " } else { b":" });
-                if !json_value(out, x, flags, depth + 1) {
-                    return false;
-                }
+                json_value(out, x, flags, depth + 1)?;
             }
             if !props.is_empty() {
                 newline(out, depth);
@@ -2962,22 +2984,26 @@ fn json_value(out: &mut Vec<u8>, v: &Value, flags: i64, depth: usize) -> bool {
             out.push(b'}');
         }
     }
-    true
+    if depth >= JSON_DEPTH && matches!(v, Value::Array(_) | Value::Object(_)) {
+        return Err("Maximum stack depth exceeded");
+    }
+    Ok(())
 }
 
 /// `json_encode($value, $flags)`: the string, or `false` (or `JsonException` with
 /// `JSON_THROW_ON_ERROR`) for invalid UTF-8, INF or NAN.
 pub fn json_encode(v: &Value, flags: i64) -> Result<Value> {
+    if flags & !JSON_FOLLOWED != 0 {
+        return Err(Throwable::stop(format!(
+            "json_encode() with the flags {} isn't translated",
+            flags & !JSON_FOLLOWED
+        )));
+    }
     let mut out = Vec::new();
-    if json_value(&mut out, v, flags, 0) {
-        Ok(Value::Str(Str::from(out)))
-    } else if flags & JSON_THROW_ON_ERROR != 0 {
-        Err(Throwable::new(
-            "JsonException",
-            "Malformed UTF-8 characters, possibly incorrectly encoded",
-        ))
-    } else {
-        Ok(Value::Bool(false))
+    match json_value(&mut out, v, flags, 0) {
+        Ok(()) => Ok(Value::Str(Str::from(out))),
+        Err(why) if flags & JSON_THROW_ON_ERROR != 0 => Err(Throwable::new("JsonException", why)),
+        Err(_) => Ok(Value::Bool(false)),
     }
 }
 

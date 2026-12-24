@@ -3021,6 +3021,7 @@
             "unguarded": false,
             "prevents_silent_discards": false
         },
+        "blade_directives": [],
         "http_middleware": {
             "global": [
                 "Illuminate\\Http\\Middleware\\ValidatePathEncoding",
@@ -3229,6 +3230,7 @@
             "providers": 1,
             "events": 1,
             "mass_assignment": "read",
+            "blade_directives": 0,
             "http_middleware": "read"
         },
         "model:show": {

@@ -71,6 +71,10 @@ pub struct App {
     pub queue: Option<QueueConfig>,
     /// A translated function reads the request it runs in (`src/request_context.rs`).
     pub request_context: bool,
+    /// A translated body answers with a paginator (`src/http/page.rs`).
+    pub pages: bool,
+    /// A handler's redirect reads or writes the session (`body_redirect.rs`): `src/http/flash.rs`.
+    pub redirect_session: bool,
     /// PHP runs Filament's `PublishNotifications` on every request
     /// (`http_middleware::FILAMENT_NOTIFICATIONS`): the `web` routes refuse the answers it may
     /// change.
@@ -107,6 +111,8 @@ pub struct App {
     pub http: HttpSettings,
     /// The `web` routes that may show PHP's flash (php-session-csrf, fail closed: `flash.rs`).
     pub flash_readers: Vec<FlashReader>,
+    /// The `web` routes that validate the request before anything else.
+    pub validates_first: Vec<ValidatesFirst>,
 }
 
 impl App {
@@ -119,6 +125,7 @@ impl App {
         app.routes.plain = self.rust_order.plain.clone();
         app.dispatchers = self.rust_order.dispatchers.clone();
         app.flash_readers = self.rust_order.flash_readers.clone();
+        app.validates_first = self.rust_order.validates_first.clone();
         app
     }
 }
@@ -416,6 +423,20 @@ impl BridgeWiring {
             || !self.session_keys.is_empty()
             || self.end_tenant
     }
+
+    /// Whether the app's `web` routes keep PHP's session. A visitor has one session: where the PHP
+    /// app answers some of the pages, asks for the login or reads a key, both sides use PHP's. A
+    /// call of a package and a forwarded route without a session leave the app its own.
+    ///
+    /// A tenant counts: PHP may keep each tenant's sessions apart, and the app's own wouldn't be.
+    pub fn shares_session(&self) -> bool {
+        self.forward.iter().any(|f| f.session)
+            || self.tenant
+            || self.queue_tenant
+            || !self.guards.is_empty()
+            || !self.session_keys.is_empty()
+            || self.end_tenant
+    }
 }
 
 /// One `http_forward` prefix: every path at or below it goes to the PHP app whole.
@@ -427,6 +448,8 @@ pub struct ForwardPrefix {
     pub packages: Vec<String>,
     /// How many PHP routes it carries.
     pub routes: usize,
+    /// A route under it starts a session, or php-facts doesn't say.
+    pub session: bool,
 }
 
 /// A local disk Laravel serves (`'serve' => true`): `GET {uri}/{path}` (`ServeFile`) and
@@ -671,6 +694,10 @@ pub struct Model {
     /// What PHP does on its writes beyond the values given (`model_writes.rs`).
     /// Boxed: the translation clones models into the frames of its recursion.
     pub writes: Box<crate::model_writes::Writes>,
+    /// PHP soft-deletes it (`SoftDeletes`): each query leaves out the rows whose `deleted_at` is
+    /// set, unless it asks for them. The generated queries have the condition themselves; a read
+    /// that hasn't got it answers 501 (`body_soft.rs`).
+    pub soft: bool,
 }
 
 impl Model {
@@ -833,6 +860,8 @@ pub struct Relation {
     /// has-many read as a property) applies it; an eager load (`with()`) of an ordered relation
     /// is a gap, as laravel-rust loads relations unordered (v0.11).
     pub order: Vec<(String, bool)>,
+    /// The app counts it somewhere (`withCount('posts')`): Laravel Go's model needs a field for it.
+    pub counted: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -988,6 +1017,18 @@ pub struct RustOrder {
     pub not_here: Vec<(String, String)>,
     /// [`App::flash_readers`] for this registration.
     pub flash_readers: Vec<FlashReader>,
+    /// [`App::validates_first`] for this registration.
+    pub validates_first: Vec<ValidatesFirst>,
+}
+
+/// A `web` route whose handler validates the request before it does anything else, behind
+/// middleware that writes nothing: when its first validation refuses the request, nothing has been
+/// written yet, and PHP can answer the same request instead (`flash.rs`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatesFirst {
+    pub methods: Vec<String>,
+    pub uri: String,
+    pub domain: Option<String>,
 }
 
 /// A `web` route the Rust app answers that may show what PHP flashed for the request (php-session-csrf,
@@ -1133,7 +1174,8 @@ pub enum PhpRule {
     Text(String),
     /// `Rule::enum()`: the values of the enum's cases, `whole` when they are ints.
     Enum { values: Vec<String>, whole: bool },
-    /// `unique:posts,slug` but for the row whose `column` holds [`PhpRules::ignored`]`[at]`.
+    /// `unique:posts,slug` but for the row whose `column` holds [`PhpRules::ignored`]`[at]`; or
+    /// `current_password`, whose hash is that value.
     Ignoring {
         rule: String,
         column: String,
@@ -1240,8 +1282,8 @@ pub enum Rule {
     Unique(String, String),
 }
 
-/// Who may submit an input. Never `anyone` by default: it comes from the route's middleware, or
-/// it is a decision for a human.
+/// Who may submit an input. Never `anyone` by default: it comes from the route's middleware, from
+/// the app's own form request, or it is a decision for a human.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Authorization {
     Authenticated {
@@ -1263,6 +1305,13 @@ pub enum Authorization {
         middleware: Vec<String>,
         /// The proof, one line per middleware (`file:line`s).
         evidence: Vec<String>,
+    },
+    /// The app's form request answers: the body asks its `authorize()` before the rules run
+    /// (`form_request.rs`), and Laravel lets every request through where the class has none.
+    FormRequest {
+        class: String,
+        /// `authorize()`'s `file:line`; `None` when the class has none.
+        authorize: Option<String>,
     },
     /// A human answered (`--decisions`), and the answer still holds for the code.
     Decided {

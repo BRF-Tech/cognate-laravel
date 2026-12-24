@@ -54,6 +54,9 @@ const OWN_WORDS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Words of Laravel's own views that read like the Go target's name: they reach the app's page.
+const LARAVEL_TEXT: &str = "\"Go to page :page\"";
+
 /// String literals of the generator that name a target and never reach the other target's app:
 /// the whole literal, and why.
 const CODE: &[(&str, &str)] = &[
@@ -96,6 +99,8 @@ pub fn inspect(target: &str, name: &str, text: &str) -> Vec<String> {
             for own in OWN.iter() {
                 line = own.replace_all(&line, " ").into_owned();
             }
+        } else {
+            line = line.replace(LARAVEL_TEXT, " ");
         }
         let line = line.as_str();
         if INTERNAL.is_match(line) {

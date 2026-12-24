@@ -16,6 +16,11 @@ type Barge struct {
 	Name             string     `db:"name"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
+	Anchors          []Anchor   `model:"has_many,foreign_key=barge_id,local_key=id"`
+	Moorings         []Anchor   `model:"has_many,foreign_key=barge_id,local_key=id"`
+	Crews            []Crew     `model:"has_many,foreign_key=barge_id,local_key=id"`
+	Ports            []Port     `model:"belongs_to_many,table=barge_port,parent_column=barge_id,related_column=port_id"`
+	CrewsCount       *int       `model:"count"`
 	cognate_goLoaded []string
 }
 
@@ -33,6 +38,11 @@ func (m *Barge) PHPLoaded(relations ...string) {
 	}
 }
 
+// PHPLoadedRelations returns the top-level relation names to load again on refresh.
+func (m *Barge) PHPLoadedRelations() []string {
+	return slices.Clone(m.cognate_goLoaded)
+}
+
 // PHPArray is Eloquent's toArray(): the attributes without `$hidden`, then the loaded
 // relations.
 func (m Barge) PHPArray() php.Object {
@@ -41,6 +51,21 @@ func (m Barge) PHPArray() php.Object {
 	out = append(out, php.Pair{Key: "name", Value: m.Name})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
+	if m.CrewsCount != nil {
+		out = append(out, php.Pair{Key: "crews_count", Value: int64(*m.CrewsCount)})
+	}
+	for _, name := range m.cognate_goLoaded {
+		switch name {
+		case "anchors":
+			out = append(out, php.Pair{Key: "anchors", Value: php.List(m.Anchors)})
+		case "moorings":
+			out = append(out, php.Pair{Key: "moorings", Value: php.List(m.Moorings)})
+		case "crews":
+			out = append(out, php.Pair{Key: "crews", Value: php.List(m.Crews)})
+		case "ports":
+			out = append(out, php.Pair{Key: "ports", Value: php.List(m.Ports)})
+		}
+	}
 
 	return out
 }

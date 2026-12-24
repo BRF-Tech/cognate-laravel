@@ -1,0 +1,1 @@
+{% filter php_ltrim %}{{ (book.title)|php }}: {{ (book.copies)|php }}, {% if (book.copies)|php_truthy %} some {% else %} none {% endif %}{% endfilter %}

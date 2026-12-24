@@ -156,8 +156,14 @@ use std::path::{Path, PathBuf};
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "common/form_requests.rs"]
+mod form_requests;
 #[path = "common/framework_routes.rs"]
 mod framework_routes;
+#[path = "common/load_order.rs"]
+mod load_order;
+#[path = "common/login.rs"]
+mod login;
 #[path = "common/model_events.rs"]
 mod model_events;
 #[path = "common/model_json.rs"]
@@ -172,6 +178,8 @@ mod objects;
 mod output_terms;
 #[path = "common/package_middleware.rs"]
 mod package_middleware;
+#[path = "common/page_token.rs"]
+mod page_token;
 #[path = "common/policy_reach.rs"]
 mod policy_reach;
 #[path = "common/queue_drivers.rs"]
@@ -180,6 +188,8 @@ mod queue_drivers;
 mod report_counts;
 #[path = "common/route_middleware.rs"]
 mod route_middleware;
+#[path = "common/soft_deletes.rs"]
+mod soft_deletes;
 #[path = "common/stub_reach.rs"]
 mod stub_reach;
 #[path = "common/throttled_routes.rs"]
@@ -605,6 +615,11 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     .find(|u| u.id == format!("input:{input}"))
                     .unwrap_or_else(|| panic!("{fixture}/{path}: no unit for {input}"));
                 let source = unit.source.clone().unwrap_or_default();
+                // A form request's class says who may submit it, and the handler asks it.
+                if source.starts_with("app/Http/Requests/") {
+                    assert!(!expected.contains_key(&input), "{fixture}: {input}");
+                    continue;
+                }
                 // The decision binds this input's own file: the handler the input belongs to.
                 if let Some(file) = expected.get(&input) {
                     assert!(
@@ -638,8 +653,9 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
         }
         if *fixture == "routes-app" {
             // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
-            // route-methods table's rows, the barges routes', for validate-order.json's, and the
-            // chests routes', for row-routes.json's.
+            // route-methods table's rows, the barges routes', for validate-order.json's, the
+            // chests routes', for row-routes.json's, and the shelves routes', for
+            // api-resources.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
@@ -648,10 +664,15 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "BargeRigInput",
                     "BargeSealInput",
                     "BargeWeighInput",
+                    "BookIntakeChangeInput",
                     "ChestMoveInput",
                     "ChestStoreInput",
                     "ChestUpdateInput",
+                    "FlashStoreInput",
+                    "LedgerStoreInput",
                     "RaftShowInput",
+                    "ShelfRenameInput",
+                    "ShelfStoreInput",
                     "SkiffAttachInput",
                     "SkiffStoreInput"
                 ],
@@ -766,9 +787,14 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "BargeRigInput",
             "BargeSealInput",
             "BargeWeighInput",
+            "BookIntakeChangeInput",
             "ChestMoveInput",
             "ChestStoreInput",
             "ChestUpdateInput",
+            "FlashStoreInput",
+            "LedgerStoreInput",
+            "ShelfRenameInput",
+            "ShelfStoreInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
         ]
@@ -802,9 +828,14 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:BargeRigInput",
             "input:BargeSealInput",
             "input:BargeWeighInput",
+            "input:BookIntakeChangeInput",
             "input:ChestMoveInput",
             "input:ChestStoreInput",
             "input:ChestUpdateInput",
+            "input:FlashStoreInput",
+            "input:LedgerStoreInput",
+            "input:ShelfRenameInput",
+            "input:ShelfStoreInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
         ],
@@ -817,7 +848,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 10, "{warned:?}");
+    assert_eq!(warned.len(), 15, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -913,7 +944,7 @@ fn the_translator_fixture_is_translated_in_full() {
     );
     // Both handlers render posts, whose tinyint column can store non-integer cells.
     assert_eq!(
-        generated.report.routes.complete + 2,
+        generated.report.routes.complete + generated.report.routes.forwarded + 2,
         generated.report.routes.total
     );
     for method in ["index", "show"] {
@@ -1714,8 +1745,8 @@ fn a_guard_prefix_stops_before_the_first_write() {
     // model whose left-out column PHP's JSON leaves out too (`TideController@driftShow` and
     // `@driftBySerial`), and the routes of models whose casts model:show didn't confirm that are
     // translated: Gauge's 11 (a handler doesn't read or write its `date` and `decimal:2` columns
-    // yet), Meter's 2 of `caption`, Coffer's 4 of `cipher` and `pass` (not Shelf's: a global
-    // scope keeps it in PHP), Pennant's JSON (an enum cast named through an aliased import),
+    // yet), Meter's 2 of `caption`, Coffer's 4 of `cipher` and `pass`, Shelf's 4 (its queries
+    // leave out the soft-deleted rows), Ping's form request, Pennant's JSON (an enum cast named through an aliased import),
     // Veil's and Mask's 4 (a literal
     // `$hidden` or `$visible` on a column model:show didn't list) and a read of `code` on each of
     // Shroud, Cowl and Hood (a visibility override), Gambeson's and Jupon's 4 (Laravel 13's
@@ -1747,7 +1778,27 @@ fn a_guard_prefix_stops_before_the_first_write() {
     let fathom = generated_of("FathomletController");
     assert_eq!(
         generated.report.routes.complete - fathom,
-        5 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 3 + 1 + 2
+        5 + 1
+            + safe
+            + plumb
+            + 3
+            + 2
+            + 11
+            + 2
+            + 4
+            + 4
+            + 1
+            + 4
+            + 3
+            + 4
+            + 1
+            + 1
+            + 2
+            + 2
+            + 3
+            + 1
+            + 2
+            + 1
     );
 }
 
@@ -2399,6 +2450,80 @@ fn a_view_comparing_a_date_with_another_value_is_a_gap() {
                 .any(|g| g.starts_with("view compares a date with")),
             "{condition}: {found:?}"
         );
+    }
+}
+
+/// A page of an app that uses PHP's session can't ask the app's own guard who is logged in: `auth`
+/// and `guest` answer 501 there, and only there.
+#[test]
+fn a_login_in_php_s_session_is_not_asked_of_the_app_s_own_guard() {
+    let fixture = "translate-app";
+    let gaps = |package: bool| {
+        let mut facts: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(options(fixture).php_facts).unwrap())
+                .unwrap();
+        let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+        // The page of a package, with a session, is what makes this app use PHP's.
+        routes.retain(|r| package || !r["uri"].as_str().unwrap().starts_with("livewire"));
+        for (uri, name, class) in [
+            ("posts/stats", "auth", "Authenticate"),
+            ("len/{word}", "guest", "RedirectIfAuthenticated"),
+        ] {
+            let route = routes.iter_mut().find(|r| r["uri"] == uri).unwrap();
+            route["middleware"]
+                .as_array_mut()
+                .unwrap()
+                .push(name.into());
+            route["middleware_expanded"]
+                .as_array_mut()
+                .unwrap()
+                .push(format!("Illuminate\\Auth\\Middleware\\{class}").into());
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, facts.to_string()).unwrap();
+        let mut opts = options(fixture);
+        opts.php_facts = path;
+        let report = cognate_gen::generate(&opts).expect("generate").report;
+        let refused: Vec<String> = report
+            .routes
+            .route_gaps
+            .iter()
+            .filter(|g| g.gap.contains("which holds the login"))
+            .map(|g| g.route.clone())
+            .collect();
+        (report.session, refused)
+    };
+    let (session, mut refused) = gaps(true);
+    refused.sort();
+    assert_eq!(session, Some("php"));
+    assert_eq!(refused, ["GET|HEAD len/{word}", "GET|HEAD posts/stats"]);
+    assert_eq!(gaps(false), (Some("own"), Vec::new()));
+}
+
+/// `Js::from()` writes text as the app's Laravel major does; when php-facts records no version, or
+/// a range, the generated view answers 501 where the majors differ.
+#[test]
+fn js_from_follows_the_recorded_laravel_major() {
+    let base: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(options("routes-app").php_facts).unwrap())
+            .unwrap();
+    for (version, major) in [
+        (Some("13.45.0"), "Some(13)"),
+        (Some("v12.76.0"), "Some(12)"),
+        (Some("^12.0|^13.0"), "None"),
+        (None, "None"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut facts = base.clone();
+        facts["generator"]["laravel"] = version.into();
+        let mut opts = options("routes-app");
+        opts.php_facts = dir.path().join("php-facts.json");
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let views = file_of(&generated, "src/views.rs").expect("src/views.rs");
+        let want = format!("const LARAVEL_MAJOR: Option<u64> = {major};");
+        assert!(views.contains(&want), "{version:?}: no {want}");
     }
 }
 
@@ -3155,7 +3280,9 @@ fn flash_readers_fail_closed() {
         let table = module
             .split("const FLASH_READERS")
             .nth(1)
-            .and_then(|t| t.split_once("= &[").map(|(_, entries)| entries))
+            .and_then(|t| t.split_once("= &["))
+            .and_then(|(_, entries)| entries.split_once("];"))
+            .map(|(entries, _)| entries)
             .expect("FLASH_READERS");
         assert_eq!(
             table.matches("(&[").count(),
@@ -7348,7 +7475,7 @@ const OVERRIDE_PATHS: &[(&str, &str, &str, &[&str])] = &[
     ("ShroudController", "attrs", "501", &["attributesToArray()"]),
     ("ShroudController", "encoded", "501", &["json_encode()"]),
     ("ShroudController", "responded", "501", &["getHidden()"]),
-    ("ShroudController", "paged", "501", &["paginate()"]),
+    ("ShroudController", "paged", "501", &["getHidden()"]),
     ("ShroudController", "resource", "501", &["new JsonResource"]),
     (
         "ShroudController",
@@ -7728,25 +7855,19 @@ fn an_attribute_the_generator_doesn_t_read_stops_the_class_that_carries_it() {
 
 /// tenant-app's `PingController@show` takes an app form request (`PingRequest`) it never calls:
 /// PHP's container runs its `authorize()` and `rules()` when it resolves it, before the handler,
-/// so the handler answers 501 instead of skipping them.
+/// so the handler does, and this one refuses everybody.
 #[test]
-fn a_parameter_the_container_validates_when_it_resolves_it_answers_501() {
+fn a_form_request_the_handler_never_calls_still_refuses() {
     let out = outputs("tenant-app");
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
-    let bad = cast_path_rows(
-        &report,
-        &[(
-            "PingController",
-            "show",
-            "501",
-            &[
-                "form request parameter",
-                "`App\\Http\\Requests\\PingRequest $request`",
-                "is a `FormRequest`",
-            ],
-        )],
-    );
+    let bad = cast_path_rows(&report, &[("PingController", "show", "exact", &[])]);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let ping = out
+        .iter()
+        .find(|(name, _)| name.contains("ping_controller"))
+        .map(|(_, text)| text)
+        .expect("the handler's file");
+    assert!(ping.contains("This action is unauthorized."), "{ping}");
 }
 
 /// Relations keyed on a column the model leaves out: tenant-app's `Scabbard` and `Tassel` use the
@@ -8232,38 +8353,15 @@ fn a_model_with_an_attribute_the_generator_doesn_t_read_or_without_its_key_stays
 /// their composer.lock pins and the table has checked, are generated. An app without a
 /// composer.lock is `a_package_class_without_a_composer_lock_keeps_the_model`'s.
 const SCOPED_MODELS: &[(&str, &str, &str, &[&str])] = &[
-    (
-        "errors-app",
-        "Trashlet",
-        "kept",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
+    ("errors-app", "Trashlet", "generated", &[]),
     (
         "errors-app",
         "Binlet",
         "kept",
         &["global scope", "Eloquent\\SoftDeletes"],
     ),
-    (
-        "errors-app",
-        "Heaplet",
-        "kept",
-        &[
-            "global scope",
-            "Eloquent\\SoftDeletes",
-            "App\\Models\\TrashBase",
-        ],
-    ),
-    (
-        "errors-app",
-        "Droplet",
-        "kept",
-        &[
-            "global scope",
-            "Eloquent\\SoftDeletes",
-            "App\\Models\\Concerns\\Discards",
-        ],
-    ),
+    ("errors-app", "Heaplet", "generated", &[]),
+    ("errors-app", "Droplet", "generated", &[]),
     (
         "errors-app",
         "Sievelet",
@@ -8315,12 +8413,7 @@ const SCOPED_MODELS: &[(&str, &str, &str, &[&str])] = &[
         "kept",
         &["global scope", "Vendor\\Stamps\\HasStamps"],
     ),
-    (
-        "tenant-app",
-        "Shelf",
-        "kept",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
+    ("tenant-app", "Shelf", "generated", &[]),
     (
         "tenant-app",
         "Crate",
@@ -8329,12 +8422,7 @@ const SCOPED_MODELS: &[(&str, &str, &str, &[&str])] = &[
     ),
     ("tenant-app", "Tenant", "generated", &[]),
     ("tenant-app", "Ledger", "kept-not-scope", &["ledgers.id"]),
-    (
-        "keyed-app",
-        "Post",
-        "kept",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
+    ("keyed-app", "Post", "generated", &[]),
     (
         "bridge-app",
         "Order",
@@ -8353,19 +8441,7 @@ const NO_LOCK: &str = "no composer.lock to verify the package version";
 /// errors-app's controllers over the scoped models, and the words their gaps name.
 const SCOPED_CONTROLLERS: &[(&str, &[&str])] = &[
     (
-        "TrashletController",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
         "BinletController",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "HeapletController",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "DropletController",
         &["global scope", "Eloquent\\SoftDeletes"],
     ),
     ("SieveletController", &["global scope", "addGlobalScope"]),
@@ -8390,95 +8466,9 @@ const SCOPED_METHODS: &[&str] = &[
     "relationWith",
 ];
 
-/// `TrashletController`'s other handlers: the soft-delete reads and writes, `withTrashed()` and
-/// `onlyTrashed()`, and its binding of a trashed row.
-const TRASHLET_METHODS: &[&str] = &[
-    "appMethod",
-    "bindTrashed",
-    "delete",
-    "forceDelete",
-    "trashed",
-    "count",
-    "destroy",
-    "exists",
-    "fail",
-    "find",
-    "first",
-    "firstOrCreate",
-    "onlyTrashed",
-    "pluck",
-    "queryDelete",
-    "queryForceDelete",
-    "queryRestore",
-    "queryUpdate",
-    "restore",
-    "where",
-    "withTrashed",
-];
-
 /// The other fixtures' handlers of a scoped model: (fixture, controller, method, words). Each
 /// answers 501 naming the scope.
 const SCOPED_PATHS: &[(&str, &str, &str, &[&str])] = &[
-    (
-        "keyed-app",
-        "KeyedController",
-        "post",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "draft",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "byId",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "authorPost",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "archived",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "raw",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "show",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "createdAt",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "deletedAt",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "storeLabel",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
     (
         "tenant-app",
         "CrateController",
@@ -8502,19 +8492,6 @@ const SCOPED_PATHS: &[(&str, &str, &str, &[&str])] = &[
         "OrderController",
         "label",
         &["global scope", "Acme\\Attachments\\HasAttachments"],
-    ),
-];
-
-/// errors-app's job and command over a scoped model: (unit, words). Neither is generated, and
-/// each names the scope.
-const SCOPED_UNITS: &[(&str, &[&str])] = &[
-    (
-        "job:App\\Jobs\\RenameTrashlet",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "command:trashlets:count",
-        &["global scope", "Eloquent\\SoftDeletes"],
     ),
 ];
 
@@ -8567,30 +8544,23 @@ fn model_rows(
     bad
 }
 
-/// The rows of `SCOPED_UNITS` that errors-app's `report` breaks.
-fn scoped_unit_rows(report: &serde_json::Value) -> Vec<String> {
-    let mut bad = Vec::new();
-    for &(id, words) in SCOPED_UNITS {
-        let Some(text) = unit_words(report, id) else {
-            bad.push(format!("{id}: no unit"));
-            continue;
-        };
-        let unit = report["units"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|u| u["id"] == id)
-            .unwrap();
-        if unit["status"] == "generated" || !words.iter().all(|w| text.contains(w)) {
-            bad.push(format!("{id}: {} {text}", unit["status"]));
-        }
-    }
-    bad
+/// A model PHP soft-deletes is queried with its scope's condition, (`common/soft_deletes.rs`).
+#[test]
+fn a_query_of_a_soft_deleted_model_leaves_the_deleted_rows_out() {
+    soft_deletes::check(
+        "::deleted_at.is_null()",
+        "::deleted_at.is_not_null()",
+        &[
+            "src/jobs/rename_trashlet.rs",
+            "src/console/count_trashlets.rs",
+        ],
+    );
 }
 
 /// A model with an app or package global scope stays in PHP, and every handler, job and command
 /// that uses it answers 501 naming the scope (`SCOPED_MODELS`, `SCOPED_CONTROLLERS`,
-/// `SCOPED_PATHS`, `SCOPED_UNITS`).
+/// `SCOPED_PATHS`). `SoftDeletes` is the scope the generated queries carry themselves
+/// (`common/soft_deletes.rs`), but for a model whose `deleted_at` they can't read.
 #[test]
 fn a_model_with_a_global_scope_stays_in_php_naming_it() {
     let mut bad = Vec::new();
@@ -8620,13 +8590,6 @@ fn a_model_with_a_global_scope_stays_in_php_naming_it() {
                         .map(|&m| (controller, m, "501", words)),
                 );
             }
-            let words = SCOPED_CONTROLLERS[0].1;
-            rows.extend(
-                TRASHLET_METHODS
-                    .iter()
-                    .map(|&m| ("TrashletController", m, "501", words)),
-            );
-            bad.extend(scoped_unit_rows(&report));
         }
         bad.extend(cast_path_rows(&report, &rows));
     }
@@ -9125,9 +9088,9 @@ fn a_user_model_without_its_remember_token_leaves_the_app_without_a_session_guar
 /// `getRouteKeyName()` in the model, a trait or a parent class), never the `id` where PHP's
 /// doesn't; the bindings the generator can't follow (the model's own `resolveRouteBinding()`, a
 /// `getRouteKeyName()` that isn't a literal, a `Route::bind()` or `Route::model()` binder) are
-/// gaps. `Post` uses `SoftDeletes`: PHP's binding skips its trashed rows, so PHP keeps the model
-/// and every route binding it (`{post:slug}`, `{post}`, a child scoped to its parent,
-/// `withTrashed()`, a route without `SubstituteBindings`) answers 501 naming the global scope.
+/// gaps. `Post` uses `SoftDeletes`: its bindings skip the deleted rows as PHP's do, and the ones
+/// that aren't translated (a child scoped to its parent, `withTrashed()`, a route without
+/// `SubstituteBindings`) answer 501.
 #[test]
 fn route_model_binding_queries_the_column_php_does() {
     let out = outputs("keyed-app");
@@ -9135,12 +9098,12 @@ fn route_model_binding_queries_the_column_php_does() {
     let handler = |method: &str| {
         handler_fn(&out, "KeyedController", method).unwrap_or_else(|| panic!("no handler {method}"))
     };
-    // `{post:slug}` and `{post}` on `Post`, which uses `SoftDeletes`: 501, naming the scope.
-    for method in ["post", "byId"] {
+    // `{post:slug}` and `{post}` on `Post`, which uses `SoftDeletes`.
+    for (method, column) in [("post", "slug"), ("byId", "id")] {
         let f = handler(method);
-        assert!(f.contains("{\n    Err(crate::php::not_translated("), "{f}");
         assert!(
-            f.contains("global scope") && f.contains("Eloquent\\SoftDeletes"),
+            f.contains(&format!("Post::query().filter(Post::{column}.eq(post_key"))
+                && f.contains(".filter(Post::deleted_at.is_null()).first()"),
             "{f}"
         );
     }
@@ -9176,7 +9139,6 @@ fn route_model_binding_queries_the_column_php_does() {
         "Stamp::find(",
         "Author::find(",
         "Post::find(",
-        "Post::query(",
     ] {
         assert!(!h.contains(lookup), "{lookup} in {h}");
     }
@@ -9203,7 +9165,7 @@ fn route_model_binding_queries_the_column_php_does() {
         assert!(found.iter().any(|c| c == construct), "{method}: {found:?}");
     }
     // Post's other bindings (the child under its author and under `scopeBindings()`,
-    // `withTrashed()`, a route without `SubstituteBindings`) answer 501 naming the scope too.
+    // `withTrashed()`, a route without `SubstituteBindings`) answer 501.
     for method in ["authorPost", "archived", "raw"] {
         let id = format!("handler:App\\Http\\Controllers\\KeyedController@{method}");
         let units: Vec<_> = generated
@@ -9215,20 +9177,15 @@ fn route_model_binding_queries_the_column_php_does() {
         assert!(!units.is_empty(), "{method}");
         for u in units {
             assert!(
-                u.status != cognate_gen::report::Status::Generated
-                    && u.gaps.iter().any(|g| {
-                        g.evidence.contains("global scope")
-                            && g.evidence.contains("Eloquent\\SoftDeletes")
-                    }),
+                u.status != cognate_gen::report::Status::Generated && !u.gaps.is_empty(),
                 "{u:#?}"
             );
         }
     }
 }
 
-/// keyed-app with a scope-free `Post`, written under `dir`: `Post` uses `SoftDeletes`, which keeps
-/// it in PHP (`route_model_binding_queries_the_column_php_does`), so the bindings of its routes the
-/// generator can't follow aren't reached. The copy's `Post` doesn't use `SoftDeletes`, and its
+/// keyed-app with a scope-free `Post`, written under `dir`: the bindings of its routes the
+/// generator can't follow, without `SoftDeletes`. The copy's `Post` doesn't use `SoftDeletes`, and its
 /// php-facts drop the `datetime` cast `SoftDeletes` gives `deleted_at` (model:show lists it so).
 fn keyed_with_scope_free_post(dir: &Path) -> Options {
     let mut opts = options("keyed-app");
@@ -9845,6 +9802,10 @@ fn force_fill_writes_a_number_as_wide_as_its_column() {
         handler.contains("cognate_v1 = Some(crate::php::to_i32(4_i64)?);"),
         "{handler}"
     );
+    // Nothing is written, `updated_at` neither, when no value changed.
+    let body = handler.split("pub async fn deck_update(").nth(1).unwrap();
+    let write = body.split("laravel::model::update!").next().unwrap();
+    assert!(write.contains("if cognate_v0 != row.hits"), "{write}");
 }
 
 /// cellar-app: a validated array given to a model and a model's delete() do what PHP does, or the
@@ -11496,6 +11457,55 @@ fn the_routes_laravel_registers_need_no_php_app() {
         cognate_gen::generate(&opts).unwrap()
     };
     framework_routes::check(&generate, &opts.app_dir, &opts.php_facts, "src/bridge.rs");
+}
+
+/// The logged-in user, `Auth::attempt()`, `login()` and `logout()` are the framework's own where the
+/// app keeps the session, and named in the report where they can't be.
+#[test]
+fn a_handler_reads_the_user_and_logs_in_and_out() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    login::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+/// PHP prints the token its session has after the action; the bridge has the one before it.
+#[test]
+fn a_page_with_the_token_the_request_changed_answers_501() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    page_token::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+/// A form request is the `authorize()` and `validate()` its class says, and named in the report where
+/// the class does more.
+#[test]
+fn a_form_request_validates_before_its_handler() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    form_requests::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+#[test]
+fn a_model_s_json_has_its_relations_in_load_order() {
+    let opts = options("routes-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("routes-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    load_order::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

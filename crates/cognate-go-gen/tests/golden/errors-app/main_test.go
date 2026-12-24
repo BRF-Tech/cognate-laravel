@@ -10,8 +10,10 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/model"
 
 	"app/bootstrap"
+	"app/models"
 )
 
 // TestTheAppStarts builds the app as main does and serves one request to a path no route
@@ -59,4 +61,22 @@ func TestABodyLaravelGoRefusesAnswers501First(t *testing.T) {
 	default:
 		t.Fatalf("%s: %d, want 501\n%s", name, res.Code, res.Body)
 	}
+}
+
+// TestTheModelsAreRead has Laravel Go read each model's fields and tags, as its first query
+// does: it panics on a tag it doesn't know.
+func TestTheModelsAreRead(t *testing.T) {
+	model.Query[models.Card]()
+	model.Query[models.Chronlet]()
+	model.Query[models.Droplet]()
+	model.Query[models.Formatset]()
+	model.Query[models.Heaplet]()
+	model.Query[models.Heirlet]()
+	model.Query[models.Heirlog]()
+	model.Query[models.Hidelet]()
+	model.Query[models.Holdlet]()
+	model.Query[models.Locker]()
+	model.Query[models.Note]()
+	model.Query[models.Timelet]()
+	model.Query[models.Trashlet]()
 }

@@ -17,6 +17,7 @@ type Crew struct {
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
 	Kegs             []Keg      `model:"has_many,foreign_key=crew_id,local_key=id"`
+	Casks            []Cask     `model:"has_many,foreign_key=crew_id,local_key=id"`
 	cognate_goLoaded []string
 }
 
@@ -51,6 +52,8 @@ func (m Crew) PHPArray() php.Object {
 		switch name {
 		case "kegs":
 			out = append(out, php.Pair{Key: "kegs", Value: php.List(m.Kegs)})
+		case "casks":
+			out = append(out, php.Pair{Key: "casks", Value: php.List(m.Casks)})
 		}
 	}
 

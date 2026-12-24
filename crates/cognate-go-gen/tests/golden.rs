@@ -12,8 +12,14 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "../../cognate-gen/tests/common/form_requests.rs"]
+mod form_requests;
 #[path = "../../cognate-gen/tests/common/framework_routes.rs"]
 mod framework_routes;
+#[path = "../../cognate-gen/tests/common/load_order.rs"]
+mod load_order;
+#[path = "../../cognate-gen/tests/common/login.rs"]
+mod login;
 #[path = "../../cognate-gen/tests/common/model_events.rs"]
 mod model_events;
 #[path = "../../cognate-gen/tests/common/model_json.rs"]
@@ -28,6 +34,8 @@ mod objects;
 mod output_terms;
 #[path = "../../cognate-gen/tests/common/package_middleware.rs"]
 mod package_middleware;
+#[path = "../../cognate-gen/tests/common/page_token.rs"]
+mod page_token;
 #[path = "../../cognate-gen/tests/common/policy_reach.rs"]
 mod policy_reach;
 #[path = "../../cognate-gen/tests/common/queue_drivers.rs"]
@@ -36,6 +44,8 @@ mod queue_drivers;
 mod report_counts;
 #[path = "../../cognate-gen/tests/common/route_middleware.rs"]
 mod route_middleware;
+#[path = "../../cognate-gen/tests/common/soft_deletes.rs"]
+mod soft_deletes;
 #[path = "../../cognate-gen/tests/common/stub_reach.rs"]
 mod stub_reach;
 #[path = "../../cognate-gen/tests/common/throttled_routes.rs"]
@@ -1790,6 +1800,19 @@ fn the_go_csrf_check_follows_the_recorded_laravel_major() {
             .map(|f| f.contents.clone())
             .expect("bootstrap/app.go")
     };
+    // Js::from() and isJson() read the major; a range or no version sets none.
+    for (version, line) in [
+        (Some("13.45.0"), Some("\tphp.LaravelMajor = 13\n")),
+        (Some("v12.76.0"), Some("\tphp.LaravelMajor = 12\n")),
+        (Some("^12.0|^13.0"), None),
+        (None, None),
+    ] {
+        let app = app_go(version);
+        match line {
+            Some(line) => assert!(app.contains(line), "{version:?}: {app}"),
+            None => assert!(!app.contains("php.LaravelMajor"), "{version:?}: {app}"),
+        }
+    }
     let app = app_go(Some("13.45.0"));
     assert!(
         app.contains("bridgeapp.PreventRequestForgery{OriginCheck: true}"),
@@ -4116,7 +4139,7 @@ const OVERRIDE_PATHS: &[(&str, &str, &str, &[&str])] = &[
     ("ShroudController", "attrs", "501", &["attributesToArray()"]),
     ("ShroudController", "encoded", "501", &["json_encode()"]),
     ("ShroudController", "responded", "501", &["getHidden()"]),
-    ("ShroudController", "paged", "501", &["paginate()"]),
+    ("ShroudController", "paged", "501", &["getHidden()"]),
     ("ShroudController", "resource", "501", &["new JsonResource"]),
     (
         "ShroudController",
@@ -4496,25 +4519,19 @@ fn an_attribute_the_generator_doesn_t_read_stops_the_class_that_carries_it_on_go
 
 /// tenant-app's `PingController@show` takes an app form request (`PingRequest`) it never calls:
 /// PHP's container runs its `authorize()` and `rules()` when it resolves it, before the handler,
-/// so the handler answers 501 instead of skipping them, on Go.
+/// so the handler does, and this one refuses everybody, on Go.
 #[test]
-fn a_parameter_the_container_validates_when_it_resolves_it_answers_501_on_go() {
+fn a_form_request_the_handler_never_calls_still_refuses_on_go() {
     let out = outputs("tenant-app");
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
-    let bad = cast_path_rows(
-        &report,
-        &[(
-            "PingController",
-            "show",
-            "501",
-            &[
-                "form request parameter",
-                "`App\\Http\\Requests\\PingRequest $request`",
-                "is a `FormRequest`",
-            ],
-        )],
-    );
+    let bad = cast_path_rows(&report, &[("PingController", "show", "exact", &[])]);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let ping = out
+        .iter()
+        .find(|(name, _)| name.contains("ping_controller"))
+        .map(|(_, text)| text)
+        .expect("the handler's file");
+    assert!(ping.contains("This action is unauthorized."), "{ping}");
 }
 
 /// Relations keyed on a column the model leaves out: tenant-app's `Scabbard` and `Tassel` use the
@@ -4910,8 +4927,7 @@ const STAMP_GAP: &str = "write of a model whose timestamp column it leaves out";
 
 /// tenant-app's views of `Bevor`s, which leave out `rating` (model:show lists it hidden, with a
 /// `decimal:2` cast on `numeric(10,4)`), so their JSON doesn't need it: the view reading `->rating`
-/// inside a `@foreach` answers 501 naming the column. The one reading only `->label` is exact on
-/// the Rust target; the Go target doesn't convert it yet, and its row names that.
+/// inside a `@foreach` answers 501 naming the column. The one reading only `->label` is exact.
 const VIEW_LEFT_OUT_PATHS: &[(&str, &str, &str, &[&str])] = &[
     (
         "BevorController",
@@ -4922,12 +4938,7 @@ const VIEW_LEFT_OUT_PATHS: &[(&str, &str, &str, &[&str])] = &[
             "`bevors.rating`",
         ],
     ),
-    (
-        "BevorController",
-        "labels",
-        "501",
-        &["a view the target didn't convert"],
-    ),
+    ("BevorController", "labels", "exact", &[]),
 ];
 
 /// tenant-app's writes of `Scabbard`, which leaves out `sword_id`, with keys that aren't literal
@@ -5004,38 +5015,15 @@ fn a_model_with_an_attribute_the_generator_doesn_t_read_or_without_its_key_stays
 /// The models a global scope reaches, and the ones it doesn't, on Go: (fixture, class, want,
 /// words), as cognate-gen's `SCOPED_MODELS` (its run-app and campus-app rows have no Go golden).
 const SCOPED_MODELS: &[(&str, &str, &str, &[&str])] = &[
-    (
-        "errors-app",
-        "Trashlet",
-        "kept",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
+    ("errors-app", "Trashlet", "generated", &[]),
     (
         "errors-app",
         "Binlet",
         "kept",
         &["global scope", "Eloquent\\SoftDeletes"],
     ),
-    (
-        "errors-app",
-        "Heaplet",
-        "kept",
-        &[
-            "global scope",
-            "Eloquent\\SoftDeletes",
-            "App\\Models\\TrashBase",
-        ],
-    ),
-    (
-        "errors-app",
-        "Droplet",
-        "kept",
-        &[
-            "global scope",
-            "Eloquent\\SoftDeletes",
-            "App\\Models\\Concerns\\Discards",
-        ],
-    ),
+    ("errors-app", "Heaplet", "generated", &[]),
+    ("errors-app", "Droplet", "generated", &[]),
     (
         "errors-app",
         "Sievelet",
@@ -5087,12 +5075,7 @@ const SCOPED_MODELS: &[(&str, &str, &str, &[&str])] = &[
         "kept",
         &["global scope", "Vendor\\Stamps\\HasStamps"],
     ),
-    (
-        "tenant-app",
-        "Shelf",
-        "kept",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
+    ("tenant-app", "Shelf", "generated", &[]),
     (
         "tenant-app",
         "Crate",
@@ -5101,12 +5084,7 @@ const SCOPED_MODELS: &[(&str, &str, &str, &[&str])] = &[
     ),
     ("tenant-app", "Tenant", "generated", &[]),
     ("tenant-app", "Ledger", "kept-not-scope", &["ledgers.id"]),
-    (
-        "keyed-app",
-        "Post",
-        "kept",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
+    ("keyed-app", "Post", "generated", &[]),
     (
         "bridge-app",
         "Order",
@@ -5123,19 +5101,7 @@ const NO_LOCK: &str = "no composer.lock to verify the package version";
 /// errors-app's controllers over the scoped models, and the words their gaps name, on Go.
 const SCOPED_CONTROLLERS: &[(&str, &[&str])] = &[
     (
-        "TrashletController",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
         "BinletController",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "HeapletController",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "DropletController",
         &["global scope", "Eloquent\\SoftDeletes"],
     ),
     ("SieveletController", &["global scope", "addGlobalScope"]),
@@ -5159,93 +5125,8 @@ const SCOPED_METHODS: &[&str] = &[
     "relationWith",
 ];
 
-/// `TrashletController`'s other handlers, on Go.
-const TRASHLET_METHODS: &[&str] = &[
-    "appMethod",
-    "bindTrashed",
-    "delete",
-    "forceDelete",
-    "trashed",
-    "count",
-    "destroy",
-    "exists",
-    "fail",
-    "find",
-    "first",
-    "firstOrCreate",
-    "onlyTrashed",
-    "pluck",
-    "queryDelete",
-    "queryForceDelete",
-    "queryRestore",
-    "queryUpdate",
-    "restore",
-    "where",
-    "withTrashed",
-];
-
 /// The other fixtures' handlers of a scoped model, on Go: (fixture, controller, method, words).
 const SCOPED_PATHS: &[(&str, &str, &str, &[&str])] = &[
-    (
-        "keyed-app",
-        "KeyedController",
-        "post",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "draft",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "byId",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "authorPost",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "archived",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "keyed-app",
-        "KeyedController",
-        "raw",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "show",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "createdAt",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "deletedAt",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "tenant-app",
-        "ShelfController",
-        "storeLabel",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
     (
         "tenant-app",
         "CrateController",
@@ -5269,18 +5150,6 @@ const SCOPED_PATHS: &[(&str, &str, &str, &[&str])] = &[
         "OrderController",
         "label",
         &["global scope", "Acme\\Attachments\\HasAttachments"],
-    ),
-];
-
-/// errors-app's job and command over a scoped model, on Go: (unit, words).
-const SCOPED_UNITS: &[(&str, &[&str])] = &[
-    (
-        "job:App\\Jobs\\RenameTrashlet",
-        &["global scope", "Eloquent\\SoftDeletes"],
-    ),
-    (
-        "command:trashlets:count",
-        &["global scope", "Eloquent\\SoftDeletes"],
     ),
 ];
 
@@ -5333,25 +5202,14 @@ fn model_rows(
     bad
 }
 
-/// The rows of `SCOPED_UNITS` that errors-app's `report` breaks, on Go.
-fn scoped_unit_rows(report: &serde_json::Value) -> Vec<String> {
-    let mut bad = Vec::new();
-    for &(id, words) in SCOPED_UNITS {
-        let Some(text) = unit_words(report, id) else {
-            bad.push(format!("{id}: no unit"));
-            continue;
-        };
-        let unit = report["units"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|u| u["id"] == id)
-            .unwrap();
-        if unit["status"] == "generated" || !words.iter().all(|w| text.contains(w)) {
-            bad.push(format!("{id}: {} {text}", unit["status"]));
-        }
-    }
-    bad
+/// A model PHP soft-deletes is queried with its scope's condition, on Go (`common/soft_deletes.rs`).
+#[test]
+fn a_query_of_a_soft_deleted_model_leaves_the_deleted_rows_out_on_go() {
+    soft_deletes::check(
+        r#"WhereNull("deleted_at")"#,
+        r#"WhereNotNull("deleted_at")"#,
+        &[],
+    );
 }
 
 /// A model with an app or package global scope stays in PHP, and every handler, job and command
@@ -5383,13 +5241,6 @@ fn a_model_with_a_global_scope_stays_in_php_naming_it_on_go() {
                         .map(|&m| (controller, m, "501", words)),
                 );
             }
-            let words = SCOPED_CONTROLLERS[0].1;
-            rows.extend(
-                TRASHLET_METHODS
-                    .iter()
-                    .map(|&m| ("TrashletController", m, "501", words)),
-            );
-            bad.extend(scoped_unit_rows(&report));
         }
         bad.extend(cast_path_rows(&report, &rows));
     }
@@ -5704,13 +5555,20 @@ fn route_model_binding_queries_the_column_php_does() {
         );
         assert!(!f.contains("php.Bind["), "{f}");
     }
-    // `{post:slug}` and `{post}` on `Post`, which uses `SoftDeletes`: 501.
-    for name in ["KeyedControllerPost", "KeyedControllerById"] {
+    // `{post:slug}` and `{post}` on `Post`, which uses `SoftDeletes`: a deleted row is a 404.
+    for (name, column) in [
+        ("KeyedControllerPost", "slug"),
+        ("KeyedControllerById", "id"),
+    ] {
         let f = go_func(h, name);
-        assert!(f.contains("return php.NotTranslated()"), "{f}");
+        assert!(
+            f.contains(&format!(
+                "model.Query[models.Post]().Where(\"{column}\", \"=\", post_key).WhereNull(\"deleted_at\")"
+            )),
+            "{f}"
+        );
     }
     assert!(!h.contains("php.Bind["), "{h}");
-    assert!(!h.contains("models.Post]"), "{h}");
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
     let gaps = |method: &str| -> Vec<String> {
         report["units"]
@@ -5732,36 +5590,20 @@ fn route_model_binding_queries_the_column_php_does() {
         ("seal", "route model binding a model resolves itself"),
         ("stamp", "route parameter a router binder resolves"),
         ("token", "route parameter a router binder resolves"),
+        ("authorPost", "scoped route model binding"),
+        ("archived", "route model binding with soft-deleted models"),
+        (
+            "raw",
+            "route model binding on a route without `SubstituteBindings`",
+        ),
     ] {
         let found = gaps(method);
         assert!(found.iter().any(|c| c == construct), "{method}: {found:?}");
     }
-    // Each route binding `Post` answers 501, naming the scope.
-    for method in ["post", "byId", "authorPost", "archived", "raw"] {
-        let id = format!("handler:App\\Http\\Controllers\\KeyedController@{method}");
-        let units: Vec<&serde_json::Value> = report["units"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|u| u["id"] == id.as_str())
-            .collect();
-        assert!(!units.is_empty(), "{method}");
-        for u in units {
-            let gaps = u["gaps"].to_string();
-            assert!(
-                u["status"] != "generated"
-                    && gaps.contains("global scope")
-                    && gaps.contains("Eloquent\\\\SoftDeletes"),
-                "{u}"
-            );
-        }
-    }
 }
 
-/// keyed-app with a scope-free `Post`, written under `dir`: `Post` uses `SoftDeletes`, which keeps
-/// it in PHP (`route_model_binding_queries_the_column_php_does`), so the bindings of its routes the
-/// generator can't follow aren't reached. The copy's `Post` doesn't use `SoftDeletes`, and its
-/// php-facts drop the `datetime` cast `SoftDeletes` gives `deleted_at` (model:show lists it so).
+/// keyed-app with a scope-free `Post`, written under `dir`: the copy's `Post` doesn't use
+/// `SoftDeletes`, and its php-facts drop the `datetime` cast `SoftDeletes` gives `deleted_at` (model:show lists it so).
 fn keyed_with_scope_free_post(dir: &Path) -> Options {
     let mut opts = options("keyed-app");
     let app = dir.join("app");
@@ -7398,18 +7240,8 @@ const FLOAT_GAP_PATHS: &[(&str, &str, &str, &[&str])] = &[
         "501",
         &["declares no PHP range"],
     ),
-    (
-        "FathomletController",
-        "castView",
-        "501",
-        &["a view the target didn't convert", "fathomlets.cast"],
-    ),
-    (
-        "FathomletController",
-        "castModelView",
-        "501",
-        &["fathomlets.model"],
-    ),
+    ("FathomletController", "castView", "exact", &[]),
+    ("FathomletController", "castModelView", "exact", &[]),
 ];
 
 #[test]
@@ -7657,6 +7489,63 @@ fn the_routes_laravel_registers_need_no_php_app() {
         &opts.php_facts,
         "bridgeapp/bridge.go",
     );
+}
+
+/// The logged-in user, `Auth::attempt()`, `login()` and `logout()` are the framework's own where the
+/// app keeps the session, and named in the report where they can't be.
+#[test]
+fn a_handler_reads_the_user_and_logs_in_and_out() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    login::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+/// PHP prints the token its session has after the action; the bridge has the one before it.
+#[test]
+fn a_page_with_the_token_the_request_changed_answers_501() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    page_token::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+/// A form request is the `authorize()` and `validate()` its class says, and named in the report where
+/// the class does more.
+#[test]
+fn a_form_request_validates_before_its_handler() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    form_requests::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+#[test]
+fn a_model_s_json_has_its_relations_in_load_order() {
+    let opts = options("routes-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("routes-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    load_order::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use cognate_gen::body::walk::reached;
-use cognate_gen::body::{Body, S};
+use cognate_gen::body::{Body, HParam, S};
 use cognate_gen::ir::{
     App, BridgeWiring, Cors, Driver, MiddlewareRef, MiddlewareStub, Route, RouteTarget,
 };
@@ -170,6 +170,14 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/storage.go"),
     ),
     (
+        "php/flash.go",
+        include_str!("../../templates/laravel-go/php/flash.go"),
+    ),
+    (
+        "php/page.go",
+        include_str!("../../templates/laravel-go/php/page.go"),
+    ),
+    (
         "php/session.go",
         include_str!("../../templates/laravel-go/php/session.go"),
     ),
@@ -209,6 +217,10 @@ const RUNTIME: &[(&str, &str)] = &[
     (
         "php/views.go",
         include_str!("../../templates/laravel-go/php/views.go"),
+    ),
+    (
+        "php/vite.go",
+        include_str!("../../templates/laravel-go/php/vite.go"),
     ),
     // Keep InputSource's refusal reasons aligned with the Rust input tests.
     (
@@ -739,6 +751,17 @@ impl Target for LaravelGo {
             }
             add("handlers/route_redirects.go", s);
         }
+        // `Auth::attempt()` and `logout()`: php/login.go, for a handler that logs in or out.
+        let logs_in = app.handlers.iter().flat_map(|m| &m.handlers).any(|h| {
+            matches!(&h.body, Body::Translated(t)
+                if t.params.iter().any(|p| matches!(p, HParam::Guard { .. })))
+        });
+        if logs_in {
+            add(
+                "php/login.go",
+                include_str!("../../templates/laravel-go/php/login.go").to_owned(),
+            );
+        }
         // Laravel's served local disks: Cognate's `storage/{path}` routes name the handlers
         // `storage::serve_<disk>` and `storage::receive_<disk>` (handlers/storage.go).
         if !app.disks.is_empty() {
@@ -1097,7 +1120,10 @@ impl Target for LaravelGo {
             .is_some_and(|p| p.refused.iter().any(|n| n == "404"));
         add(
             "main_test.go",
-            boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
+            read_models_test_go(
+                boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
+                app,
+            ),
         );
         if let Some(test) = route_methods_test_go(app, &not_rendered) {
             add("route_methods_test.go", test);
@@ -1208,10 +1234,11 @@ fn uses_bridge(app: &App) -> bool {
 }
 
 /// Whether the generated app keeps PHP's session on its web routes (bridgeapp/websession.go):
-/// an app with the bridge and web routes, or with session writes, whose PHP side is the
-/// session's owner (session/touch on every web request, as PHP's StartSession).
+/// an app with web routes, or with session writes, whose visitors' session is PHP's too
+/// (`BridgeWiring::shares_session`; session/touch on every web request, as PHP's StartSession).
 fn php_sessions(app: &App) -> bool {
-    uses_bridge(app) && (!app.routes.web.is_empty() || !app.bridge.session_keys.is_empty())
+    (app.bridge.shares_session() || tenancy(app))
+        && (!app.routes.web.is_empty() || !app.bridge.session_keys.is_empty())
 }
 
 /// The web group's `bridgeapp.PreventRequestForgery` as the app configures it (ir::CsrfConfig).
@@ -1562,8 +1589,26 @@ fn flash_routes(app: &App) -> String {
     let mut s = format!(
         "{HEADER}\npackage routes\n\nimport \"app/php\"\n\n// FlashReaders is this app's web routes that may show PHP's flash (php.ReadsFlash), each with\n// why: a route is one unless the generator proves its page doesn't read the flash.\n"
     );
+    let first: BTreeSet<String> = app
+        .routes
+        .web
+        .iter()
+        .filter(|r| {
+            app.validates_first
+                .iter()
+                .any(|f| f.methods == r.methods && f.uri == r.uri && f.domain == r.domain)
+        })
+        .map(|r| route_php_id(app, r))
+        .filter(|id| !id.is_empty())
+        .collect();
+    let first = first.iter().map(|id| quote(id)).collect::<Vec<_>>();
+    let first = format!(
+        "\n// ValidatesFirst is this app's web routes that validate the request before anything else: when\n// that refuses it, nothing has been written yet, and PHP can answer it instead.\nvar ValidatesFirst = []string{{{}}}\n",
+        first.join(", ")
+    );
     if readers.is_empty() {
         s.push_str("var FlashReaders = []php.FlashReader{}\n");
+        s.push_str(&first);
         return s;
     }
     s.push_str("var FlashReaders = []php.FlashReader{\n");
@@ -1576,6 +1621,7 @@ fn flash_routes(app: &App) -> String {
         );
     }
     s.push_str("}\n");
+    s.push_str(&first);
     s
 }
 
@@ -2268,6 +2314,30 @@ fn boot_test_go(refuses_404: bool, parse_check: Option<(String, String)>) -> Str
     test
 }
 
+/// `main_test.go` with TestTheModelsAreRead: Laravel Go reads a model's fields and their tags the
+/// first time it is queried and panics on one it doesn't know. The compiler and the app's start
+/// both pass, so without this the first request that reads the model is a 500.
+fn read_models_test_go(test: String, app: &App) -> String {
+    if app.models.is_empty() {
+        return test;
+    }
+    let mut test = test
+        .replace(
+            "\tlaravel \"go.laravel.com\"\n",
+            "\tlaravel \"go.laravel.com\"\n\t\"go.laravel.com/model\"\n",
+        )
+        .replace(
+            "\t\"app/bootstrap\"\n",
+            "\t\"app/bootstrap\"\n\t\"app/models\"\n",
+        );
+    test.push_str("\n// TestTheModelsAreRead has Laravel Go read each model's fields and tags, as its first query\n// does: it panics on a tag it doesn't know.\nfunc TestTheModelsAreRead(t *testing.T) {\n");
+    for m in &app.models {
+        let _ = writeln!(test, "\tmodel.Query[models.{}]()", m.name);
+    }
+    test.push_str("}\n");
+    test
+}
+
 /// `main_test.go`'s TestTheAppStarts (`boot_test_go`).
 fn boot_test_start(refuses_404: bool) -> String {
     let test = format!(
@@ -2452,6 +2522,7 @@ fn bootstrap(
 ) -> String {
     let user = session_user(app).ok().flatten();
     let mut imports: BTreeSet<String> = [
+        "fmt",
         "time",
         "net/url",
         "go.laravel.com",
@@ -2493,6 +2564,9 @@ fn bootstrap(
     s.push_str("\tphp.CognateRoutes = routes.Cognate\n");
     if php_sessions(app) {
         s.push_str("\tphp.FlashReaders = routes.FlashReaders\n");
+        s.push_str("\tphp.ValidatesFirst = routes.ValidatesFirst\n");
+    } else if !app.routes.web.is_empty() {
+        s.push_str("\tphp.OwnSession = true\n");
     }
     if views {
         s.push_str("\tphp.Views = resources.Views\n");
@@ -2652,7 +2726,7 @@ fn bootstrap(
     );
     let _ = write!(
         s,
-        "// databaseURL is the URL of PHP's default connection (config/database.php's defaults).\nfunc databaseURL(env *config.Env) string {{\n\tif env.String(\"DB_CONNECTION\", {}) == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", env.String(\"DB_SSLMODE\", \"prefer\"))\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
+        "// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another\n// connection's name keeps the app from starting: it isn't taken for SQLite.\nfunc databaseURL(env *config.Env) string {{\n\tconnection := env.Value(\"DB_CONNECTION\", {}, func(name string) (string, error) {{\n\t\tif name == \"sqlite\" || name == \"pgsql\" {{\n\t\t\treturn name, nil\n\t\t}}\n\n\t\treturn \"\", fmt.Errorf(\"the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)\", name)\n\t}})\n\tif connection == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", env.String(\"DB_SSLMODE\", \"prefer\"))\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
         quote(default_connection)
     );
 

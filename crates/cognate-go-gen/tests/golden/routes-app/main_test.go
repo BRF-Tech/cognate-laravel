@@ -6,11 +6,14 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/model"
 
 	"app/bootstrap"
+	"app/models"
 )
 
 // TestTheAppStarts builds the app as main does and serves one request to a path no route
@@ -29,4 +32,47 @@ func TestTheAppStarts(t *testing.T) {
 	if res.Code != http.StatusNotFound {
 		t.Fatalf("GET /cognate-go-boot-check: %d, want 404\n%s", res.Code, res.Body)
 	}
+}
+
+// TestABodyLaravelGoRefusesAnswers501First sends a JSON body Laravel Go's input parser
+// refuses to POST /ledger, with no CSRF token: the route check answers 501
+// first in the route's stack (php/input.go parseCheck), not the CSRF check's 419 (PHP's answer
+// to a request without a token) and not a 500.
+func TestABodyLaravelGoRefusesAnswers501First(t *testing.T) {
+	t.Setenv("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+	t.Setenv("COGNATE_BRIDGE_URL", "http://127.0.0.1:9")
+	app, err := laravel.New(bootstrap.Options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	name := "POST /ledger"
+	req := httptest.NewRequest("POST", "/ledger", strings.NewReader(`{"name":`))
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/json")
+	res := httptest.NewRecorder()
+	app.ServeHTTP(res, req)
+	switch res.Code {
+	case http.StatusNotImplemented:
+	case 419:
+		t.Fatalf("%s: 419, the CSRF check before the route check\n%s", name, res.Body)
+	case http.StatusInternalServerError:
+		t.Fatalf("%s: 500\n%s", name, res.Body)
+	default:
+		t.Fatalf("%s: %d, want 501\n%s", name, res.Code, res.Body)
+	}
+}
+
+// TestTheModelsAreRead has Laravel Go read each model's fields and tags, as its first query
+// does: it panics on a tag it doesn't know.
+func TestTheModelsAreRead(t *testing.T) {
+	model.Query[models.Anchor]()
+	model.Query[models.Badge]()
+	model.Query[models.Barge]()
+	model.Query[models.Book]()
+	model.Query[models.Chest]()
+	model.Query[models.Crew]()
+	model.Query[models.Port]()
+	model.Query[models.Room]()
+	model.Query[models.Shelf]()
 }

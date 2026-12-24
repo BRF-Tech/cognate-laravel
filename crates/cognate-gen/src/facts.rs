@@ -2,7 +2,7 @@
 //! layers, packages, constructs) and the app's own PHP sources, read on demand.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -268,6 +268,9 @@ pub struct Facts {
     /// The registrations of model event listeners the app's source may make after the app has
     /// booted, read once on first use.
     model_event_sites: std::cell::OnceCell<Vec<crate::model_events::Site>>,
+    /// The Blade directives the booted app and its packages registered (`laravel.blade_directives`,
+    /// php-facts' blade-directives.php). `None` with older php-facts.
+    pub blade_directives: Option<BTreeSet<String>>,
     /// The mass assignment switches of the booted app (`laravel.mass_assignment`, php-facts'
     /// mass-assignment.php). `None` with older php-facts.
     pub mass_assignment: Option<MassAssignment>,
@@ -512,6 +515,9 @@ impl Facts {
                     .collect()
             }),
             events: event_facts(&facts["laravel"]["events"]),
+            blade_directives: facts["laravel"]["blade_directives"]
+                .as_array()
+                .map(|words| words.iter().filter_map(string).collect()),
             model_events: facts["laravel"]["models"]
                 .as_array()
                 .into_iter()

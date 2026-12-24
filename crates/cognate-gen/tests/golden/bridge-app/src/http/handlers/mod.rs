@@ -3,4 +3,5 @@
 
 //! Handlers, one module per PHP controller (closures in `closures`).
 
+pub mod note_controller;
 pub mod order_controller;

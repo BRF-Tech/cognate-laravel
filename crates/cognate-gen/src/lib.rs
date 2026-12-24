@@ -26,11 +26,13 @@ pub mod derive;
 pub mod diff_coverage;
 pub mod disks;
 pub mod dynamic;
+pub mod enums;
 pub mod error_ir;
 pub mod error_pages;
 pub mod exceptions;
 pub mod facts;
 pub mod flash;
+pub mod form_request;
 pub mod forwarded;
 pub mod guards;
 pub mod health;
@@ -211,9 +213,7 @@ fn route_order_notes(generated: &mut Generated, not_here: &[(String, String)]) {
         let Some(u) = report.units.iter_mut().find(|u| &u.id == unit_id) else {
             continue;
         };
-        if u.status == Status::Generated {
-            u.status = Status::Partial;
-        }
+        u.status = u.status.with_gap();
         // The route answers 501 as a whole.
         report::Report::whole_stub(u);
         *report
@@ -293,11 +293,7 @@ fn analyze_with_models(
     db: schema::DbSchema,
     rules: ModelRules,
 ) -> Result<Analysis> {
-    let driver = if db.driver == "pgsql" {
-        ir::Driver::Postgres
-    } else {
-        ir::Driver::Sqlite
-    };
+    let driver = db.database()?;
     let mut units: Vec<Unit> = Vec::new();
     let mut warnings = facts.warnings.clone();
     warnings.extend(route_conditions::notes(&facts));
@@ -352,20 +348,50 @@ fn analyze_with_models(
     // Jobs, commands and policies are translated with the handlers' app-level rules (the app's
     // own methods, the translated services), after the handlers.
     let structs = &m.structs;
-    let mut r = routes::analyze_with_tables(
-        &facts,
-        &m.structs,
-        &m.kept,
-        fields,
-        relations,
-        (!svc.modules.is_empty()).then_some(&svc.catalog),
-        &decided,
-        &m.models,
-        &m.query_only,
-        Some(driver),
-        rules == ModelRules::Rust && driver == ir::Driver::Sqlite,
-        &|app, fields, relations| classes::analyze(&facts, structs, fields, relations, Some(app)),
-    );
+    let analyze_routes = |php_session: bool| {
+        routes::analyze_with_tables(
+            &facts,
+            &m.structs,
+            &m.kept,
+            fields.clone(),
+            relations.clone(),
+            (!svc.modules.is_empty()).then_some(&svc.catalog),
+            &decided,
+            &m.models,
+            &m.query_only,
+            Some(driver),
+            rules == ModelRules::Rust && driver == ir::Driver::Sqlite,
+            php_session,
+            &|app, fields, relations| {
+                classes::analyze(&facts, structs, fields, relations, Some(app))
+            },
+        )
+    };
+    let mut r = analyze_routes(false);
+    // Whether the web routes keep PHP's session is known once the bodies are translated; then a
+    // redirect that needs the session, the framework's own login (`body_login.rs`) and a route that
+    // asks who is logged in are gaps.
+    if (r.redirect_session || r.own_login || r.routes.web.iter().any(routes::asks_login))
+        && !r.routes.web.is_empty()
+        && r.wiring(&facts).shares_session()
+    {
+        // Why the app needs PHP is what the first pass found: with PHP's session a page that reads
+        // the logged-in user is a gap of its own, which would hide it.
+        let first: BTreeMap<String, Vec<report::Bridged>> = r
+            .units
+            .into_iter()
+            .filter(|u| u.status == Status::Forwarded)
+            .map(|u| (u.id, u.bridged))
+            .collect();
+        r = analyze_routes(true);
+        for u in &mut r.units {
+            if u.status == Status::Forwarded
+                && let Some(bridged) = first.get(&u.id)
+            {
+                u.bridged.clone_from(bridged);
+            }
+        }
+    }
     // Add the required table descriptors only after the model and relation
     // analysis. In particular, a polymorphic relation must never see them.
     m.models.extend(
@@ -449,6 +475,7 @@ fn analyze_with_models(
             ));
         }
     }
+    let bridge = r.wiring(&facts);
     units.extend(r.units);
     let disks = r.disks;
     // `adapter_call`: each wired package call is `bridged` on its handler's unit.
@@ -476,16 +503,9 @@ fn analyze_with_models(
             });
         }
     }
-    // `session_write`: each write to the PHP session is `bridged` on its handler's unit, and its
-    // keys go to the PHP side's allow list.
-    let mut session_keys: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // `session_write`: each write to the PHP session is `bridged` on its handler's unit; its keys
+    // go to the PHP side's allow list (`routes::Output::wiring`).
     for (unit, w) in &r.session_writes {
-        for (key, _) in &w.keys {
-            let at = session_keys.entry(key.clone()).or_default();
-            if !at.contains(&w.location) {
-                at.push(w.location.clone());
-            }
-        }
         if let Some(u) = units.iter_mut().find(|u| &u.id == unit) {
             let keys: Vec<String> = w
                 .keys
@@ -513,20 +533,9 @@ fn analyze_with_models(
             });
         }
     }
-    // stancl's `QueueTenancyBootstrapper`: jobs run in the tenant they were dispatched in, so the
-    // crate needs the bridge's tenant functions even when no translated middleware starts one.
-    let queue_tenant = body::tx::queue_tenancy(&facts).is_some();
-    let bridge = ir::BridgeWiring {
-        forward: r.forward,
-        tenant: r.tenant_bodies || r.middleware.iter().any(|m| m.uses.tenant) || queue_tenant,
-        queue_tenant,
-        adapters: r.adapters,
-        guards: r.php_guards,
-        guard_attributes: r.guard_attributes,
-        session_keys: session_keys.into_iter().collect(),
-        end_tenant: r.ends_tenant,
-    };
     let request_context = r.request_context;
+    let paginates = r.pages;
+    let redirect_session = r.redirect_session;
     let reads = |class| {
         let http = facts.http_middleware.as_ref();
         http.is_some_and(|http| http.reads(class))
@@ -538,7 +547,7 @@ fn analyze_with_models(
     // The `web` group's CSRF middleware, as the app configures it. It matters where the
     // generated app answers the group's requests with PHP's session: a bridge app.
     let csrf_settings = csrf_config(&facts, &r.routes);
-    let php_session = bridge.is_used() && !r.routes.web.is_empty();
+    let php_session = bridge.shares_session() && !r.routes.web.is_empty();
     bridge_package_config(&mut units, &bridge);
     let mut coverage = r.coverage;
     for f in &r.app_fns {
@@ -725,6 +734,8 @@ fn analyze_with_models(
             .collect(),
         queue: r.queue.clone(),
         request_context,
+        pages: paginates,
+        redirect_session,
         filament_notifications,
         inertia_redirects,
         laravel_major: csrf::laravel_major(&facts),
@@ -739,6 +750,7 @@ fn analyze_with_models(
         csrf: csrf_settings,
         http: facts.http_settings.clone(),
         flash_readers: r.flash_readers.clone(),
+        validates_first: r.validates_first.clone(),
     };
     // The calls that round a float, when the app's PHP versions round some differently.
     app.guards = guards::read(&facts, &app, &units);
@@ -798,6 +810,7 @@ fn analyze_with_models(
         routes: r.summary,
         coverage,
         lang: lang_summary,
+        session: (!app.routes.web.is_empty()).then_some(if php_session { "php" } else { "own" }),
         needs_php: report::NeedsPhp::of(&app.bridge, &units),
         units,
         needs_decision: r.decisions,
@@ -1189,6 +1202,13 @@ pub fn summary(report: &Report) -> String {
         "routes: {} in route:list, {} registered, {} complete (body translated and every middleware mapped), {} with a translated body behind a stubbed middleware",
         r.total, r.registered, r.complete, r.body_only
     );
+    if r.forwarded > 0 {
+        let _ = writeln!(
+            s,
+            "forwarded to PHP: {} (PHP answers these routes; none is counted as complete)",
+            r.forwarded
+        );
+    }
     let c = &report.coverage;
     let _ = writeln!(
         s,
@@ -1205,7 +1225,11 @@ pub fn summary(report: &Report) -> String {
     if report.needs_php.is_empty() {
         s.push_str("needs the PHP app: no, the generated app runs on its own\n");
     } else {
-        s.push_str("needs the PHP app: yes, and web routes use its session. The app runs on its own once these are changed or removed:\n");
+        s.push_str("needs the PHP app: yes");
+        if report.session == Some("php") {
+            s.push_str(", and web routes use its session");
+        }
+        s.push_str(". The app runs on its own once these are changed or removed:\n");
         for n in &report.needs_php {
             let _ = writeln!(s, "  {}: {}", n.part, n.why);
         }

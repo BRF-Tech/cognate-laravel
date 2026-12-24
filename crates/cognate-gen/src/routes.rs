@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::body::{self, Body, Counts};
 use crate::facts::{Facts, PhpRoute};
+use crate::form_request;
 use crate::inputs;
 use crate::ir::{self, Authorization, MiddlewareRef, RouteTarget};
 use crate::names;
@@ -20,6 +21,7 @@ pub struct Output {
     pub routes: ir::Routes,
     /// The `web` routes that may show PHP's flash (php-session-csrf, `flash.rs`).
     pub flash_readers: Vec<ir::FlashReader>,
+    pub validates_first: Vec<ir::ValidatesFirst>,
     pub dispatchers: Vec<ir::Dispatcher>,
     /// The Laravel Rust target's registration in PHP's order across patterns.
     pub rust_order: ir::RustOrder,
@@ -39,6 +41,8 @@ pub struct Output {
     pub review: Vec<crate::report::Review>,
     /// A handler or one of the app's functions runs in a tenant (bridge `tenant_context`).
     pub tenant_bodies: bool,
+    /// A handler's redirect reads or writes the session (`body_redirect.rs`).
+    pub redirect_session: bool,
     /// The app's own methods handlers call, translated (`src/app_code.rs`).
     pub app_fns: Vec<body::AppFn>,
     /// Guarded models used solely as table descriptors by scalar queries.
@@ -59,10 +63,14 @@ pub struct Output {
     pub adapters: Vec<body::adapters::AdapterUse>,
     /// PHP session guards translated bodies ask about through the bridge (`Auth::guard('x')`).
     pub php_guards: Vec<String>,
+    /// A translated handler reads the user of the app's own guard, or logs in or out.
+    pub own_login: bool,
     /// Attributes translated bodies read on those guards' users.
     pub guard_attributes: Vec<String>,
     /// A translated function reads the request it runs in (`src/request_context.rs`).
     pub request_context: bool,
+    /// A translated body answers with a paginator (`src/http/page.rs`).
+    pub pages: bool,
     /// The app's value classes that hold models (`src/app_code.rs` structs).
     pub records: Vec<body::app::RecordDef>,
     /// The jobs, commands and policies, translated with the same app-level rules.
@@ -76,6 +84,37 @@ pub struct Output {
     pub session_writes: Vec<(String, body::session::SessionWrite)>,
     /// A translated handler or function calls `tenancy()->end()` (`crate::bridge::end_tenant`).
     pub ends_tenant: bool,
+}
+
+impl Output {
+    /// What the generated app needs of the bridge.
+    pub fn wiring(&self, facts: &Facts) -> ir::BridgeWiring {
+        // The PHP side's allow list: each key with where it is written.
+        let mut session_keys: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (_, w) in &self.session_writes {
+            for (key, _) in &w.keys {
+                let at = session_keys.entry(key.clone()).or_default();
+                if !at.contains(&w.location) {
+                    at.push(w.location.clone());
+                }
+            }
+        }
+        // stancl's `QueueTenancyBootstrapper`: jobs run in the tenant they were dispatched in, so the
+        // crate needs the bridge's tenant functions even when no translated middleware starts one.
+        let queue_tenant = body::tx::queue_tenancy(facts).is_some();
+        ir::BridgeWiring {
+            forward: self.forward.clone(),
+            tenant: self.tenant_bodies
+                || self.middleware.iter().any(|m| m.uses.tenant)
+                || queue_tenant,
+            queue_tenant,
+            adapters: self.adapters.clone(),
+            guards: self.php_guards.clone(),
+            guard_attributes: self.guard_attributes.clone(),
+            session_keys: session_keys.into_iter().collect(),
+            end_tenant: self.ends_tenant,
+        }
+    }
 }
 
 /// Translates the jobs, commands and policies with the handlers' app-level rules.
@@ -99,6 +138,27 @@ pub fn is_web(middleware: &[String]) -> bool {
     middleware
         .iter()
         .any(|m| m == "web" || WEB_MEMBERS.contains(&m.as_str()))
+}
+
+/// Whether PHP starts a session for a route, Sanctum's for a page of the app's own included. Without the resolved middleware (`middleware_expanded`)
+/// a group or an alias this doesn't know may hold `StartSession`: it counts as one that does.
+pub fn starts_session(r: &PhpRoute) -> bool {
+    match &r.middleware_expanded {
+        Some(expanded) => expanded.iter().any(|m| {
+            let class = m.split_once(':').map_or(m.as_str(), |(class, _)| class);
+            m == "web"
+                || matches!(
+                    class.rsplit('\\').next(),
+                    Some("StartSession" | "EnsureFrontendRequestsAreStateful")
+                )
+        }),
+        None => {
+            is_web(&r.middleware)
+                || r.middleware
+                    .iter()
+                    .any(|m| !m.contains('\\') && m != "api" && m != "Closure")
+        }
+    }
 }
 
 /// Middleware both groups run (route model binding happens in the handler in Laravel Rust).
@@ -131,6 +191,12 @@ struct Builder {
     done: BTreeMap<String, (String, String, bool)>,
     /// The translated services, for handler bodies that call them.
     services: Option<crate::services::Catalog>,
+    /// The user model of the app's session guard and its key.
+    user_model: Option<(String, String)>,
+    /// Why a handler can't ask that guard, or log in and out of it.
+    no_login: Option<String>,
+    /// Why the framework's login can't answer as PHP's does (`body::login::unlike_php`).
+    login_refused: Option<String>,
     /// The handlers' writes to the PHP session (`session_write`), by handler unit.
     session_writes: Vec<(String, body::session::SessionWrite)>,
     /// A translated handler calls `tenancy()->end()`.
@@ -164,6 +230,7 @@ pub fn analyze(
         &[],
         None,
         false,
+        false,
         classes,
     )
 }
@@ -181,6 +248,7 @@ pub(crate) fn analyze_with_tables(
     query_only: &[ir::Model],
     driver: Option<ir::Driver>,
     sqlite_date_json: bool,
+    php_session: bool,
     classes: &ClassesFn<'_>,
 ) -> Output {
     let mut b = Builder {
@@ -215,6 +283,27 @@ pub(crate) fn analyze_with_tables(
         }
     });
     let no_guard: Option<String> = body::adapters::no_session_by_default(facts).or(no_user);
+    b.user_model = models.iter().find(|m| m.authenticatable).map(|m| {
+        let key = m.fields.iter().find(|f| f.key);
+        (
+            m.name.clone(),
+            key.map_or_else(
+                || "id".to_owned(),
+                |f| f.column.clone().unwrap_or_else(|| f.name.clone()),
+            ),
+        )
+    });
+    b.no_login = no_guard.clone().or_else(|| {
+        php_session.then(|| {
+            "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one".to_owned()
+        })
+    });
+    // The target framework's guard reads the login from its own session. Where the pages use PHP's,
+    // PHP logs the visitors in, and every one of them would be a guest here.
+    let shared_login = php_session.then(|| {
+        "the app's pages use PHP's session (cognate/report.json, `session`), which holds the login: the app's own guard would take a logged-in visitor for a guest".to_owned()
+    });
+    b.login_refused = body::login::unlike_php(facts);
     let mut redirect_routes: Vec<ir::RedirectRoute> = Vec::new();
     let mut redirect_names: BTreeSet<String> = BTreeSet::new();
 
@@ -264,6 +353,7 @@ pub(crate) fn analyze_with_tables(
     app.query_only = query_only;
     app.driver = driver;
     app.sqlite_date_json = sqlite_date_json;
+    app.php_session = php_session;
     *app.resolve_answers.borrow_mut() = answers
         .iter()
         .filter(|d| d.unit.starts_with("resolve:") || d.unit.starts_with("cache:"))
@@ -486,14 +576,14 @@ pub(crate) fn analyze_with_tables(
         let mut unit_gaps: Vec<Gap> = Vec::new();
 
         if let Some((package, evidence)) = owners.get(&label) {
-            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Generated)
+            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Forwarded)
                 .source(r.path.clone())
                 .detail("diff_key", r.diff_key())
                 .detail("php", &r.action);
             match prefix_of.get(&label) {
                 Some(prefix) => {
                     b.summary.registered += 1;
-                    b.summary.complete += 1;
+                    b.summary.forwarded += 1;
                     unit = unit
                         .file("src/bridge.rs")
                         .detail("body", "forwarded")
@@ -631,7 +721,11 @@ pub(crate) fn analyze_with_tables(
                 bind_at.get_or_insert(middleware.len());
             }
             let mapped = map_middleware(m);
-            // A guard middleware without a session guard to run it on: a 501 stub.
+            // A guard middleware without a session guard to run it on, or whose login is in PHP's
+            // session: a 501 stub. Without a session PHP's guard finds nobody either.
+            let no_guard = no_guard
+                .as_ref()
+                .or_else(|| shared_login.as_ref().filter(|_| starts_session(r)));
             if let (
                 Some(
                     MiddlewareRef::Authenticate
@@ -639,7 +733,7 @@ pub(crate) fn analyze_with_tables(
                     | MiddlewareRef::RequireVerifiedEmail,
                 ),
                 Some(why),
-            ) = (&mapped, &no_guard)
+            ) = (&mapped, no_guard)
             {
                 let module_fn = b.guardless_stub(m, why);
                 stubbed.push((m.clone(), why.clone(), GapClass::NotYet));
@@ -805,8 +899,8 @@ pub(crate) fn analyze_with_tables(
             let prefix = format!("{exact}$");
             let packages: BTreeSet<String> = gaps.iter().map(package_of_gap).collect();
             b.summary.registered += 1;
-            b.summary.complete += 1;
-            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Generated)
+            b.summary.forwarded += 1;
+            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Forwarded)
                 .file("src/bridge.rs")
                 .source(r.path.clone())
                 .detail("diff_key", r.diff_key())
@@ -821,7 +915,10 @@ pub(crate) fn analyze_with_tables(
                     Bridge::HttpForward,
                     g.construct.clone(),
                     g.location.clone(),
-                    format!("the route is forwarded to the PHP app on `{prefix}` (exact path)"),
+                    format!(
+                        "the route is forwarded to the PHP app on `{prefix}` (exact path): {}",
+                        g.evidence
+                    ),
                 );
             }
             b.units.push(unit);
@@ -829,6 +926,7 @@ pub(crate) fn analyze_with_tables(
                 prefix,
                 packages: packages.into_iter().collect(),
                 routes: 1,
+                session: starts_session(r),
             });
             continue;
         }
@@ -1033,8 +1131,12 @@ pub(crate) fn analyze_with_tables(
     for (unit_id, gap) in gaps {
         if let Some(u) = b.units.iter_mut().find(|u| u.id == unit_id) {
             u.gaps.push(gap);
-            if u.status == Status::Generated {
-                u.status = Status::Partial;
+            if u.status == Status::Forwarded {
+                b.summary.forwarded = b.summary.forwarded.saturating_sub(1);
+            }
+            let was = u.status;
+            u.status = was.with_gap();
+            if was == Status::Generated {
                 b.summary.complete = b.summary.complete.saturating_sub(1);
             }
         }
@@ -1101,6 +1203,9 @@ pub(crate) fn analyze_with_tables(
         },
         &views,
     );
+    let validates_first = crate::flash::validates_first(facts, &routes, &handlers, &middleware);
+    rust_order.validates_first =
+        crate::flash::validates_first(facts, &order_routes, &handlers, &middleware);
     let view_files = views.files();
     Output {
         routes,
@@ -1111,6 +1216,7 @@ pub(crate) fn analyze_with_tables(
         middleware,
         handlers,
         flash_readers,
+        validates_first,
         inputs: b
             .inputs
             .into_values()
@@ -1132,8 +1238,11 @@ pub(crate) fn analyze_with_tables(
         redirects: redirect_routes,
         adapters: app.adapters.uses.borrow().clone(),
         php_guards: app.php_guards.borrow().iter().cloned().collect(),
+        own_login: app.own_login.get(),
         guard_attributes: app.guard_attributes.borrow().iter().cloned().collect(),
         request_context: app.request_context.get(),
+        pages: app.pages.get(),
+        redirect_session: app.redirect_session.get(),
         records: app.records.borrow().values().cloned().collect(),
         tenant_bodies: app.tenant_used.get(),
         classes,
@@ -1500,6 +1609,9 @@ fn forward_prefixes(
             continue;
         };
         prefix_of.insert(label.clone(), top.clone());
+        let session = routes
+            .iter()
+            .any(|r| r.label() == *label && starts_session(r));
         let package = owners
             .get(label)
             .map(|(p, _)| p.clone())
@@ -1507,6 +1619,7 @@ fn forward_prefixes(
         match out.iter_mut().find(|f| &f.prefix == top) {
             Some(f) => {
                 f.routes += 1;
+                f.session |= session;
                 if !f.packages.contains(&package) {
                     f.packages.push(package);
                     f.packages.sort();
@@ -1516,6 +1629,7 @@ fn forward_prefixes(
                 prefix: top.clone(),
                 packages: vec![package],
                 routes: 1,
+                session,
             }),
         }
     }
@@ -2561,6 +2675,18 @@ fn map_middleware(m: &str) -> Option<MiddlewareRef> {
     }
 }
 
+/// Whether a route's middleware asks the session guard who is logged in.
+pub(crate) fn asks_login(r: &ir::Route) -> bool {
+    r.middleware.iter().any(|m| {
+        matches!(
+            m,
+            MiddlewareRef::Authenticate
+                | MiddlewareRef::RedirectIfAuthenticated
+                | MiddlewareRef::RequireVerifiedEmail
+        )
+    })
+}
+
 /// Whether a middleware is Laravel's rate limiter: `throttle:60,1`, `throttle:api`, or the
 /// `ThrottleRequests` / `ThrottleRequestsWithRedis` class, with or without parameters.
 pub(crate) fn is_throttle(m: &str) -> bool {
@@ -3229,6 +3355,52 @@ impl Builder {
         names::unique(names::ident(wanted), set)
     }
 
+    /// The app's session guard on every route of `r`'s action.
+    fn guard_of(&self, facts: &Facts, r: &PhpRoute) -> body::login::Guard {
+        let mut guard = body::login::Guard {
+            required: true,
+            refused: self.login_refused.clone(),
+            own_authorize: r.action.split_once('@').is_some_and(|(class, _)| {
+                std::iter::once(class.to_owned())
+                    .chain(facts.ancestors(class))
+                    .any(|c| {
+                        facts.class(&c).is_some_and(|(_, p)| {
+                            p.class(&c).is_some_and(|c| c.method("authorize").is_some())
+                        })
+                    })
+            }),
+            ..Default::default()
+        };
+        let mut why = self.no_login.clone();
+        for x in &facts.routes {
+            if x.action != r.action || (r.action == "Closure" && x.path != r.path) {
+                continue;
+            }
+            if !is_web(&x.middleware) {
+                why.get_or_insert_with(|| {
+                    format!("`{}` has no session to find a user in", x.label())
+                });
+            }
+            let auth = |m: &&String| {
+                let name = m.split(':').next().unwrap_or(m);
+                name == "auth" || name.ends_with("\\Authenticate")
+            };
+            for m in x.middleware.iter().filter(auth) {
+                if !matches!(map_middleware(m), Some(MiddlewareRef::Authenticate)) {
+                    why.get_or_insert_with(|| {
+                        format!("`{}` runs `{m}`, whose guard gives the user", x.label())
+                    });
+                }
+            }
+            guard.required &= x.middleware.iter().any(|m| auth(&m));
+        }
+        match why {
+            Some(why) => guard.why = why,
+            None => guard.model = self.user_model.as_ref().map(|(name, _)| name.clone()),
+        }
+        guard
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn handler(
         &mut self,
@@ -3397,12 +3569,35 @@ impl Builder {
                         Some(_) => file.clone(),
                         None => format!("{file}:{}", f.line),
                     });
+                    // A form request it takes, as the `validate()` it is.
+                    let (mut f, form) = match form_request::open(facts, &f) {
+                        Some(Ok(o)) => (o.handler.clone(), Some(o)),
+                        _ => (f, None),
+                    };
+                    let mut guard = self.guard_of(facts, r);
+                    let key = self.user_model.as_ref().map_or("id", |(_, key)| key);
+                    body::login::open(&mut f, &mut guard, key);
+                    inputs::name_validated(&mut f.body);
+                    form_request::read_fields(&mut f, uri_params);
+                    form_request::read_input(&mut f, uri_params);
+                    app.guard.replace(guard);
                     // Inputs for every validate() in the body.
                     let calls = inputs::validate_calls(&f.body);
                     let routes = reach.get(&r.action).cloned().unwrap_or_default();
                     let mut first_input: Option<(String, String, ir::Input)> = None;
                     for (i, call) in calls.iter().enumerate() {
-                        let auth = inputs::authorization(&routes);
+                        // The one `open()` put in front of the body: the class says who may submit
+                        // it, and the translated body asks it.
+                        let form = form.as_ref().filter(|_| i == 0);
+                        let auth = match (inputs::authorization(&routes), form) {
+                            (Authorization::Undecided { .. }, Some(o)) => {
+                                Authorization::FormRequest {
+                                    class: o.class.clone(),
+                                    authorize: o.authorize.clone(),
+                                }
+                            }
+                            (auth, _) => auth,
+                        };
                         let input_module = format!("{module}_inputs");
                         let mut name = format!(
                             "{}{}Input",
@@ -3422,7 +3617,7 @@ impl Builder {
                         match inputs::input(
                             name.clone(),
                             php_label.clone(),
-                            src.clone(),
+                            form.map_or_else(|| src.clone(), |o| format!("{}:{}", o.file, o.line)),
                             call,
                             auth.clone(),
                             facts,
@@ -3534,6 +3729,7 @@ impl Builder {
                         &binds,
                     );
                     app.adapters.scope.replace(None);
+                    app.guard.take();
                     // `session_write`: the keys each kept write proves, for the PHP side's allow
                     // list and the report.
                     if let Body::Translated(t) = &b {
@@ -3555,12 +3751,20 @@ impl Builder {
                     let in_full = matches!(&b, Body::Translated(t) if t.cut.is_none());
                     body = match (known, package) {
                         // Not translated in full: the package's route, as it was.
+                        // The report says what stopped the translation.
                         (Some(_), Some((construct, why))) if !in_full => {
+                            let stopped = match &b {
+                                Body::Translated(t) => t.cut.as_ref().map(|c| &c.gaps),
+                                Body::Stub(s) => Some(&s.gaps),
+                            };
+                            let because = stopped.and_then(|g| g.first()).map(|g| {
+                                format!("; not translated here: {} {}", g.construct, g.evidence)
+                            });
                             gaps.push(Gap {
                                 class: GapClass::ThirdParty,
                                 construct,
                                 location: None,
-                                evidence: why,
+                                evidence: why + because.as_deref().unwrap_or_default().trim_end(),
                                 bridge: None,
                             });
                             None
@@ -3930,8 +4134,25 @@ impl Builder {
                 Status::Generated,
                 format!("authorization derived from {}", middleware.join(", ")),
             ),
+            Authorization::FormRequest { class, authorize } => (
+                if input.untranslated.is_empty() {
+                    Status::Generated
+                } else {
+                    Status::Partial
+                },
+                match authorize {
+                    Some(at) => format!("the app's `{class}::authorize()` answers ({at})"),
+                    None => format!(
+                        "the app's `{class}` has no `authorize()`: Laravel lets every request through"
+                    ),
+                },
+            ),
             Authorization::Decided { id, .. } => (
-                Status::Generated,
+                if input.untranslated.is_empty() {
+                    Status::Generated
+                } else {
+                    Status::Partial
+                },
                 format!("authorization from decision `{id}`"),
             ),
         };

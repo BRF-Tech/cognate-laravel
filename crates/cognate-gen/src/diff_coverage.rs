@@ -222,7 +222,7 @@ pub struct DiffCoverage {
     pub only: Vec<String>,
     /// Complete routes (`routes.complete`): the ones the generator calls translated in full.
     pub complete: ClassCounts,
-    /// The other routes (partial, guard prefix, stubs).
+    /// The other routes (forwarded to PHP, partial, guard prefix, stubs).
     pub not_complete: ClassCounts,
     pub requests: RequestCounts,
     #[serde(skip_serializing_if = "Vec::is_empty")]

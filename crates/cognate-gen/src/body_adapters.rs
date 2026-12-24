@@ -660,7 +660,7 @@ pub(super) fn package_of_namespace(facts: &crate::facts::Facts, fqn: &str) -> St
 }
 
 /// An array literal's value under a string key.
-fn item<'e>(e: &'e Expr, key: &str) -> Option<&'e Expr> {
+pub(super) fn item<'e>(e: &'e Expr, key: &str) -> Option<&'e Expr> {
     let Expr::Array(items) = e else {
         return None;
     };

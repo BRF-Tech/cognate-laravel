@@ -8,3 +8,7 @@ import "app/php"
 // FlashReaders is this app's web routes that may show PHP's flash (php.ReadsFlash), each with
 // why: a route is one unless the generator proves its page doesn't read the flash.
 var FlashReaders = []php.FlashReader{}
+
+// ValidatesFirst is this app's web routes that validate the request before anything else: when
+// that refuses it, nothing has been written yet, and PHP can answer it instead.
+var ValidatesFirst = []string{}

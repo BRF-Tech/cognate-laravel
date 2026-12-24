@@ -14,7 +14,8 @@ use crate::models::*;
 ///
 /// Routes: `GET|HEAD api/v1/bevors/index`.
 ///
-/// cognate: body not translated (not translated yet: view reads a column a model of its data leaves out).
+/// cognate: body not translated (not translated yet: view reads a model attribute that isn't a field or a generated relation).
+/// - view reads a model attribute that isn't a field or a generated relation at app/Http/Controllers/BevorController.php:12: `$bevors`: `rating` in resources/views/bevors/index.blade.php
 /// - view reads a column a model of its data leaves out at app/Http/Controllers/BevorController.php:12: `bevors.rating` (its cast `decimal:2` isn't modelled exactly on a `numeric(10,4)` column): the view reads a property of that name
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn index() -> laravel::Result<Response> {

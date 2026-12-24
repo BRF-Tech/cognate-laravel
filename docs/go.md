@@ -271,9 +271,12 @@ touch only to peek (`peek_flash`): a pending flash stays in PHP's session, and t
 empty `409` with the reroute directive (`go/bridge.FlashRerouteDirective`), signed with the app's
 `laravel-go` peer key and bound to the connector's nonce. The connector sends the same request to
 PHP, which renders the page with its flash, byte for byte as PHP alone does; a nonce that isn't
-the connector's signs nothing (`500`). Tests: `templates/php/php_test.go`
+the connector's signs nothing (`500`). A form PHP refuses is the other direction: its messages
+belong in PHP's session unless this app served the browser the form's page (`php.InvalidForm`,
+`routes.ValidatesFirst`; [the rule](connector.md#a-form-the-generated-app-refuses)). A form this app
+serves has the token of PHP's session (`php.WithPageToken`), so either app accepts it. Tests: `templates/php/php_test.go`
 (`TestOnlyAHeldRequestOnAFlashReaderBehindTheConnectorPeeks`, `TestAFlashNeverRendersSilently`,
-`TestAFlashReaderIsItsPHPRoute`), go/bridge's `TestSessionTouch` and
+`TestAFlashReaderIsItsPHPRoute`), `tests/bridge-tests` (a refused form, and the token its page has), go/bridge's `TestSessionTouch` and
 `TestFlashRerouteDirectiveMatchesTheVectors`.
 
 ## What Laravel Go doesn't have
@@ -314,7 +317,7 @@ application does when the difference affects a response or a database write.
 | In v0.5.0, `middleware.ValidateCSRFToken` reports a token mismatch as HTTP 403 | Laravel uses 419. Laravel 13 can also accept a same-origin request based on `Sec-Fetch-Site`. Laravel 12 requires a token on protected writes. | The native check in `templates/php/errors.go` selects `_token` from PHP's merged input. A body field shadows the query value even when empty. A value PHP treats as false, including `"0"`, falls back to `X-CSRF-TOKEN`, then to the encrypted `X-XSRF-TOKEN`. A nonempty array or a mismatched token yields 419. Origin rejections and unrelated 403 responses keep their status. |
 | The router parses the request body and applies byte, field, file and nesting limits (`web/body.go`) | PHP accepts some inputs the Go parser rejects, including duplicate JSON keys. | `parseCheck` in `templates/php/input.go` preserves 413 for recognized byte limits on bodies, form text, nested form keys, JSON keys and JSON containers. A confirmed server timeout while reading the body returns 408. Set `SERVER_BODY_TIMEOUT=0` to disable the timeout. Other parser failures, including field and file count limits, return 501. |
 | Parsing a multipart body consumes it. | PHP exposes text fields in `$_POST`. PHP 8.3 and 8.4 handle some non-POST bodies differently. | The generated code buffers multipart POST data before parsing. Reading a file part returns 501. So do version-dependent inputs such as a multipart `PUT`, a `PATCH` body without `Content-Type`, or a mixed-case JSON type when the Laravel major is unknown. |
-| typed binding rejects text before any rule (`web/validate.go`) | rules in order, PHP's English messages, "(and N more errors)" | `php.RuleSet` (`templates/php/validate*.go`) reads the rules' text at run time and answers as Laravel 12 or 13 does. A rule, a pattern or a value it can't answer for is a 501 that names it, only for a request PHP runs that rule for: `exists` and `unique`, rule objects, nested keys (`items.*.id`) the request has, date text in other forms than `Y-m-d`, `Y-m-d H:i[:s]` and ISO 8601, a pattern Go's `regexp` doesn't match as PCRE does (a back reference, a possessive quantifier, a lookbehind), and the messages of the app's own language files. A validated value read as another type than the request sent is a 501 too |
+| typed binding rejects text before any rule (`web/validate.go`) | rules in order, PHP's English messages, "(and N more errors)" | `php.RuleSet` (`templates/php/validate*.go`) reads the rules' text at run time and answers as Laravel 12 or 13 does. A rule, a pattern or a value it can't answer for is a 501 that names it, only for a request PHP runs that rule for: rule objects other than `Rule::enum()`, `Rule::in()`, `Rule::exists()` and `Rule::unique()`, a rule outside the ones it runs (`required_unless`, `required_with_all`, `accepted_if`, `max_digits`, `dimensions`, ..), an array for `unique`, `exists` and `unique` on another connection or on a column the table doesn't have, a key that starts with `*`, date text in other forms than `Y-m-d`, `Y-m-d H:i[:s]` and ISO 8601, a pattern Go's `regexp` doesn't match as PCRE does (a back reference, a possessive quantifier, a lookbehind), and the messages of the app's own language files. `tests/app-tests/rules_test.go` lists every such reason of its tables, which are Laravel's own answers. A validated value read as another type than the request sent is a 501 too |
 | global `SecurityHeaders`, `TrustHosts` (`laravel.go`; TrustHosts answers 400 for a host other than APP_URL's, `middleware/hosts.go`) | neither in Laravel 13's skeleton | removed in `bootstrap.stacks` |
 | one application clock, only tests can stop it (`internal/scope/clock.go`) | Carbon::setTestNow per replayed request | `php.WithNow` / `php.Now(ctx)`; the services read their own request's, an explicit `phprt.Rt` (`templates/phprt/config.go`); Laravel Go's own clock (sessions, signed URLs) stays real |
 | `DATABASE_URL` only; `DB_CONNECTION` names an entry of `Connections` (`config/database.go`, `laravel.go`) | `DB_CONNECTION`, `DB_HOST`, `DB_DATABASE`, ... | `bootstrap.configure` builds the URL from PHP's names when DATABASE_URL is empty, clears `Default` |
@@ -597,8 +600,7 @@ The constructs the target doesn't render yet:
 - **Values:** some Carbon operations and date format letters, building an exception value other than
   one of the app's with literal arguments, some PHP runtime operations (the rendered ones are in
   `templates/php/values.go` and `templates/php/coll.go`).
-- **Views and inputs:** views that call model methods or `@vite`; uploaded files in inputs; the
-  `filled` rule.
+- **Views and inputs:** views that call model methods; uploaded files in inputs.
 - **Services:** `app($class)` with a computed name; a runtime function the printer has no Go for (the
   report names it).
 

@@ -1,0 +1,2 @@
+{% filter php_ltrim %}{% for trashlet in (holdlet.trashlets)|php_values %}<p>{{ (trashlet.id)|php }}</p>
+{% endfor %}{% endfilter %}

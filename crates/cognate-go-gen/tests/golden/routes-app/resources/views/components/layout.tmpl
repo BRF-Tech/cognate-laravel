@@ -1,0 +1,15 @@
+{{$slot := (get $ "slot")}}{{$title := (cond (jand (defined (get $ "title")) (notnone (get $ "title"))) (get $ "title") "Ledger")}}{{$wide := (cond (jand (defined (get $ "wide")) (notnone (get $ "wide"))) (get $ "wide") false)}}<!doctype html>
+<html>
+<head><title>{{out (phpEcho $title)}} - {{out (php (appName))}}</title></head>
+<body>
+    <nav>
+        <a href="{{out (php (route "/ledger/{page}" (dict) (list 1)))}}">First</a>
+        <a href="{{out (php (url "/login"))}}">Log in</a>
+    </nav>
+    {{if (jtruthy (phpTruthy (session "success")))}}        <p>{{out (php (session "success"))}}</p>
+    {{end}}    {{if (jtruthy (jand (defined (get $ "side")) (notnone (get $ "side"))))}}        <aside>{{out (phpEcho (get $ "side"))}}</aside>
+    {{end}}    <main {{if (jtruthy (phpTruthy $wide))}} class="wide" {{end}}>
+        {{out (phpEcho $slot)}}
+    </main>
+</body>
+</html>

@@ -98,6 +98,17 @@ pub struct View {
 }
 
 impl DbSchema {
+    /// The database the generated code is written for. A schema of any other one is an error.
+    pub fn database(&self) -> Result<crate::ir::Driver> {
+        match self.driver.as_str() {
+            "sqlite" => Ok(crate::ir::Driver::Sqlite),
+            "pgsql" => Ok(crate::ir::Driver::Postgres),
+            other => Err(Error::new(format!(
+                "the schema is of a {other:?} database: the generators write code for `sqlite` and `pgsql` only"
+            ))),
+        }
+    }
+
     pub fn table(&self, name: &str) -> Option<&Table> {
         // A table in the first schema wins over the same name in a later one.
         self.tables.iter().find(|t| t.name == name)
@@ -520,6 +531,28 @@ pub fn from_pgsql(conn: &PgConn, database: &str, schemas: &[String]) -> Result<D
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn another_database_is_refused_by_name() {
+        let schema = |driver: &str| -> DbSchema {
+            serde_json::from_value(serde_json::json!({
+                "schema": SCHEMA, "driver": driver, "schemas": [], "tables": [], "views": []
+            }))
+            .unwrap()
+        };
+        assert_eq!(
+            schema("sqlite").database().unwrap(),
+            crate::ir::Driver::Sqlite
+        );
+        assert_eq!(
+            schema("pgsql").database().unwrap(),
+            crate::ir::Driver::Postgres
+        );
+        for other in ["mysql", "mariadb", "sqlsrv", ""] {
+            let error = schema(other).database().unwrap_err().to_string();
+            assert!(error.contains(&format!("{other:?}")), "{error}");
+        }
+    }
 
     #[test]
     fn reads_a_sqlite_schema() {

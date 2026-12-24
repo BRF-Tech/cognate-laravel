@@ -676,7 +676,7 @@ pub async fn setelse_row(mut request: laravel::http::Request) -> laravel::Result
     let cognate_sent_data = data.all()?;
     let mut cognate_set_1_kind = crate::http::rules::opt_text("kind", data.value("kind")?)?;
     let mut cognate_has_1_kind = crate::php::json_has(&cognate_sent_data.clone(), "kind");
-    if crate::php::filter_bool(crate::http::middleware::input_text(&mut request, "ok").await?) {
+    if crate::php::filter_bool(crate::http::middleware::input_scalar(&mut request, "ok").await?) {
         cognate_set_1_kind = Some("yes".to_owned());
         cognate_has_1_kind = true;
     } else {
@@ -697,7 +697,7 @@ pub async fn setif_row(mut request: laravel::http::Request) -> laravel::Result<R
     let cognate_sent_data = data.all()?;
     let mut cognate_set_1_kind = crate::http::rules::opt_text("kind", data.value("kind")?)?;
     let mut cognate_has_1_kind = crate::php::json_has(&cognate_sent_data.clone(), "kind");
-    if crate::php::filter_bool(crate::http::middleware::input_text(&mut request, "ok").await?) {
+    if crate::php::filter_bool(crate::http::middleware::input_scalar(&mut request, "ok").await?) {
         cognate_set_1_kind = Some("branch".to_owned());
         cognate_has_1_kind = true;
     }
@@ -717,7 +717,7 @@ pub async fn setnew_row(mut request: laravel::http::Request) -> laravel::Result<
     let mut cognate_has_2_due = false;
     let mut cognate_set_1_pin = None;
     let mut cognate_set_2_due = None;
-    if crate::php::filter_bool(crate::http::middleware::input_text(&mut request, "ok").await?) {
+    if crate::php::filter_bool(crate::http::middleware::input_scalar(&mut request, "ok").await?) {
         let pin = format!("p-{}", crate::http::rules::text("name", data.value("name")?)?);
         cognate_set_1_pin = Some(pin.clone());
         cognate_has_1_pin = true;
@@ -745,91 +745,95 @@ pub async fn setread_row(mut request: laravel::http::Request) -> laravel::Result
 ///
 /// Routes: `POST api/mass/softall`.
 ///
-/// cognate: body not translated (not translated yet: Cask::all()).
-/// - Cask::all() at app/Http/Controllers/MassController.php:690: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softall_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softallRow isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Cask::query().filter(Cask::deleted_at.is_null()).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softbackRow` (app/Http/Controllers/MassController.php:659).
 ///
 /// Routes: `POST api/mass/softback`.
 ///
-/// cognate: body not translated (not translated yet: Cask::onlyTrashed()->findOrFail()).
-/// - Cask::onlyTrashed()->findOrFail() at app/Http/Controllers/MassController.php:661: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->restore() at app/Http/Controllers/MassController.php:662
-/// - undefined variable at app/Http/Controllers/MassController.php:664: `$cask`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softback_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softbackRow isn't translated (see cognate/report.json)"))
+    let mut cask = { let cognate_find_key = 2_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Cask::query().filter(Cask::deleted_at.is_not_null()).filter(Cask::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", cognate_find_ids)) } };
+    let cognate_was_cask_deleted_at = cask.deleted_at.clone();
+    cask.deleted_at = crate::php::none::<crate::clock::DbTime>();
+    if crate::php::time_changed_opt(cask.deleted_at, cognate_was_cask_deleted_at) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Cask::query().filter(Cask::id.eq(cask.id)) { deleted_at: cask.deleted_at.clone(), updated_at: cognate_now.clone() }).await?;
+        cask.updated_at = cognate_now;
+    }
+    Ok(Json(crate::php::json_finite(&(cask.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softbackanyRow` (app/Http/Controllers/MassController.php:675).
 ///
 /// Routes: `POST api/mass/softbackany`.
 ///
-/// cognate: body not translated (not translated yet: Cask::withTrashed()->findOrFail()).
-/// - Cask::withTrashed()->findOrFail() at app/Http/Controllers/MassController.php:677: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->restore() at app/Http/Controllers/MassController.php:678
-/// - undefined variable at app/Http/Controllers/MassController.php:680: `$cask`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softbackany_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softbackanyRow isn't translated (see cognate/report.json)"))
+    let mut cask = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Cask::query().filter(Cask::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", cognate_find_ids)) } };
+    let cognate_was_cask_deleted_at = cask.deleted_at.clone();
+    cask.deleted_at = crate::php::none::<crate::clock::DbTime>();
+    if crate::php::time_changed_opt(cask.deleted_at, cognate_was_cask_deleted_at) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Cask::query().filter(Cask::id.eq(cask.id)) { deleted_at: cask.deleted_at.clone(), updated_at: cognate_now.clone() }).await?;
+        cask.updated_at = cognate_now;
+    }
+    Ok(Json(crate::php::json_finite(&(cask.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softbackmissRow` (app/Http/Controllers/MassController.php:667).
 ///
 /// Routes: `POST api/mass/softbackmiss`.
 ///
-/// cognate: body not translated (not translated yet: Cask::onlyTrashed()->findOrFail()).
-/// - Cask::onlyTrashed()->findOrFail() at app/Http/Controllers/MassController.php:669: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->restore() at app/Http/Controllers/MassController.php:670
-/// - undefined variable at app/Http/Controllers/MassController.php:672: `$cask`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softbackmiss_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softbackmissRow isn't translated (see cognate/report.json)"))
+    let mut cask = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Cask::query().filter(Cask::deleted_at.is_not_null()).filter(Cask::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", cognate_find_ids)) } };
+    let cognate_was_cask_deleted_at = cask.deleted_at.clone();
+    cask.deleted_at = crate::php::none::<crate::clock::DbTime>();
+    if crate::php::time_changed_opt(cask.deleted_at, cognate_was_cask_deleted_at) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Cask::query().filter(Cask::id.eq(cask.id)) { deleted_at: cask.deleted_at.clone(), updated_at: cognate_now.clone() }).await?;
+        cask.updated_at = cognate_now;
+    }
+    Ok(Json(crate::php::json_finite(&(cask.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softbothRow` (app/Http/Controllers/MassController.php:703).
 ///
 /// Routes: `POST api/mass/softboth`.
 ///
-/// cognate: body not translated (not translated yet: ->…->get()).
-/// - ->…->get() at app/Http/Controllers/MassController.php:705: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softboth_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softbothRow isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Cask::query().order_by(Cask::id).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softcountRow` (app/Http/Controllers/MassController.php:713).
 ///
 /// Routes: `POST api/mass/softcount`.
 ///
-/// cognate: body not translated (not translated yet: Cask::count()).
-/// - Cask::count() at app/Http/Controllers/MassController.php:715: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softcount_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softcountRow isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(i64::try_from(Cask::query().filter(Cask::deleted_at.is_null()).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softfindRow` (app/Http/Controllers/MassController.php:683).
 ///
 /// Routes: `POST api/mass/softfind`.
 ///
-/// cognate: body not translated (not translated yet: Cask::find()).
-/// - Cask::find() at app/Http/Controllers/MassController.php:685: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softfind_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softfindRow isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "a": (crate::php::json_finite(&(Cask::query().filter(Cask::deleted_at.is_null()).filter(Cask::id.eq(1_i64)).first().await?))?), "b": (crate::php::json_finite(&(Cask::query().filter(Cask::deleted_at.is_null()).filter(Cask::id.eq(2_i64)).first().await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softfirstRow` (app/Http/Controllers/MassController.php:802).
 ///
 /// Routes: `POST api/mass/softfirst`.
 ///
-/// cognate: body not translated (not translated yet: Cask::firstOrCreate()).
-/// - Cask::firstOrCreate() at app/Http/Controllers/MassController.php:804: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
+/// cognate: body not translated (not translated yet: firstOrCreate() on a filtered query).
+/// - firstOrCreate() on a filtered query at app/Http/Controllers/MassController.php:804: PHP's find takes the query's clauses and its create doesn't
 /// - undefined variable at app/Http/Controllers/MassController.php:806: `$cask`
 /// - undefined variable at app/Http/Controllers/MassController.php:806: `$cask`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -841,226 +845,224 @@ pub async fn softfirst_row() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/mass/softforced`.
 ///
-/// cognate: body not translated (not translated yet: Cask::withTrashed()->findOrFail()).
-/// - Cask::withTrashed()->findOrFail() at app/Http/Controllers/MassController.php:653: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->forceDelete() at app/Http/Controllers/MassController.php:654
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softforced_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softforcedRow isn't translated (see cognate/report.json)"))
+    let cask = { let cognate_find_key = 2_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Cask::query().filter(Cask::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", cognate_find_ids)) } };
+    let _ = i64::try_from(Cask::query().filter(Cask::id.eq(cask.id)).delete().await?).unwrap_or(i64::MAX);
+    Ok(Json(serde_json::json!({ "done": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softfreshRow` (app/Http/Controllers/MassController.php:816).
 ///
 /// Routes: `POST api/mass/softfresh/{cask}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/MassController.php:816: `App\Models\Cask $cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->delete() at app/Http/Controllers/MassController.php:818
-/// - ->fresh() at app/Http/Controllers/MassController.php:820
-/// - ->fresh() at app/Http/Controllers/MassController.php:820
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn softfresh_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softfreshRow isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn softfresh_row(Params(cask_key): Params<i64>) -> laravel::Result<Response> {
+    let mut cask = match Cask::query().filter(Cask::id.eq(cask_key)).filter(Cask::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key))),
+    };
+    let cognate_deleted_at818 = crate::clock::now();
+    let _ = i64::try_from(Cask::query().filter(Cask::id.eq(cask.id)).update_values(laravel::db::Values::new().set(Cask::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at818.clone()))).set(Cask::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    cask.deleted_at = Some(crate::clock::db_time(cognate_deleted_at818.clone()));
+    cask.updated_at = Some(crate::clock::db_time(cognate_deleted_at818.clone()));
+    Ok(Json(serde_json::json!({ "at": (crate::php::json_finite(&(crate::php::must(cask.fresh().await?, "name")?.name))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softgoneRow` (app/Http/Controllers/MassController.php:637).
 ///
 /// Routes: `POST api/mass/softgone/{cask}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/MassController.php:637: `App\Models\Cask $cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->delete() at app/Http/Controllers/MassController.php:639
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn softgone_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softgoneRow isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn softgone_row(Params(cask_key): Params<i64>) -> laravel::Result<Response> {
+    let mut cask = match Cask::query().filter(Cask::id.eq(cask_key)).filter(Cask::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key))),
+    };
+    let cognate_deleted_at639 = crate::clock::now();
+    let _ = i64::try_from(Cask::query().filter(Cask::id.eq(cask.id)).update_values(laravel::db::Values::new().set(Cask::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at639.clone()))).set(Cask::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    cask.deleted_at = Some(crate::clock::db_time(cognate_deleted_at639.clone()));
+    cask.updated_at = Some(crate::clock::db_time(cognate_deleted_at639.clone()));
+    Ok(Json(serde_json::json!({ "done": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softgoneshownRow` (app/Http/Controllers/MassController.php:644).
 ///
 /// Routes: `POST api/mass/softgoneshown/{cask}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/MassController.php:644: `App\Models\Cask $cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->delete() at app/Http/Controllers/MassController.php:646
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn softgoneshown_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softgoneshownRow isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn softgoneshown_row(Params(cask_key): Params<i64>) -> laravel::Result<Response> {
+    let mut cask = match Cask::query().filter(Cask::id.eq(cask_key)).filter(Cask::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key))),
+    };
+    let cognate_deleted_at646 = crate::clock::now();
+    let _ = i64::try_from(Cask::query().filter(Cask::id.eq(cask.id)).update_values(laravel::db::Values::new().set(Cask::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at646.clone()))).set(Cask::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    cask.deleted_at = Some(crate::clock::db_time(cognate_deleted_at646.clone()));
+    cask.updated_at = Some(crate::clock::db_time(cognate_deleted_at646.clone()));
+    Ok(Json(crate::php::json_finite(&(cask.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softgroupRow` (app/Http/Controllers/MassController.php:718).
 ///
 /// Routes: `POST api/mass/softgroup`.
 ///
-/// cognate: body not translated (not translated yet: Cask::where()->get()).
-/// - Cask::where()->get() at app/Http/Controllers/MassController.php:720: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softgroup_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softgroupRow isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Cask::query().filter(Cask::deleted_at.is_null()).filter(Cask::name.eq("c1".to_owned()) | Cask::name.eq("c2".to_owned())).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softlistRow` (app/Http/Controllers/MassController.php:693).
 ///
 /// Routes: `POST api/mass/softlist`.
 ///
-/// cognate: body not translated (not translated yet: Cask::orderBy()->get()).
-/// - Cask::orderBy()->get() at app/Http/Controllers/MassController.php:695: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softlist_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softlistRow isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Cask::query().filter(Cask::deleted_at.is_null()).order_by(Cask::name).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softloadRow` (app/Http/Controllers/MassController.php:783).
 ///
 /// Routes: `POST api/mass/softload`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/MassController.php:787` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - load() of a relation that wasn't generated at app/Http/Controllers/MassController.php:787
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softload_row() -> laravel::Result<Response> {
     let crew = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Crew::query().filter(Crew::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Crew", cognate_find_ids)) } };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/MassController.php:787, isn't translated (see cognate/report.json)"));
+    Ok(Json(crate::php::json_finite(&({
+        let mut loaded = crew.clone();
+        loaded.load(Crew::casks.query(|cognate_q| cognate_q.filter(Cask::deleted_at.is_null()))).await?;
+        loaded
+    }))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softmadeRow` (app/Http/Controllers/MassController.php:759).
 ///
 /// Routes: `POST api/mass/softmade`.
 ///
-/// cognate: body not translated (not translated yet: Cask::create()).
-/// - Cask::create() at app/Http/Controllers/MassController.php:761: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softmade_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softmadeRow isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(crate::php::json_held(&(laravel::model::create!(Cask { name: "c4".to_owned(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?), &["name", "updated_at", "created_at", "id"], &["crew_id", "deleted_at"])?))?).checked()?.with_status(201))
 }
 
 /// PHP: `App\Http\Controllers\MassController@softparentRow` (app/Http/Controllers/MassController.php:790).
 ///
 /// Routes: `POST api/mass/softparent`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/MassController.php:794` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - read of a relation to a model PHP keeps at app/Http/Controllers/MassController.php:794
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softparent_row() -> laravel::Result<Response> {
     let row = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Keg::query().filter(Keg::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Keg", cognate_find_ids)) } };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/MassController.php:794, isn't translated (see cognate/report.json)"));
+    Ok(Json(serde_json::json!({ "cask": (crate::php::json_finite(&({ let cognate_of = row.clone(); match cognate_of.cask_id { Some(key) => Cask::query().filter(Cask::id.eq(key)).filter(Cask::deleted_at.is_null()).first().await?, None => None } }))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softparentwRow` (app/Http/Controllers/MassController.php:797).
 ///
 /// Routes: `POST api/mass/softparentw`.
 ///
-/// cognate: body not translated (not translated yet: with() of a relation to a model PHP keeps).
-/// - with() of a relation to a model PHP keeps at app/Http/Controllers/MassController.php:799: `Keg::cask()` -> `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softparentw_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softparentwRow isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Keg::query().with(Keg::cask.query(|cognate_q| cognate_q.filter(Cask::deleted_at.is_null()))).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softqueryRow` (app/Http/Controllers/MassController.php:723).
 ///
 /// Routes: `POST api/mass/softquery`.
 ///
-/// cognate: body not translated (not translated yet: Cask::where()->delete()).
-/// - Cask::where()->delete() at app/Http/Controllers/MassController.php:725: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softquery_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softqueryRow isn't translated (see cognate/report.json)"))
+    let _ = i64::try_from(Cask::query().filter(Cask::deleted_at.is_null()).filter(Cask::crew_id.eq(1_i64)).update_values(laravel::db::Values::new().set(Cask::deleted_at.name(), Some(crate::clock::db_time(crate::clock::now()))).set(Cask::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    Ok(Json(serde_json::json!({ "done": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softquerybkRow` (app/Http/Controllers/MassController.php:730).
 ///
 /// Routes: `POST api/mass/softquerybk`.
 ///
-/// cognate: body not translated (not translated yet: Cask::where()->restore()).
-/// - Cask::where()->restore() at app/Http/Controllers/MassController.php:732: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softquerybk_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softquerybkRow isn't translated (see cognate/report.json)"))
+    let _ = i64::try_from(Cask::query().filter(Cask::crew_id.eq(1_i64)).update_values(laravel::db::Values::new().set(Cask::deleted_at.name(), crate::php::none::<crate::clock::DbTime>()).set(Cask::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    Ok(Json(serde_json::json!({ "done": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softqueryfcRow` (app/Http/Controllers/MassController.php:737).
 ///
 /// Routes: `POST api/mass/softqueryfc`.
 ///
-/// cognate: body not translated (not translated yet: Cask::where()->forceDelete()).
-/// - Cask::where()->forceDelete() at app/Http/Controllers/MassController.php:739: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softqueryfc_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softqueryfcRow isn't translated (see cognate/report.json)"))
+    let _ = i64::try_from(Cask::query().filter(Cask::crew_id.eq(1_i64)).delete().await?).unwrap_or(i64::MAX);
+    Ok(Json(serde_json::json!({ "done": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softrelRow` (app/Http/Controllers/MassController.php:764).
 ///
 /// Routes: `POST api/mass/softrel`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/MassController.php:768` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - read of a relation to a model PHP keeps at app/Http/Controllers/MassController.php:768
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softrel_row() -> laravel::Result<Response> {
     let crew = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Crew::query().filter(Crew::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Crew", cognate_find_ids)) } };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/MassController.php:768, isn't translated (see cognate/report.json)"));
+    Ok(Json(crate::php::json_finite(&(Cask::query().filter(Cask::crew_id.eq(crew.id)).filter(Cask::deleted_at.is_null()).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softrelqRow` (app/Http/Controllers/MassController.php:771).
 ///
 /// Routes: `POST api/mass/softrelq`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/MassController.php:775` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - query on a relation to a model PHP keeps at app/Http/Controllers/MassController.php:775
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softrelq_row() -> laravel::Result<Response> {
     let crew = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Crew::query().filter(Crew::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Crew", cognate_find_ids)) } };
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/MassController.php:775, isn't translated (see cognate/report.json)"));
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Cask::query().filter(Cask::crew_id.eq(crew.id)).filter(Cask::deleted_at.is_null()).count().await?).unwrap_or(i64::MAX)))?), "all": (crate::php::json_finite(&(i64::try_from(Cask::query().filter(Cask::crew_id.eq(crew.id)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softsaveRow` (app/Http/Controllers/MassController.php:751).
 ///
 /// Routes: `POST api/mass/softsave/{cask}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/MassController.php:751: `App\Models\Cask $cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - assignment to a property or array element at app/Http/Controllers/MassController.php:753: only `$var = ...` is translated so far
-/// - ->save() at app/Http/Controllers/MassController.php:754
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn softsave_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softsaveRow isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn softsave_row(Params(cask_key): Params<i64>) -> laravel::Result<Response> {
+    let mut cask = match Cask::query().filter(Cask::id.eq(cask_key)).filter(Cask::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key))),
+    };
+    let cognate_was_cask_name = cask.name.clone();
+    cask.name = "y".to_owned();
+    if cask.name != cognate_was_cask_name {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Cask::query().filter(Cask::id.eq(cask.id)) { name: cask.name.clone(), updated_at: cognate_now.clone() }).await?;
+        cask.updated_at = cognate_now;
+    }
+    Ok(Json(crate::php::json_finite(&(cask.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softshownRow` (app/Http/Controllers/MassController.php:632).
 ///
 /// Routes: `POST api/mass/softshown/{cask}`.
 ///
-/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/MassController.php:632: `App\Models\Cask $cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn softshown_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softshownRow isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn softshown_row(Params(cask_key): Params<i64>) -> laravel::Result<Response> {
+    let cask = match Cask::query().filter(Cask::id.eq(cask_key)).filter(Cask::deleted_at.is_null()).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key))),
+    };
+    Ok(Json(crate::php::json_finite(&(cask.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softtrashRow` (app/Http/Controllers/MassController.php:698).
 ///
 /// Routes: `POST api/mass/softtrash`.
 ///
-/// cognate: body not translated (not translated yet: ->…->get()).
-/// - ->…->get() at app/Http/Controllers/MassController.php:700: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softtrash_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softtrashRow isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Cask::query().filter(Cask::deleted_at.is_not_null()).order_by(Cask::deleted_at.desc()).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softtrashedRow` (app/Http/Controllers/MassController.php:809).
 ///
 /// Routes: `POST api/mass/softtrashed`.
 ///
-/// cognate: body not translated (not translated yet: Cask::withTrashed()->findOrFail()).
-/// - Cask::withTrashed()->findOrFail() at app/Http/Controllers/MassController.php:811: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - ->trashed() at app/Http/Controllers/MassController.php:813
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softtrashed_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softtrashedRow isn't translated (see cognate/report.json)"))
+    let cask = { let cognate_find_key = 2_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Cask::query().filter(Cask::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", cognate_find_ids)) } };
+    Ok(Json(serde_json::json!({ "t": (crate::php::json_finite(&(crate::clock::at(cask.deleted_at).is_some()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softuniqueRow` (app/Http/Controllers/MassController.php:823).
@@ -1069,7 +1071,6 @@ pub async fn softtrashed_row() -> laravel::Result<Response> {
 ///
 /// cognate: body not translated (not translated yet: $request->merge()).
 /// - $request->merge() at app/Http/Controllers/MassController.php:825
-/// - $request->validate() at app/Http/Controllers/MassController.php:826
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn softunique_row() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softuniqueRow isn't translated (see cognate/report.json)"))
@@ -1079,33 +1080,28 @@ pub async fn softunique_row() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/mass/softupdate`.
 ///
-/// cognate: body not translated (not translated yet: Cask::where()->update()).
-/// - Cask::where()->update() at app/Http/Controllers/MassController.php:746: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softupdate_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softupdateRow isn't translated (see cognate/report.json)"))
+    let _ = i64::try_from(Cask::query().filter(Cask::deleted_at.is_null()).filter(Cask::crew_id.eq(1_i64)).update_values(laravel::db::Values::new().set(Cask::name.name(), "x".to_owned()).set(Cask::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    Ok(Json(serde_json::json!({ "done": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softwhereRow` (app/Http/Controllers/MassController.php:708).
 ///
 /// Routes: `POST api/mass/softwhere`.
 ///
-/// cognate: body not translated (not translated yet: Cask::where()->first()).
-/// - Cask::where()->first() at app/Http/Controllers/MassController.php:710: `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softwhere_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softwhereRow isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "a": (crate::php::json_finite(&(Cask::query().filter(Cask::deleted_at.is_null()).filter(Cask::name.eq("c2".to_owned())).first().await?))?), "n": (crate::php::json_finite(&(Cask::query().filter(Cask::deleted_at.is_null()).filter(Cask::name.eq("c2".to_owned())).exists().await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softwithRow` (app/Http/Controllers/MassController.php:778).
 ///
 /// Routes: `POST api/mass/softwith`.
 ///
-/// cognate: body not translated (not translated yet: with() of a relation to a model PHP keeps).
-/// - with() of a relation to a model PHP keeps at app/Http/Controllers/MassController.php:780: `Crew::casks()` -> `App\Models\Cask`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softwith_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softwithRow isn't translated (see cognate/report.json)"))
+    Ok(Json(crate::php::json_finite(&(Crew::query().with(Crew::casks.query(|cognate_q| cognate_q.filter(Cask::deleted_at.is_null()))).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@spreadRow` (app/Http/Controllers/MassController.php:113).
@@ -1262,18 +1258,18 @@ pub async fn updateinline_row(mut request: laravel::http::Request) -> laravel::R
     let cognate_input1 = crate::http::rules::validate::<crate::http::inputs::mass_controller_inputs::MassUpdateinlineRowInput>(&mut request, &[]).await?;
     let cognate_sent_cognate_input1 = cognate_input1.all()?;
     {
-        let cognate_v0 = crate::http::rules::text("name", cognate_input1.index("name")?)?;
+        let cognate_v0 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "name") { Some(crate::http::rules::text("name", cognate_input1.index("name")?)?) } else { None };
         let cognate_v1 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "kind") { Some(crate::http::rules::opt_text("kind", cognate_input1.index("kind")?)?) } else { None };
         let cognate_v2 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::int("qty", cognate_input1.index("qty")?)?)?) } else { None };
-        if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) {
+        if cognate_v0.clone().is_some_and(|cognate_v| cognate_v != row.name) || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
+            if let Some(cognate_v) = &cognate_v0 { cognate_update = cognate_update.name(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
             cognate_update = cognate_update.updated_at(cognate_now.clone());
             cognate_update.await?;
-            row.name = cognate_v0;
+            if let Some(cognate_v) = cognate_v0 { row.name = cognate_v; }
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
             if let Some(cognate_v) = cognate_v2 { row.qty = cognate_v; }
             row.updated_at = cognate_now;
@@ -1328,18 +1324,18 @@ pub async fn updateopen_row(mut request: laravel::http::Request) -> laravel::Res
     let data = crate::http::rules::validate::<crate::http::inputs::mass_controller_inputs::MassUpdateopenRowInput>(&mut request, &[]).await?;
     let cognate_sent_data = data.all()?;
     {
-        let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?;
+        let cognate_v0 = if crate::php::json_has(&cognate_sent_data.clone(), "name") { Some(crate::http::rules::text("name", data.index("name")?)?) } else { None };
         let cognate_v1 = if crate::php::json_has(&cognate_sent_data.clone(), "kind") { Some(crate::http::rules::opt_text("kind", data.index("kind")?)?) } else { None };
         let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
-        if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
+        if cognate_v0.clone().is_some_and(|cognate_v| cognate_v != row.name) || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
+            if let Some(cognate_v) = &cognate_v0 { cognate_update = cognate_update.name(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.ok(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
             cognate_update = cognate_update.updated_at(cognate_now.clone());
             cognate_update.await?;
-            row.name = cognate_v0;
+            if let Some(cognate_v) = cognate_v0 { row.name = cognate_v; }
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
             if let Some(cognate_v) = cognate_v2 { row.ok = cognate_v; }
             row.updated_at = cognate_now;
@@ -1380,7 +1376,7 @@ pub async fn updateset_row(mut request: laravel::http::Request) -> laravel::Resu
     let mut row = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Keg::query().filter(Keg::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Keg", cognate_find_ids)) } };
     let mut cognate_set_1_kind = crate::http::rules::opt_text("kind", data.value("kind")?)?;
     let mut cognate_has_1_kind = crate::php::json_has(&cognate_sent_data.clone(), "kind");
-    if crate::php::filter_bool(crate::http::middleware::input_text(&mut request, "ok").await?) {
+    if crate::php::filter_bool(crate::http::middleware::input_scalar(&mut request, "ok").await?) {
         cognate_set_1_kind = Some("set".to_owned());
         cognate_has_1_kind = true;
     }

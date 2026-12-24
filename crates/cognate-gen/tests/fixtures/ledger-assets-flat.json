@@ -1,0 +1,12 @@
+[
+    {
+        "method": "GET",
+        "path": "/ledger-assets",
+        "form": "",
+        "public": {
+            "build/manifest.json": "{\"_shared-Ba1.js\":{\"file\":\"assets/shared-Ba1.js\",\"name\":\"shared\",\"css\":[\"assets/shared-Cs2.css\"],\"imports\":[\"_deep-De3.js\"]},\"_deep-De3.js\":{\"file\":\"assets/deep-De3.js\",\"name\":\"deep\",\"imports\":[\"_shared-Ba1.js\"]},\"resources/css/app.css\":{\"file\":\"assets/app-Dq4.css\",\"src\":\"resources/css/app.css\",\"isEntry\":true,\"integrity\":\"sha384-abc\"},\"resources/js/app.js\":{\"file\":\"assets/app-Ef5.js\",\"name\":\"app\",\"src\":\"resources/js/app.js\",\"isEntry\":true,\"imports\":[\"_shared-Ba1.js\"],\"css\":[\"assets/app-Gh6.css\"]},\"resources/js/chart.js\":{\"file\":\"assets/chart-Ij7.js\",\"name\":\"chart\",\"src\":\"resources/js/chart.js\",\"isEntry\":true,\"imports\":[\"_deep-De3.js\"]}}"
+        },
+        "status": 200,
+        "body": "<head><link rel=\"preload\" as=\"style\" href=\"http://localhost/build/assets/app-Dq4.css\" integrity=\"sha384-abc\" /><link rel=\"preload\" as=\"style\" href=\"http://localhost/build/assets/shared-Cs2.css\" /><link rel=\"preload\" as=\"style\" href=\"http://localhost/build/assets/app-Gh6.css\" /><link rel=\"modulepreload\" as=\"script\" href=\"http://localhost/build/assets/app-Ef5.js\" /><link rel=\"modulepreload\" as=\"script\" href=\"http://localhost/build/assets/shared-Ba1.js\" /><link rel=\"stylesheet\" href=\"http://localhost/build/assets/app-Dq4.css\" integrity=\"sha384-abc\" /><link rel=\"stylesheet\" href=\"http://localhost/build/assets/shared-Cs2.css\" /><link rel=\"stylesheet\" href=\"http://localhost/build/assets/app-Gh6.css\" /><script type=\"module\" src=\"http://localhost/build/assets/app-Ef5.js\"></script></head>\n<body><link rel=\"modulepreload\" as=\"script\" href=\"http://localhost/build/assets/chart-Ij7.js\" /><link rel=\"modulepreload\" as=\"script\" href=\"http://localhost/build/assets/deep-De3.js\" /><script type=\"module\" src=\"http://localhost/build/assets/chart-Ij7.js\"></script></body>\n"
+    }
+]

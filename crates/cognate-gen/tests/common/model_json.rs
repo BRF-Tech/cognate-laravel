@@ -26,6 +26,9 @@ const EXACT: &[&str] = &[
     "stamp",
     // Relations loaded where the JSON is made, or by with(); or not in the JSON.
     "valued",
+    "berths",
+    "missing",
+    "eager",
     "inlined",
     "used",
     "plain",
@@ -61,12 +64,14 @@ const EXACT: &[&str] = &[
     "kDirect",
     "kReturned",
     "kLoad",
+    "kLoaded",
     "kSeen",
     "kUnseen",
     "kUnseenDirect",
     "kSeenDirect",
     "kMade",
     "kKind",
+    "kResource",
     "kSetLater",
     // A model returned as it is: 201 when the request created it.
     "kBack",
@@ -88,9 +93,6 @@ const EXACT: &[&str] = &[
     "kValid",
 ];
 
-/// Translated in full by the Laravel Rust target only: `count()` of a loaded relation.
-const RUST_ONLY: &[&str] = &["eager"];
-
 const LEFT_OUT: &str = "the model leaves";
 const UNCAST: &str = "write of a value that isn't text into a JSON column without a cast";
 const LOADED: &str = "JSON of a model with a relation PHP loaded on it";
@@ -111,12 +113,10 @@ const GAPS: &[(&str, &str)] = &[
     ("decrementEach", "decrementEach()"),
     ("incrementQuietly", "incrementQuietly()"),
     ("decrementQuietly", "decrementQuietly()"),
-    ("berths", LOADED),
-    ("missing", LOADED),
     ("touched", LOADED),
     ("helped", LOADED),
     ("looped", LOADED),
-    ("loaded", LOADED),
+    ("loaded", PIVOT),
     ("flags", PIVOT),
     ("ranked", PIVOT),
     ("named", PIVOT),
@@ -134,9 +134,7 @@ const GAPS: &[(&str, &str)] = &[
     ("kTxEither", CREATED),
     ("kFirst", MAYBE_NEW),
     ("kElse", MAYBE_NEW),
-    ("kLoaded", LOADED),
     ("kText", "write of a value of another type than its column"),
-    ("kResource", "new KegResource"),
     ("pMake", "a time column without a date cast"),
     ("pKey", "forceCreate()"),
     ("uMake", "a model with observers or model events"),
@@ -179,9 +177,6 @@ pub fn check(target: &str, report: &Value) -> Vec<String> {
     };
     for case in EXACT {
         unit(case, None);
-    }
-    for case in RUST_ONLY {
-        unit(case, (target == "go").then_some("laravel-go:"));
     }
     for (case, words) in GAPS {
         unit(case, Some(words));

@@ -9,57 +9,44 @@
 use laravel::prelude::*;
 
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\ShelfController@storeLabel` (app/Http/Controllers/ShelfController.php:25).
 ///
 /// Routes: `POST api/v1/shelves/label`.
 ///
-/// cognate: body not translated (not translated yet: Shelf::create()).
-/// - Shelf::create() at app/Http/Controllers/ShelfController.php:27: `App\Models\Shelf`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
-/// - undefined variable at app/Http/Controllers/ShelfController.php:29: `$shelf`
-/// - undefined variable at app/Http/Controllers/ShelfController.php:29: `$shelf`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_label() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\ShelfController@storeLabel isn't translated (see cognate/report.json)"))
+    let shelf = laravel::model::create!(Shelf { label: Some("made".to_owned()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(shelf.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ShelfController@show` (app/Http/Controllers/ShelfController.php:10).
 ///
 /// Routes: `GET|HEAD api/v1/shelves/{id}`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/ShelfController.php:12` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Shelf::findOrFail() at app/Http/Controllers/ShelfController.php:12
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShelfController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShelfController.php:12, isn't translated (see cognate/report.json)"));
+    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Shelf::query().filter(Shelf::deleted_at.is_null()).filter(Shelf::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", cognate_find_ids)) } }))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ShelfController@createdAt` (app/Http/Controllers/ShelfController.php:20).
 ///
 /// Routes: `GET|HEAD api/v1/shelves/{id}/created-at`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/ShelfController.php:22` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Shelf::findOrFail() at app/Http/Controllers/ShelfController.php:22
-/// - Shelf::findOrFail() at app/Http/Controllers/ShelfController.php:22
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn created_at(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShelfController::createdAt(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShelfController.php:22, isn't translated (see cognate/report.json)"));
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Shelf::query().filter(Shelf::deleted_at.is_null()).filter(Shelf::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", cognate_find_ids)) } }).created_at))))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ShelfController@deletedAt` (app/Http/Controllers/ShelfController.php:15).
 ///
 /// Routes: `GET|HEAD api/v1/shelves/{id}/deleted-at`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/ShelfController.php:17` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - Shelf::findOrFail() at app/Http/Controllers/ShelfController.php:17
-/// - Shelf::findOrFail() at app/Http/Controllers/ShelfController.php:17
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn deleted_at(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShelfController::deletedAt(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShelfController.php:17, isn't translated (see cognate/report.json)"));
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Shelf::query().filter(Shelf::deleted_at.is_null()).filter(Shelf::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", cognate_find_ids)) } }).deleted_at))))?) })).checked()?.into_response())
 }

@@ -10,7 +10,7 @@
 
 use std::collections::BTreeSet;
 
-use super::app::{AppE, AppS, column_of_name};
+use super::app::{AppE, AppS, column_of, column_of_name};
 use super::{E, S, T, Ty};
 use crate::ir::{self, FieldType};
 use crate::names;
@@ -278,6 +278,7 @@ impl T<'_, '_> {
                 .map(|(h, _)| h.clone()),
             E::Load { value, .. } => self.held_by(value),
             E::App(a) => match &**a {
+                AppE::ViewLoad { value, .. } => self.held_by(value),
                 AppE::Create { held, .. } => held.clone(),
                 AppE::Upsert(u) => u.held.clone(),
                 AppE::Call { function, args, .. } => {
@@ -329,6 +330,7 @@ impl T<'_, '_> {
                 .unwrap_or_default(),
             E::Load { value, .. } => self.recent_of(value),
             E::App(a) => match &**a {
+                AppE::ViewLoad { value, .. } => self.recent_of(value),
                 AppE::Create { .. } => Recent::Yes,
                 AppE::Upsert(_) => Recent::Maybe,
                 AppE::RefMut { var, .. } => self
@@ -619,6 +621,39 @@ impl T<'_, '_> {
         }
     }
 
+    /// A model given to a view: the columns it reads, by any name it reads in it, and all of them
+    /// where it calls one of the model's methods (`called`).
+    pub(super) fn held_shown(&self, of: &E, props: &BTreeSet<String>, called: bool) {
+        let Some(held) = self.held_by(of) else {
+            return;
+        };
+        let Some(m) = self.app().and_then(|a| a.model(&held.model)) else {
+            return;
+        };
+        for column in m.fields.iter().map(column_of) {
+            if called || props.contains(column) {
+                self.held_read(&held, column);
+            }
+        }
+    }
+
+    /// Whether PHP's `$x->column` is null as the create that made `$x` wasn't given the column,
+    /// whatever the table's default put in the row.
+    pub(super) fn held_null(&self, of: &E, column: &str) -> bool {
+        let Some(held) = self.held_by(of) else {
+            return false;
+        };
+        let is_column = self
+            .app()
+            .and_then(|a| a.model(&held.model))
+            .is_some_and(|m| m.fields.iter().any(|f| column_of(f) == column));
+        is_column
+            && held.why.is_none()
+            && !held.found
+            && !held.columns.is_empty()
+            && !held.columns.iter().any(|c| c == column)
+    }
+
     /// `$x->column`, `of` the translated `$x`.
     pub(super) fn held_field(&self, of: &E, column: &str) {
         if let Some(h) = self.held_by(of) {
@@ -699,6 +734,7 @@ impl T<'_, '_> {
         }
         self.returns_held.push(held);
         self.returns_recent.push(self.recent_of(v));
+        self.returns_order.push(self.load_order(v));
         if let E::Var(x, _) = v {
             self.returns_vars.insert(names::ident(x));
         }
@@ -721,6 +757,12 @@ impl T<'_, '_> {
             .reduce(Recent::or)
             .unwrap_or_default();
         loads.created = one_held(&self.returns_held, "function");
+        loads.order_shown = self.order_shown.borrow().clone();
+        loads.order = match self.returns_order.as_slice() {
+            [] => Some(Vec::new()),
+            [first, rest @ ..] if rest.iter().all(|o| o == first) => first.clone(),
+            _ => None,
+        };
     }
 }
 

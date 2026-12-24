@@ -1621,11 +1621,24 @@ func YardControllerKLoad(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/new/kLoaded`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a relation PHP loaded on it).
-// - JSON of a model with a relation PHP loaded on it at app/Http/Controllers/YardController.php:978
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerKLoaded(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go4
+	_ = row
+	cognate_go5, err := php.LoadMissing(r, row, "taps")
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoadedOne(&cognate_go5, "taps")
+	row = cognate_go5
+	return php.JSONResponse(php.Held(row, true, []string{"name", "updated_at", "created_at", "id"}, []string{"kind", "qty", "ok", "due", "opts", "state"}), 200)
 }
 
 // YardControllerKMade is PHP's `App\Http\Controllers\YardController@kMade` (app/Http/Controllers/YardController.php:1012).
@@ -1799,11 +1812,18 @@ func YardControllerKPlain(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/new/kResource`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: new KegResource).
-// - new KegResource at app/Http/Controllers/YardController.php:1023
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerKResource(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go4
+	_ = row
+	return php.JSONResponse(php.Object{{Key: "id", Value: row.ID}, {Key: "name", Value: row.Name}, {Key: "state", Value: nil}, {Key: "kind", Value: nil}}, 200)
 }
 
 // YardControllerKReturned is PHP's `App\Http\Controllers\YardController@kReturned` (app/Http/Controllers/YardController.php:834).
@@ -2279,8 +2299,7 @@ func YardControllerRanked(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/ports/{id}/berths`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:529` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerBerths(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -2297,18 +2316,40 @@ func YardControllerBerths(r *web.Request, params []string) *web.Response {
 	}
 	port := cognate_go3
 	_ = port
-	return php.NotTranslated()
+	cognate_go4, err := php.Load(r, port, "berths")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_port_1 := cognate_go4
+	_ = cognate_port_1
+	return php.JSONResponse(cognate_port_1, 200)
 }
 
 // YardControllerEager is PHP's `App\Http\Controllers\YardController@eager` (app/Http/Controllers/YardController.php:555).
 //
 // Routes: `GET|HEAD api/ports/{id}/eager`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level expression (body_app): AppE::Coll
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerEager(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\YardController::eager(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Port]().With("berths"), cognate_go2, cognate_go2, "App\\Models\\Port")
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoadedOne(&cognate_go3, "berths")
+	port := cognate_go3
+	_ = port
+	count := int64(len(port.Berths))
+	_ = count
+	return php.JSONResponse(php.Object{{Key: "count", Value: count}, {Key: "port", Value: port}}, 200)
 }
 
 // YardControllerHelped is PHP's `App\Http\Controllers\YardController@helped` (app/Http/Controllers/YardController.php:563).
@@ -2393,24 +2434,10 @@ func YardControllerLazy(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/ports/{id}/loaded`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:1100` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: the Laravel Go target can't render this body yet:
+// - loading a relation of this kind: App\Models\Port::flags
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func YardControllerLoaded(r *web.Request, params []string) *web.Response {
-	id_text := params[0]
-	_ = id_text
-	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\YardController::loaded(): Argument #1 ($id) must be of type int, string given")
-	if err != nil {
-		return web.Fail(err)
-	}
-	id := cognate_go1
-	_ = id
-	cognate_go2 := id
-	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Port](), cognate_go2, cognate_go2, "App\\Models\\Port")
-	if err != nil {
-		return web.Fail(err)
-	}
-	port := cognate_go3
-	_ = port
 	return php.NotTranslated()
 }
 
@@ -2418,8 +2445,7 @@ func YardControllerLoaded(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/ports/{id}/missing`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:537` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerMissing(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -2436,7 +2462,13 @@ func YardControllerMissing(r *web.Request, params []string) *web.Response {
 	}
 	port := cognate_go3
 	_ = port
-	return php.NotTranslated()
+	cognate_go4, err := php.Load(r, port, "berths")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_port_1 := cognate_go4
+	_ = cognate_port_1
+	return php.JSONResponse(php.Object{{Key: "port", Value: cognate_port_1}}, 200)
 }
 
 // YardControllerPlain is PHP's `App\Http\Controllers\YardController@plain` (app/Http/Controllers/YardController.php:601).
@@ -2460,6 +2492,12 @@ func YardControllerPlain(r *web.Request, params []string) *web.Response {
 	}
 	port := cognate_go3
 	_ = port
+	cognate_go4, err := php.LoadMissing(r, port, "berths")
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoadedOne(&cognate_go4, "berths")
+	port = cognate_go4
 	return php.JSONResponse(php.Object{{Key: "name", Value: port.Name}}, 200)
 }
 
@@ -2467,10 +2505,30 @@ func YardControllerPlain(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/ports/{id}/touched`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level expression (body_app): AppE::Coll
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:552` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func YardControllerTouched(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\YardController::touched(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Port](), cognate_go2, cognate_go2, "App\\Models\\Port")
+	if err != nil {
+		return web.Fail(err)
+	}
+	port := cognate_go3
+	_ = port
+	cognate_go4, err := php.Get(r, model.Query[models.Berth]().Where("port_id", "=", port.ID).WhereNotNull("port_id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	count := int64(len(cognate_go4))
+	_ = count
 	return php.NotTranslated()
 }
 
@@ -2495,11 +2553,13 @@ func YardControllerUsed(r *web.Request, params []string) *web.Response {
 	}
 	port := cognate_go3
 	_ = port
-	cognate_go4, err := php.Get(r, model.Query[models.Berth]().Where("port_id", "=", port.ID).WhereNotNull("port_id"))
+	cognate_go4, err := php.LoadMissing(r, port, "berths")
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "name", Value: port.Name}, {Key: "berths", Value: cognate_go4}}, 200)
+	php.MarkLoadedOne(&cognate_go4, "berths")
+	port = cognate_go4
+	return php.JSONResponse(php.Object{{Key: "name", Value: port.Name}, {Key: "berths", Value: port.Berths}}, 200)
 }
 
 // YardControllerValued is PHP's `App\Http\Controllers\YardController@valued` (app/Http/Controllers/YardController.php:540).

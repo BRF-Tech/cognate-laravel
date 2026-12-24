@@ -11,6 +11,26 @@ use laravel::db::{self, Transaction};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
+        .create("anchors", |table| {
+            table.id();
+            table.big_integer("barge_id");
+            table.string("name");
+        })
+        .await?;
+    tx.schema()
+        .create("badges", |table| {
+            table.id();
+            table.big_integer("crew_id").nullable();
+            table.big_integer("giver_id");
+        })
+        .await?;
+    tx.schema()
+        .create("barge_port", |table| {
+            table.big_integer("barge_id");
+            table.big_integer("port_id");
+        })
+        .await?;
+    tx.schema()
         .create("barges", |table| {
             table.id();
             table.string("name");
@@ -19,8 +39,51 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("books", |table| {
+            table.id();
+            table.big_integer("shelf_id").nullable();
+            table.string("title");
+            table.big_integer("pages");
+            table.big_integer("copies").default(1);
+            table.string("stock").default("in");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("chests", |table| {
             table.id();
+            table.string("name");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("crews", |table| {
+            table.id();
+            table.big_integer("barge_id");
+            table.string("name");
+            table.timestamp("deleted_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("ports", |table| {
+            table.id();
+            table.string("name");
+        })
+        .await?;
+    tx.schema()
+        .create("rooms", |table| {
+            table.id();
+            table.string("name");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("shelves", |table| {
+            table.id();
+            table.big_integer("room_id").nullable();
             table.string("name");
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();

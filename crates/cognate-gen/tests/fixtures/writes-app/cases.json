@@ -89,7 +89,7 @@
   {"group": "fills", "case": "narrowSoughtNew", "what": "a key outside `$fillable` in firstOrNew()'s find, which keeps it", "expect": "exact", "go": "gap"},
   {"group": "fills", "case": "narrowLocal", "what": "a key outside `$fillable`, from a local variable", "expect": "exact"},
   {"group": "fills", "case": "narrowComputed", "what": "a key outside `$fillable`, whose value writes a row", "expect": "gap"},
-  {"group": "fills", "case": "narrowForced", "what": "a key outside `$fillable`: forceFill() keeps it", "expect": "exact", "go": "gap"},
+  {"group": "fills", "case": "narrowForced", "what": "a key outside `$fillable`: forceFill() keeps it", "expect": "exact"},
   {"group": "fills", "case": "narrowForceCreate", "what": "a key outside `$fillable`: forceCreate() keeps it", "expect": "gap"},
   {"group": "fills", "case": "narrowMass", "what": "a key outside `$fillable`: a query's update([..]) keeps it", "expect": "exact"},
   {"group": "fills", "case": "narrowSet", "what": "a key outside `$fillable`: an assignment keeps it", "expect": "exact"},

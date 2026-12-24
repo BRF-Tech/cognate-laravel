@@ -1,0 +1,21 @@
+{% filter php_ltrim %}{% from "components/layout.html" import x_layout %}{% call x_layout(title="New &amp; empty") %}
+    {% if (php_errors("any"))|php_truthy %}        <p>{{ (php_errors("count"))|php }}: {{ (php_errors("first"))|php }}</p>
+        <ul>
+            {% for error in (php_errors("all"))|php_values %}                <li>{{ (error)|php }}</li>
+            {% endfor %}        </ul>
+    {% endif %}    <p>{{ (php_nl2br(php_e(note)))|php|safe }}</p>
+    <p>{{ (cognate_given("input.tab"))|php|safe }}|{{ ("<b class=\"x\" title='y'>A &amp; B & C</b>")|php|safe }}|{{ ("<b class=\"x\" title='y'>A &amp; B & C</b>")|php }}</p>
+    <p>{{ ("<i>\"R\" & 'D'</i>")|php|safe }}|{{ (cognate_given("input.tab"))|php|safe }}</p>
+    <p>{{ (kinds)|php_json|safe }} {{ (note)|php_json|safe }} {{ (cognate_given("input.tab"))|php_json|safe }} {{ ((note)|php_json_plain)|php }}</p>
+    <p>{{ (kinds)|php_js|safe }} {{ (note)|php_js|safe }} {{ (cognate_given("input.tab"))|php_js|safe }}</p>
+    <p>{{ (php_limit(note, 28, "..."))|php }}, {{ (php_limit(note, 5, ">"))|php }}, {{ (php_limit(note, 100, "..."))|php }}</p>
+    <p>{{ (cognate_given("input.tab"))|php }} {{ (cognate_given("input.tab.Str(\"no \\\"tab\\\"\")"))|php }} {{ (cognate_given("query.tab"))|php }}</p>
+    <form method="POST" action="{{ (url("/ledger"))|php }}">
+        <input name="name" value="{{ (old("name", "none"))|php }}">
+        {% if php_errors("has", "name") %}{% with message = php_errors("first", "name") %}            <span>{{ (message)|php }}</span>
+        {% endwith %}{% endif %}        <select name="kind">
+            {% for kind in (kinds)|php_values %}                <option value="{{ (kind)|php }}" {% if php_compare("==", old("kind"), kind) %}selected{% endif %}>{{ (kind)|php }}</option>
+            {% endfor %}        </select>
+        {% if (php_errors("has", "kind"))|php_truthy %}            <span>{{ (php_errors("first", "kind"))|php }}</span>
+        {% endif %}    </form>
+{% endcall %}{% endfilter %}

@@ -184,6 +184,7 @@ impl T<'_, '_> {
         if !matches!(field.ty, FieldType::Enum(_)) || field.nullable {
             return None;
         }
+        self.held_field(&m, column);
         Some(Some((
             E::Console(Box::new(ConsoleE::EnumValue {
                 model: m,

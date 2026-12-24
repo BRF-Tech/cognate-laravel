@@ -101,3 +101,24 @@ func TestRowRulesOnPostgreSQL(t *testing.T) {
 	}
 	checkRowRules(t, 3, url, postgres.Driver, arrayInUnique)
 }
+
+// current_password: the hash is PHP's (password_hash()), the message Laravel's own.
+func TestCurrentPassword(t *testing.T) {
+	const hash = "$2y$04$sYPRp0L75v7aI0Hay8/04./sYjhpyZKFAaT3gJ.nKqoep0PsXlnJe"
+	set := php.RuleSet{Fields: []php.RuleField{{
+		Key: "password", Rules: []string{"required", "current_password"}, Ignoring: map[int]php.RuleIgnoring{1: {}},
+	}}}
+	for _, c := range []struct{ hash, sent, want string }{
+		{hash, "correct horse", ""},
+		{hash, "Correct horse", `Illuminate\Validation\ValidationException`},
+		// Nobody is logged in.
+		{"", "correct horse", `Illuminate\Validation\ValidationException`},
+		{"$2a$" + hash[4:], "correct horse", php.NotTranslatedClass},
+	} {
+		_, err := set.Check(t.Context(), php.Object{{Key: "password", Value: c.sent}}, c.hash)
+		raised, isPHP := errors.AsType[*php.Exception](err)
+		if c.want == "" && err != nil || c.want != "" && (!isPHP || !raised.InstanceOf(c.want)) {
+			t.Errorf("%q of %q: %v, want %q", c.sent, c.hash, err, c.want)
+		}
+	}
+}

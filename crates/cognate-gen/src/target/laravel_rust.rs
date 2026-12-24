@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::{OutFile, Target};
+use crate::body::redirect::Flash;
 use crate::body::{Absent, Body, E, HParam, InputRead, QueryEnd, S, Ty};
 use crate::ir::*;
 use crate::names::{self, raw_string_literal, string_literal as lit};
@@ -17,6 +18,8 @@ mod app_code;
 mod console;
 #[path = "errors.rs"]
 mod error_callbacks;
+#[path = "login.rs"]
+mod login;
 #[path = "services.rs"]
 pub mod services;
 #[path = "upsert.rs"]
@@ -234,10 +237,22 @@ impl Target for LaravelRust {
             ),
         );
         let php_input = carries_php_input(app);
+        let login = login::module(app);
         add(
             "src/http/mod.rs",
             format!(
-                "{HEADER}\npub mod handlers;\npub mod inputs;\npub mod middleware;\n{}",
+                "{HEADER}\n{}pub mod handlers;\npub mod inputs;\n{}pub mod middleware;\n{}{}",
+                if carries_flash(app) {
+                    "pub mod flash;\n"
+                } else {
+                    ""
+                },
+                if login.is_some() {
+                    "pub mod login;\n"
+                } else {
+                    ""
+                },
+                if app.pages { "pub mod page;\n" } else { "" },
                 match (php_input, app.inputs.is_empty()) {
                     (true, false) => "pub mod php_input;\npub mod rules;\n",
                     (true, true) => "pub mod php_input;\n",
@@ -248,8 +263,33 @@ impl Target for LaravelRust {
         if php_input {
             add("src/http/php_input.rs", php_input_rs(app));
             if !app.inputs.is_empty() {
-                add("src/http/rules.rs", rules_rs(app));
+                add(
+                    "src/http/rules.rs",
+                    super::bridge::first_refusal(app, &rules_rs(app)),
+                );
             }
+        }
+        if let Some(login) = login {
+            add("src/http/login.rs", login);
+        }
+        if app.pages {
+            add(
+                "src/http/page.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/page.rs")
+                ),
+            );
+        }
+        if carries_flash(app) {
+            add(
+                "src/http/flash.rs",
+                format!(
+                    "{HEADER}\n{}{}",
+                    include_str!("../../templates/laravel-rust/flash.rs"),
+                    include_str!("../../templates/laravel-rust/query_string.rs")
+                ),
+            );
         }
         add("src/http/handlers/mod.rs", handlers_mod(app));
         if !app.dispatchers.is_empty() {
@@ -358,9 +398,10 @@ impl Target for LaravelRust {
                 let tests = views
                     .find("\n#[cfg(test)]\nmod tests")
                     .unwrap_or(views.len());
+                let major = format!("LARAVEL_MAJOR: Option<u64> = {:?};", app.laravel_major);
                 format!(
                     "{}\n{}{}",
-                    &views[..tests],
+                    views[..tests].replacen("LARAVEL_MAJOR: Option<u64> = None;", &major, 1),
                     include_str!("../../templates/laravel-rust/view_compare.rs"),
                     &views[tests..]
                 )
@@ -1137,6 +1178,9 @@ fn php_rs(app: &App) -> String {
         s.push_str(include_str!("../../templates/laravel-rust/sqlite_date.rs"));
     } else {
         s.push_str("\npub type DateColumn = laravel::time::civil::Date;\n");
+        if app.models.iter().any(|m| m.fields.iter().any(date_cast)) {
+            s.push_str(include_str!("../../templates/laravel-rust/date_cast.rs"));
+        }
     }
     s.push_str(php_rt_section("Numeric strings"));
     s.push_str(php_rt_section("Float formatting"));
@@ -1332,6 +1376,9 @@ fn errors_rs(app: &App) -> String {
     if json.is_some() {
         s.push_str("    if let Some(json) = error_json(&e, &response, request) {\n        return crate::route_check::miss_cache_headers(error, request, false, json);\n    }\n");
     }
+    if json.is_some() {
+        s.push_str("    // A form that isn't valid (`Handler::invalid`): the redirect back, with PHP's page.\n    if e.is(VALIDATION_EXCEPTION[0]) && response.status().is_redirection() {\n        return crate::php::redirect_with_page(response);\n    }\n");
+    }
     if pages.is_some() {
         s.push_str("    let page = page_headers(&e, request, page(&e, response, request));\n    crate::route_check::miss_cache_headers(error, request, true, page)\n}\n\n");
     } else if json.is_some() {
@@ -1492,7 +1539,12 @@ fn guest(app: &App) -> (String, String) {
         Some(login) => (
             String::new(),
             format!(
-                "    // A guest (`Handler::unauthenticated`): JSON, or the redirect to the `login` route.\n    if e.is(AUTHENTICATION_EXCEPTION[0]) {{\n        let answer = if !should_render_json(&e, request) {{\n            crate::php::redirect_response(laravel::url::to({}), 302).ok()\n        }} else if !expects_json(request) {{\n            Some(unauthenticated_json(&e))\n        }} else {{\n            None\n        }};\n        if let Some(answer) = answer {{\n            return crate::route_check::miss_cache_headers(error, request, false, answer);\n        }}\n    }}\n",
+                "    // A guest (`Handler::unauthenticated`): JSON, or the redirect to the `login` route.\n    if e.is(AUTHENTICATION_EXCEPTION[0]) {{\n        let answer = if !should_render_json(&e, request) {{\n{}            crate::php::redirect_response(laravel::url::to({}), 302).ok()\n        }} else if !expects_json(request) {{\n            Some(unauthenticated_json(&e))\n        }} else {{\n            None\n        }};\n        if let Some(answer) = answer {{\n            return crate::route_check::miss_cache_headers(error, request, false, answer);\n        }}\n    }}\n",
+                if carries_flash(app) {
+                    "            crate::http::flash::remember_intended(request, !expects_json(request));\n"
+                } else {
+                    ""
+                },
                 lit(login)
             ),
         ),
@@ -1796,6 +1848,11 @@ fn field_type(t: &FieldType) -> String {
     }
 }
 
+/// A `date` column with its cast, which PHP's JSON shows as a time.
+fn date_cast(f: &Field) -> bool {
+    f.ty == FieldType::Date && f.uncast_time.is_none()
+}
+
 fn model(app: &App, m: &Model) -> String {
     let mut uses: BTreeSet<&str> = BTreeSet::new();
     let mut model_uses: BTreeSet<&str> = BTreeSet::from(["model"]);
@@ -1922,9 +1979,18 @@ fn model(app: &App, m: &Model) -> String {
         }
         if f.hidden {
             s.push_str("    #[serde(skip)]\n");
-        } else if let Some(col) = &f.column {
-            // PHP's JSON names the column.
-            let _ = writeln!(s, "    #[serde(rename = {})]", lit(col));
+        } else {
+            if let Some(col) = &f.column {
+                // PHP's JSON names the column.
+                let _ = writeln!(s, "    #[serde(rename = {})]", lit(col));
+            }
+            match app.driver {
+                Driver::Postgres if date_cast(f) => {
+                    s.push_str("    #[serde(serialize_with = \"crate::php::date_cast_json\")]\n")
+                }
+                // `SqliteDate` writes the time itself.
+                Driver::Postgres | Driver::Sqlite => {}
+            }
         }
         let ty = match (&f.ty, app.driver) {
             (_, Driver::Sqlite) if f.sqlite_tiny => {
@@ -2374,17 +2440,42 @@ fn middleware_mod(app: &App) -> String {
 const MIDDLEWARE_INPUT: &str = r#"
 /// `$request->input($key)` as PHP reads it after its global `TrimStrings` and
 /// `ConvertEmptyStringsToNull`: [`input_value`], text trimmed, `None` when it is missing, empty
-/// or not a scalar.
+/// or null. `false`, a list or an object answers 501: PHP keeps it, and it must not pass for a
+/// null.
+#[allow(dead_code)]
 pub async fn input_text(
     request: &mut laravel::http::Request,
     key: &str,
 ) -> laravel::Result<Option<String>> {
-    Ok(match input_value(request, key).await? {
-        Some(serde_json::Value::String(s)) => Some(s),
-        Some(serde_json::Value::Number(n)) => Some(n.to_string()),
-        Some(serde_json::Value::Bool(true)) => Some("1".to_owned()),
+    match input_value(request, key).await? {
+        Some(
+            serde_json::Value::Bool(false)
+            | serde_json::Value::Array(_)
+            | serde_json::Value::Object(_),
+        ) => Err(crate::php::not_translated(format!(
+            "`false`, a list or an object sent as `{key}`, which the app reads as text"
+        ))),
+        value => Ok(scalar_text(value)),
+    }
+}
+
+/// [`input_text`] where PHP takes `false`, a list and an object as no text
+/// (`$request->boolean()`).
+#[allow(dead_code)]
+pub async fn input_scalar(
+    request: &mut laravel::http::Request,
+    key: &str,
+) -> laravel::Result<Option<String>> {
+    Ok(scalar_text(input_value(request, key).await?))
+}
+
+fn scalar_text(value: Option<serde_json::Value>) -> Option<String> {
+    match value? {
+        serde_json::Value::String(s) => Some(s),
+        serde_json::Value::Number(n) => Some(n.to_string()),
+        serde_json::Value::Bool(true) => Some("1".to_owned()),
         _ => None,
-    })
+    }
 }
 
 /// `$request->input($key)`'s value, `None` when the request doesn't have the key: PHP's
@@ -2536,19 +2627,29 @@ pub fn has_attribute(request: &laravel::http::Request, name: &str) -> bool {
 }
 
 /// `$request->query($key)` as PHP reads it after its global `TrimStrings` and
-/// `ConvertEmptyStringsToNull`: `None` when missing or empty.
-pub fn query_text(request: &laravel::http::Request, key: &str) -> Option<String> {
+/// `ConvertEmptyStringsToNull`: `None` when missing or empty. A list (`key[]=..`) answers 501.
+pub fn query_text(request: &laravel::http::Request, key: &str) -> laravel::Result<Option<String>> {
     let query = request.uri().query().unwrap_or("");
     let mut found = None;
+    let mut list = false;
     for pair in query.split('&') {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        if query_decode(k) == key {
+        let name = query_decode(k);
+        if name == key {
             found = Some(query_decode(v));
+            list = false;
+        } else if name.strip_prefix(key).is_some_and(|rest| rest.starts_with('[')) {
+            list = true;
         }
     }
-    found
+    if list {
+        return Err(crate::php::not_translated(format!(
+            "a list sent as `{key}`, which the app reads as text"
+        )));
+    }
+    Ok(found
         .map(|s| crate::php::trimmed(key, &s).to_owned())
-        .filter(|s| !s.is_empty())
+        .filter(|s| !s.is_empty()))
 }
 
 fn query_decode(s: &str) -> String {
@@ -2612,27 +2713,29 @@ fn middleware_translated(m: &MiddlewareStub, stmts: &[S]) -> String {
     s
 }
 
+/// Whether a block gives the variable `name` another value.
+fn assigns(stmts: &[S], name: &str) -> bool {
+    stmts.iter().any(|s| match s {
+        S::Assign { name: n, .. } => n == name,
+        S::If {
+            branches,
+            otherwise,
+        } => {
+            branches.iter().any(|(_, b)| assigns(b, name))
+                || otherwise.as_deref().is_some_and(|o| assigns(o, name))
+        }
+        S::LetSome { otherwise, .. } => assigns(otherwise, name),
+        S::InTenant { body, .. } | S::ForEach { body, .. } => assigns(body, name),
+        _ => false,
+    })
+}
+
 /// A translated middleware with parameters: a struct that holds the text a route gives
 /// (`Class:admin,strict` → `Struct(&["admin", "strict"])`), bound to `handle()`'s parameters by
 /// position. A parameter the route doesn't give takes its PHP default; without one, PHP's
 /// `ArgumentCountError` is a `500`. Text past the last parameter is ignored, as PHP ignores extra
 /// arguments.
 fn middleware_with_params(mut s: String, m: &MiddlewareStub, stmts: &[S]) -> String {
-    fn assigns(stmts: &[S], name: &str) -> bool {
-        stmts.iter().any(|s| match s {
-            S::Assign { name: n, .. } => n == name,
-            S::If {
-                branches,
-                otherwise,
-            } => {
-                branches.iter().any(|(_, b)| assigns(b, name))
-                    || otherwise.as_deref().is_some_and(|o| assigns(o, name))
-            }
-            S::LetSome { otherwise, .. } => assigns(otherwise, name),
-            S::InTenant { body, .. } | S::ForEach { body, .. } => assigns(body, name),
-            _ => false,
-        })
-    }
     let name = names::type_name(names::basename(&m.php_class));
     let _ = writeln!(
         s,
@@ -2830,7 +2933,7 @@ fn strings(list: &[String]) -> String {
 /// Whether the input says who may submit it with `#[validate(..)]` (no `authorize` function).
 fn attribute_auth(a: &Authorization) -> bool {
     match a {
-        Authorization::Authenticated { .. } => true,
+        Authorization::Authenticated { .. } | Authorization::FormRequest { .. } => true,
         Authorization::Decided { answer, .. } => answer != "middleware",
         _ => false,
     }
@@ -3056,6 +3159,18 @@ fn input_module(m: &InputModule, lines: Option<&str>) -> String {
                     routes.join(", ")
                 );
             }
+            Authorization::FormRequest { class, authorize } => {
+                let _ = match authorize {
+                    Some(at) => writeln!(
+                        s,
+                        "///\n/// cognate: who may submit it is `{class}::authorize()`'s answer ({at}), which the handler asks\n/// before these rules run."
+                    ),
+                    None => writeln!(
+                        s,
+                        "///\n/// cognate: `{class}` has no `authorize()`, so Laravel lets every request through."
+                    ),
+                };
+            }
             Authorization::Decided {
                 id,
                 by,
@@ -3087,6 +3202,7 @@ fn input_module(m: &InputModule, lines: Option<&str>) -> String {
             Authorization::Decided { answer, .. } if answer == "authenticated" => {
                 s.push_str("#[validate(authenticated)]\n");
             }
+            Authorization::FormRequest { .. } => s.push_str("#[validate(anyone)]\n"),
             Authorization::Decided { answer, .. } if answer == "anyone" => {
                 s.push_str("#[validate(anyone)]\n");
             }
@@ -3209,6 +3325,11 @@ fn handler_module(app: &App, m: &HandlerModule) -> String {
             Body::Translated(t) => match &t.cut {
                 None => {
                     s.push_str("///\n/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.\n");
+                    // A body that always refuses (a form request's `authorize()` that returns
+                    // false) reads nothing of the request.
+                    if matches!(t.stmts.as_slice(), [S::Abort(_) | S::AbortWith(..)]) {
+                        s.push_str("#[allow(unused_variables, unused_mut)]\n");
+                    }
                     s.push_str(&translated(h, t));
                 }
                 Some(cut) => {
@@ -3421,6 +3542,45 @@ fn takes_request(app: &App, module: &str, function: &str) -> bool {
         .flat_map(|m| m.handlers.iter().chain(&m.helpers))
         .filter(|h| h.function == function)
         .any(|h| reads_request(&h.body))
+}
+
+/// What a redirect leaves in the session (`src/http/flash.rs`).
+fn flash_stmt(flash: &Flash) -> String {
+    match flash {
+        Flash::With { key, value } => format!(
+            "    crate::http::flash::with(&request, {}, &{})?;\n",
+            lit(key),
+            expr(value)
+        ),
+        Flash::Errors(fields) => {
+            let fields: Vec<String> = fields
+                .iter()
+                .map(|(key, messages)| {
+                    let list: Vec<String> = messages
+                        .iter()
+                        .map(|m| format!("{}.to_string()", expr(m)))
+                        .collect();
+                    format!("({}, vec![{}])", lit(key), list.join(", "))
+                })
+                .collect();
+            format!(
+                "    crate::http::flash::errors(&request, vec![{}])?;\n",
+                fields.join(", ")
+            )
+        }
+        Flash::Input(only) => {
+            let only = only.as_ref().map_or("None".to_owned(), |keys| {
+                let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
+                format!("Some(&[{}])", keys.join(", "))
+            });
+            format!("    crate::http::flash::input(&mut request, {only}).await?;\n")
+        }
+    }
+}
+
+/// Whether a handler's redirect reads or writes the session: the crate gets `src/http/flash.rs`.
+fn carries_flash(app: &App) -> bool {
+    app.redirect_session && !super::bridge::php_session_used(app)
 }
 
 fn reads_request(body: &Body) -> bool {
@@ -4063,6 +4223,7 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
     match handler.map(|h| &h.body) {
         Some(Body::Translated(t)) => {
             let mut args = Vec::new();
+            let mut read = Vec::new();
             for p in &t.params {
                 match p {
                     HParam::Params(list) => {
@@ -4113,6 +4274,7 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
                             }
                             vals.push(var);
                         }
+                        read.extend(vals.iter().cloned());
                         if vals.len() == 1 {
                             args.push(format!("Params({})", vals[0]));
                         } else {
@@ -4122,7 +4284,12 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
                     HParam::Locale { .. } => {
                         args.push(format!("{}.clone()", crate::body::LOCALE_VAR))
                     }
+                    // A handler that logs in or out takes the request too.
+                    HParam::Guard { .. } => {}
                     HParam::Valid { .. } | HParam::Request { .. } => {
+                        for var in &read {
+                            let _ = writeln!(s, "        let _ = {var};");
+                        }
                         let _ = writeln!(
                             s,
                             "        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.\n        return Err({});",
@@ -4541,6 +4708,7 @@ fn rust_ty(t: &Ty) -> String {
         Ty::Record(fqn) => crate::body::app::record_type(fqn),
         Ty::Php(_) => "crate::php_rt::Value".into(),
         Ty::Groups(m) => format!("Vec<(serde_json::Value, Vec<{m}>)>"),
+        Ty::Page(m) => format!("Vec<{m}>"),
     }
 }
 
@@ -4772,6 +4940,10 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
                     names::ident(var)
                 );
             }
+            HParam::Guard { model } => args.push(format!(
+                "{}: laravel::auth::Auth<{model}>",
+                crate::body::login::GUARD_VAR
+            )),
             HParam::Request { mutable } => args.push(format!(
                 "{}request: laravel::http::Request",
                 if *mutable { "mut " } else { "" }
@@ -4893,7 +5065,19 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
             let _ = writeln!(s, "{ind}}}");
         }
         S::ForEach { var, iter, body } => {
-            let _ = writeln!(s, "{ind}for {} in {} {{", names::ident(var), expr(iter));
+            let mutable = if assigns(body, var) {
+                // PHP may set the variable and not read it again.
+                let _ = writeln!(s, "{ind}#[allow(unused_assignments)]");
+                "mut "
+            } else {
+                ""
+            };
+            let _ = writeln!(
+                s,
+                "{ind}for {mutable}{} in {} {{",
+                names::ident(var),
+                expr(iter)
+            );
             for b in body {
                 stmt(s, b, depth + 1);
             }
@@ -5194,8 +5378,9 @@ fn top(e: &E) -> String {
 
 /// Code without the parentheses around the whole of it (an argument, a statement's value):
 /// Rust warns about them (`unused_parens`), and generated code builds with warnings denied.
+/// The unit value, a variable that holds PHP's null, keeps its own.
 fn bare(s: String) -> String {
-    if s.starts_with('(') && s.ends_with(')') {
+    if s != "()" && s.starts_with('(') && s.ends_with(')') {
         // Only when the outer pair encloses the whole expression.
         let mut depth = 0i32;
         for (i, c) in s.char_indices() {
@@ -5231,12 +5416,24 @@ fn response(e: &E) -> String {
                 format!("{body}.with_status({status})")
             }
         }
-        E::Redirect { to, status } => {
+        E::Redirect { to, status, flash } => {
             // PHP's `redirect('/path')` answers with an absolute `Location`; so does `url::to`.
             let target = match &**to {
                 // `redirect()->away($path)`: the `Location` is the path as given.
                 E::Func(name, args) if name == "redirect_away" && args.len() == 1 => {
                     format!("{}.to_string()", expr(&args[0]))
+                }
+                E::Func(name, _) if name == crate::body::redirect::BACK => {
+                    "crate::http::flash::previous(&request)".to_owned()
+                }
+                E::Func(name, args)
+                    if name == crate::body::redirect::INTENDED && args.len() == 1 =>
+                {
+                    let fallback = match &args[0] {
+                        E::Str(path) => lit(path),
+                        other => format!("&{}", expr(other)),
+                    };
+                    format!("crate::http::flash::intended(&request, {fallback})?")
                 }
                 E::Str(path) => format!("laravel::url::to({})", lit(path)),
                 // `url::to` leaves a full URL as it is, like PHP's `url()`.
@@ -5245,7 +5442,14 @@ fn response(e: &E) -> String {
             // v0.11: Laravel's `Redirector` answers with Symfony's `RedirectResponse`: the HTML
             // page its `setTargetUrl()` writes and `text/html; charset=utf-8`, where
             // laravel-rust's `Redirect` has no body (`crate::php::redirect_response`).
-            format!("crate::php::redirect_response({target}, {status})?")
+            if flash.is_empty() {
+                return format!("crate::php::redirect_response({target}, {status})?");
+            }
+            let mut s = format!("{{\n    let cognate_to = {target};\n");
+            for f in flash {
+                s.push_str(&flash_stmt(f));
+            }
+            s + &format!("    crate::php::redirect_response(cognate_to, {status})?\n}}")
         }
         E::NoContent => "laravel::http::NoContent.into_response()".to_owned(),
         E::View {
@@ -5616,13 +5820,22 @@ fn expr(e: &E) -> String {
             class,
             key,
             column,
+            soft,
         } => {
             let k = expr(key);
+            let kept = if *soft {
+                format!(".filter({model}::deleted_at.is_null())")
+            } else {
+                String::new()
+            };
             // PHP's binding on another column: `where(column, text)->first()`.
             let found = match column {
-                None => format!("{model}::find({k})"),
+                None if !soft => format!("{model}::find({k})"),
+                None => {
+                    format!("{model}::query().filter({model}::id.eq({k})){kept}.first()")
+                }
                 Some(c) => format!(
-                    "{model}::query().filter({model}::{}.eq({k})).first()",
+                    "{model}::query().filter({model}::{}.eq({k})){kept}.first()",
                     crate::names::ident(c)
                 ),
             };
@@ -5680,8 +5893,18 @@ fn expr(e: &E) -> String {
             model,
             value,
             relations,
+            soft,
         } => {
-            let rels: Vec<String> = relations.iter().map(|r| format!("{model}::{r}")).collect();
+            let soft = soft.as_deref().unwrap_or_default();
+            let rels: Vec<String> = relations
+                .iter()
+                .map(|r| match soft.iter().find(|(path, _)| path == r) {
+                    Some((_, target)) => format!(
+                        "{model}::{r}.query(|cognate_q| cognate_q.filter({target}::deleted_at.is_null()))"
+                    ),
+                    None => format!("{model}::{r}"),
+                })
+                .collect();
             let arg = if rels.len() == 1 {
                 rels[0].clone()
             } else {
@@ -6614,5 +6837,16 @@ mod policy_tests {
         let text = written(vec![ability("update", &[], true)]);
         assert!(text.contains("\npub struct NotePolicy;\n"), "{text}");
         assert!(!text.contains("#[policy]"), "{text}");
+    }
+}
+
+#[cfg(test)]
+mod bare_tests {
+    #[test]
+    fn a_null_variable_keeps_its_value() {
+        let bare = |s: &str| super::bare(s.to_owned());
+        assert_eq!(super::top(&super::E::Null), "()");
+        assert_eq!(bare("(a + b)"), "a + b");
+        assert_eq!(bare("(a) + (b)"), "(a) + (b)");
     }
 }

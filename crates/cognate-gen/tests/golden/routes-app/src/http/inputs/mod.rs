@@ -4,6 +4,10 @@
 //! Validated inputs, from the PHP app's inline `validate()` calls.
 
 pub mod barge_controller_inputs;
+pub mod book_intake_controller_inputs;
 pub mod chest_controller_inputs;
+pub mod flash_controller_inputs;
+pub mod ledger_controller_inputs;
 pub mod raft_controller_inputs;
+pub mod shelf_controller_inputs;
 pub mod skiff_controller_inputs;

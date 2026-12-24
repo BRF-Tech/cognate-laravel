@@ -1,0 +1,2 @@
+{% filter php_ltrim %}{% for badge in (badges)|php_values %}<p>{{ (badge.giver.name)|php }}</p>
+{% endfor %}{% endfilter %}

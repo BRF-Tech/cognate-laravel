@@ -16,12 +16,16 @@ pub mod changes;
 pub mod coll;
 #[path = "body_resolve.rs"]
 pub mod computed;
+#[path = "body_counts.rs"]
+pub(crate) mod counts;
 #[path = "body_created.rs"]
 pub mod created;
 #[path = "body_deletes.rs"]
 pub mod deletes;
 #[path = "body_events.rs"]
 pub mod events;
+#[path = "body_gate.rs"]
+mod gate;
 #[path = "body_hooks.rs"]
 pub mod hooks;
 #[path = "body_http.rs"]
@@ -30,16 +34,26 @@ pub mod http;
 pub mod island;
 #[path = "body_loads.rs"]
 pub mod loads;
+#[path = "body_login.rs"]
+pub mod login;
 #[path = "body_loops.rs"]
 pub mod loops;
 #[path = "body_mass.rs"]
 pub mod mass;
 #[path = "body_methods.rs"]
 pub mod methods;
+#[path = "body_page.rs"]
+pub mod page;
+#[path = "body_redirect.rs"]
+pub mod redirect;
+#[path = "body_resource.rs"]
+pub mod resource;
 #[path = "body_seed.rs"]
 pub mod seed;
 #[path = "body_session.rs"]
 pub mod session;
+#[path = "body_soft.rs"]
+pub mod soft;
 #[path = "body_try.rs"]
 pub mod try_;
 #[path = "body_tx.rs"]
@@ -66,6 +80,7 @@ pub mod cache;
 #[path = "body_console.rs"]
 pub mod console;
 
+use crate::form_request;
 use crate::inputs;
 use crate::ir::{self, FieldType};
 use crate::names;
@@ -187,6 +202,8 @@ const WRITE_METHODS: &[&str] = &[
     "flash",
     "regenerate",
     "invalidate",
+    "regeneratetoken",
+    "attempt",
     "login",
     "logout",
     "post",
@@ -296,6 +313,8 @@ pub enum HParam {
         input: String,
         module: String,
     },
+    /// The framework's login guard (`body_login.rs`), for a body that logs in or out.
+    Guard { model: String },
     /// The request itself (last argument): the body reads its attributes, its input, or
     /// validates it where PHP does. `mutable` unless the handler takes it only to validate its
     /// input after coercing its `int` parameters.
@@ -516,6 +535,9 @@ pub enum Ty {
     /// Models grouped by a column's value (`groupBy('col')`): `(PHP key, models)` pairs, the
     /// groups in the order their first model came (`body_console.rs`).
     Groups(String),
+    /// A page of models `paginate()` gave (`body_page.rs`): the models are in the variable, what
+    /// the paginator knows besides them in one of its own.
+    Page(String),
 }
 
 /// How a body reads a validated value, which PHP leaves in the type the request gave it
@@ -548,19 +570,85 @@ impl E {
         self.input_as(InputRead::Column, false)
     }
 
-    /// PHP's value of a validated field (`Ty::Json`), if this reads one.
+    /// PHP's value (`Ty::Json`) of a validated field or of `$request->input('key')`, if this
+    /// reads one.
     pub(crate) fn input_raw(&self, or_null: bool) -> Option<E> {
+        if let E::Input(key) = self {
+            return Some(E::App(Box::new(AppE::Php {
+                op: "sent_value",
+                args: vec![E::App(Box::new(AppE::InputValue(key.clone())))],
+            })));
+        }
+        // `$request->input('key', 'default')`.
+        if let E::App(a) = self
+            && let AppE::Php {
+                op: "input_text_or",
+                args,
+            } = &**a
+        {
+            return Some(E::App(Box::new(AppE::Php {
+                op: "sent_or",
+                args: args.clone(),
+            })));
+        }
         matches!(self, E::InputField(..)).then(|| self.clone().input_as(InputRead::Raw, or_null))
     }
+}
+
+/// `view()`'s data, with `compact('a', 'b')` as the array it makes of those variables.
+fn view_data(args: &[php::Arg]) -> Option<Expr> {
+    let data = Expr::positional(args, 1)?;
+    let Expr::Call(name, names) = data else {
+        return Some(data.clone());
+    };
+    if name != "compact" {
+        return Some(data.clone());
+    }
+    let mut items = Vec::new();
+    for name in names {
+        let list = match &name.value {
+            Expr::Array(list) if list.iter().all(|i| i.key.is_none() && !i.spread) => {
+                list.iter().map(|i| &i.value).collect()
+            }
+            one => vec![one],
+        };
+        for name in list {
+            let Expr::Str(var) = name else {
+                return Some(data.clone());
+            };
+            items.push(php::ArrayItem {
+                key: Some(Expr::Str(var.clone())),
+                value: Expr::Var(var.clone()),
+                spread: false,
+            });
+        }
+    }
+    Some(Expr::Array(items))
+}
+
+/// Whether an enum's case, as a view has it, holds the answer of `what`.
+fn case_has(case: &Expr, what: &str) -> bool {
+    let Expr::Array(entries) = case else {
+        return false;
+    };
+    let has = |key: &str| {
+        entries
+            .iter()
+            .any(|e| matches!(&e.key, Some(Expr::Str(k)) if k == key))
+    };
+    has(crate::enums::CASE) && has(what)
 }
 
 /// The models a view's data gives it, and those their relations reach.
 fn view_models<'a>(app: &'a AppCtx<'_>, tys: &[Ty]) -> Vec<&'a crate::ir::Model> {
     fn models_of(ty: &Ty, out: &mut Vec<String>) {
         match ty {
-            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) => {
-                out.push(m.clone())
-            }
+            Ty::Model(m)
+            | Ty::OptModel(m)
+            | Ty::Models(m)
+            | Ty::KeyedModels(m)
+            | Ty::Groups(m)
+            | Ty::Page(m) => out.push(m.clone()),
             Ty::Opt(t) => models_of(t, out),
             _ => {}
         }
@@ -800,6 +888,8 @@ pub enum E {
         class: String,
         key: Box<E>,
         column: Option<String>,
+        /// Without the rows PHP soft-deleted.
+        soft: bool,
     },
     /// `Model::all()`.
     All {
@@ -821,6 +911,9 @@ pub enum E {
         model: String,
         value: Box<E>,
         relations: Vec<String>,
+        /// The relations whose related model PHP soft-deletes, with that model. `None`: one
+        /// can't leave the deleted rows out.
+        soft: Option<Vec<(String, String)>>,
     },
     /// `Str::uuid()` as text.
     Uuid,
@@ -845,6 +938,8 @@ pub enum E {
     Redirect {
         to: Box<E>,
         status: u16,
+        /// What it leaves in the session for the next page, in PHP's order.
+        flash: Vec<redirect::Flash>,
     },
     NoContent,
     /// `Some(x)` for an `Option` slot.
@@ -1070,10 +1165,6 @@ impl Ctx<'_> {
     }
 }
 
-/// Laravel's form request: the container runs its `authorize()` and `rules()` when it resolves
-/// one (`FormRequestServiceProvider::boot()`).
-const FORM_REQUEST: &str = "Illuminate\\Foundation\\Http\\FormRequest";
-
 /// The interface whose instances the container validates when it resolves them:
 /// `FormRequestServiceProvider::boot()` registers `afterResolving(ValidatesWhenResolved::class,
 /// fn ($resolved) => $resolved->validateResolved())`.
@@ -1093,11 +1184,11 @@ pub(crate) fn validated_when_resolved(
     let class = class.trim_start_matches('\\');
     let mut chain = vec![class.to_owned()];
     chain.extend(facts.ancestors(class));
-    if chain.iter().any(|c| c == FORM_REQUEST) {
+    if chain.iter().any(|c| c == form_request::FORM_REQUEST) {
         return Some((
             "form request parameter",
             format!(
-                "`{class}` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated yet"
+                "`{class}` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated for it"
             ),
         ));
     }
@@ -1172,7 +1263,7 @@ fn handler_stops(ctx: &Ctx<'_>, f: &php::FunctionLike) -> Vec<Gap> {
     let mut gaps = crate::attributes::gaps(&unread, &at);
     for (prop, class) in &ctx.injected {
         let app_class = class.starts_with("App\\") || class.starts_with("Modules\\");
-        if !(app_class || class == FORM_REQUEST)
+        if !(app_class || class == form_request::FORM_REQUEST)
             || ctx.structs.contains_key(class)
             || app.kept_models.contains_key(class)
         {
@@ -1298,9 +1389,15 @@ struct T<'c, 'a> {
     set_in: BTreeMap<String, u32>,
     /// The variables made JSON that this body didn't create: its parameters' callers may have.
     shown: std::cell::RefCell<std::collections::BTreeSet<String>>,
+    /// The variables whose models are made JSON, for the order of the relations on them.
+    order_shown: std::cell::RefCell<std::collections::BTreeSet<String>>,
+    /// Variable -> the variable its model, or the model's owner, comes from.
+    order_from: BTreeMap<String, String>,
     /// What each `return` of a function gives, and the variables returned.
     returns_held: Vec<Option<created::Held>>,
     returns_recent: Vec<created::Recent>,
+    /// The order of the relations loaded on what each `return` gives (`T::load_order`).
+    returns_order: Vec<Option<Vec<String>>>,
     /// The variables whose array a model's write takes, and the arrays they hold (`body_mass.rs`).
     mass_vars: std::collections::BTreeSet<String>,
     /// The variables whose model the body shows (`mass::shown`).
@@ -1402,6 +1499,23 @@ struct T<'c, 'a> {
     /// Variables holding models a query with `with()` gave, and the relation paths it loaded
     /// (`a`, `a.b`): reads of those relations read the loaded value (v0.11, `body_app.rs`).
     loaded: BTreeMap<String, std::collections::BTreeSet<String>>,
+    /// The relation paths loaded on a variable's model or models, in the order PHP loaded them
+    /// (`body_loads.rs`). `None`: it depends on the branch that ran.
+    load_order: BTreeMap<String, Option<Vec<String>>>,
+    /// A route handler's PHP statements: what a returned resource's model holds is followed
+    /// through them (`body_resource.rs`).
+    php_body: Option<Vec<Stmt>>,
+    /// The expression being translated is an answer's JSON, where a paginator is its own array.
+    shows_pages: bool,
+    /// The variables a `simplePaginate()` is in: it has no total.
+    uncounted: std::collections::BTreeSet<String>,
+    /// The `withCount()` keys on the models of a variable (`posts_count`).
+    row_counts: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+    /// What `$model->load(..)` loaded in PHP: the variable, the block (`scopes`) and the relation
+    /// path. The generated code loads it where it is read.
+    php_loaded: Vec<(String, u32, String)>,
+    /// The variables such a statement loaded relations on: PHP's JSON of one shows them.
+    load_statements: std::collections::BTreeSet<String>,
     /// A middleware's `$next` ran in `keep_tenant`: after it, the tenant is the one the request
     /// initialized (v0.11).
     kept_tenant: bool,
@@ -1613,9 +1727,16 @@ pub fn translate(
     input: Option<(&str, &str, &ir::Input)>,
     binds: &RouteBinds,
 ) -> (Body, Counts) {
+    let shown = resource::shown_loads(f);
+    let f = shown.as_ref().unwrap_or(f);
+    let hoisted = resource::hoist(ctx, f);
+    let f = hoisted.as_ref().unwrap_or(f);
+    let paged = page::hoist(f);
+    let f = paged.as_ref().unwrap_or(f);
     let writes = mass::rewritten_body(f, ctx);
     let f = writes.as_ref().unwrap_or(f);
     let mut t = T::new(ctx, BTreeMap::new());
+    t.php_body = Some(f.body.clone());
     t.created_reads = tx::created_reads(&f.body);
     t.mass_vars = mass::mass_vars(&f.body);
     t.shown_models = mass::shown(&f.body, &t.number_columns());
@@ -1666,6 +1787,11 @@ pub fn translate(
             if let Some((construct, why)) =
                 ctx.app.and_then(|a| validated_when_resolved(a.facts, hint))
             {
+                // `routes.rs` opened the form requests it could.
+                let why = match ctx.app.and_then(|a| form_request::open(a.facts, f)) {
+                    Some(Err(reason)) => format!("{why}: {reason}"),
+                    _ => why,
+                };
                 t.gap(
                     f.line,
                     GapClass::NotYet,
@@ -1889,6 +2015,7 @@ pub fn translate(
                         .unwrap_or_default(),
                     key: Box::new(E::Var(format!("{name}_key"), key_ty.clone())),
                     column: bind_columns.get(name).cloned(),
+                    soft: ctx.app.and_then(|a| a.model(model)).is_some_and(|m| m.soft),
                 },
                 mutable: false,
             });
@@ -1897,7 +2024,16 @@ pub fn translate(
         }
     }
     let coerces = !int_lets.is_empty();
-    prelude.extend(int_lets);
+    // PHP resolves a form request, and so validates it, before it calls the handler and coerces
+    // its `int` parameters.
+    let resolved = if form_request::is_opened(f) {
+        f.body
+            .iter()
+            .position(|s| !inputs::validate_calls(std::slice::from_ref(s)).is_empty())
+    } else {
+        prelude.append(&mut int_lets);
+        None
+    };
     if let Some((_, _, input)) = input {
         t.input_fields.extend(input_types(input));
     }
@@ -1911,6 +2047,9 @@ pub fn translate(
     let mut first_write: Option<(u32, usize, usize)> = None;
     let mut first_gap: Option<(u32, usize, usize)> = None;
     for (i, s) in f.body.iter().enumerate() {
+        if resolved.is_some_and(|at| i == at + 1) {
+            stmts.append(&mut int_lets);
+        }
         if first_write.is_none() && php_writes(s, &ctx.effectful_injected()) {
             first_write = Some((s.line(), stmts.len(), t.gaps.len()));
         }
@@ -1974,6 +2113,10 @@ pub fn translate(
                 ok = false;
             }
         }
+    }
+    stmts.append(&mut int_lets);
+    if ok && t.gaps.is_empty() {
+        first_gap = t.renewed_token(&stmts).map(|line| (line, 0, 0));
     }
     let counts = t.counts;
     // The body needs the request itself, or the handler coerces an `int` parameter (PHP does
@@ -2044,6 +2187,11 @@ pub fn translate(
         if !stmts.iter().any(|s| matches!(s, S::Return(_))) && !ends_in_return(&stmts) {
             stmts.push(S::Return(E::NoContent));
         }
+        // PHP never runs what follows a statement that ends every path.
+        if let Some(at) = stmts.iter().position(|s| leaves(std::slice::from_ref(s))) {
+            stmts.truncate(at + 1);
+        }
+        login::guard_param(&mut params, &stmts, ctx.app);
         // A called function stops at its guard prefix: so does this handler, where it does.
         let inherited = t.inherited_cut.clone();
         if t.uses_locale {
@@ -3021,8 +3169,11 @@ impl<'c, 'a> T<'c, 'a> {
             created: BTreeMap::new(),
             set_in: BTreeMap::new(),
             shown: std::cell::RefCell::new(std::collections::BTreeSet::new()),
+            order_shown: std::cell::RefCell::new(std::collections::BTreeSet::new()),
+            order_from: BTreeMap::new(),
             returns_held: Vec::new(),
             returns_recent: Vec::new(),
+            returns_order: Vec::new(),
             mass_vars: std::collections::BTreeSet::new(),
             shown_models: std::collections::BTreeSet::new(),
             shows_write: true,
@@ -3069,6 +3220,13 @@ impl<'c, 'a> T<'c, 'a> {
             observe_into: None,
             created_raw: None,
             loaded: BTreeMap::new(),
+            php_body: None,
+            shows_pages: false,
+            uncounted: std::collections::BTreeSet::new(),
+            row_counts: std::collections::BTreeMap::new(),
+            php_loaded: Vec::new(),
+            load_statements: std::collections::BTreeSet::new(),
+            load_order: BTreeMap::new(),
             kept_tenant: false,
             changes_why: None,
             changes: changes::State::default(),
@@ -3594,6 +3752,9 @@ impl<'c, 'a> T<'c, 'a> {
         {
             return Some(None);
         }
+        if let Some(m) = self.ctx.app.and_then(|a| a.model(&model)) {
+            return self.quiet_fill(line, var, m, items);
+        }
         let columns = self.ctx.fields.get(&model).cloned().unwrap_or_default();
         let mut fields = Vec::new();
         for item in items {
@@ -3767,6 +3928,9 @@ impl T<'_, '_> {
         let dates = std::mem::take(&mut *self.json_sqlite_dates.borrow_mut());
         let tiny = std::mem::take(&mut *self.sqlite_tiny_reads.borrow_mut());
         let out = out?;
+        if self.reads_deleted(s.line(), &out) {
+            return None;
+        }
         for column in dates {
             self.sqlite_date_json_gap(s.line(), column);
         }
@@ -3898,6 +4062,12 @@ impl T<'_, '_> {
 
     fn stmt_inner(&mut self, s: &Stmt) -> Option<Vec<S>> {
         let line = s.line();
+        // The app's own login, and its session beside it (`body_login.rs`).
+        if let Stmt::Expr(_, e) = s
+            && let Some(out) = self.login_stmt(line, e)
+        {
+            return out;
+        }
         // A write to the PHP app's session: through the bridge, with the keys the code proves
         // (`session_write`, `body_session.rs`).
         if let Stmt::Expr(_, e) = s
@@ -3949,6 +4119,9 @@ impl T<'_, '_> {
         if let Stmt::Expr(_, e) = s
             && let Some(out) = self.update(line, e)
         {
+            return out;
+        }
+        if let Some(out) = self.page_stmt(line, s) {
             return out;
         }
         match s {
@@ -4596,6 +4769,12 @@ impl T<'_, '_> {
             }
         }
         let rels = self.ctx.relations.get(&m).cloned().unwrap_or_default();
+        // A nested path, or a relation its definition orders.
+        if wanted.iter().any(|n| !rels.contains_key(n))
+            && let Some(out) = self.load_paths(line, &o, &m, &wanted)
+        {
+            return out.map(|e| (e, Ty::Model(m)));
+        }
         let mut fields = Vec::new();
         for n in wanted {
             if n.contains('.') {
@@ -4622,6 +4801,7 @@ impl T<'_, '_> {
         }
         Some((
             E::Load {
+                soft: self.soft_loads(&m, &fields),
                 model: m.clone(),
                 value: Box::new(o),
                 relations: fields,
@@ -4636,6 +4816,25 @@ impl T<'_, '_> {
 
     /// A value returned from a handler, as a response.
     fn response(&mut self, line: u32, e: &Expr) -> Option<E> {
+        if let Some(out) = self.resource_response(line, e) {
+            return out;
+        }
+        let shows = std::mem::replace(&mut self.shows_pages, !page::is_view(e));
+        let out = self.response_rules(line, e);
+        self.shows_pages = shows;
+        out
+    }
+
+    fn response_rules(&mut self, line: u32, e: &Expr) -> Option<E> {
+        if let Expr::Var(name) = e
+            && let Some(Ty::Page(_)) = self.vars.get(name)
+        {
+            let (v, ty) = self.expr(line, e)?;
+            return Some(E::JsonResponse {
+                value: Box::new(self.json(v, &ty)),
+                status: 200,
+            });
+        }
         match e {
             Expr::Call(name, args) if name == "response" => match args.len() {
                 0 => {
@@ -4715,12 +4914,7 @@ impl T<'_, '_> {
                     }
                 }
             }
-            Expr::Call(name, args) if name == "redirect" || name == "to_route" => {
-                self.redirect(line, e, name, args)
-            }
-            Expr::MethodCall { object, .. } if matches!(&**object, Expr::Call(n, _) if n == "redirect") => {
-                self.redirect_chain(line, e)
-            }
+            e if redirect::is_redirect(e) => self.redirect_response(line, e),
             Expr::Call(name, args) if name == "view" => self.view(line, args),
             Expr::Call(name, _) if name == "abort" => {
                 self.gap(line, GapClass::NotYet, "abort() as a value", String::new());
@@ -4798,10 +4992,13 @@ impl T<'_, '_> {
         };
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
+        // Each value's name, whether it is a paginator, and one without a total.
+        let mut passed: Vec<(String, bool, bool)> = Vec::new();
         let mut times = std::collections::BTreeSet::new();
+        let given = view_data(args).map(|data| self.view_cases(data));
         let mut ok = entry.gaps.is_empty();
         self.gaps.extend(entry.gaps.iter().cloned());
-        match Expr::positional(args, 1) {
+        match given.as_ref() {
             None => {}
             Some(Expr::Array(items))
                 if items
@@ -4817,28 +5014,52 @@ impl T<'_, '_> {
                         continue;
                     };
                     data_tys.push(ty.clone());
+                    let uncounted = matches!(&i.value, Expr::Var(v) if self.uncounted.contains(v));
+                    passed.push((k.clone(), matches!(ty, Ty::Page(_)), uncounted));
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
+                    let deep = match self.view_paths(
+                        line,
+                        k,
+                        &i.value,
+                        &ty,
+                        &entry.paths,
+                        &entry.source,
+                    ) {
+                        Some(d) => d,
+                        None => {
+                            ok = false;
+                            Vec::new()
+                        }
+                    };
                     // The relations the view reads on this value.
                     let v = match &ty {
                         Ty::Model(m) => {
                             let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
                             let fields = self.ctx.fields.get(m).cloned().unwrap_or_default();
                             let mut load = Vec::new();
+                            let called = entry.calls.iter().any(|(_, c, _)| c.var == *k);
+                            self.held_shown(&v, &entry.props, called);
                             // A time column without a date cast the view shows.
                             if self.view_uncast_times(line, m, k, &entry.reads) {
                                 ok = false;
                             }
+                            let loaded = self.loaded_of(&i.value).unwrap_or_default();
                             for (var, prop) in &entry.reads {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+                                    || self.counts_on(&i.value, prop)
+                                    || loaded.contains(prop)
+                                    // `deep` loads every relation the view reads, one whose
+                                    // definition orders it too.
+                                    || !deep.is_empty() && self.relation_reach(m, prop)
                                 {
                                     continue;
                                 }
                                 match rels.get(prop) {
                                     Some(f) => {
-                                        if !load.contains(f) {
+                                        if !load.contains(f) && !loaded.contains(prop) {
                                             load.push(f.clone());
                                         }
                                     }
@@ -4853,15 +5074,32 @@ impl T<'_, '_> {
                                     }
                                 }
                             }
-                            if load.is_empty() {
+                            if !deep.is_empty() {
+                                self.view_load(line, v, false, deep)?
+                            } else if load.is_empty() {
                                 v
                             } else {
                                 E::Load {
+                                    soft: self.soft_loads(m, &load),
                                     model: m.clone(),
                                     value: Box::new(v),
                                     relations: load,
                                 }
                             }
+                        }
+                        Ty::Page(_) => {
+                            let (state, rows, model) = self.page_view(&v)?;
+                            let loaded = if deep.is_empty() {
+                                rows.clone()
+                            } else {
+                                self.view_load(line, rows.clone(), true, deep)?
+                            };
+                            let items = self.json(loaded, &Ty::Models(model));
+                            page::view_value(state, items, rows)
+                        }
+                        Ty::Models(_) if !deep.is_empty() => {
+                            let v = self.view_load(line, v, true, deep)?;
+                            self.json(v, &ty)
                         }
                         _ => self.json(v, &ty),
                     };
@@ -4878,6 +5116,19 @@ impl T<'_, '_> {
                 return None;
             }
         }
+        if entry.uses_user {
+            match self.view_user(line, &entry.reads) {
+                Some((v, ty)) => {
+                    data.push((crate::blade::VIEW_USER.to_owned(), v));
+                    data_tys.push(ty);
+                }
+                None => ok = false,
+            }
+        }
+        ok &= self.view_pages(line, &entry, &passed);
+        ok &= self.view_untraced(line, &data_tys, &entry.untraced);
+        ok &= self.view_reads_cases(line, &entry.cases, given.as_ref());
+        ok &= self.view_asks(line, &entry.asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &entry.props) {
             ok = false;
         }
@@ -4893,7 +5144,7 @@ impl T<'_, '_> {
         let calls = if entry.calls.is_empty() {
             Vec::new()
         } else {
-            match self.view_calls(line, &entry.calls, Expr::positional(args, 1)) {
+            match self.view_calls(line, &entry.calls, given.as_ref()) {
                 Some(c) => c,
                 None => {
                     ok = false;
@@ -4907,6 +5158,366 @@ impl T<'_, '_> {
             calls,
             vite: entry.uses_vite,
         })
+    }
+
+    /// Whether the models of the variable `value` hold `withCount()`'s `key`.
+    fn counts_on(&self, value: &Expr, key: &str) -> bool {
+        matches!(value, Expr::Var(v) if self.row_counts.get(v).is_some_and(|c| c.contains(key)))
+    }
+
+    /// Whether the handler passes a paginator where the view reads one, and nowhere else.
+    fn view_pages(
+        &mut self,
+        line: u32,
+        entry: &crate::view_files::ViewEntry,
+        given: &[(String, bool, bool)],
+    ) -> bool {
+        let mut wrong = Vec::new();
+        for v in &entry.pages {
+            match given.iter().find(|(k, ..)| k == v) {
+                Some((_, true, uncounted)) => {
+                    if *uncounted && entry.counted_pages.contains(v) {
+                        wrong.push(("the total of a simplePaginate() in a view", v));
+                    }
+                }
+                _ => wrong.push(("a paginator's method on another value in a view", v)),
+            }
+        }
+        for (v, page, _) in given {
+            if *page && !entry.pages.contains(v) {
+                wrong.push(("a paginator used as a value in a view", v));
+            }
+        }
+        for (construct, v) in &wrong {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                construct,
+                format!("`${v}` in {}", entry.source),
+            );
+        }
+        wrong.is_empty()
+    }
+
+    /// The relation paths a view reads on the data `key` that the handler didn't load, for
+    /// [`view_load`]: PHP loads each where the view reads it. Empty when all are loaded, and for
+    /// a model whose first level is all there is (`view()` loads that itself). `None` with a gap:
+    /// the view reads what the generated model has no field or relation for, or a relation that
+    /// can't be loaded ahead.
+    fn view_paths(
+        &mut self,
+        line: u32,
+        key: &str,
+        value: &Expr,
+        ty: &Ty,
+        paths: &std::collections::BTreeSet<(String, String)>,
+        source: &str,
+    ) -> Option<Vec<Vec<(String, String)>>> {
+        let (root, one) = match ty {
+            Ty::Model(m) | Ty::OptModel(m) => (m, true),
+            Ty::Models(m) | Ty::Page(m) => (m, false),
+            _ => return Some(Vec::new()),
+        };
+        let Some(app) = self.ctx.app else {
+            return Some(Vec::new());
+        };
+        let mut wanted = std::collections::BTreeSet::new();
+        let mut wrong = Vec::new();
+        for (_, path) in paths.iter().filter(|(v, _)| v == key) {
+            let mut cur = root.clone();
+            let mut done: Vec<&str> = Vec::new();
+            for seg in path.split('.') {
+                let Some(m) = app.model(&cur) else {
+                    break;
+                };
+                if let Some(r) = m.relations.iter().find(|r| r.php_name == seg) {
+                    done.push(seg);
+                    cur = r.target.clone();
+                    continue;
+                }
+                let known = self
+                    .ctx
+                    .fields
+                    .get(&cur)
+                    .is_some_and(|f| f.iter().any(|(f, _, _)| *f == names::ident(seg)))
+                    || done.is_empty() && self.counts_on(value, seg);
+                // `view()` answers for a model's own first level.
+                if !known && !(one && done.is_empty()) {
+                    wrong.push((
+                        "view reads a model attribute that isn't a field or a generated relation",
+                        format!("`${key}`: `{path}` in {source}"),
+                    ));
+                }
+                break;
+            }
+            if done.is_empty() {
+                continue;
+            }
+            let done = done.join(".");
+            if self.relation_reach(root, &done) || (one && !done.contains('.')) {
+                wanted.insert(done);
+            } else {
+                wrong.push((
+                    "view reads a relation that can't be loaded ahead of it",
+                    format!("`${key}`: `{done}` in {source}"),
+                ));
+            }
+        }
+        if let Some(loaded) = self.loaded_of(value) {
+            wanted.retain(|p| !loaded.contains(p));
+        }
+        if let Some(at) = self.ctx.views.and_then(|v| v.strict()) {
+            // PHP throws on a lazy load of a row that came with others.
+            for p in wanted.iter().filter(|p| !one || p.contains('.')) {
+                if !self.php_loads(value, p) {
+                    wrong.push((
+                        "view reads a relation that isn't loaded in an app that forbids lazy loading",
+                        format!("`${key}`: `{p}` in {source}; {at}"),
+                    ));
+                }
+            }
+        }
+        let mut linked = false;
+        for p in &wanted {
+            let steps = self.relation_steps(root, p).unwrap_or_default();
+            for (model, field) in &steps {
+                let Some(r) = app
+                    .model(model)
+                    .and_then(|m| m.relations.iter().find(|r| &r.field == field))
+                else {
+                    continue;
+                };
+                linked |= r.kind == crate::ir::RelationKind::BelongsToMany
+                    || !r.order.is_empty()
+                    || app.model(&r.target).is_some_and(|m| m.soft);
+            }
+        }
+        if wrong.is_empty() && *ty == Ty::OptModel(root.clone()) && !wanted.is_empty() {
+            wrong.push((
+                "view reads a relation of a model that may be null",
+                format!("`${key}` in {source}"),
+            ));
+        }
+        if !wrong.is_empty() {
+            for (construct, evidence) in wrong {
+                self.gap(line, GapClass::NotYet, construct, evidence);
+            }
+            return None;
+        }
+        if one && !linked && wanted.iter().all(|p| !p.contains('.')) {
+            return Some(Vec::new());
+        }
+        let longest = wanted
+            .iter()
+            .filter(|p| !wanted.iter().any(|q| q.starts_with(&format!("{p}."))));
+        longest.map(|p| self.relation_steps(root, p)).collect()
+    }
+
+    /// `value` with the relations of `paths` loaded on it for a view, each in the order its
+    /// definition gives.
+    fn view_load(
+        &mut self,
+        line: u32,
+        value: E,
+        many: bool,
+        paths: Vec<Vec<(String, String)>>,
+    ) -> Option<E> {
+        let clauses = self.relation_orders(line, &paths)?;
+        Some(E::App(Box::new(app::AppE::ViewLoad {
+            value: Box::new(value),
+            many,
+            paths,
+            clauses,
+        })))
+    }
+
+    /// Whether the handler's `$model->load(..)` loaded `path` on the variable `value`, in a block
+    /// that is still open.
+    fn php_loads(&self, value: &Expr, path: &str) -> bool {
+        let Expr::Var(var) = value else {
+            return false;
+        };
+        self.php_loaded.iter().any(|(v, scope, p)| {
+            v == var
+                && (*scope == 0 || self.scopes.contains(scope))
+                && (p == path || p.starts_with(&format!("{path}.")))
+        })
+    }
+
+    /// A relation read on a value whose origin the view doesn't show (a component's own
+    /// variable, say): nothing tells whether it is loaded, so it is a gap (`false`).
+    fn view_untraced(
+        &mut self,
+        line: u32,
+        tys: &[Ty],
+        untraced: &std::collections::BTreeSet<String>,
+    ) -> bool {
+        let Some(app) = self.ctx.app else {
+            return true;
+        };
+        let mut found = std::collections::BTreeSet::new();
+        for m in view_models(app, tys) {
+            for r in m
+                .relations
+                .iter()
+                .filter(|r| untraced.contains(&r.php_name))
+            {
+                found.insert(format!("`{}::{}`", m.name, r.php_name));
+            }
+        }
+        for f in &found {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "view reads a relation on a value a component or the view itself sets",
+                f.clone(),
+            );
+        }
+        found.is_empty()
+    }
+
+    /// `view()`'s data with an enum's `cases()` as what a view reads of them.
+    fn view_cases(&self, mut data: Expr) -> Expr {
+        if let Expr::Array(items) = &mut data
+            && let Some(views) = self.ctx.views
+        {
+            for item in items {
+                if let Expr::StaticCall {
+                    class,
+                    method,
+                    args,
+                } = &item.value
+                    && method == "cases"
+                    && args.is_empty()
+                    && let Some(cases) = views.enum_cases(class)
+                {
+                    item.value = cases.list();
+                }
+            }
+        }
+        data
+    }
+
+    /// The view reads a method of a loop variable: the loop runs over an enum's cases, each of
+    /// which has its answer. Anything else is a gap (`false`).
+    fn view_reads_cases(
+        &mut self,
+        line: u32,
+        cases: &std::collections::BTreeSet<(String, String)>,
+        given: Option<&Expr>,
+    ) -> bool {
+        let mut ok = true;
+        for (var, what) in cases {
+            let known = match given {
+                Some(Expr::Array(items)) => items.iter().any(|i| {
+                    matches!(&i.key, Some(Expr::Str(k)) if k == var)
+                        && matches!(&i.value, Expr::Array(cases) if !cases.is_empty()
+                            && cases.iter().all(|c| case_has(&c.value, what)))
+                }),
+                _ => false,
+            };
+            if !known {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "method call on a loop variable in a view",
+                    format!("`->{what}` on an item of `${var}`"),
+                );
+                ok = false;
+            }
+        }
+        ok
+    }
+
+    /// What a view leaves to its handler (`request('search')`), as its data; `false` with gaps when
+    /// the handler can't compute it either.
+    fn view_asks(
+        &mut self,
+        line: u32,
+        asks: &std::collections::BTreeMap<String, crate::blade::AskedExpr>,
+        given: Option<&Expr>,
+        data: &mut Vec<(String, E)>,
+    ) -> bool {
+        let mut ok = true;
+        for (key, asked) in asks {
+            let value = asked.about().map(|var| match given {
+                Some(Expr::Array(items)) => items
+                    .iter()
+                    .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == var))
+                    .map(|i| &i.value)
+                    .filter(|v| matches!(v, Expr::Var(_))),
+                _ => None,
+            });
+            let e = match value {
+                None => asked.0.clone(),
+                Some(Some(value)) => asked.with(value),
+                Some(None) => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "@can about a value that isn't one of the handler's variables",
+                        format!("`{key}`"),
+                    );
+                    ok = false;
+                    continue;
+                }
+            };
+            match self.expr(line, &e) {
+                Some((v, ty)) => data.push((format!("cognate::{key}"), self.json(v, &ty))),
+                None => ok = false,
+            }
+        }
+        ok
+    }
+
+    /// The logged-in user a view reads (`@auth`, `auth()->user()->name`), as its data.
+    fn view_user(
+        &mut self,
+        line: u32,
+        reads: &std::collections::BTreeSet<(String, String)>,
+    ) -> Option<(E, Ty)> {
+        let call = |object: Expr| Expr::MethodCall {
+            object: Box::new(object),
+            method: "user".to_owned(),
+            args: Vec::new(),
+            nullsafe: false,
+        };
+        let user = call(Expr::Call("auth".to_owned(), Vec::new()));
+        let (v, ty) = self.expr(line, &user)?;
+        let model = match &ty {
+            Ty::Model(m) | Ty::OptModel(m) => Some(m),
+            Ty::Opt(t) => match &**t {
+                Ty::Model(m) => Some(m),
+                _ => None,
+            },
+            _ => None,
+        };
+        let fields = model
+            .and_then(|m| self.ctx.fields.get(m).cloned())
+            .unwrap_or_default();
+        let whole = (
+            crate::blade::VIEW_USER.to_owned(),
+            crate::blade::WHOLE_USER.to_owned(),
+        );
+        for (var, prop) in reads.iter().filter(|r| **r != whole) {
+            if var == crate::blade::VIEW_USER
+                && !fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+            {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "view reads something of the logged-in user that isn't a column",
+                    format!("`auth()->user()->{prop}`"),
+                );
+                return None;
+            }
+        }
+        let at = self.json_extras.borrow().len();
+        let json = self.json(v, &ty);
+        if !reads.contains(&whole) {
+            self.only_columns_read(at);
+        }
+        Some((json, ty))
     }
 
     /// The view reads a property (`->name`, `['name']`, anywhere in it) named like a column that
@@ -5123,13 +5734,38 @@ impl T<'_, '_> {
         let mut props = std::collections::BTreeSet::new();
         let mut compares = std::collections::BTreeSet::new();
         let mut uses_locale = false;
+        let mut uses_user = false;
+        let mut paths = std::collections::BTreeSet::new();
+        let mut untraced = std::collections::BTreeSet::new();
+        let mut asks = std::collections::BTreeMap::new();
+        let mut cases = std::collections::BTreeSet::new();
         for c in &candidates {
             match views.load(c) {
+                Ok(mut entry) if !entry.pages.is_empty() => {
+                    entry.gaps.push(Gap {
+                        class: GapClass::NotYet,
+                        construct: "a paginator in a view with a computed name".to_owned(),
+                        location: Some(entry.source),
+                        evidence: format!("`{c}`"),
+                        bridge: None,
+                    });
+                    for g in entry.gaps {
+                        if !self.runtime_gaps.contains(&g) {
+                            self.runtime_gaps.push(g);
+                        }
+                    }
+                    untranslated.push(c.clone());
+                }
                 Ok(entry) if entry.gaps.is_empty() => {
                     reads.extend(entry.reads.iter().cloned());
                     props.extend(entry.props.iter().cloned());
                     compares.extend(entry.compares.iter().cloned());
                     uses_locale |= entry.uses_locale;
+                    uses_user |= entry.uses_user;
+                    paths.extend(entry.paths);
+                    untraced.extend(entry.untraced);
+                    asks.extend(entry.asks);
+                    cases.extend(entry.cases);
                     converted.push(c.clone());
                     entries.push((c.clone(), entry.calls, entry.uses_vite));
                 }
@@ -5162,11 +5798,12 @@ impl T<'_, '_> {
             );
             return None;
         }
+        let given = view_data(args).map(|data| self.view_cases(data));
         let mut data = Vec::new();
         let mut data_tys: Vec<Ty> = Vec::new();
         let mut times = std::collections::BTreeSet::new();
         let mut ok = true;
-        match Expr::positional(args, 1) {
+        match given.as_ref() {
             None => {}
             Some(Expr::Array(items))
                 if items
@@ -5185,24 +5822,40 @@ impl T<'_, '_> {
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
+                    let deep = match self.view_paths(line, k, &i.value, &ty, &paths, "its views") {
+                        Some(d) => d,
+                        None => {
+                            ok = false;
+                            Vec::new()
+                        }
+                    };
                     let v = match &ty {
                         Ty::Model(m) => {
                             let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
                             let fields = self.ctx.fields.get(m).cloned().unwrap_or_default();
                             let mut load = Vec::new();
+                            let called = |(_, c, _): &(_, crate::blade::ViewCall, _)| c.var == *k;
+                            let called = entries.iter().any(|(_, c, _)| c.iter().any(called));
+                            self.held_shown(&v, &props, called);
                             // A time column without a date cast the view shows.
                             if self.view_uncast_times(line, m, k, &reads) {
                                 ok = false;
                             }
+                            let loaded = self.loaded_of(&i.value).unwrap_or_default();
                             for (var, prop) in &reads {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+                                    || self.counts_on(&i.value, prop)
+                                    || loaded.contains(prop)
+                                    // `deep` loads every relation the view reads, one whose
+                                    // definition orders it too.
+                                    || !deep.is_empty() && self.relation_reach(m, prop)
                                 {
                                     continue;
                                 }
                                 match rels.get(prop) {
                                     Some(f) => {
-                                        if !load.contains(f) {
+                                        if !load.contains(f) && !loaded.contains(prop) {
                                             load.push(f.clone());
                                         }
                                     }
@@ -5217,15 +5870,22 @@ impl T<'_, '_> {
                                     }
                                 }
                             }
-                            if load.is_empty() {
+                            if !deep.is_empty() {
+                                self.view_load(line, v, false, deep)?
+                            } else if load.is_empty() {
                                 v
                             } else {
                                 E::Load {
+                                    soft: self.soft_loads(m, &load),
                                     model: m.clone(),
                                     value: Box::new(v),
                                     relations: load,
                                 }
                             }
+                        }
+                        Ty::Models(_) if !deep.is_empty() => {
+                            let v = self.view_load(line, v, true, deep)?;
+                            self.json(v, &ty)
                         }
                         _ => self.json(v, &ty),
                     };
@@ -5241,6 +5901,18 @@ impl T<'_, '_> {
                 return None;
             }
         }
+        if uses_user {
+            match self.view_user(line, &reads) {
+                Some((v, ty)) => {
+                    data.push((crate::blade::VIEW_USER.to_owned(), v));
+                    data_tys.push(ty);
+                }
+                None => ok = false,
+            }
+        }
+        ok &= self.view_untraced(line, &data_tys, &untraced);
+        ok &= self.view_reads_cases(line, &cases, given.as_ref());
+        ok &= self.view_asks(line, &asks, given.as_ref(), &mut data);
         if !self.view_reads_left_out(line, &data_tys, &props) {
             ok = false;
         }
@@ -5263,7 +5935,7 @@ impl T<'_, '_> {
                 continue;
             }
             let mark = self.gaps.len();
-            match self.view_calls(line, &view_calls, Expr::positional(args, 1)) {
+            match self.view_calls(line, &view_calls, given.as_ref()) {
                 Some(c) => calls.push((view, c)),
                 None => {
                     self.gaps_to_runtime(mark);
@@ -5365,171 +6037,6 @@ impl T<'_, '_> {
                     line,
                     GapClass::NotYet,
                     "computed response status",
-                    String::new(),
-                );
-                None
-            }
-        }
-    }
-
-    fn redirect(&mut self, line: u32, e: &Expr, name: &str, args: &[php::Arg]) -> Option<E> {
-        if name == "to_route" {
-            return self.route_redirect(line, args);
-        }
-        if args.is_empty() {
-            self.gap(
-                line,
-                GapClass::NotYet,
-                "redirect() without a destination",
-                self.describe(e),
-            );
-            return None;
-        }
-        let to = Expr::positional(args, 0);
-        let status = self.status(line, Expr::positional(args, 1))?;
-        let status = if args.len() > 1 { status } else { 302 };
-        match to {
-            Some(dest) if args.len() <= 2 => {
-                let to = self.destination(line, dest)?;
-                Some(E::Redirect {
-                    to: Box::new(to),
-                    status,
-                })
-            }
-            _ => {
-                self.gap(
-                    line,
-                    GapClass::NotYet,
-                    "redirect() with headers or named arguments",
-                    String::new(),
-                );
-                None
-            }
-        }
-    }
-
-    /// A redirect destination: text, literal or computed.
-    fn destination(&mut self, line: u32, dest: &Expr) -> Option<E> {
-        let (to, ty) = self.expr(line, dest)?;
-        if ty != Ty::Str {
-            self.gap(
-                line,
-                GapClass::NotYet,
-                "redirect to a destination that isn't text",
-                String::new(),
-            );
-            return None;
-        }
-        Some(to)
-    }
-
-    fn redirect_chain(&mut self, line: u32, e: &Expr) -> Option<E> {
-        let Expr::MethodCall { method, args, .. } = e else {
-            return None;
-        };
-        match method.as_str() {
-            "to" | "away" => match (Expr::positional(args, 0), args.len()) {
-                (Some(dest), 1) => {
-                    let to = self.destination(line, dest)?;
-                    // `away()` (Laravel 13 `Redirector::away`) answers with the path as given; `to()`
-                    // makes it absolute (`UrlGenerator::to`).
-                    let to = if method.as_str() == "away" {
-                        E::Func("redirect_away".to_owned(), vec![to])
-                    } else {
-                        to
-                    };
-                    Some(E::Redirect {
-                        to: Box::new(to),
-                        status: 302,
-                    })
-                }
-                (Some(dest), 2) => {
-                    let status = self.status(line, Expr::positional(args, 1))?;
-                    let to = self.destination(line, dest)?;
-                    let to = if method.as_str() == "away" {
-                        E::Func("redirect_away".to_owned(), vec![to])
-                    } else {
-                        to
-                    };
-                    Some(E::Redirect {
-                        to: Box::new(to),
-                        status,
-                    })
-                }
-                _ => {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "redirect()->to() with headers or named arguments",
-                        String::new(),
-                    );
-                    None
-                }
-            },
-            "route" => self.route_redirect(line, args),
-            other => {
-                self.gap(
-                    line,
-                    GapClass::NotYet,
-                    &format!("redirect()->{other}()"),
-                    String::new(),
-                );
-                None
-            }
-        }
-    }
-
-    fn route_redirect(&mut self, line: u32, args: &[php::Arg]) -> Option<E> {
-        if let (Some(Expr::Str(name)), 2, Some(params)) = (
-            Expr::positional(args, 0),
-            args.len(),
-            Expr::positional(args, 1),
-        ) {
-            let Some(uri) = self.ctx.route_names.get(name).cloned() else {
-                self.gap(
-                    line,
-                    GapClass::NotYet,
-                    "redirect to an unknown route name",
-                    format!("`{name}`"),
-                );
-                return None;
-            };
-            let to = self.route_path(line, name, &uri, params)?;
-            return Some(E::Redirect {
-                to: Box::new(to),
-                status: 302,
-            });
-        }
-        match (Expr::positional(args, 0), args.len()) {
-            (Some(Expr::Str(name)), 1) => match self.ctx.route_names.get(name) {
-                Some(uri) if !uri.contains('{') => Some(E::Redirect {
-                    to: Box::new(E::Str(uri.clone())),
-                    status: 302,
-                }),
-                Some(_) => {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "redirect to a named route with parameters",
-                        format!("`{name}`"),
-                    );
-                    None
-                }
-                None => {
-                    self.gap(
-                        line,
-                        GapClass::NotYet,
-                        "redirect to an unknown route name",
-                        format!("`{name}`"),
-                    );
-                    None
-                }
-            },
-            _ => {
-                self.gap(
-                    line,
-                    GapClass::NotYet,
-                    "redirect to a named route with parameters",
                     String::new(),
                 );
                 None
@@ -5676,7 +6183,16 @@ impl T<'_, '_> {
     fn assigned(&mut self, name: &str, v: &E) {
         // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
         self.carry(name, v);
+        self.order_loads(name, v);
         self.hold(name, v);
+        self.row_counts.remove(name);
+        if let E::App(a) = v
+            && let app::AppE::Query(q) = &**a
+            && !q.counts.is_empty()
+        {
+            let keys = q.counts.iter().map(|(field, _)| format!("{field}_count"));
+            self.row_counts.insert(name.to_owned(), keys.collect());
+        }
         self.loaded.remove(name);
         if let Some(paths) = app::eager_paths(v) {
             self.loaded.insert(name.to_owned(), paths);
@@ -5690,10 +6206,21 @@ impl T<'_, '_> {
 
     /// A value as JSON for a response body.
     fn json(&self, v: E, ty: &Ty) -> E {
+        if let Some(page) = self.page_json(&v) {
+            return page;
+        }
         self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
+        if let E::Var(name, _) = &v
+            && self.load_statements.contains(name)
+        {
+            self.json_extras.borrow_mut().push((
+                "JSON of a model whose relations a load() statement loaded",
+                format!("`${name}`"),
+            ));
+        }
         if let Some(held) = self.held_json(&v, ty) {
-            return held;
+            return self.in_load_order(&v, ty, held);
         }
         // An enum case is comparable by value, but its native representation
         // cannot be written as PHP JSON. Its explicit backing value is scalar.
@@ -5730,10 +6257,46 @@ impl T<'_, '_> {
                 args: vec![raw, self.json((**d).clone(), ty)],
             }));
         }
+        // `$request->input('a') ?? $request->input('b')` too.
+        if let E::App(x) = &v
+            && let AppE::Php {
+                op: "or_else",
+                args,
+            } = &**x
+            && let [l, r] = args.as_slice()
+            && let Some(raw) = l.input_raw(true)
+        {
+            return E::App(Box::new(AppE::Php {
+                op: "json_or",
+                args: vec![raw, self.json(r.clone(), ty)],
+            }));
+        }
+        // `$request->input('key') ?: $d` answers the value as the request sent it too: 7, not "7".
+        if let E::Elvis(l, d, _) = &v
+            && let Some(raw) = l.input_raw(false)
+        {
+            return E::IfElse(
+                Box::new(E::JsonTruthy(Box::new(raw.clone()))),
+                Box::new(raw),
+                Box::new(self.json((**d).clone(), ty)),
+            );
+        }
         match (ty, &v) {
             (_, E::JsonObject(_) | E::JsonArray(_)) => v,
             (Ty::Json, _) => v,
-            _ => E::ToJson(Box::new(v)),
+            // `Carbon::toJSON()` has six digits of the fraction, whatever they are.
+            (Ty::Time, _) => E::App(Box::new(AppE::Php {
+                op: "time_json",
+                args: vec![v],
+            })),
+            (Ty::Opt(t), _) if **t == Ty::Time => E::App(Box::new(AppE::Php {
+                op: "opt_time_json",
+                args: vec![v],
+            })),
+            _ => {
+                let out = E::ToJson(Box::new(v.clone()));
+                self.in_load_order(&v, ty, out)
+            }
         }
     }
 
@@ -5756,6 +6319,9 @@ impl T<'_, '_> {
     }
 
     fn expr_native(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        if let Some(out) = self.login_expr(line, e) {
+            return out;
+        }
         // The paths helpers, the `File` facade, a command's arguments (`body_worker.rs`) and
         // Laravel's `Http` client (`body_http.rs`).
         if let Some(out) = self.worker_expr(line, e) {
@@ -5768,6 +6334,9 @@ impl T<'_, '_> {
             return out;
         }
         if let Some(out) = self.exc_expr(line, e) {
+            return out;
+        }
+        if let Some(out) = self.resource_expr(line, e) {
             return out;
         }
         // Carbon on a point in time (v0.12, `body_carbon.rs`), before the collection rules
@@ -5842,6 +6411,12 @@ impl T<'_, '_> {
                     && matches!(Expr::positional(args, 0), Some(Expr::Str(a)) if a == "sha256") =>
             {
                 self.sha256_call(line, e)
+            }
+            Expr::MethodCall { method, args, .. }
+                if method == "trashed" && args.is_empty() && self.trashed_test(e).is_some() =>
+            {
+                let test = self.trashed_test(e)?;
+                self.expr(line, &test)
             }
             Expr::Binary(BinOp::Identical | BinOp::NotIdentical, l, r)
                 if matches!(&**r, Expr::Null) || matches!(&**l, Expr::Null) =>
@@ -5983,6 +6558,20 @@ impl T<'_, '_> {
         let (a, at) = self.expr(line, cond)?;
         let (b, bt) = self.expr(line, otherwise)?;
         let text = |t: &Ty| matches!(t, Ty::Str) || matches!(t, Ty::Opt(x) if **x == Ty::Str);
+        // `$request->input('key') ?: 5`: the value as the request sent it, or the default.
+        if !(text(&at) && text(&bt))
+            && matches!(at, Ty::Opt(_))
+            && let Some(raw) = a.input_raw(true)
+        {
+            return Some((
+                E::IfElse(
+                    Box::new(E::JsonTruthy(Box::new(raw.clone()))),
+                    Box::new(raw),
+                    Box::new(self.to_json(b, &bt)),
+                ),
+                Ty::Json,
+            ));
+        }
         if !text(&at) || !text(&bt) {
             self.gap(
                 line,
@@ -6556,6 +7145,16 @@ impl T<'_, '_> {
                         },
                         Ty::OptModel(model),
                     ))
+                }
+                // The query carries `SoftDeletingScope`'s condition.
+                ("all", 0)
+                    if self
+                        .ctx
+                        .app
+                        .and_then(|a| a.model(&model))
+                        .is_some_and(|m| m.soft) =>
+                {
+                    self.expr(line, &soft::every_row(class))
                 }
                 ("all", 0) => Some((
                     E::All {

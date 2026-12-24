@@ -175,6 +175,9 @@ fn cache_headers(facts: &RequestFacts, checked: bool, response: &mut Response) {
             facts.secure,
             &facts.user_agent,
         );
+        let status = response.status().as_u16();
+        crate::php::php_empty_headers(status, response.headers_mut());
+        crate::php::php_cookies(crate::clock::now().as_second(), response.headers_mut());
     }
 }
 
@@ -829,6 +832,10 @@ pub(crate) mod router_errors_tests {
 /// This app's routes: (methods, URI, domain, what answers).
 pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/audit/orders/{order}", None, Owner::Route("GET|HEAD audit/orders/{order}")),
+    (&["POST"], "/notes", None, Owner::Route("POST notes")),
+    (&["GET", "HEAD"], "/notes/list", None, Owner::Route("GET|HEAD notes/list")),
+    (&["GET", "HEAD"], "/notes/new", None, Owner::Route("GET|HEAD notes/new")),
+    (&["POST"], "/notes/stages", None, Owner::Route("POST notes/stages")),
     (&["GET", "HEAD"], "/orders/{order}", None, Owner::Route("GET|HEAD orders/{order}")),
     (&["GET", "HEAD"], "/staff", None, Owner::Route("GET|HEAD staff")),
     (&["GET", "HEAD"], "/staff/leave", None, Owner::Route("GET|HEAD staff/leave")),

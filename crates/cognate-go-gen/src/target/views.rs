@@ -58,6 +58,8 @@ pub(super) fn convert(source: &str) -> Result<Converted, String> {
         saved: Vec::new(),
         extends: false,
         needs: Vec::new(),
+        macros: BTreeMap::new(),
+        loops: source.contains("loop."),
     };
     if source.contains("{% extends") || source.contains("{%- extends") {
         c.extends = true;
@@ -134,6 +136,10 @@ struct Conv {
     /// The template extends another: its top-level blocks are definitions.
     extends: bool,
     needs: Vec<String>,
+    /// The template reads `loop`.
+    loops: bool,
+    /// The components imported (`{% from .. import x_name %}`): macro name -> template path.
+    macros: BTreeMap<String, String>,
 }
 
 impl Conv {
@@ -145,6 +151,28 @@ impl Conv {
         self.out.push_str(if trim_left { "{{- " } else { "{{" });
         self.out.push_str(inner);
         self.out.push_str(if trim_right { " -}}" } else { "}}" });
+    }
+
+    fn assign(&mut self, var: &str, code: &str, tl: bool, tr: bool) {
+        if self.local(var) {
+            self.action(&format!("${var} = {code}"), tl, tr);
+        } else {
+            self.action(&format!("${var} := {code}"), tl, tr);
+            if let Some(scope) = self.scopes.last_mut() {
+                scope.insert(var.to_owned());
+            }
+        }
+    }
+
+    /// `range` over `list`, with jinja's `loop` where the template reads it.
+    fn range(&mut self, var: &str, list: &str, scope: &mut BTreeSet<String>, tl: bool, tr: bool) {
+        if !self.loops {
+            return self.action(&format!("range ${var} := {list}"), tl, tr);
+        }
+        scope.insert("loop".to_owned());
+        self.action(&format!("range $cognateLoop := (loops {list})"), tl, false);
+        self.action("$loop := index $cognateLoop 0", false, false);
+        self.action(&format!("${var} := index $cognateLoop 1"), false, tr);
     }
 
     fn local(&self, name: &str) -> bool {
@@ -190,14 +218,146 @@ impl Conv {
                     .split_once(" in ")
                     .ok_or_else(|| format!("a `for` tag I can't read: {rest}"))?;
                 let var = var.trim();
+                if let Some((key, value)) = var.split_once(',')
+                    && let (key, value) = (key.trim(), value.trim())
+                    && is_name(key)
+                    && is_name(value)
+                    && let Some(items) = iter.trim().strip_suffix("|php_items")
+                {
+                    let items = self.emit(&parse_expr(items)?)?;
+                    let mut scope = BTreeSet::from([key.to_owned(), value.to_owned()]);
+                    self.range(
+                        "cognatePair",
+                        &format!("(items {items})"),
+                        &mut scope,
+                        tl,
+                        false,
+                    );
+                    self.action(&format!("${key} := index $cognatePair 0"), false, false);
+                    self.action(&format!("${value} := index $cognatePair 1"), false, tr);
+                    self.scopes.push(scope);
+                    self.stack.push(("for".to_owned(), true));
+                    return Ok(());
+                }
                 if !is_name(var) {
                     return Err(format!("a `for` over more than one variable: {var}"));
                 }
                 let e = parse_expr(iter.trim())?;
                 let iter = self.emit(&e)?;
-                self.action(&format!("range ${var} := (iter {iter})"), tl, tr);
-                self.scopes.push(BTreeSet::from([var.to_owned()]));
+                let mut scope = BTreeSet::from([var.to_owned()]);
+                self.range(var, &format!("(iter {iter})"), &mut scope, tl, tr);
+                self.scopes.push(scope);
                 self.stack.push(("for".to_owned(), true));
+            }
+            "set" if is_name(rest) => {
+                self.action("startSlot", tl, tr);
+                self.stack.push((format!("set {rest}"), false));
+            }
+            "endset" => {
+                let (open, _) = self.stack.pop().unwrap_or_default();
+                let var = open
+                    .strip_prefix("set ")
+                    .ok_or("`endset` without its tag")?;
+                self.assign(var, "endSlot", tl, tr);
+            }
+            "with" => {
+                let mut p = P {
+                    toks: lex(rest)?,
+                    at: 0,
+                };
+                let mut names = BTreeSet::new();
+                let mut count = 0;
+                loop {
+                    let (name, value) = p.named()?;
+                    let value = self.emit(&value)?;
+                    self.action(&format!("range ${name} := (list {value})"), tl, tr);
+                    names.insert(name);
+                    count += 1;
+                    if !p.is_op(",") {
+                        break;
+                    }
+                    p.at += 1;
+                }
+                if p.at != p.toks.len() {
+                    return Err(format!("a `with` tag I can't read: {rest}"));
+                }
+                self.scopes.push(names);
+                self.stack.push((format!("with {count}"), true));
+            }
+            "endwith" => {
+                let (open, _) = self.stack.pop().unwrap_or_default();
+                let count: usize = open
+                    .strip_prefix("with ")
+                    .and_then(|n| n.parse().ok())
+                    .ok_or("`endwith` without its tag")?;
+                self.scopes.pop();
+                for _ in 0..count {
+                    self.action("end", tl, tr);
+                }
+            }
+            "filter" if rest == "php_ltrim" => {
+                self.action("startSlot", tl, tr);
+                self.stack.push(("filter".to_owned(), false));
+            }
+            "endfilter" => {
+                if self.stack.pop().is_none_or(|(open, _)| open != "filter") {
+                    return Err("`endfilter` without its tag".to_owned());
+                }
+                self.action("endView", tl, tr);
+            }
+            // A component's file is one macro: its body is the template, and the data has its
+            // parameters (php/views.go `component`).
+            "macro" => self.stack.push(("macro".to_owned(), false)),
+            "endmacro" => {
+                if self.stack.pop().is_none_or(|(open, _)| open != "macro") {
+                    return Err("`endmacro` without its tag".to_owned());
+                }
+            }
+            "from" => {
+                let (file, name) = rest
+                    .split_once(" import ")
+                    .ok_or_else(|| format!("a `from` tag I can't read: {rest}"))?;
+                let Ex::Str(file) = parse_expr(file)? else {
+                    return Err("`from` of a computed name".to_owned());
+                };
+                let path = template_path(&file).ok_or_else(|| {
+                    format!("`from` of {file} (a namespace the target doesn't embed)")
+                })?;
+                self.needs.push(path.clone());
+                self.out
+                    .push_str(&format!("{{{{/*cognate-go:component {path}*/}}}}"));
+                self.macros.insert(name.trim().to_owned(), path);
+            }
+            "call" => {
+                let (name, args) = rest
+                    .split_once('(')
+                    .ok_or_else(|| format!("a `call` tag I can't read: {rest}"))?;
+                let path = self
+                    .macros
+                    .get(name.trim())
+                    .cloned()
+                    .ok_or_else(|| format!("`call` of `{name}`, which isn't a component"))?;
+                let mut p = P {
+                    toks: lex(args)?,
+                    at: 0,
+                };
+                let mut code = format!("component {}", quote(&path));
+                while !p.is_op(")") {
+                    let (name, value) = p.named()?;
+                    code.push_str(&format!(" {} {}", quote(&name), self.emit(&value)?));
+                    if p.is_op(",") {
+                        p.at += 1;
+                    }
+                }
+                self.action("startSlot", tl, tr);
+                self.stack.push((format!("call {code}"), false));
+            }
+            "endcall" => {
+                let (open, _) = self.stack.pop().unwrap_or_default();
+                let code = open
+                    .strip_prefix("call ")
+                    .ok_or("`endcall` without its tag")?;
+                self.action(code, tl, tr);
             }
             "set" => {
                 let (var, value) = rest
@@ -209,14 +369,7 @@ impl Conv {
                 }
                 let e = parse_expr(value.trim())?;
                 let code = self.emit(&e)?;
-                if self.local(var) {
-                    self.action(&format!("${var} = {code}"), tl, tr);
-                } else {
-                    self.action(&format!("${var} := {code}"), tl, tr);
-                    if let Some(scope) = self.scopes.last_mut() {
-                        scope.insert(var.to_owned());
-                    }
-                }
+                self.assign(var, &code, tl, tr);
             }
             "block" => {
                 let name = rest.trim();
@@ -251,7 +404,17 @@ impl Conv {
                 self.out
                     .push_str(&format!("{{{{/*cognate-go:{word} {path}*/}}}}"));
                 if word == "include" {
-                    self.action(&format!("template {} $", quote(&path)), tl, tr);
+                    // The variables around it, which the included view reads too.
+                    let mut data = "$".to_owned();
+                    let around: BTreeSet<&String> = self.scopes.iter().flatten().collect();
+                    if !around.is_empty() {
+                        data = "(scope $".to_owned();
+                        for name in around {
+                            data.push_str(&format!(" {} ${name}", quote(name)));
+                        }
+                        data.push(')');
+                    }
+                    self.action(&format!("template {} {data}", quote(&path)), tl, tr);
                 }
             }
             other => return Err(format!("the `{other}` tag")),
@@ -266,12 +429,16 @@ impl Conv {
             Ex::Float(f) => f.clone(),
             Ex::Bool(b) => b.to_string(),
             Ex::None => "nil".to_owned(),
-            Ex::Name(n) if n == "loop" || n == "self" || n == "super" => {
+            Ex::Name(n) if (n == "loop" && !self.local(n)) || n == "self" || n == "super" => {
                 return Err(format!("unsupported template variable `{n}`"));
             }
             Ex::Name(n) => {
                 if self.local(n) {
                     format!("${n}")
+                } else if n == "app_name" {
+                    "(appName)".to_owned()
+                } else if n == "app_url" {
+                    return Err("`config('app.url')`".to_owned());
                 } else {
                     format!("(get $ {})", quote(n))
                 }
@@ -295,6 +462,60 @@ impl Conv {
                 ("csrf_token", 0) => "(csrf_token)".to_owned(),
                 ("csrf_field", 0) => "(csrf_field)".to_owned(),
                 ("php_locale", 0) => "(locale)".to_owned(),
+                ("php_user", 0) => "(user)".to_owned(),
+                ("php_fonts", 0) => "(fonts)".to_owned(),
+                ("php_slot", 1) if args[0] == Ex::Call("caller".to_owned(), Vec::new()) => {
+                    "(get $ \"slot\")".to_owned()
+                }
+                ("php_slot", 1) => self.emit(&args[0])?,
+                ("url" | "session", 1) | ("old" | "php_errors", 1..=2) | ("php_route", 3) => {
+                    let parts: Result<Vec<String>, String> =
+                        args.iter().map(|a| self.emit(a)).collect();
+                    format!(
+                        "({} {})",
+                        match name.as_str() {
+                            "php_errors" => "errors",
+                            "php_route" => "route",
+                            other => other,
+                        },
+                        parts?.join(" ")
+                    )
+                }
+                (
+                    "php_e"
+                    | "php_nl2br"
+                    | "php_public_file"
+                    | "php_vite"
+                    | "php_vite_navigate"
+                    | "php_vite_flat"
+                    | "php_vite_navigate_flat"
+                    | "cognate_given",
+                    1,
+                )
+                | ("php_limit" | "php_date" | "php_diff_for_humans", 3) => {
+                    let parts: Result<Vec<String>, String> =
+                        args.iter().map(|a| self.emit(a)).collect();
+                    let name = match name.as_str() {
+                        "php_e" => "e",
+                        "php_nl2br" => "nl2br",
+                        "php_limit" => "limit",
+                        "php_public_file" => "publicFile",
+                        "php_vite" => "vite",
+                        "php_vite_navigate" => "viteNavigate",
+                        "php_vite_flat" => "viteFlat",
+                        "php_vite_navigate_flat" => "viteNavigateFlat",
+                        "php_date" => "date",
+                        "php_diff_for_humans" => "diffForHumans",
+                        _ => "given",
+                    };
+                    format!("({name} {})", parts?.join(" "))
+                }
+                ("php_is", 2) => format!("(is {} {})", self.emit(&args[0])?, self.emit(&args[1])?),
+                ("php_enum", 4) => {
+                    let parts: Result<Vec<String>, String> =
+                        args.iter().map(|a| self.emit(a)).collect();
+                    format!("(enum {})", parts?.join(" "))
+                }
                 ("php_trans", 1..=3) | ("php_trans_choice", 2..=4) => {
                     let f = if name == "php_trans" {
                         "trans"
@@ -305,6 +526,12 @@ impl Conv {
                         args.iter().map(|a| self.emit(a)).collect();
                     format!("({f} {})", parts?.join(" "))
                 }
+                ("php_arith", 3) => format!(
+                    "(arith {} {} {})",
+                    self.emit(&args[0])?,
+                    self.emit(&args[1])?,
+                    self.emit(&args[2])?
+                ),
                 // Blade's `$a < $b`: PHP 8's rules.
                 ("php_compare", 3) => format!(
                     "(jcmp {} {} {})",
@@ -314,12 +541,28 @@ impl Conv {
                 ),
                 _ => return Err(format!("the function `{name}()`")),
             },
+            // `{!! $x !!}`: the text as it is, where `php` escapes it for `{{ $x }}`.
+            Ex::Filter(x, name, _) if name == "safe" => match &**x {
+                Ex::Filter(inner, php, _) if php == "php" => {
+                    format!("(raw {})", self.emit(inner)?)
+                }
+                // `@json($x)` and `Js::from($x)`.
+                Ex::Filter(_, json, _) if json == "php_json" || json == "php_js" => {
+                    format!("(raw {})", self.emit(x)?)
+                }
+                _ => return Err("the `safe` filter".to_owned()),
+            },
             Ex::Filter(x, name, args) => {
                 let v = self.emit(x)?;
                 match (name.as_str(), args.len()) {
                     ("php", 0) => format!("(php {v})"),
+                    ("php_json", 0) => format!("(json {v})"),
+                    ("php_json_plain", 0) => format!("(jsonPlain {v})"),
+                    ("php_js", 0) => format!("(js {v})"),
+                    ("php_echo", 0) => format!("(phpEcho {v})"),
+                    ("php_values", 0) => v,
+                    ("length", 0) => format!("(length {v})"),
                     ("php_truthy", 0) => format!("(phpTruthy {v})"),
-                    ("safe", 0) => v,
                     ("php_iso8601", 0) => format!("(iso8601 {v})"),
                     ("php_str_replace", 2) => {
                         let (Ex::Str(a), Ex::Str(b)) = (&args[0], &args[1]) else {
@@ -335,6 +578,8 @@ impl Conv {
                 match (name.as_str(), negated) {
                     ("defined", false) => format!("(defined {v})"),
                     ("defined", true) => format!("(jnot (defined {v}))"),
+                    ("even", false) => format!("(even {v})"),
+                    ("odd", false) => format!("(jnot (even {v}))"),
                     ("none", false) => format!("(isnone {v})"),
                     ("none", true) => format!("(notnone {v})"),
                     _ => return Err(format!("the `{name}` test")),
@@ -469,7 +714,7 @@ fn lex(s: &str) -> Result<Vec<Tok>, String> {
             i += 2;
             continue;
         }
-        if "()[]{}.,:|~+-*/%<>".contains(c) {
+        if "()[]{}.,:|~+-*/%<>=".contains(c) {
             out.push(Tok::Op(c.to_string()));
             i += 1;
             continue;
@@ -657,6 +902,16 @@ impl P {
         }
     }
 
+    /// `name = value`.
+    fn named(&mut self) -> Result<(String, Ex), String> {
+        let Some(Tok::Name(name)) = self.peek().cloned() else {
+            return Err("a name expected".to_owned());
+        };
+        self.at += 1;
+        self.expect("=")?;
+        Ok((name, self.cond()?))
+    }
+
     fn args(&mut self, close: &str) -> Result<Vec<Ex>, String> {
         self.at += 1;
         let mut out = Vec::new();
@@ -789,4 +1044,26 @@ fn an_error_view_names_the_unsupported_template_variable() {
         failed["errors::404"],
         "unsupported template variable `loop`"
     );
+}
+
+/// What Laravel's pagination views and `links()` ask of a paginator has a form on this target.
+#[test]
+fn a_page_with_every_read_of_a_paginator_converts() {
+    let page = "@if ($p->hasPages())\n@if ($p->onFirstPage())\n1\n@endif\n\
+        {{ $p->currentPage() }} {{ $p->firstItem() }} {{ $p->lastItem() }} {{ $p->count() }}\n\
+        {{ $p->previousPageUrl() }} {{ $p->nextPageUrl() }} {{ $p->perPage() }}\n\
+        @if ($p->hasMorePages() && $p->isNotEmpty())\n{{ $p->total() }} {{ $p->lastPage() }}\n@endif\n\
+        @endif\n{{ $p->links() }}\n";
+    let laravel = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../cognate-gen/tests/fixtures/routes-app/app/vendor/laravel/framework/src/Illuminate/Pagination/resources/views"
+    );
+    let read = |name: &str| std::fs::read_to_string(format!("{laravel}/{name}.blade.php")).unwrap();
+    for source in [page.to_owned(), read("tailwind"), read("simple-tailwind")] {
+        let view = cognate_gen::blade::convert(&source);
+        assert!(view.gaps.is_empty(), "{:?}", view.gaps);
+        if let Err(why) = convert(&view.template) {
+            panic!("{why}: {}", view.template);
+        }
+    }
 }

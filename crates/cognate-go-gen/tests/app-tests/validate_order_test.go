@@ -65,8 +65,8 @@ func TestAMissingRowAnswersBeforeTheInputIsValidated(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		res := httptest.NewRecorder()
 		app.ServeHTTP(res, req)
-		// Not translated, and says so: an enum parameter, a form request, a body that isn't JSON.
-		if strings.Contains(c.Path, "/rig/") || strings.HasSuffix(c.Path, "/load") || !json.Valid([]byte(c.Sent)) {
+		// Not translated, and says so: an enum parameter, a body that isn't JSON.
+		if strings.Contains(c.Path, "/rig/") || !json.Valid([]byte(c.Sent)) {
 			if res.Code != 501 {
 				t.Errorf("%s %s: %d, want 501", c.Path, c.Sent, res.Code)
 			}

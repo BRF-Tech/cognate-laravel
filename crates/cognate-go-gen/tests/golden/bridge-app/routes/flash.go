@@ -11,3 +11,7 @@ var FlashReaders = []php.FlashReader{
 	{PHP: "GET|HEAD audit/orders/{order}", Why: []string{"its handler `App\\Http\\Controllers\\OrderController@show` isn't translated (not translated yet: route parameter of an unsupported type)"}},
 	{PHP: "GET|HEAD orders/{order}", Why: []string{"its handler `App\\Http\\Controllers\\OrderController@show` isn't translated (not translated yet: route parameter of an unsupported type)"}},
 }
+
+// ValidatesFirst is this app's web routes that validate the request before anything else: when
+// that refuses it, nothing has been written yet, and PHP can answer it instead.
+var ValidatesFirst = []string{"POST notes", "POST notes/stages"}

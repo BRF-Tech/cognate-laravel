@@ -64,6 +64,12 @@ pub struct AppCtx<'a> {
     pub config_keys: RefCell<std::collections::BTreeSet<String>>,
     /// Package calls wired through the bridge (`adapter_call`), for the manifest and the report.
     pub adapters: super::adapters::Adapters,
+    /// The app's own session guard, as the handler being translated sees it (`body_login.rs`).
+    pub guard: RefCell<super::login::Guard>,
+    /// Where the app or a package changes how the gate answers (`body_gate.rs`), once asked.
+    pub gate_hooks: std::cell::OnceCell<Option<String>>,
+    /// A translated handler reads the user of the app's own guard, or logs in or out.
+    pub own_login: std::cell::Cell<bool>,
     /// Session guards bodies ask the PHP app about (`Auth::guard('name')`), for the PHP side's
     /// `cognate-bridge.auth.guards`.
     pub php_guards: RefCell<BTreeSet<String>>,
@@ -87,6 +93,12 @@ pub struct AppCtx<'a> {
     pub guard_attributes: RefCell<BTreeSet<String>>,
     /// A translated function reads the request it runs in (`crate::request_context`).
     pub request_context: std::cell::Cell<bool>,
+    /// A translated body answers with a paginator (`crate::http::page`).
+    pub pages: std::cell::Cell<bool>,
+    /// The web routes keep PHP's session through the bridge (`target::bridge::php_session_used`).
+    pub php_session: bool,
+    /// A handler's redirect reads or writes the session (`body_redirect.rs`).
+    pub redirect_session: std::cell::Cell<bool>,
     /// The provider model classes of the PHP guards whose users translated bodies read.
     pub guard_classes: RefCell<BTreeSet<String>>,
     /// A body sends a request with Laravel's `Http` client (`body_http.rs`): the crate gets
@@ -182,6 +194,9 @@ impl<'a> AppCtx<'a> {
             ignored: RefCell::new(BTreeMap::new()),
             config_keys: RefCell::new(BTreeSet::new()),
             adapters: super::adapters::Adapters::default(),
+            guard: RefCell::new(super::login::Guard::default()),
+            gate_hooks: std::cell::OnceCell::new(),
+            own_login: std::cell::Cell::new(false),
             php_guards: RefCell::new(BTreeSet::new()),
             queue: RefCell::new(None),
             queue_tenancy: super::tx::queue_tenancy(facts),
@@ -192,6 +207,9 @@ impl<'a> AppCtx<'a> {
             tenant_used: std::cell::Cell::new(false),
             guard_attributes: RefCell::new(BTreeSet::new()),
             request_context: std::cell::Cell::new(false),
+            pages: std::cell::Cell::new(false),
+            php_session: false,
+            redirect_session: std::cell::Cell::new(false),
             records: RefCell::new(BTreeMap::new()),
             guard_classes: RefCell::new(BTreeSet::new()),
             http_client: std::cell::Cell::new(false),
@@ -260,6 +278,13 @@ impl<'a> AppCtx<'a> {
 
     pub(super) fn model(&self, name: &str) -> Option<&ir::Model> {
         self.models.get(name)
+    }
+
+    /// The body of the function `rust` (its generated name), if it is translated.
+    pub(super) fn body_of(&self, rust: &str) -> Option<Vec<S>> {
+        let fns = self.fns.borrow();
+        let f = fns.values().find(|f| f.rust == rust)?;
+        f.body.as_ref().ok().cloned()
     }
 
     /// The function `rust` (its generated name), what it loads.
@@ -740,6 +765,8 @@ pub enum AppE {
     /// logs users in to: the bridge asks PHP with the browser's cookies (`PhpUser` for that
     /// guard). `ask` is `check`, `guest` or `id`.
     PhpGuard { guard: String, ask: &'static str },
+    /// The app's own login: its user, `Auth::attempt()`, `login()`, `logout()` (`body_login.rs`).
+    Login(super::login::LoginE),
     /// A collection method (`body_coll.rs`).
     ModelColl(Box<super::coll::CollOp>),
     /// `Auth::guard($guard)->user()`: the PHP app's user on that session guard, through the
@@ -821,6 +848,10 @@ pub enum AppE {
         keys: Vec<String>,
         ignored: Vec<E>,
     },
+    /// `$request->safe()->only([...])` and `except([...])`: the validated input `of`, and the rule
+    /// keys of it that are left, in the order PHP gives them (those the request hasn't got are
+    /// left out).
+    ValidatedPick { of: Box<E>, keys: Vec<String> },
     /// No value yet of a variable of this optional type.
     NoneOf(Ty),
     /// An object the container gives a body: a container singleton the app's service providers
@@ -840,6 +871,17 @@ pub enum AppE {
     /// `$request->input('key')`'s value, `None` when the request doesn't have the key
     /// (`crate::http::middleware::input_value`).
     InputValue(String),
+    /// What `->paginate()`'s paginator knows besides its models, as JSON (`body_page.rs`): the
+    /// total rows (-1: a `simplePaginate()`, which doesn't count), the call's `$perPage` (0: the model's own), the pages beside the current one,
+    /// whether it carries the request's query, and its links' words.
+    PageState {
+        total: Box<E>,
+        per_page: Box<E>,
+        sides: i64,
+        query: bool,
+        previous: Box<E>,
+        next: Box<E>,
+    },
     /// `new X(..)` of a record: the struct with its fields.
     RecordNew {
         ty: String,
@@ -866,6 +908,8 @@ pub enum AppE {
         fk: String,
         fk_nullable: bool,
         other: String,
+        /// Without the rows PHP soft-deleted.
+        soft: bool,
     },
     /// A field of an optional model, `$x?->field`: `None` when the model is.
     OptField {
@@ -904,6 +948,16 @@ pub enum AppE {
         many: bool,
         /// A belongs-to whose field isn't optional (`BelongsTo<T>`): wrapped in `Some`.
         wrap: bool,
+    },
+    /// A model, or a list of them, with the relations a view reads on it that weren't loaded yet:
+    /// PHP loads each where the view reads it.
+    ViewLoad {
+        value: Box<E>,
+        many: bool,
+        /// Each relation path as its steps: the model and the relation's field.
+        paths: Vec<LoadPath>,
+        /// The relations among them whose query has an order or a condition, as such a query.
+        clauses: LoadClauses,
     },
     /// `Model::create([...])`, `$parent->rel()->create([...])`.
     Create {
@@ -1000,6 +1054,75 @@ pub struct AppQuery {
     /// query. The query's key is that binding in its column's form; `ModelNotFoundException`
     /// prints the key as given (`setModel($class, $key)`: `"09"` stays `"09"`).
     pub find_key: Option<(E, Ty)>,
+    /// The query has PHP's condition on soft-deleted rows, or the app asked for it without.
+    pub soft: bool,
+    /// The eager loads whose related model PHP soft-deletes: (the path of the relations' fields,
+    /// the related model). `None`: not known.
+    pub soft_with: Option<Vec<(String, String)>>,
+    /// `withCount()`: each relation's field and, where PHP soft-deletes the related model, that
+    /// model: its deleted rows aren't counted.
+    pub counts: Vec<(String, Option<String>)>,
+}
+
+/// A relation path as its steps: the model and the relation's field.
+pub type LoadPath = Vec<(String, String)>;
+
+/// Relations by their path, each with its query's conditions and order.
+pub type LoadClauses = Vec<(LoadPath, AppQuery)>;
+
+impl AppQuery {
+    /// The rows of a model with no clause of its own yet.
+    #[must_use]
+    pub fn of(model: &str, class: &str) -> Self {
+        Self {
+            model: model.to_owned(),
+            class: class.to_owned(),
+            connection: None,
+            filters: Vec::new(),
+            groups: Vec::new(),
+            order: Vec::new(),
+            limit: None,
+            lock: None,
+            with: Vec::new(),
+            with_rust: Vec::new(),
+            end: QEnd::Get,
+            guards: Vec::new(),
+            find_key: None,
+            soft: true,
+            soft_with: None,
+            counts: Vec::new(),
+        }
+    }
+
+    /// PHP's `SoftDeletingScope`.
+    pub fn hide_deleted(&mut self) {
+        self.filters
+            .push((super::soft::DELETED_AT.to_owned(), "is_null", E::Null));
+    }
+}
+
+/// The calls a closure `fn ($q) => $q->a()->b()` chains on its parameter, in order.
+fn closure_links(f: &php::FunctionLike) -> Option<Vec<(&str, &[php::Arg])>> {
+    let [param] = f.params.as_slice() else {
+        return None;
+    };
+    let ([Stmt::Return(_, Some(body))] | [Stmt::Expr(_, body)]) = f.body.as_slice() else {
+        return None;
+    };
+    let mut links: Vec<(&str, &[php::Arg])> = Vec::new();
+    let mut cur = body;
+    while let Expr::MethodCall {
+        object,
+        method,
+        args,
+        nullsafe: false,
+    } = cur
+    {
+        links.push((method.as_str(), args.as_slice()));
+        cur = object;
+    }
+    links.reverse();
+    matches!(cur, Expr::Var(v) if *v == param.name).then_some(links)
 }
 
 /// The binding of `findOrFail()`'s key as the app gave it ([`AppQuery::find_key`]).
@@ -1029,6 +1152,19 @@ pub enum QEnd {
     Update(Vec<(String, E)>),
     /// `pluck('col')` a loop goes over: the column's values in its own type (v0.11).
     PluckList(String),
+    /// The page's rows (`PageState`): `offset(..)->limit(..)->get()`. With `true`, a
+    /// `simplePaginate()`: one row more is read, which only tells that another page follows.
+    Page(Box<E>, bool),
+}
+
+impl QEnd {
+    /// Whether the query gives models, which hold what it loads and counts.
+    pub fn gives_models(&self) -> bool {
+        matches!(
+            self,
+            QEnd::Get | QEnd::Page(..) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
+        )
+    }
 }
 
 /// App-level statements (`S::App`).
@@ -1616,12 +1752,52 @@ impl T<'_, '_> {
                     value: v,
                 }]))
             }
-            // `$model->load(..)` / `loadMissing(..)`: relation reads query where they stand, so
-            // loading ahead changes nothing PHP would show.
-            Stmt::Expr(_, Expr::MethodCall { object, method, .. })
-                if matches!(method.as_str(), "load" | "loadMissing")
-                    && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
+            // `$model->load(..)` / `loadMissing(..)`. One that isn't translated is left out where
+            // that changes nothing PHP would show: relation reads query where they stand.
+            Stmt::Expr(
+                _,
+                Expr::MethodCall {
+                    object,
+                    method,
+                    args,
+                    ..
+                },
+            ) if matches!(method.as_str(), "load" | "loadMissing")
+                && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
             {
+                if let Expr::Var(v) = &**object {
+                    let gaps = self.gaps.len();
+                    match self.load_statement(line, v, method, args) {
+                        Some(out) => return Some(Some(out)),
+                        None if self.gaps.len() > gaps => return Some(None),
+                        None => {}
+                    }
+                }
+                let constrained = |a: &php::Arg| match &a.value {
+                    Expr::Array(items) => items.iter().any(|i| i.key.is_some()),
+                    _ => false,
+                };
+                if args.iter().any(constrained) {
+                    self.app_gap(line, "load() with a constraint", format!("`{method}()`"));
+                    return Some(None);
+                }
+                if let Expr::Var(v) = &**object {
+                    self.load_statements.insert(v.clone());
+                }
+                if let Expr::Var(v) = &**object
+                    && !self.reassigned(v)
+                {
+                    let scope = self.scopes.last().copied().unwrap_or(0);
+                    let names = args.iter().flat_map(|a| match &a.value {
+                        Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
+                        one => vec![one],
+                    });
+                    let names: Vec<String> = names
+                        .filter_map(|n| n.as_str().map(str::to_owned))
+                        .collect();
+                    self.php_loaded
+                        .extend(names.into_iter().map(|n| (v.clone(), scope, n)));
+                }
                 Some(Some(Vec::new()))
             }
             Stmt::Expr(_, e) => {
@@ -2125,6 +2301,52 @@ impl T<'_, '_> {
         }
     }
 
+    /// The fields of the validated input that `only()` names, in its order, or that `except()`
+    /// leaves, in the rules' order.
+    fn validated_pick(&mut self, line: u32, only: bool, args: &[php::Arg]) -> Option<(E, Ty)> {
+        let (of, ty) = self.expr(line, Expr::positional(args, 0)?)?;
+        let Ty::Input(name) = &ty else {
+            self.app_gap(line, "fields of a validated input", String::new());
+            return None;
+        };
+        let rules = self.app()?.input_keys.borrow().get(name).cloned()?;
+        let named: Vec<&str> = args[1..].iter().filter_map(|a| a.value.as_str()).collect();
+        let under = |key: &str, of: &str| {
+            key == of
+                || key
+                    .strip_prefix(of)
+                    .is_some_and(|rest| rest.starts_with('.'))
+        };
+        let left: Vec<String> = if only {
+            named
+                .iter()
+                .flat_map(|n| rules.iter().filter(move |k| under(k, n)))
+                .cloned()
+                .collect()
+        } else {
+            rules
+                .iter()
+                .filter(|k| !named.iter().any(|n| under(k, n)))
+                .cloned()
+                .collect()
+        };
+        if let Some(key) = left.iter().find(|k| k.contains(['.', '*'])) {
+            self.app_gap(
+                line,
+                "a validated input with nested keys as an array",
+                key.clone(),
+            );
+            return None;
+        }
+        Some((
+            E::App(Box::new(AppE::ValidatedPick {
+                of: Box::new(of),
+                keys: left,
+            })),
+            Ty::Json,
+        ))
+    }
+
     /// A value of type `from` where `to` is expected.
     pub(super) fn coerce(&mut self, line: u32, v: E, from: &Ty, to: &Ty) -> Option<E> {
         if from == to {
@@ -2136,6 +2358,13 @@ impl T<'_, '_> {
             return Some(v);
         }
         match (from, to) {
+            // The variable that holds it.
+            (Ty::Input(_), Ty::Json) if matches!(v, E::Var(..)) => {
+                Some(E::App(Box::new(AppE::Php {
+                    op: "valid_all",
+                    args: vec![v],
+                })))
+            }
             (Ty::Input(name), Ty::Json) => {
                 let E::App(a) = &v else {
                     self.app_gap(line, "a validated input as an array", String::new());
@@ -2312,6 +2541,11 @@ impl T<'_, '_> {
                 self.injected_var_call(line, e)
             }
             // `config('file.key')`: the value PHP's config files give it (`php_config`).
+            Expr::Call(name, args)
+                if name == crate::form_request::ONLY || name == crate::form_request::EXCEPT =>
+            {
+                Some(self.validated_pick(line, name == crate::form_request::ONLY, args))
+            }
             Expr::Call(name, args) if name == "config" && args.len() == 1 => {
                 self.config_value(line, e)
             }
@@ -2743,6 +2977,9 @@ impl T<'_, '_> {
                     Ty::Bool,
                 )))
             }
+            Expr::Call(name, args) if name == "now" && args.is_empty() => {
+                Some(Some((E::Now, Ty::Time)))
+            }
             _ => None,
         }
     }
@@ -2916,6 +3153,35 @@ impl T<'_, '_> {
         } else {
             E::App(Box::new(AppE::QueryParam(key.clone())))
         };
+        // `input('key', $default)`: the default only when the request doesn't have the key. A key
+        // sent empty or null is there, and PHP gives null.
+        if method == "input"
+            && let Some(d) = Expr::positional(args, 1)
+        {
+            let (op, d, ty) = match d {
+                Expr::Str(d) => (
+                    "input_text_or",
+                    E::Str(d.clone()),
+                    Ty::Opt(Box::new(Ty::Str)),
+                ),
+                Expr::Int(n) => ("sent_or_int", E::Int(*n), Ty::Json),
+                _ => {
+                    self.app_gap(
+                        line,
+                        "$request->input() with a computed default",
+                        String::new(),
+                    );
+                    return Some(None);
+                }
+            };
+            return Some(Some((
+                E::App(Box::new(AppE::Php {
+                    op,
+                    args: vec![E::App(Box::new(AppE::InputValue(key.clone()))), d],
+                })),
+                ty,
+            )));
+        }
         match Expr::positional(args, 1) {
             None => Some(Some((base, Ty::Opt(Box::new(Ty::Str))))),
             Some(Expr::Str(d)) => Some(Some((
@@ -3958,6 +4224,21 @@ impl T<'_, '_> {
     }
 
     fn unwrap_or(&mut self, line: u32, lv: E, lt: Ty, rv: E, rt: Ty) -> Option<(E, Ty)> {
+        // `$request->input('key') ?? 5`: the value as the request sent it, or the default.
+        if let Ty::Opt(inner) = &lt
+            && !matches!(&rt, Ty::Null | Ty::Opt(_))
+            && **inner != rt
+            && let Some(raw) = lv.input_raw(true)
+        {
+            let d = self.to_json(rv, &rt);
+            return Some((
+                E::App(Box::new(AppE::Php {
+                    op: "json_or",
+                    args: vec![raw, d],
+                })),
+                Ty::Json,
+            ));
+        }
         match (&lt, &rt) {
             (Ty::Json, _) => {
                 let d = self.to_json(rv, &rt);
@@ -4290,6 +4571,7 @@ impl T<'_, '_> {
                         fk: fk.name.clone(),
                         fk_nullable: fk.nullable,
                         other: owner.name.clone(),
+                        soft: target_model.soft,
                     })),
                     Ty::OptModel(target),
                 )))
@@ -4309,6 +4591,7 @@ impl T<'_, '_> {
                         fk: fk.name.clone(),
                         fk_nullable: fk.nullable,
                         other: local.name.clone(),
+                        soft: target_model.soft,
                     })),
                     Ty::OptModel(target),
                 )))
@@ -4445,7 +4728,10 @@ impl T<'_, '_> {
             match cur {
                 Expr::MethodCall { object, method, .. }
                     if n == 0
-                        && matches!(method.as_str(), "delete" | "update")
+                        && matches!(
+                            method.as_str(),
+                            "delete" | "update" | "forceDelete" | "restore"
+                        )
                         && matches!(
                             &**object,
                             Expr::MethodCall { .. } | Expr::StaticCall { .. }
@@ -4502,6 +4788,7 @@ impl T<'_, '_> {
                                     | "updateOrCreate"
                                     | "firstOrNew"
                                     | "with"
+                                    | "withCount"
                                     | "find"
                                     | "findOrFail"
                                     | "count"
@@ -4641,7 +4928,7 @@ pub(super) fn eager_paths(v: &E) -> Option<std::collections::BTreeSet<String>> {
         || q.with_rust.len() != q.with.len()
         || !matches!(
             q.end,
-            QEnd::Get | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
+            QEnd::Get | QEnd::Page(..) | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
         )
         || !q.guards.is_empty()
     {
@@ -4693,10 +4980,13 @@ fn unify(tys: &[Ty]) -> Option<Ty> {
 }
 
 /// The letters `crate::clock::php_format` writes like PHP.
-pub const PHP_DATE_LETTERS: &str = "djmnYyHGhgisAauvUPO";
+pub const PHP_DATE_LETTERS: &str = "djDlSmnMFYyHGhgisAauvUPO";
 
 /// Query builder methods this module translates.
 const APP_QUERY: &[&str] = &[
+    "withTrashed",
+    "onlyTrashed",
+    "withoutTrashed",
     "query",
     "where",
     "whereKey",
@@ -4714,6 +5004,7 @@ const APP_QUERY: &[&str] = &[
     "sharedLock",
     "lock",
     "with",
+    "withCount",
     "get",
     "first",
     "firstOrFail",
@@ -4937,12 +5228,14 @@ impl T<'_, '_> {
                         model: m.clone(),
                     }));
                     self.held_passed(p, &f, &passed);
+                    self.order_passed(p, &f, &passed);
                     out.push(passed);
                 }
                 Some(a) => {
                     let (v, ty) = self.expr(line, &a.value)?;
                     self.passed(&p.name, &f.loads, &a.value);
                     self.held_passed(p, &f, &v);
+                    self.order_passed(p, &f, &v);
                     let v = self.coerce(line, v, &ty, &p.ty)?;
                     out.push(v);
                 }
@@ -7018,7 +7311,7 @@ impl T<'_, '_> {
     }
 
     /// `a.b.c` on `model` as laravel-rust relation steps: `(struct, field)` per segment.
-    fn relation_steps(&self, model: &str, path: &str) -> Option<Vec<(String, String)>> {
+    pub(super) fn relation_steps(&self, model: &str, path: &str) -> Option<Vec<(String, String)>> {
         let app = self.app()?;
         let mut cur = model.to_owned();
         let mut out = Vec::new();
@@ -7052,8 +7345,253 @@ impl T<'_, '_> {
         }
     }
 
+    /// The orders of the relations on `paths`, as their definitions give them, for
+    /// [`AppE::ViewLoad`]. `None` with a gap for one on a column the model doesn't map.
+    pub(super) fn relation_orders(&mut self, line: u32, paths: &[LoadPath]) -> Option<LoadClauses> {
+        let mut out = LoadClauses::new();
+        for path in paths {
+            for n in 1..=path.len() {
+                if out.iter().any(|(p, _)| p == &path[..n]) {
+                    continue;
+                }
+                if let Some(q) = self.relation_clauses(line, &path[n - 1], None)? {
+                    out.push((path[..n].to_vec(), q));
+                }
+            }
+        }
+        Some(out)
+    }
+
+    /// The query of the relation `step` names: its definition's order, then what the closure `f`
+    /// of a `load()` adds. `Some(None)` when it has neither.
+    fn relation_clauses(
+        &mut self,
+        line: u32,
+        step: &(String, String),
+        f: Option<&php::FunctionLike>,
+    ) -> Option<Option<AppQuery>> {
+        let (rel, target) = {
+            let app = self.app()?;
+            let mut rels = app.model(&step.0)?.relations.iter();
+            let rel = rels.find(|r| r.field == step.1)?.clone();
+            let target = app.model(&rel.target).cloned();
+            (rel, target)
+        };
+        let soft = target.as_ref().is_some_and(|m| m.soft);
+        if rel.order.is_empty() && f.is_none() && !soft {
+            return Some(None);
+        }
+        let known = matches!(
+            rel.kind,
+            RelationKind::HasMany | RelationKind::HasOne | RelationKind::BelongsTo
+        );
+        let (Some(m), true) = (target, known) else {
+            let at = format!("`{}::{}`", step.0, rel.php_name);
+            self.app_gap(
+                line,
+                "load() with a constraint on a relation of this kind",
+                at,
+            );
+            return None;
+        };
+        // A related row that is deleted is null in PHP: the field has to be optional.
+        if soft && rel.kind != RelationKind::HasMany && !rel.optional {
+            self.app_gap(
+                line,
+                "read of a model PHP soft-deletes that may show deleted rows",
+                format!("`{}` (`{}::{}`)", m.name, step.0, rel.php_name),
+            );
+            return None;
+        }
+        let mut q = AppQuery::of(&m.name, &m.class);
+        if soft {
+            q.hide_deleted();
+        }
+        for (col, desc) in &rel.order {
+            let Some(f) = m.fields.iter().find(|f| column_of(f) == *col) else {
+                self.app_gap(
+                    line,
+                    "relation ordered by a column the model doesn't map",
+                    format!("`{}::{col}`", m.name),
+                );
+                return None;
+            };
+            q.order.push((f.name.clone(), *desc));
+        }
+        if let Some(f) = f {
+            const LINKS: &[&str] = &[
+                "where",
+                "whereNull",
+                "whereNotNull",
+                "orderBy",
+                "orderByDesc",
+                "latest",
+                "oldest",
+            ];
+            let links = closure_links(f).filter(|links| {
+                links.iter().all(|(name, args)| {
+                    LINKS.contains(name)
+                        && args.iter().all(|a| {
+                            matches!(
+                                a.value,
+                                Expr::Str(_) | Expr::Int(_) | Expr::Bool(_) | Expr::Null
+                            )
+                        })
+                })
+            });
+            let Some(links) = links else {
+                self.app_gap(
+                    line,
+                    "load() with a constraint of another shape",
+                    format!("`{}::{}`", step.0, rel.php_name),
+                );
+                return None;
+            };
+            for (name, args) in links {
+                self.query_link(
+                    line,
+                    &m,
+                    &mut q,
+                    name,
+                    args,
+                    false,
+                    &mut false,
+                    &mut None,
+                    &mut Ty::Models(m.name.clone()),
+                )?;
+            }
+            if !q.guards.is_empty() {
+                self.app_gap(
+                    line,
+                    "load() with a constraint of another shape",
+                    format!("`{}::{}`", step.0, rel.php_name),
+                );
+                return None;
+            }
+        }
+        Some(Some(q))
+    }
+
+    /// `$var->load(..)` / `loadMissing(..)` as a statement of a handler: the variable with the
+    /// relations loaded, as PHP's JSON shows them and its later reads find them. `None` when it
+    /// isn't translated (a relation the generated model doesn't have).
+    fn load_statement(
+        &mut self,
+        line: u32,
+        var: &str,
+        method: &str,
+        args: &[php::Arg],
+    ) -> Option<Vec<S>> {
+        let Some(Ty::Model(model)) = self.vars.get(var).cloned() else {
+            return None;
+        };
+        if self.ctx.mode != Mode::Handler {
+            return None;
+        }
+        let mut wanted: Vec<(String, Option<&php::FunctionLike>)> = Vec::new();
+        for a in args {
+            match &a.value {
+                Expr::Str(p) => wanted.push((p.clone(), None)),
+                Expr::Array(items) => {
+                    for i in items {
+                        wanted.push(match (&i.key, &i.value) {
+                            (None, Expr::Str(p)) => (p.clone(), None),
+                            (Some(Expr::Str(p)), Expr::Closure(f)) => (p.clone(), Some(f)),
+                            _ => return None,
+                        });
+                    }
+                }
+                _ => return None,
+            }
+        }
+        // A second load of a relation reads what was written since the first.
+        let before = self.loaded.get(var).cloned().unwrap_or_default();
+        if method == "load"
+            && wanted.iter().any(|(p, _)| {
+                before.contains(p) || self.php_loaded.iter().any(|(v, _, q)| v == var && q == p)
+            })
+        {
+            self.app_gap(
+                line,
+                "load() of a relation loaded before",
+                format!("`${var}`"),
+            );
+            return None;
+        }
+        // PHP registers what a branch loaded for the rest of the body only when it ran.
+        let top = self.scopes.is_empty();
+        if !top && wanted.iter().any(|(_, f)| f.is_some()) {
+            return None;
+        }
+        let mut paths = Vec::new();
+        for (p, _) in &wanted {
+            let steps = self.relation_steps(&model, p)?;
+            for (m, field) in &steps {
+                let mut rels = self.app()?.model(m)?.relations.iter();
+                let r = rels.find(|r| &r.field == field)?;
+                if !matches!(
+                    r.kind,
+                    RelationKind::HasMany | RelationKind::HasOne | RelationKind::BelongsTo
+                ) {
+                    return None;
+                }
+            }
+            paths.push(steps);
+        }
+        let mut clauses = Vec::new();
+        for ((_, f), path) in wanted.iter().zip(&paths) {
+            if let (Some(f), Some(step)) = (f, path.last())
+                && let Some(q) = self.relation_clauses(line, step, Some(f))?
+            {
+                clauses.push((path.clone(), q));
+            }
+        }
+        for (path, q) in self.relation_orders(line, &paths)? {
+            if !clauses.iter().any(|(p, _)| *p == path) {
+                clauses.push((path, q));
+            }
+        }
+        let scope = self.scopes.last().copied().unwrap_or_default();
+        for (p, _) in &wanted {
+            self.php_loaded.push((var.to_owned(), scope, p.clone()));
+        }
+        if top {
+            let loaded = self.loaded.entry(var.to_owned()).or_default();
+            for (p, _) in &wanted {
+                let parts: Vec<&str> = p.split('.').collect();
+                loaded.extend((1..=parts.len()).map(|n| parts[..n].join(".")));
+            }
+            let names: Vec<String> = wanted.iter().map(|(p, _)| p.clone()).collect();
+            self.loaded_here(var, &names, &paths);
+        }
+        Some(vec![S::Assign {
+            name: var.to_owned(),
+            value: E::App(Box::new(AppE::ViewLoad {
+                value: Box::new(E::Var(var.to_owned(), Ty::Model(model))),
+                many: false,
+                paths,
+                clauses,
+            })),
+        }])
+    }
+
+    /// Whether `a.b.c` names a relation of `model`, then one of the related model, and so on,
+    /// none of them defined with an order (an eager load by `with()` would lose it, v0.11).
+    pub(super) fn relation_path(&self, model: &str, path: &str) -> bool {
+        self.relation_reach(model, path)
+            && self.relation_steps(model, path).is_some_and(|steps| {
+                steps.iter().all(|(m, field)| {
+                    self.app().and_then(|a| a.model(m)).is_some_and(|m| {
+                        m.relations
+                            .iter()
+                            .any(|r| r.field == *field && r.order.is_empty())
+                    })
+                })
+            })
+    }
+
     /// Whether `a.b.c` names a relation of `model`, then one of the related model, and so on.
-    fn relation_path(&self, model: &str, path: &str) -> bool {
+    pub(super) fn relation_reach(&self, model: &str, path: &str) -> bool {
         let Some(app) = self.app() else {
             return false;
         };
@@ -7063,12 +7601,7 @@ impl T<'_, '_> {
             let Some(m) = app.model(&cur) else {
                 return false;
             };
-            // An ordered relation's eager load would come back unordered (v0.11).
-            let Some(r) = m
-                .relations
-                .iter()
-                .find(|x| x.php_name == *seg && x.order.is_empty())
-            else {
+            let Some(r) = m.relations.iter().find(|x| x.php_name == *seg) else {
                 return false;
             };
             if r.kind == RelationKind::MorphTo && i + 1 < segments.len() {
@@ -7173,6 +7706,82 @@ impl T<'_, '_> {
         }))
     }
 
+    /// `$model->forceFill([...])->saveQuietly()`: `update([...])` past `$fillable` and without the
+    /// model's events. PHP writes nothing, `updated_at` included, when no value changed.
+    pub(super) fn quiet_fill(
+        &mut self,
+        line: u32,
+        var: &str,
+        m: &ir::Model,
+        items: &[php::ArrayItem],
+    ) -> Option<Option<Vec<S>>> {
+        if self.pending.contains_key(var) {
+            self.app_gap(
+                line,
+                "forceFill() of a model with attributes set and not saved",
+                format!("`${var}`: PHP's `saveQuietly()` writes those too"),
+            );
+            return Some(None);
+        }
+        if !m.fields.iter().any(|f| f.name == "id") {
+            self.app_gap(
+                line,
+                "forceFill() of a model without an `id` key",
+                format!("`{}`", m.name),
+            );
+            return Some(None);
+        }
+        let mut sets = Vec::new();
+        for item in items {
+            let Some(Expr::Str(key)) = &item.key else {
+                self.app_gap(line, "forceFill() with a computed key", String::new());
+                return Some(None);
+            };
+            // PHP's change check compares the decrypted values; not modelled yet.
+            if let Some((kind, label)) = self.secure_cast_of(m, key)
+                && kind != crate::models::SecureCast::Hashed
+            {
+                self.secure_gap(line, "forceFill()", m, key, &label);
+                return Some(None);
+            }
+            let Some((name, value)) = self.column_value(line, m, key, &item.value) else {
+                return Some(None);
+            };
+            let field = m.fields.iter().find(|x| x.name == name)?.clone();
+            let why = match self.compare_of(m, &field) {
+                Ok(c) if Self::compared_write(&value, c) => {
+                    sets.push((name, value, c));
+                    continue;
+                }
+                Ok(_) => format!(
+                    "`{}::{name}` ({:?}): written in another type than its column's",
+                    m.name, field.ty
+                ),
+                Err(why) => why,
+            };
+            self.app_gap(
+                line,
+                "forceFill() of a value whose change check isn't generated",
+                why,
+            );
+            return Some(None);
+        }
+        if sets.is_empty() {
+            return Some(Some(Vec::new()));
+        }
+        let touch = (m.stamps("updated_at") && !sets.iter().any(|(f, _, _)| f == "updated_at"))
+            .then(|| self.now_for(m, "updated_at"));
+        Some(Some(vec![S::App(Box::new(AppS::Fill {
+            var: var.to_owned(),
+            model: m.name.clone(),
+            sets,
+            touch,
+            on_updated: Vec::new(),
+            changes: None,
+            sent: Vec::new(),
+        }))]))
+    }
+
     /// A value written to a column: (field, the value in the column's Rust type).
     pub(super) fn column_value(
         &mut self,
@@ -7208,6 +7817,10 @@ impl T<'_, '_> {
             }
         };
         let (v, ty) = self.expr(line, value)?;
+        let (v, ty) = match self.sent_value(m, &f, encrypted, &v) {
+            Some(sent) => sent,
+            None => (v, ty),
+        };
         // `"7"` is written to an integer column as 7, but PHP's model keeps the text until the
         // row is read again: where the body shows the model, only a value of the column's own
         // type is written.
@@ -7428,6 +8041,55 @@ impl T<'_, '_> {
         ))
     }
 
+    /// `$request->input('key')`, with a text as its default or none, written straight into an integer, text or boolean column: the
+    /// request's own value (JSON's `false`, `7`), bound as PDO binds it (`crate::php::sent_*`).
+    /// `None` leaves the value to the rules of its type. The last argument asks for a value of
+    /// the column's own type (501 otherwise): where the model has no cast and the body shows it,
+    /// PHP keeps the value as sent until the row is read again, and a boolean column without a
+    /// cast is compared by `===`.
+    fn sent_value(&self, m: &ir::Model, f: &ir::Field, encrypted: bool, v: &E) -> Option<(E, Ty)> {
+        let read = match v {
+            E::Input(_) => true,
+            E::App(a) => matches!(
+                &**a,
+                AppE::Php {
+                    op: "input_text_or",
+                    ..
+                }
+            ),
+            _ => false,
+        };
+        if !read || encrypted || f.json_text {
+            return None;
+        }
+        let raw = v.input_raw(false)?;
+        let cast = self.field_cast(m, column_of(f)).ok()?;
+        let cast = cast.as_deref().map(str::to_ascii_lowercase);
+        let want = field_ty(&f.ty)?;
+        let (op, own) = match (&want, cast.as_deref(), f.nullable) {
+            (Ty::Int, None | Some("int" | "integer"), true) => ("sent_opt_int", false),
+            (Ty::Int, None | Some("int" | "integer"), false) => ("sent_int", false),
+            (Ty::Str, None | Some("string"), true) => ("sent_opt_text", false),
+            (Ty::Str, None | Some("string"), false) => ("sent_text", false),
+            (Ty::Bool, None | Some("bool" | "boolean"), true) => ("sent_opt_bool", true),
+            (Ty::Bool, None | Some("bool" | "boolean"), false) => ("sent_bool", true),
+            _ => return None,
+        };
+        let own = cast.is_none() && (own || self.shows_write);
+        let ty = if f.nullable {
+            Ty::Opt(Box::new(want))
+        } else {
+            want
+        };
+        Some((
+            E::App(Box::new(AppE::Php {
+                op,
+                args: vec![raw, E::Bool(own)],
+            })),
+            ty,
+        ))
+    }
+
     /// A property's default as the model's own source declares it (`protected $connection =
     /// 'x';`), if it declares one.
     pub(super) fn source_prop(&self, class: &str, name: &str) -> Option<Expr> {
@@ -7568,9 +8230,12 @@ impl T<'_, '_> {
     /// A model value made JSON (`json()`): its secure columns, noted for the statement.
     pub(super) fn note_secure_json(&self, ty: &Ty) {
         let name = match ty {
-            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) => {
-                m
-            }
+            Ty::Model(m)
+            | Ty::OptModel(m)
+            | Ty::Models(m)
+            | Ty::KeyedModels(m)
+            | Ty::Groups(m)
+            | Ty::Page(m) => m,
             Ty::Opt(inner) => return self.note_secure_json(inner),
             _ => return,
         };
@@ -7626,9 +8291,12 @@ impl T<'_, '_> {
             return;
         }
         let name = match ty {
-            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) => {
-                m
-            }
+            Ty::Model(m)
+            | Ty::OptModel(m)
+            | Ty::Models(m)
+            | Ty::KeyedModels(m)
+            | Ty::Groups(m)
+            | Ty::Page(m) => m,
             Ty::Opt(inner) => return self.note_left_out_json(v, inner),
             _ => return,
         };
@@ -8114,7 +8782,40 @@ impl T<'_, '_> {
             end: QEnd::Get,
             guards: Vec::new(),
             find_key: None,
+            soft: m.soft,
+            soft_with: None,
+            counts: Vec::new(),
         };
+        // PHP's `SoftDeletingScope`, which `withTrashed()` and `onlyTrashed()` replace.
+        let trashed = |l: &(&str, &[php::Arg])| {
+            matches!(l.0, "withTrashed" | "onlyTrashed" | "withoutTrashed") && l.1.is_empty()
+        };
+        if m.soft {
+            let asked: Vec<&str> = links.iter().filter(|l| trashed(l)).map(|l| l.0).collect();
+            // `restore()` takes the scope off; `Builder::forceDelete()` runs the query without it.
+            let every = links
+                .last()
+                .is_some_and(|l| matches!(l.0, "restore" | "forceDelete"));
+            let op = match asked.as_slice() {
+                [] if every => None,
+                [] | ["withoutTrashed"] => Some("is_null"),
+                ["withTrashed"] => None,
+                ["onlyTrashed"] => Some("is_not_null"),
+                _ => {
+                    self.app_gap(
+                        line,
+                        "several of withTrashed(), onlyTrashed() and withoutTrashed()",
+                        String::new(),
+                    );
+                    return None;
+                }
+            };
+            if let Some(op) = op {
+                q.filters
+                    .push((super::soft::DELETED_AT.to_owned(), op, E::Null));
+            }
+            links.retain(|l| !trashed(l));
+        }
         for (col, desc) in relation_order {
             let Some(f) = m.fields.iter().find(|f| column_of(f) == col) else {
                 self.app_gap(
@@ -8158,6 +8859,10 @@ impl T<'_, '_> {
                 "query builder kept as a value",
                 "the query isn't run where it's built".to_owned(),
             );
+            return None;
+        }
+        q.soft_with = self.soft_loads(&m.name, &q.with);
+        if !self.counts_in_order(line, &m, &q) {
             return None;
         }
         if let Some(app) = self.app()
@@ -8277,6 +8982,9 @@ impl T<'_, '_> {
                 end: QEnd::Get,
                 guards: Vec::new(),
                 find_key: None,
+                soft: true,
+                soft_with: None,
+                counts: Vec::new(),
             };
             let (mut ended, mut create, mut ty) = (false, None, Ty::Models(m.name.clone()));
             self.query_link(
@@ -8708,13 +9416,23 @@ impl T<'_, '_> {
                     return None;
                 }
             },
+            ("withCount", _) => {
+                let counted = self.counted(line, m, args)?;
+                q.counts.extend(counted);
+            }
             // Eager loading: relation reads query where they stand in the generated code, so a
             // load ahead changes nothing PHP shows, nested (`items.product`) or not, as long as
             // every segment is a relation of the model before it. A constrained load (a closure)
             // changes what the relation returns: a gap.
             ("with", _) => {
-                for a in args {
-                    match &a.value {
+                let paths = args.iter().flat_map(|a| match &a.value {
+                    Expr::Array(items) if items.iter().all(|i| i.key.is_none() && !i.spread) => {
+                        items.iter().map(|i| &i.value).collect()
+                    }
+                    value => vec![value],
+                });
+                for path in paths {
+                    match path {
                         Expr::Str(r) if self.relation_path(&m.name, r) => {
                             q.with.push(r.clone());
                             if let Some(steps) = self.relation_steps(&m.name, r) {
@@ -8723,7 +9441,7 @@ impl T<'_, '_> {
                         }
                         _ => {
                             // A segment whose relation points at a model PHP keeps: why.
-                            let kept = match &a.value {
+                            let kept = match path {
                                 Expr::Str(r) => self.ctx.app.and_then(|app| {
                                     let mut cur = m.name.clone();
                                     for seg in r.split('.') {
@@ -8890,13 +9608,32 @@ impl T<'_, '_> {
             // and `update()` write every row the query matches in one statement, with no model
             // events and no casts (Laravel 13 `Eloquent\Builder::update`, `toBase()->update()`).
             ("delete", 0) if last => {
-                self.mass_write_ok(line, m, q, "delete")?;
+                self.mass_write_ok(line, q, "delete")?;
+                // `SoftDeletingScope`'s `onDelete`: an update.
+                q.end = if m.soft {
+                    let now = Expr::Call("now".to_owned(), Vec::new());
+                    QEnd::Update(self.mass_update_values(line, m, &super::soft::deleted(now))?)
+                } else {
+                    QEnd::Delete
+                };
+                *ty = Ty::Int;
+                *ended = true;
+            }
+            ("forceDelete", 0) if last && m.soft => {
+                self.mass_write_ok(line, q, "forceDelete")?;
                 q.end = QEnd::Delete;
                 *ty = Ty::Int;
                 *ended = true;
             }
+            ("restore", 0) if last && m.soft => {
+                self.mass_write_ok(line, q, "restore")?;
+                let sets = self.mass_update_values(line, m, &super::soft::deleted(Expr::Null))?;
+                q.end = QEnd::Update(sets);
+                *ty = Ty::Int;
+                *ended = true;
+            }
             ("update", 1) if last => {
-                self.mass_write_ok(line, m, q, "update")?;
+                self.mass_write_ok(line, q, "update")?;
                 let sets = self.mass_update_values(line, m, pos(0)?)?;
                 q.end = QEnd::Update(sets);
                 *ty = Ty::Int;
@@ -8943,7 +9680,10 @@ impl T<'_, '_> {
                         fields.push((f.clone(), v.clone()));
                     }
                 }
-                if q.filters.iter().any(|(_, op, _)| *op != "eq_raw") {
+                if q.filters
+                    .iter()
+                    .any(|(f, op, _)| *op != "eq_raw" && !(m.soft && f == super::soft::DELETED_AT))
+                {
                     self.app_gap(line, "create() on a filtered query", String::new());
                     return None;
                 }
@@ -8968,7 +9708,12 @@ impl T<'_, '_> {
                     }
                     fields.push((f, v));
                 }
-                let fk: Vec<String> = q.filters.iter().map(|(f, _, _)| f.clone()).collect();
+                let fk: Vec<String> = q
+                    .filters
+                    .iter()
+                    .filter(|(_, op, _)| *op == "eq_raw")
+                    .map(|(f, _, _)| f.clone())
+                    .collect();
                 let mut held =
                     self.held_after_create(line, m, &items.iter().collect::<Vec<_>>(), &fk, false);
                 held.sent = sent

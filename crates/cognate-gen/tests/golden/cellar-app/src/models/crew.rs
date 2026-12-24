@@ -18,4 +18,7 @@ pub struct Crew {
     /// PHP `kegs()`.
     #[has_many]
     pub kegs: HasMany<Keg>,
+    /// PHP `casks()`.
+    #[has_many]
+    pub casks: HasMany<Cask>,
 }

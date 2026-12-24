@@ -25,11 +25,11 @@
     }
   },
   "summary": {
-    "units": 550,
+    "units": 551,
     "by_status": {
-      "generated": 182,
-      "kept-in-PHP": 20,
-      "partial": 348
+      "generated": 200,
+      "kept-in-PHP": 19,
+      "partial": 332
     },
     "by_kind": {
       "config": {
@@ -42,11 +42,11 @@
         "generated": 1
       },
       "handler": {
-        "generated": 71,
-        "partial": 163
+        "generated": 79,
+        "partial": 155
       },
       "input": {
-        "generated": 1
+        "generated": 2
       },
       "job": {
         "partial": 1
@@ -59,13 +59,13 @@
         "partial": 1
       },
       "model": {
-        "generated": 33,
-        "kept-in-PHP": 20,
+        "generated": 34,
+        "kept-in-PHP": 19,
         "partial": 14
       },
       "route": {
-        "generated": 70,
-        "partial": 164
+        "generated": 78,
+        "partial": 156
       },
       "service": {
         "generated": 3,
@@ -76,10 +76,11 @@
   "routes": {
     "total": 234,
     "registered": 234,
-    "complete": 70,
+    "complete": 78,
+    "forwarded": 0,
     "body_only": 1,
     "stub_categories": {
-      "guard prefix": 107,
+      "guard prefix": 105,
       "not translated yet: Besagew::findOrFail()": 1,
       "not translated yet: Bin::create()": 1,
       "not translated yet: Ingot::create()": 1,
@@ -89,17 +90,13 @@
       "not translated yet: Ledger::create()": 1,
       "not translated yet: Mural::create()": 1,
       "not translated yet: Quill::create()": 1,
-      "not translated yet: Shelf::create()": 1,
-      "not translated yet: Shroud::query()->paginate()": 1,
       "not translated yet: Spindle::create()": 1,
       "not translated yet: attribute the generator doesn't read": 2,
       "not translated yet: create() with a computed array": 1,
       "not translated yet: firstOrCreate() with a computed array": 1,
       "not translated yet: firstOrNew() with a computed array": 1,
-      "not translated yet: form request parameter": 1,
       "not translated yet: get() of a hidden model column": 2,
       "not translated yet: get() of the columns of a float column PHP fetches by PHP version": 1,
-      "not translated yet: laravel-go: a view the target didn't convert": 3,
       "not translated yet: laravel-go: an app-level statement (body_app)": 3,
       "not translated yet: mb_strtolower() where PHP's final-sigma rule depends on the PHP version": 1,
       "not translated yet: pluck() of a float column PHP fetches by PHP version": 1,
@@ -110,7 +107,7 @@
       "not translated yet: text for a time column without a date cast, of a type the time table doesn't cover": 1,
       "not translated yet: update() on a query with a computed array": 1,
       "not translated yet: updateOrCreate() with computed values": 1,
-      "not translated yet: view reads a column a model of its data leaves out": 1,
+      "not translated yet: view reads a model attribute that isn't a field or a generated relation": 1,
       "not translated yet: write of a PostgreSQL real column": 1,
       "not translated yet: write of a column of an unsupported type": 2,
       "not translated yet: write of a column the model doesn't map": 5,
@@ -128,9 +125,9 @@
   },
   "coverage": {
     "methods_total": 242,
-    "methods_translated": 78,
-    "expressions_total": 1561,
-    "expressions_translated": 709
+    "methods_translated": 86,
+    "expressions_total": 1579,
+    "expressions_translated": 773
   },
   "units": [
     {
@@ -1085,11 +1082,16 @@
     {
       "kind": "model",
       "id": "model:App\\Models\\Shelf",
-      "status": "kept-in-PHP",
+      "status": "generated",
       "reasons": [
-        "a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
+        "PHP applies `SoftDeletes` to this model. The generated queries leave out the rows whose `deleted_at` is set; do the same in the ones you write."
       ],
-      "source": "app/Models/Shelf.php"
+      "file": "models/shelf.go",
+      "source": "app/Models/Shelf.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
     },
     {
       "kind": "model",
@@ -1616,19 +1618,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/bevors/labels",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/BevorController.php:15",
-          "evidence": "bevors.labels"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/BevorController.php:15",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/v1/bevors/labels",
         "php": "App\\Http\\Controllers\\BevorController@labels"
       }
@@ -2091,18 +2085,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/fathomlets/{id}/cast-model-view",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/FathomletController.php:166",
-          "evidence": "fathomlets.model"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/v1/fathomlets/{id}/cast-model-view",
         "php": "App\\Http\\Controllers\\FathomletController@castModelView"
       }
@@ -2132,18 +2118,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/fathomlets/{id}/cast-view",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/FathomletController.php:140",
-          "evidence": "fathomlets.cast"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/v1/fathomlets/{id}/cast-view",
         "php": "App\\Http\\Controllers\\FathomletController@castView"
       }
@@ -3105,14 +3083,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/pings/{id}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/PingController.php:10",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/v1/pings/{id}",
         "php": "App\\Http\\Controllers\\PingController@show"
       }
@@ -3382,14 +3357,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/shelves/{id}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ShelfController.php:10",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/v1/shelves/{id}",
         "php": "App\\Http\\Controllers\\ShelfController@show"
       }
@@ -3397,14 +3369,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/shelves/{id}/created-at",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ShelfController.php:20",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/v1/shelves/{id}/created-at",
         "php": "App\\Http\\Controllers\\ShelfController@createdAt"
       }
@@ -3412,14 +3381,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/shelves/{id}/deleted-at",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ShelfController.php:15",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/v1/shelves/{id}/deleted-at",
         "php": "App\\Http\\Controllers\\ShelfController@deletedAt"
       }
@@ -4703,14 +4669,11 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/shelves/label",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ShelfController.php:25",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/v1/shelves/label",
         "php": "App\\Http\\Controllers\\ShelfController@storeLabel"
       }
@@ -5073,9 +5036,15 @@
       "id": "handler:App\\Http\\Controllers\\BevorController@index",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: view reads a column a model of its data leaves out"
+        "501 stub: not translated yet: view reads a model attribute that isn't a field or a generated relation"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "view reads a model attribute that isn't a field or a generated relation",
+          "location": "app/Http/Controllers/BevorController.php:12",
+          "evidence": "`$bevors`: `rating` in resources/views/bevors/index.blade.php"
+        },
         {
           "class": "not_yet",
           "construct": "view reads a column a model of its data leaves out",
@@ -5095,22 +5064,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\BevorController@labels",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/BevorController.php:15",
-          "evidence": "bevors.labels"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/bevor_controller.go",
       "source": "app/Http/Controllers/BevorController.php:15",
       "details": {
         "expressions": 6,
-        "expressions_translated": 0,
+        "expressions_translated": 6,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -6056,9 +6017,21 @@
         },
         {
           "class": "not_yet",
-          "construct": "Gate::authorize()",
+          "construct": "the logged-in user",
           "location": "app/Http/Controllers/CuisseController.php:14",
-          "evidence": ""
+          "evidence": "the app has no session guard: its user model `App\\Models\\User` isn't generated"
+        },
+        {
+          "class": "not_yet",
+          "construct": "what the logged-in user may do",
+          "location": "app/Http/Controllers/CuisseController.php:14",
+          "evidence": "`$cuisse` isn't one of the app's models"
+        },
+        {
+          "class": "not_yet",
+          "construct": "what the logged-in user may do",
+          "location": "app/Http/Controllers/CuisseController.php:14",
+          "evidence": "`$cuisse` isn't one of the app's models"
         },
         {
           "class": "not_yet",
@@ -6078,7 +6051,7 @@
       "details": {
         "cut": "app/Http/Controllers/CuisseController.php:13",
         "cut_reason": "gap",
-        "expressions": 9,
+        "expressions": 12,
         "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
@@ -6126,22 +6099,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\FathomletController@castModelView",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/FathomletController.php:166",
-          "evidence": "fathomlets.model"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/fathomlet_controller.go",
       "source": "app/Http/Controllers/FathomletController.php:166",
       "details": {
         "expressions": 6,
-        "expressions_translated": 0,
+        "expressions_translated": 6,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -6173,22 +6138,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\FathomletController@castView",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a view the target didn't convert",
-          "location": "app/Http/Controllers/FathomletController.php:140",
-          "evidence": "fathomlets.cast"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/fathomlet_controller.go",
       "source": "app/Http/Controllers/FathomletController.php:140",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0,
+        "expressions_translated": 10,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -8099,25 +8056,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\PingController@show",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: form request parameter"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "form request parameter",
-          "location": "app/Http/Controllers/PingController.php:10",
-          "evidence": "`App\\Http\\Requests\\PingRequest $request`: `App\\Http\\Requests\\PingRequest` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated yet"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/ping_controller.go",
       "source": "app/Http/Controllers/PingController.php:10",
       "details": {
-        "expressions": 3,
-        "expressions_translated": 0,
+        "expressions": 15,
+        "expressions_translated": 15,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -9088,127 +9034,53 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ShelfController@createdAt",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/ShelfController.php:22 (its first gap), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Shelf::findOrFail()",
-          "location": "app/Http/Controllers/ShelfController.php:22",
-          "evidence": "`App\\Models\\Shelf`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "Shelf::findOrFail()",
-          "location": "app/Http/Controllers/ShelfController.php:22",
-          "evidence": "`App\\Models\\Shelf`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/shelf_controller.go",
       "source": "app/Http/Controllers/ShelfController.php:20",
       "details": {
-        "cut": "app/Http/Controllers/ShelfController.php:22",
-        "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0,
+        "expressions_translated": 5,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ShelfController@deletedAt",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/ShelfController.php:17 (its first gap), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Shelf::findOrFail()",
-          "location": "app/Http/Controllers/ShelfController.php:17",
-          "evidence": "`App\\Models\\Shelf`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "Shelf::findOrFail()",
-          "location": "app/Http/Controllers/ShelfController.php:17",
-          "evidence": "`App\\Models\\Shelf`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/shelf_controller.go",
       "source": "app/Http/Controllers/ShelfController.php:15",
       "details": {
-        "cut": "app/Http/Controllers/ShelfController.php:17",
-        "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0,
+        "expressions_translated": 5,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ShelfController@show",
-      "status": "partial",
-      "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/ShelfController.php:12 (its first gap), 501 from there; nothing before it writes"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Shelf::findOrFail()",
-          "location": "app/Http/Controllers/ShelfController.php:12",
-          "evidence": "`App\\Models\\Shelf`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/shelf_controller.go",
       "source": "app/Http/Controllers/ShelfController.php:10",
       "details": {
-        "cut": "app/Http/Controllers/ShelfController.php:12",
-        "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0,
+        "expressions_translated": 2,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ShelfController@storeLabel",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Shelf::create()"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Shelf::create()",
-          "location": "app/Http/Controllers/ShelfController.php:27",
-          "evidence": "`App\\Models\\Shelf`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\\Database\\Eloquent\\SoftDeletes` adds `Illuminate\\Database\\Eloquent\\SoftDeletingScope`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/ShelfController.php:29",
-          "evidence": "`$shelf`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/ShelfController.php:29",
-          "evidence": "`$shelf`"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/shelf_controller.go",
       "source": "app/Http/Controllers/ShelfController.php:25",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0,
+        "expressions_translated": 10,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -9455,21 +9327,23 @@
       "id": "handler:App\\Http\\Controllers\\ShroudController@paged",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: Shroud::query()->paginate()"
+        "guard prefix: translated up to app/Http/Controllers/ShroudController.php:58 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "Shroud::query()->paginate()",
+          "construct": "JSON of a model its own code serializes",
           "location": "app/Http/Controllers/ShroudController.php:58",
-          "evidence": ""
+          "evidence": "`Shroud::getHidden()` (app/Models/Shroud.php:14): PHP's JSON of the model goes through it"
         }
       ],
       "file": "handlers/shroud_controller.go",
       "source": "app/Http/Controllers/ShroudController.php:56",
       "details": {
-        "expressions": 3,
-        "expressions_translated": 0,
+        "cut": "app/Http/Controllers/ShroudController.php:58",
+        "cut_reason": "gap",
+        "expressions": 6,
+        "expressions_translated": 5,
         "methods": 1,
         "methods_translated": 0
       }
@@ -10418,6 +10292,19 @@
     },
     {
       "kind": "input",
+      "id": "input:PingShowInput",
+      "status": "generated",
+      "reasons": [
+        "the app's `App\\Http\\Requests\\PingRequest::authorize()` answers (app/Http/Requests/PingRequest.php:10)"
+      ],
+      "file": "inputs/ping_controller_inputs.go",
+      "source": "app/Http/Requests/PingRequest.php:15",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
       "id": "input:ScabbardValidatedStoreInput",
       "status": "generated",
       "reasons": [
@@ -10595,7 +10482,7 @@
     {
       "class": "not_yet",
       "construct": "undefined variable",
-      "count": 52,
+      "count": 50,
       "first": "app/Http/Controllers/BinController.php:24"
     },
     {
@@ -10618,15 +10505,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "cast model:show didn't confirm, not modelled on the column's type",
+      "construct": "JSON of a model its own code serializes",
       "count": 11,
-      "first": "app/Models/Crate.php"
+      "first": "app/Http/Controllers/CowlController.php:12"
     },
     {
       "class": "not_yet",
-      "construct": "JSON of a model its own code serializes",
-      "count": 10,
-      "first": "app/Http/Controllers/CowlController.php:12"
+      "construct": "cast model:show didn't confirm, not modelled on the column's type",
+      "count": 11,
+      "first": "app/Models/Crate.php"
     },
     {
       "class": "not_yet",
@@ -10654,12 +10541,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: a view the target didn't convert",
-      "count": 6,
-      "first": "app/Http/Controllers/BevorController.php:15"
-    },
-    {
-      "class": "not_yet",
       "construct": "laravel-go: an app-level statement (body_app)",
       "count": 6,
       "first": "app/Http/Controllers/NoteController.php:46"
@@ -10675,12 +10556,6 @@
       "construct": "visibility not provable",
       "count": 6,
       "first": "app/Models/Snood.php"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Shelf::findOrFail()",
-      "count": 5,
-      "first": "app/Http/Controllers/ShelfController.php:22"
     },
     {
       "class": "not_yet",
@@ -10840,6 +10715,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "what the logged-in user may do",
+      "count": 2,
+      "first": "app/Http/Controllers/CuisseController.php:14"
+    },
+    {
+      "class": "not_yet",
       "construct": "write of a column of an unsupported type",
       "count": 2,
       "first": "app/Http/Controllers/GaugeController.php:94"
@@ -10879,12 +10760,6 @@
       "construct": "Cuisse::findOrFail()",
       "count": 1,
       "first": "app/Http/Controllers/CuisseController.php:13"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Gate::authorize()",
-      "count": 1,
-      "first": "app/Http/Controllers/CuisseController.php:14"
     },
     {
       "class": "not_yet",
@@ -10948,12 +10823,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "Shelf::create()",
-      "count": 1,
-      "first": "app/Http/Controllers/ShelfController.php:27"
-    },
-    {
-      "class": "not_yet",
       "construct": "Shroud::findOrFail()->attributesToArray()",
       "count": 1,
       "first": "app/Http/Controllers/ShroudController.php:43"
@@ -10969,12 +10838,6 @@
       "construct": "Shroud::findOrFail()->toJson()",
       "count": 1,
       "first": "app/Http/Controllers/ShroudController.php:38"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Shroud::query()->paginate()",
-      "count": 1,
-      "first": "app/Http/Controllers/ShroudController.php:58"
     },
     {
       "class": "not_yet",
@@ -11023,12 +10886,6 @@
       "construct": "firstOrNew() with a computed array",
       "count": 1,
       "first": "app/Http/Controllers/ScabbardController.php:64"
-    },
-    {
-      "class": "not_yet",
-      "construct": "form request parameter",
-      "count": 1,
-      "first": "app/Http/Controllers/PingController.php:10"
     },
     {
       "class": "not_yet",
@@ -11122,6 +10979,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "the logged-in user",
+      "count": 1,
+      "first": "app/Http/Controllers/CuisseController.php:14"
+    },
+    {
+      "class": "not_yet",
       "construct": "update() on a query with a computed array",
       "count": 1,
       "first": "app/Http/Controllers/ScabbardController.php:71"
@@ -11135,6 +10998,12 @@
     {
       "class": "not_yet",
       "construct": "view reads a column a model of its data leaves out",
+      "count": 1,
+      "first": "app/Http/Controllers/BevorController.php:12"
+    },
+    {
+      "class": "not_yet",
+      "construct": "view reads a model attribute that isn't a field or a generated relation",
       "count": 1,
       "first": "app/Http/Controllers/BevorController.php:12"
     },

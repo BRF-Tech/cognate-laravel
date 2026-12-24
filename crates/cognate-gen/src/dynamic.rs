@@ -25,7 +25,7 @@ use mago_syntax::walker::MutWalker;
 
 use crate::facts::Facts;
 use crate::php;
-use crate::report::{Gap, GapClass, Kind, Status, Unit};
+use crate::report::{Gap, GapClass, Kind, Unit};
 
 /// One dynamic construct in a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -122,8 +122,8 @@ pub fn annotate(facts: &Facts, units: &mut [Unit]) {
                 }
             }
         }
-        if added && unit.status == Status::Generated {
-            unit.status = Status::Partial;
+        if added {
+            unit.status = unit.status.with_gap();
         }
     }
 }

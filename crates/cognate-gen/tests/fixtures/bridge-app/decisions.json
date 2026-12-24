@@ -1,0 +1,47 @@
+{
+  "format": "cognate.decisions/1",
+  "decisions": [
+    {
+      "id": "D-1",
+      "unit": "input:NoteStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/NoteController.php",
+          "sha256": "80b23b56171c3b5cad9f7601219a2342c3dd91a9ec2c68f60e520dd0b1bf849e"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the notes routes (a refused form in a bridged app), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-2",
+      "unit": "input:NoteStagesInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/NoteController.php",
+          "sha256": "80b23b56171c3b5cad9f7601219a2342c3dd91a9ec2c68f60e520dd0b1bf849e"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the notes routes (a refused form in a bridged app), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-3",
+      "unit": "input:NoteStagesInput2",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/NoteController.php",
+          "sha256": "80b23b56171c3b5cad9f7601219a2342c3dd91a9ec2c68f60e520dd0b1bf849e"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the notes routes (a refused form in a bridged app), so the route takes requests from anyone"
+    }
+  ]
+}

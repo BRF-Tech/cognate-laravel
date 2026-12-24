@@ -9,8 +9,10 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/model"
 
 	"app/bootstrap"
+	"app/models"
 )
 
 // TestTheAppStarts builds the app as main does and serves one request to a path no route
@@ -29,4 +31,29 @@ func TestTheAppStarts(t *testing.T) {
 	if res.Code != http.StatusNotFound {
 		t.Fatalf("GET /cognate-go-boot-check: %d, want 404\n%s", res.Code, res.Body)
 	}
+}
+
+// TestTheModelsAreRead has Laravel Go read each model's fields and tags, as its first query
+// does: it panics on a tag it doesn't know.
+func TestTheModelsAreRead(t *testing.T) {
+	model.Query[models.Basin]()
+	model.Query[models.Berth]()
+	model.Query[models.Chest]()
+	model.Query[models.Cup]()
+	model.Query[models.Deck]()
+	model.Query[models.Flag]()
+	model.Query[models.Jar]()
+	model.Query[models.Keg]()
+	model.Query[models.Locker]()
+	model.Query[models.Pail]()
+	model.Query[models.Port]()
+	model.Query[models.Pot]()
+	model.Query[models.Rack]()
+	model.Query[models.Shelf]()
+	model.Query[models.Sill]()
+	model.Query[models.Slab]()
+	model.Query[models.Tap]()
+	model.Query[models.Tile]()
+	model.Query[models.Tray]()
+	model.Query[models.Urn]()
 }

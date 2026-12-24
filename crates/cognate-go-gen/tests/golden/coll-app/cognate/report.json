@@ -69,13 +69,14 @@
     "total": 16,
     "registered": 16,
     "complete": 4,
+    "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 3,
       "not translated yet: laravel-go: a call of an app function the target doesn't render": 2,
-      "not translated yet: laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)": 2,
+      "not translated yet: laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)": 3,
       "not translated yet: laravel-go: a view whose name is computed, among views the target didn't convert": 1,
-      "not translated yet: laravel-go: an app-level expression (body_app)": 2,
+      "not translated yet: laravel-go: an app-level expression (body_app)": 1,
       "not translated yet: laravel-go: an app-level statement (body_app)": 1,
       "not translated yet: write of a column the model doesn't map": 1
     },
@@ -383,9 +384,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: an app-level expression (body_app)",
+          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
           "location": "app/Http/Controllers/ShelfController.php:13",
-          "evidence": "AppE::Coll"
+          "evidence": "Filter"
         }
       ],
       "file": "routes/api.go",
@@ -730,9 +731,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: an app-level expression (body_app)",
+          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
           "location": "app/Http/Controllers/ShelfController.php:13",
-          "evidence": "AppE::Coll"
+          "evidence": "Filter"
         }
       ],
       "file": "handlers/shelf_controller.go",
@@ -1178,21 +1179,15 @@
   "gaps": [
     {
       "class": "not_yet",
-      "construct": "laravel-go: a call of an app function the target doesn't render",
-      "count": 4,
-      "first": "app/Http/Controllers/CardController.php:18"
-    },
-    {
-      "class": "not_yet",
       "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
-      "count": 4,
+      "count": 6,
       "first": "app/Http/Controllers/ShelfController.php:59"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: an app-level expression (body_app)",
+      "construct": "laravel-go: a call of an app function the target doesn't render",
       "count": 4,
-      "first": "app/Http/Controllers/ShelfController.php:13"
+      "first": "app/Http/Controllers/CardController.php:18"
     },
     {
       "class": "not_yet",
@@ -1205,6 +1200,12 @@
       "construct": "laravel-go: a view whose name is computed, among views the target didn't convert",
       "count": 2,
       "first": "app/Http/Controllers/GenreController.php:77"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go: an app-level expression (body_app)",
+      "count": 2,
+      "first": "app/Http/Controllers/ShelfController.php:32"
     },
     {
       "class": "not_yet",
