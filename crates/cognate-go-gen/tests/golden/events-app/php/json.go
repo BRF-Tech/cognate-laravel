@@ -441,7 +441,8 @@ func SessionJSON(value any) (string, error) {
 		return "", NotTranslatedHere("the session bridge cannot encode a value: " + check.msg)
 	}
 
-	return JSONEncode(value, 0), nil
+	// A float stays one: json_decode() reads `-0` and `1` as integers.
+	return JSONEncode(value, JSONPreserveZeroFraction), nil
 }
 
 // JSONEncode is PHP's json_encode($v, $flags) for the flags above (ext/json json_encoder.c):

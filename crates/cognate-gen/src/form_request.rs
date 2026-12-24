@@ -40,9 +40,15 @@ const REQUEST: &str = "Illuminate\\Http\\Request";
 const REFUSED: &str = "This action is unauthorized.";
 
 /// The methods of a form request this module reads. Any other one either changes how Laravel
-/// validates (`prepareForValidation()`, `withValidator()`, `after()`, `failedValidation()`, ...),
+/// validates (`withValidator()`, `after()`, `failedValidation()`, ...),
 /// changes what the request answers (`all()`, `input()`), or is the app's own.
-const READ: &[&str] = &["authorize", "rules", "messages", "attributes"];
+const READ: &[&str] = &[
+    "prepareForValidation",
+    "authorize",
+    "rules",
+    "messages",
+    "attributes",
+];
 
 /// The base class's own properties, which `$this->x` inside the class would read before the input.
 const OWN: &[&str] = &[
@@ -120,6 +126,28 @@ fn opened(facts: &Facts, f: &FunctionLike, at: usize, class: String) -> Result<O
     // The class's code, `$this` read as the request.
     let line = f.line;
     let mut head = Vec::new();
+    if let Some((_, prepare)) = &read.prepare {
+        for stmt in &prepare.body {
+            let Stmt::Expr(
+                _,
+                e @ Expr::MethodCall {
+                    object,
+                    method,
+                    nullsafe: false,
+                    ..
+                },
+            ) = stmt
+            else {
+                return Err("prepareForValidation() does more than merge input".to_owned());
+            };
+            if !matches!(&**object, Expr::Var(v) if v == "this") || method != "merge" {
+                return Err("prepareForValidation() does more than merge input".to_owned());
+            }
+            let mut e = e.clone();
+            read.this_to_request("prepareForValidation", &mut e, &models)?;
+            head.push(Stmt::Expr(line, e));
+        }
+    }
     if let Some((_, authorize)) = &read.authorize {
         head.extend(refusal(&read, authorize, line, &models)?);
     }
@@ -223,6 +251,7 @@ struct Class {
     fqn: String,
     file: String,
     line: u32,
+    prepare: Method,
     authorize: Method,
     rules: Method,
     messages: Method,
@@ -235,6 +264,7 @@ impl Class {
             fqn: class.to_owned(),
             file: String::new(),
             line: 0,
+            prepare: None,
             authorize: None,
             rules: None,
             messages: None,
@@ -271,6 +301,7 @@ impl Class {
                     return Err(format!("`{name}` has the method `{}()`", m.name));
                 };
                 let slot = match *known {
+                    "prepareForValidation" => &mut out.prepare,
                     "authorize" => &mut out.authorize,
                     "rules" => &mut out.rules,
                     "messages" => &mut out.messages,

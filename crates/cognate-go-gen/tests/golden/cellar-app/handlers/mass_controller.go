@@ -2150,13 +2150,17 @@ func MassControllerSoftfindRow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/mass/softfirst`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: firstOrCreate() on a filtered query).
-// - firstOrCreate() on a filtered query at app/Http/Controllers/MassController.php:804
-// - undefined variable at app/Http/Controllers/MassController.php:806
-// - undefined variable at app/Http/Controllers/MassController.php:806
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftfirstRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "c2"
+	cognate_go2, cognate_go3, err := php.FirstOrCreate[models.Cask](r, "casks", db.Values{"name": cognate_go1}, db.Values{"created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))}, func(q *model.Builder[models.Cask]) *model.Builder[models.Cask] { return q.WhereNull("deleted_at") })
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go3
+	cask := cognate_go2
+	_ = cask
+	return php.JSONResponse(php.Object{{Key: "id", Value: cask.ID}}, 200)
 }
 
 // MassControllerSoftforcedRow is PHP's `App\Http\Controllers\MassController@softforcedRow` (app/Http/Controllers/MassController.php:651).
@@ -2565,11 +2569,19 @@ func MassControllerSofttrashedRow(r *web.Request, params []string) *web.Response
 //
 // Routes: `POST api/mass/softunique`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: $request->merge()).
-// - $request->merge() at app/Http/Controllers/MassController.php:825
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MassControllerSoftuniqueRow(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	r = php.MergeInput(r, php.Object{{Key: "name", Value: "c2"}})
+	cognate_go1, err := inputs.ValidateMassSoftuniqueRowInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_cognate_valid0 := cognate_go1
+	_ = _cognate_valid0
+	return php.JSONResponse(php.Object{{Key: "done", Value: true}}, 200)
 }
 
 // MassControllerSoftupdateRow is PHP's `App\Http\Controllers\MassController@softupdateRow` (app/Http/Controllers/MassController.php:744).

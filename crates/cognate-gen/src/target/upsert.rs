@@ -108,12 +108,15 @@ pub fn upsert(u: &Upsert) -> String {
     for (i, (_, v)) in u.values.iter().enumerate() {
         let _ = write!(b, "let cognate_v{i} = {}; ", top(v));
     }
-    let cond: Vec<String> = u
+    let mut cond: Vec<String> = u
         .find
         .iter()
         .enumerate()
         .map(|(i, (f, _))| format!("{m}::{f}.eq(cognate_f{i}.clone())"))
         .collect();
+    if u.live_only {
+        cond.push(format!("{m}::deleted_at.is_null()"));
+    }
     let mut parts: Vec<String> = u
         .values
         .iter()

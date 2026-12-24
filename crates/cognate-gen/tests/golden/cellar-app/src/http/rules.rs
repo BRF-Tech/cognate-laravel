@@ -83,7 +83,7 @@ where
     if !T::authorize(request).await? {
         return Err(laravel::abort_with(403, "This action is unauthorized."));
     }
-    let data = input(crate::http::php_input::input_tree(request).await?);
+    let data = request_data(request).await?;
     let mut files: Files = Vec::new();
     // The input tree has no uploaded files: laravel-rust reads them, and checks their size.
     if crate::http::php_input::multipart(request) {
@@ -134,6 +134,18 @@ pub fn input(tree: Map<String, Value>) -> Map<String, Value> {
             (key, value)
         })
         .collect()
+}
+
+/// Validation sees merge() replacements exactly as supplied by the handler, including empty text.
+pub async fn request_data(request: &mut Request) -> laravel::Result<Map<String, Value>> {
+    let mut tree = crate::http::php_input::input_tree(request).await?;
+    for (key, value) in &mut tree {
+        if crate::http::php_input::merged(request, key).is_none() {
+            *value = crate::php::cleaned(key, value.take());
+        }
+        *value = php_value(value.take());
+    }
+    Ok(tree)
 }
 
 fn php_value(v: Value) -> Value {

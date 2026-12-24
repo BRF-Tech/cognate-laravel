@@ -36,7 +36,7 @@ async fn a_value_of_another_type_answers_before_the_first_write(
     }
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/typed-reads.json")).unwrap();
-    assert_eq!(cases.len(), 25);
+    assert_eq!(cases.len(), 26);
     let mut wrong = Vec::new();
     for case in &cases {
         for table in TABLES {

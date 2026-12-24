@@ -3,6 +3,7 @@
         "path": "/flash/named/Ada%20%26%20co",
         "referer": null,
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/flash/done",
         "session": {
@@ -13,11 +14,12 @@
         "path": "/flash/helper",
         "referer": null,
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/flash/done",
         "session": {
             "status": "saved",
-            "count": 3,
+            "count": 9007199254740993,
             "note": null
         }
     },
@@ -25,15 +27,21 @@
         "path": "/flash/facade",
         "referer": null,
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/flash/done",
         "session": {
             "list": {
-                "a": 1,
                 "b": [
                     "x",
                     "y/z"
-                ]
+                ],
+                "a": 1,
+                "c": {
+                    "2": 1.5,
+                    "1": null,
+                    "3": -0.0
+                }
             }
         }
     },
@@ -41,86 +49,381 @@
         "path": "/flash/back",
         "referer": null,
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost",
         "session": {
-            "success": "Kept"
+            "success": "Kept "
         }
     },
     {
         "path": "/flash/back",
         "referer": "http://localhost/form?b=2&a=1",
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/form?b=2&a=1",
         "session": {
-            "success": "Kept"
+            "success": "Kept "
         }
     },
     {
         "path": "/flash/back",
         "referer": "http://elsewhere.test/",
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://elsewhere.test/",
         "session": {
-            "success": "Kept"
+            "success": "Kept "
         }
     },
     {
         "path": "/flash/back",
         "referer": "form/here",
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/form/here",
         "session": {
-            "success": "Kept"
+            "success": "Kept "
         }
     },
     {
         "path": "/flash/back",
         "referer": "0",
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost",
         "session": {
-            "success": "Kept"
+            "success": "Kept "
         }
     },
     {
         "path": "/flash/back",
         "referer": null,
         "before": "/flash/done",
+        "sent": null,
         "status": 302,
         "location": "http://localhost/flash/done",
         "session": {
-            "success": "Kept"
+            "success": "Kept "
         }
     },
     {
         "path": "/flash/back",
         "referer": null,
         "before": "/flash/done?b=2&a=x+y&c",
+        "sent": null,
         "status": 302,
         "location": "http://localhost/flash/done?a=x%20y&b=2&c=",
         "session": {
-            "success": "Kept"
+            "success": "Kept "
         }
     },
     {
         "path": "/flash/back",
         "referer": "http://localhost/form",
         "before": "/flash/done",
+        "sent": null,
         "status": 302,
         "location": "http://localhost/form",
         "session": {
-            "success": "Kept"
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?tags[]=1&a=2",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a=2&tags%5B0%5D=1",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?tags%5B%5D=1&a=2",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a=2&tags%5B0%5D=1",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[y]=2&a[x]=1&A=3",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?A=3&a%5By%5D=2&a%5Bx%5D=1",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[b][c]=1&a[b][d]=2",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5Bb%5D%5Bc%5D=1&a%5Bb%5D%5Bd%5D=2",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[]=1&a[]=2&a[5]=x&a[]=y",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5B0%5D=1&a%5B1%5D=2&a%5B5%5D=x&a%5B6%5D=y",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a=1&a[]=2",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5B0%5D=2",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[]=2&a=1",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a=1",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[b=1&c=2",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5Bb=1&c=2",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[x][b=1&c=2",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5Bx%5D=1&c=2",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?[x]=1&c=2",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?c=2",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[x]y=1",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5Bx%5D=1",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[%20]=2&a[%20x]=1",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5B0%5D=2&a%5B%20x%5D=1",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a.b[c.d]=1&a.b=2",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a.b=2",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[b.c%20d=1",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5Bb_c_d=1",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?b[1]=x&b[0]=y&10=a&9=b",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?9=b&10=a&b%5B1%5D=x&b%5B0%5D=y",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[01]=1&a[1]=2&a[-1]=3&a[]=4",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5B01%5D=1&a%5B1%5D=2&a%5B-1%5D=3&a%5B2%5D=4",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[k]&a[l]=",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5Bk%5D=&a%5Bl%5D=",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?q=%C3%BC[&t[%C3%BC]=%C3%BC",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?q=%C3%BC%5B&t%5B%C3%BC%5D=%C3%BC",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a_b[c]=1&a_b=2",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a_b=2",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[%00b]=1&c=2",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5B=1&c=2",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": "/flash/done?a[b]]=1&a[[c]]=2",
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/flash/done?a%5Bb%5D=1&a%5B%5Bc%5D=2",
+        "session": {
+            "success": "Kept "
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": null,
+        "sent": "{\"kept\":-0}",
+        "status": 302,
+        "location": "http://localhost",
+        "session": {
+            "success": "Kept 0"
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": null,
+        "sent": "{\"kept\":-0.0}",
+        "status": 302,
+        "location": "http://localhost",
+        "session": {
+            "success": "Kept -0"
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": null,
+        "sent": "{\"kept\":7.0}",
+        "status": 302,
+        "location": "http://localhost",
+        "session": {
+            "success": "Kept 7"
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": null,
+        "sent": "{\"kept\":0.1}",
+        "status": 302,
+        "location": "http://localhost",
+        "session": {
+            "success": "Kept 0.1"
+        }
+    },
+    {
+        "path": "/flash/back",
+        "referer": null,
+        "before": null,
+        "sent": "{\"kept\":1e25}",
+        "status": 302,
+        "location": "http://localhost",
+        "session": {
+            "success": "Kept 1.0E+25"
         }
     },
     {
         "path": "/flash/plain-back",
         "referer": null,
         "before": "/flash/done?q=%C3%BC",
+        "sent": null,
         "status": 303,
         "location": "http://localhost/flash/done?q=%C3%BC",
         "session": {}
@@ -129,6 +432,7 @@
         "path": "/flash/input?name=Ada&password=secret&empty=&tags[]=x&tags[]=y",
         "referer": "http://localhost/form",
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/form",
         "session": {
@@ -147,6 +451,7 @@
         "path": "/flash/input",
         "referer": "http://localhost/form",
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/form",
         "session": {
@@ -157,6 +462,7 @@
         "path": "/flash/refuse?name=Ada&email=a%40b.test&password=secret",
         "referer": "http://localhost/form",
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/form",
         "session": {
@@ -181,6 +487,7 @@
         "path": "/flash/refuse?email=a%40b.test",
         "referer": null,
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost",
         "session": {
@@ -204,6 +511,7 @@
         "path": "/flash/message",
         "referer": null,
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/flash/done?from=message",
         "session": {
@@ -220,6 +528,7 @@
         "path": "/flash/intended",
         "referer": "http://localhost/form",
         "before": "/flash/done",
+        "sent": null,
         "status": 302,
         "location": "http://localhost/flash/done?from=intended",
         "session": {
@@ -230,6 +539,7 @@
         "path": "/flash/store?name=Adele",
         "referer": "http://localhost/form",
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/flash/done",
         "session": {
@@ -240,6 +550,7 @@
         "path": "/flash/store?name=Al&email=no&password=secret&password_confirmation=x&current_password=y&page=2",
         "referer": "http://localhost/form",
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/form",
         "session": {
@@ -264,6 +575,7 @@
         "path": "/flash/store",
         "referer": null,
         "before": "/flash/done",
+        "sent": null,
         "status": 302,
         "location": "http://localhost/flash/done",
         "session": {
@@ -281,6 +593,7 @@
         "path": "/flash/store?_error_bag=login",
         "referer": "http://localhost/form",
         "before": null,
+        "sent": null,
         "status": 302,
         "location": "http://localhost/form",
         "session": {

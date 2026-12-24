@@ -192,12 +192,9 @@ pub async fn first() -> laravel::Result<Response> {
 ///
 /// Routes: `POST scoped/trashlets/first-or-create`.
 ///
-/// cognate: body not translated (not translated yet: firstOrCreate() on a filtered query).
-/// - firstOrCreate() on a filtered query at app/Http/Controllers/TrashletController.php:95: PHP's find takes the query's clauses and its create doesn't
-/// - firstOrCreate() on a filtered query at app/Http/Controllers/TrashletController.php:95: PHP's find takes the query's clauses and its create doesn't
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn first_or_create() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@firstOrCreate isn't translated (see cognate/report.json)"))
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(({ let cognate_f0 = "a".to_owned(); let (cognate_upserted, _) = match Trashlet::first_or_create(Trashlet::code.eq(cognate_f0.clone()) & Trashlet::deleted_at.is_null(), laravel::model::create!(Trashlet { created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; cognate_upserted }).id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@relationPage` (app/Http/Controllers/TrashletController.php:98).

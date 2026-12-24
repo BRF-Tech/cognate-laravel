@@ -181,6 +181,52 @@ pub(super) fn touched(body: &[Stmt]) -> Touched {
     }
 }
 
+/// Where a body uses a variable's model in a way that matters to a `load()` with a condition.
+#[derive(Debug, Default)]
+pub(super) struct Uses {
+    /// The variables whose model has a second name (`$a = $b`).
+    pub two_names: BTreeSet<String>,
+    /// The line of a `$v->loadMissing(..)` of the body's own block -> the properties of `$v` read
+    /// in the statements before it: PHP keeps a relation it read.
+    pub read_before: BTreeMap<u32, BTreeSet<String>>,
+    /// The variables a branch or a loop sets: what they hold after it isn't certain.
+    pub set_inside: BTreeSet<String>,
+}
+
+pub(super) fn uses(body: &[Stmt]) -> Uses {
+    let mut out = Uses::default();
+    let mut read = Touched::new();
+    for s in body {
+        let inside = !matches!(s, Stmt::Expr(..) | Stmt::Return(..));
+        if let Stmt::Expr(line, Expr::MethodCall { object, method, .. }) = s
+            && method == "loadMissing"
+            && let Some(on) = var(object).and_then(|v| read.get(&v))
+        {
+            out.read_before
+                .entry(*line)
+                .or_default()
+                .extend(on.iter().cloned());
+        }
+        php::visit_stmt(s, &mut |e| match e {
+            Expr::Prop { object, name, .. } => {
+                if let Some(v) = var(object) {
+                    read.entry(v).or_default().insert(name.clone());
+                }
+            }
+            Expr::Assign { target, value, .. } => {
+                if inside {
+                    out.set_inside.extend(var(target));
+                }
+                if let (Some(a), Some(b)) = (var(target), var(value)) {
+                    out.two_names.extend([a, b]);
+                }
+            }
+            _ => {}
+        });
+    }
+    out
+}
+
 /// The variables a body returns.
 fn returned(body: &[Stmt]) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
@@ -318,14 +364,110 @@ impl T<'_, '_> {
         self.app()?.loads_of(function).map(|l| l.returned)
     }
 
-    /// The objects a call passes: what the function loads on them stays loaded.
-    pub(super) fn passed(&mut self, param: &str, loads: &Loads, arg: &Expr) {
-        if let (Some(v), Some(more)) = (var(arg), loads.params.get(&names::ident(param))) {
-            self.touched
-                .entry(v)
+    /// The objects a call passes: what the function loads on them stays loaded. `None`: the
+    /// function reads a relation loaded with a condition, which its own query wouldn't have.
+    pub(super) fn passed(
+        &mut self,
+        line: u32,
+        param: &str,
+        loads: &Loads,
+        arg: &Expr,
+    ) -> Option<()> {
+        let (Some(v), Some(more)) = (var(arg), loads.params.get(&names::ident(param))) else {
+            return Some(());
+        };
+        let mut narrowed = self.narrowed.get(&v).into_iter().flatten();
+        if let Some(p) = narrowed.find(|p| more.contains(&head(p))) {
+            let evidence = format!("`{p}` on `${v}`");
+            self.app_gap(
+                line,
+                "a relation loaded with a constraint, read in a method the model is passed to",
+                evidence,
+            );
+            return None;
+        }
+        for on in [&mut self.touched, &mut self.read_by_calls] {
+            on.entry(v.clone())
                 .or_default()
                 .extend(more.iter().cloned());
         }
+        Some(())
+    }
+
+    /// The relation paths surely loaded on `$var`'s model here, and whether another may be: one the
+    /// variable's value came with, or any on a model whose loads aren't known.
+    pub(super) fn loaded_before(
+        &self,
+        var: &str,
+    ) -> (BTreeSet<String>, impl Fn(&str) -> bool + use<>) {
+        let v = names::ident(var);
+        let carried = self.carried.get(&v).cloned().flatten();
+        let mut sure = self.loaded.get(var).cloned().unwrap_or_default();
+        // The loaded model in a variable of its own (`shown_loads`) is set once.
+        if var.starts_with("cognate_") {
+            sure.extend(carried.iter().flatten().cloned());
+        }
+        if self.load_uses.set_inside.contains(&v) {
+            sure.clear();
+        }
+        let known = sure.clone();
+        let unsure = move |p: &str| match &carried {
+            Some(on) => on.contains(p) && !known.contains(p),
+            None => true,
+        };
+        (sure, unsure)
+    }
+
+    /// The gap of a `$var->load(..)` whose condition PHP would show in a way the generated code
+    /// doesn't follow: the model has another name, the relation was read before a
+    /// `loadMissing()`, or the path goes through a relation loaded with a condition.
+    pub(super) fn narrowed_load(
+        &self,
+        line: u32,
+        var: &str,
+        method: &str,
+        wanted: &[(String, Option<&php::FunctionLike>)],
+        before: &BTreeSet<String>,
+    ) -> Option<(&'static str, String)> {
+        let v = names::ident(var);
+        let through = |p: &str| {
+            let mut on = self.narrowed.get(&v).into_iter().flatten();
+            on.any(|n| p.starts_with(&format!("{n}.")))
+        };
+        for (p, f) in wanted {
+            if through(p) {
+                return Some((
+                    "load() through a relation loaded with a constraint",
+                    format!("`{p}` on `${var}`"),
+                ));
+            }
+            if f.is_none() {
+                continue;
+            }
+            if self.load_uses.two_names.contains(&v) {
+                return Some((
+                    "load() with a constraint on a model with two names",
+                    format!("`${var}`"),
+                ));
+            }
+            if method != "loadMissing" {
+                continue;
+            }
+            let first = head(p);
+            let read = |on: Option<&BTreeSet<String>>| on.is_some_and(|on| on.contains(&first));
+            let loaded = before.contains(&first)
+                || (self.php_loaded.iter()).any(|(w, _, q)| w == var && head(q) == first);
+            if loaded
+                || read(self.load_uses.read_before.get(&line))
+                || read(self.read_by_calls.get(&v))
+            {
+                return Some((
+                    "loadMissing() with a constraint of a relation read or loaded before",
+                    format!("`{p}` on `${var}`"),
+                ));
+            }
+        }
+        None
     }
 
     /// What this body, translated, leaves on its parameters and on what it returns.
@@ -913,6 +1055,28 @@ mod tests {
         let file =
             php::parse(format!("<?php class A {{ public function m() {{ {code} }} }}").as_bytes());
         touched(&file.class("A").unwrap().methods[0].body)
+    }
+
+    #[test]
+    fn a_body_s_reads_before_a_load_missing_are_known() {
+        let file = php::parse(
+            b"<?php class A { public function m() {
+$p->loadMissing(['author' => $f]);
+if ($p->author) { $q = $p; }
+$r = $s->first();
+$n = $p->tags->count();
+$p->loadMissing(['tags' => $f]);
+$r->loadMissing(['tags' => $f]);
+} }",
+        );
+        let uses = uses(&file.class("A").unwrap().methods[0].body);
+        let names = |on: &BTreeSet<String>| on.iter().cloned().collect::<Vec<_>>().join(" ");
+        assert_eq!(names(&uses.two_names), "p q");
+        assert_eq!(names(&uses.set_inside), "q");
+        let read: Vec<_> = (uses.read_before.iter())
+            .map(|(line, on)| (*line, names(on)))
+            .collect();
+        assert_eq!(read, [(6, "author tags".to_owned())]);
     }
 
     /// PHP loads on the object, so every name of it shows the relation.

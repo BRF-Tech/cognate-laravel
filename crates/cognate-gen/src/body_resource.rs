@@ -197,6 +197,16 @@ pub(super) fn shown_loads(f: &php::FunctionLike) -> Option<php::FunctionLike> {
         {
             continue;
         }
+        // After a load with a condition, a `loadMissing()` depends on what that one loaded.
+        let narrowed = |s: &Stmt| {
+            matches!(s, Stmt::Expr(_, Expr::MethodCall { object, method, args, .. })
+                if matches!(&**object, Expr::Var(v) if v == var)
+                    && matches!(method.as_str(), "load" | "loadMissing")
+                    && names(args).is_none())
+        };
+        if method == "loadMissing" && body[..at].iter().any(narrowed) {
+            continue;
+        }
         let used_as_text = |s: &Stmt| {
             let mut found = false;
             php::visit_stmt(s, &mut |e| match e {

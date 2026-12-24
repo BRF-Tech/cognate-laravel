@@ -910,13 +910,10 @@ pub async fn softfind_row() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/mass/softfirst`.
 ///
-/// cognate: body not translated (not translated yet: firstOrCreate() on a filtered query).
-/// - firstOrCreate() on a filtered query at app/Http/Controllers/MassController.php:804: PHP's find takes the query's clauses and its create doesn't
-/// - undefined variable at app/Http/Controllers/MassController.php:806: `$cask`
-/// - undefined variable at app/Http/Controllers/MassController.php:806: `$cask`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn softfirst_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softfirstRow isn't translated (see cognate/report.json)"))
+    let cask = { let cognate_f0 = "c2".to_owned(); let (cognate_upserted, _) = match Cask::first_or_create(Cask::name.eq(cognate_f0.clone()) & Cask::deleted_at.is_null(), laravel::model::create!(Cask { created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; cognate_upserted };
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(cask.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softforcedRow` (app/Http/Controllers/MassController.php:651).
@@ -1147,11 +1144,12 @@ pub async fn softtrashed_row() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/mass/softunique`.
 ///
-/// cognate: body not translated (not translated yet: $request->merge()).
-/// - $request->merge() at app/Http/Controllers/MassController.php:825
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn softunique_row() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\MassController@softuniqueRow isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn softunique_row(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let cognate_merge = serde_json::json!({ "name": ("c2".to_owned()) });
+    crate::http::php_input::merge(&mut request, cognate_merge)?;
+    let cognate_valid0 = crate::http::rules::validate::<crate::http::inputs::mass_controller_inputs::MassSoftuniqueRowInput>(&mut request, &[]).await?;
+    Ok(Json(serde_json::json!({ "done": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@softupdateRow` (app/Http/Controllers/MassController.php:744).

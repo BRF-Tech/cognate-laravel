@@ -54,6 +54,8 @@ pub const COOKIE_RULES: [&str; 3] = ["cookie-attr-case", "cookie-attr-order", "c
 
 pub struct Normalizer {
     timestamps: Timestamps,
+    /// Times keep the format they are written in (`with_time_forms`).
+    time_forms: bool,
     /// FQCN => alias
     morph: BTreeMap<String, String>,
     session_cookie: Option<String>,
@@ -105,6 +107,7 @@ impl Normalizer {
     ) -> Self {
         Normalizer {
             timestamps: config.compare.timestamps,
+            time_forms: false,
             morph: morph_map
                 .iter()
                 .map(|(alias, class)| (class.clone(), alias.clone()))
@@ -137,6 +140,14 @@ impl Normalizer {
         }
     }
 
+    /// The same rules, but a time keeps the format it is written in, with its fraction's digits
+    /// as zeros: two times this makes different, and `Timestamps::Canonical` equal, are one moment
+    /// (to the second) in two formats.
+    pub fn with_time_forms(mut self) -> Self {
+        self.time_forms = true;
+        self
+    }
+
     /// A string value: literals, user rewrites, encrypted payloads, timestamps, morph aliases.
     pub fn string(&self, text: &str, literals: &Literals) -> String {
         if let Some(alias) = self.morph.get(text) {
@@ -158,6 +169,7 @@ impl Normalizer {
         self.timestamp
             .replace_all(text, |c: &Captures<'_>| match self.timestamps {
                 Timestamps::Mask => "<timestamp>".to_owned(),
+                _ if self.time_forms => form(c),
                 _ => canonical(c).unwrap_or_else(|| c[0].to_owned()),
             })
             .into_owned()
@@ -328,6 +340,20 @@ fn percent_decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// A timestamp as it is written, the digits of its fraction as zeros.
+fn form(c: &Captures<'_>) -> String {
+    let (whole, start) = (&c[0], c.get(0).map_or(0, |m| m.start()));
+    match c.get(7) {
+        Some(m) => format!(
+            "{}{}{}",
+            &whole[..m.start() - start],
+            "0".repeat(m.len()),
+            &whole[m.end() - start..]
+        ),
+        None => whole.to_owned(),
+    }
+}
+
 /// `YYYY-MM-DDTHH:MM:SSZ` in UTC; a timestamp without an offset is taken as UTC.
 fn canonical(c: &Captures<'_>) -> Option<String> {
     let num = |i: usize| c.get(i).and_then(|m| m.as_str().parse::<i64>().ok());
@@ -385,6 +411,43 @@ mod tests {
         assert_eq!(
             off.timestamps("2026-12-02 10:00:00.123"),
             "2026-12-02 10:00:00.123"
+        );
+    }
+
+    #[test]
+    fn a_times_format_shows_beside_its_moment() {
+        let (moment, format) = (normalizer(""), normalizer("").with_time_forms());
+        for (php, other, formats_differ) in [
+            ("2026-12-02T10:00:00.000000Z", "2026-12-02T10:00:00Z", true),
+            (
+                "2026-12-02T10:00:00.000000Z",
+                "2026-12-02T10:00:00.0Z",
+                true,
+            ),
+            ("2026-12-02T10:00:00.000000Z", "2026-12-02 10:00:00", true),
+            ("2026-12-02T10:00:00+00:00", "2026-12-02T10:00:00Z", true),
+            (
+                "2026-12-02T10:00:00+00:00",
+                "2026-12-02T13:00:00+03:00",
+                true,
+            ),
+            // Within one second only the fraction's length is the format.
+            (
+                "2026-12-02T10:00:00.123456Z",
+                "2026-12-02T10:00:00.654321Z",
+                false,
+            ),
+        ] {
+            assert_eq!(moment.timestamps(php), moment.timestamps(other));
+            assert_eq!(
+                format.timestamps(php) != format.timestamps(other),
+                formats_differ,
+                "{php} {other}"
+            );
+        }
+        assert_eq!(
+            format.timestamps("at 2026-12-02T10:00:00.123Z!"),
+            "at 2026-12-02T10:00:00.000Z!"
         );
     }
 

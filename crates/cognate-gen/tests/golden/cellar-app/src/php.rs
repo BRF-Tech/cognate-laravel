@@ -2052,7 +2052,7 @@ impl PhpJson {
 
     /// `json_decode($text, true)`. Arrays nested deeper than serde_json reads answer 501.
     fn read(text: &str) -> laravel::Result<Self> {
-        match serde_json::from_str(text) {
+        match serde_json::from_slice(&json_zeros(text.as_bytes())) {
             Ok(v) => Ok(Self(php_array(v))),
             Err(e) if e.to_string().starts_with("recursion limit exceeded") => {
                 Err(not_translated("a JSON column nested deeper than 128 levels isn't read"))
@@ -2063,6 +2063,30 @@ impl PhpJson {
             Err(_) => Ok(Self(Value::Null)),
         }
     }
+}
+
+/// JSON text with each `-0` as ` 0`: `json_decode()` reads it as the integer 0, serde_json as the
+/// float `-0.0`, which PHP reads from `-0.0` and `-0e1` alone.
+pub fn json_zeros(text: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    let mut out = std::borrow::Cow::Borrowed(text);
+    let (mut quoted, mut i) = (false, 0);
+    while let Some(b) = text.get(i) {
+        match b {
+            b'\\' if quoted => i += 1,
+            b'"' => quoted = !quoted,
+            b'-' if !quoted
+                && text.get(i + 1) == Some(&b'0')
+                && !matches!(text.get(i + 2), Some(b'.' | b'e' | b'E' | b'0'..=b'9'))
+                // `1e-0` is one number, and `1-0` none.
+                && !matches!(i.checked_sub(1).map(|p| text[p]), Some(b'e' | b'E' | b'-' | b'0'..=b'9')) =>
+            {
+                out.to_mut()[i] = b' ';
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out
 }
 
 /// A decoded JSON value as PHP's arrays hold it.
@@ -3358,6 +3382,21 @@ mod tests {
         assert!(Exception::caught(&thrown, &[]).is("TypeError"));
         let refused = date_from_text_in(String::new(), &utc).unwrap_err();
         assert!(Exception::caught(&refused, &[]).is("PDOException"));
+    }
+
+    #[test]
+    fn a_json_negative_zero_is_the_integer_php_reads() {
+        for (text, want) in [
+            ("-0", "0"),
+            ("-0.0", "-0"),
+            ("-0e1", "-0"),
+            (r#"{"b":-0,"a":[-0,-1,1e-0,-0.5]}"#, r#"{"b":0,"a":[0,-1,1,-0.5]}"#),
+            (r#"["-0","\\",-0,"\"-0"]"#, r#"["-0","\\",0,"\"-0"]"#),
+            ("1-0", "null"),
+            ("--0", "null"),
+        ] {
+            assert_eq!(PhpJson::read(text).unwrap().text(), want, "{text}");
+        }
     }
 
     #[test]

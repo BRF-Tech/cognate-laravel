@@ -23,9 +23,9 @@
   "summary": {
     "units": 772,
     "by_status": {
-      "generated": 225,
+      "generated": 227,
       "kept-in-PHP": 14,
-      "partial": 533
+      "partial": 531
     },
     "by_kind": {
       "command": {
@@ -45,8 +45,8 @@
         "partial": 2
       },
       "handler": {
-        "generated": 104,
-        "partial": 262
+        "generated": 105,
+        "partial": 261
       },
       "job": {
         "generated": 1
@@ -66,15 +66,15 @@
         "partial": 5
       },
       "route": {
-        "generated": 104,
-        "partial": 262
+        "generated": 105,
+        "partial": 261
       }
     }
   },
   "routes": {
     "total": 366,
     "registered": 366,
-    "complete": 104,
+    "complete": 105,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
@@ -136,7 +136,6 @@
       "not translated yet: Traitscopelet::withoutGlobalScope()->get()": 1,
       "not translated yet: call of `Sievelet::codeRows()`, not translated": 1,
       "not translated yet: call of `Trashlet::codeRows()`, not translated": 1,
-      "not translated yet: firstOrCreate() on a filtered query": 1,
       "not translated yet: get() of the columns of a time column without a date cast": 1,
       "not translated yet: pluck() of a column whose cast isn't modelled here yet": 6,
       "not translated yet: pluck() of a time column without a date cast": 1,
@@ -157,9 +156,9 @@
   },
   "coverage": {
     "methods_total": 373,
-    "methods_translated": 116,
+    "methods_translated": 117,
     "expressions_total": 2610,
-    "expressions_translated": 975
+    "expressions_translated": 982
   },
   "lang": {
     "locales": [
@@ -5420,13 +5419,10 @@
     {
       "kind": "route",
       "id": "route:POST scoped/trashlets/first-or-create",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/web.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST scoped/trashlets/first-or-create",
         "php": "App\\Http\\Controllers\\TrashletController@firstOrCreate"
       }
@@ -13886,31 +13882,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TrashletController@firstOrCreate",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: firstOrCreate() on a filtered query"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "firstOrCreate() on a filtered query",
-          "location": "app/Http/Controllers/TrashletController.php:95",
-          "evidence": "PHP's find takes the query's clauses and its create doesn't"
-        },
-        {
-          "class": "not_yet",
-          "construct": "firstOrCreate() on a filtered query",
-          "location": "app/Http/Controllers/TrashletController.php:95",
-          "evidence": "PHP's find takes the query's clauses and its create doesn't"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/trashlet_controller.rs",
       "source": "app/Http/Controllers/TrashletController.php:93",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0,
+        "expressions_translated": 7,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -14817,12 +14796,6 @@
       "construct": "attribute of a model firstOrNew() gave, read before its save()",
       "count": 2,
       "first": "app/Http/Controllers/HeirletController.php:53"
-    },
-    {
-      "class": "not_yet",
-      "construct": "firstOrCreate() on a filtered query",
-      "count": 2,
-      "first": "app/Http/Controllers/TrashletController.php:95"
     },
     {
       "class": "not_yet",

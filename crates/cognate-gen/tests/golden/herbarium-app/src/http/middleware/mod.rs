@@ -6,6 +6,9 @@
 
 pub mod stamp_herbarium;
 
+#[derive(Clone)]
+pub struct MergedQuery(pub serde_json::Map<String, serde_json::Value>);
+
 /// `$request->header($name)`: the first value as PHP reads it (bytes as text), `None` when the
 /// header is missing.
 pub fn header(request: &laravel::http::Request, name: &str) -> Option<String> {
@@ -100,6 +103,13 @@ pub fn has_attribute(request: &laravel::http::Request, name: &str) -> bool {
 /// `$request->query($key)` as PHP reads it after its global `TrimStrings` and
 /// `ConvertEmptyStringsToNull`: `None` when missing or empty. A list (`key[]=..`) answers 501.
 pub fn query_text(request: &laravel::http::Request, key: &str) -> laravel::Result<Option<String>> {
+    if let Some(v) = request.extension::<MergedQuery>().and_then(|m| m.0.get(key)) {
+        return match v {
+            serde_json::Value::String(text) => Ok(Some(text.clone())),
+            serde_json::Value::Null => Ok(None),
+            _ => Err(crate::php::not_translated("a non-text query value from merge()")),
+        };
+    }
     let query = request.uri().query().unwrap_or("");
     let mut found = None;
     let mut list = false;

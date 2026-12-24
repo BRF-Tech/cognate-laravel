@@ -16,10 +16,20 @@ use crate::http::inputs::flash_controller_inputs::*;
 /// Routes: `GET|HEAD flash/back`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn back(request: laravel::http::Request) -> laravel::Result<Response> {
+pub async fn back(mut request: laravel::http::Request) -> laravel::Result<Response> {
     Ok({
     let cognate_to = crate::http::flash::previous(&request);
-    crate::http::flash::with(&request, "success", &serde_json::json!("Kept".to_owned()))?;
+    let cognate_kept = serde_json::json!(crate::php::json_leaf(&({
+        let cognate_i0 = crate::http::middleware::input_text(&mut request, "kept").await?.as_deref().map(crate::php_rt::Str::from);
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(php_rt::concat(&[php_rt::Str::from("Kept "), php_rt::to_str(&match cognate_i0.clone() { Some(v) => php_rt::Value::Str(v), None => php_rt::Value::Null })?]))
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_text(&cognate_value)?
+    }))?);
+    crate::http::flash::with(&request, "success", &cognate_kept)?;
     crate::php::redirect_response(cognate_to, 302)?
 })
 }
@@ -41,7 +51,7 @@ pub async fn done() -> laravel::Result<Response> {
 pub async fn facade(request: laravel::http::Request) -> laravel::Result<Response> {
     Ok({
     let cognate_to = laravel::url::to("/flash/done");
-    crate::http::flash::with(&request, "list", &serde_json::json!({ "a": (1_i64), "b": [("x".to_owned()), ("y/z".to_owned())] }))?;
+    crate::http::flash::with(&request, "list", &serde_json::json!({ "b": [("x".to_owned()), ("y/z".to_owned())], "a": (1_i64), "c": { "2": (1.5_f64), "1": null, "3": (-0.0_f64) } }))?;
     crate::php::redirect_response(cognate_to, 302)?
 })
 }
@@ -55,7 +65,7 @@ pub async fn helper(request: laravel::http::Request) -> laravel::Result<Response
     Ok({
     let cognate_to = laravel::url::to("/flash/done");
     crate::http::flash::with(&request, "status", &serde_json::json!("saved".to_owned()))?;
-    crate::http::flash::with(&request, "count", &serde_json::json!(3_i64))?;
+    crate::http::flash::with(&request, "count", &serde_json::json!(9007199254740993_i64))?;
     crate::http::flash::with(&request, "note", &serde_json::json!(()))?;
     crate::php::redirect_response(cognate_to, 302)?
 })

@@ -29,6 +29,10 @@ pub enum Outcome {
     /// not the code, so it is neither a PASS nor a FAIL.
     #[serde(rename = "setup_gap")]
     SetupGap,
+    /// The candidate matches, but writes a time in another format than the primary does
+    /// (`RequestResult::time_forms`): the same moment, not the same answer.
+    #[serde(rename = "time_form")]
+    TimeForm,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -88,6 +92,8 @@ pub struct Summary {
     /// Requests that failed in the recording for a setup reason (`outcome: setup_gap`): not
     /// judged.
     pub setup_gaps: usize,
+    /// Requests whose only difference is the format of a time (`outcome: time_form`).
+    pub time_forms: usize,
     /// Fields that differ between the primary and the candidate and aren't noise.
     pub differences: usize,
     /// Candidate differences filtered because the secondary differed on them too.
@@ -128,6 +134,8 @@ pub struct Tally {
     pub errors: usize,
     #[serde(skip_serializing_if = "is_zero")]
     pub setup_gaps: usize,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub time_forms: usize,
 }
 
 fn is_zero(n: &usize) -> bool {
@@ -144,6 +152,7 @@ impl Tally {
             Outcome::Skipped => self.skipped += 1,
             Outcome::Error => self.errors += 1,
             Outcome::SetupGap => self.setup_gaps += 1,
+            Outcome::TimeForm => self.time_forms += 1,
         }
     }
 }
@@ -197,6 +206,9 @@ pub struct RequestResult {
     pub targets: BTreeMap<String, TargetAnswer>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub differences: Vec<Difference>,
+    /// Fields that hold the same moment in another format, the digits of a fraction as zeros.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub time_forms: Vec<Difference>,
     /// Candidate fields filtered as noise.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub noise_filtered: Vec<String>,
@@ -304,12 +316,45 @@ pub fn summary(r: &Report) -> String {
     for (rule, n) in &s.normalised {
         let _ = writeln!(out, "normalised: {rule}, {n} headers");
     }
+    if s.time_forms > 0 {
+        let _ = writeln!(
+            out,
+            "time format only: {} answers hold the primary's moments, written in another format",
+            s.time_forms
+        );
+        for req in r
+            .requests
+            .iter()
+            .filter(|q| q.outcome == Outcome::TimeForm)
+            .take(3)
+        {
+            for d in req.time_forms.iter().take(1) {
+                let _ = writeln!(
+                    out,
+                    "  #{} {} {} {}: {} -> {}",
+                    req.seq,
+                    req.method,
+                    req.uri,
+                    d.path,
+                    short(&d.primary),
+                    short(&d.other)
+                );
+            }
+        }
+    }
     match s.outcome {
         "baseline" => {
             let _ = writeln!(out, "result: BASELINE (no candidate)");
         }
         "pass" => {
             let _ = writeln!(out, "result: PASS, 0 differences in {} requests", s.passed);
+        }
+        _ if s.failed == 0 && s.errors == 0 => {
+            let _ = writeln!(
+                out,
+                "result: FAIL, 0 differences but {} answers with another time format",
+                s.time_forms
+            );
         }
         _ => {
             let routes = r.routes.iter().filter(|x| x.tally.failed > 0).count();

@@ -1227,6 +1227,8 @@ pub enum AppS {
     ReturnResponse(E),
     /// `App::setLocale($x)` in a middleware: the request's locale from here on.
     SetRequestLocale(E),
+    /// Replace top-level input keys after Laravel's global input middleware.
+    MergeInput(E),
     /// The end of a function returning nothing.
     ReturnVoid,
     /// An expression run for its effect (a call, a write).
@@ -1620,6 +1622,17 @@ impl T<'_, '_> {
             return None;
         }
         match s {
+            Stmt::Expr(
+                _,
+                Expr::MethodCall {
+                    object,
+                    method,
+                    args,
+                    nullsafe: false,
+                },
+            ) if self.ctx.mode == Mode::Handler && method == "merge" && self.is_request(object) => {
+                Some(self.merge_input(line, args))
+            }
             // `$data = $request->validate([...])` anywhere.
             Stmt::Expr(_, Expr::Assign { target, value, .. }) if matches!(&**value, Expr::MethodCall { method, object, .. } if method == "validate" && self.is_request(object)) =>
             {
@@ -1828,6 +1841,21 @@ impl T<'_, '_> {
                 };
                 if args.iter().any(constrained) {
                     self.app_gap(line, "load() with a constraint", format!("`{method}()`"));
+                    return Some(None);
+                }
+                // Names in a variable or a call's result may carry a condition, and `author:id`
+                // leaves the other columns out of the related model.
+                let whole = |e: &Expr| matches!(e, Expr::Str(p) if !p.contains(':'));
+                let named = |a: &php::Arg| match &a.value {
+                    Expr::Array(items) => items.iter().all(|i| whole(&i.value)),
+                    e => whole(e),
+                };
+                if !args.iter().all(named) {
+                    self.app_gap(
+                        line,
+                        "load() of something other than whole relations by name",
+                        format!("`{method}()`"),
+                    );
                     return Some(None);
                 }
                 if let Expr::Var(v) = &**object {
@@ -2654,6 +2682,26 @@ impl T<'_, '_> {
                 self.uses.input = true;
                 Some(Some((E::Input(name.clone()), Ty::Opt(Box::new(Ty::Str)))))
             }
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } if self.ctx.mode == Mode::Handler
+                && self.is_request(object)
+                && method == "all"
+                && args.is_empty() =>
+            {
+                self.needs_request = true;
+                self.uses.input = true;
+                Some(Some((
+                    E::App(Box::new(AppE::Php {
+                        op: "request_all",
+                        args: vec![],
+                    })),
+                    Ty::Json,
+                )))
+            }
             // `$request->boolean('key')`: `filter_var($request->input('key', false),
             // FILTER_VALIDATE_BOOLEAN)` (Laravel 13 `InteractsWithInput::boolean`), on the input as
             // the global `TrimStrings` and `ConvertEmptyStringsToNull` leave it. A missing, empty
@@ -3228,6 +3276,63 @@ impl T<'_, '_> {
             return None;
         }
         Some(self.call_app(line, &class, method, args, None))
+    }
+
+    fn merge_input(&mut self, line: u32, args: &[php::Arg]) -> Option<Vec<S>> {
+        let [
+            php::Arg {
+                name: None,
+                value: Expr::Array(items),
+                spread: false,
+            },
+        ] = args
+        else {
+            self.app_gap(
+                line,
+                "$request->merge() without a literal array",
+                String::new(),
+            );
+            return None;
+        };
+        let mut values: Vec<(String, E)> = Vec::new();
+        for item in items {
+            let Some(Expr::Str(key)) = &item.key else {
+                self.app_gap(line, "$request->merge() with a computed key", String::new());
+                return None;
+            };
+            if item.spread
+                || key.is_empty()
+                || key.contains(['.', '*', '[', ']'])
+                || key.parse::<i64>().is_ok()
+                || values.iter().any(|(k, _)| k == key)
+            {
+                self.app_gap(
+                    line,
+                    "$request->merge() with a repeated, nested or numeric key",
+                    key.clone(),
+                );
+                return None;
+            }
+            let (value, ty) = self.expr(line, &item.value)?;
+            let value = match value.input_raw(true) {
+                Some(raw) => raw,
+                None if matches!(ty, Ty::Str | Ty::Int | Ty::Bool | Ty::Null) => value,
+                None => {
+                    self.app_gap(
+                        line,
+                        "$request->merge() with a non-scalar value",
+                        key.clone(),
+                    );
+                    return None;
+                }
+            };
+            values.push((key.clone(), value));
+        }
+        self.needs_request = true;
+        self.uses.input = true;
+        Some(vec![S::App(Box::new(AppS::MergeInput(E::JsonObject(
+            values,
+        ))))])
     }
 
     fn request_input(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
@@ -5387,7 +5492,7 @@ impl T<'_, '_> {
                         return None;
                     }
                     self.force_mut.insert(var.clone());
-                    self.passed(&p.name, &f.loads, &a.value);
+                    self.passed(line, &p.name, &f.loads, &a.value)?;
                     let passed = E::App(Box::new(AppE::RefMut {
                         var: var.clone(),
                         model: m.clone(),
@@ -5398,7 +5503,7 @@ impl T<'_, '_> {
                 }
                 Some(a) => {
                     let (v, ty) = self.expr(line, &a.value)?;
-                    self.passed(&p.name, &f.loads, &a.value);
+                    self.passed(line, &p.name, &f.loads, &a.value)?;
                     self.held_passed(p, &f, &v);
                     self.order_passed(p, &f, &v);
                     let v = self.coerce(line, v, &ty, &p.ty)?;
@@ -5804,6 +5909,7 @@ impl T<'_, '_> {
         t.mass_vars = super::mass::mass_vars(&m.body);
         t.shown_models = super::mass::shown(&m.body, &t.number_columns());
         t.touched = super::loads::touched(&m.body);
+        t.load_uses = super::loads::uses(&m.body);
         t.foldable = super::foldable_vars(&m.body);
         t.request_var = request_var;
         t.originals = super::stmt_addresses(&m.body);
@@ -7757,8 +7863,28 @@ impl T<'_, '_> {
                 _ => return None,
             }
         }
+        let (before, unsure) = self.loaded_before(var);
+        // PHP's `loadMissing()` leaves a relation that is loaded as it is, whatever the condition.
+        if method == "loadMissing" {
+            wanted.retain(|(p, _)| !before.contains(p));
+            if wanted.is_empty() {
+                return Some(Vec::new());
+            }
+        }
+        if let Some((p, _)) = (wanted.iter()).find(|(p, f)| f.is_some() && unsure(p)) {
+            self.app_gap(
+                line,
+                "load() with a constraint of a relation that may be loaded before",
+                format!("`{p}` on `${var}`"),
+            );
+            return None;
+        }
+        if let Some((construct, evidence)) = self.narrowed_load(line, var, method, &wanted, &before)
+        {
+            self.app_gap(line, construct, evidence);
+            return None;
+        }
         // A second load of a relation reads what was written since the first.
-        let before = self.loaded.get(var).cloned().unwrap_or_default();
         if method == "load"
             && wanted.iter().any(|(p, _)| {
                 before.contains(p) || self.php_loaded.iter().any(|(v, _, q)| v == var && q == p)
@@ -7805,8 +7931,12 @@ impl T<'_, '_> {
             }
         }
         let scope = self.scopes.last().copied().unwrap_or_default();
-        for (p, _) in &wanted {
+        for (p, f) in &wanted {
             self.php_loaded.push((var.to_owned(), scope, p.clone()));
+            if f.is_some() {
+                let on = self.narrowed.entry(names::ident(var)).or_default();
+                on.insert(p.clone());
+            }
         }
         if top {
             let loaded = self.loaded.entry(var.to_owned()).or_default();

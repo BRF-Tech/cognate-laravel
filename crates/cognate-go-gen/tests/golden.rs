@@ -22,6 +22,8 @@ mod form_requests;
 mod framework_routes;
 #[path = "../../cognate-gen/tests/common/load_order.rs"]
 mod load_order;
+#[path = "../../cognate-gen/tests/common/load_shapes.rs"]
+mod load_shapes;
 #[path = "../../cognate-gen/tests/common/login.rs"]
 mod login;
 #[path = "../../cognate-gen/tests/common/model_events.rs"]
@@ -52,6 +54,22 @@ mod route_middleware;
 mod scope_guard;
 #[path = "../../cognate-gen/tests/common/soft_deletes.rs"]
 mod soft_deletes;
+
+#[path = "../../cognate-gen/tests/common/request_changes.rs"]
+mod request_changes;
+
+#[test]
+fn request_changes_and_scoped_writes() {
+    let opts = options("errors-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("errors-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    request_changes::check(&generate, &opts.app_dir, &opts.php_facts);
+}
 #[path = "../../cognate-gen/tests/common/stub_reach.rs"]
 mod stub_reach;
 #[path = "../../cognate-gen/tests/common/throttled_routes.rs"]
@@ -7743,6 +7761,19 @@ fn a_model_s_json_has_its_relations_in_load_order() {
         cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
     };
     load_order::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+#[test]
+fn a_load_with_a_condition_answers_as_php_or_not_at_all() {
+    let opts = options("routes-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("routes-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    };
+    load_shapes::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

@@ -151,6 +151,47 @@ func InputNotHere(r *web.Request) string {
 	return why
 }
 
+type mergedInputKey struct{}
+
+// MergeInput changes the source after the global middleware ran. Build a new
+// slice so a previous all() or an argument read by this call keeps its value.
+func MergeInput(r *web.Request, values Object) *web.Request {
+	if strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/") {
+		stop("merge() with uploaded files")
+	}
+	changes, _ := r.Context().Value(mergedInputKey{}).(Object)
+	changes = slices.Clone(changes)
+	for _, p := range values {
+		switch p.Value.(type) {
+		case Object, []any:
+			stop("merge() with a non-scalar input value")
+		}
+		changes.Set(p.Key, p.Value)
+	}
+
+	return r.WithContext(context.WithValue(r.Context(), mergedInputKey{}, changes))
+}
+
+// AllInput returns the flat input array. Files and nested keys need a separate representation.
+func AllInput(r *web.Request) any {
+	if strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/") {
+		stop("all() with uploaded files")
+	}
+	out := Input(r)
+	for _, p := range out {
+		_, err := strconv.ParseInt(p.Key, 10, 64)
+		if err == nil || strings.ContainsAny(p.Key, "[]") {
+			stop("all() with nested or numeric input")
+		}
+		switch p.Value.(type) {
+		case Object, []any:
+			stop("all() with nested or numeric input")
+		}
+	}
+
+	return phpArray(out)
+}
+
 func input(r *web.Request) (Object, string) {
 	query := ParseStr(r.URL.RawQuery)
 	var source Object
@@ -178,13 +219,23 @@ func input(r *web.Request) (Object, string) {
 	for _, p := range source {
 		out.Set(p.Key, p.Value)
 	}
+	changes, _ := r.Context().Value(mergedInputKey{}).(Object)
+	// Reserve the new keys in the source, ahead of query-only keys. PHP
+	// cleans the original request before merge(), not the replacements.
+	for _, p := range changes {
+		out.Set(p.Key, nil)
+	}
 	for _, p := range query {
 		if _, ok := out.Get(p.Key); !ok {
 			out = append(out, p)
 		}
 	}
+	out = cleanInput(out, "").(Object)
+	for _, p := range changes {
+		out.Set(p.Key, p.Value)
+	}
 
-	return cleanInput(out, "").(Object), why
+	return out, why
 }
 
 // FilterBool is $request->boolean($key) (Laravel 13.45 Illuminate/Support/Traits/
@@ -274,6 +325,9 @@ func InputScalar(r *web.Request, key string) *string {
 	case Object, []any:
 		return nil
 	}
+	if text, ok := v.(string); ok {
+		return &text
+	}
 	text := Str(v)
 	if text == "" {
 		return nil
@@ -286,13 +340,20 @@ func InputScalar(r *web.Request, key string) *string {
 // middleware, nil when it is missing or empty. A list (key[]=..) answers 501.
 func QueryText(r *web.Request, key string) *string {
 	query, _ := cleanInput(ParseStr(r.URL.RawQuery), "").(Object)
+	if changes, ok := r.Context().Value(mergedInputKey{}).(Object); ok {
+		if source, _ := InputSource(r); source == SourceQuery {
+			for _, p := range changes {
+				query.Set(p.Key, p.Value)
+			}
+		}
+	}
 	v, ok := query.Get(key)
 	if !ok || v == nil {
 		return nil
 	}
 	text, ok := v.(string)
 	if !ok {
-		stop("a list sent as " + key + ", which the app reads as text")
+		stop("a non-text query value for " + key + ", which the app reads as text")
 	}
 
 	return &text

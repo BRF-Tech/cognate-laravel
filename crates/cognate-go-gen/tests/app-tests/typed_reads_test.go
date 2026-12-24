@@ -64,7 +64,7 @@ func TestAValueOfAnotherTypeAnswersBeforeTheFirstWrite(t *testing.T) {
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 25 {
+	if len(cases) != 26 {
 		t.Fatalf("%d cases", len(cases))
 	}
 	count := func(table string) int {

@@ -959,7 +959,9 @@ mod php_session_tests {
         assert_eq!(normalize_query("q=a+b&q=c%20d"), "q=c%20d");
         assert_eq!(normalize_query("flag&x="), "flag=&x=");
         assert_eq!(normalize_query("10=a&9=b&x=c"), "9=b&10=a&x=c");
-        assert_eq!(normalize_query("tags[]=1&a=2"), "tags[]=1&a=2");
+        assert_eq!(normalize_query("tags[]=1&a=2"), "a=2&tags%5B0%5D=1");
+        assert_eq!(normalize_query("a[y]=2&a[x][]=+&a[b=1"), "a%5By%5D=2&a%5Bx%5D%5B0%5D=%20&a%5Bb=1");
+        assert_eq!(normalize_query("a.b[c.d%20e=1"), "a.b%5Bc_d_e=1");
         assert_eq!(normalize_query("=x&%20k=v"), "k=v");
     }
 

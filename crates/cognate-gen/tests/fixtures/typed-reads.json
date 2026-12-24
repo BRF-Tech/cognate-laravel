@@ -77,6 +77,21 @@
     {
         "path": "/api/hampers",
         "type": "application/json",
+        "sent": "{\"name\":\"oak\",\"tons\":-0}",
+        "status": 200,
+        "body": "{\"barge\":1,\"hamper\":1}",
+        "rows": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    {
+        "path": "/api/hampers",
+        "type": "application/json",
         "sent": "{\"name\":\"oak\",\"tons\":7.0}",
         "status": 200,
         "body": "{\"barge\":1,\"hamper\":1}",

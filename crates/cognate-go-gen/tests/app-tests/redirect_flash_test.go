@@ -7,7 +7,10 @@ import (
 	"os"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
+
+	"app/php"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -22,14 +25,14 @@ func TestRedirectFlash(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cases []struct {
-		Path, Referer, Before, Location string
-		Status                          int
-		Session                         map[string]any
+		Path, Referer, Before, Sent, Location string
+		Status                                int
+		Session                               map[string]json.RawMessage
 	}
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 22 {
+	if len(cases) != 48 {
 		t.Fatalf("%d cases", len(cases))
 	}
 	kept := map[string]any{}
@@ -42,9 +45,12 @@ func TestRedirectFlash(t *testing.T) {
 		}
 	})
 	for _, c := range cases {
-		send := func(path, referer string, cookies []*http.Cookie) *http.Response {
-			req := httptest.NewRequest(http.MethodGet, "http://localhost"+path, nil)
+		send := func(path, referer, sent string, cookies []*http.Cookie) *http.Response {
+			req := httptest.NewRequest(http.MethodGet, "http://localhost"+path, strings.NewReader(sent))
 			req.Header.Set("Accept", "text/html")
+			if sent != "" {
+				req.Header.Set("Content-Type", "application/json")
+			}
 			if referer != "" {
 				req.Header.Set("Referer", referer)
 			}
@@ -58,24 +64,49 @@ func TestRedirectFlash(t *testing.T) {
 		}
 		var cookies []*http.Cookie
 		if c.Before != "" {
-			cookies = send(c.Before, "", nil).Cookies()
+			cookies = send(c.Before, "", "", nil).Cookies()
 		}
 		clear(kept)
-		res := send(c.Path, c.Referer, cookies)
-		got, err := json.Marshal(kept)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var session map[string]any
-		if err := json.Unmarshal(got, &session); err != nil {
-			t.Fatal(err)
-		}
-		if res.StatusCode != c.Status || res.Header.Get("Location") != c.Location || !reflect.DeepEqual(phpArray(session), phpArray(c.Session)) {
+		res := send(c.Path, c.Referer, c.Sent, cookies)
+		if res.StatusCode != c.Status || res.Header.Get("Location") != c.Location || !sameSession(t, kept, c.Session) {
+			got := php.JSONEncode(kept, 0)
 			want, _ := json.Marshal(c.Session)
-			t.Errorf("%s after %q, referer %q\n got  %d %s %s\n want %d %s %s", c.Path, c.Before, c.Referer,
+			t.Errorf("%s %s after %q, referer %q\n got  %d %s %s\n want %d %s %s", c.Path, c.Sent, c.Before, c.Referer,
 				res.StatusCode, res.Header.Get("Location"), got, c.Status, c.Location, want)
 		}
 	}
+}
+
+// sameSession reports whether the session kept the same keys, each with the same value in the same
+// order. The order of an error bag's fields is the framework's.
+func sameSession(t *testing.T, kept map[string]any, want map[string]json.RawMessage) bool {
+	t.Helper()
+	if len(kept) != len(want) {
+		return false
+	}
+	for key, value := range kept {
+		if key == "errors" {
+			text, err := json.Marshal(value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got, bags any
+			if json.Unmarshal(text, &got) != nil || json.Unmarshal(want[key], &bags) != nil || !reflect.DeepEqual(phpArray(got), phpArray(bags)) {
+				return false
+			}
+			continue
+		}
+		decoded, err := php.DecodeJSON(string(want[key]))
+		if err != nil {
+			return false
+		}
+		// A list and the array of its indexes are one PHP array.
+		if php.JSONEncode(value, php.JSONForceObject) != php.JSONEncode(decoded, php.JSONForceObject) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // phpArray has a JSON list as the object of its indexes: both are one PHP array.
@@ -103,7 +134,7 @@ func sessionProbe(kept map[string]any) web.Middleware {
 		res := next(r)
 		for _, key := range []string{"_old_input", "count", "list", "note", "status", "success"} {
 			if r.Session().Has(key) || key == "note" && r.Session().Exists(key) {
-				kept[key] = r.Session().Get(key)
+				kept[key], _ = php.SessionValue(r, key)
 			}
 		}
 		if bags := r.Session().ErrorBags(); len(bags) > 0 {

@@ -20,17 +20,17 @@ class FlashController
 
     public function helper(): RedirectResponse
     {
-        return to_route('flash.done')->with(['status' => 'saved', 'count' => 3])->with('note', null);
+        return to_route('flash.done')->with(['status' => 'saved', 'count' => 9007199254740993])->with('note', null);
     }
 
     public function facade(): RedirectResponse
     {
-        return Redirect::route('flash.done')->with('list', ['a' => 1, 'b' => ['x', 'y/z']]);
+        return Redirect::route('flash.done')->with('list', ['b' => ['x', 'y/z'], 'a' => 1, 'c' => ['2' => 1.5, '1' => null, '3' => -0.0]]);
     }
 
-    public function back(): RedirectResponse
+    public function back(Request $request): RedirectResponse
     {
-        return back()->with('success', 'Kept');
+        return back()->with('success', 'Kept '.$request->input('kept'));
     }
 
     public function plainBack(): RedirectResponse

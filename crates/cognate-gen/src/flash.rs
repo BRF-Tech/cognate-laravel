@@ -458,6 +458,123 @@ fn packages_with_providers(root: &Path) -> Option<Vec<(String, Vec<String>)>> {
     Some(out)
 }
 
+/// What the PHP app keeps in its session beyond a flash: the first segment of each key, with where
+/// it is written. No session value leaves PHP, so a view that reads one of them is a gap.
+pub struct Kept {
+    keys: BTreeMap<String, String>,
+    /// Where the app writes under a key the code doesn't spell out.
+    computed: Option<String>,
+}
+
+impl Kept {
+    /// Why `session('key')` may be more than a flash.
+    pub fn why(&self, key: &str) -> Option<&str> {
+        let first = key.split('.').next().unwrap_or(key);
+        self.keys
+            .get(first)
+            .or(self.computed.as_ref())
+            .map(String::as_str)
+    }
+}
+
+/// The session keys the app's code and its packages' write other than by a flash. A key a package
+/// computes isn't known.
+pub fn kept_in_session(facts: &Facts) -> Kept {
+    let re = Regex::new(
+        r#"(?:\bsession\(\s*\)\s*->|\bSession\s*::|\b\w*[sS]ession\s*->|['"]session['"]\s*[\])]\s*->)\s*(?:put|push|increment|decrement|replace|remember)\s*\(|\bsession\(\s*\["#,
+    )
+    .expect("session write regex");
+    let mut kept = Kept {
+        // Laravel's own (`Session\Store`, `Routing\Redirector`, `Auth\Middleware\RequirePassword`).
+        keys: ["_token", "_previous", "_flash", "url", "auth"]
+            .map(|k| (k.to_owned(), "Laravel keeps it there".to_owned()))
+            .into(),
+        computed: None,
+    };
+    let mut read = |path: &str, text: &str, app: bool| {
+        for m in re.find_iter(text) {
+            // `session([` ends with the array's bracket, which is part of the argument.
+            let args = text[m.end()..].trim_start();
+            let args = if m.as_str().ends_with('[') {
+                &text[m.end() - 1..]
+            } else {
+                args
+            };
+            let line = text[..m.start()].matches('\n').count() + 1;
+            let place = format!("written at {path}:{line}");
+            match session_keys(args) {
+                Some(keys) => {
+                    for k in keys {
+                        kept.keys.entry(k).or_insert_with(|| place.clone());
+                    }
+                }
+                None if app => {
+                    kept.computed.get_or_insert(place);
+                }
+                None => {}
+            }
+        }
+    };
+    for dir in ["app", "bootstrap", "routes", "Modules", "src"] {
+        php_files(&facts.app_dir, dir, 12, &mut |p, t| read(p, t, true));
+    }
+    for (name, dirs) in packages_with_providers(&facts.app_dir).unwrap_or_default() {
+        if name != "laravel/framework" {
+            for dir in dirs {
+                php_files(&facts.app_dir, &dir, 12, &mut |p, t| read(p, t, false));
+            }
+        }
+    }
+    kept
+}
+
+/// The first segments of the keys a session write's first argument names: a literal, or an array
+/// of literal keys. `None` when one of them is computed.
+fn session_keys(args: &str) -> Option<Vec<String>> {
+    fn literal(s: &str) -> Option<(String, &str)> {
+        let s = s.trim_start();
+        let quote = s.chars().next().filter(|c| matches!(c, '\'' | '"'))?;
+        let (key, rest) = s[1..].split_once(quote)?;
+        let first = key.split('.').next()?;
+        (!first.contains(['$', '\\', '{'])).then(|| (first.to_owned(), rest.trim_start()))
+    }
+    if !args.starts_with('[') {
+        let (key, rest) = literal(args)?;
+        // `'cart.'.$id` is known up to its dot, `'cart_'.$id` isn't.
+        let whole = rest.starts_with([',', ')']) || args[1..].starts_with(&format!("{key}."));
+        return whole.then(|| vec![key]);
+    }
+    let mut keys = Vec::new();
+    let (mut depth, mut quote, mut escaped, mut from) = (0_usize, None, false, 1);
+    for (i, c) in args.char_indices() {
+        if let Some(q) = quote {
+            if !escaped && c == q {
+                quote = None;
+            }
+            escaped = c == '\\' && !escaped;
+            continue;
+        }
+        match c {
+            '\'' | '"' => quote = Some(c),
+            '[' | '(' | '{' => depth += 1,
+            ']' | ')' | '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth == 0 || (depth == 1 && c == ',') {
+            let item = args[from..i].trim();
+            if !item.is_empty() {
+                let (key, rest) = literal(item)?;
+                keys.push(rest.starts_with("=>").then_some(key)?);
+            }
+            from = i + 1;
+        }
+        if depth == 0 {
+            return Some(keys);
+        }
+    }
+    None
+}
+
 fn scan(
     root: &Path,
     rel: &str,
@@ -466,6 +583,22 @@ fn scan(
     out: &mut Vec<String>,
     depth: usize,
 ) {
+    php_files(root, rel, depth, &mut |path, text| {
+        for (i, line) in text.lines().enumerate() {
+            for c in re.captures_iter(line) {
+                if package_views_only(c.get(1).map_or("", |m| m.as_str()), own) {
+                    continue;
+                }
+                let call = c.get(0).map_or("", |m| m.as_str());
+                let shown: String = call.chars().take(80).collect();
+                out.push(format!("{path}:{}: {}", i + 1, shown.trim()));
+            }
+        }
+    });
+}
+
+/// Every PHP file under `rel` (its path in the app, its text), in order, tests left out.
+fn php_files(root: &Path, rel: &str, depth: usize, read: &mut dyn FnMut(&str, &str)) {
     let dir = root.join(rel);
     let Ok(entries) = std::fs::read_dir(&dir) else {
         return;
@@ -482,22 +615,13 @@ fn scan(
         }
         if kind.is_dir() {
             if depth > 0 && name != "tests" && name != "Tests" && !name.starts_with('.') {
-                scan(root, &path, re, own, out, depth - 1);
+                php_files(root, &path, depth - 1, read);
             }
         } else if name.ends_with(".php") {
             let Ok(text) = std::fs::read_to_string(e.path()) else {
                 continue;
             };
-            for (i, line) in text.lines().enumerate() {
-                for c in re.captures_iter(line) {
-                    if package_views_only(c.get(1).map_or("", |m| m.as_str()), own) {
-                        continue;
-                    }
-                    let call = c.get(0).map_or("", |m| m.as_str());
-                    let shown: String = call.chars().take(80).collect();
-                    out.push(format!("{path}:{}: {}", i + 1, shown.trim()));
-                }
-            }
+            read(&path, &text);
         }
     }
 }
@@ -536,6 +660,29 @@ fn package_views_only(args: &str, own: &BTreeSet<String>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_keys_a_session_write_names() {
+        for (args, keys) in [
+            ("'cart', $x)", Some(vec!["cart"])),
+            ("\"cart.$id\", 1)", Some(vec!["cart"])),
+            ("'cart.'.$id, 1)", Some(vec!["cart"])),
+            ("'cart_'.$id, 1)", None),
+            ("\"cart_$id\", 1)", None),
+            ("$key, 1)", None),
+            ("[])", Some(vec![])),
+            (
+                "['a' => f(1, 'x'), \"b.c\" => ['z' => ']'],\n])",
+                Some(vec!["a", "b"]),
+            ),
+            ("['a' => 1, $k => 2])", None),
+            ("[...$all])", None),
+            ("['a'", None),
+        ] {
+            let keys = keys.map(|k| k.into_iter().map(str::to_owned).collect::<Vec<_>>());
+            assert_eq!(session_keys(args), keys, "{args}");
+        }
+    }
 
     #[test]
     fn a_package_s_own_views_are_left_out() {

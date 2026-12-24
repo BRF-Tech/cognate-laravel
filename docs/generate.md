@@ -1372,7 +1372,10 @@ above), laravel-rust's own previous URL, the flash laravel-rust writes for its o
 redirect (the errors and old input a converted view reads back), and its guard's login. What the
 PHP app reads is read and written in PHP's session through the bridge (`session/write`, the
 guards). Two things are gaps that fail closed with `501`: `redirect()->with(..)`, `withErrors()` and
-`withInput()` (a flash into PHP's session) and `session()` in a view.
+`withInput()` (a flash into PHP's session), and `session('key')` in a view when the app or one of its
+packages writes that key other than by a flash, or the app writes a key the code computes
+(`session() in a view with the PHP app's session`). For any other key the value is a flash, below. A
+key that only a package writes, under a name it computes, isn't seen: the page shows no value for it.
 
 **PHP's flash: fail closed.** When PHP redirects with a flash (a failed validation's errors and
 old input, `->with('status', ..)`), the next request of the `web` group consumes it: PHP's
@@ -2378,12 +2381,18 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   `$this->route('post')` the handler's bound `$post`. `$request->validated()`, `validated('key')`,
   `safe()->only([..])`, `except([..])`, `all()` and `safe()->key` are the validated input.
   `authorize()` is one `return` of a condition the generator translates, and the other three each
-  return one literal array; an app parent's methods count. Anything else in the class keeps the
-  handler at 501 (`form request parameter`), naming it: another method (`prepareForValidation()`,
-  `withValidator()`, `after()`, `failedValidation()`, one of the app's own), a property
+  return one literal array; an app parent's methods count. A `prepareForValidation()` whose
+  statements are all `$this->merge([..])` runs before `authorize()`. Anything else in the class keeps
+  the handler at 501 (`form request parameter`), naming it: another method (`withValidator()`,
+  `after()`, `failedValidation()`, one of the app's own), a property
   (`$stopOnFirstFailure`, `$redirect`, `$errorBag`), a trait, an interface or an attribute, computed
   rules, two form requests in one handler, one in a constructor, and an app that calls
   `FormRequest::failOnUnknownFields()`.
+- **`$request->merge([..])`** with a literal array of plain keys and scalar values. The values
+  replace the input as they are: PHP trims text and turns empty text into null before the handler
+  runs, so not here. What `validate()` or a form request returned before keeps the old value. A
+  nested key (`'address.city'`), a computed or numeric one, an array as a value and a request with
+  uploaded files answer 501.
 - **Another parameter the container validates when it resolves it**: a class implementing
   `ValidatesWhenResolved` in a handler's parameters or the controller's constructor makes the
   handler answer 501. So does an app class whose source the app hasn't got, or whose parents leave
@@ -2900,6 +2909,15 @@ answers 501, naming the relation, when PHP loaded it another way: a read of the 
 gave the model, the handler doesn't write it, and its last statement returns it. The check doesn't
 look at the order of the statements: a read after the JSON counts too.
 
+A condition on a loaded relation (`$post->load(['comments' => fn ($q) => $q->where(..)])`) is
+translated as a statement of the handler's own block, and later reads in the handler see the rows it
+let through. `loadMissing()` leaves a relation that a `load()`, a `loadMissing()` or a `with()`
+loaded as it is, as PHP does. It answers 501, naming the reason, where PHP's object would carry the
+condition further than the generated code does: in a method or an action, on a model with a second
+name (`$same = $post`), when the model then goes to a method that reads the relation, on
+`loadMissing()` of a relation the code read before, and on a path through such a relation. Names from
+a variable or a call, and a relation with some of its columns (`author:id,name`), answer 501 too.
+
 PHP shows the models of a many-to-many relation with their `pivot`: the two keys of the join
 table's row. The generated JSON has it for a plain `belongsToMany()`, under the name `as()` gives
 it too. With `withPivot()` or `withTimestamps()` the JSON answers 501.
@@ -3075,8 +3093,8 @@ PHP's does.
 
 Every translated statement is checked: one that reads such a model without the condition answers
 501, so a deleted row is never shown by a read the generator missed. That includes today
-`firstOrCreate()` and `updateOrCreate()`, `Model::destroy()`, `load()`, and the eager load of a
-parent that is soft-deleted. The model stays in PHP when it is the app's user, or when it renames
+`Model::destroy()`, `load()`, and the eager load of a parent that is soft-deleted.
+`firstOrCreate()` and `updateOrCreate()` look only at the rows that aren't deleted. The model stays in PHP when it is the app's user, or when it renames
 `DELETED_AT` or has its own version of one of the trait's methods.
 
 Your own code in the generated app has to add the condition itself.
