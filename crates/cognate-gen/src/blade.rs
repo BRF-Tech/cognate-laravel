@@ -473,7 +473,7 @@ fn prints_nothing(template: &str) -> Option<usize> {
     let end = template.starts_with("{% set ").then(|| template.find("%}"))?? + 2;
     let tag = &template[..end];
     // An odd quote: the `%}` found is inside a text.
-    (tag.contains(" = ") && tag.matches('"').count() % 2 == 0).then_some(end)
+    (tag.contains(" = ") && tag.matches('"').count().is_multiple_of(2)).then_some(end)
 }
 
 /// Converts a Blade template.
