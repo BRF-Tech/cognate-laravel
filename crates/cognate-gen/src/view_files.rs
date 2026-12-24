@@ -687,7 +687,10 @@ fn compiled_words(app_dir: &std::path::Path) -> Option<BTreeSet<String>> {
             .map(|(at, found)| text.split_at(at + found.len()))
         {
             let name = rest.split('(').next().unwrap_or_default().trim();
-            out.insert(name.to_lowercase());
+            // `compile()` itself is no directive's: `@-webkit-keyframes` has no word after the `@`.
+            if !name.is_empty() {
+                out.insert(name.to_lowercase());
+            }
         }
     }
     Some(out)
@@ -720,7 +723,7 @@ fn what_blade_compiles_is_read_from_the_installed_laravel() {
     let compilers = dir.join("vendor/laravel/framework/src/Illuminate/View/Compilers");
     std::fs::create_dir_all(compilers.join("Concerns")).unwrap();
     assert_eq!(compiled_words(&dir), None);
-    let class = "protected function compileString($value)\nprotected function hasEven()";
+    let class = "public function compile($path = null)\nprotected function compileString($value)\nprotected function hasEven()";
     std::fs::write(compilers.join("BladeCompiler.php"), class).unwrap();
     let helpers = "protected function compileFonts($arguments)\nprotected function compileEndIf()";
     std::fs::write(compilers.join("Concerns/CompilesHelpers.php"), helpers).unwrap();
