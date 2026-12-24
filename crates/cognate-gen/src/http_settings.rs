@@ -199,6 +199,10 @@ fn read(facts: &Facts, global: &[String], v: &Value, refused: &mut Refused) -> H
             "a callback of the app (`convertEmptyStringsToNull(except: [fn ..])`, `ConvertEmptyStringsToNull::skipWhen()`) decides for each request whether an empty input becomes null".to_owned(),
         );
     }
+    out.session_cookie = v["cookies"]["session"]
+        .as_str()
+        .filter(|name| is_cookie_name(name))
+        .map(str::to_owned);
     if let Some(list) = some(&v["cookies"]["clear"]) {
         refuse(
             Reach::Web,
@@ -335,6 +339,14 @@ fn other_cookies(facts: &Facts, call: &Call) -> bool {
     };
     call.strings()
         .is_some_and(|names| names.iter().all(|n| *n != "XSRF-TOKEN" && !is_session(n)))
+}
+
+/// Whether a cookie may have the name: RFC 6265's token.
+fn is_cookie_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
 }
 
 /// The first key php-facts would have written that isn't there: it couldn't read the setting (a
@@ -809,6 +821,22 @@ fn strings(v: &Value) -> Option<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_session_cookies_name_is_the_php_apps() {
+        for (session, want) in [
+            (json!("harbour-session"), Some("harbour-session")),
+            (json!("two words"), None),
+            (json!(""), None),
+            (Value::Null, None),
+        ] {
+            let (settings, refused) = app(&[], json!([]), |v| {
+                v["cookies"]["session"] = session.clone()
+            });
+            assert_eq!(settings.session_cookie.as_deref(), want, "{session}");
+            assert!(refused.is_empty(), "{refused:?}");
+        }
+    }
 
     /// A default app's settings, as http-middleware.php prints them.
     fn defaults() -> Value {

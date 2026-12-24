@@ -130,6 +130,15 @@ impl Target for LaravelRust {
         add("src/boot.rs", boot);
         add("src/lib.rs", lib_rs(app));
         add("src/replay.rs", super::replay::module(app));
+        if app.driver == Driver::Sqlite {
+            add(
+                "src/sqlite.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/sqlite.rs")
+                ),
+            );
+        }
         add("src/route_check.rs", cognate_rs(app));
         if let Some(cors) = cors_module(&app.http.cors) {
             add("src/cors.rs", cors);
@@ -238,6 +247,7 @@ impl Target for LaravelRust {
         );
         let php_input = carries_php_input(app);
         let login = login::module(app);
+        let tokens = login::tokens(app);
         add(
             "src/http/mod.rs",
             format!(
@@ -253,11 +263,19 @@ impl Target for LaravelRust {
                     ""
                 },
                 if app.pages { "pub mod page;\n" } else { "" },
-                match (php_input, app.inputs.is_empty()) {
-                    (true, false) => "pub mod php_input;\npub mod rules;\n",
-                    (true, true) => "pub mod php_input;\n",
-                    _ => "",
-                }
+                format_args!(
+                    "{}{}",
+                    match (php_input, app.inputs.is_empty()) {
+                        (true, false) => "pub mod php_input;\npub mod rules;\n",
+                        (true, true) => "pub mod php_input;\n",
+                        _ => "",
+                    },
+                    if tokens.is_some() {
+                        "pub mod tokens;\n"
+                    } else {
+                        ""
+                    }
+                )
             ),
         );
         if php_input {
@@ -271,6 +289,9 @@ impl Target for LaravelRust {
         }
         if let Some(login) = login {
             add("src/http/login.rs", login);
+        }
+        if let Some(tokens) = tokens {
+            add("src/http/tokens.rs", tokens);
         }
         if app.pages {
             add(
@@ -617,6 +638,9 @@ fn lib_rs(app: &App) -> String {
     }
     if app.bridge.is_used() {
         s.push_str("pub mod bridge;\n");
+    }
+    if app.driver == Driver::Sqlite {
+        s.push_str("mod sqlite;\n");
     }
     s.push_str("pub mod http;\n");
     if app.http_client {
@@ -1145,6 +1169,9 @@ fn php_rs(app: &App) -> String {
         "\n/// The input `TrimStrings` leaves as it is: Laravel's own and the app's (`*` for any text).\nconst TRIM_EXCEPT: &[&str] = &[{}];\n",
         except.join(", ")
     );
+    if app.likes {
+        s.push_str(include_str!("../../templates/laravel-rust/like.rs"));
+    }
     s.push_str(match app.driver {
         Driver::Postgres => "\npub use self::float_param as db_float_param;\n",
         Driver::Sqlite => "\npub use self::sqlite_float_param as db_float_param;\n",
@@ -1182,12 +1209,18 @@ fn php_rs(app: &App) -> String {
             s.push_str(include_str!("../../templates/laravel-rust/date_cast.rs"));
         }
     }
+    if app.pivot_writes {
+        s.push_str(include_str!("../../templates/laravel-rust/join_table.rs"));
+    }
+    if app.pivots {
+        s.push_str(include_str!("../../templates/laravel-rust/pivot_json.rs"));
+    }
     s.push_str(php_rt_section("Numeric strings"));
     s.push_str(php_rt_section("Float formatting"));
     s.push_str(include_str!(
         "../../templates/laravel-rust/php_json_float.rs"
     ));
-    s.push_str("\n/// The values of a `whereIn($col, $list)` / `whereNotIn()` list, each bound on its own as PHP binds\n/// it (`Query\\Builder::whereIn()`, Laravel 13.45 `Query/Builder.php:1479-1513`: no value is\n/// dropped, so a `not in` list that holds a null matches no row). A list in the list is PHP's\n/// `InvalidArgumentException` when a one-level flatten changes the count (`:1503-1505`), otherwise\n/// the error of binding an array.\nfn where_in_items(v: Value) -> laravel::Result<Vec<Value>> {\n    let items: Vec<Value> = match v {\n        Value::Array(a) => a,\n        Value::Object(o) => o.into_iter().map(|(_, v)| v).collect(),\n        other => return Err(type_error(format!(\"whereIn() expects an array, {} given\", php_type(&other)))),\n    };\n    let flattened: usize = items\n        .iter()\n        .map(|item| match item {\n            Value::Array(a) => a.len(),\n            Value::Object(o) => o.len(),\n            _ => 1,\n        })\n        .sum();\n    if flattened != items.len() {\n        return Err(error(\n            &[\"InvalidArgumentException\", \"LogicException\", \"Exception\", \"Throwable\"],\n            \"Nested arrays may not be passed to whereIn method.\".to_owned(),\n        ));\n    }\n    Ok(items)\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on an integer column: each value as [`bind_opt_int`]\n/// binds it (`null` as SQL's `NULL`, a bool as 1 or 0, text the database reads or its error).\npub fn int_list(v: Value) -> laravel::Result<Vec<Option<i64>>> {\n    where_in_items(v)?.into_iter().map(bind_opt_int).collect()\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on a text column: each value as [`bind_opt_text`] binds\n/// it (`null` as SQL's `NULL`, a bool as 1 or 0, a number as its `(string)`).\npub fn text_list(v: Value) -> laravel::Result<Vec<Option<String>>> {\n    where_in_items(v)?.into_iter().map(bind_opt_text).collect()\n}\n");
+    s.push_str("\n/// The values of a `whereIn($col, $list)` / `whereNotIn()` list, each bound on its own as PHP binds\n/// it (`Query\\Builder::whereIn()`, Laravel 13.45 `Query/Builder.php:1479-1513`: no value is\n/// dropped, so a `not in` list that holds a null matches no row). A list in the list is PHP's\n/// `InvalidArgumentException` when a one-level flatten changes the count (`:1503-1505`), otherwise\n/// the error of binding an array.\nfn where_in_items(v: Value) -> laravel::Result<Vec<Value>> {\n    let items: Vec<Value> = match v {\n        Value::Array(a) => a,\n        Value::Object(o) => o.into_iter().map(|(_, v)| v).collect(),\n        other => return Err(type_error(format!(\"whereIn() expects an array, {} given\", php_type(&other)))),\n    };\n    let flattened: usize = items\n        .iter()\n        .map(|item| match item {\n            Value::Array(a) => a.len(),\n            Value::Object(o) => o.len(),\n            _ => 1,\n        })\n        .sum();\n    if flattened != items.len() {\n        return Err(error(\n            &[\"InvalidArgumentException\", \"LogicException\", \"Exception\", \"Throwable\"],\n            \"Nested arrays may not be passed to whereIn method.\".to_owned(),\n        ));\n    }\n    Ok(items)\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on an integer column of `bits` bits: each value as\n/// [`int_key`] binds it. A list in the list is the error of binding an array.\npub fn int_list(v: Value, bits: i64) -> laravel::Result<Vec<IntKey>> {\n    let driver = laravel::db::default_connection()?.driver();\n    int_list_on(driver, v, bits)\n}\n\nfn int_list_on(driver: laravel::db::Driver, v: Value, bits: i64) -> laravel::Result<Vec<IntKey>> {\n    let bind = |item: Value| match item {\n        Value::Array(_) | Value::Object(_) => Err(bind_opt_int(item).err().unwrap_or_else(|| not_translated(\"an array in a whereIn() list\"))),\n        item => int_key_on(driver, item, bits, \"eq\"),\n    };\n    where_in_items(v)?.into_iter().map(bind).collect()\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on a text column: each value as [`bind_opt_text`] binds\n/// it (`null` as SQL's `NULL`, a bool as 1 or 0, a number as its `(string)`).\npub fn text_list(v: Value) -> laravel::Result<Vec<Option<String>>> {\n    where_in_items(v)?.into_iter().map(bind_opt_text).collect()\n}\n");
     if !app.services.is_empty() {
         s.push_str(PHP_CONFIG);
     }
@@ -1534,7 +1567,10 @@ fn cors_module(cors: &Cors) -> Option<String> {
 /// Where `respond` answers a guest as `Handler::unauthenticated` does: before the app's render
 /// callbacks see the error, and after.
 fn guest(app: &App) -> (String, String) {
-    let auth = |r: &Route| r.middleware.contains(&MiddlewareRef::Authenticate);
+    let auth = |r: &Route| {
+        r.middleware.contains(&MiddlewareRef::Authenticate)
+            || r.middleware.contains(&MiddlewareRef::AuthenticateToken)
+    };
     match &app.http.login {
         Some(login) => (
             String::new(),
@@ -1603,6 +1639,29 @@ fn app_rs(app: &App) -> String {
             }}
         }})"#,
     );
+    if app.driver == Driver::Sqlite {
+        let mode = match &app.journal_mode {
+            JournalMode::File => "None".to_owned(),
+            JournalMode::Unknown => "Some(env.require::<String>(\"DB_JOURNAL_MODE\"))".to_owned(),
+            JournalMode::Set { env, default } => {
+                let default = default
+                    .as_ref()
+                    .map(|mode| format!("Some({}.to_owned())", lit(mode)));
+                match (env, default) {
+                    (Some(env), None) => format!("env.get::<String>({})", lit(env)),
+                    (Some(env), Some(default)) => {
+                        format!("env.get::<String>({}).or_else(|| {default})", lit(env))
+                    }
+                    (None, default) => default.unwrap_or_else(|| "None".to_owned()),
+                }
+            }
+        };
+        let env = if mode.contains("env.") { "env" } else { "_" };
+        let _ = write!(
+            s,
+            "\n        // The SQLite file keeps the journal mode PHP gives it (src/sqlite.rs).\n        .with_config(|config, {env}| {{\n            let mode: Option<String> = {mode};\n            crate::sqlite::keep_journal_mode(\n                &mut config.database,\n                &config.app.base_path,\n                mode.as_deref(),\n            );\n        }})"
+        );
+    }
     s.push_str(&cors(&app.http.cors));
     // Laravel Rust refuses a `Host` that isn't the application's in production. PHP's
     // `TrustHosts` runs only where the app asks for it, and then the routes answer 501
@@ -1610,6 +1669,18 @@ fn app_rs(app: &App) -> String {
     s.push_str(
         "\n        // PHP answers whatever `Host` a request names.\n        .with_middleware(|middleware, _| {\n            middleware.remove::<laravel::http::middleware::TrustHosts>();\n        })",
     );
+    // Laravel sends neither header unless the app does: X-Frame-Options would keep a page out of
+    // another site's frame, and nosniff a script or a style served with another type.
+    s.push_str(
+        "\n        // PHP sends no X-Frame-Options or X-Content-Type-Options of its own.\n        .with_middleware(|middleware, _| {\n            middleware.remove::<laravel::http::middleware::SecurityHeaders>();\n        })",
+    );
+    if let Some(name) = app.own_session_cookie() {
+        let _ = write!(
+            s,
+            "\n        // PHP's session cookie (`config('session.cookie')`), unless SESSION_COOKIE names another.\n        .with_config(|config, env| {{\n            if env.get::<String>(\"SESSION_COOKIE\").is_none() {{\n                config.session.cookie = {}.to_owned();\n            }}\n        }})",
+            lit(name)
+        );
+    }
     let php_input = carries_php_input(app);
     if php_input {
         // Prepended before the replay shim and the route claim are, so it runs after them and
@@ -1630,7 +1701,7 @@ fn app_rs(app: &App) -> String {
         );
     } else if native_csrf_used(app) {
         s.push_str(
-            "\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.remove::<laravel::http::middleware::PreventRequestForgery>();\n                web.append(crate::http::php_input::NativeCsrf(crate::http::php_input::LARAVEL_MAJOR));\n            });\n        })",
+            "\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.remove::<laravel::http::middleware::PreventRequestForgery>();\n                web.append(crate::http::php_input::NativeCsrf(&crate::http::php_input::CSRF));\n            });\n        })",
         );
     }
     // Behind the connector (docs/connector.md) the app is a plain upstream: only the
@@ -1748,6 +1819,11 @@ fn app_rs(app: &App) -> String {
             "\n        .with_auth(|auth, _| {{\n            auth.session::<laravel::model::Users<crate::models::{}>>();\n        }})",
             user.name
         );
+        if login::model(app).is_some() {
+            s.push_str(
+                "\n        // PHP's remember cookie (src/http/login.rs).\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.append(crate::http::login::remembered);\n            });\n        })",
+            );
+        }
         if !app.routes.api.is_empty() {
             let _ = write!(
                 s,
@@ -2252,6 +2328,9 @@ fn own_guest_middleware(mut app: App) -> App {
 fn middleware_expr(m: &MiddlewareRef) -> String {
     match m {
         MiddlewareRef::Authenticate => "laravel::auth::Authenticate".to_owned(),
+        MiddlewareRef::AuthenticateToken => {
+            "laravel::auth::Authenticate::via::<crate::http::tokens::Tokens>()".to_owned()
+        }
         MiddlewareRef::RedirectIfAuthenticated => {
             "laravel::auth::RedirectIfAuthenticated".to_owned()
         }
@@ -2428,7 +2507,8 @@ fn middleware_mod(app: &App) -> String {
     // `$request->input()` in middleware and in handlers (on PHP's input tree,
     // src/http/php_input.rs, which every app that reads its input carries).
     if carries_php_input(app) {
-        s.push_str(MIDDLEWARE_INPUT);
+        let keys: Vec<String> = app.request_properties.iter().map(|k| lit(k)).collect();
+        s.push_str(&MIDDLEWARE_INPUT.replace("PROPERTIES", &format!("[{}]", keys.join(", "))));
     }
     if app.middleware.iter().any(|m| m.uses.sha256) {
         s.push_str("\n/// `hash('sha256', $text)`: lowercase hex.\npub fn sha256_hex(text: &str) -> String {\n    use sha2::Digest as _;\n    hex::encode(sha2::Sha256::digest(text.as_bytes()))\n}\n");
@@ -2493,11 +2573,15 @@ pub async fn input_value(
         crate::http::php_input::before_validate(request, true).await?;
     }
     let tree = crate::http::php_input::input_tree(request).await?;
-    Ok(tree
-        .get(key)
-        .cloned()
-        .or_else(|| bracketed(&tree, key))
-        .map(|v| crate::php::cleaned(key, v)))
+    let value = tree.get(key).cloned().or_else(|| bracketed(&tree, key));
+    // The keys the app reads as `$request->key`, which gives an uploaded file too.
+    let properties: &[&str] = &PROPERTIES;
+    if value.is_none() && properties.contains(&key) && crate::http::php_input::multipart(request) {
+        return Err(crate::php::not_translated(format!(
+            "a multipart form without the text `{key}`, which may be a file the app reads"
+        )));
+    }
+    Ok(value.map(|v| crate::php::cleaned(key, v)))
 }
 
 /// The values of the keys `key[..]` in order, when there are any: an array.
@@ -2994,13 +3078,13 @@ fn input_rules(input: &crate::ir::Input, lines: Option<&str>) -> String {
         let keys: Vec<&str> = files.iter().map(|(k, _)| k.as_str()).collect();
         let _ = write!(
             s,
-            "    const FILES: &'static [&'static str] = &[{}];\n\n    fn files(&self) -> Vec<&'static str> {{\n        let mut out = Vec::new();\n",
+            "    const FILES: &'static [&'static str] = &[{}];\n\n    fn files(&self) -> Vec<(&'static str, UploadedFile)> {{\n        let mut out = Vec::new();\n",
             keys.join(", ")
         );
         for (key, name) in &files {
             let _ = writeln!(
                 s,
-                "        if self.{name}.is_some() {{\n            out.push({key});\n        }}"
+                "        if let Some(file) = &self.{name} {{\n            out.push(({key}, file.clone()));\n        }}"
             );
         }
         s.push_str("        out\n    }\n");
@@ -3083,16 +3167,13 @@ fn rules_rs(app: &App) -> String {
             };
             let _ = writeln!(s, "    ({}, {}, {whole}),", lit(table), lit(column));
         }
-        let _ = writeln!(
-            s,
-            "];\n/// Whether the app's database is SQLite.\nconst SQLITE: bool = {};",
-            app.driver == Driver::Sqlite
-        );
+        s.push_str("];\n");
         s + include_str!("../../templates/laravel-rust/rules_database.rs")
     };
     format!(
-        "{HEADER}{}{}{database}{}",
+        "{HEADER}{}{}{}{database}{}",
         include_str!("../../templates/laravel-rust/rules.rs"),
+        include_str!("../../templates/laravel-rust/rules_files.rs"),
         include_str!("../../templates/laravel-rust/rules_data.rs"),
         include_str!("../../templates/laravel-rust/rules_tests.rs"),
     )
@@ -3741,6 +3822,9 @@ fn php_input_rs(app: &App) -> String {
     if native_csrf_used(app) {
         s.push_str(include_str!("../../templates/laravel-rust/csrf_input.rs"));
         s.push_str(include_str!("../../templates/laravel-rust/native_csrf.rs"));
+        s.push('\n');
+        s.push_str(&super::bridge::csrf_rules());
+        s.push_str(&super::bridge::csrf_const(app));
     }
     s.push_str(include_str!(
         "../../templates/laravel-rust/php_input_tests.rs"
@@ -4228,7 +4312,7 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
                 match p {
                     HParam::Params(list) => {
                         let mut vals = Vec::new();
-                        for (i, (_, ty, missing)) in list.iter().enumerate() {
+                        for (i, (.., missing)) in list.iter().enumerate() {
                             let php = c.params.get(i).map(|(p, _, _)| p.as_str()).unwrap_or("");
                             let var = format!("p{}", i + 1);
                             // An optional URI parameter: the handler takes an `Option`.
@@ -4239,35 +4323,16 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
                                 continue;
                             }
                             let v = value(php);
-                            let inner = match ty {
-                                Ty::Opt(inner) => &**inner,
-                                other => other,
-                            };
                             let constant = c.constants.iter().any(|(p, _)| p == php);
-                            match (inner, optional && !constant) {
-                                (Ty::Int, false) => {
-                                    let _ = writeln!(
-                                        s,
-                                        "        let Ok({var}) = {v}.parse::<i64>() else {{\n            return Err(laravel::abort(404));\n        }};"
-                                    );
-                                }
-                                (_, false) => {
-                                    let _ = writeln!(s, "        let {var} = {v}.to_owned();");
-                                }
+                            if optional && !constant {
                                 // PHP's router leaves an empty parameter out
                                 // (`RouteParameterBinder::matchToKeys`).
-                                (Ty::Int, true) => {
-                                    let _ = writeln!(
-                                        s,
-                                        "        let {var} = match {v} {{\n            \"\" => None,\n            v => match v.parse::<i64>() {{\n                Ok(v) => Some(v),\n                Err(_) => return Err(laravel::abort(404)),\n            }},\n        }};"
-                                    );
-                                }
-                                (_, true) => {
-                                    let _ = writeln!(
-                                        s,
-                                        "        let {var} = match {v} {{\n            \"\" => None,\n            v => Some(v.to_owned()),\n        }};"
-                                    );
-                                }
+                                let _ = writeln!(
+                                    s,
+                                    "        let {var} = match {v} {{\n            \"\" => None,\n            v => Some(v.to_owned()),\n        }};"
+                                );
+                            } else {
+                                let _ = writeln!(s, "        let {var} = {v}.to_owned();");
                             }
                             if optional && constant {
                                 let _ = writeln!(s, "        let {var} = Some({var});");
@@ -5820,6 +5885,7 @@ fn expr(e: &E) -> String {
             class,
             key,
             column,
+            bits,
             soft,
         } => {
             let k = expr(key);
@@ -5830,9 +5896,17 @@ fn expr(e: &E) -> String {
             };
             // PHP's binding on another column: `where(column, text)->first()`.
             let found = match column {
-                None if !soft => format!("{model}::find({k})"),
+                None if bits.is_none() && !soft => format!("{model}::find({k})"),
                 None => {
-                    format!("{model}::query().filter({model}::id.eq({k})){kept}.first()")
+                    // An integer key: the database reads the route's text.
+                    let id = match bits {
+                        Some(8) => format!("crate::php::text_int_key({k})?"),
+                        Some(bits) => {
+                            format!("crate::php::int_key({k}, {bits}_i64, \"eq\".to_owned())?")
+                        }
+                        None => k.clone(),
+                    };
+                    format!("{model}::query().filter({model}::id.eq({id})){kept}.first()")
                 }
                 Some(c) => format!(
                     "{model}::query().filter({model}::{}.eq({k})){kept}.first()",
@@ -5893,9 +5967,17 @@ fn expr(e: &E) -> String {
             model,
             value,
             relations,
+            paths,
             soft,
         } => {
             let soft = soft.as_deref().unwrap_or_default();
+            if paths.iter().any(|p| p.len() > 1) {
+                return format!(
+                    "{{\n        let mut loaded = {};\n        loaded.load({}).await?;\n        loaded\n    }}",
+                    expr(value),
+                    app_code::eager_tree(paths, soft)
+                );
+            }
             let rels: Vec<String> = relations
                 .iter()
                 .map(|r| match soft.iter().find(|(path, _)| path == r) {
@@ -5942,6 +6024,8 @@ fn expr(e: &E) -> String {
                 ("ucfirst", [x]) => format!(
                     "{{ let text = {x}; let mut chars = text.chars(); match chars.next() {{ Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(), None => String::new() }} }}"
                 ),
+                // PHP calls every text true but `""` and `"0"`.
+                ("php_truthy", [x]) => format!("![\"\", \"0\"].contains(&&*{x})"),
                 ("strlen", [x]) => format!("({x}.len() as i64)"),
                 // A route parameter in a named route's URL, encoded as Laravel's
                 // RouteUrlGenerator encodes it (`crate::php::route_param`).
@@ -6015,9 +6099,16 @@ fn expr(e: &E) -> String {
             expr(value),
             lit(key)
         ),
-        E::FindJson { model, key, int } => format!(
-            "match crate::errors::json_key_{}(&{}) {{ Some(k) => {model}::find(k).await?, None => None }}",
-            if *int { "int" } else { "text" },
+        E::FindJson {
+            model,
+            key,
+            int: Some(bits),
+        } => format!(
+            "{model}::find(crate::php::int_key({}, {bits}, \"eq\".to_owned())?).await?",
+            expr(key)
+        ),
+        E::FindJson { model, key, .. } => format!(
+            "match crate::errors::json_key_text(&{}) {{ Some(k) => {model}::find(k).await?, None => None }}",
             expr(key)
         ),
         E::Service {

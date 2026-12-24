@@ -79,16 +79,17 @@ func LedgerControllerBadges(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LedgerControllerBarge(r *web.Request, params []string) *web.Response {
-	barge_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
-	}
+	barge_key := params[0]
 	_ = barge_key
-	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	cognate_go1, err := php.IntKey(r, barge_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	barge := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Barge]().Where("id", "=", cognate_go1), barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go2
 	_ = barge
 	return php.View(r, "ledger.barge", php.Object{{Key: "barge", Value: barge}})
 }
@@ -99,24 +100,25 @@ func LedgerControllerBarge(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LedgerControllerMoored(r *web.Request, params []string) *web.Response {
-	barge_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
-	}
+	barge_key := params[0]
 	_ = barge_key
-	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	cognate_go1, err := php.IntKey(r, barge_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	barge := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Barge]().Where("id", "=", cognate_go1), barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go2
 	_ = barge
-	cognate_go2, err := php.LoadMissing(r, barge, "anchors.barge", "ports")
+	cognate_go3, err := php.LoadMissing(r, barge, "anchors.barge", "ports")
 	if err != nil {
 		return web.Fail(err)
 	}
-	php.MarkLoadedPath(&cognate_go2, php.LoadStep{Name: "anchors", Field: "Anchors"}, php.LoadStep{Name: "barge", Field: "Barge"})
-	php.MarkLoadedPath(&cognate_go2, php.LoadStep{Name: "ports", Field: "Ports"})
-	return php.View(r, "ledger.moored", php.Object{{Key: "barge", Value: cognate_go2}})
+	php.MarkLoadedPath(&cognate_go3, php.LoadStep{Name: "anchors", Field: "Anchors"}, php.LoadStep{Name: "barge", Field: "Barge"})
+	php.MarkLoadedPath(&cognate_go3, php.LoadStep{Name: "ports", Field: "Ports"})
+	return php.View(r, "ledger.moored", php.Object{{Key: "barge", Value: cognate_go3}})
 }
 
 // LedgerControllerAboard is PHP's `App\Http\Controllers\LedgerController@aboard` (app/Http/Controllers/LedgerController.php:95).
@@ -125,23 +127,24 @@ func LedgerControllerMoored(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LedgerControllerAboard(r *web.Request, params []string) *web.Response {
-	barge_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
-	}
+	barge_key := params[0]
 	_ = barge_key
-	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	cognate_go1, err := php.IntKey(r, barge_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	barge := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Barge]().Where("id", "=", cognate_go1), barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go2
 	_ = barge
-	cognate_go2, err := php.LoadWhere(r, barge, "crews", func(q *model.Builder[models.Crew]) *model.Builder[models.Crew] { return q.WhereNull("deleted_at") })
+	cognate_go3, err := php.LoadWhere(r, barge, "crews", func(q *model.Builder[models.Crew]) *model.Builder[models.Crew] { return q.WhereNull("deleted_at") })
 	if err != nil {
 		return web.Fail(err)
 	}
-	php.MarkLoadedOne(&cognate_go2, "crews")
-	return php.View(r, "ledger.aboard", php.Object{{Key: "barge", Value: cognate_go2}})
+	php.MarkLoadedOne(&cognate_go3, "crews")
+	return php.View(r, "ledger.aboard", php.Object{{Key: "barge", Value: cognate_go3}})
 }
 
 // LedgerControllerJson is PHP's `App\Http\Controllers\LedgerController@json` (app/Http/Controllers/LedgerController.php:69).
@@ -150,28 +153,29 @@ func LedgerControllerAboard(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LedgerControllerJson(r *web.Request, params []string) *web.Response {
-	barge_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
-	}
+	barge_key := params[0]
 	_ = barge_key
-	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	cognate_go1, err := php.IntKey(r, barge_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	barge := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Barge]().Where("id", "=", cognate_go1), barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go2
 	_ = barge
-	cognate_go2, err := php.LoadWhere(r, barge, "moorings", func(q *model.Builder[models.Anchor]) *model.Builder[models.Anchor] { return q.OrderByDesc("name") })
+	cognate_go3, err := php.LoadWhere(r, barge, "moorings", func(q *model.Builder[models.Anchor]) *model.Builder[models.Anchor] { return q.OrderByDesc("name") })
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go3, err := php.LoadMissing(r, cognate_go2, "moorings.barge", "anchors")
+	cognate_go4, err := php.LoadMissing(r, cognate_go3, "moorings.barge", "anchors")
 	if err != nil {
 		return web.Fail(err)
 	}
-	php.MarkLoadedPath(&cognate_go3, php.LoadStep{Name: "moorings", Field: "Moorings"}, php.LoadStep{Name: "barge", Field: "Barge"})
-	php.MarkLoadedPath(&cognate_go3, php.LoadStep{Name: "anchors", Field: "Anchors"})
-	cognate_barge_0 := cognate_go3
+	php.MarkLoadedPath(&cognate_go4, php.LoadStep{Name: "moorings", Field: "Moorings"}, php.LoadStep{Name: "barge", Field: "Barge"})
+	php.MarkLoadedPath(&cognate_go4, php.LoadStep{Name: "anchors", Field: "Anchors"})
+	cognate_barge_0 := cognate_go4
 	_ = cognate_barge_0
 	return php.JSONResponse(cognate_barge_0, 200)
 }
@@ -182,35 +186,36 @@ func LedgerControllerJson(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LedgerControllerLoaded(r *web.Request, params []string) *web.Response {
-	barge_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
-	}
+	barge_key := params[0]
 	_ = barge_key
-	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	cognate_go1, err := php.IntKey(r, barge_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	barge := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Barge]().Where("id", "=", cognate_go1), barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go2
 	_ = barge
-	cognate_go2, err := php.LoadWhere(r, barge, "anchors", func(q *model.Builder[models.Anchor]) *model.Builder[models.Anchor] {
+	cognate_go3, err := php.LoadWhere(r, barge, "anchors", func(q *model.Builder[models.Anchor]) *model.Builder[models.Anchor] {
 		return q.Where("name", "!=", "bow").OrderByDesc("id")
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	php.MarkLoadedOne(&cognate_go2, "anchors")
-	barge = cognate_go2
-	cognate_go3, err := php.LoadWhere(r, barge, "moorings", func(q *model.Builder[models.Anchor]) *model.Builder[models.Anchor] { return q.OrderByDesc("name") })
+	php.MarkLoadedOne(&cognate_go3, "anchors")
+	barge = cognate_go3
+	cognate_go4, err := php.LoadWhere(r, barge, "moorings", func(q *model.Builder[models.Anchor]) *model.Builder[models.Anchor] { return q.OrderByDesc("name") })
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go4, err := php.LoadMissing(r, cognate_go3, "moorings.barge")
+	cognate_go5, err := php.LoadMissing(r, cognate_go4, "moorings.barge")
 	if err != nil {
 		return web.Fail(err)
 	}
-	php.MarkLoadedPath(&cognate_go4, php.LoadStep{Name: "moorings", Field: "Moorings"}, php.LoadStep{Name: "barge", Field: "Barge"})
-	return php.View(r, "ledger.loaded", php.Object{{Key: "barge", Value: cognate_go4}})
+	php.MarkLoadedPath(&cognate_go5, php.LoadStep{Name: "moorings", Field: "Moorings"}, php.LoadStep{Name: "barge", Field: "Barge"})
+	return php.View(r, "ledger.loaded", php.Object{{Key: "barge", Value: cognate_go5}})
 }
 
 // LedgerControllerWhen is PHP's `App\Http\Controllers\LedgerController@when` (app/Http/Controllers/LedgerController.php:76).
@@ -219,25 +224,26 @@ func LedgerControllerLoaded(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LedgerControllerWhen(r *web.Request, params []string) *web.Response {
-	barge_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Barge", params[0]))
-	}
+	barge_key := params[0]
 	_ = barge_key
-	cognate_go1, err := php.Bind[models.Barge](r, barge_key, "App\\Models\\Barge")
+	cognate_go1, err := php.IntKey(r, barge_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	barge := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Barge]().Where("id", "=", cognate_go1), barge_key, "App\\Models\\Barge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	barge := cognate_go2
 	_ = barge
-	cognate_go2, err := php.LoadWhere(r, barge, "anchors", func(q *model.Builder[models.Anchor]) *model.Builder[models.Anchor] {
+	cognate_go3, err := php.LoadWhere(r, barge, "anchors", func(q *model.Builder[models.Anchor]) *model.Builder[models.Anchor] {
 		return q.Where("id", ">", int64(1)).OrderByDesc("id")
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	php.MarkLoadedOne(&cognate_go2, "anchors")
-	barge = cognate_go2
+	php.MarkLoadedOne(&cognate_go3, "anchors")
+	barge = cognate_go3
 	return php.JSONResponse(php.Object{{Key: "barge", Value: barge}, {Key: "count", Value: int64(len(barge.Anchors))}}, 200)
 }
 

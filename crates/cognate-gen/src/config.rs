@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use crate::facts::Facts;
-use crate::ir::{self, Literal, SettingType};
+use crate::ir::{self, JournalMode, Literal, SettingType};
 use crate::names;
 use crate::php::{Expr, UnOp};
 use crate::report::{Gap, GapClass, Kind, Status, Unit};
@@ -30,29 +30,31 @@ const FRAMEWORK: &[&str] = &[
 
 pub struct Output {
     pub requires_db_sticky: bool,
+    pub journal_mode: JournalMode,
     pub sections: Vec<ir::Section>,
     pub units: Vec<Unit>,
+}
+
+/// The entries of a literal array whose keys are all text.
+fn fields(value: &Expr) -> Option<impl Iterator<Item = (&str, &Expr)>> {
+    let Expr::Array(items) = value else {
+        return None;
+    };
+    if items
+        .iter()
+        .any(|item| item.spread || !matches!(&item.key, Some(Expr::Str(_))))
+    {
+        return None;
+    }
+    Some(items.iter().filter_map(|item| match &item.key {
+        Some(Expr::Str(key)) => Some((key.as_str(), &item.value)),
+        _ => None,
+    }))
 }
 
 /// Only a literal list of connections with no sticky option is known to use
 /// PHP's default. Never guess which deployment a computed key will select.
 fn needs_sticky_setting(facts: &Facts, rel: &str) -> bool {
-    fn fields(value: &Expr) -> Option<impl Iterator<Item = (&str, &Expr)>> {
-        let Expr::Array(items) = value else {
-            return None;
-        };
-        if items
-            .iter()
-            .any(|item| item.spread || !matches!(&item.key, Some(Expr::Str(_))))
-        {
-            return None;
-        }
-        Some(items.iter().filter_map(|item| match &item.key {
-            Some(Expr::Str(key)) => Some((key.as_str(), &item.value)),
-            _ => None,
-        }))
-    }
-
     let Some(file) = facts.parse(rel) else {
         return true;
     };
@@ -69,8 +71,75 @@ fn needs_sticky_setting(facts: &Facts, rel: &str) -> bool {
     })
 }
 
+/// What config/database.php says of its SQLite connection's journal mode.
+fn journal_mode(facts: &Facts) -> JournalMode {
+    const FILE: &str = "config/database.php";
+    let Some(file) = facts.parse(FILE) else {
+        return if facts.php_files_in("config").iter().any(|f| f == FILE) {
+            JournalMode::Unknown
+        } else {
+            JournalMode::File
+        };
+    };
+    // `None`: a level isn't a literal array; `Some(None)`: it hasn't got the key.
+    let at = |value: &Expr, key: &str| {
+        fields(value).map(|entries| {
+            entries
+                .filter(|(k, _)| *k == key)
+                .last()
+                .map(|(_, v)| v.clone())
+        })
+    };
+    let Some(connections) = file.returned().and_then(|e| at(e, "connections")) else {
+        return JournalMode::Unknown;
+    };
+    let Some(connections) = connections else {
+        return JournalMode::File;
+    };
+    let options = match at(&connections, "sqlite") {
+        Some(Some(options)) => options,
+        Some(None) => return JournalMode::File,
+        None => return JournalMode::Unknown,
+    };
+    // `pragmas` may name the mode too.
+    if !matches!(at(&options, "pragmas"), Some(None | Some(Expr::Null))) {
+        return JournalMode::Unknown;
+    }
+    match at(&options, "journal_mode") {
+        Some(None | Some(Expr::Null)) => JournalMode::File,
+        Some(Some(Expr::Str(mode))) => JournalMode::Set {
+            env: None,
+            default: Some(mode),
+        },
+        Some(Some(Expr::Call(name, args))) if name == "env" && matches!(args.len(), 1 | 2) => {
+            match (Expr::positional(&args, 0), Expr::positional(&args, 1)) {
+                (Some(Expr::Str(env)), None | Some(Expr::Null)) => JournalMode::Set {
+                    env: Some(env.clone()),
+                    default: None,
+                },
+                (Some(Expr::Str(env)), Some(Expr::Str(mode))) => JournalMode::Set {
+                    env: Some(env.clone()),
+                    default: Some(mode.clone()),
+                },
+                _ => JournalMode::Unknown,
+            }
+        }
+        _ => JournalMode::Unknown,
+    }
+}
+
+/// The last unit is config/database.php's.
+fn unread_journal_mode(mode: &JournalMode, units: &mut [Unit]) {
+    if *mode == JournalMode::Unknown
+        && let Some(unit) = units.last_mut()
+    {
+        unit.reasons.push("The SQLite connection computes its journal mode or its pragmas. Set DB_JOURNAL_MODE to the mode PHP uses. A generated application on SQLite requires it at startup.".to_owned());
+    }
+}
+
 pub fn analyze(facts: &Facts) -> Output {
     let mut requires_db_sticky = false;
+    let journal_mode = journal_mode(facts);
     let packages: Vec<String> = facts
         .packages()
         .iter()
@@ -92,6 +161,7 @@ pub fn analyze(facts: &Facts) -> Output {
                     .source(Some(rel.clone()))
                     .reason("The database configuration sets sticky or computes its connection settings. With read replicas, set DB_STICKY to the effective PHP boolean for the default connection. The generated application requires it at startup."),
             );
+            unread_journal_mode(&journal_mode, &mut units);
             continue;
         }
         if key == "cors" {
@@ -108,6 +178,9 @@ pub fn analyze(facts: &Facts) -> Output {
                     .source(Some(rel.clone()))
                     .reason("Compare the generated application's environment variables and defaults with the PHP framework settings in this file."),
             );
+            if key == "database" {
+                unread_journal_mode(&journal_mode, &mut units);
+            }
             continue;
         }
         if let Some(package) = packages.iter().find(|p| {
@@ -218,6 +291,7 @@ pub fn analyze(facts: &Facts) -> Output {
     }
     Output {
         requires_db_sticky,
+        journal_mode,
         sections,
         units,
     }

@@ -413,6 +413,8 @@ pub const LARAVEL_MAJOR: Option<u64> = Some(13);
 pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
     (&["POST"], "/api/mass/create", None),
     (&["POST"], "/api/mass/direct", None),
+    (&["POST"], "/api/mass/dirtyone", None),
+    (&["POST"], "/api/mass/dirtytwo", None),
     (&["POST"], "/api/mass/fillsave", None),
     (&["POST"], "/api/mass/fillthen", None),
     (&["POST"], "/api/mass/firstor", None),
@@ -456,6 +458,7 @@ pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
     (&["POST"], "/api/mass/updateinline", None),
     (&["POST"], "/api/mass/updatemerge", None),
     (&["POST"], "/api/mass/updateopen", None),
+    (&["POST"], "/api/mass/updateoptions", None),
     (&["POST"], "/api/mass/updateset", None),
     (&["POST"], "/api/mass/updateunset", None),
     (&["POST"], "/api/mass/upsert", None),

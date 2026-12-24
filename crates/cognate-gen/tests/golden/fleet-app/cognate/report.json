@@ -161,7 +161,10 @@
       "details": {
         "body": "translated",
         "diff_key": "GET api/tariffs/{tariff}/quote",
-        "php": "App\\Http\\Controllers\\ShipmentController@quote"
+        "php": "App\\Http\\Controllers\\ShipmentController@quote",
+        "stops_after_write": [
+          "app/Shipping/ShippingDesk.php:35: a call of `App\\Shipping\\Contracts\\Tariff::id`, which may stop"
+        ]
       }
     },
     {
@@ -174,7 +177,10 @@
         "expressions": 27,
         "expressions_translated": 27,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Shipping/ShippingDesk.php:35: a call of `App\\Shipping\\Contracts\\Tariff::id`, which may stop"
+        ]
       }
     },
     {

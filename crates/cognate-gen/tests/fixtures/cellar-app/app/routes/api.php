@@ -106,3 +106,6 @@ Route::post('/mass/softfirst', [MassController::class, 'softfirstRow']);
 Route::post('/mass/softtrashed', [MassController::class, 'softtrashedRow']);
 Route::post('/mass/softfresh/{cask}', [MassController::class, 'softfreshRow']);
 Route::post('/mass/softunique', [MassController::class, 'softuniqueRow']);
+Route::post('/mass/dirtyone', [MassController::class, 'dirtyoneRow']);
+Route::post('/mass/dirtytwo', [MassController::class, 'dirtytwoRow']);
+Route::post('/mass/updateoptions', [MassController::class, 'updateoptionsRow']);

@@ -1,0 +1,13 @@
+{
+    "create": [
+        "CREATE TABLE depots (id INTEGER PRIMARY KEY, name VARCHAR(20) NOT NULL, created_at DATETIME, updated_at DATETIME)",
+        "CREATE TABLE satchels (id INTEGER PRIMARY KEY, label VARCHAR(20) NOT NULL, note VARCHAR(20), clasp VARCHAR(20) NOT NULL DEFAULT 'brass', rank INTEGER NOT NULL DEFAULT 5, depot_id INTEGER)"
+    ],
+    "reset": [
+        "DELETE FROM satchels",
+        "DELETE FROM depots",
+        "INSERT INTO depots (id, name) VALUES (1, 'north')",
+        "INSERT INTO satchels (id, label, note, clasp, rank, depot_id) VALUES (1, 'old', 'was', 'iron', 2, 1), (2, 'other', NULL, 'iron', 3, NULL)"
+    ],
+    "rows": "SELECT group_concat(id || '|' || label || '|' || coalesce(note, '-') || '|' || clasp || '|' || rank || '|' || coalesce(depot_id, '-'), ';') FROM satchels"
+}

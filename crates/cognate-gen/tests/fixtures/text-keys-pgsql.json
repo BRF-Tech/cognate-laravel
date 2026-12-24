@@ -1,0 +1,1742 @@
+[
+    {
+        "path": "/api/keys/same/1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/same/abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/%201",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/same/1%20",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/same/%091",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/same/%C2%A01",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/%2B1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/same/-1",
+        "status": 200,
+        "body": "[-1]"
+    },
+    {
+        "path": "/api/keys/same/01",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/same/1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/0x1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/same/1_0",
+        "status": 200,
+        "body": "[10]"
+    },
+    {
+        "path": "/api/keys/same/0",
+        "status": 200,
+        "body": "[0]"
+    },
+    {
+        "path": "/api/keys/same/-0",
+        "status": 200,
+        "body": "[0]"
+    },
+    {
+        "path": "/api/keys/same/99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/9223372036854775807",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/same/9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/same/1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/1",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/shelf/abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/%201",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/shelf/1%20",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/shelf/%091",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/shelf/%C2%A01",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/%2B1",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/shelf/-1",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/shelf/01",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/shelf/1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/0x1",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/shelf/1_0",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/shelf/0",
+        "status": 200,
+        "body": "[2]"
+    },
+    {
+        "path": "/api/keys/shelf/-0",
+        "status": 200,
+        "body": "[2]"
+    },
+    {
+        "path": "/api/keys/shelf/99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/9223372036854775807",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/shelf/9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/shelf/1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/1",
+        "status": 200,
+        "body": "[-1,0,2,10]"
+    },
+    {
+        "path": "/api/keys/other/abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/%201",
+        "status": 200,
+        "body": "[-1,0,2,10]"
+    },
+    {
+        "path": "/api/keys/other/1%20",
+        "status": 200,
+        "body": "[-1,0,2,10]"
+    },
+    {
+        "path": "/api/keys/other/%091",
+        "status": 200,
+        "body": "[-1,0,2,10]"
+    },
+    {
+        "path": "/api/keys/other/%C2%A01",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/%2B1",
+        "status": 200,
+        "body": "[-1,0,2,10]"
+    },
+    {
+        "path": "/api/keys/other/-1",
+        "status": 200,
+        "body": "[0,1,2,10]"
+    },
+    {
+        "path": "/api/keys/other/01",
+        "status": 200,
+        "body": "[-1,0,2,10]"
+    },
+    {
+        "path": "/api/keys/other/1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/0x1",
+        "status": 200,
+        "body": "[-1,0,2,10]"
+    },
+    {
+        "path": "/api/keys/other/1_0",
+        "status": 200,
+        "body": "[-1,0,1,2]"
+    },
+    {
+        "path": "/api/keys/other/0",
+        "status": 200,
+        "body": "[-1,1,2,10]"
+    },
+    {
+        "path": "/api/keys/other/-0",
+        "status": 200,
+        "body": "[-1,1,2,10]"
+    },
+    {
+        "path": "/api/keys/other/99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/9223372036854775807",
+        "status": 200,
+        "body": "[-1,0,1,2,10]"
+    },
+    {
+        "path": "/api/keys/other/9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/other/1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/1",
+        "status": 200,
+        "body": "[-1,0]"
+    },
+    {
+        "path": "/api/keys/below/abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/%201",
+        "status": 200,
+        "body": "[-1,0]"
+    },
+    {
+        "path": "/api/keys/below/1%20",
+        "status": 200,
+        "body": "[-1,0]"
+    },
+    {
+        "path": "/api/keys/below/%091",
+        "status": 200,
+        "body": "[-1,0]"
+    },
+    {
+        "path": "/api/keys/below/%C2%A01",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/%2B1",
+        "status": 200,
+        "body": "[-1,0]"
+    },
+    {
+        "path": "/api/keys/below/-1",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/below/01",
+        "status": 200,
+        "body": "[-1,0]"
+    },
+    {
+        "path": "/api/keys/below/1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/0x1",
+        "status": 200,
+        "body": "[-1,0]"
+    },
+    {
+        "path": "/api/keys/below/1_0",
+        "status": 200,
+        "body": "[-1,0,1,2]"
+    },
+    {
+        "path": "/api/keys/below/0",
+        "status": 200,
+        "body": "[-1]"
+    },
+    {
+        "path": "/api/keys/below/-0",
+        "status": 200,
+        "body": "[-1]"
+    },
+    {
+        "path": "/api/keys/below/99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/9223372036854775807",
+        "status": 200,
+        "body": "[-1,0,1,2,10]"
+    },
+    {
+        "path": "/api/keys/below/9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/below/1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/either/abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/%201",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/either/1%20",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/either/%091",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/either/%C2%A01",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/%2B1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/either/-1",
+        "status": 200,
+        "body": "[-1]"
+    },
+    {
+        "path": "/api/keys/either/01",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/either/1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/0x1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/either/1_0",
+        "status": 200,
+        "body": "[10]"
+    },
+    {
+        "path": "/api/keys/either/0",
+        "status": 200,
+        "body": "[0]"
+    },
+    {
+        "path": "/api/keys/either/-0",
+        "status": 200,
+        "body": "[0]"
+    },
+    {
+        "path": "/api/keys/either/99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/9223372036854775807",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/either/9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/either/1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/found/abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/%201",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/found/1%20",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/found/%091",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/found/%C2%A01",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/%2B1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/found/-1",
+        "status": 200,
+        "body": "{\"title\":\"under\"}"
+    },
+    {
+        "path": "/api/keys/found/01",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/found/1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/0x1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/found/1_0",
+        "status": 200,
+        "body": "{\"title\":\"Knots\"}"
+    },
+    {
+        "path": "/api/keys/found/0",
+        "status": 200,
+        "body": "{\"title\":\"none\"}"
+    },
+    {
+        "path": "/api/keys/found/-0",
+        "status": 200,
+        "body": "{\"title\":\"none\"}"
+    },
+    {
+        "path": "/api/keys/found/99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/9223372036854775807",
+        "status": 200,
+        "body": "{\"title\":null}"
+    },
+    {
+        "path": "/api/keys/found/9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/found/1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/sure/abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/%201",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/sure/1%20",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/sure/%091",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/sure/%C2%A01",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/%2B1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/sure/-1",
+        "status": 200,
+        "body": "{\"title\":\"under\"}"
+    },
+    {
+        "path": "/api/keys/sure/01",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/sure/1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/0x1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/sure/1_0",
+        "status": 200,
+        "body": "{\"title\":\"Knots\"}"
+    },
+    {
+        "path": "/api/keys/sure/0",
+        "status": 200,
+        "body": "{\"title\":\"none\"}"
+    },
+    {
+        "path": "/api/keys/sure/-0",
+        "status": 200,
+        "body": "{\"title\":\"none\"}"
+    },
+    {
+        "path": "/api/keys/sure/99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/9223372036854775807",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Book] 9223372036854775807\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/sure/1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/asked?id=",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/asked?id=1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/asked?id=abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=%201",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/asked?id=1%20",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/asked?id=%091",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/asked?id=%C2%A01",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/asked?id=%2B1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/asked?id=-1",
+        "status": 200,
+        "body": "[-1]"
+    },
+    {
+        "path": "/api/keys/asked?id=01",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/asked?id=1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=0x1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/asked?id=1_0",
+        "status": 200,
+        "body": "[10]"
+    },
+    {
+        "path": "/api/keys/asked?id=0",
+        "status": 200,
+        "body": "[0]"
+    },
+    {
+        "path": "/api/keys/asked?id=-0",
+        "status": 200,
+        "body": "[0]"
+    },
+    {
+        "path": "/api/keys/asked?id=99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=9223372036854775807",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/asked?id=9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked?id=1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf",
+        "status": 200,
+        "body": "[0,10]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=",
+        "status": 200,
+        "body": "[0,10]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=1",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=%201",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=1%20",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=%091",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=%C2%A01",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=%2B1",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=-1",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=01",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=0x1",
+        "status": 200,
+        "body": "[-1,1]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=1_0",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=0",
+        "status": 200,
+        "body": "[2]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=-0",
+        "status": 200,
+        "body": "[2]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=9223372036854775807",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-shelf?id=1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found",
+        "status": 200,
+        "body": "{\"title\":null}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=",
+        "status": 200,
+        "body": "{\"title\":null}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=%201",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=1%20",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=%091",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=%C2%A01",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=%2B1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=-1",
+        "status": 200,
+        "body": "{\"title\":\"under\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=01",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=0x1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=1_0",
+        "status": 200,
+        "body": "{\"title\":\"Knots\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=0",
+        "status": 200,
+        "body": "{\"title\":\"none\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=-0",
+        "status": 200,
+        "body": "{\"title\":\"none\"}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=9223372036854775807",
+        "status": 200,
+        "body": "{\"title\":null}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/asked-found?id=1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe",
+        "status": 200,
+        "body": "[-1,0,1,2,10]"
+    },
+    {
+        "path": "/api/keys/maybe?id=",
+        "status": 200,
+        "body": "[-1,0,1,2,10]"
+    },
+    {
+        "path": "/api/keys/maybe?id=1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/maybe?id=abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=%201",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/maybe?id=1%20",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/maybe?id=%091",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/maybe?id=%C2%A01",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/maybe?id=%2B1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/maybe?id=-1",
+        "status": 200,
+        "body": "[-1]"
+    },
+    {
+        "path": "/api/keys/maybe?id=01",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/maybe?id=1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=0x1",
+        "status": 200,
+        "body": "[1]"
+    },
+    {
+        "path": "/api/keys/maybe?id=1_0",
+        "status": 200,
+        "body": "[10]"
+    },
+    {
+        "path": "/api/keys/maybe?id=0",
+        "status": 200,
+        "body": "[-1,0,1,2,10]"
+    },
+    {
+        "path": "/api/keys/maybe?id=-0",
+        "status": 200,
+        "body": "[0]"
+    },
+    {
+        "path": "/api/keys/maybe?id=99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=9223372036854775807",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/maybe?id=9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/maybe?id=1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed",
+        "status": 200,
+        "body": "[]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=&ids[]=2",
+        "status": 200,
+        "body": "[2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=1&ids[]=2",
+        "status": 200,
+        "body": "[1,2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=abc&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=1abc&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=%201&ids[]=2",
+        "status": 200,
+        "body": "[1,2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=1%20&ids[]=2",
+        "status": 200,
+        "body": "[1,2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=%091&ids[]=2",
+        "status": 200,
+        "body": "[1,2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=%C2%A01&ids[]=2",
+        "status": 200,
+        "body": "[1,2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=%2B1&ids[]=2",
+        "status": 200,
+        "body": "[1,2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=-1&ids[]=2",
+        "status": 200,
+        "body": "[-1,2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=01&ids[]=2",
+        "status": 200,
+        "body": "[1,2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=1.0&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=1.&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=1.5&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=.5&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=1e1&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=1E0&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=0x1&ids[]=2",
+        "status": 200,
+        "body": "[1,2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=1_0&ids[]=2",
+        "status": 200,
+        "body": "[2,10]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=0&ids[]=2",
+        "status": 200,
+        "body": "[0,2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=-0&ids[]=2",
+        "status": 200,
+        "body": "[0,2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=99999999999999999999&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=9223372036854775807&ids[]=2",
+        "status": 200,
+        "body": "[2]"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=9223372036854775808&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=null&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=true&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/listed?ids[]=1%27&ids[]=2",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/bound/abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/1abc",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/%201",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/bound/1%20",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/bound/%091",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/bound/%C2%A01",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/%2B1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/bound/-1",
+        "status": 200,
+        "body": "{\"title\":\"under\"}"
+    },
+    {
+        "path": "/api/keys/bound/01",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/bound/1.0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/1.",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/1.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/.5",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/1e1",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/1E0",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/0x1",
+        "status": 200,
+        "body": "{\"title\":\"Tides\"}"
+    },
+    {
+        "path": "/api/keys/bound/1_0",
+        "status": 200,
+        "body": "{\"title\":\"Knots\"}"
+    },
+    {
+        "path": "/api/keys/bound/0",
+        "status": 200,
+        "body": "{\"title\":\"none\"}"
+    },
+    {
+        "path": "/api/keys/bound/-0",
+        "status": 200,
+        "body": "{\"title\":\"none\"}"
+    },
+    {
+        "path": "/api/keys/bound/99999999999999999999",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/9223372036854775807",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Book] 9223372036854775807\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/9223372036854775808",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/null",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/true",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "path": "/api/keys/bound/1%27",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    }
+]

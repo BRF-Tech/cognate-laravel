@@ -40,6 +40,16 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::TrustHosts>();
         })
+        // PHP sends no X-Frame-Options or X-Content-Type-Options of its own.
+        .with_middleware(|middleware, _| {
+            middleware.remove::<laravel::http::middleware::SecurityHeaders>();
+        })
+        // PHP's session cookie (`config('session.cookie')`), unless SESSION_COOKIE names another.
+        .with_config(|config, env| {
+            if env.get::<String>("SESSION_COOKIE").is_none() {
+                config.session.cookie = "kiln_fixture_session".to_owned();
+            }
+        })
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::replay::replay);
         })

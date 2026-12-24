@@ -315,6 +315,7 @@ pub fn input(
 /// any other answers 501 where PHP would run it.
 const ANSWERED: &[&str] = &[
     "accepted",
+    "accepted_if",
     "after",
     "after_or_equal",
     "alpha",
@@ -334,6 +335,7 @@ const ANSWERED: &[&str] = &[
     "date_format",
     "decimal",
     "declined",
+    "declined_if",
     "different",
     "digits",
     "digits_between",
@@ -348,6 +350,7 @@ const ANSWERED: &[&str] = &[
     "gt",
     "gte",
     "hex_color",
+    "image",
     "in",
     "int",
     "integer",
@@ -361,7 +364,9 @@ const ANSWERED: &[&str] = &[
     "lte",
     "mac_address",
     "max",
+    "max_digits",
     "min",
+    "min_digits",
     "multiple_of",
     "not_in",
     "not_regex",

@@ -35,9 +35,6 @@ var routeMethods501 = append([][4]string{
 	{"POST", "/route-methods/skiffs?name=q", "application/json", `{"name":`},
 	{"GET", "/route-methods/kites", "application/json", `{"name":`},
 	{"POST", "/route-methods/kites", "application/json", `{"name":`},
-	// A file: $request->all() reads it with the input, which isn't read here (php/input.go
-	// multipartBody).
-	{"POST", "/route-methods/skiffs/docs", "multipart/form-data; boundary=route-methods-boundary", "--route-methods-boundary\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nm\r\n--route-methods-boundary\r\nContent-Disposition: form-data; name=\"doc\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\nhello\r\n--route-methods-boundary--\r\n"},
 }, parserRefused()...)
 
 // parserRefused is the table's other requests Laravel Go's input parser refuses

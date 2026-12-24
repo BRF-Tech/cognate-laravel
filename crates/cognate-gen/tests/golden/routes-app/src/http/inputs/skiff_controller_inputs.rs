@@ -65,10 +65,10 @@ impl Input for SkiffAttachInput {
     };
     const FILES: &'static [&'static str] = &["doc"];
 
-    fn files(&self) -> Vec<&'static str> {
+    fn files(&self) -> Vec<(&'static str, UploadedFile)> {
         let mut out = Vec::new();
-        if self.doc.is_some() {
-            out.push("doc");
+        if let Some(file) = &self.doc {
+            out.push(("doc", file.clone()));
         }
         out
     }

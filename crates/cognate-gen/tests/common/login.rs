@@ -153,19 +153,45 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
     for case in cases() {
         run(generate, app, &facts, &case, None);
     }
-    for (what, page, why) in [
+    for (what, body, page, why) in [
+        (
+            "a page whose data compact() names",
+            "$name = 'a';\nreturn view('door', compact('name'));",
+            "{{ $name }} {{ app()->version() }}\n",
+            None,
+        ),
+        (
+            "a page whose data compact() takes from a variable",
+            "$name = 'a';\n$names = ['name'];\nreturn view('door', compact($names));",
+            "a page\n",
+            Some("`compact($names)`"),
+        ),
+        (
+            "compact() in a handler that isn't translated",
+            "$name = shell_exec('id');\nreturn view('door', compact('name'));",
+            "{{ $name }}\n",
+            Some("`compact('name')`"),
+        ),
+        (
+            "extract() before a page",
+            "extract(['name' => 'a']);\nreturn view('door', compact('name'));",
+            "a page\n",
+            Some("`extract(["),
+        ),
         (
             "a page with the user's name",
+            "return view('door');",
             "@auth\n{{ auth()->user()->name }}\n@endauth\n",
             None,
         ),
         (
             "a page that prints the user whole",
+            "return view('door');",
             "{{ auth()->user() }}\n",
             Some("`User::starred`"),
         ),
     ] {
-        let case = case(what, &["web"], "return view('door');", why);
+        let case = case(what, &["web"], body, why);
         run_with(
             generate,
             app,
@@ -182,6 +208,55 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
             case.why = Some("User::booted()");
             run_with(generate, app, &facts, &case, None, Some(("", watched)));
         }
+    }
+    // The generated app writes the `web` guard's remember cookie, kept as long as Laravel keeps it.
+    let dir = tempfile::tempdir().unwrap();
+    copy(app, dir.path());
+    std::fs::create_dir_all(dir.path().join("config")).unwrap();
+    for (guard, keeps, remember, why) in [
+        ("web", "", "true", None),
+        ("web", ", 'remember' => 60", "true", Some("a lifetime")),
+        ("web", ", 'remember' => 60", "false", None),
+        ("door", "", "true", Some("other than `web`")),
+    ] {
+        std::fs::write(
+            dir.path().join("config/auth.php"),
+            format!("<?php\n\nreturn [\n    'defaults' => ['guard' => '{guard}'],\n    'guards' => ['{guard}' => ['driver' => 'session', 'provider' => 'users'{keeps}]],\n    'providers' => ['users' => ['driver' => 'eloquent', 'model' => App\\Models\\User::class]],\n];\n"),
+        )
+        .unwrap();
+        let body = format!(
+            "{ENTER}\nif (Auth::attempt($credentials, {remember})) {{\nreturn redirect('/home');\n}}\nreturn redirect('/');"
+        );
+        let case = case("a remembered login", &["web", "guest"], body, why);
+        run(generate, dir.path(), &facts, &case, None);
+    }
+    let auth: &[&str] = &["web", "auth"];
+    for (what, body, why) in [
+        (
+            "the logged-in user as JSON",
+            "return response()->json($request->user());",
+            None,
+        ),
+        (
+            "the logged-in user as JSON, a relation read before",
+            "$n = count($request->user()->starred);\nreturn response()->json($request->user());",
+            Some("`User::starred`"),
+        ),
+        (
+            "the logged-in user as JSON, after a method of the class",
+            "$this->pass($request);\nreturn response()->json($request->user());",
+            Some("`User::starred`"),
+        ),
+    ] {
+        let case = case(what, auth, body, why);
+        run_with(
+            generate,
+            app,
+            &starred(&facts),
+            &case,
+            None,
+            Some(("a page\n", STARRED)),
+        );
     }
     let shares = "shares its session";
     let package = route(
@@ -216,6 +291,86 @@ fn starred(facts: &Value) -> Value {
 }
 
 const STARRED: &str = "\n    const LOADS = 'starred';\n\n    public function starred()\n    {\n        return $this->belongsToMany(Note::class, 'notes', 'user_id', 'id');\n    }\n}\n";
+
+/// A model made column by column is one create, whose JSON is known. Text no rule says is a number
+/// goes into an integer column as the number it spells, unless the answer shows the model: PHP's
+/// still holds the text.
+pub fn check_writes(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &Path) {
+    let facts: Value = serde_json::from_str(&std::fs::read_to_string(facts).unwrap()).unwrap();
+    let update = "$data = $request->validate(['user_id' => ['required', 'exists:users,id']]);\n$note = Note::findOrFail(1);\n$note->update($data);";
+    for (what, body, why) in [
+        (
+            "a new model",
+            "$request->validate(['title' => 'required|string']);\n$note = new Note;\n$note->title = $request->title;\n$note->save();\nreturn response()->json($note, 201);".to_owned(),
+            None,
+        ),
+        (
+            "text in an integer column",
+            format!("{update}\nreturn redirect('/');"),
+            None,
+        ),
+        (
+            "text in an integer column, shown",
+            format!("{update}\nreturn response()->json($note);"),
+            Some("Str into Int"),
+        ),
+        (
+            "text in an integer column of a model the gate was asked about",
+            format!("$old = Note::findOrFail(1);\nif (! $request->user()->can('update', $old)) {{\nabort(403);\n}}\n{}\nreturn redirect('/');", update.replace("$note = Note::findOrFail(1);\n$note->", "$old->")),
+            None,
+        ),
+        (
+            "text in an integer column, and the gate asked after it",
+            format!("{update}\nGate::authorize('update', $note);\nreturn redirect('/');"),
+            Some("Str into Int"),
+        ),
+    ] {
+        run(generate, app, &facts, &case(what, &["web", "auth"], body, why), None);
+    }
+}
+
+/// A file the handler validates is stored as PHP's `UploadedFile` stores it; a body that could take
+/// the file for a value, or a disk that isn't known, is named.
+pub fn check_uploads(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &Path) {
+    let facts: Value = serde_json::from_str(&std::fs::read_to_string(facts).unwrap()).unwrap();
+    const RULES: &str = "$request->validate(['cover' => 'nullable|image|max:64']);";
+    let store = "if ($request->hasFile('cover')) {\n$path = $request->file('cover')->store('covers', 'local');\nreturn redirect('/covers');\n}\nreturn redirect('/');";
+    for (what, body, why) in [
+        ("a stored picture", format!("{RULES}\n{store}"), None),
+        (
+            "a file no rule asks for",
+            store.to_owned(),
+            Some("only a file the handler validates"),
+        ),
+        (
+            "the whole request beside the file",
+            format!("{RULES}\n$all = $request->all();\n{store}"),
+            Some("only a file the handler validates"),
+        ),
+        (
+            "the environment's disk",
+            format!(
+                "{RULES}\n$path = $request->file('cover')->store('covers');\nreturn redirect('/');"
+            ),
+            Some("a disk that isn't named"),
+        ),
+        (
+            "a disk the app hasn't",
+            format!(
+                "{RULES}\n$path = $request->file('cover')->store('covers', 'attic');\nreturn redirect('/');"
+            ),
+            Some("disk `attic`"),
+        ),
+    ] {
+        run(
+            generate,
+            app,
+            &facts,
+            &case(what, &["web"], body, why),
+            None,
+        );
+    }
+}
 
 fn run(
     generate: &dyn Fn(&Path, &Path) -> Generated,

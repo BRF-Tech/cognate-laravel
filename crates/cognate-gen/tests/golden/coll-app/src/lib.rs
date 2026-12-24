@@ -6,6 +6,7 @@
 
 pub mod cors;
 pub mod bridge;
+mod sqlite;
 pub mod http;
 pub mod models;
 pub mod php_round;

@@ -3,11 +3,10 @@ package apptests
 // What the app does with a query whose PostgreSQL connection the server closed: outside a
 // transaction it runs once more on a new connection, as PHP's does, and inside one it fails. A
 // transaction whose BEGIN met the closed connection starts on a new one (app/php).
-// It runs when COGNATE_TEST_PG_URL names a database the test may write a table to.
+// It runs on the database COGNATE_TEST_PG_URL names, which the test may write a table to.
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	"go.laravel.com/db"
@@ -17,13 +16,7 @@ import (
 )
 
 func TestALostConnectionRetriesOutsideATransaction(t *testing.T) {
-	url := os.Getenv("COGNATE_TEST_PG_URL")
-	if url == "" {
-		t.Skip("COGNATE_TEST_PG_URL isn't set")
-	}
-	if !explicitDatabase(url) {
-		t.Fatal("COGNATE_TEST_PG_URL must be a PostgreSQL URL with an explicit host and database")
-	}
+	url := postgresURL(t)
 	// pgx reads these during connection setup. Keep this test serial.
 	for _, name := range []string{
 		"PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGSERVICE", "PGSERVICEFILE", "PGOPTIONS", "PGTARGETSESSIONATTRS",

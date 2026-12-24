@@ -1,0 +1,782 @@
+[
+    {
+        "method": "GET",
+        "path": "/api/bands",
+        "sent": null,
+        "status": 200,
+        "body": "[{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[{\"id\":1,\"name\":\"knots\",\"pivot\":{\"band_id\":1,\"skill_id\":1}},{\"id\":2,\"name\":\"sails\",\"pivot\":{\"band_id\":1,\"skill_id\":2}}]},{\"id\":2,\"name\":\"galley\",\"formed_on\":null,\"created_at\":null,\"updated_at\":null,\"skills\":[{\"id\":1,\"name\":\"knots\",\"pivot\":{\"band_id\":2,\"skill_id\":1}}]}]",
+        "rows": [
+            "1 1 2, 2 2 1, 3 1 1",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/api/bands/1/day",
+        "sent": null,
+        "status": 200,
+        "body": "{\"day\":\"2024-02-29T00:00:00.000000Z\",\"days\":[\"2024-02-29T00:00:00.000000Z\",\"2026-01-02T03:04:05.000000Z\"]}",
+        "rows": [
+            "1 1 2, 2 2 1, 3 1 1",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/api/bands/2/day",
+        "sent": null,
+        "status": 200,
+        "body": "{\"day\":null,\"days\":[null,null]}",
+        "rows": [
+            "1 1 2, 2 2 1, 3 1 1",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[1,3]}",
+        "status": 200,
+        "body": "{\"attached\":[3],\"detached\":{\"1\":2},\"updated\":[]}",
+        "rows": [
+            "2 2 1, 3 1 1, 4 1 3",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[\"3\",\"3\",3,\"1\"]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[],\"updated\":[]}",
+        "rows": [
+            "2 2 1, 3 1 1, 4 1 3",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[1,3],\"updated\":[]}",
+        "rows": [
+            "2 2 1",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{}",
+        "status": 422,
+        "body": "{\"message\":\"The skills field must be present.\",\"errors\":{\"skills\":[\"The skills field must be present.\"]}}",
+        "rows": [
+            "2 2 1",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":{\"a\":4,\"b\":2}}",
+        "status": 200,
+        "body": "{\"attached\":[4,2],\"detached\":[],\"updated\":[]}",
+        "rows": [
+            "2 2 1, 3 1 4, 4 1 2",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[2,99,1]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": [
+            "2 2 1, 4 1 2",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/9/skills",
+        "sent": "{\"skills\":[1]}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Band] 9\"\n}",
+        "rows": [
+            "2 2 1, 4 1 2",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/given",
+        "sent": "{\"skills\":[1,2]}",
+        "status": 200,
+        "body": "{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[{\"id\":1,\"name\":\"knots\",\"pivot\":{\"band_id\":1,\"skill_id\":1}},{\"id\":2,\"name\":\"sails\",\"pivot\":{\"band_id\":1,\"skill_id\":2}}]}",
+        "rows": [
+            "2 2 1, 4 1 2, 5 1 1",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/given",
+        "sent": "{\"skills\":3}",
+        "status": 200,
+        "body": "{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[{\"id\":3,\"name\":\"maps\",\"pivot\":{\"band_id\":1,\"skill_id\":3}}]}",
+        "rows": [
+            "2 2 1, 3 1 3",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/given",
+        "sent": "{\"skills\":\"2\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[{\"id\":2,\"name\":\"sails\",\"pivot\":{\"band_id\":1,\"skill_id\":2}}]}",
+        "rows": [
+            "2 2 1, 3 1 2",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/given",
+        "sent": "{\"skills\":null}",
+        "status": 200,
+        "body": "{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[]}",
+        "rows": [
+            "2 2 1",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/given",
+        "sent": "{\"skills\":[4]}",
+        "status": 200,
+        "body": "{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[{\"id\":4,\"name\":\"stoves\",\"pivot\":{\"band_id\":1,\"skill_id\":4}}]}",
+        "rows": [
+            "2 2 1, 3 1 4",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/given",
+        "sent": "{}",
+        "status": 200,
+        "body": "{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[]}",
+        "rows": [
+            "2 2 1",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/keep",
+        "sent": "{\"skills\":[2]}",
+        "status": 200,
+        "body": "{\"attached\":[2],\"detached\":[],\"updated\":[]}",
+        "rows": [
+            "2 2 1, 3 1 2",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/keep",
+        "sent": "{\"skills\":[1,2]}",
+        "status": 200,
+        "body": "{\"attached\":[1],\"detached\":[],\"updated\":[]}",
+        "rows": [
+            "2 2 1, 3 1 2, 4 1 1",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/keep",
+        "sent": "{\"skills\":[]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[],\"updated\":[]}",
+        "rows": [
+            "2 2 1, 3 1 2, 4 1 1",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/keep",
+        "sent": "{}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[],\"updated\":[]}",
+        "rows": [
+            "2 2 1, 3 1 2, 4 1 1",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/toggle",
+        "sent": "{\"skills\":[1,3,\"4\",3]}",
+        "status": 200,
+        "body": "{\"attached\":[3,4],\"detached\":[1]}",
+        "rows": [
+            "2 2 1, 3 1 2, 4 1 3, 5 1 4",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/toggle",
+        "sent": "{\"skills\":[]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[]}",
+        "rows": [
+            "2 2 1, 3 1 2, 4 1 3, 5 1 4",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/bands/1/skills/2",
+        "sent": null,
+        "status": 200,
+        "body": "{\"gone\":1}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/bands/1/skills/2",
+        "sent": null,
+        "status": 200,
+        "body": "{\"gone\":0}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/api/bands/1/skills/2",
+        "sent": null,
+        "status": 200,
+        "body": "{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[{\"id\":2,\"name\":\"sails\",\"pivot\":{\"band_id\":1,\"skill_id\":2},\"bands\":[{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"pivot\":{\"skill_id\":2,\"band_id\":1}}]},{\"id\":3,\"name\":\"maps\",\"pivot\":{\"band_id\":1,\"skill_id\":3},\"bands\":[{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"pivot\":{\"skill_id\":3,\"band_id\":1}}]},{\"id\":4,\"name\":\"stoves\",\"pivot\":{\"band_id\":1,\"skill_id\":4},\"bands\":[{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"pivot\":{\"skill_id\":4,\"band_id\":1}}]}]}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/api/bands/1/skills/2",
+        "sent": null,
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/api/bands/1/skills/9",
+        "sent": null,
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Skill] 9\"\n}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/api/bands/2/skills",
+        "sent": "{\"skills\":[2,\"3\"]}",
+        "status": 200,
+        "body": "{\"id\":2}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2, 7 2 2, 8 2 3",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/api/bands/2/skills",
+        "sent": "{\"skills\":[4,4]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2, 7 2 2, 8 2 3",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/api/bands/2/skills",
+        "sent": "{\"skills\":[4,99]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2, 7 2 2, 8 2 3",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/api/bands/2/skills",
+        "sent": "{\"skills\":[]}",
+        "status": 200,
+        "body": "{\"id\":2}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2, 7 2 2, 8 2 3",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/api/bands/2/skills",
+        "sent": "{}",
+        "status": 200,
+        "body": "{\"id\":2}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2, 7 2 2, 8 2 3",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/2/leave",
+        "sent": "{\"skills\":[2,2,99]}",
+        "status": 200,
+        "body": "{\"gone\":1}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2, 8 2 3",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/2/leave",
+        "sent": "{\"skills\":[]}",
+        "status": 200,
+        "body": "{\"gone\":0}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2, 8 2 3",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/2/leave",
+        "sent": "{\"skills\":3}",
+        "status": 200,
+        "body": "{\"gone\":1}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/2/together",
+        "sent": "{\"skills\":[4,99]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/api/bands",
+        "sent": null,
+        "status": 200,
+        "body": "[{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[{\"id\":2,\"name\":\"sails\",\"pivot\":{\"band_id\":1,\"skill_id\":2}},{\"id\":3,\"name\":\"maps\",\"pivot\":{\"band_id\":1,\"skill_id\":3}},{\"id\":4,\"name\":\"stoves\",\"pivot\":{\"band_id\":1,\"skill_id\":4}}]},{\"id\":2,\"name\":\"galley\",\"formed_on\":null,\"created_at\":null,\"updated_at\":null,\"skills\":[{\"id\":1,\"name\":\"knots\",\"pivot\":{\"band_id\":2,\"skill_id\":1}}]}]",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 galley"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/2/together",
+        "sent": "{\"skills\":[4,1]}",
+        "status": 200,
+        "body": "{\"name\":\"moved\"}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2, 7 2 4",
+            "1 1 1 2026-01-02 03:04:05 2026-01-02 03:04:05, 2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/trainings",
+        "sent": "{\"skills\":[2,3]}",
+        "status": 200,
+        "body": "{\"attached\":[3],\"detached\":[1],\"updated\":[]}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2, 7 2 4",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -, 4 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/trainings",
+        "sent": "{\"skills\":[\"2\"]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":{\"1\":3},\"updated\":[]}",
+        "rows": [
+            "2 2 1, 4 1 3, 5 1 4, 6 1 2, 7 2 4",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/bands/1/skills",
+        "sent": null,
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[2,3,4],\"updated\":[]}",
+        "rows": [
+            "2 2 1, 7 2 4",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/bands/2/all",
+        "sent": null,
+        "status": 200,
+        "body": "{\"gone\":2}",
+        "rows": [
+            "",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "DELETE",
+        "path": "/api/bands/2/all",
+        "sent": null,
+        "status": 200,
+        "body": "{\"gone\":0}",
+        "rows": [
+            "",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/api/bands",
+        "sent": null,
+        "status": 200,
+        "body": "[{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[]},{\"id\":2,\"name\":\"moved\",\"formed_on\":null,\"created_at\":null,\"updated_at\":\"now\",\"skills\":[]}]",
+        "rows": [
+            "",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[1,2,3,4]}",
+        "status": 200,
+        "body": "{\"attached\":[1,2,3,4],\"detached\":[],\"updated\":[]}",
+        "rows": [
+            "1 1 1, 2 1 2, 3 1 3, 4 1 4",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[4,3,2,1]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[],\"updated\":[]}",
+        "rows": [
+            "1 1 1, 2 1 2, 3 1 3, 4 1 4",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[2,3,4]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[1],\"updated\":[]}",
+        "rows": [
+            "2 1 2, 3 1 3, 4 1 4",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[4,2]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":{\"1\":3},\"updated\":[]}",
+        "rows": [
+            "2 1 2, 4 1 4",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[1,2,3,4]}",
+        "status": 200,
+        "body": "{\"attached\":[1,3],\"detached\":[],\"updated\":[]}",
+        "rows": [
+            "2 1 2, 4 1 4, 5 1 1, 6 1 3",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/api/bands",
+        "sent": null,
+        "status": 200,
+        "body": "[{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[{\"id\":1,\"name\":\"knots\",\"pivot\":{\"band_id\":1,\"skill_id\":1}},{\"id\":2,\"name\":\"sails\",\"pivot\":{\"band_id\":1,\"skill_id\":2}},{\"id\":3,\"name\":\"maps\",\"pivot\":{\"band_id\":1,\"skill_id\":3}},{\"id\":4,\"name\":\"stoves\",\"pivot\":{\"band_id\":1,\"skill_id\":4}}]},{\"id\":2,\"name\":\"moved\",\"formed_on\":null,\"created_at\":null,\"updated_at\":\"now\",\"skills\":[]}]",
+        "rows": [
+            "2 1 2, 4 1 4, 5 1 1, 6 1 3",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[2,3]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":{\"0\":1,\"3\":4},\"updated\":[]}",
+        "rows": [
+            "2 1 2, 6 1 3",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[2]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":{\"1\":3},\"updated\":[]}",
+        "rows": [
+            "2 1 2",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/skills",
+        "sent": "{\"skills\":[3,4]}",
+        "status": 200,
+        "body": "{\"attached\":[3,4],\"detached\":[2],\"updated\":[]}",
+        "rows": [
+            "1 1 3, 2 1 4",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/trainings",
+        "sent": "{\"skills\":[1,2,3]}",
+        "status": 200,
+        "body": "{\"attached\":[1,3],\"detached\":[],\"updated\":[]}",
+        "rows": [
+            "1 1 3, 2 1 4",
+            "2 1 2 2026-01-02 03:04:05 -, 3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/api/bands/1/trainings",
+        "sent": "{\"skills\":[1,3]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[2],\"updated\":[]}",
+        "rows": [
+            "1 1 3, 2 1 4",
+            "3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/toggle",
+        "sent": "{\"skills\":[4]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[4]}",
+        "rows": [
+            "1 1 3",
+            "3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/toggle",
+        "sent": "{\"skills\":[1,2,3]}",
+        "status": 200,
+        "body": "{\"attached\":[1,2],\"detached\":[3]}",
+        "rows": [
+            "1 1 1, 2 1 2",
+            "3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/toggle",
+        "sent": "{\"skills\":[2,4]}",
+        "status": 200,
+        "body": "{\"attached\":[4],\"detached\":[2]}",
+        "rows": [
+            "1 1 1, 2 1 4",
+            "3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/toggle",
+        "sent": "{\"skills\":[1,4]}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[1,4]}",
+        "rows": [
+            "",
+            "3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/toggle",
+        "sent": "{\"skills\":3}",
+        "status": 200,
+        "body": "{\"attached\":[3],\"detached\":[]}",
+        "rows": [
+            "1 1 3",
+            "3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/toggle",
+        "sent": "{\"skills\":null}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[]}",
+        "rows": [
+            "1 1 3",
+            "3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/keep",
+        "sent": "{\"skills\":null}",
+        "status": 200,
+        "body": "{\"attached\":[],\"detached\":[],\"updated\":[]}",
+        "rows": [
+            "1 1 3",
+            "3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/leave",
+        "sent": "{\"skills\":\"2\"}",
+        "status": 200,
+        "body": "{\"gone\":0}",
+        "rows": [
+            "1 1 3",
+            "3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "PATCH",
+        "path": "/api/bands/1/leave",
+        "sent": "{}",
+        "status": 200,
+        "body": "{\"gone\":1}",
+        "rows": [
+            "",
+            "3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/api/bands",
+        "sent": null,
+        "status": 200,
+        "body": "[{\"id\":1,\"name\":\"deck\",\"formed_on\":\"2024-02-29T00:00:00.000000Z\",\"created_at\":\"2026-01-02T03:04:05.000000Z\",\"updated_at\":\"2026-01-02T03:04:05.000000Z\",\"skills\":[]},{\"id\":2,\"name\":\"moved\",\"formed_on\":null,\"created_at\":null,\"updated_at\":\"now\",\"skills\":[]}]",
+        "rows": [
+            "",
+            "3 2 2 - -, 4 1 1 now now, 5 1 3 now now",
+            "1 deck, 2 moved"
+        ]
+    }
+]

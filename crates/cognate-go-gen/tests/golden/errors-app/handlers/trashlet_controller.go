@@ -54,19 +54,16 @@ func TrashletControllerBindTrashed(r *web.Request, params []string) *web.Respons
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerBind(r *web.Request, params []string) *web.Response {
-	trashlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", params[0]))
-	}
+	trashlet_key := params[0]
 	_ = trashlet_key
-	cognate_go1, err := php.First(r, model.Query[models.Trashlet]().Where("id", "=", trashlet_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, trashlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", trashlet_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Trashlet]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), trashlet_key, "App\\Models\\Trashlet")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	trashlet := cognate_go2
 	_ = trashlet
 	return php.JSONResponse(trashlet, 200)
@@ -78,19 +75,16 @@ func TrashletControllerBind(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerDelete(r *web.Request, params []string) *web.Response {
-	trashlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", params[0]))
-	}
+	trashlet_key := params[0]
 	_ = trashlet_key
-	cognate_go1, err := php.First(r, model.Query[models.Trashlet]().Where("id", "=", trashlet_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, trashlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", trashlet_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Trashlet]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), trashlet_key, "App\\Models\\Trashlet")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	trashlet := cognate_go2
 	_ = trashlet
 	cognateDeletedAt33 := php.Now(r)
@@ -113,19 +107,16 @@ func TrashletControllerDelete(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerForceDelete(r *web.Request, params []string) *web.Response {
-	trashlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", params[0]))
-	}
+	trashlet_key := params[0]
 	_ = trashlet_key
-	cognate_go1, err := php.First(r, model.Query[models.Trashlet]().Where("id", "=", trashlet_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, trashlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", trashlet_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Trashlet]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), trashlet_key, "App\\Models\\Trashlet")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	trashlet := cognate_go2
 	_ = trashlet
 	cognate_go3, err := model.Query[models.Trashlet]().Where("id", "=", trashlet.ID).Delete(r)
@@ -142,19 +133,16 @@ func TrashletControllerForceDelete(r *web.Request, params []string) *web.Respons
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerSave(r *web.Request, params []string) *web.Response {
-	trashlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", params[0]))
-	}
+	trashlet_key := params[0]
 	_ = trashlet_key
-	cognate_go1, err := php.First(r, model.Query[models.Trashlet]().Where("id", "=", trashlet_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, trashlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", trashlet_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Trashlet]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), trashlet_key, "App\\Models\\Trashlet")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	trashlet := cognate_go2
 	_ = trashlet
 	cognate_go3 := trashlet.Code
@@ -178,19 +166,16 @@ func TrashletControllerSave(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerTrashed(r *web.Request, params []string) *web.Response {
-	trashlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", params[0]))
-	}
+	trashlet_key := params[0]
 	_ = trashlet_key
-	cognate_go1, err := php.First(r, model.Query[models.Trashlet]().Where("id", "=", trashlet_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, trashlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Trashlet", trashlet_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Trashlet]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), trashlet_key, "App\\Models\\Trashlet")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	trashlet := cognate_go2
 	_ = trashlet
 	return php.JSONResponse(php.Object{{Key: "t", Value: trashlet.DeletedAt != nil}}, 200)
@@ -330,25 +315,26 @@ func TrashletControllerFirstOrCreate(r *web.Request, params []string) *web.Respo
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerRelationPage(r *web.Request, params []string) *web.Response {
-	holdlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Holdlet", params[0]))
-	}
+	holdlet_key := params[0]
 	_ = holdlet_key
-	cognate_go1, err := php.Bind[models.Holdlet](r, holdlet_key, "App\\Models\\Holdlet")
+	cognate_go1, err := php.IntKey(r, holdlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	holdlet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Holdlet]().Where("id", "=", cognate_go1), holdlet_key, "App\\Models\\Holdlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	holdlet := cognate_go2
 	_ = holdlet
-	cognate_go2, err := php.LoadWhere(r, holdlet, "trashlets", func(q *model.Builder[models.Trashlet]) *model.Builder[models.Trashlet] {
+	cognate_go3, err := php.LoadWhere(r, holdlet, "trashlets", func(q *model.Builder[models.Trashlet]) *model.Builder[models.Trashlet] {
 		return q.WhereNull("deleted_at")
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	php.MarkLoadedOne(&cognate_go2, "trashlets")
-	return php.View(r, "holdlet", php.Object{{Key: "holdlet", Value: cognate_go2}})
+	php.MarkLoadedOne(&cognate_go3, "trashlets")
+	return php.View(r, "holdlet", php.Object{{Key: "holdlet", Value: cognate_go3}})
 }
 
 // TrashletControllerRelationQuery is PHP's `App\Http\Controllers\TrashletController@relationQuery` (app/Http/Controllers/TrashletController.php:103).
@@ -357,22 +343,23 @@ func TrashletControllerRelationPage(r *web.Request, params []string) *web.Respon
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerRelationQuery(r *web.Request, params []string) *web.Response {
-	holdlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Holdlet", params[0]))
-	}
+	holdlet_key := params[0]
 	_ = holdlet_key
-	cognate_go1, err := php.Bind[models.Holdlet](r, holdlet_key, "App\\Models\\Holdlet")
+	cognate_go1, err := php.IntKey(r, holdlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	holdlet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Holdlet]().Where("id", "=", cognate_go1), holdlet_key, "App\\Models\\Holdlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	holdlet := cognate_go2
 	_ = holdlet
-	cognate_go2, err := php.Get(r, model.Query[models.Trashlet]().Where("holdlet_id", "=", holdlet.ID).WhereNotNull("holdlet_id").WhereNull("deleted_at").OrderBy("id"))
+	cognate_go3, err := php.Get(r, model.Query[models.Trashlet]().Where("holdlet_id", "=", holdlet.ID).WhereNotNull("holdlet_id").WhereNull("deleted_at").OrderBy("id"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.JSONResponse(cognate_go3, 200)
 }
 
 // TrashletControllerRelation is PHP's `App\Http\Controllers\TrashletController@relation` (app/Http/Controllers/TrashletController.php:108).

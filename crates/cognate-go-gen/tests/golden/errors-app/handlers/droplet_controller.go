@@ -32,19 +32,16 @@ func DropletControllerIndex(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerBind(r *web.Request, params []string) *web.Response {
-	droplet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", params[0]))
-	}
+	droplet_key := params[0]
 	_ = droplet_key
-	cognate_go1, err := php.First(r, model.Query[models.Droplet]().Where("id", "=", droplet_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, droplet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", droplet_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Droplet]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), droplet_key, "App\\Models\\Droplet")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	droplet := cognate_go2
 	_ = droplet
 	return php.JSONResponse(droplet, 200)
@@ -56,19 +53,16 @@ func DropletControllerBind(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerDelete(r *web.Request, params []string) *web.Response {
-	droplet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", params[0]))
-	}
+	droplet_key := params[0]
 	_ = droplet_key
-	cognate_go1, err := php.First(r, model.Query[models.Droplet]().Where("id", "=", droplet_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, droplet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", droplet_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Droplet]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), droplet_key, "App\\Models\\Droplet")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	droplet := cognate_go2
 	_ = droplet
 	cognateDeletedAt23 := php.Now(r)
@@ -91,19 +85,16 @@ func DropletControllerDelete(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerForceDelete(r *web.Request, params []string) *web.Response {
-	droplet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", params[0]))
-	}
+	droplet_key := params[0]
 	_ = droplet_key
-	cognate_go1, err := php.First(r, model.Query[models.Droplet]().Where("id", "=", droplet_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, droplet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", droplet_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Droplet]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), droplet_key, "App\\Models\\Droplet")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	droplet := cognate_go2
 	_ = droplet
 	cognate_go3, err := model.Query[models.Droplet]().Where("id", "=", droplet.ID).Delete(r)
@@ -120,19 +111,16 @@ func DropletControllerForceDelete(r *web.Request, params []string) *web.Response
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerSave(r *web.Request, params []string) *web.Response {
-	droplet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", params[0]))
-	}
+	droplet_key := params[0]
 	_ = droplet_key
-	cognate_go1, err := php.First(r, model.Query[models.Droplet]().Where("id", "=", droplet_key).WhereNull("deleted_at"))
+	cognate_go1, err := php.IntKey(r, droplet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Droplet", droplet_key))
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Droplet]().Where("id", "=", cognate_go1).WhereNull("deleted_at"), droplet_key, "App\\Models\\Droplet")
+	if err != nil {
+		return web.Fail(err)
 	}
-	cognate_go2 := *cognate_go1
 	droplet := cognate_go2
 	_ = droplet
 	cognate_go3 := droplet.Code
@@ -212,22 +200,23 @@ func DropletControllerFail(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DropletControllerRelationQuery(r *web.Request, params []string) *web.Response {
-	holdlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Holdlet", params[0]))
-	}
+	holdlet_key := params[0]
 	_ = holdlet_key
-	cognate_go1, err := php.Bind[models.Holdlet](r, holdlet_key, "App\\Models\\Holdlet")
+	cognate_go1, err := php.IntKey(r, holdlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	holdlet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Holdlet]().Where("id", "=", cognate_go1), holdlet_key, "App\\Models\\Holdlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	holdlet := cognate_go2
 	_ = holdlet
-	cognate_go2, err := php.Get(r, model.Query[models.Droplet]().Where("holdlet_id", "=", holdlet.ID).WhereNotNull("holdlet_id").WhereNull("deleted_at").OrderBy("id"))
+	cognate_go3, err := php.Get(r, model.Query[models.Droplet]().Where("holdlet_id", "=", holdlet.ID).WhereNotNull("holdlet_id").WhereNull("deleted_at").OrderBy("id"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.JSONResponse(cognate_go3, 200)
 }
 
 // DropletControllerRelation is PHP's `App\Http\Controllers\DropletController@relation` (app/Http/Controllers/DropletController.php:63).

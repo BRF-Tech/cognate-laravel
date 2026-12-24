@@ -744,7 +744,7 @@ fn names_a_file(rules: &Expr) -> bool {
 }
 
 /// The public properties of the request, which `$request->x` reads before the input.
-const OF_REQUEST: &[&str] = &[
+pub(crate) const OF_REQUEST: &[&str] = &[
     "attributes",
     "request",
     "query",

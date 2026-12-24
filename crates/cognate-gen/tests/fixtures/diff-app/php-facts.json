@@ -1711,7 +1711,8 @@
                 },
                 "cookies": {
                     "clear": [],
-                    "serialize": false
+                    "serialize": false,
+                    "session": "diff_fixture_session"
                 },
                 "signature": {
                     "except": []

@@ -50,10 +50,10 @@ pub async fn stats() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD posts/{post}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn show(Params(post_key): Params<i64>) -> laravel::Result<Response> {
-    let post = match Post::find(post_key).await? {
+pub async fn show(Params(post_key): Params<String>) -> laravel::Result<Response> {
+    let post = match Post::query().filter(Post::id.eq(crate::php::int_key(post_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&(post.clone()))?), "title": (crate::php::json_finite(&(post.title.clone().to_ascii_uppercase()))?) })).checked()?.into_response())
 }

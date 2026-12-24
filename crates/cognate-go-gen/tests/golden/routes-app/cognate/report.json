@@ -16,15 +16,15 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 10,
+      "tables": 18,
       "views": 0
     }
   },
   "summary": {
-    "units": 241,
+    "units": 397,
     "by_status": {
-      "generated": 215,
-      "partial": 26
+      "generated": 363,
+      "partial": 34
     },
     "by_kind": {
       "config": {
@@ -37,11 +37,11 @@
         "generated": 1
       },
       "handler": {
-        "generated": 89,
-        "partial": 14
+        "generated": 150,
+        "partial": 15
       },
       "input": {
-        "generated": 17
+        "generated": 39
       },
       "lang": {
         "generated": 2
@@ -50,38 +50,42 @@
         "generated": 1
       },
       "model": {
-        "generated": 9
+        "generated": 16
       },
       "route": {
-        "generated": 93,
-        "partial": 11
+        "generated": 148,
+        "partial": 18
       },
       "service": {
-        "generated": 2
+        "generated": 5
       }
     }
   },
   "routes": {
-    "total": 104,
-    "registered": 104,
-    "complete": 93,
+    "total": 166,
+    "registered": 166,
+    "complete": 148,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
+      "guard prefix": 3,
       "not translated yet: condition that isn't a boolean": 1,
+      "not translated yet: grouped where() of another shape": 1,
       "not translated yet: laravel-go: a route dispatcher": 3,
       "not translated yet: read of a column a create() wasn't given": 3,
       "not translated yet: read of a model PHP soft-deletes that may show deleted rows": 1,
       "not translated yet: route parameter of an unsupported type": 1,
-      "not translated yet: route parameters that don't equal the route's by position": 2
+      "not translated yet: route parameters that don't equal the route's by position": 2,
+      "not translated yet: validate() after a write": 1,
+      "not translated yet: withCount() whose JSON has another order than PHP's": 1
     },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 103,
-    "methods_translated": 95,
-    "expressions_total": 905,
-    "expressions_translated": 801
+    "methods_total": 165,
+    "methods_translated": 151,
+    "expressions_total": 2185,
+    "expressions_translated": 1993
   },
   "lang": {
     "locales": [
@@ -92,7 +96,7 @@
     "json_lines": 0,
     "locale": "env('APP_LOCALE', 'en')",
     "fallback_locale": "env('APP_FALLBACK_LOCALE', 'en')",
-    "uses": 9
+    "uses": 11
   },
   "units": [
     {
@@ -119,6 +123,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Band",
+      "status": "generated",
+      "file": "models/band.go",
+      "source": "app/Models/Band.php",
+      "details": {
+        "fields": 5,
+        "relations": 2
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Barge",
       "status": "generated",
       "file": "models/barge.go",
@@ -135,7 +150,7 @@
       "file": "models/book.go",
       "source": "app/Models/Book.php",
       "details": {
-        "fields": 8,
+        "fields": 10,
         "relations": 1
       }
     },
@@ -166,6 +181,53 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Depot",
+      "status": "generated",
+      "file": "models/depot.go",
+      "source": "app/Models/Depot.php",
+      "details": {
+        "fields": 4,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Hamper",
+      "status": "generated",
+      "file": "models/hamper.go",
+      "source": "app/Models/Hamper.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Pannier",
+      "status": "generated",
+      "file": "models/pannier.go",
+      "source": "app/Models/Pannier.php",
+      "details": {
+        "fields": 6,
+        "relations": 2
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Parcel",
+      "status": "generated",
+      "reasons": [
+        "PHP applies `SoftDeletes` to this model. The generated queries leave out the rows whose `deleted_at` is set; do the same in the ones you write."
+      ],
+      "file": "models/parcel.go",
+      "source": "app/Models/Parcel.php",
+      "details": {
+        "fields": 7,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Port",
       "status": "generated",
       "file": "models/port.go",
@@ -188,6 +250,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Satchel",
+      "status": "generated",
+      "file": "models/satchel.go",
+      "source": "app/Models/Satchel.php",
+      "details": {
+        "fields": 6,
+        "relations": 2
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Shelf",
       "status": "generated",
       "file": "models/shelf.go",
@@ -198,12 +271,23 @@
       }
     },
     {
+      "kind": "model",
+      "id": "model:App\\Models\\Skill",
+      "status": "generated",
+      "file": "models/skill.go",
+      "source": "app/Models/Skill.php",
+      "details": {
+        "fields": 2,
+        "relations": 1
+      }
+    },
+    {
       "kind": "migration",
       "id": "migration:base",
       "status": "generated",
       "file": "database/migrations/migrations.go",
       "details": {
-        "tables": 10,
+        "tables": 18,
         "views": 0
       }
     },
@@ -225,6 +309,42 @@
     },
     {
       "kind": "route",
+      "id": "route:DELETE api/bands/{band}/all",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:70",
+      "details": {
+        "body": "translated",
+        "diff_key": "DELETE api/bands/{band}/all",
+        "php": "App\\Http\\Controllers\\BandController@none"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:DELETE api/bands/{band}/skills",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:31",
+      "details": {
+        "body": "translated",
+        "diff_key": "DELETE api/bands/{band}/skills",
+        "php": "App\\Http\\Controllers\\BandController@clear"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:DELETE api/bands/{band}/skills/{skill}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:60",
+      "details": {
+        "body": "translated",
+        "diff_key": "DELETE api/bands/{band}/skills/{skill}",
+        "php": "App\\Http\\Controllers\\BandController@detach"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:DELETE route-methods/kites/{kite}",
       "status": "generated",
       "file": "routes/plain.go",
@@ -233,6 +353,33 @@
         "body": "translated",
         "diff_key": "DELETE route-methods/kites/{kite}",
         "php": "App\\Http\\Controllers\\KiteController@destroy"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/bands",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/bands",
+        "php": "App\\Http\\Controllers\\BandController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/bands/{band}/day",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:90",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/bands/{band}/day",
+        "php": "App\\Http\\Controllers\\BandController@day"
       }
     },
     {
@@ -249,6 +396,249 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/counts",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/counts",
+        "php": "App\\Http\\Controllers\\ParcelCountController@all"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/counts/chosen",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:41",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/counts/chosen",
+        "php": "App\\Http\\Controllers\\ParcelCountController@chosen"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/counts/depots/{depot}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:61",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/counts/depots/{depot}",
+        "php": "App\\Http\\Controllers\\ParcelCountController@depot"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/counts/depots/{depot}/loaded",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:72",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/counts/depots/{depot}/loaded",
+        "php": "App\\Http\\Controllers\\ParcelCountController@loaded"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/counts/listed",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:77",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/counts/listed",
+        "php": "App\\Http\\Controllers\\ParcelCountController@listed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/counts/odd",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:56",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/counts/odd",
+        "php": "App\\Http\\Controllers\\ParcelCountController@odd"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/counts/scoped",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:27",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/counts/scoped",
+        "php": "App\\Http\\Controllers\\ParcelCountController@scoped"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/asked",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:50",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/asked",
+        "php": "App\\Http\\Controllers\\TextKeyController@asked"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/asked-found",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:60",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/asked-found",
+        "php": "App\\Http\\Controllers\\TextKeyController@askedFound"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/asked-shelf",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:55",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/asked-shelf",
+        "php": "App\\Http\\Controllers\\TextKeyController@askedShelf"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/below/{text}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:26",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/below/{text}",
+        "php": "App\\Http\\Controllers\\TextKeyController@below"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/bound/{book}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:77",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/bound/{book}",
+        "php": "App\\Http\\Controllers\\TextKeyController@bound"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/either/{text}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:31",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/either/{text}",
+        "php": "App\\Http\\Controllers\\TextKeyController@either"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/found/{text}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/found/{text}",
+        "php": "App\\Http\\Controllers\\TextKeyController@found"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/listed",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:67",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/listed",
+        "php": "App\\Http\\Controllers\\TextKeyController@listed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/maybe",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:72",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/maybe",
+        "php": "App\\Http\\Controllers\\TextKeyController@maybe"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/other/{text}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:21",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/other/{text}",
+        "php": "App\\Http\\Controllers\\TextKeyController@other"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/same/{text}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:11",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/same/{text}",
+        "php": "App\\Http\\Controllers\\TextKeyController@same"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/shelf/{text}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:16",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/shelf/{text}",
+        "php": "App\\Http\\Controllers\\TextKeyController@shelf"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/keys/sure/{text}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TextKeyController.php:43",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/keys/sure/{text}",
+        "php": "App\\Http\\Controllers\\TextKeyController@sure"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD api/pages/books",
       "status": "generated",
       "file": "routes/api.go",
@@ -261,6 +651,45 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/pages/busy",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BookPageController.php:80",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/pages/busy",
+        "php": "App\\Http\\Controllers\\BookPageController@busy"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/pages/counted",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BookPageController.php:75",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/pages/counted",
+        "php": "App\\Http\\Controllers\\BookPageController@counted"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/pages/found",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BookPageController.php:46",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/pages/found",
+        "php": "App\\Http\\Controllers\\BookPageController@found"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD api/pages/kept",
       "status": "generated",
       "file": "routes/api.go",
@@ -269,6 +698,18 @@
         "body": "translated",
         "diff_key": "GET api/pages/kept",
         "php": "App\\Http\\Controllers\\BookPageController@kept"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/pages/like",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BookPageController.php:62",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/pages/like",
+        "php": "App\\Http\\Controllers\\BookPageController@like"
       }
     },
     {
@@ -317,6 +758,18 @@
         "body": "translated",
         "diff_key": "GET api/pages/simple",
         "php": "App\\Http\\Controllers\\BookPageController@simple"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/parcels/{parcel}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ParcelFormController.php:35",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/parcels/{parcel}",
+        "php": "App\\Http\\Controllers\\ParcelFormController@show"
       }
     },
     {
@@ -1177,6 +1630,54 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD stops/{why}",
+      "status": "generated",
+      "file": "routes/web.go",
+      "source": "app/Http/Controllers/StopController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET stops/{why}",
+        "php": "App\\Http\\Controllers\\StopController@stop"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PATCH api/bands/{band}/keep",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "PATCH api/bands/{band}/keep",
+        "php": "App\\Http\\Controllers\\BandController@keep"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PATCH api/bands/{band}/leave",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:65",
+      "details": {
+        "body": "translated",
+        "diff_key": "PATCH api/bands/{band}/leave",
+        "php": "App\\Http\\Controllers\\BandController@leave"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PATCH api/bands/{band}/toggle",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:41",
+      "details": {
+        "body": "translated",
+        "diff_key": "PATCH api/bands/{band}/toggle",
+        "php": "App\\Http\\Controllers\\BandController@toggle"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:PATCH api/barges/{barge}",
       "status": "generated",
       "file": "routes/api.go",
@@ -1255,11 +1756,23 @@
       "id": "route:PATCH api/books/{book}",
       "status": "generated",
       "file": "routes/api.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:57",
+      "source": "app/Http/Controllers/BookIntakeController.php:59",
       "details": {
         "body": "translated",
         "diff_key": "PATCH api/books/{book}",
         "php": "App\\Http\\Controllers\\BookIntakeController@change"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PATCH api/books/{book}/refile",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BookIntakeController.php:81",
+      "details": {
+        "body": "translated",
+        "diff_key": "PATCH api/books/{book}/refile",
+        "php": "App\\Http\\Controllers\\BookIntakeController@refile"
       }
     },
     {
@@ -1276,10 +1789,37 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/bands/{band}/skills",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:53",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/bands/{band}/skills",
+        "php": "App\\Http\\Controllers\\BandController@add"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/bands/{band}/skills/{skill}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:46",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/bands/{band}/skills/{skill}",
+        "php": "App\\Http\\Controllers\\BandController@attach",
+        "stops_after_write": [
+          "app/Http/Controllers/BandController.php:50: a stored `bands.formed_on` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/books",
       "status": "generated",
       "file": "routes/api.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:12",
+      "source": "app/Http/Controllers/BookIntakeController.php:14",
       "details": {
         "body": "translated",
         "diff_key": "POST api/books",
@@ -1294,7 +1834,7 @@
         "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:36",
+      "source": "app/Http/Controllers/BookIntakeController.php:38",
       "details": {
         "body": "stub",
         "diff_key": "POST api/books/bound",
@@ -1309,7 +1849,7 @@
         "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:26",
+      "source": "app/Http/Controllers/BookIntakeController.php:28",
       "details": {
         "body": "stub",
         "diff_key": "POST api/books/branch",
@@ -1321,7 +1861,7 @@
       "id": "route:POST api/books/given",
       "status": "generated",
       "file": "routes/api.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:43",
+      "source": "app/Http/Controllers/BookIntakeController.php:45",
       "details": {
         "body": "translated",
         "diff_key": "POST api/books/given",
@@ -1336,7 +1876,7 @@
         "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:50",
+      "source": "app/Http/Controllers/BookIntakeController.php:52",
       "details": {
         "body": "stub",
         "diff_key": "POST api/books/page",
@@ -1351,7 +1891,7 @@
         "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:19",
+      "source": "app/Http/Controllers/BookIntakeController.php:21",
       "details": {
         "body": "stub",
         "diff_key": "POST api/books/plain",
@@ -1372,6 +1912,198 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/hampers",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/HamperController.php:16",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/hampers",
+        "php": "App\\Http\\Controllers\\HamperController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/hampers/book",
+      "status": "partial",
+      "reasons": [
+        "See `handler:App\\Http\\Controllers\\HamperController@book` for the scope of the 501 response."
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/HamperController.php:54",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/hampers/book",
+        "php": "App\\Http\\Controllers\\HamperController@book"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/hampers/crew",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/HamperController.php:45",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/hampers/crew",
+        "php": "App\\Http\\Controllers\\HamperController@crew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/hampers/pack",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/HamperController.php:72",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/hampers/pack",
+        "php": "App\\Http\\Controllers\\HamperController@pack",
+        "stops_after_write": [
+          "app/Http/Controllers/HamperController.php:76: a value for an integer column that isn't written as a whole number"
+        ]
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/hampers/recheck",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/HamperController.php:81",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/hampers/recheck",
+        "php": "App\\Http\\Controllers\\HamperController@recheck"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/hampers/seal",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/HamperController.php:63",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/hampers/seal",
+        "php": "App\\Http\\Controllers\\HamperController@seal"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/hampers/ship",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/HamperController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/hampers/ship",
+        "php": "App\\Http\\Controllers\\HamperController@ship"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/hampers/weigh",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/HamperController.php:25",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/hampers/weigh",
+        "php": "App\\Http\\Controllers\\HamperController@weigh"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/parcels",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ParcelFormController.php:13",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/parcels",
+        "php": "App\\Http\\Controllers\\ParcelFormController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/parcels/open",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ParcelFormController.php:28",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/parcels/open",
+        "php": "App\\Http\\Controllers\\ParcelFormController@open"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/satchels",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SatchelController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/satchels",
+        "php": "App\\Http\\Controllers\\SatchelController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/satchels/carry",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SatchelController.php:60",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/satchels/carry",
+        "php": "App\\Http\\Controllers\\SatchelController@carry"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/satchels/open",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SatchelController.php:20",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/satchels/open",
+        "php": "App\\Http\\Controllers\\SatchelController@open"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/satchels/send",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SatchelController.php:52",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/satchels/send",
+        "php": "App\\Http\\Controllers\\SatchelController@send"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/satchels/wear",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SatchelController.php:28",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/satchels/wear",
+        "php": "App\\Http\\Controllers\\SatchelController@wear"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/shelves",
       "status": "generated",
       "file": "routes/api.go",
@@ -1380,6 +2112,18 @@
         "body": "translated",
         "diff_key": "POST api/shelves",
         "php": "App\\Http\\Controllers\\ShelfController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/shelves/{shelf}/books",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BookIntakeController.php:70",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/shelves/{shelf}/books",
+        "php": "App\\Http\\Controllers\\BookIntakeController@shelve"
       }
     },
     {
@@ -1480,6 +2224,69 @@
     },
     {
       "kind": "route",
+      "id": "route:POST stops",
+      "status": "generated",
+      "file": "routes/web.go",
+      "source": "app/Http/Controllers/StopController.php:28",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST stops",
+        "php": "App\\Http\\Controllers\\StopController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/bands/{band}/given",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:24",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/bands/{band}/given",
+        "php": "App\\Http\\Controllers\\BandController@given",
+        "stops_after_write": [
+          "app/Http/Controllers/BandController.php:28: a stored `bands.formed_on` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/bands/{band}/skills",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:17",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/bands/{band}/skills",
+        "php": "App\\Http\\Controllers\\BandController@sync"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/bands/{band}/together",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:75",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/bands/{band}/together",
+        "php": "App\\Http\\Controllers\\BandController@together"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/bands/{band}/trainings",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/BandController.php:85",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/bands/{band}/trainings",
+        "php": "App\\Http\\Controllers\\BandController@train"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:PUT api/chests/{chest}",
       "status": "generated",
       "file": "routes/api.go",
@@ -1500,6 +2307,57 @@
         "body": "translated",
         "diff_key": "PUT api/chests/{chest}/move",
         "php": "App\\Http\\Controllers\\ChestController@move"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/panniers/{pannier}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SatchelController.php:44",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/panniers/{pannier}",
+        "php": "App\\Http\\Controllers\\SatchelController@swap"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/panniers/{pannier}/strap",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SatchelController.php:68",
+      "details": {
+        "body": "stub",
+        "diff_key": "PUT api/panniers/{pannier}/strap",
+        "php": "App\\Http\\Controllers\\SatchelController@strap"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/parcels/{parcel}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ParcelFormController.php:21",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/parcels/{parcel}",
+        "php": "App\\Http\\Controllers\\ParcelFormController@change"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/satchels/{satchel}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SatchelController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/satchels/{satchel}",
+        "php": "App\\Http\\Controllers\\SatchelController@change"
       }
     },
     {
@@ -1548,6 +2406,207 @@
       "details": {
         "expressions": 3,
         "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@add",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:53",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@attach",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:46",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/BandController.php:50: a stored `bands.formed_on` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@clear",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:31",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@day",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/BandController.php:92 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a model field of an unsupported type",
+          "location": "app/Http/Controllers/BandController.php:92",
+          "evidence": "`Band::formed_on`"
+        }
+      ],
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:90",
+      "details": {
+        "cut": "app/Http/Controllers/BandController.php:92",
+        "cut_reason": "gap",
+        "expressions": 12,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@detach",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:60",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@given",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:24",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/BandController.php:28: a stored `bands.formed_on` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@index",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:12",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@keep",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:36",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@leave",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:65",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@none",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:70",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@sync",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:17",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 17,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@together",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:75",
+      "details": {
+        "expressions": 19,
+        "expressions_translated": 19,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@toggle",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:41",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BandController@train",
+      "status": "generated",
+      "file": "handlers/band_controller.go",
+      "source": "app/Http/Controllers/BandController.php:85",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
         "methods": 1,
         "methods_translated": 1
       }
@@ -1658,12 +2717,12 @@
         {
           "class": "not_yet",
           "construct": "read of a column a create() wasn't given",
-          "location": "app/Http/Controllers/BookIntakeController.php:40",
+          "location": "app/Http/Controllers/BookIntakeController.php:42",
           "evidence": "`Book::stock`: null in PHP, the table's default here"
         }
       ],
       "file": "handlers/book_intake_controller.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:36",
+      "source": "app/Http/Controllers/BookIntakeController.php:38",
       "details": {
         "expressions": 15,
         "expressions_translated": 0,
@@ -1682,12 +2741,12 @@
         {
           "class": "not_yet",
           "construct": "condition that isn't a boolean",
-          "location": "app/Http/Controllers/BookIntakeController.php:29",
+          "location": "app/Http/Controllers/BookIntakeController.php:31",
           "evidence": "PHP truthiness of a non-boolean value"
         }
       ],
       "file": "handlers/book_intake_controller.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:26",
+      "source": "app/Http/Controllers/BookIntakeController.php:28",
       "details": {
         "expressions": 20,
         "expressions_translated": 0,
@@ -1700,7 +2759,7 @@
       "id": "handler:App\\Http\\Controllers\\BookIntakeController@change",
       "status": "generated",
       "file": "handlers/book_intake_controller.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:57",
+      "source": "app/Http/Controllers/BookIntakeController.php:59",
       "details": {
         "expressions": 16,
         "expressions_translated": 16,
@@ -1713,7 +2772,7 @@
       "id": "handler:App\\Http\\Controllers\\BookIntakeController@given",
       "status": "generated",
       "file": "handlers/book_intake_controller.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:43",
+      "source": "app/Http/Controllers/BookIntakeController.php:45",
       "details": {
         "expressions": 19,
         "expressions_translated": 19,
@@ -1732,12 +2791,12 @@
         {
           "class": "not_yet",
           "construct": "read of a column a create() wasn't given",
-          "location": "app/Http/Controllers/BookIntakeController.php:54",
+          "location": "app/Http/Controllers/BookIntakeController.php:56",
           "evidence": "`Book::copies`: null in PHP, the table's default here"
         }
       ],
       "file": "handlers/book_intake_controller.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:50",
+      "source": "app/Http/Controllers/BookIntakeController.php:52",
       "details": {
         "expressions": 13,
         "expressions_translated": 0,
@@ -1756,12 +2815,12 @@
         {
           "class": "not_yet",
           "construct": "read of a column a create() wasn't given",
-          "location": "app/Http/Controllers/BookIntakeController.php:23",
+          "location": "app/Http/Controllers/BookIntakeController.php:25",
           "evidence": "`Book::copies`: null in PHP, the table's default here"
         }
       ],
       "file": "handlers/book_intake_controller.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:19",
+      "source": "app/Http/Controllers/BookIntakeController.php:21",
       "details": {
         "expressions": 17,
         "expressions_translated": 0,
@@ -1771,10 +2830,36 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookIntakeController@refile",
+      "status": "generated",
+      "file": "handlers/book_intake_controller.go",
+      "source": "app/Http/Controllers/BookIntakeController.php:81",
+      "details": {
+        "expressions": 31,
+        "expressions_translated": 31,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookIntakeController@shelve",
+      "status": "generated",
+      "file": "handlers/book_intake_controller.go",
+      "source": "app/Http/Controllers/BookIntakeController.php:70",
+      "details": {
+        "expressions": 51,
+        "expressions_translated": 51,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\BookIntakeController@store",
       "status": "generated",
       "file": "handlers/book_intake_controller.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:12",
+      "source": "app/Http/Controllers/BookIntakeController.php:14",
       "details": {
         "expressions": 10,
         "expressions_translated": 10,
@@ -1791,6 +2876,62 @@
       "details": {
         "expressions": 13,
         "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookPageController@busy",
+      "status": "generated",
+      "file": "handlers/book_page_controller.go",
+      "source": "app/Http/Controllers/BookPageController.php:80",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookPageController@counted",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: withCount() whose JSON has another order than PHP's"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "withCount() whose JSON has another order than PHP's",
+          "location": "app/Http/Controllers/BookPageController.php:77",
+          "evidence": "`Shelf`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/BookPageController.php:77",
+          "evidence": "`$cognate_paginator`"
+        }
+      ],
+      "file": "handlers/book_page_controller.go",
+      "source": "app/Http/Controllers/BookPageController.php:75",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookPageController@found",
+      "status": "generated",
+      "file": "handlers/book_page_controller.go",
+      "source": "app/Http/Controllers/BookPageController.php:46",
+      "details": {
+        "expressions": 56,
+        "expressions_translated": 56,
         "methods": 1,
         "methods_translated": 1
       }
@@ -1817,6 +2958,19 @@
       "details": {
         "expressions": 15,
         "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookPageController@like",
+      "status": "generated",
+      "file": "handlers/book_page_controller.go",
+      "source": "app/Http/Controllers/BookPageController.php:62",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 37,
         "methods": 1,
         "methods_translated": 1
       }
@@ -2187,6 +3341,141 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\HamperController@book",
+      "status": "partial",
+      "reasons": [
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text written to a date column in a form only strtotime() reads",
+          "location": "app/Http/Controllers/HamperController.php:58",
+          "evidence": "`created_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads `Y-m-d`, `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z`/offset, as PHP stores them (the text's own wall time), and answers 501 for other text"
+        }
+      ],
+      "file": "handlers/hamper_controller.go",
+      "source": "app/Http/Controllers/HamperController.php:54",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 32,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\HamperController@crew",
+      "status": "generated",
+      "file": "handlers/hamper_controller.go",
+      "source": "app/Http/Controllers/HamperController.php:45",
+      "details": {
+        "expressions": 27,
+        "expressions_translated": 27,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\HamperController@pack",
+      "status": "generated",
+      "file": "handlers/hamper_controller.go",
+      "source": "app/Http/Controllers/HamperController.php:72",
+      "details": {
+        "expressions": 31,
+        "expressions_translated": 31,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/HamperController.php:76: a value for an integer column that isn't written as a whole number"
+        ]
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\HamperController@recheck",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: validate() after a write"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "validate() after a write",
+          "location": "app/Http/Controllers/HamperController.php:85",
+          "evidence": "a value the rules answer 501 for would leave what was written before it; validating before the first write is translated"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/HamperController.php:86",
+          "evidence": "`$more`"
+        }
+      ],
+      "file": "handlers/hamper_controller.go",
+      "source": "app/Http/Controllers/HamperController.php:81",
+      "details": {
+        "expressions": 35,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\HamperController@seal",
+      "status": "generated",
+      "file": "handlers/hamper_controller.go",
+      "source": "app/Http/Controllers/HamperController.php:63",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\HamperController@ship",
+      "status": "generated",
+      "file": "handlers/hamper_controller.go",
+      "source": "app/Http/Controllers/HamperController.php:36",
+      "details": {
+        "expressions": 35,
+        "expressions_translated": 35,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\HamperController@store",
+      "status": "generated",
+      "file": "handlers/hamper_controller.go",
+      "source": "app/Http/Controllers/HamperController.php:16",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 37,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\HamperController@weigh",
+      "status": "generated",
+      "file": "handlers/hamper_controller.go",
+      "source": "app/Http/Controllers/HamperController.php:25",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 33,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\HookController@knot",
       "status": "generated",
       "file": "handlers/hook_controller.go",
@@ -2305,15 +3594,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@aboard",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "dynamic",
-          "construct": "compact()",
-          "location": "app/Http/Controllers/LedgerController.php:97",
-          "evidence": "`compact('barge')`: builds an array from variable names given as strings"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/ledger_controller.go",
       "source": "app/Http/Controllers/LedgerController.php:95",
       "details": {
@@ -2365,15 +3646,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@barge",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "dynamic",
-          "construct": "compact()",
-          "location": "app/Http/Controllers/LedgerController.php:22",
-          "evidence": "`compact('barge')`: builds an array from variable names given as strings"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/ledger_controller.go",
       "source": "app/Http/Controllers/LedgerController.php:20",
       "details": {
@@ -2386,15 +3659,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@counted",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "dynamic",
-          "construct": "compact()",
-          "location": "app/Http/Controllers/LedgerController.php:114",
-          "evidence": "`compact('barges')`: builds an array from variable names given as strings"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/ledger_controller.go",
       "source": "app/Http/Controllers/LedgerController.php:110",
       "details": {
@@ -2407,15 +3672,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@crews",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "dynamic",
-          "construct": "compact()",
-          "location": "app/Http/Controllers/LedgerController.php:87",
-          "evidence": "`compact('crews')`: builds an array from variable names given as strings"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/ledger_controller.go",
       "source": "app/Http/Controllers/LedgerController.php:83",
       "details": {
@@ -2491,15 +3748,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@loaded",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "dynamic",
-          "construct": "compact()",
-          "location": "app/Http/Controllers/LedgerController.php:66",
-          "evidence": "`compact('barge')`: builds an array from variable names given as strings"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/ledger_controller.go",
       "source": "app/Http/Controllers/LedgerController.php:62",
       "details": {
@@ -2512,15 +3761,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@moored",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "dynamic",
-          "construct": "compact()",
-          "location": "app/Http/Controllers/LedgerController.php:54",
-          "evidence": "`compact('barge')`: builds an array from variable names given as strings"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/ledger_controller.go",
       "source": "app/Http/Controllers/LedgerController.php:52",
       "details": {
@@ -2671,6 +3912,172 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParcelCountController@all",
+      "status": "generated",
+      "file": "handlers/parcel_count_controller.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:12",
+      "details": {
+        "expressions": 38,
+        "expressions_translated": 38,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParcelCountController@chosen",
+      "status": "generated",
+      "file": "handlers/parcel_count_controller.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:41",
+      "details": {
+        "expressions": 70,
+        "expressions_translated": 70,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParcelCountController@depot",
+      "status": "generated",
+      "file": "handlers/parcel_count_controller.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:69",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 37,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParcelCountController@listed",
+      "status": "generated",
+      "file": "handlers/parcel_count_controller.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:86",
+      "details": {
+        "expressions": 23,
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParcelCountController@loaded",
+      "status": "generated",
+      "file": "handlers/parcel_count_controller.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:81",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParcelCountController@odd",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: grouped where() of another shape"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "grouped where() of another shape",
+          "location": "app/Http/Controllers/ParcelCountController.php:63",
+          "evidence": "`->where()` in the group"
+        },
+        {
+          "class": "not_yet",
+          "construct": "local scope that starts with an `or`",
+          "location": "app/Http/Controllers/ParcelCountController.php:64",
+          "evidence": "`scopeElse`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ParcelCountController.php:66",
+          "evidence": "`$tangled`"
+        }
+      ],
+      "file": "handlers/parcel_count_controller.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:61",
+      "details": {
+        "expressions": 20,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParcelCountController@scoped",
+      "status": "generated",
+      "file": "handlers/parcel_count_controller.go",
+      "source": "app/Http/Controllers/ParcelCountController.php:27",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 32,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParcelFormController@change",
+      "status": "generated",
+      "file": "handlers/parcel_form_controller.go",
+      "source": "app/Http/Controllers/ParcelFormController.php:21",
+      "details": {
+        "expressions": 45,
+        "expressions_translated": 45,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParcelFormController@open",
+      "status": "generated",
+      "file": "handlers/parcel_form_controller.go",
+      "source": "app/Http/Controllers/ParcelFormController.php:28",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParcelFormController@show",
+      "status": "generated",
+      "file": "handlers/parcel_form_controller.go",
+      "source": "app/Http/Controllers/ParcelFormController.php:35",
+      "details": {
+        "expressions": 16,
+        "expressions_translated": 16,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParcelFormController@store",
+      "status": "generated",
+      "file": "handlers/parcel_form_controller.go",
+      "source": "app/Http/Controllers/ParcelFormController.php:13",
+      "details": {
+        "expressions": 43,
+        "expressions_translated": 43,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\PinController@show",
       "status": "generated",
       "file": "handlers/pin_controller.go",
@@ -2756,6 +4163,136 @@
       "details": {
         "expressions": 3,
         "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SatchelController@carry",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/SatchelController.php:63 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model that hides a relation loaded on it",
+          "location": "app/Http/Controllers/SatchelController.php:65",
+          "evidence": "`Satchel::depot`: PHP leaves out a relation `$hidden` names, or `$visible` doesn't; the generated model shows each one loaded"
+        }
+      ],
+      "file": "handlers/satchel_controller.go",
+      "source": "app/Http/Controllers/SatchelController.php:60",
+      "details": {
+        "cut": "app/Http/Controllers/SatchelController.php:63",
+        "cut_reason": "write",
+        "expressions": 22,
+        "expressions_translated": 17,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SatchelController@change",
+      "status": "generated",
+      "file": "handlers/satchel_controller.go",
+      "source": "app/Http/Controllers/SatchelController.php:36",
+      "details": {
+        "expressions": 19,
+        "expressions_translated": 19,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SatchelController@open",
+      "status": "generated",
+      "file": "handlers/satchel_controller.go",
+      "source": "app/Http/Controllers/SatchelController.php:20",
+      "details": {
+        "expressions": 19,
+        "expressions_translated": 19,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SatchelController@send",
+      "status": "generated",
+      "file": "handlers/satchel_controller.go",
+      "source": "app/Http/Controllers/SatchelController.php:52",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 22,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SatchelController@store",
+      "status": "generated",
+      "file": "handlers/satchel_controller.go",
+      "source": "app/Http/Controllers/SatchelController.php:12",
+      "details": {
+        "expressions": 21,
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SatchelController@strap",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/SatchelController.php:71 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model that hides a relation loaded on it",
+          "location": "app/Http/Controllers/SatchelController.php:73",
+          "evidence": "`Pannier::depot`: PHP leaves out a relation `$hidden` names, or `$visible` doesn't; the generated model shows each one loaded"
+        }
+      ],
+      "file": "handlers/satchel_controller.go",
+      "source": "app/Http/Controllers/SatchelController.php:68",
+      "details": {
+        "cut": "app/Http/Controllers/SatchelController.php:71",
+        "cut_reason": "write",
+        "expressions": 21,
+        "expressions_translated": 16,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SatchelController@swap",
+      "status": "generated",
+      "file": "handlers/satchel_controller.go",
+      "source": "app/Http/Controllers/SatchelController.php:44",
+      "details": {
+        "expressions": 19,
+        "expressions_translated": 19,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SatchelController@wear",
+      "status": "generated",
+      "file": "handlers/satchel_controller.go",
+      "source": "app/Http/Controllers/SatchelController.php:28",
+      "details": {
+        "expressions": 21,
+        "expressions_translated": 21,
         "methods": 1,
         "methods_translated": 1
       }
@@ -2957,6 +4494,32 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StopController@stop",
+      "status": "generated",
+      "file": "handlers/stop_controller.go",
+      "source": "app/Http/Controllers/StopController.php:7",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StopController@store",
+      "status": "generated",
+      "file": "handlers/stop_controller.go",
+      "source": "app/Http/Controllers/StopController.php:28",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\StrictController@show",
       "status": "generated",
       "file": "handlers/strict_controller.go",
@@ -2996,6 +4559,175 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@asked",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:50",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@askedFound",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:60",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@askedShelf",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:55",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@below",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:26",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@bound",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:77",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@either",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:31",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@found",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:36",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@listed",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:67",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@maybe",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:72",
+      "details": {
+        "expressions": 16,
+        "expressions_translated": 16,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@other",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:21",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@same",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:11",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@shelf",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:16",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TextKeyController@sure",
+      "status": "generated",
+      "file": "handlers/text_key_controller.go",
+      "source": "app/Http/Controllers/TextKeyController.php:43",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:Closure (routes/plain.php:54)",
       "status": "generated",
       "file": "handlers/closures.go",
@@ -3005,6 +4737,19 @@
         "expressions_translated": 3,
         "methods": 1,
         "methods_translated": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BandSyncInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-17` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/band_controller_inputs.go",
+      "source": "app/Http/Controllers/BandController.php:19",
+      "details": {
+        "fields": 1
       }
     },
     {
@@ -3090,10 +4835,36 @@
       "id": "input:BookIntakeChangeInput",
       "status": "generated",
       "reasons": [
-        "authorization from decision `D-16` (fixture at 2026-12-24): anyone"
+        "authorization from decision `D-18` (fixture at 2026-12-24): anyone"
       ],
       "file": "inputs/book_intake_controller_inputs.go",
-      "source": "app/Http/Controllers/BookIntakeController.php:59",
+      "source": "app/Http/Controllers/BookIntakeController.php:61",
+      "details": {
+        "fields": 3
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BookIntakeRefileInput",
+      "status": "generated",
+      "reasons": [
+        "the app's `App\\Http\\Requests\\BookShelveRequest::authorize()` answers (app/Http/Requests/BookShelveRequest.php:9)"
+      ],
+      "file": "inputs/book_intake_controller_inputs.go",
+      "source": "app/Http/Requests/BookShelveRequest.php:14",
+      "details": {
+        "fields": 3
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BookIntakeShelveInput",
+      "status": "generated",
+      "reasons": [
+        "the app's `App\\Http\\Requests\\BookShelveRequest::authorize()` answers (app/Http/Requests/BookShelveRequest.php:9)"
+      ],
+      "file": "inputs/book_intake_controller_inputs.go",
+      "source": "app/Http/Requests/BookShelveRequest.php:14",
       "details": {
         "fields": 3
       }
@@ -3142,10 +4913,127 @@
       "id": "input:FlashStoreInput",
       "status": "generated",
       "reasons": [
-        "authorization from decision `D-9` (fixture at 2026-12-23): anyone"
+        "authorization from decision `D-16` (fixture at 2026-12-23): anyone"
       ],
       "file": "inputs/flash_controller_inputs.go",
       "source": "app/Http/Controllers/FlashController.php:63",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:HamperBookInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-23` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/hamper_controller_inputs.go",
+      "source": "app/Http/Controllers/HamperController.php:56",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:HamperCrewInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-22` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/hamper_controller_inputs.go",
+      "source": "app/Http/Controllers/HamperController.php:47",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:HamperPackInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-25` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/hamper_controller_inputs.go",
+      "source": "app/Http/Controllers/HamperController.php:74",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:HamperRecheckInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-26` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/hamper_controller_inputs.go",
+      "source": "app/Http/Controllers/HamperController.php:83",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:HamperRecheckInput2",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-27` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/hamper_controller_inputs.go",
+      "source": "app/Http/Controllers/HamperController.php:85",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:HamperSealInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-24` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/hamper_controller_inputs.go",
+      "source": "app/Http/Controllers/HamperController.php:65",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:HamperShipInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-21` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/hamper_controller_inputs.go",
+      "source": "app/Http/Controllers/HamperController.php:38",
+      "details": {
+        "fields": 3
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:HamperStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-19` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/hamper_controller_inputs.go",
+      "source": "app/Http/Controllers/HamperController.php:18",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:HamperWeighInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-20` (fixture at 2026-12-23): anyone"
+      ],
+      "file": "inputs/hamper_controller_inputs.go",
+      "source": "app/Http/Controllers/HamperController.php:27",
       "details": {
         "fields": 2
       }
@@ -3165,6 +5053,32 @@
     },
     {
       "kind": "input",
+      "id": "input:ParcelFormChangeInput",
+      "status": "generated",
+      "reasons": [
+        "the app's `App\\Http\\Requests\\ParcelChangeRequest::authorize()` answers (app/Http/Requests/ParcelChangeRequest.php:11)"
+      ],
+      "file": "inputs/parcel_form_controller_inputs.go",
+      "source": "app/Http/Requests/ParcelChangeRequest.php:16",
+      "details": {
+        "fields": 4
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:ParcelFormStoreInput",
+      "status": "generated",
+      "reasons": [
+        "the app's `App\\Http\\Requests\\ParcelStoreRequest::authorize()` answers (app/Http/Requests/ParcelStoreRequest.php:11)"
+      ],
+      "file": "inputs/parcel_form_controller_inputs.go",
+      "source": "app/Http/Requests/ParcelStoreRequest.php:16",
+      "details": {
+        "fields": 4
+      }
+    },
+    {
+      "kind": "input",
       "id": "input:RaftShowInput",
       "status": "generated",
       "reasons": [
@@ -3174,6 +5088,110 @@
       "source": "app/Http/Controllers/RaftController.php:11",
       "details": {
         "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SatchelCarryInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-34` (fixture at 2026-12-24): anyone"
+      ],
+      "file": "inputs/satchel_controller_inputs.go",
+      "source": "app/Http/Controllers/SatchelController.php:62",
+      "details": {
+        "fields": 4
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SatchelChangeInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-31` (fixture at 2026-12-24): anyone"
+      ],
+      "file": "inputs/satchel_controller_inputs.go",
+      "source": "app/Http/Controllers/SatchelController.php:38",
+      "details": {
+        "fields": 4
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SatchelOpenInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-29` (fixture at 2026-12-24): anyone"
+      ],
+      "file": "inputs/satchel_controller_inputs.go",
+      "source": "app/Http/Controllers/SatchelController.php:22",
+      "details": {
+        "fields": 3
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SatchelSendInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-33` (fixture at 2026-12-24): anyone"
+      ],
+      "file": "inputs/satchel_controller_inputs.go",
+      "source": "app/Http/Controllers/SatchelController.php:54",
+      "details": {
+        "fields": 4
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SatchelStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-28` (fixture at 2026-12-24): anyone"
+      ],
+      "file": "inputs/satchel_controller_inputs.go",
+      "source": "app/Http/Controllers/SatchelController.php:14",
+      "details": {
+        "fields": 4
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SatchelStrapInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-35` (fixture at 2026-12-24): anyone"
+      ],
+      "file": "inputs/satchel_controller_inputs.go",
+      "source": "app/Http/Controllers/SatchelController.php:70",
+      "details": {
+        "fields": 4
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SatchelSwapInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-32` (fixture at 2026-12-24): anyone"
+      ],
+      "file": "inputs/satchel_controller_inputs.go",
+      "source": "app/Http/Controllers/SatchelController.php:46",
+      "details": {
+        "fields": 4
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SatchelWearInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-30` (fixture at 2026-12-24): anyone"
+      ],
+      "file": "inputs/satchel_controller_inputs.go",
+      "source": "app/Http/Controllers/SatchelController.php:30",
+      "details": {
+        "fields": 4
       }
     },
     {
@@ -3252,6 +5270,32 @@
     },
     {
       "kind": "service",
+      "id": "service:App\\Enums\\Binding",
+      "status": "generated",
+      "file": "services/enums.go",
+      "source": "app/Enums/Binding.php:5",
+      "details": {
+        "expressions": 0,
+        "expressions_translated": 0,
+        "methods": 0,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Enums\\ParcelState",
+      "status": "generated",
+      "file": "services/enums.go",
+      "source": "app/Enums/ParcelState.php:5",
+      "details": {
+        "expressions": 0,
+        "expressions_translated": 0,
+        "methods": 0,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "service",
       "id": "service:App\\Enums\\Rig",
       "status": "generated",
       "file": "services/enums.go",
@@ -3269,6 +5313,19 @@
       "status": "generated",
       "file": "services/enums.go",
       "source": "app/Enums/Stock.php:5",
+      "details": {
+        "expressions": 0,
+        "expressions_translated": 0,
+        "methods": 0,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Enums\\Wear",
+      "status": "generated",
+      "file": "services/enums.go",
+      "source": "app/Enums/Wear.php:5",
       "details": {
         "expressions": 0,
         "expressions_translated": 0,
@@ -3324,6 +5381,13 @@
   "needs_decision": [],
   "decided": [
     {
+      "unit": "input:BandSyncInput",
+      "decision": "D-17",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
       "unit": "input:BargeMoveInput",
       "decision": "D-5",
       "answer": "anyone",
@@ -3360,7 +5424,7 @@
     },
     {
       "unit": "input:BookIntakeChangeInput",
-      "decision": "D-16",
+      "decision": "D-18",
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-24"
@@ -3388,7 +5452,70 @@
     },
     {
       "unit": "input:FlashStoreInput",
-      "decision": "D-9",
+      "decision": "D-16",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:HamperBookInput",
+      "decision": "D-23",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:HamperCrewInput",
+      "decision": "D-22",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:HamperPackInput",
+      "decision": "D-25",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:HamperRecheckInput",
+      "decision": "D-26",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:HamperRecheckInput2",
+      "decision": "D-27",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:HamperSealInput",
+      "decision": "D-24",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:HamperShipInput",
+      "decision": "D-21",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:HamperStoreInput",
+      "decision": "D-19",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-23"
+    },
+    {
+      "unit": "input:HamperWeighInput",
+      "decision": "D-20",
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-23"
@@ -3406,6 +5533,62 @@
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-10"
+    },
+    {
+      "unit": "input:SatchelCarryInput",
+      "decision": "D-34",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24"
+    },
+    {
+      "unit": "input:SatchelChangeInput",
+      "decision": "D-31",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24"
+    },
+    {
+      "unit": "input:SatchelOpenInput",
+      "decision": "D-29",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24"
+    },
+    {
+      "unit": "input:SatchelSendInput",
+      "decision": "D-33",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24"
+    },
+    {
+      "unit": "input:SatchelStoreInput",
+      "decision": "D-28",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24"
+    },
+    {
+      "unit": "input:SatchelStrapInput",
+      "decision": "D-35",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24"
+    },
+    {
+      "unit": "input:SatchelSwapInput",
+      "decision": "D-32",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24"
+    },
+    {
+      "unit": "input:SatchelWearInput",
+      "decision": "D-30",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24"
     },
     {
       "unit": "input:ShelfRenameInput",
@@ -3438,12 +5621,6 @@
   ],
   "gaps": [
     {
-      "class": "dynamic",
-      "construct": "compact()",
-      "count": 6,
-      "first": "app/Http/Controllers/LedgerController.php:97"
-    },
-    {
       "class": "not_yet",
       "construct": "laravel-go: a route dispatcher",
       "count": 3,
@@ -3453,7 +5630,19 @@
       "class": "not_yet",
       "construct": "read of a column a create() wasn't given",
       "count": 3,
-      "first": "app/Http/Controllers/BookIntakeController.php:40"
+      "first": "app/Http/Controllers/BookIntakeController.php:42"
+    },
+    {
+      "class": "not_yet",
+      "construct": "undefined variable",
+      "count": 3,
+      "first": "app/Http/Controllers/BookPageController.php:77"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model that hides a relation loaded on it",
+      "count": 2,
+      "first": "app/Http/Controllers/SatchelController.php:65"
     },
     {
       "class": "not_yet",
@@ -3465,13 +5654,25 @@
       "class": "not_yet",
       "construct": "condition that isn't a boolean",
       "count": 1,
-      "first": "app/Http/Controllers/BookIntakeController.php:29"
+      "first": "app/Http/Controllers/BookIntakeController.php:31"
+    },
+    {
+      "class": "not_yet",
+      "construct": "grouped where() of another shape",
+      "count": 1,
+      "first": "app/Http/Controllers/ParcelCountController.php:63"
     },
     {
       "class": "not_yet",
       "construct": "laravel-go: config sections",
       "count": 1,
       "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "local scope that starts with an `or`",
+      "count": 1,
+      "first": "app/Http/Controllers/ParcelCountController.php:64"
     },
     {
       "class": "not_yet",
@@ -3487,9 +5688,33 @@
     },
     {
       "class": "not_yet",
+      "construct": "read of a model field of an unsupported type",
+      "count": 1,
+      "first": "app/Http/Controllers/BandController.php:92"
+    },
+    {
+      "class": "not_yet",
       "construct": "route parameter of an unsupported type",
       "count": 1,
       "first": "app/Http/Controllers/BargeController.php:47"
+    },
+    {
+      "class": "not_yet",
+      "construct": "text written to a date column in a form only strtotime() reads",
+      "count": 1,
+      "first": "app/Http/Controllers/HamperController.php:58"
+    },
+    {
+      "class": "not_yet",
+      "construct": "validate() after a write",
+      "count": 1,
+      "first": "app/Http/Controllers/HamperController.php:85"
+    },
+    {
+      "class": "not_yet",
+      "construct": "withCount() whose JSON has another order than PHP's",
+      "count": 1,
+      "first": "app/Http/Controllers/BookPageController.php:77"
     }
   ],
   "bridge": {
@@ -3507,18 +5732,36 @@
     }
   ],
   "warnings": [
+    "decision `D-17` (fixture at 2026-12-23) lets anyone submit `input:BandSyncInput`: an explicit human answer, never a default",
     "decision `D-4` (fixture at 2026-12-23) lets anyone submit `input:BargeRenameInput`: an explicit human answer, never a default",
     "decision `D-5` (fixture at 2026-12-23) lets anyone submit `input:BargeMoveInput`: an explicit human answer, never a default",
     "decision `D-8` (fixture at 2026-12-23) lets anyone submit `input:BargeRigInput`: an explicit human answer, never a default",
     "decision `D-7` (fixture at 2026-12-23) lets anyone submit `input:BargeSealInput`: an explicit human answer, never a default",
     "decision `D-6` (fixture at 2026-12-23) lets anyone submit `input:BargeWeighInput`: an explicit human answer, never a default",
-    "decision `D-16` (fixture at 2026-12-24) lets anyone submit `input:BookIntakeChangeInput`: an explicit human answer, never a default",
+    "decision `D-18` (fixture at 2026-12-24) lets anyone submit `input:BookIntakeChangeInput`: an explicit human answer, never a default",
     "decision `D-12` (fixture at 2026-12-23) lets anyone submit `input:ChestStoreInput`: an explicit human answer, never a default",
     "decision `D-13` (fixture at 2026-12-23) lets anyone submit `input:ChestUpdateInput`: an explicit human answer, never a default",
     "decision `D-14` (fixture at 2026-12-23) lets anyone submit `input:ChestMoveInput`: an explicit human answer, never a default",
-    "decision `D-9` (fixture at 2026-12-23) lets anyone submit `input:FlashStoreInput`: an explicit human answer, never a default",
+    "decision `D-16` (fixture at 2026-12-23) lets anyone submit `input:FlashStoreInput`: an explicit human answer, never a default",
+    "decision `D-19` (fixture at 2026-12-23) lets anyone submit `input:HamperStoreInput`: an explicit human answer, never a default",
+    "decision `D-23` (fixture at 2026-12-23) lets anyone submit `input:HamperBookInput`: an explicit human answer, never a default",
+    "decision `D-22` (fixture at 2026-12-23) lets anyone submit `input:HamperCrewInput`: an explicit human answer, never a default",
+    "decision `D-25` (fixture at 2026-12-23) lets anyone submit `input:HamperPackInput`: an explicit human answer, never a default",
+    "decision `D-26` (fixture at 2026-12-23) lets anyone submit `input:HamperRecheckInput`: an explicit human answer, never a default",
+    "decision `D-27` (fixture at 2026-12-23) lets anyone submit `input:HamperRecheckInput2`: an explicit human answer, never a default",
+    "decision `D-24` (fixture at 2026-12-23) lets anyone submit `input:HamperSealInput`: an explicit human answer, never a default",
+    "decision `D-21` (fixture at 2026-12-23) lets anyone submit `input:HamperShipInput`: an explicit human answer, never a default",
+    "decision `D-20` (fixture at 2026-12-23) lets anyone submit `input:HamperWeighInput`: an explicit human answer, never a default",
     "decision `D-15` (fixture at 2026-12-23) lets anyone submit `input:LedgerStoreInput`: an explicit human answer, never a default",
     "decision `D-1` (fixture at 2026-12-10) lets anyone submit `input:RaftShowInput`: an explicit human answer, never a default",
+    "decision `D-32` (fixture at 2026-12-24) lets anyone submit `input:SatchelSwapInput`: an explicit human answer, never a default",
+    "decision `D-35` (fixture at 2026-12-24) lets anyone submit `input:SatchelStrapInput`: an explicit human answer, never a default",
+    "decision `D-28` (fixture at 2026-12-24) lets anyone submit `input:SatchelStoreInput`: an explicit human answer, never a default",
+    "decision `D-34` (fixture at 2026-12-24) lets anyone submit `input:SatchelCarryInput`: an explicit human answer, never a default",
+    "decision `D-29` (fixture at 2026-12-24) lets anyone submit `input:SatchelOpenInput`: an explicit human answer, never a default",
+    "decision `D-33` (fixture at 2026-12-24) lets anyone submit `input:SatchelSendInput`: an explicit human answer, never a default",
+    "decision `D-30` (fixture at 2026-12-24) lets anyone submit `input:SatchelWearInput`: an explicit human answer, never a default",
+    "decision `D-31` (fixture at 2026-12-24) lets anyone submit `input:SatchelChangeInput`: an explicit human answer, never a default",
     "decision `D-10` (fixture at 2026-12-23) lets anyone submit `input:ShelfStoreInput`: an explicit human answer, never a default",
     "decision `D-11` (fixture at 2026-12-23) lets anyone submit `input:ShelfRenameInput`: an explicit human answer, never a default",
     "decision `D-2` (fixture at 2026-12-10) lets anyone submit `input:SkiffStoreInput`: an explicit human answer, never a default",

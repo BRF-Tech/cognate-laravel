@@ -433,14 +433,20 @@ pub fn fill_sent(
 ) {
     let v = names::ident(var);
     let _ = writeln!(s, "{ind}{{");
-    let mut dirty = Vec::new();
+    let mut dirty: Vec<String> = Vec::new();
     for (i, (f, e, c)) in sets.iter().enumerate() {
         match sent.iter().find(|(x, _)| x == f) {
             Some((_, has)) => {
+                // Set when a column before it changed.
+                let changed = crate::body::app::fill_changed(has)
+                    .and_then(|of| sets[..i].iter().position(|(x, _, _)| x == of));
+                let has = match changed {
+                    Some(at) => dirty[at].clone(),
+                    None => top(has),
+                };
                 let _ = writeln!(
                     s,
-                    "{ind}    let cognate_v{i} = if {} {{ Some({}) }} else {{ None }};",
-                    top(has),
+                    "{ind}    let cognate_v{i} = if {has} {{ Some({}) }} else {{ None }};",
                     top(e)
                 );
                 dirty.push(format!(

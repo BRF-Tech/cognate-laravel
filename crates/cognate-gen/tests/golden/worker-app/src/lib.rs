@@ -7,6 +7,7 @@
 pub mod console;
 pub mod console_php;
 pub mod cors;
+mod sqlite;
 pub mod http;
 pub mod http_client;
 pub mod php_hash;

@@ -43,10 +43,10 @@ pub async fn store() -> laravel::Result<Response> {
 /// - query on a relation of this kind at app/Http/Controllers/NoteController.php:65
 /// - ->…->delete() at app/Http/Controllers/NoteController.php:65
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn destroy(Params(note_key): Params<i64>) -> laravel::Result<Response> {
-    let note = match Note::find(note_key).await? {
+pub async fn destroy(Params(note_key): Params<String>) -> laravel::Result<Response> {
+    let note = match Note::query().filter(Note::id.eq(crate::php::int_key(note_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NoteController.php:65, isn't translated (see cognate/report.json)"));
 }
@@ -56,10 +56,10 @@ pub async fn destroy(Params(note_key): Params<i64>) -> laravel::Result<Response>
 /// Routes: `GET|HEAD api/notes/{note}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn show(Params(note_key): Params<i64>) -> laravel::Result<Response> {
-    let note = match Note::find(note_key).await? {
+pub async fn show(Params(note_key): Params<String>) -> laravel::Result<Response> {
+    let note = match Note::query().filter(Note::id.eq(crate::php::int_key(note_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&({
         let mut loaded = note.clone();
@@ -76,10 +76,10 @@ pub async fn show(Params(note_key): Params<i64>) -> laravel::Result<Response> {
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - query on a relation of this kind at app/Http/Controllers/NoteController.php:58
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update(Params(note_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let mut note = match Note::find(note_key).await? {
+pub async fn update(Params(note_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let mut note = match Note::query().filter(Note::id.eq(crate::php::int_key(note_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key.clone()))),
     };
     let data = crate::http::rules::validate::<NoteUpdateInput>(&mut request, &[]).await?;
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NoteController.php:57, isn't translated (see cognate/report.json)"));
@@ -95,10 +95,10 @@ pub async fn update(Params(note_key): Params<i64>, mut request: laravel::http::R
 /// - ->getClientOriginalName() at app/Http/Controllers/NoteController.php:75
 /// - undefined variable at app/Http/Controllers/NoteController.php:83
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn attach(Params(note_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let note = match Note::find(note_key).await? {
+pub async fn attach(Params(note_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let note = match Note::query().filter(Note::id.eq(crate::php::int_key(note_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key.clone()))),
     };
     let cognate_valid0 = crate::http::rules::validate::<NoteAttachInput>(&mut request, &[]).await?;
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NoteController.php:74, isn't translated (see cognate/report.json)"));
@@ -109,10 +109,10 @@ pub async fn attach(Params(note_key): Params<i64>, mut request: laravel::http::R
 /// Routes: `POST api/notes/{note}/preview`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn preview(Params(note_key): Params<i64>) -> laravel::Result<Response> {
-    let note = match Note::find(note_key).await? {
+pub async fn preview(Params(note_key): Params<String>) -> laravel::Result<Response> {
+    let note = match Note::query().filter(Note::id.eq(crate::php::int_key(note_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key.clone()))),
     };
     let response = crate::http_client::Pending::new("POST", "https://preview.test/notes".to_owned()).header("X-Note", Some(note.id.to_string()), false).data(serde_json::json!({ "title": (crate::php::json_leaf(&(note.title.clone()))?) }))?.send().await?;
     Ok(Json(serde_json::json!({ "status": (crate::php::json_finite(&(response.status()))?), "body": (crate::php::json_finite(&(response.body()))?) })).checked()?.into_response())

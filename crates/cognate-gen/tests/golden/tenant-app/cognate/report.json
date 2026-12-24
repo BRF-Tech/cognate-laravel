@@ -27,8 +27,8 @@
   "summary": {
     "units": 551,
     "by_status": {
-      "generated": 201,
-      "kept-in-PHP": 20,
+      "generated": 202,
+      "kept-in-PHP": 19,
       "partial": 330
     },
     "by_kind": {
@@ -60,8 +60,8 @@
         "partial": 1
       },
       "model": {
-        "generated": 33,
-        "kept-in-PHP": 20,
+        "generated": 34,
+        "kept-in-PHP": 19,
         "partial": 14
       },
       "route": {
@@ -931,11 +931,13 @@
     {
       "kind": "model",
       "id": "model:App\\Models\\Poleyn",
-      "status": "kept-in-PHP",
-      "reasons": [
-        "it carries attribute `Illuminate\\Database\\Eloquent\\Attributes\\Scope` on `plain()`, which the generator doesn't read exactly"
-      ],
-      "source": "app/Models/Poleyn.php"
+      "status": "generated",
+      "file": "src/models/poleyn.rs",
+      "source": "app/Models/Poleyn.php",
+      "details": {
+        "fields": 2,
+        "relations": 0
+      }
     },
     {
       "kind": "model",

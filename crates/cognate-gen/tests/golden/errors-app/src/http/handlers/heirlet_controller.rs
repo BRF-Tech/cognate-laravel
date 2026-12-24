@@ -286,10 +286,10 @@ pub async fn query_note(Params(id_text): Params<String>) -> laravel::Result<Resp
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute set on an `encrypted` column at app/Http/Controllers/HeirletController.php:97
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_note(Params(heirlet_key): Params<i64>) -> laravel::Result<Response> {
-    let heirlet = match Heirlet::find(heirlet_key).await? {
+pub async fn save_note(Params(heirlet_key): Params<String>) -> laravel::Result<Response> {
+    let heirlet = match Heirlet::query().filter(Heirlet::id.eq(crate::php::int_key(heirlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeirletController.php:97, isn't translated (see cognate/report.json)"));
 }
@@ -302,10 +302,10 @@ pub async fn save_note(Params(heirlet_key): Params<i64>) -> laravel::Result<Resp
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - attribute set on an `encrypted` column at app/Http/Controllers/HeirletController.php:130
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_note_same(Params(heirlet_key): Params<i64>) -> laravel::Result<Response> {
-    let heirlet = match Heirlet::find(heirlet_key).await? {
+pub async fn save_note_same(Params(heirlet_key): Params<String>) -> laravel::Result<Response> {
+    let heirlet = match Heirlet::query().filter(Heirlet::id.eq(crate::php::int_key(heirlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key.clone()))),
     };
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeirletController.php:130, isn't translated (see cognate/report.json)"));
 }
@@ -315,10 +315,10 @@ pub async fn save_note_same(Params(heirlet_key): Params<i64>) -> laravel::Result
 /// Routes: `POST heirlets/{heirlet}/save-pin`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save_pin(Params(heirlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut heirlet = match Heirlet::find(heirlet_key).await? {
+pub async fn save_pin(Params(heirlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut heirlet = match Heirlet::query().filter(Heirlet::id.eq(crate::php::int_key(heirlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key.clone()))),
     };
     let cognate_was_heirlet_hpin = heirlet.hpin.clone();
     heirlet.hpin = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);
@@ -336,10 +336,10 @@ pub async fn save_pin(Params(heirlet_key): Params<i64>) -> laravel::Result<Respo
 /// Routes: `POST heirlets/{heirlet}/save-pin-same`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save_pin_same(Params(heirlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut heirlet = match Heirlet::find(heirlet_key).await? {
+pub async fn save_pin_same(Params(heirlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut heirlet = match Heirlet::query().filter(Heirlet::id.eq(crate::php::int_key(heirlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key.clone()))),
     };
     let cognate_was_heirlet_hpin = heirlet.hpin.clone();
     heirlet.hpin = match crate::php::hash_text_opt(heirlet.hpin.clone()) { Some(cognate_text) => Some(crate::php::hashed_cast(&cognate_text).await?), None => None };
@@ -357,10 +357,10 @@ pub async fn save_pin_same(Params(heirlet_key): Params<i64>) -> laravel::Result<
 /// Routes: `POST heirlets/{heirlet}/save-pin-same-plain`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save_pin_same_plain(Params(heirlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut heirlet = match Heirlet::find(heirlet_key).await? {
+pub async fn save_pin_same_plain(Params(heirlet_key): Params<String>) -> laravel::Result<Response> {
+    let mut heirlet = match Heirlet::query().filter(Heirlet::id.eq(crate::php::int_key(heirlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key.clone()))),
     };
     let cognate_was_heirlet_hpin = heirlet.hpin.clone();
     heirlet.hpin = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);

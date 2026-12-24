@@ -84,6 +84,80 @@ impl ValidatesRequest for MassDirectRowInput {
     }
 }
 
+/// From `$request->validate([...])` in `App\Http\Controllers\MassController@dirtyoneRow` (app/Http/Controllers/MassController.php:833).
+///
+/// cognate: needs_decision. Who may submit it can't be derived from the middleware of
+/// POST api/mass/dirtyone (no authentication middleware on the route; the method may check access itself). `authorize` refuses every request until a human decides; `anyone` is never
+/// a default.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
+#[laravel::input]
+pub struct MassDirtyoneRowInput {
+    pub name: Option<serde_json::Value>,
+    pub kind: Option<serde_json::Value>,
+    pub qty: Option<serde_json::Value>,
+    pub ok: Option<serde_json::Value>,
+}
+
+impl Input for MassDirtyoneRowInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+            ("kind", &[Rule::Text("nullable"), Rule::Text("string")]),
+            ("qty", &[Rule::Text("sometimes"), Rule::Text("integer")]),
+            ("ok", &[Rule::Text("boolean")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
+}
+
+impl ValidatesRequest for MassDirtyoneRowInput {
+    async fn authorize(_request: &Request) -> laravel::Result<bool> {
+        Ok(false)
+    }
+}
+
+/// From `$request->validate([...])` in `App\Http\Controllers\MassController@dirtytwoRow` (app/Http/Controllers/MassController.php:846).
+///
+/// cognate: needs_decision. Who may submit it can't be derived from the middleware of
+/// POST api/mass/dirtytwo (no authentication middleware on the route; the method may check access itself). `authorize` refuses every request until a human decides; `anyone` is never
+/// a default.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
+#[laravel::input]
+pub struct MassDirtytwoRowInput {
+    pub name: Option<serde_json::Value>,
+    pub kind: Option<serde_json::Value>,
+    pub qty: Option<serde_json::Value>,
+    pub ok: Option<serde_json::Value>,
+}
+
+impl Input for MassDirtytwoRowInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+            ("kind", &[Rule::Text("nullable"), Rule::Text("string")]),
+            ("qty", &[Rule::Text("sometimes"), Rule::Text("integer")]),
+            ("ok", &[Rule::Text("boolean")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
+}
+
+impl ValidatesRequest for MassDirtytwoRowInput {
+    async fn authorize(_request: &Request) -> laravel::Result<bool> {
+        Ok(false)
+    }
+}
+
 /// From `$request->validate([...])` in `App\Http\Controllers\MassController@fillsaveRow` (app/Http/Controllers/MassController.php:250).
 ///
 /// cognate: needs_decision. Who may submit it can't be derived from the middleware of
@@ -1753,6 +1827,43 @@ impl Input for MassUpdateopenRowInput {
 }
 
 impl ValidatesRequest for MassUpdateopenRowInput {
+    async fn authorize(_request: &Request) -> laravel::Result<bool> {
+        Ok(false)
+    }
+}
+
+/// From `$request->validate([...])` in `App\Http\Controllers\MassController@updateoptionsRow` (app/Http/Controllers/MassController.php:863).
+///
+/// cognate: needs_decision. Who may submit it can't be derived from the middleware of
+/// POST api/mass/updateoptions (no authentication middleware on the route; the method may check access itself). `authorize` refuses every request until a human decides; `anyone` is never
+/// a default.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
+#[laravel::input]
+pub struct MassUpdateoptionsRowInput {
+    pub name: Option<serde_json::Value>,
+    pub kind: Option<serde_json::Value>,
+    pub qty: Option<serde_json::Value>,
+    pub ok: Option<serde_json::Value>,
+}
+
+impl Input for MassUpdateoptionsRowInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("name", &[Rule::Text("required"), Rule::Text("string")]),
+            ("kind", &[Rule::Text("nullable"), Rule::Text("string")]),
+            ("qty", &[Rule::Text("sometimes"), Rule::Text("integer")]),
+            ("ok", &[Rule::Text("boolean")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
+}
+
+impl ValidatesRequest for MassUpdateoptionsRowInput {
     async fn authorize(_request: &Request) -> laravel::Result<bool> {
         Ok(false)
     }

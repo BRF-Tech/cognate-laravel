@@ -853,16 +853,6 @@ pub fn json_key_text(value: &serde_json::Value) -> Option<String> {
     }
 }
 
-/// A value from a PHP array as an integer key: `None` for null and for text that isn't one.
-pub fn json_key_int(value: &serde_json::Value) -> Option<i64> {
-    match value {
-        serde_json::Value::Number(n) => n.as_i64(),
-        serde_json::Value::String(s) => s.trim().parse().ok(),
-        serde_json::Value::Bool(b) => Some(i64::from(*b)),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod framework_class_tests {
     use super::*;

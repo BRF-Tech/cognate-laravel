@@ -12,9 +12,10 @@
 #![allow(dead_code)]
 
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use laravel::http::Request;
+use laravel::http::{Request, UploadedFile};
 use laravel::validation::regex::{Regex, bytes};
 use laravel::validation::{InvalidInput, ValidatesRequest, ValidationError};
 use serde_json::{Map, Value};
@@ -46,16 +47,16 @@ pub struct Rules<'a> {
     pub lines: Option<&'a str>,
 }
 
-/// An uploaded file under a rule key: `None` when laravel-rust takes it, else its messages.
-pub type Files = Vec<(&'static str, Option<Vec<String>>)>;
+/// The uploaded files under rule keys: the one laravel-rust took, or its messages.
+pub type Files = Vec<(&'static str, Result<UploadedFile, Vec<String>>)>;
 
 /// A `validate()` call: its rules, and the uploaded files laravel-rust read for it.
 pub trait Input: ValidatesRequest {
     const RULES: Rules<'static>;
     /// The keys whose rules ask for a file.
     const FILES: &'static [&'static str] = &[];
-    /// Those a file came under.
-    fn files(&self) -> Vec<&'static str> {
+    /// The files that came, with their keys.
+    fn files(&self) -> Vec<(&'static str, UploadedFile)> {
         Vec::new()
     }
 }
@@ -64,7 +65,7 @@ pub trait Input: ValidatesRequest {
 #[derive(Debug, Clone)]
 pub struct Valid {
     data: Map<String, Value>,
-    files: Vec<&'static str>,
+    files: BTreeMap<&'static str, UploadedFile>,
 }
 
 /// PHP's `$request->validate([...])`: who may submit it, the input as PHP's middleware leaves it,
@@ -89,7 +90,7 @@ where
             return Err(not_translated("the rules of a list of uploaded files"));
         }
         match request.validate::<T>().await {
-            Ok(valid) => files.extend(valid.files().into_iter().map(|key| (key, None))),
+            Ok(valid) => files.extend(valid.files().into_iter().map(|(key, file)| (key, Ok(file)))),
             Err(ValidationError::Failed(error)) => return Err(error),
             Err(ValidationError::Invalid(invalid)) => {
                 if T::FILES.len() > 1 {
@@ -97,7 +98,7 @@ where
                 }
                 for (key, messages) in invalid.errors() {
                     match T::FILES.iter().find(|file| *file == key) {
-                        Some(file) => files.push((file, Some(messages.clone()))),
+                        Some(file) => files.push((file, Err(messages.clone()))),
                         None => return Err(not_translated(format!("an uploaded file under a key whose rules ask for none: {key}"))),
                     }
                 }
@@ -107,7 +108,7 @@ where
     match check(rules, &data, &files, ignored).await? {
         Ok(data) => {
             // cognate: passed
-            Ok(Valid { data, files: files.into_iter().map(|(key, _)| key).collect() })
+            Ok(Valid { data, files: files.into_iter().filter_map(|(key, file)| Some((key, file.ok()?))).collect() })
         }
         Err(invalid) => {
             // cognate: refused
@@ -279,7 +280,7 @@ pub async fn check(
         }
         // The file's own messages, after the rules this file runs.
         if !(failed && (implicit_failed || v.has(key, &["bail"])))
-            && let Some((_, Some(messages))) = files.iter().find(|(k, _)| *k == key)
+            && let Some((_, Err(messages))) = files.iter().find(|(k, _)| *k == key)
         {
             for message in messages {
                 add(key, message.clone());
@@ -458,6 +459,17 @@ fn implicit(name: &str) -> bool {
     name == "filled" || ["required", "present", "missing", "accepted", "declined"].iter().any(|p| name == *p || name.starts_with(&format!("{p}_")) && name != "required_array_keys")
 }
 
+/// What `accepted` and `declined` take for a yes and a no.
+fn answers(value: &Value, yes: bool) -> bool {
+    match value {
+        Value::String(s) if yes => ["yes", "on", "1", "true"].contains(&s.as_str()),
+        Value::String(s) => ["no", "off", "0", "false"].contains(&s.as_str()),
+        Value::Bool(b) => *b == yes,
+        Value::Number(n) => n.as_i64() == Some(i64::from(yes)),
+        _ => false,
+    }
+}
+
 /// `Rule::enum()`, which has no name a text can call it by.
 const ENUM: &str = "enum";
 const WHOLE_ENUM: &str = "enum of ints";
@@ -548,12 +560,16 @@ impl Checker<'_> {
         if matches!(name, "" | "nullable" | "sometimes" | "bail") || !self.runs(key, name) {
             return Ok(None);
         }
-        if self.file(key) {
+        if let Some((_, sent)) = self.files.iter().find(|(k, _)| *k == key) {
             return match name {
                 "required" | "present" | "filled" => Ok(None),
                 // laravel-rust ran these two.
                 "file" => Ok(None),
                 "max" if rule.args.first().is_some_and(|a| digits(a)) => Ok(None),
+                "image" if rule.args.is_empty() => match sent {
+                    Ok(file) => Ok((!is_image(file)?).then_some(false)),
+                    Err(_) => Err(not_translated("the rule image of an uploaded file another rule refuses")),
+                },
                 _ => Err(not_translated(format!("the rule {name} of an uploaded file"))),
             };
         }
@@ -573,16 +589,11 @@ impl Checker<'_> {
             "required" => self.required(key),
             "present" => self.get(key).is_some(),
             "filled" => self.get(key).is_none() || self.required(key),
-            "accepted" | "declined" if args.is_empty() => {
-                let texts: [&str; 3] = if name == "accepted" { ["yes", "on", "1"] } else { ["no", "off", "0"] };
-                let yes = name == "accepted";
-                self.required(key)
-                    && match value {
-                        Value::String(s) => texts.contains(&s.as_str()) || *s == yes.to_string(),
-                        Value::Bool(b) => *b == yes,
-                        Value::Number(n) => n.as_i64() == Some(i64::from(yes)),
-                        _ => false,
-                    }
+            "accepted" | "declined" if args.is_empty() => answers(value, name == "accepted"),
+            "accepted_if" | "declined_if" => {
+                least(2)?;
+                !self.in_values(&args[0], self.get(&args[0]).unwrap_or(&null), &args[1..])?
+                    || answers(value, name == "accepted_if")
             }
             "required_with" | "required_without" | "required_with_all" | "required_without_all" => {
                 least(1)?;
@@ -782,17 +793,22 @@ impl Checker<'_> {
                 least(1)?;
                 !args.iter().filter_map(|a| self.get(a)).any(|other| identical(value, other))
             }
-            "digits" | "digits_between" => {
-                least(if name == "digits" { 1 } else { 2 })?;
+            "digits" | "digits_between" | "min_digits" | "max_digits" => {
+                least(if name == "digits_between" { 2 } else { 1 })?;
                 match value {
                     Value::String(_) | Value::Number(_) => {
                         let text = scalar(value)?.unwrap_or_default();
                         let bound = |a: &String| a.parse::<usize>().map_err(|_| gap("this argument"));
-                        let low = bound(&args[0])?;
-                        let high = if name == "digits" { low } else { bound(&args[1])? };
+                        let first = bound(&args[0])?;
+                        let (low, high) = match name {
+                            "digits" => (first, first),
+                            "min_digits" => (first, usize::MAX),
+                            "max_digits" => (0, first),
+                            _ => (first, bound(&args[1])?),
+                        };
                         text.bytes().all(|b| b.is_ascii_digit()) && text.len() >= low && text.len() <= high
                     }
-                    _ if name == "digits" => false,
+                    _ if name != "digits_between" => false,
                     // Laravel 12 and 13 don't answer these alike.
                     _ => return Err(gap("a value that is no text or number")),
                 }
@@ -1098,7 +1114,7 @@ impl Checker<'_> {
                 let shown = if moment(&first)?.is_none() { self.attribute(&first)? } else { first };
                 text.replace(":date", &shown)
             }
-            "required_if" => {
+            "accepted_if" | "declined_if" | "required_if" => {
                 let other = self.attribute(&first)?;
                 let value = match self.get(&first).unwrap_or(&Value::Null) {
                     Value::Array(_) | Value::Object(_) => "array".to_owned(),
@@ -1253,6 +1269,7 @@ fn wild(key: &str, wanted: &str) -> bool {
 fn default_line(name: &str, kind: &str) -> Option<&'static str> {
     Some(match (name, kind) {
         ("accepted", _) => "The :attribute field must be accepted.",
+        ("accepted_if", _) => "The :attribute field must be accepted when :other is :value.",
         ("after", _) => "The :attribute field must be a date after :date.",
         ("after_or_equal", _) => "The :attribute field must be a date after or equal to :date.",
         ("alpha", _) => "The :attribute field must only contain letters.",
@@ -1272,6 +1289,7 @@ fn default_line(name: &str, kind: &str) -> Option<&'static str> {
         ("date_format", _) => "The :attribute field must match the format :format.",
         ("decimal", _) => "The :attribute field must have :decimal decimal places.",
         ("declined", _) => "The :attribute field must be declined.",
+        ("declined_if", _) => "The :attribute field must be declined when :other is :value.",
         ("different", _) => "The :attribute field and :other must be different.",
         ("digits", _) => "The :attribute field must be :digits digits.",
         ("digits_between", _) => "The :attribute field must be between :min and :max digits.",
@@ -1310,10 +1328,12 @@ fn default_line(name: &str, kind: &str) -> Option<&'static str> {
         ("max", "array") => "The :attribute field must not have more than :max items.",
         ("max", "numeric") => "The :attribute field must not be greater than :max.",
         ("max", _) => "The :attribute field must not be greater than :max characters.",
+        ("max_digits", _) => "The :attribute field must not have more than :max digits.",
         ("mimes" | "mimetypes", _) => "The :attribute field must be a file of type: :values.",
         ("min", "array") => "The :attribute field must have at least :min items.",
         ("min", "numeric") => "The :attribute field must be at least :min.",
         ("min", _) => "The :attribute field must be at least :min characters.",
+        ("min_digits", _) => "The :attribute field must have at least :min digits.",
         ("multiple_of", _) => "The :attribute field must be a multiple of :value.",
         ("not_in", _) => "The selected :attribute is invalid.",
         ("not_regex" | "regex", _) => "The :attribute field format is invalid.",
@@ -1916,7 +1936,7 @@ fn date_format(format: &str, text: &str) -> Option<bool> {
 impl Valid {
     /// `$data` itself.
     pub fn all(&self) -> laravel::Result<Value> {
-        if let Some(key) = self.files.first() {
+        if let Some(key) = self.files.keys().next() {
             return Err(not_translated(format!("an uploaded file as a value: {key}")));
         }
         Ok(if self.data.is_empty() { Value::Array(Vec::new()) } else { Value::Object(self.data.clone()) })
@@ -1926,7 +1946,7 @@ impl Valid {
     pub fn only(&self, keys: &[&str]) -> laravel::Result<Value> {
         let mut out = Map::new();
         for key in keys {
-            if self.data.contains_key(*key) || self.files.contains(key) {
+            if self.data.contains_key(*key) || self.files.contains_key(key) {
                 out.insert((*key).to_owned(), self.value(key)?);
             }
         }
@@ -1935,7 +1955,7 @@ impl Valid {
 
     /// `$data[$key] ?? null` as PHP has it.
     pub fn value(&self, key: &str) -> laravel::Result<Value> {
-        if self.files.contains(&key) {
+        if self.files.contains_key(key) {
             return Err(not_translated(format!("an uploaded file as a value: {key}")));
         }
         Ok(self.data.get(key).cloned().unwrap_or(Value::Null))
@@ -1943,7 +1963,7 @@ impl Valid {
 
     /// `$data[$key]`: a key the request didn't send is PHP's "Undefined array key".
     pub fn index(&self, key: &str) -> laravel::Result<Value> {
-        if self.data.contains_key(key) || self.files.contains(&key) {
+        if self.data.contains_key(key) || self.files.contains_key(key) {
             return self.value(key);
         }
         crate::php::json_index(Value::Object(Map::new()), Value::String(key.to_owned()))

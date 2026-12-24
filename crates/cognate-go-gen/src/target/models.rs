@@ -31,9 +31,10 @@ fn count_field(r: &Relation) -> String {
 }
 
 /// Whether the Go target loads a relation by its name (`php.Load`): belongs-to, has-one and
-/// has-many with the keys PHP joins on, unordered.
+/// has-many with the keys PHP joins on, and many-to-many, unordered. A many-to-many relation
+/// whose `pivot` the model can't show is a gap where its JSON is made (`T::pivots_shown`).
 pub(super) fn loadable(r: &Relation) -> bool {
-    keyed(r) && r.order.is_empty()
+    viewable(r) && r.order.is_empty()
 }
 
 /// A belongs-to, has-one or has-many relation with the keys PHP joins on.
@@ -45,8 +46,7 @@ fn keyed(r: &Relation) -> bool {
 }
 
 /// Whether the model has a field for a relation: those with their keys, in their definition's
-/// order when they are loaded with it, and many-to-many, which never reaches JSON here (PHP's
-/// shows a `pivot` with each related model). Morphs aren't rendered yet.
+/// order when they are loaded with it, and many-to-many. Morphs aren't rendered yet.
 pub(super) fn viewable(r: &Relation) -> bool {
     keyed(r) || r.kind == RelationKind::BelongsToMany && r.order.is_empty()
 }
@@ -368,7 +368,31 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
         for r in &loaded {
             let key = snake(&r.php_name);
             let field = golang::pascal(&r.field);
-            let value = if matches!(r.kind, RelationKind::HasMany | RelationKind::BelongsToMany) {
+            let pivot = r
+                .pivot
+                .as_ref()
+                .filter(|p| cognate_gen::body::pivot::plain(p));
+            let column_field = |m: &Model, column: &str| {
+                let f = m
+                    .fields
+                    .iter()
+                    .find(|f| f.column.as_ref().unwrap_or(&f.name) == column)?;
+                Some(model_field(m, &f.name))
+            };
+            let target = app.models.iter().find(|x| x.name == r.target);
+            let value = if let Some(p) = pivot
+                && let (Some(own), Some(related)) = (
+                    column_field(m, &p.own_key),
+                    target.and_then(|t| column_field(t, &p.related_key)),
+                ) {
+                format!(
+                    "php.PivotList(m.{field}, {}, func(v {}) (php.Object, int) {{\n\t\t\t\treturn php.Object{{{{Key: {}, Value: m.{own}}}, {{Key: {}, Value: v.{related}}}}}, len(v.cognate_goLoaded)\n\t\t\t}})",
+                    quote(&p.accessor),
+                    r.target,
+                    quote(&p.own),
+                    quote(&p.related),
+                )
+            } else if matches!(r.kind, RelationKind::HasMany | RelationKind::BelongsToMany) {
                 format!("php.List(m.{field})")
             } else {
                 format!("m.{field}")

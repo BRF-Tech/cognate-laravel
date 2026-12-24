@@ -54,10 +54,10 @@ pub async fn badges() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD ledger-barges/{barge}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn barge(Params(barge_key): Params<i64>) -> laravel::Result<Response> {
-    let barge = match Barge::find(barge_key).await? {
+pub async fn barge(Params(barge_key): Params<String>) -> laravel::Result<Response> {
+    let barge = match Barge::query().filter(Barge::id.eq(crate::php::int_key(barge_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key.clone()))),
     };
     Ok(laravel::view::view("ledger.barge", serde_json::json!({ "barge": (crate::php::view_float(&(barge.clone()))?) })).into_response())
 }
@@ -67,10 +67,10 @@ pub async fn barge(Params(barge_key): Params<i64>) -> laravel::Result<Response> 
 /// Routes: `GET|HEAD ledger-barges/{barge}/anchors`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn moored(Params(barge_key): Params<i64>) -> laravel::Result<Response> {
-    let barge = match Barge::find(barge_key).await? {
+pub async fn moored(Params(barge_key): Params<String>) -> laravel::Result<Response> {
+    let barge = match Barge::query().filter(Barge::id.eq(crate::php::int_key(barge_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key.clone()))),
     };
     Ok(laravel::view::view("ledger.moored", serde_json::json!({ "barge": (crate::php::view_float(&({ let mut cognate_of = barge.clone(); cognate_of.load_missing((Barge::anchors.with(Anchor::barge), Barge::ports)).await?; cognate_of }))?) })).into_response())
 }
@@ -80,10 +80,10 @@ pub async fn moored(Params(barge_key): Params<i64>) -> laravel::Result<Response>
 /// Routes: `GET|HEAD ledger-barges/{barge}/crews`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn aboard(Params(barge_key): Params<i64>) -> laravel::Result<Response> {
-    let barge = match Barge::find(barge_key).await? {
+pub async fn aboard(Params(barge_key): Params<String>) -> laravel::Result<Response> {
+    let barge = match Barge::query().filter(Barge::id.eq(crate::php::int_key(barge_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key.clone()))),
     };
     Ok(laravel::view::view("ledger.aboard", serde_json::json!({ "barge": (crate::php::view_float(&({ let mut cognate_of = barge.clone(); cognate_of.load_missing(Barge::crews.query(|cognate_q| cognate_q.filter(Crew::deleted_at.is_null()))).await?; cognate_of }))?) })).into_response())
 }
@@ -93,10 +93,10 @@ pub async fn aboard(Params(barge_key): Params<i64>) -> laravel::Result<Response>
 /// Routes: `GET|HEAD ledger-barges/{barge}/json`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn json(Params(barge_key): Params<i64>) -> laravel::Result<Response> {
-    let barge = match Barge::find(barge_key).await? {
+pub async fn json(Params(barge_key): Params<String>) -> laravel::Result<Response> {
+    let barge = match Barge::query().filter(Barge::id.eq(crate::php::int_key(barge_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key.clone()))),
     };
     let cognate_barge_0 = { let mut cognate_of = barge.clone(); cognate_of.load_missing((Barge::moorings.query(|cognate_q| cognate_q.order_by(Anchor::name.desc())).with(Anchor::barge), Barge::anchors)).await?; cognate_of };
     Ok(Json(crate::php::json_finite(&(crate::php::load_order(serde_json::json!(crate::php::json_leaf(&(cognate_barge_0.clone()))?), &["moorings.barge", "anchors"])))?).checked()?.into_response())
@@ -107,10 +107,10 @@ pub async fn json(Params(barge_key): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD ledger-barges/{barge}/loaded`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn loaded(Params(barge_key): Params<i64>) -> laravel::Result<Response> {
-    let mut barge = match Barge::find(barge_key).await? {
+pub async fn loaded(Params(barge_key): Params<String>) -> laravel::Result<Response> {
+    let mut barge = match Barge::query().filter(Barge::id.eq(crate::php::int_key(barge_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key.clone()))),
     };
     barge = { let cognate_when0_0 = "bow".to_owned(); let mut cognate_of = barge.clone(); cognate_of.load_missing(Barge::anchors.query(|cognate_q| cognate_q.filter(Anchor::name.ne(cognate_when0_0.clone())).order_by(Anchor::id.desc()))).await?; cognate_of };
     Ok(laravel::view::view("ledger.loaded", serde_json::json!({ "barge": (crate::php::view_float(&({ let mut cognate_of = barge.clone(); cognate_of.load_missing(Barge::moorings.query(|cognate_q| cognate_q.order_by(Anchor::name.desc())).with(Anchor::barge)).await?; cognate_of }))?) })).into_response())
@@ -121,10 +121,10 @@ pub async fn loaded(Params(barge_key): Params<i64>) -> laravel::Result<Response>
 /// Routes: `GET|HEAD ledger-barges/{barge}/when`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn when(Params(barge_key): Params<i64>) -> laravel::Result<Response> {
-    let mut barge = match Barge::find(barge_key).await? {
+pub async fn when(Params(barge_key): Params<String>) -> laravel::Result<Response> {
+    let mut barge = match Barge::query().filter(Barge::id.eq(crate::php::int_key(barge_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Barge", crate::php::model_ids(&barge_key.clone()))),
     };
     barge = { let cognate_when0_0 = 1_i64; let mut cognate_of = barge.clone(); cognate_of.load_missing(Barge::anchors.query(|cognate_q| cognate_q.filter(Anchor::id.gt(cognate_when0_0.clone())).order_by(Anchor::id.desc()))).await?; cognate_of };
     Ok(Json(serde_json::json!({ "barge": (crate::php::json_finite(&(barge.clone()))?), "count": (crate::php::json_finite(&((({ let cognate_of = barge.clone(); cognate_of.anchors.to_vec() }).len() as i64)))?) })).checked()?.into_response())

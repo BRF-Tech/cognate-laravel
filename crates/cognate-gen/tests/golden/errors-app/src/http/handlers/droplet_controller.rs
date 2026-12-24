@@ -25,10 +25,10 @@ pub async fn index() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD scoped/droplets/bound/{droplet}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn bind(Params(droplet_key): Params<i64>) -> laravel::Result<Response> {
-    let droplet = match Droplet::query().filter(Droplet::id.eq(droplet_key)).filter(Droplet::deleted_at.is_null()).first().await? {
+pub async fn bind(Params(droplet_key): Params<String>) -> laravel::Result<Response> {
+    let droplet = match Droplet::query().filter(Droplet::id.eq(crate::php::int_key(droplet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Droplet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key.clone()))),
     };
     Ok(Json(crate::php::json_finite(&(droplet.clone()))?).checked()?.into_response())
 }
@@ -38,10 +38,10 @@ pub async fn bind(Params(droplet_key): Params<i64>) -> laravel::Result<Response>
 /// Routes: `POST scoped/droplets/bound/{droplet}/delete`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn delete(Params(droplet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut droplet = match Droplet::query().filter(Droplet::id.eq(droplet_key)).filter(Droplet::deleted_at.is_null()).first().await? {
+pub async fn delete(Params(droplet_key): Params<String>) -> laravel::Result<Response> {
+    let mut droplet = match Droplet::query().filter(Droplet::id.eq(crate::php::int_key(droplet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Droplet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key.clone()))),
     };
     let cognate_deleted_at23 = crate::clock::now();
     let _ = i64::try_from(Droplet::query().filter(Droplet::id.eq(droplet.id)).update_values(laravel::db::Values::new().set(Droplet::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at23.clone()))).set(Droplet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
@@ -55,10 +55,10 @@ pub async fn delete(Params(droplet_key): Params<i64>) -> laravel::Result<Respons
 /// Routes: `POST scoped/droplets/bound/{droplet}/force-delete`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn force_delete(Params(droplet_key): Params<i64>) -> laravel::Result<Response> {
-    let droplet = match Droplet::query().filter(Droplet::id.eq(droplet_key)).filter(Droplet::deleted_at.is_null()).first().await? {
+pub async fn force_delete(Params(droplet_key): Params<String>) -> laravel::Result<Response> {
+    let droplet = match Droplet::query().filter(Droplet::id.eq(crate::php::int_key(droplet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Droplet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key.clone()))),
     };
     let _ = i64::try_from(Droplet::query().filter(Droplet::id.eq(droplet.id)).delete().await?).unwrap_or(i64::MAX);
     Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
@@ -69,10 +69,10 @@ pub async fn force_delete(Params(droplet_key): Params<i64>) -> laravel::Result<R
 /// Routes: `POST scoped/droplets/bound/{droplet}/save`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save(Params(droplet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut droplet = match Droplet::query().filter(Droplet::id.eq(droplet_key)).filter(Droplet::deleted_at.is_null()).first().await? {
+pub async fn save(Params(droplet_key): Params<String>) -> laravel::Result<Response> {
+    let mut droplet = match Droplet::query().filter(Droplet::id.eq(crate::php::int_key(droplet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Droplet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Droplet", crate::php::model_ids(&droplet_key.clone()))),
     };
     let cognate_was_droplet_code = droplet.code.clone();
     droplet.code = "b".to_owned();
@@ -121,10 +121,10 @@ pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// Routes: `GET|HEAD scoped/droplets/holdlet-query/{holdlet}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result<Response> {
-    let holdlet = match Holdlet::find(holdlet_key).await? {
+pub async fn relation_query(Params(holdlet_key): Params<String>) -> laravel::Result<Response> {
+    let holdlet = match Holdlet::query().filter(Holdlet::id.eq(crate::php::int_key(holdlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key.clone()))),
     };
     Ok(Json(crate::php::json_finite(&(Droplet::query().filter(Droplet::holdlet_id.eq(holdlet.id)).filter(Droplet::deleted_at.is_null()).order_by(Droplet::id).get().await?))?).checked()?.into_response())
 }

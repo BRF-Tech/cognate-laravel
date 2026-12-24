@@ -108,13 +108,36 @@ func TryControllerAnything(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/try/database`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: query value of another type than its column).
-// - query value of another type than its column at app/Http/Controllers/TryController.php:127
-// - undefined variable at app/Http/Controllers/TryController.php:132
-// - undefined variable at app/Http/Controllers/TryController.php:132
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TryControllerDatabase(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	var packet *models.Packet
+	_ = packet
+	if cognate_error_126 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
+		cognate_go1, err := php.IntKey(r, php.QueryText(r, "id"), int64(64), "eq")
+		if err != nil {
+			return err
+		}
+		cognate_go2, err := php.First(r, model.Query[models.Packet]().Where("id", "=", cognate_go1))
+		if err != nil {
+			return err
+		}
+		packet = cognate_go2
+		return nil
+	}(); cognate_error_126 != nil {
+		cognate_go3 := php.Caught(cognate_error_126)
+		_ = cognate_go3
+		if !php.RaisedAsPHP(cognate_go3) {
+			return web.Fail(php.NotTranslatedHere("a catch of an error the generated code doesn't raise as PHP's"))
+		}
+		if cognate_go3.InstanceOf("Illuminate\\Database\\QueryException") {
+			e := cognate_go3
+			_ = e
+			return php.JSONResponse(php.Object{{Key: "caught", Value: "query"}}, 400)
+		}
+		return web.Fail(cognate_error_126)
+	}
+	return php.JSONResponse(php.Object{{Key: "found", Value: packet != nil}}, 200)
 }
 
 // TryControllerExact is PHP's `App\Http\Controllers\TryController@exact` (app/Http/Controllers/TryController.php:19).

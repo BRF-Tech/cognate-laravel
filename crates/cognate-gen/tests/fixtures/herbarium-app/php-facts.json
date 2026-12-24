@@ -1127,7 +1127,8 @@
                 },
                 "cookies": {
                     "clear": [],
-                    "serialize": false
+                    "serialize": false,
+                    "session": "herbarium_fixture_session"
                 },
                 "signature": {
                     "except": []

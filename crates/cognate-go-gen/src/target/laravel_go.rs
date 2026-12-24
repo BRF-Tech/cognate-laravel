@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 use cognate_gen::body::walk::reached;
 use cognate_gen::body::{Body, HParam, S};
 use cognate_gen::ir::{
-    App, BridgeWiring, Cors, Driver, MiddlewareRef, MiddlewareStub, Route, RouteTarget,
+    App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route, RouteTarget,
 };
 use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
@@ -170,6 +170,14 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/storage.go"),
     ),
     (
+        "php/pivot.go",
+        include_str!("../../templates/laravel-go/php/pivot.go"),
+    ),
+    (
+        "php/like.go",
+        include_str!("../../templates/laravel-go/php/like.go"),
+    ),
+    (
         "php/flash.go",
         include_str!("../../templates/laravel-go/php/flash.go"),
     ),
@@ -246,6 +254,10 @@ const RUNTIME: &[(&str, &str)] = &[
     (
         "php/validate_nested.go",
         include_str!("../../templates/laravel-go/php/validate_nested.go"),
+    ),
+    (
+        "php/validate_files.go",
+        include_str!("../../templates/laravel-go/php/validate_files.go"),
     ),
     (
         "php/validate_database.go",
@@ -377,6 +389,12 @@ impl Target for LaravelGo {
             add(path, source);
         }
         add("php/versions.go", php_versions(app));
+        if app.driver == Driver::Sqlite {
+            add(
+                "php/sqlite.go",
+                include_str!("../../templates/laravel-go/php/sqlite.go").to_owned(),
+            );
+        }
         for (when, files) in [
             (app.filament_notifications, FILAMENT_NOTIFICATIONS),
             (app.inertia_redirects, INERTIA),
@@ -752,14 +770,16 @@ impl Target for LaravelGo {
             add("handlers/route_redirects.go", s);
         }
         // `Auth::attempt()` and `logout()`: php/login.go, for a handler that logs in or out.
-        let logs_in = app.handlers.iter().flat_map(|m| &m.handlers).any(|h| {
-            matches!(&h.body, Body::Translated(t)
-                if t.params.iter().any(|p| matches!(p, HParam::Guard { .. })))
-        });
-        if logs_in {
+        if logs_in(app) {
             add(
                 "php/login.go",
                 include_str!("../../templates/laravel-go/php/login.go").to_owned(),
+            );
+        }
+        if app.tokens.is_some() {
+            add(
+                "php/tokens.go",
+                include_str!("../../templates/laravel-go/php/tokens.go").to_owned(),
             );
         }
         // Laravel's served local disks: Cognate's `storage/{path}` routes name the handlers
@@ -1167,9 +1187,26 @@ impl Target for LaravelGo {
 impl LaravelGo {
     fn go_mod(&self, app: &App) -> String {
         let mut s = format!("module app\n\ngo 1.27\n\nrequire {LARAVEL_GO}\n\n");
+        let mut indirect = include_str!("../../templates/laravel-go/go.mod.indirect").to_owned();
+        // php/sqlite.go opens the database with it.
+        if app.driver == Driver::Sqlite {
+            let line = indirect
+                .lines()
+                .find(|l| l.contains("modernc.org/sqlite "))
+                .expect("the SQLite driver's module")
+                .to_owned();
+            indirect = indirect.replace(&format!("{line}\n"), "");
+            s = s.replace(
+                &format!("require {LARAVEL_GO}\n"),
+                &format!(
+                    "require (\n\t{LARAVEL_GO}\n\t{}\n)\n",
+                    line.trim().trim_end_matches(" // indirect")
+                ),
+            );
+        }
         // The modules go.laravel.com builds with, as `go mod tidy` lists them for an app
         // (both database drivers): with GOFLAGS=-mod=readonly a go.mod without them is an error.
-        s.push_str(include_str!("../../templates/laravel-go/go.mod.indirect"));
+        s.push_str(&indirect);
         if uses_bridge(app) {
             let _ = write!(s, "\nrequire {} v0.0.0\n", crate::COGNATE_GO_MODULE);
             match &self.cognate_go_path {
@@ -1244,13 +1281,26 @@ fn php_sessions(app: &App) -> bool {
 /// The web group's `bridgeapp.PreventRequestForgery` as the app configures it (ir::CsrfConfig).
 fn csrf_literal(app: &App) -> String {
     let c = &app.csrf;
+    let mut fields = csrf_fields(app);
+    if c.origin_check {
+        fields.insert(
+            usize::from(!c.except.is_empty()),
+            "OriginCheck: true".to_owned(),
+        );
+    }
+    if !c.unread.is_empty() {
+        fields.push("Unread: true".to_owned());
+    }
+    format!("bridgeapp.PreventRequestForgery{{{}}}", fields.join(", "))
+}
+
+/// The settings both checks take from the app's configuration.
+fn csrf_fields(app: &App) -> Vec<String> {
+    let c = &app.csrf;
     let mut fields = Vec::new();
     if !c.except.is_empty() {
         let list: Vec<String> = c.except.iter().map(|e| quote(e)).collect();
         fields.push(format!("Except: []string{{{}}}", list.join(", ")));
-    }
-    if c.origin_check {
-        fields.push("OriginCheck: true".to_owned());
     }
     if c.origin_only {
         fields.push("OriginOnly: true".to_owned());
@@ -1258,10 +1308,33 @@ fn csrf_literal(app: &App) -> String {
     if c.allow_same_site {
         fields.push("AllowSameSite: true".to_owned());
     }
-    if !c.unread.is_empty() {
-        fields.push("Unread: true".to_owned());
+    fields
+}
+
+/// `php.CSRFRules`: what the app's configuration says that Laravel Go's own check has no field for.
+fn csrf_rules(app: &App) -> String {
+    let c = &app.csrf;
+    let mut fields = Vec::new();
+    if !c.add_http_cookie {
+        fields.push("NoCookie: true".to_owned());
     }
-    format!("bridgeapp.PreventRequestForgery{{{}}}", fields.join(", "))
+    if let Some(first) = c.unread.first() {
+        let more = match c.unread.len() {
+            1 => String::new(),
+            n => format!("; and {} more", n - 1),
+        };
+        fields.push(format!("Unread: {}", quote(&format!("{first}{more}"))));
+    }
+    format!("php.CSRFRules{{{}}}", fields.join(", "))
+}
+
+/// The check the web group runs, as a route that leaves it out names it.
+fn csrf_check(app: &App) -> &'static str {
+    if php_sessions(app) {
+        "bridgeapp.PreventRequestForgery{}"
+    } else {
+        "php.NativeCSRF{}"
+    }
 }
 
 /// Whether a web route leaves PHP's CSRF middleware out (`->withoutMiddleware(..)`, the IR's
@@ -1833,7 +1906,9 @@ fn middleware_expr(
 ) -> String {
     if matches!(
         m,
-        MiddlewareRef::Authenticate | MiddlewareRef::RedirectIfAuthenticated
+        MiddlewareRef::Authenticate
+            | MiddlewareRef::AuthenticateToken
+            | MiddlewareRef::RedirectIfAuthenticated
     ) && let Err(why) = session_user(app)
     {
         n.gap(unit, not_yet("the session guard", why));
@@ -1841,6 +1916,15 @@ fn middleware_expr(
     }
     match m {
         MiddlewareRef::Authenticate => "php.Authenticate".to_owned(),
+        MiddlewareRef::AuthenticateToken => match &app.tokens {
+            Some(t) => format!(
+                "php.AuthenticateToken[models.{}]({}, {})",
+                t.model,
+                quote(&t.morph),
+                quote(&t.key.1)
+            ),
+            None => "php.FailClosed".to_owned(),
+        },
         MiddlewareRef::RedirectIfAuthenticated => "php.RedirectIfAuthenticated".to_owned(),
         MiddlewareRef::RequireVerifiedEmail | MiddlewareRef::ValidateSignature => {
             n.gap(
@@ -2075,10 +2159,8 @@ fn cover_block(
                         mws.join(", ")
                     ));
                 }
-                if m.key.0 == 0 && php_sessions(app) && csrf_excluded(app, r) {
-                    fields.push(
-                        "Without: []web.Middleware{bridgeapp.PreventRequestForgery{}}".to_owned(),
-                    );
+                if m.key.0 == 0 && csrf_excluded(app, r) {
+                    fields.push(format!("Without: []web.Middleware{{{}}}", csrf_check(app)));
                 }
                 let handler = match &checked {
                     Some(Ok(c)) => {
@@ -2165,8 +2247,8 @@ fn route_file(
         if !mw.is_empty() {
             let _ = write!(line, ".Middleware({})", mw.join(", "));
         }
-        if func == "Web" && php_sessions(app) && csrf_excluded(app, r) {
-            line.push_str(".Without(bridgeapp.PreventRequestForgery{})");
+        if func == "Web" && csrf_excluded(app, r) {
+            let _ = write!(line, ".Without({})", csrf_check(app));
         }
         if let Some(name) = &r.name
             && names.insert(name.clone())
@@ -2230,7 +2312,10 @@ fn route_file(
     if body.contains("handlers.") {
         imports.insert("app/handlers".to_owned());
     }
-    if uses_php {
+    if body.contains("[models.") {
+        imports.insert("app/models".to_owned());
+    }
+    if uses_php || body.contains("php.NativeCSRF") {
         imports.insert("app/php".to_owned());
     }
     if body.contains("[]web.Middleware") {
@@ -2478,7 +2563,7 @@ fn env_example(driver: Driver, bridge: &BridgeWiring) -> String {
         Driver::Sqlite => "sqlite",
     };
     format!(
-        "# Generated by Cognate for Laravel (Go target). Laravel Go reads these; see docs/go.md.\nAPP_NAME=App\nAPP_ENV=local\nAPP_DEBUG=true\n# The PHP app's APP_KEY: both apps encrypt cookies with it.\nAPP_KEY=\nAPP_URL=http://localhost\n# Must differ from the PHP app's session cookie (the bridge's docs). With PHP's session on\n# the web routes the diff leaves it out (cognate/cognate-diff.toml); otherwise a diff candidate\n# takes the PHP app's name instead.\nSESSION_COOKIE=app_go_session\n# PHP's database settings: the bootstrap builds DATABASE_URL from them when it is empty.\nDB_CONNECTION={connection}\nDB_DATABASE=\nDATABASE_URL=\n{}",
+        "# Generated by Cognate for Laravel (Go target). Laravel Go reads these; see docs/go.md.\nAPP_NAME=App\nAPP_ENV=local\nAPP_DEBUG=true\n# The PHP app's APP_KEY: both apps encrypt cookies with it.\nAPP_KEY=\nAPP_URL=http://localhost\n# Must differ from the PHP app's session cookie while the PHP app answers any route (the\n# bridge's docs). Once it answers none, take the line out: the app then uses PHP's name. With PHP's session on\n# the web routes the diff leaves it out (cognate/cognate-diff.toml); otherwise a diff candidate\n# takes the PHP app's name instead.\nSESSION_COOKIE=app_go_session\n# PHP's database settings: the bootstrap builds DATABASE_URL from them when it is empty.\nDB_CONNECTION={connection}\nDB_DATABASE=\nDATABASE_URL=\n{}",
         bridge_env(bridge)
     )
 }
@@ -2639,7 +2724,7 @@ fn bootstrap(
         ),
     ]);
     let driver_var = if app.driver == Driver::Sqlite {
-        "sqlite.Driver"
+        "php.SQLite{Driver: sqlite.Driver}"
     } else {
         "postgres.Driver"
     };
@@ -2676,6 +2761,13 @@ fn bootstrap(
     if tenancy(app) && app.driver == Driver::Postgres {
         s.push_str("\t// A tenant's connection is the default one on the tenant's schema.\n\tbridgeapp.Database = cfg.Database.Connection\n");
     }
+    if let Some(name) = app.own_session_cookie() {
+        let _ = writeln!(
+            s,
+            "\t// PHP's session cookie (`config('session.cookie')`), unless SESSION_COOKIE names another.\n\tif _, set := env.Lookup(\"SESSION_COOKIE\"); !set {{\n\t\tcfg.Session.Cookie = {}\n\t}}",
+            quote(name)
+        );
+    }
     if app.requires_db_sticky {
         s.push_str(
             "\t// The PHP connection may set sticky. Require the effective setting for split reads.\n\tif len(cfg.Database.ReadHosts) > 0 {\n\t\tenv.Require(\"DB_STICKY\")\n\t}\n",
@@ -2702,7 +2794,21 @@ fn bootstrap(
         );
     }
     if sqlite_init {
-        s.push_str("\t// The diff harness copies a snapshot over the file between requests: no WAL file, and\n\t// one connection that rereads it. Laravel Go's SQLite driver turns WAL\n\t// on (db/sqlite/sqlite.go:67).\n\tcfg.Database.Init = append(cfg.Database.Init, \"PRAGMA journal_mode = DELETE\")\n\tcfg.Database.MaxConnections = 1\n");
+        s.push_str(
+            "\t// The diff harness copies a snapshot over the file between requests, and one connection\n\t// rereads it.\n\tcfg.Database.MaxConnections = 1\n",
+        );
+        s.push_str(&match &app.journal_mode {
+            JournalMode::File => String::new(),
+            JournalMode::Unknown => "\t// The PHP connection computes its journal mode: require the effective one.\n\tcfg.Database.Init = append(cfg.Database.Init, php.JournalMode(env.Require(\"DB_JOURNAL_MODE\"))...)\n".to_owned(),
+            JournalMode::Set { env, default } => {
+                let default = quote(default.as_deref().unwrap_or_default());
+                let mode = match env {
+                    Some(env) => format!("env.String({}, {default})", quote(env)),
+                    None => default,
+                };
+                format!("\t// PHP sets the journal mode on each connection.\n\tcfg.Database.Init = append(cfg.Database.Init, php.JournalMode({mode})...)\n")
+            }
+        });
     }
     let zone = match &app.timezone.env {
         Some(env) => format!(
@@ -2751,6 +2857,13 @@ fn bootstrap(
     let _ = writeln!(s, "\tm.Global.Prepend(php.Replay{{{}}})", replay.join(", "));
     if let Some(u) = user {
         let _ = writeln!(s, "\tm.Web.Append(auth.Session[models.{}]{{}})", u.name);
+        if logs_in(app) {
+            let _ = writeln!(
+                s,
+                "\t// PHP's remember cookie (php/login.go).\n\tm.Web.Append(php.Remembered[models.{}]{{}})",
+                u.name
+            );
+        }
     }
     s.push_str("\tm.Global.Append(php.Localized)\n");
     if app.inertia_redirects {
@@ -2778,6 +2891,21 @@ fn bootstrap(
         }
         "bridgeapp.PreventRequestForgery{Except: []string{\"*\"}}"
     } else {
+        // The app's own configuration in Laravel Go's check, which php.WrapNativeCSRF adapts below.
+        let fields = csrf_fields(app);
+        if app.csrf.class.is_none() {
+            s.push_str("\t// The app took PHP's CSRF middleware out of its web group: no check.\n\tm.Web.Remove(middleware.ValidateCSRFToken{})\n");
+        } else if !fields.is_empty() {
+            let _ = writeln!(s, "\t// {}.", app.csrf.rules);
+            for e in &app.csrf.evidence {
+                let _ = writeln!(s, "\t// {e}");
+            }
+            let _ = writeln!(
+                s,
+                "\tm.Web.Replace(middleware.ValidateCSRFToken{{{}}})",
+                fields.join(", ")
+            );
+        }
         "middleware.ValidateCSRFToken{Except: []string{\"*\"}}"
     };
     if !web_first.is_empty() {
@@ -2810,7 +2938,7 @@ fn bootstrap(
     // Replace matches concrete middleware types. Adapt the native check after replay
     // has installed its exclusion, leaving the PHP session bridge alone.
     if !php_sessions(app) && !app.routes.web.is_empty() {
-        s.push_str("\tphp.WrapNativeCSRF(m.Web)\n");
+        let _ = writeln!(s, "\tphp.WrapNativeCSRF(m.Web, {})", csrf_rules(app));
     }
     s.push_str("}\n");
     if let Some(u) = user {
@@ -2821,6 +2949,14 @@ fn bootstrap(
         );
     }
     s
+}
+
+/// A handler logs in or out (php/login.go).
+fn logs_in(app: &App) -> bool {
+    app.handlers.iter().flat_map(|m| &m.handlers).any(|h| {
+        matches!(&h.body, Body::Translated(t)
+            if t.params.iter().any(|p| matches!(p, HParam::Guard { .. })))
+    })
 }
 
 #[cfg(test)]

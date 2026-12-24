@@ -156,6 +156,10 @@ use std::path::{Path, PathBuf};
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "common/api_tokens.rs"]
+mod api_tokens;
+#[path = "common/enum_json.rs"]
+mod enum_json;
 #[path = "common/form_requests.rs"]
 mod form_requests;
 #[path = "common/framework_routes.rs"]
@@ -188,6 +192,8 @@ mod queue_drivers;
 mod report_counts;
 #[path = "common/route_middleware.rs"]
 mod route_middleware;
+#[path = "common/scope_guard.rs"]
+mod scope_guard;
 #[path = "common/soft_deletes.rs"]
 mod soft_deletes;
 #[path = "common/stub_reach.rs"]
@@ -455,6 +461,65 @@ fn the_tenant_call_walk_goes_through_every_fixture() {
     );
 }
 
+/// A 501 at run time comes before the first write where the request's value decides it. The report
+/// names the routes where it may come later, each with its place and reason, and a `validate()`
+/// after a write is a gap.
+#[test]
+fn a_501_that_may_follow_a_write_is_named() {
+    let out = outputs("routes-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let unit = |id: String| {
+        let units = report["units"].as_array().unwrap();
+        units.iter().find(|u| u["id"] == id.as_str()).unwrap()
+    };
+    let controller = "app/Http/Controllers/HamperController.php";
+    let source = include_str!("fixtures/routes-app/app/app/Http/Controllers/HamperController.php");
+    let line = 1 + source[..source.find("trim(").unwrap()]
+        .matches('\n')
+        .count();
+    let why = "a value for an integer column that isn't written as a whole number";
+    for (action, reasons) in [
+        ("ship", None),
+        ("crew", None),
+        ("book", None),
+        ("seal", None),
+        (
+            "pack",
+            Some(serde_json::json!([format!("{controller}:{line}: {why}")])),
+        ),
+    ] {
+        for id in [
+            format!("route:POST api/hampers/{action}"),
+            format!("handler:App\\Http\\Controllers\\HamperController@{action}"),
+        ] {
+            let unit = unit(id);
+            // `book` writes a date the request sends as text: a form only PHP's parser reads
+            // answers 501, before the first write.
+            let status = if action == "book" {
+                "partial"
+            } else {
+                "generated"
+            };
+            assert_eq!(unit["status"], status, "{unit}");
+            assert_eq!(
+                unit["details"].get("stops_after_write"),
+                reasons.as_ref(),
+                "{unit}"
+            );
+        }
+    }
+    let book = unit("handler:App\\Http\\Controllers\\HamperController@book".to_owned());
+    let gaps = book["gaps"].as_array().unwrap();
+    assert_eq!(gaps.len(), 1, "{book}");
+    assert_eq!(gaps[0]["construct"], DATE_TEXT_GAP, "{book}");
+    let late = unit("handler:App\\Http\\Controllers\\HamperController@recheck".to_owned());
+    assert_eq!(late["status"], "partial", "{late}");
+    assert_eq!(
+        late["gaps"][0]["construct"], "validate() after a write",
+        "{late}"
+    );
+}
+
 #[test]
 fn generated_files_name_only_their_own_target() {
     output_terms::check("laravel-rust");
@@ -654,11 +719,13 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
         if *fixture == "routes-app" {
             // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
             // route-methods table's rows, the barges routes', for validate-order.json's, the
-            // chests routes', for row-routes.json's, and the shelves routes', for
-            // api-resources.json's.
+            // chests routes', for row-routes.json's, the shelves routes', for api-resources.json's,
+            // the hampers routes', for typed-reads.json's, and the satchels routes', for
+            // written-models.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
+                    "BandSyncInput",
                     "BargeMoveInput",
                     "BargeRenameInput",
                     "BargeRigInput",
@@ -669,8 +736,25 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "ChestStoreInput",
                     "ChestUpdateInput",
                     "FlashStoreInput",
+                    "HamperBookInput",
+                    "HamperCrewInput",
+                    "HamperPackInput",
+                    "HamperRecheckInput",
+                    "HamperRecheckInput2",
+                    "HamperSealInput",
+                    "HamperShipInput",
+                    "HamperStoreInput",
+                    "HamperWeighInput",
                     "LedgerStoreInput",
                     "RaftShowInput",
+                    "SatchelCarryInput",
+                    "SatchelChangeInput",
+                    "SatchelOpenInput",
+                    "SatchelSendInput",
+                    "SatchelStoreInput",
+                    "SatchelStrapInput",
+                    "SatchelSwapInput",
+                    "SatchelWearInput",
                     "ShelfRenameInput",
                     "ShelfStoreInput",
                     "SkiffAttachInput",
@@ -782,6 +866,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
     assert_eq!(
         answered_anyone(&opts).keys().collect::<Vec<_>>(),
         [
+            "BandSyncInput",
             "BargeMoveInput",
             "BargeRenameInput",
             "BargeRigInput",
@@ -792,7 +877,24 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "ChestStoreInput",
             "ChestUpdateInput",
             "FlashStoreInput",
+            "HamperBookInput",
+            "HamperCrewInput",
+            "HamperPackInput",
+            "HamperRecheckInput",
+            "HamperRecheckInput2",
+            "HamperSealInput",
+            "HamperShipInput",
+            "HamperStoreInput",
+            "HamperWeighInput",
             "LedgerStoreInput",
+            "SatchelCarryInput",
+            "SatchelChangeInput",
+            "SatchelOpenInput",
+            "SatchelSendInput",
+            "SatchelStoreInput",
+            "SatchelStrapInput",
+            "SatchelSwapInput",
+            "SatchelWearInput",
             "ShelfRenameInput",
             "ShelfStoreInput",
             "SkiffAttachInput",
@@ -823,6 +925,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
     assert_eq!(
         decided,
         [
+            "input:BandSyncInput",
             "input:BargeMoveInput",
             "input:BargeRenameInput",
             "input:BargeRigInput",
@@ -833,7 +936,24 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:ChestStoreInput",
             "input:ChestUpdateInput",
             "input:FlashStoreInput",
+            "input:HamperBookInput",
+            "input:HamperCrewInput",
+            "input:HamperPackInput",
+            "input:HamperRecheckInput",
+            "input:HamperRecheckInput2",
+            "input:HamperSealInput",
+            "input:HamperShipInput",
+            "input:HamperStoreInput",
+            "input:HamperWeighInput",
             "input:LedgerStoreInput",
+            "input:SatchelCarryInput",
+            "input:SatchelChangeInput",
+            "input:SatchelOpenInput",
+            "input:SatchelSendInput",
+            "input:SatchelStoreInput",
+            "input:SatchelStrapInput",
+            "input:SatchelSwapInput",
+            "input:SatchelWearInput",
             "input:ShelfRenameInput",
             "input:ShelfStoreInput",
             "input:SkiffAttachInput",
@@ -848,7 +968,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 15, "{warned:?}");
+    assert_eq!(warned.len(), 33, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -897,7 +1017,7 @@ fn literal_and_query_handlers_are_translated() {
         "{notes}"
     );
     assert!(
-        notes.contains("match Note::find(note_key).await? {"),
+        notes.contains("match Note::query().filter(Note::id.eq(crate::php::int_key(note_key.clone(), 64_i64, \"eq\".to_owned())?)).first().await? {"),
         "{notes}"
     );
     // A body that can't be translated in full is a 501 stub, never half a translation.
@@ -3084,6 +3204,223 @@ fn other_csrf_configurations_are_read_or_reviewed() {
     }
 }
 
+/// An app whose visitors' session is its own checks with the PHP app's CSRF configuration too: the
+/// same constant decides, and the check takes nothing else.
+#[test]
+fn the_native_csrf_check_takes_the_apps_configuration() {
+    let opts = options("routes-app");
+    let (facts, db) = cognate_gen::load(&opts).expect("load");
+    let mut analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+    let write = |r: &&cognate_gen::ir::Route| r.methods == ["POST"];
+    let route = analysis
+        .app
+        .routes
+        .web
+        .iter()
+        .find(write)
+        .expect("a POST route")
+        .clone();
+    analysis.app.csrf.except = vec!["hooks/*".to_owned()];
+    analysis.app.csrf.allow_same_site = true;
+    analysis.app.csrf.add_http_cookie = false;
+    analysis.app.csrf.evidence = vec!["bootstrap/app.php:9: preventRequestForgery(..)".to_owned()];
+    analysis.app.csrf.excluded_routes = vec![cognate_gen::ir::CsrfExcludedRoute {
+        methods: route.methods.clone(),
+        domain: route.domain.clone(),
+        uri: route.uri.clone(),
+        php: format!("{} {}", route.methods.join("|"), route.php_uri),
+    }];
+    let (facts, db) = cognate_gen::load(&opts).expect("load");
+    let mut unread = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+    unread.app.csrf.unread = vec!["bootstrap/app.php:9: computed".to_owned()];
+
+    let generated = cognate_gen::render(analysis, &cognate_gen::target::default_target());
+    let module = file_of(&generated, "src/http/php_input.rs").expect("src/http/php_input.rs");
+    for line in [
+        "    except: &[\"hooks/*\"],",
+        "    origin_only: false,",
+        "    allow_same_site: true,",
+        "    add_http_cookie: false,",
+        "    unread: None,",
+        "/// - bootstrap/app.php:9: preventRequestForgery(..)",
+    ] {
+        assert!(module.contains(line), "{line}: {module}");
+    }
+    let excluded = format!("(&[\"POST\"], None, \"{}\"),", route.uri);
+    assert!(module.contains(&excluded), "{excluded}: {module}");
+    let app = file_of(&generated, "src/app.rs").unwrap();
+    assert!(app.contains(
+        "web.append(crate::http::php_input::NativeCsrf(&crate::http::php_input::CSRF));"
+    ));
+
+    let generated = cognate_gen::render(unread, &cognate_gen::target::default_target());
+    let module = file_of(&generated, "src/http/php_input.rs").unwrap();
+    assert!(
+        module.contains("    unread: Some(\"bootstrap/app.php:9: computed\"),"),
+        "{module}"
+    );
+}
+
+/// PHP's JSON leaves out a relation the model's `$hidden` names, or its `$visible` doesn't, the
+/// `pivot` of a many-to-many relation too; the generated model would show it, so the answer is 501.
+#[test]
+fn a_relation_a_model_hides_is_never_in_its_json() {
+    let index = |model: &str, line: &str, page: Option<&str>| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("routes-app");
+        let app = dir.path().join("app");
+        copy_tree(&opts.app_dir, &app);
+        let file = app.join(format!("app/Models/{model}.php"));
+        let text = std::fs::read_to_string(&file).unwrap();
+        let guarded = "    protected $guarded = [];";
+        assert_eq!(text.matches(guarded).count(), 1, "{text}");
+        std::fs::write(&file, text.replace(guarded, &format!("{guarded}{line}"))).unwrap();
+        if let Some(page) = page {
+            let file = app.join("app/Http/Controllers/BandController.php");
+            let text = std::fs::read_to_string(&file).unwrap();
+            let list = "response()->json(Band::with('skills')->orderBy('id')->get())";
+            assert_eq!(text.matches(list).count(), 1, "{text}");
+            let one = "view('band', ['band' => Band::with('skills')->findOrFail(1)])";
+            std::fs::write(&file, text.replace(list, one)).unwrap();
+            std::fs::write(app.join("resources/views/band.blade.php"), page).unwrap();
+        }
+        opts.app_dir = app;
+        let report = serde_json::to_value(&cognate_gen::generate(&opts).unwrap().report).unwrap();
+        let id = "handler:App\\Http\\Controllers\\BandController@index";
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap_or_else(|| panic!("{id}"))
+            .clone();
+        (
+            unit["reasons"].to_string().contains("501 stub"),
+            unit["gaps"].to_string(),
+        )
+    };
+    for (model, line, want) in [
+        ("Band", "", None),
+        ("Band", " protected $hidden = ['name'];", None),
+        (
+            "Skill",
+            " protected $visible = ['id', 'name', 'pivot'];",
+            None,
+        ),
+        (
+            "Band",
+            " protected $hidden = ['skills'];",
+            Some("Band::skills"),
+        ),
+        (
+            "Band",
+            " protected $visible = ['id'];",
+            Some("Band::skills"),
+        ),
+        (
+            "Skill",
+            " protected $hidden = ['pivot'];",
+            Some("Band::skills"),
+        ),
+        (
+            "Skill",
+            " protected $visible = ['id', 'name'];",
+            Some("Band::skills"),
+        ),
+    ] {
+        let (stub, gaps) = index(model, line, None);
+        assert_eq!(stub, want.is_some(), "{model}{line}: {gaps}");
+        assert!(
+            want.is_none_or(|w| gaps.contains(w)),
+            "{model}{line}: {gaps}"
+        );
+    }
+    // A page that writes the model as JSON shows its relations too; one that reads a column doesn't.
+    let hidden = " protected $hidden = ['skills'];";
+    for (line, page, want) in [
+        (hidden, "@json($band)", true),
+        (hidden, "@js(['band' => $band])", true),
+        (hidden, "{{ \\Illuminate\\Support\\Js::from($band) }}", true),
+        (hidden, "{{ json_encode($band) }}", true),
+        (hidden, "{{ $band->name }} @json($band->name)", false),
+        ("", "@json($band)", true),
+        ("", "@json($band->name)", false),
+    ] {
+        let (stub, gaps) = index("Band", line, Some(page));
+        assert_eq!(stub, want, "{page}{line}: {gaps}");
+        assert_eq!(gaps.contains("JSON"), want, "{page}{line}: {gaps}");
+    }
+}
+
+/// Laravel 12's `web` group runs `ValidateCsrfToken`, which extends `VerifyCsrfToken`: a route that
+/// leaves either out isn't checked, and the app takes the check away under the group's own name.
+/// Taking `VerifyCsrfToken` out of the group changes nothing in PHP; the generator says it can't read it.
+#[test]
+fn the_csrf_check_of_laravel_12_goes_by_its_own_names() {
+    let line =
+        "        $middleware->preventRequestForgery(except: ['hooks/*'], allowSameSite: true);\n";
+    let names = r"Illuminate\Foundation\Http\Middleware\";
+    let (new, group, base) = (
+        format!("{names}PreventRequestForgery"),
+        format!("{names}ValidateCsrfToken"),
+        format!("{names}VerifyCsrfToken"),
+    );
+    let read = |statement: &str, without: Option<&str>, in_group: bool| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("observatory-app");
+        let app = dir.path().join("app");
+        copy_tree(&opts.app_dir, &app);
+        let file = app.join("bootstrap/app.php");
+        let text = std::fs::read_to_string(&file)
+            .unwrap()
+            .replace("\r\n", "\n");
+        let changed = text.replace(line, statement);
+        assert_ne!(text, changed);
+        std::fs::write(&file, changed).unwrap();
+        let text = std::fs::read_to_string(&opts.php_facts).unwrap();
+        let mut facts: serde_json::Value = serde_json::from_str(&text).unwrap();
+        facts["generator"]["laravel"] = "12.78.0".into();
+        let web = facts["laravel"]["http_middleware"]["groups"]["web"]
+            .as_array_mut()
+            .unwrap();
+        web.retain(|m| in_group || m != new.as_str());
+        for m in web {
+            if *m == new.as_str() {
+                *m = group.as_str().into();
+            }
+        }
+        opts.app_dir = app;
+        opts.php_facts = dir.path().join("php-facts.json");
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let (mut facts, _) = cognate_gen::load(&opts).expect("load");
+        for r in &mut facts.routes {
+            r.excluded_middleware = Some(without.map(str::to_owned).into_iter().collect());
+        }
+        let routes = facts.routes.len();
+        let read = cognate_gen::csrf::analyze(&facts);
+        assert!(routes > 0 && [0, routes].contains(&read.excluded.len()));
+        (read.config, !read.excluded.is_empty())
+    };
+    let except = "        $middleware->validateCsrfTokens(except: ['hooks/*']);\n";
+    for (without, left_out) in [
+        (None, false),
+        (Some(group.as_str()), true),
+        (Some(base.as_str()), true),
+        (Some(new.as_str()), false),
+    ] {
+        let (config, excluded) = read(except, without, true);
+        assert_eq!(excluded, left_out, "{without:?}");
+        assert_eq!(config.class.as_deref(), Some(group.as_str()));
+        assert_eq!(config.except, ["hooks/*"]);
+        assert!(!config.origin_check && config.unread.is_empty());
+    }
+    let remove = |class: &str| format!("        $middleware->web(remove: [\\{class}::class]);\n");
+    let (config, _) = read(&remove(&group), None, false);
+    assert!(config.class.is_none() && config.unread.is_empty());
+    let (config, _) = read(&remove(&base), None, true);
+    assert!(config.class.is_some() && !config.unread.is_empty());
+}
+
 /// php-session-csrf: the report names the app's own session cookie as a known difference exactly when the
 /// generated cognate-diff.toml tells the differential test to leave it out, and the name is the
 /// one the generated `.env.example` gives laravel-rust's session.
@@ -4620,7 +4957,8 @@ fn a_request_no_route_takes_gets_phps_router_answer() {
 }
 
 /// `findOrFail($id)` of a route's text on an integer key, translated: the key is bound once as
-/// the app gave it and its ids computed before the query takes it as an integer, and no row is
+/// the app gave it and its ids computed before the query binds it for the database to read (PHP
+/// finds row 1 for `"1.0"` on SQLite and none for `"abc"`: text-keys.php), and no row is
 /// PHP's `ModelNotFoundException` with those ids (`"09"` stays `"09"`), not Laravel Rust's
 /// `first_or_fail`.
 #[test]
@@ -4642,7 +4980,7 @@ fn find_or_fail_prints_the_key_as_the_app_gave_it() {
     let generated = cognate_gen::generate(&opts).expect("generate");
     let handlers = file_of(&generated, "src/http/handlers/try_controller.rs").unwrap();
     assert!(
-        handlers.contains("let packet = { let cognate_find_key = id.clone(); let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(crate::php::text_int_key(cognate_find_key.clone())?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found(\"App\\\\Models\\\\Packet\", cognate_find_ids)) } };"),
+        handlers.contains("let packet = { let cognate_find_key = id.clone(); let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(crate::php::int_key(cognate_find_key.clone(), 64_i64, \"eq\".to_owned())?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found(\"App\\\\Models\\\\Packet\", cognate_find_ids)) } };"),
         "{handlers}"
     );
     assert!(!handlers.contains("first_or_fail"), "{handlers}");
@@ -4828,6 +5166,60 @@ fn split_read_settings_require_a_value_for_custom_connections() {
             file.contains(r#"env.require::<bool>("DB_STICKY")"#),
             required,
             "{config}"
+        );
+    }
+}
+
+/// The SQLite file keeps its own journal mode unless PHP's connection names one.
+#[test]
+fn the_sqlite_journal_mode_is_php_s() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("garden-app");
+    copy_tree(&opts.app_dir, dir.path());
+    opts.app_dir = dir.path().to_owned();
+    std::fs::create_dir_all(opts.app_dir.join("config")).unwrap();
+    for (connection, mode) in [
+        ("'driver' => 'sqlite'", "None"),
+        ("'journal_mode' => null, 'pragmas' => null", "None"),
+        ("'journal_mode' => 'WAL'", r#"Some("WAL".to_owned())"#),
+        (
+            "'journal_mode' => env('JOURNAL')",
+            r#"env.get::<String>("JOURNAL")"#,
+        ),
+        (
+            "'journal_mode' => env('JOURNAL', 'wal')",
+            r#"env.get::<String>("JOURNAL").or_else(|| Some("wal".to_owned()))"#,
+        ),
+        (
+            "'journal_mode' => journalMode()",
+            r#"Some(env.require::<String>("DB_JOURNAL_MODE"))"#,
+        ),
+        (
+            "'pragmas' => ['journal_mode' => 'WAL']",
+            r#"Some(env.require::<String>("DB_JOURNAL_MODE"))"#,
+        ),
+    ] {
+        std::fs::write(
+            opts.app_dir.join("config/database.php"),
+            format!("<?php return ['connections' => ['sqlite' => [{connection}]]];\n"),
+        )
+        .unwrap();
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let file = file_of(&generated, "src/app.rs").unwrap();
+        assert!(
+            file.contains(&format!("let mode: Option<String> = {mode};")),
+            "{connection}"
+        );
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == "config:database")
+            .unwrap();
+        assert_eq!(
+            unit.reasons.iter().any(|r| r.contains("DB_JOURNAL_MODE")),
+            mode.contains("DB_JOURNAL_MODE"),
+            "{connection}"
         );
     }
 }
@@ -6073,7 +6465,19 @@ fn the_php_input_module_is_the_template() {
         let rest = if out["src/app.rs"].contains("web.append(crate::http::php_input::NativeCsrf(") {
             assert_eq!(manifest.matches("laravel_http = ").count(), 1, "{fixture}");
             assert_eq!(manifest.matches("subtle = ").count(), 1, "{fixture}");
-            rest.strip_suffix(include_str!("../templates/laravel-rust/native_csrf.rs"))
+            let settings = rest
+                .rfind("\n/// The `web` group's CSRF middleware, as the PHP app configures it")
+                .unwrap_or_else(|| panic!("{fixture}: the CSRF configuration"));
+            let rules = include_str!("../templates/laravel-rust/csrf_rules.rs").replace(
+                "// cognate: query_string.rs\n",
+                include_str!("../templates/laravel-rust/query_string.rs"),
+            );
+            rest[..settings]
+                .strip_suffix(rules.as_str())
+                .and_then(|s| s.strip_suffix("\n"))
+                .and_then(|s| {
+                    s.strip_suffix(include_str!("../templates/laravel-rust/native_csrf.rs"))
+                })
                 .and_then(|s| {
                     s.strip_suffix(include_str!("../templates/laravel-rust/csrf_input.rs"))
                 })
@@ -8011,10 +8415,10 @@ fn a_mass_assignment_attribute_keeps_the_cast_set_and_the_visibility_provable() 
 /// (`Surcoat`'s `#[WithoutTimestamps]`, `Brigandine`'s `#[Table]` with more than its table,
 /// `Pauldron`'s `#[Connection]`, `Cuisse`'s `#[UsePolicy]` naming another policy than the naming
 /// convention's, `Aventail`'s attribute of the app's own) or on a method (`Hauberk`'s
-/// `#[Initialize]`, `Poleyn`'s `#[Scope]`). Generated: the attributes the generator reads or that
+/// `#[Initialize]`). Generated: the attributes the generator reads or that
 /// change nothing it translates (`#[Hidden]`, `#[Visible]`, `#[Appends]`, `#[Fillable]`,
-/// `#[Guarded]`, `#[Unguarded]`, marina-app's `#[ObservedBy]`), and a `#[Table]` naming only the
-/// table model:show reports (`Tasset`).
+/// `#[Guarded]`, `#[Unguarded]`, marina-app's `#[ObservedBy]`), a `#[Table]` naming only the
+/// table model:show reports (`Tasset`), and a local scope's `#[Scope]` (`Poleyn`).
 const KEPT_MODELS: &[(&str, &str, bool, &str)] = &[
     (
         "errors-app",
@@ -8064,12 +8468,7 @@ const KEPT_MODELS: &[(&str, &str, bool, &str)] = &[
         true,
         "attribute `Illuminate\\Database\\Eloquent\\Attributes\\Initialize` on `primeLevel()`",
     ),
-    (
-        "tenant-app",
-        "Poleyn",
-        true,
-        "attribute `Illuminate\\Database\\Eloquent\\Attributes\\Scope` on `plain()`",
-    ),
+    ("tenant-app", "Poleyn", false, ""),
     ("tenant-app", "Gambeson", false, ""),
     ("tenant-app", "Jupon", false, ""),
     ("tenant-app", "Coif", false, ""),
@@ -9099,10 +9498,13 @@ fn route_model_binding_queries_the_column_php_does() {
         handler_fn(&out, "KeyedController", method).unwrap_or_else(|| panic!("no handler {method}"))
     };
     // `{post:slug}` and `{post}` on `Post`, which uses `SoftDeletes`.
-    for (method, column) in [("post", "slug"), ("byId", "id")] {
+    for (method, clause) in [
+        ("post", "slug.eq(post_key"),
+        ("byId", "id.eq(crate::php::int_key(post_key"),
+    ] {
         let f = handler(method);
         assert!(
-            f.contains(&format!("Post::query().filter(Post::{column}.eq(post_key"))
+            f.contains(&format!("Post::query().filter(Post::{clause}"))
                 && f.contains(".filter(Post::deleted_at.is_null()).first()"),
             "{f}"
         );
@@ -11446,6 +11848,51 @@ fn a_broken_file_outside_the_running_app_changes_nothing() {
     assert!(difference.is_none(), "{difference:?}");
 }
 
+/// Sanctum's tokens and `Hash::` are the generated app's own with the defaults only.
+#[test]
+fn an_api_token_is_issued_read_and_ended() {
+    let opts = options("diff-app");
+    let SchemaSource::File(schema) = &opts.schema else {
+        panic!("the fixture's schema is a file");
+    };
+    let generate = |app: &std::path::Path, facts: &std::path::Path, schema: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        opts.schema = SchemaSource::File(schema.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    api_tokens::check(&generate, &opts.app_dir, &opts.php_facts, schema);
+}
+
+/// A model with local scopes stays in PHP when a global scope reaches it too.
+#[test]
+fn a_global_scope_keeps_a_models_local_scopes_in_php() {
+    let opts = options("routes-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("routes-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    scope_guard::check(
+        &generate,
+        &opts.app_dir,
+        &opts.php_facts,
+        "src/models/parcel.rs",
+    );
+}
+
+/// An API resource shows an enum column as its case's value.
+#[test]
+fn an_api_resource_shows_an_enums_value() {
+    let opts = options("routes-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("routes-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    enum_json::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
 /// The framework's and Sanctum's own routes leave the app without a bridge where the generated app
 /// answers them, and go to PHP where it can't prove the answer.
 #[test]
@@ -11470,6 +11917,19 @@ fn a_handler_reads_the_user_and_logs_in_and_out() {
         cognate_gen::generate(&opts).unwrap()
     };
     login::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+/// `hasFile()` and `store()` of a file the handler validates.
+#[test]
+fn a_validated_file_is_stored_on_a_local_disk() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    login::check_uploads(&generate, &opts.app_dir, &opts.php_facts);
+    login::check_writes(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// PHP prints the token its session has after the action; the bridge has the one before it.

@@ -12,7 +12,7 @@ use crate::models::*;
 use crate::php::Json;
 use crate::http::inputs::book_intake_controller_inputs::*;
 
-/// PHP: `App\Http\Controllers\BookIntakeController@store` (app/Http/Controllers/BookIntakeController.php:12).
+/// PHP: `App\Http\Controllers\BookIntakeController@store` (app/Http/Controllers/BookIntakeController.php:14).
 ///
 /// Routes: `POST api/books`.
 ///
@@ -22,29 +22,29 @@ pub async fn store() -> laravel::Result<Response> {
     Ok(Json(serde_json::json!({ "data": { "title": (crate::php::json_finite(&(book.title.clone()))?), "pages": (crate::php::json_finite(&(book.pages))?), "copies": (()), "shelf_id": (()) } })).checked()?.with_status(201))
 }
 
-/// PHP: `App\Http\Controllers\BookIntakeController@bound` (app/Http/Controllers/BookIntakeController.php:36).
+/// PHP: `App\Http\Controllers\BookIntakeController@bound` (app/Http/Controllers/BookIntakeController.php:38).
 ///
 /// Routes: `POST api/books/bound`.
 ///
 /// cognate: body not translated (not translated yet: read of a column a create() wasn't given).
-/// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:40: `Book::stock`: null in PHP, the table's default here
+/// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:42: `Book::stock`: null in PHP, the table's default here
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bound() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\BookIntakeController@bound isn't translated (see cognate/report.json)"))
 }
 
-/// PHP: `App\Http\Controllers\BookIntakeController@branch` (app/Http/Controllers/BookIntakeController.php:26).
+/// PHP: `App\Http\Controllers\BookIntakeController@branch` (app/Http/Controllers/BookIntakeController.php:28).
 ///
 /// Routes: `POST api/books/branch`.
 ///
 /// cognate: body not translated (not translated yet: condition that isn't a boolean).
-/// - condition that isn't a boolean at app/Http/Controllers/BookIntakeController.php:29: PHP truthiness of a non-boolean value
+/// - condition that isn't a boolean at app/Http/Controllers/BookIntakeController.php:31: PHP truthiness of a non-boolean value
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn branch() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\BookIntakeController@branch isn't translated (see cognate/report.json)"))
 }
 
-/// PHP: `App\Http\Controllers\BookIntakeController@given` (app/Http/Controllers/BookIntakeController.php:43).
+/// PHP: `App\Http\Controllers\BookIntakeController@given` (app/Http/Controllers/BookIntakeController.php:45).
 ///
 /// Routes: `POST api/books/given`.
 ///
@@ -54,37 +54,37 @@ pub async fn given() -> laravel::Result<Response> {
     Ok(Json(serde_json::json!({ "title": (crate::php::json_finite(&(book.title.clone()))?), "copies": (crate::php::json_finite(&(book.copies))?) })).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\BookIntakeController@page` (app/Http/Controllers/BookIntakeController.php:50).
+/// PHP: `App\Http\Controllers\BookIntakeController@page` (app/Http/Controllers/BookIntakeController.php:52).
 ///
 /// Routes: `POST api/books/page`.
 ///
 /// cognate: body not translated (not translated yet: read of a column a create() wasn't given).
-/// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:54: `Book::copies`: null in PHP, the table's default here
+/// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:56: `Book::copies`: null in PHP, the table's default here
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn page() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\BookIntakeController@page isn't translated (see cognate/report.json)"))
 }
 
-/// PHP: `App\Http\Controllers\BookIntakeController@plain` (app/Http/Controllers/BookIntakeController.php:19).
+/// PHP: `App\Http\Controllers\BookIntakeController@plain` (app/Http/Controllers/BookIntakeController.php:21).
 ///
 /// Routes: `POST api/books/plain`.
 ///
 /// cognate: body not translated (not translated yet: read of a column a create() wasn't given).
-/// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:23: `Book::copies`: null in PHP, the table's default here
+/// - read of a column a create() wasn't given at app/Http/Controllers/BookIntakeController.php:25: `Book::copies`: null in PHP, the table's default here
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn plain() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\BookIntakeController@plain isn't translated (see cognate/report.json)"))
 }
 
-/// PHP: `App\Http\Controllers\BookIntakeController@change` (app/Http/Controllers/BookIntakeController.php:57).
+/// PHP: `App\Http\Controllers\BookIntakeController@change` (app/Http/Controllers/BookIntakeController.php:59).
 ///
 /// Routes: `PATCH api/books/{book}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn change(Params(book_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let mut book = match Book::find(book_key).await? {
+pub async fn change(Params(book_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let mut book = match Book::query().filter(Book::id.eq(crate::php::int_key(book_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Book", crate::php::model_ids(&book_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Book", crate::php::model_ids(&book_key.clone()))),
     };
     let cognate_input1 = crate::http::rules::validate::<crate::http::inputs::book_intake_controller_inputs::BookIntakeChangeInput>(&mut request, &[]).await?;
     let cognate_sent_cognate_input1 = cognate_input1.all()?;
@@ -107,4 +107,58 @@ pub async fn change(Params(book_key): Params<i64>, mut request: laravel::http::R
         }
     }
     Ok(Json(serde_json::json!({ "data": { "title": (crate::php::json_finite(&(book.title.clone()))?), "pages": (crate::php::json_finite(&(book.pages))?), "copies": (crate::php::json_finite(&(book.copies))?), "shelf_id": (crate::php::json_finite(&(book.shelf_id.clone()))?) } })).checked()?.into_response())
+}
+
+/// PHP: `App\Http\Controllers\BookIntakeController@refile` (app/Http/Controllers/BookIntakeController.php:81).
+///
+/// Routes: `PATCH api/books/{book}/refile`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn refile(Params(book_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let mut book = match Book::query().filter(Book::id.eq(crate::php::int_key(book_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Book", crate::php::model_ids(&book_key.clone()))),
+    };
+    if !(crate::http::middleware::input_text(&mut request, "crew").await? != Some("none".to_owned())) {
+        return Err(crate::errors::Exception::http(403, "This action is unauthorized.".to_owned()));
+    }
+    let validated = crate::http::rules::validate::<crate::http::inputs::book_intake_controller_inputs::BookIntakeRefileInput>(&mut request, &[]).await?;
+    let cognate_sent_validated = validated.all()?;
+    {
+        let cognate_v0 = crate::http::rules::int("pages", validated.index("pages")?)?;
+        let cognate_v1 = crate::http::rules::text("title", validated.index("title")?)?;
+        if cognate_v0 != book.pages || cognate_v1 != book.title {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Book::query().filter(Book::id.eq(book.id)) { pages: cognate_v0.clone(), title: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?;
+            book.pages = cognate_v0;
+            book.title = cognate_v1;
+            book.updated_at = cognate_now;
+        }
+    }
+    Ok(Json(serde_json::json!({ "data": { "title": (crate::php::json_finite(&(book.title.clone()))?), "pages": (crate::php::json_finite(&(book.pages))?), "copies": (crate::php::json_finite(&(book.copies))?), "shelf_id": (crate::php::json_finite(&(book.shelf_id.clone()))?) } })).checked()?.into_response())
+}
+
+/// PHP: `App\Http\Controllers\BookIntakeController@shelve` (app/Http/Controllers/BookIntakeController.php:70).
+///
+/// Routes: `POST api/shelves/{shelf}/books`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn shelve(Params(shelf_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let shelf = match Shelf::query().filter(Shelf::id.eq(crate::php::int_key(shelf_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key.clone()))),
+    };
+    if !(crate::http::middleware::input_text(&mut request, "crew").await? != Some("none".to_owned())) {
+        return Err(crate::errors::Exception::http(403, "This action is unauthorized.".to_owned()));
+    }
+    let validated = crate::http::rules::validate::<crate::http::inputs::book_intake_controller_inputs::BookIntakeShelveInput>(&mut request, &[]).await?;
+    let cognate_sent_validated = validated.all()?;
+    let mut cognate_has_1_copies = false;
+    let mut cognate_set_1_copies = None;
+    if crate::php::input_filled(crate::http::middleware::input_value(&mut request, "note").await?) {
+        cognate_set_1_copies = Some(2_i64);
+        cognate_has_1_copies = true;
+    }
+    let book = { let mut cognate_new = laravel::model::create!(Book { shelf_id: shelf.id, title: crate::http::rules::text("title", validated.index("title")?)?, pages: crate::http::rules::int("pages", validated.index("pages")?)?, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }); if cognate_has_1_copies { cognate_new = cognate_new.copies(crate::php::sent(cognate_set_1_copies.clone())?); } cognate_new.await? };
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(book.id))?), "title": (crate::php::json_finite(&(book.title.clone()))?), "pages": (crate::php::json_finite(&(book.pages))?) })).checked()?.into_response())
 }

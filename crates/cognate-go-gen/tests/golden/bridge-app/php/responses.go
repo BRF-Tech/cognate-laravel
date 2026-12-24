@@ -156,6 +156,12 @@ func SendCookies(r *web.Request, res *web.Response) {
 	for i, cookie := range res.Header["Set-Cookie"] {
 		res.Header["Set-Cookie"][i] = phpCookie(cookie, now)
 	}
+	// The remember cookie comes last, where Laravel's AddQueuedCookiesToResponse adds it.
+	defer func() {
+		slices.SortStableFunc(res.Header["Set-Cookie"], func(a, b string) int {
+			return cmp.Compare(remembers(a), remembers(b))
+		})
+	}()
 	attached := res.Cookies()
 	if len(attached) == 0 {
 		return
@@ -190,6 +196,14 @@ func SendCookies(r *web.Request, res *web.Response) {
 		res.Header.Add("Set-Cookie", phpCookie(text, now))
 		attached[i] = &http.Cookie{}
 	}
+}
+
+func remembers(cookie string) int {
+	if strings.HasPrefix(cookie, "remember_") {
+		return 1
+	}
+
+	return 0
 }
 
 // phpCookie is a Set-Cookie value in Symfony's order and case of the attributes, with `expires`

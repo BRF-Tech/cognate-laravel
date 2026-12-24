@@ -19,7 +19,7 @@ use crate::http::inputs::shelf_controller_inputs::*;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn books() -> laravel::Result<Response> {
     let books = Book::query().order_by(Book::id).with(Book::shelf.with(Shelf::room)).get().await?;
-    Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&({ let mut cognate_out = Vec::new(); for cognate_item in books.clone() { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?), "shelf": (crate::php::json_leaf(&(match { let cognate_of = cognate_item.clone(); (*cognate_of.shelf).clone() } { Some(cognate_of) => Some(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_of.id))?), "name": (crate::php::json_leaf(&(cognate_of.name.clone()))?), "room": (crate::php::json_leaf(&(match { let cognate_of = cognate_of.clone(); (*cognate_of.room).clone() } { Some(cognate_of) => Some(serde_json::json!(crate::php::json_leaf(&(cognate_of.clone()))?)), None => None }))?), "made": { "at": (crate::php::json_leaf(&(crate::php::opt_time_json(crate::clock::at(cognate_of.created_at))))?) } })), None => None }))?) })); } serde_json::Value::Array(cognate_out) }))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&({ let mut cognate_out = Vec::new(); for cognate_item in books.clone() { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "binding": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).binding).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned)).unwrap_or_default()))?), "kept": { "wear": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).wear).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))))?) }, "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?), "shelf": (crate::php::json_leaf(&(match { let cognate_of = cognate_item.clone(); (*cognate_of.shelf).clone() } { Some(cognate_of) => Some(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_of.id))?), "name": (crate::php::json_leaf(&(cognate_of.name.clone()))?), "room": (crate::php::json_leaf(&(match { let cognate_of = cognate_of.clone(); (*cognate_of.room).clone() } { Some(cognate_of) => Some(serde_json::json!(crate::php::json_leaf(&(cognate_of.clone()))?)), None => None }))?), "made": { "at": (crate::php::json_leaf(&(crate::php::opt_time_json(crate::clock::at(cognate_of.created_at))))?) } })), None => None }))?) })); } serde_json::Value::Array(cognate_out) }))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ShelfController@room` (app/Http/Controllers/ShelfController.php:74).
@@ -27,10 +27,10 @@ pub async fn books() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/rooms/{room}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn room(Params(room_key): Params<i64>) -> laravel::Result<Response> {
-    let room = match Room::find(room_key).await? {
+pub async fn room(Params(room_key): Params<String>) -> laravel::Result<Response> {
+    let room = match Room::query().filter(Room::id.eq(crate::php::int_key(room_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Room", crate::php::model_ids(&room_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Room", crate::php::model_ids(&room_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&(room.clone()))?) })).checked()?.into_response())
 }
@@ -42,7 +42,7 @@ pub async fn room(Params(room_key): Params<i64>) -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
     let cognate_resource = Shelf::query().order_by(Shelf::id).with(Shelf::books).get().await?;
-    Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&({ let mut cognate_out = Vec::new(); for cognate_item in cognate_resource.clone() { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "name": (crate::php::json_leaf(&(cognate_item.name.clone()))?), "books": (crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for cognate_item in { let cognate_of = cognate_item.clone(); cognate_of.books.to_vec() } { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?) })); } serde_json::Value::Array(cognate_out) }))?), "made": { "at": (crate::php::json_leaf(&(crate::php::opt_time_json(crate::clock::at(cognate_item.created_at))))?) } })); } serde_json::Value::Array(cognate_out) }))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&({ let mut cognate_out = Vec::new(); for cognate_item in cognate_resource.clone() { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "name": (crate::php::json_leaf(&(cognate_item.name.clone()))?), "books": (crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for cognate_item in { let cognate_of = cognate_item.clone(); cognate_of.books.to_vec() } { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "binding": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).binding).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned)).unwrap_or_default()))?), "kept": { "wear": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).wear).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))))?) }, "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?) })); } serde_json::Value::Array(cognate_out) }))?), "made": { "at": (crate::php::json_leaf(&(crate::php::opt_time_json(crate::clock::at(cognate_item.created_at))))?) } })); } serde_json::Value::Array(cognate_out) }))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ShelfController@store` (app/Http/Controllers/ShelfController.php:44).
@@ -61,10 +61,10 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
 /// Routes: `GET|HEAD api/shelves/{shelf}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn show(Params(shelf_key): Params<i64>) -> laravel::Result<Response> {
-    let shelf = match Shelf::find(shelf_key).await? {
+pub async fn show(Params(shelf_key): Params<String>) -> laravel::Result<Response> {
+    let shelf = match Shelf::query().filter(Shelf::id.eq(crate::php::int_key(shelf_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "data": { "id": (crate::php::json_finite(&(shelf.id))?), "name": (crate::php::json_finite(&(shelf.name.clone()))?), "made": { "at": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(shelf.created_at))))?) } } })).checked()?.into_response())
 }
@@ -74,10 +74,10 @@ pub async fn show(Params(shelf_key): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `PATCH api/shelves/{shelf}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn rename(Params(shelf_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let mut shelf = match Shelf::find(shelf_key).await? {
+pub async fn rename(Params(shelf_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let mut shelf = match Shelf::query().filter(Shelf::id.eq(crate::php::int_key(shelf_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key.clone()))),
     };
     let data = crate::http::rules::validate::<ShelfRenameInput>(&mut request, &[]).await?;
     {
@@ -97,10 +97,10 @@ pub async fn rename(Params(shelf_key): Params<i64>, mut request: laravel::http::
 /// Routes: `GET|HEAD api/shelves/{shelf}/accepted`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn accepted(Params(shelf_key): Params<i64>) -> laravel::Result<Response> {
-    let shelf = match Shelf::find(shelf_key).await? {
+pub async fn accepted(Params(shelf_key): Params<String>) -> laravel::Result<Response> {
+    let shelf = match Shelf::query().filter(Shelf::id.eq(crate::php::int_key(shelf_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "data": { "id": (crate::php::json_finite(&(shelf.id))?), "name": (crate::php::json_finite(&(shelf.name.clone()))?), "made": { "at": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(shelf.created_at))))?) } } })).checked()?.with_status(202))
 }
@@ -110,17 +110,17 @@ pub async fn accepted(Params(shelf_key): Params<i64>) -> laravel::Result<Respons
 /// Routes: `GET|HEAD api/shelves/{shelf}/full`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn full(Params(shelf_key): Params<i64>) -> laravel::Result<Response> {
-    let shelf = match Shelf::find(shelf_key).await? {
+pub async fn full(Params(shelf_key): Params<String>) -> laravel::Result<Response> {
+    let shelf = match Shelf::query().filter(Shelf::id.eq(crate::php::int_key(shelf_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key.clone()))),
     };
     let cognate_resource = {
         let mut loaded = shelf.clone();
         loaded.load((Shelf::room, Shelf::books)).await?;
         loaded
     };
-    Ok(Json(serde_json::json!({ "data": { "id": (crate::php::json_finite(&(cognate_resource.id))?), "name": (crate::php::json_finite(&(cognate_resource.name.clone()))?), "room": (crate::php::json_finite(&(match { let cognate_of = cognate_resource.clone(); (*cognate_of.room).clone() } { Some(cognate_of) => Some(serde_json::json!(crate::php::json_leaf(&(cognate_of.clone()))?)), None => None }))?), "books": (crate::php::json_finite(&({ let mut cognate_out = Vec::new(); for cognate_item in { let cognate_of = cognate_resource.clone(); cognate_of.books.to_vec() } { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?) })); } serde_json::Value::Array(cognate_out) }))?), "made": { "at": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(cognate_resource.created_at))))?) } } })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "data": { "id": (crate::php::json_finite(&(cognate_resource.id))?), "name": (crate::php::json_finite(&(cognate_resource.name.clone()))?), "room": (crate::php::json_finite(&(match { let cognate_of = cognate_resource.clone(); (*cognate_of.room).clone() } { Some(cognate_of) => Some(serde_json::json!(crate::php::json_leaf(&(cognate_of.clone()))?)), None => None }))?), "books": (crate::php::json_finite(&({ let mut cognate_out = Vec::new(); for cognate_item in { let cognate_of = cognate_resource.clone(); cognate_of.books.to_vec() } { cognate_out.push(serde_json::json!({ "id": (crate::php::json_leaf(&(cognate_item.id))?), "title": (crate::php::json_leaf(&(cognate_item.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_item.pages))?), "binding": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).binding).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned)).unwrap_or_default()))?), "kept": { "wear": (crate::php::json_leaf(&(serde_json::to_value((cognate_item.clone()).wear).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))))?) }, "long": (crate::php::json_leaf(&((cognate_item.pages > 300_i64)))?) })); } serde_json::Value::Array(cognate_out) }))?), "made": { "at": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(cognate_resource.created_at))))?) } } })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ShelfController@inside` (app/Http/Controllers/ShelfController.php:59).
@@ -128,10 +128,10 @@ pub async fn full(Params(shelf_key): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/shelves/{shelf}/inside`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn inside(Params(shelf_key): Params<i64>) -> laravel::Result<Response> {
-    let shelf = match Shelf::find(shelf_key).await? {
+pub async fn inside(Params(shelf_key): Params<String>) -> laravel::Result<Response> {
+    let shelf = match Shelf::query().filter(Shelf::id.eq(crate::php::int_key(shelf_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "shelf": { "id": (crate::php::json_finite(&(shelf.id))?), "name": (crate::php::json_finite(&(shelf.name.clone()))?), "made": { "at": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(shelf.created_at))))?) } } })).checked()?.into_response())
 }
@@ -141,10 +141,10 @@ pub async fn inside(Params(shelf_key): Params<i64>) -> laravel::Result<Response>
 /// Routes: `GET|HEAD api/shelves/{shelf}/loaded`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn loaded(Params(shelf_key): Params<i64>) -> laravel::Result<Response> {
-    let shelf = match Shelf::find(shelf_key).await? {
+pub async fn loaded(Params(shelf_key): Params<String>) -> laravel::Result<Response> {
+    let shelf = match Shelf::query().filter(Shelf::id.eq(crate::php::int_key(shelf_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key.clone()))),
     };
     let cognate_shelf_0 = {
         let mut loaded = shelf.clone();
@@ -159,10 +159,10 @@ pub async fn loaded(Params(shelf_key): Params<i64>) -> laravel::Result<Response>
 /// Routes: `GET|HEAD api/shelves/{shelf}/more`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn more(Params(shelf_key): Params<i64>) -> laravel::Result<Response> {
-    let shelf = match Shelf::find(shelf_key).await? {
+pub async fn more(Params(shelf_key): Params<String>) -> laravel::Result<Response> {
+    let shelf = match Shelf::query().filter(Shelf::id.eq(crate::php::int_key(shelf_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", crate::php::model_ids(&shelf_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "data": { "id": (crate::php::json_finite(&(shelf.id))?), "name": (crate::php::json_finite(&(shelf.name.clone()))?), "made": { "at": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(shelf.created_at))))?) } }, "meta": { "kind": ("shelf".to_owned()) } })).checked()?.into_response())
 }

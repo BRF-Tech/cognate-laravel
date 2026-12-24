@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::app::{AppE, LoadPath, QEnd, eager_paths};
+use super::login::LoginE;
 use super::{E, T, Ty};
 use crate::ir::RelationKind;
 use crate::names;
@@ -17,6 +18,7 @@ use crate::php::{self, Expr, Stmt};
 
 pub(super) const LOADED_JSON: &str = "JSON of a model with a relation PHP loaded on it";
 pub(super) const PIVOT_JSON: &str = "JSON of a many-to-many relation's models";
+const HIDDEN_JSON: &str = "JSON of a model that hides a relation loaded on it";
 const ORDER_JSON: &str = "JSON of a model whose relations are loaded in an order that varies";
 
 /// Variable (its generated name) -> the relations, or other properties, PHP reads or loads on it.
@@ -203,16 +205,20 @@ impl T<'_, '_> {
                 model,
                 value,
                 relations,
+                paths: _,
                 soft: _,
             } => {
                 let mut out = self.carried_by(value)?;
-                let m = self.app()?.model(model)?;
-                out.extend(
-                    m.relations
-                        .iter()
-                        .filter(|r| relations.contains(&r.field))
-                        .map(|r| r.php_name.clone()),
-                );
+                let app = self.app()?;
+                for path in relations {
+                    let (mut m, mut names) = (app.model(model), Vec::new());
+                    for step in path.split('.') {
+                        let r = m?.relations.iter().find(|r| r.field == step)?;
+                        names.push(r.php_name.clone());
+                        out.insert(names.join("."));
+                        m = app.model(&r.target);
+                    }
+                }
                 Some(out)
             }
             E::Find { .. } | E::FindOrFail { .. } | E::Bind { .. } | E::All { .. } => {
@@ -242,10 +248,47 @@ impl T<'_, '_> {
         }
     }
 
+    /// Whether `$name = v` is the handler's read of the logged-in user, on whom nothing is loaded:
+    /// PHP keeps one user for the request, so no other code the request runs may load a relation
+    /// on it. What the handler itself loads is in `touched`.
+    fn is_read_user(&self, name: &str, v: &E) -> bool {
+        let of = |v: &E| match v {
+            E::App(a) => match &**a {
+                AppE::Login(LoginE::User { model, .. }) => Some(model.clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        let user = match v {
+            E::App(a) => match &**a {
+                AppE::Php {
+                    op: "must_some",
+                    args,
+                } => args.first().and_then(of),
+                _ => of(v),
+            },
+            _ => None,
+        };
+        let (Some(user), Some(app)) = (user, self.app()) else {
+            return false;
+        };
+        let guard = app.guard.borrow();
+        !guard.helped
+            && guard
+                .user
+                .as_deref()
+                .is_some_and(|u| names::ident(u) == name)
+            && !app.user_is_loaded(&user)
+    }
+
     /// `$name = v`: what the variable carries from here on.
     pub(super) fn carry(&mut self, name: &str, v: &E) {
         let name = names::ident(name);
-        let paths = self.carried_by(v);
+        let paths = if self.is_read_user(&name, v) {
+            Some(BTreeSet::new())
+        } else {
+            self.carried_by(v)
+        };
         self.may_carry(name.clone(), paths);
         if let Some(more) = self.returned_loads(v) {
             self.touched.entry(name).or_default().extend(more);
@@ -313,6 +356,11 @@ impl T<'_, '_> {
         }
     }
 
+    /// The relations a value made JSON shows, when they are known.
+    pub(super) fn eager_shown(&self, v: &E) -> Option<BTreeSet<String>> {
+        self.carried_by(v)
+    }
+
     /// The gaps of `v`, one or more of model `name`, made JSON, for the relations on it.
     pub(super) fn relations_shown(&self, v: &E, name: &str) -> Vec<(&'static str, String)> {
         let Some(app) = self.app() else {
@@ -341,7 +389,9 @@ impl T<'_, '_> {
             .filter(|r| {
                 m.relations.iter().any(|x| {
                     x.php_name == **r
-                        && !given.contains(&x.field)
+                        && !given
+                            .iter()
+                            .any(|g| g.split('.').next() == Some(x.field.as_str()))
                         && !carried.as_ref().is_some_and(|c| c.contains(*r))
                 }) || app.kept_relation(name, r).is_some()
             })
@@ -353,6 +403,16 @@ impl T<'_, '_> {
                 format!(
                     "{}: PHP's JSON of the model shows a relation once it is loaded, by `load()` or a read of it; the generated model doesn't hold it",
                     missing.join(", ")
+                ),
+            ));
+        }
+        let hidden = self.hidden_on(name, carried.as_ref());
+        if !hidden.is_empty() {
+            out.push((
+                HIDDEN_JSON,
+                format!(
+                    "{}: PHP leaves out a relation `$hidden` names, or `$visible` doesn't; the generated model shows each one loaded",
+                    hidden.join(", ")
                 ),
             ));
         }
@@ -377,11 +437,9 @@ impl T<'_, '_> {
     pub(super) fn only_columns_read(&self, at: usize) {
         let mut extras = self.json_extras.borrow_mut();
         let since = extras.split_off(at);
-        extras.extend(
-            since
-                .into_iter()
-                .filter(|(what, _)| ![LOADED_JSON, PIVOT_JSON, ORDER_JSON].contains(what)),
-        );
+        extras.extend(since.into_iter().filter(|(what, _)| {
+            ![LOADED_JSON, PIVOT_JSON, HIDDEN_JSON, ORDER_JSON].contains(what)
+        }));
     }
 
     /// The many-to-many relations along eager paths of a model.
@@ -402,6 +460,48 @@ impl T<'_, '_> {
                     out.push(is);
                 }
                 cur = r.target.clone();
+            }
+        }
+        out
+    }
+
+    /// The relations PHP's JSON of the model leaves out among those `carried` on it, or, when
+    /// they aren't known, among those the app's source names (as [`Self::pivots_reachable`]).
+    fn hidden_on(&self, name: &str, carried: Option<&BTreeSet<String>>) -> Vec<String> {
+        let Some(app) = self.app() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        let mut note = |model: &str, relation: &str| {
+            let is = format!("`{model}::{relation}`");
+            if !out.contains(&is) && app.hides_relation(model, relation) {
+                out.push(is);
+            }
+        };
+        let Some(paths) = carried else {
+            let mut seen = BTreeSet::from([name.to_owned()]);
+            let mut todo = vec![name.to_owned()];
+            while let Some(cur) = todo.pop() {
+                for r in app.model(&cur).map_or(&[][..], |m| &m.relations) {
+                    if app.names_relation(&r.php_name) {
+                        note(&cur, &r.php_name);
+                    }
+                    if app.model(&r.target).is_some() && seen.insert(r.target.clone()) {
+                        todo.push(r.target.clone());
+                    }
+                }
+            }
+            return out;
+        };
+        for path in paths {
+            let mut cur = name.to_owned();
+            for segment in path.split('.') {
+                let relations = app.model(&cur).map_or(&[][..], |m| &m.relations);
+                let Some(r) = relations.iter().find(|r| r.php_name == segment) else {
+                    break;
+                };
+                note(&cur, segment);
+                cur.clone_from(&r.target);
             }
         }
         out
@@ -714,7 +814,51 @@ fn dotted(path: &LoadPath) -> String {
     fields.join(".")
 }
 
+/// Whether a file beside the handlers (a middleware, a policy, a service) that has the logged-in
+/// user may load one of `relations` on it.
+fn loads_user(path: &str, text: &str, relations: &[String]) -> bool {
+    let has_user = path.contains("/Policies/")
+        || ["user()", "Auth::", "auth()"]
+            .iter()
+            .any(|x| text.contains(x));
+    let reads = |r: &String| {
+        text.match_indices(&format!("->{r}")).any(|(at, found)| {
+            text[at + found.len()..]
+                .chars()
+                .next()
+                .is_none_or(|c| !(c.is_alphanumeric() || c == '_' || c == '('))
+        })
+    };
+    has_user
+        && !path.contains("/Controllers/")
+        && !path.starts_with("resources/views")
+        && (["->load(", "->loadMissing("]
+            .iter()
+            .any(|x| text.contains(x))
+            || relations.iter().any(reads))
+}
+
 impl super::app::AppCtx<'_> {
+    /// Whether code beside the handlers may load a relation on the logged-in user, a `user`.
+    fn user_is_loaded(&self, user: &str) -> bool {
+        *self.user_loaded.get_or_init(|| {
+            let relations: Vec<String> = self
+                .model(user)
+                .map(|m| m.relations.iter().map(|r| r.php_name.clone()).collect())
+                .unwrap_or_default();
+            self.facts.app_php_files().iter().any(|rel| {
+                std::fs::read_to_string(self.facts.app_dir.join(rel))
+                    .map_or(true, |text| loads_user(rel, &text, &relations))
+            })
+        })
+    }
+
+    /// Whether PHP's JSON of `model` leaves out a relation loaded under `name`.
+    pub(super) fn hides_relation(&self, model: &str, name: &str) -> bool {
+        self.model(model)
+            .is_some_and(|m| crate::models::hides_relation(self.facts, &m.class, name))
+    }
+
     /// Whether a string of the app's source names relation `name` as an eager load does: alone,
     /// or as a step of a dotted path.
     fn names_relation(&self, name: &str) -> bool {
@@ -751,6 +895,19 @@ impl super::app::AppCtx<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn code_beside_the_handlers_may_load_the_user() {
+        let relations = ["teams".to_owned()];
+        let is = |path: &str, text: &str| loads_user(path, text, &relations);
+        let middleware = "app/Http/Middleware/Team.php";
+        assert!(is(middleware, "$request->user()->teams->first()"));
+        assert!(is(middleware, "$u = Auth::user(); $u->load('teams');"));
+        assert!(!is(middleware, "$request->user()->teams()->exists()"));
+        assert!(!is(middleware, "$request->user()->teams_count"));
+        assert!(!is(middleware, "$post->teams"));
+        assert!(is("app/Policies/PostPolicy.php", "return $user->teams;"));
+    }
 
     fn of(code: &str) -> Touched {
         let file =

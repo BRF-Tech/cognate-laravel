@@ -1,0 +1,57 @@
+[
+    {
+        "path": "/api/counts",
+        "status": 200,
+        "body": "{\"depots\":2,\"parcels\":7,\"case\":2,\"text\":2,\"not\":5,\"trashed\":3,\"every\":10,\"limited\":7,\"latest\":7}"
+    },
+    {
+        "path": "/api/counts/scoped",
+        "status": 200,
+        "body": "{\"received\":3,\"heavy\":3,\"both\":2,\"urgent\":2,\"light\":4,\"kept\":4,\"thrown\":1,\"any\":true}"
+    },
+    {
+        "path": "/api/counts/listed",
+        "status": 200,
+        "body": "{\"received\":3,\"helper\":3,\"none\":0}"
+    },
+    {
+        "path": "/api/counts/chosen",
+        "status": 200,
+        "body": "{\"over\":4,\"more\":2,\"way\":2,\"near\":5,\"mine\":2,\"both\":1,\"above\":7,\"loose\":4,\"after\":2,\"before\":2,\"thrown\":2,\"every\":2}"
+    },
+    {
+        "path": "/api/counts/chosen?above=1",
+        "status": 200,
+        "body": "{\"over\":4,\"more\":2,\"way\":2,\"near\":5,\"mine\":5,\"both\":1,\"above\":7,\"loose\":4,\"after\":2,\"before\":2,\"thrown\":2,\"every\":2}"
+    },
+    {
+        "path": "/api/counts/chosen?above=1000",
+        "status": 200,
+        "body": "{\"over\":4,\"more\":2,\"way\":2,\"near\":5,\"mine\":2,\"both\":1,\"above\":2,\"loose\":4,\"after\":2,\"before\":2,\"thrown\":2,\"every\":2}"
+    },
+    {
+        "path": "/api/counts/depots/1",
+        "status": 200,
+        "body": "{\"parcels\":5,\"received\":2,\"light\":4,\"trashed\":1,\"latest\":5,\"loose\":2}"
+    },
+    {
+        "path": "/api/counts/depots/2",
+        "status": 200,
+        "body": "{\"parcels\":0,\"received\":0,\"light\":0,\"trashed\":1,\"latest\":0,\"loose\":0}"
+    },
+    {
+        "path": "/api/counts/depots/9",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Depot] 9\"\n}"
+    },
+    {
+        "path": "/api/counts/depots/1/loaded",
+        "status": 200,
+        "body": "{\"parcels\":5,\"helper\":5}"
+    },
+    {
+        "path": "/api/counts/depots/2/loaded",
+        "status": 200,
+        "body": "{\"parcels\":0,\"helper\":0}"
+    }
+]

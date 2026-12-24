@@ -68,10 +68,10 @@ pub async fn store(Params((number, total_text)): Params<(String, String)>) -> la
 /// Routes: `POST api/orders/{order}/bill`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn bill(Params(order_key): Params<i64>) -> laravel::Result<Response> {
-    let order = match Order::find(order_key).await? {
+pub async fn bill(Params(order_key): Params<String>) -> laravel::Result<Response> {
+    let order = match Order::query().filter(Order::id.eq(crate::php::int_key(order_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key.clone()))),
     };
     let invoice = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<Invoice> {
         let invoice = laravel::model::create!(Invoice { order_id: order.id, amount: order.total, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
@@ -92,10 +92,10 @@ pub async fn bill(Params(order_key): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `POST api/orders/{order}/confirm`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn confirm(Params(order_key): Params<i64>) -> laravel::Result<Response> {
-    let mut order = match Order::find(order_key).await? {
+pub async fn confirm(Params(order_key): Params<String>) -> laravel::Result<Response> {
+    let mut order = match Order::query().filter(Order::id.eq(crate::php::int_key(order_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key.clone()))),
     };
     laravel::db::transaction(async |_cognate_tx| -> laravel::Result<()> {
         {
@@ -119,10 +119,10 @@ pub async fn confirm(Params(order_key): Params<i64>) -> laravel::Result<Response
 /// Routes: `GET|HEAD api/orders/{order}/parent`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn parent(Params(order_key): Params<i64>) -> laravel::Result<Response> {
-    let order = match Order::find(order_key).await? {
+pub async fn parent(Params(order_key): Params<String>) -> laravel::Result<Response> {
+    let order = match Order::query().filter(Order::id.eq(crate::php::int_key(order_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key.clone()))),
     };
     let exists = match order.parent_id.clone() { Some(cognate_key0) => Order::query().filter(Order::id.eq(cognate_key0)).exists().await?, None => false };
     let totals = match order.parent_id.clone() { Some(cognate_key0) => serde_json::json!(crate::php::json_leaf(Order::query().filter(Order::id.eq(cognate_key0)).pluck(Order::total).await?)?), None => serde_json::json!([]) };
@@ -137,10 +137,10 @@ pub async fn parent(Params(order_key): Params<i64>) -> laravel::Result<Response>
 /// Routes: `GET|HEAD api/orders/{order}/reload`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn reload(Params(order_key): Params<i64>) -> laravel::Result<Response> {
-    let mut order = match Order::find(order_key).await? {
+pub async fn reload(Params(order_key): Params<String>) -> laravel::Result<Response> {
+    let mut order = match Order::query().filter(Order::id.eq(crate::php::int_key(order_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key.clone()))),
     };
     let copy = order.fresh().await?;
     crate::models::cognate_refresh_order(&mut order).await?;
@@ -152,10 +152,10 @@ pub async fn reload(Params(order_key): Params<i64>) -> laravel::Result<Response>
 /// Routes: `POST api/orders/{order}/revise`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn revise(Params(order_key): Params<i64>) -> laravel::Result<Response> {
-    let mut order = match Order::find(order_key).await? {
+pub async fn revise(Params(order_key): Params<String>) -> laravel::Result<Response> {
+    let mut order = match Order::query().filter(Order::id.eq(crate::php::int_key(order_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key.clone()))),
     };
     let cognate_was_order_status = order.status.clone();
     order.status = "revised".to_owned();
@@ -175,10 +175,10 @@ pub async fn revise(Params(order_key): Params<i64>) -> laravel::Result<Response>
 /// Routes: `POST api/orders/{order}/ship`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn ship(Params(order_key): Params<i64>) -> laravel::Result<Response> {
-    let order = match Order::find(order_key).await? {
+pub async fn ship(Params(order_key): Params<String>) -> laravel::Result<Response> {
+    let order = match Order::query().filter(Order::id.eq(crate::php::int_key(order_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key.clone()))),
     };
     let cognate_event_67_0 = order.id;
     Ok(laravel::http::NoContent.into_response())

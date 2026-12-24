@@ -1,0 +1,25 @@
+{
+    "sqlite": {
+        "create": [
+            "CREATE TABLE depots (id INTEGER PRIMARY KEY, name VARCHAR(20) NOT NULL, created_at DATETIME, updated_at DATETIME)",
+            "CREATE TABLE parcels (id INTEGER PRIMARY KEY, depot_id BIGINT, state VARCHAR(20) NOT NULL, grams BIGINT NOT NULL, created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)"
+        ],
+        "reset": [
+            "DELETE FROM parcels",
+            "DELETE FROM depots",
+            "INSERT INTO depots (name) VALUES ('north'), ('south')",
+            "INSERT INTO parcels (depot_id, state, grams, updated_at) VALUES (1, 'packed', 90, '2026-01-02 03:04:05'), (2, 'received', 40, '2026-01-02 03:04:05')"
+        ]
+    },
+    "pgsql": {
+        "create": [
+            "CREATE TABLE depots (id BIGSERIAL PRIMARY KEY, name VARCHAR(20) NOT NULL, created_at TIMESTAMP(0), updated_at TIMESTAMP(0))",
+            "CREATE TABLE parcels (id BIGSERIAL PRIMARY KEY, depot_id BIGINT, state VARCHAR(20) NOT NULL, grams BIGINT NOT NULL, created_at TIMESTAMP(0), updated_at TIMESTAMP(0), deleted_at TIMESTAMP(0))"
+        ],
+        "reset": [
+            "TRUNCATE parcels, depots RESTART IDENTITY",
+            "INSERT INTO depots (name) VALUES ('north'), ('south')",
+            "INSERT INTO parcels (depot_id, state, grams, updated_at) VALUES (1, 'packed', 90, '2026-01-02 03:04:05'), (2, 'received', 40, '2026-01-02 03:04:05')"
+        ]
+    }
+}

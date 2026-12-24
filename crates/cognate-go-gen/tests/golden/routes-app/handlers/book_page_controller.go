@@ -8,6 +8,7 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"app/phprt"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -47,9 +48,142 @@ func BookPageControllerBooks(r *web.Request, params []string) *web.Response {
 			_ = cognate_go7
 			cognate_go6 = php.Object{{Key: "id", Value: cognate_go7.ID}, {Key: "name", Value: cognate_go7.Name}, {Key: "made", Value: php.Object{{Key: "at", Value: cognate_go7.CreatedAt}}}}
 		}
-		cognate_go4 = append(cognate_go4, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "long", Value: cognate_item.Pages > int64(300)}, {Key: "shelf", Value: cognate_go6}})
+		cognate_go4 = append(cognate_go4, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "binding", Value: php.CaseValue(cognate_item.Binding, "App\\Enums\\Binding", "cloth", "half-calf")}, {Key: "kept", Value: php.Object{{Key: "wear", Value: php.CaseValueOrNull(cognate_item.Wear, "App\\Enums\\Wear", "new", "worn")}}}, {Key: "long", Value: cognate_item.Pages > int64(300)}, {Key: "shelf", Value: cognate_go6}})
 	}
 	return php.JSONResponse(php.PageResource(cognate_books_page, cognate_go4, len(books)), 200)
+}
+
+// BookPageControllerBusy is PHP's `App\Http\Controllers\BookPageController@busy` (app/Http/Controllers/BookPageController.php:80).
+//
+// Routes: `GET|HEAD api/pages/busy`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func BookPageControllerBusy(r *web.Request, params []string) *web.Response {
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	cognate_go1, err := php.PageState(r, int64(-1), int64(1), 3, false, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_shelves_page any = cognate_go1
+	_ = cognate_shelves_page
+	cognate_go2, err := php.Get(r, model.Query[models.Shelf]().OrderByDesc("id").WithCount("books").Offset(php.PageOffset(cognate_shelves_page)).Limit(php.PageLimit(cognate_shelves_page)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_shelves_page, cognate_go2 = php.SimplePage(cognate_shelves_page, cognate_go2)
+	shelves := cognate_go2
+	_ = shelves
+	return php.JSONResponse(php.PageArray(cognate_shelves_page, shelves, len(shelves)), 200)
+}
+
+// BookPageControllerCounted is PHP's `App\Http\Controllers\BookPageController@counted` (app/Http/Controllers/BookPageController.php:75).
+//
+// Routes: `GET|HEAD api/pages/counted`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: withCount() whose JSON has another order than PHP's).
+// - withCount() whose JSON has another order than PHP's at app/Http/Controllers/BookPageController.php:77
+// - undefined variable at app/Http/Controllers/BookPageController.php:77
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func BookPageControllerCounted(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// BookPageControllerFound is PHP's `App\Http\Controllers\BookPageController@found` (app/Http/Controllers/BookPageController.php:46).
+//
+// Routes: `GET|HEAD api/pages/found`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func BookPageControllerFound(r *web.Request, params []string) *web.Response {
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	cognate_go1 := model.Query[models.Book]()
+	if php.Truthy(php.InputText(r, "search")) {
+		cognate_go2, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+			cognate_i2 := php.InputText(r, "search")
+			_ = cognate_i2
+			return phprt.Concat("%", phprt.ToStr(phprt.OptValue(cognate_i2)), "%")
+		})
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go1 = cognate_go1.WhereLike("title", cognate_go2, php.LikeMatchesCase(r))
+	}
+	cognate_go3 := cognate_go1
+	if php.Truthy(php.InputText(r, "shelf")) {
+		cognate_go4, err := php.IntKey(r, php.InputText(r, "shelf"), int64(64), "eq")
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go3 = cognate_go3.Where("shelf_id", "=", cognate_go4)
+	}
+	cognate_go5 := cognate_go3
+	if php.InputInteger(php.InputOpt(r, "over"), int64(0)) != int64(0) {
+		cognate_go5 = cognate_go5.Where("pages", ">", php.InputInteger(php.InputOpt(r, "over"), int64(0)))
+	}
+	cognate_go6 := cognate_go5
+	if php.InputFilled(php.InputOpt(r, "loose")) {
+		cognate_go6 = cognate_go6.WhereNull("shelf_id")
+	}
+	cognate_go7, err := php.Count(r, cognate_go6)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8, err := php.PageState(r, cognate_go7, int64(5), 3, true, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_books_page any = cognate_go8
+	_ = cognate_books_page
+	cognate_go9 := model.Query[models.Book]().OrderBy("id")
+	if php.Truthy(php.InputText(r, "search")) {
+		cognate_go10, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+			cognate_i5 := php.InputText(r, "search")
+			_ = cognate_i5
+			return phprt.Concat("%", phprt.ToStr(phprt.OptValue(cognate_i5)), "%")
+		})
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go9 = cognate_go9.WhereLike("title", cognate_go10, php.LikeMatchesCase(r))
+	}
+	cognate_go11 := cognate_go9
+	if php.Truthy(php.InputText(r, "shelf")) {
+		cognate_go12, err := php.IntKey(r, php.InputText(r, "shelf"), int64(64), "eq")
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go11 = cognate_go11.Where("shelf_id", "=", cognate_go12)
+	}
+	cognate_go13 := cognate_go11
+	if php.InputInteger(php.InputOpt(r, "over"), int64(0)) != int64(0) {
+		cognate_go13 = cognate_go13.Where("pages", ">", php.InputInteger(php.InputOpt(r, "over"), int64(0)))
+	}
+	cognate_go14 := cognate_go13
+	if php.InputFilled(php.InputOpt(r, "loose")) {
+		cognate_go14 = cognate_go14.WhereNull("shelf_id")
+	}
+	cognate_go15, err := php.Get(r, cognate_go14.With("shelf").Offset(php.PageOffset(cognate_books_page)).Limit(php.PageLimit(cognate_books_page)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	php.MarkLoaded(cognate_go15, "shelf")
+	books := cognate_go15
+	_ = books
+	cognate_go16 := []any{}
+	for _, cognate_item := range books {
+		cognate_go17 := cognate_item.Shelf
+		var cognate_go18 any
+		if cognate_go17 != nil {
+			cognate_go19 := *cognate_go17
+			_ = cognate_go19
+			cognate_go18 = php.Object{{Key: "id", Value: cognate_go19.ID}, {Key: "name", Value: cognate_go19.Name}, {Key: "made", Value: php.Object{{Key: "at", Value: cognate_go19.CreatedAt}}}}
+		}
+		cognate_go16 = append(cognate_go16, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "binding", Value: php.CaseValue(cognate_item.Binding, "App\\Enums\\Binding", "cloth", "half-calf")}, {Key: "kept", Value: php.Object{{Key: "wear", Value: php.CaseValueOrNull(cognate_item.Wear, "App\\Enums\\Wear", "new", "worn")}}}, {Key: "long", Value: cognate_item.Pages > int64(300)}, {Key: "shelf", Value: cognate_go18}})
+	}
+	return php.JSONResponse(php.PageResource(cognate_books_page, cognate_go16, len(books)), 200)
 }
 
 // BookPageControllerKept is PHP's `App\Http\Controllers\BookPageController@kept` (app/Http/Controllers/BookPageController.php:31).
@@ -79,9 +213,55 @@ func BookPageControllerKept(r *web.Request, params []string) *web.Response {
 	_ = cognate_resource
 	cognate_go4 := []any{}
 	for _, cognate_item := range cognate_resource {
-		cognate_go4 = append(cognate_go4, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "long", Value: cognate_item.Pages > int64(300)}})
+		cognate_go4 = append(cognate_go4, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "binding", Value: php.CaseValue(cognate_item.Binding, "App\\Enums\\Binding", "cloth", "half-calf")}, {Key: "kept", Value: php.Object{{Key: "wear", Value: php.CaseValueOrNull(cognate_item.Wear, "App\\Enums\\Wear", "new", "worn")}}}, {Key: "long", Value: cognate_item.Pages > int64(300)}})
 	}
 	return php.JSONResponse(php.PageResource(cognate_cognate_resource_page, cognate_go4, len(cognate_resource)), 200)
+}
+
+// BookPageControllerLike is PHP's `App\Http\Controllers\BookPageController@like` (app/Http/Controllers/BookPageController.php:62).
+//
+// Routes: `GET|HEAD api/pages/like`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func BookPageControllerLike(r *web.Request, params []string) *web.Response {
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	cognate_go1, err := php.InputTextOr(php.InputOpt(r, "pattern"), "%")
+	if err != nil {
+		return web.Fail(err)
+	}
+	pattern := cognate_go1
+	_ = pattern
+	cognate_go2, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		pattern := pattern
+		_ = pattern
+		return phprt.Concat("", phprt.ToStr(phprt.OptValue(pattern)))
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := model.Query[models.Book]().WhereLike("title", cognate_go2, php.LikeMatchesCase(r)).OrderByDesc("id")
+	if php.Truthy(pattern) {
+		cognate_go4, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+			pattern := pattern
+			_ = pattern
+			return phprt.Concat("%", phprt.ToStr(phprt.OptValue(pattern)))
+		})
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go3 = cognate_go3.WhereGroup(func(q *model.Builder[models.Book]) *model.Builder[models.Book] {
+			return q.WhereLike("title", cognate_go4, php.LikeMatchesCase(r)).OrWhere("pages", ">=", int64(200))
+		})
+	}
+	cognate_go5, err := php.Get(r, cognate_go3)
+	if err != nil {
+		return web.Fail(err)
+	}
+	books := cognate_go5
+	_ = books
+	return php.JSONResponse(books, 200)
 }
 
 // BookPageControllerOwn is PHP's `App\Http\Controllers\BookPageController@own` (app/Http/Controllers/BookPageController.php:21).
@@ -144,7 +324,7 @@ func BookPageControllerRest(r *web.Request, params []string) *web.Response {
 			_ = cognate_go6
 			cognate_go5 = php.Object{{Key: "id", Value: cognate_go6.ID}, {Key: "name", Value: cognate_go6.Name}, {Key: "made", Value: php.Object{{Key: "at", Value: cognate_go6.CreatedAt}}}}
 		}
-		cognate_go3 = append(cognate_go3, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "long", Value: cognate_item.Pages > int64(300)}, {Key: "shelf", Value: cognate_go5}})
+		cognate_go3 = append(cognate_go3, php.Object{{Key: "id", Value: cognate_item.ID}, {Key: "title", Value: cognate_item.Title}, {Key: "pages", Value: cognate_item.Pages}, {Key: "binding", Value: php.CaseValue(cognate_item.Binding, "App\\Enums\\Binding", "cloth", "half-calf")}, {Key: "kept", Value: php.Object{{Key: "wear", Value: php.CaseValueOrNull(cognate_item.Wear, "App\\Enums\\Wear", "new", "worn")}}}, {Key: "long", Value: cognate_item.Pages > int64(300)}, {Key: "shelf", Value: cognate_go5}})
 	}
 	return php.JSONResponse(php.PageResource(cognate_cognate_resource_page, cognate_go3, len(cognate_resource)), 200)
 }
@@ -158,32 +338,33 @@ func BookPageControllerJson(r *web.Request, params []string) *web.Response {
 	if why := php.InputNotHere(r); why != "" {
 		return web.Fail(php.NotTranslatedHere(why))
 	}
-	shelf_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Shelf", params[0]))
-	}
+	shelf_key := params[0]
 	_ = shelf_key
-	cognate_go1, err := php.Bind[models.Shelf](r, shelf_key, "App\\Models\\Shelf")
+	cognate_go1, err := php.IntKey(r, shelf_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	shelf := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Shelf]().Where("id", "=", cognate_go1), shelf_key, "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go2
 	_ = shelf
-	cognate_go2, err := php.Count(r, model.Query[models.Book]().Where("shelf_id", "=", shelf.ID).WhereNotNull("shelf_id"))
+	cognate_go3, err := php.Count(r, model.Query[models.Book]().Where("shelf_id", "=", shelf.ID).WhereNotNull("shelf_id"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go3, err := php.PageState(r, cognate_go2, int64(1), 3, true, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
+	cognate_go4, err := php.PageState(r, cognate_go3, int64(1), 3, true, php.TransText(r, "pagination.previous", nil, ""), php.TransText(r, "pagination.next", nil, ""))
 	if err != nil {
 		return web.Fail(err)
 	}
-	var cognate_cognate_paginator_page any = cognate_go3
+	var cognate_cognate_paginator_page any = cognate_go4
 	_ = cognate_cognate_paginator_page
-	cognate_go4, err := php.Get(r, model.Query[models.Book]().Where("shelf_id", "=", shelf.ID).WhereNotNull("shelf_id").OrderBy("id").Offset(php.PageOffset(cognate_cognate_paginator_page)).Limit(php.PageLimit(cognate_cognate_paginator_page)))
+	cognate_go5, err := php.Get(r, model.Query[models.Book]().Where("shelf_id", "=", shelf.ID).WhereNotNull("shelf_id").OrderBy("id").Offset(php.PageOffset(cognate_cognate_paginator_page)).Limit(php.PageLimit(cognate_cognate_paginator_page)))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_paginator := cognate_go4
+	cognate_paginator := cognate_go5
 	_ = cognate_paginator
 	return php.JSONResponse(php.PageArray(cognate_cognate_paginator_page, cognate_paginator, len(cognate_paginator)), 200)
 }

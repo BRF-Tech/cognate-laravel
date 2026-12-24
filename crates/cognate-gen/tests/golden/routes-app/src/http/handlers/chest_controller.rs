@@ -27,10 +27,10 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
 /// Routes: `PUT api/chests/{chest}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn update(Params(chest_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let chest = match Chest::find(chest_key).await? {
+pub async fn update(Params(chest_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let chest = match Chest::query().filter(Chest::id.eq(crate::php::int_key(chest_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chest", crate::php::model_ids(&chest_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chest", crate::php::model_ids(&chest_key.clone()))),
     };
     let data = { let ignored = [format!("{}", chest.id)]; crate::http::rules::validate::<crate::http::inputs::chest_controller_inputs::ChestUpdateInput>(&mut request, &ignored).await? };
     Ok(laravel::view::Html::raw(format!("chest={} name={}", chest.id, crate::http::rules::text("name", data.index("name")?)?)).into_response())
@@ -41,10 +41,10 @@ pub async fn update(Params(chest_key): Params<i64>, mut request: laravel::http::
 /// Routes: `PUT api/chests/{chest}/move`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn move_(Params(chest_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let chest = match Chest::find(chest_key).await? {
+pub async fn move_(Params(chest_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let chest = match Chest::query().filter(Chest::id.eq(crate::php::int_key(chest_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chest", crate::php::model_ids(&chest_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chest", crate::php::model_ids(&chest_key.clone()))),
     };
     let data = { let ignored = [format!("{}", chest.id)]; crate::http::rules::validate::<crate::http::inputs::chest_controller_inputs::ChestMoveInput>(&mut request, &ignored).await? };
     Ok(laravel::view::Html::raw(format!("chest={} name={}", chest.id, crate::http::rules::text("name", data.index("name")?)?)).into_response())

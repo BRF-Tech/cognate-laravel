@@ -8,6 +8,7 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -101,16 +102,17 @@ func BootletControllerFail(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/BootletController.php:46` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func BootletControllerRelationQuery(r *web.Request, params []string) *web.Response {
-	holdlet_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Holdlet", params[0]))
-	}
+	holdlet_key := params[0]
 	_ = holdlet_key
-	cognate_go1, err := php.Bind[models.Holdlet](r, holdlet_key, "App\\Models\\Holdlet")
+	cognate_go1, err := php.IntKey(r, holdlet_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	holdlet := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Holdlet]().Where("id", "=", cognate_go1), holdlet_key, "App\\Models\\Holdlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	holdlet := cognate_go2
 	_ = holdlet
 	return php.NotTranslated()
 }

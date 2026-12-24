@@ -21,7 +21,7 @@ pub async fn ferry_fare_count(mut cognate_this: Ferry) -> laravel::Result<i64> {
     let cognate_cache_key = format!("ferry:{}:fare-count", cognate_this.id);
     let cognate_cache_ttl = 600_i64;
     let cognate_cached = crate::php_cache::remember::<i64, _>(&cognate_cache_key, crate::php_cache::Ttl::Seconds(cognate_cache_ttl), crate::php_cache::Returns { function: "App\\Models\\Ferry::fareCount", ty: "int", strict: false }, async || -> laravel::Result<i64> {
-        return Ok(i64::try_from(Fare::query().filter(Fare::ferry_id.eq(cognate_this.id)).order_by(Fare::position).count().await?).unwrap_or(i64::MAX));
+        return Ok(i64::try_from(Fare::query().filter(Fare::ferry_id.eq(cognate_this.id)).count().await?).unwrap_or(i64::MAX));
     })
     .await?;
     return Ok(cognate_cached);

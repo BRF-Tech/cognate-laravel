@@ -26,6 +26,10 @@ pub fn routes(route: &mut Router) {
     route.post("/mass/destroyedmany", handlers::mass_controller::destroyedmany_row);
     // POST api/mass/direct
     route.post("/mass/direct", handlers::mass_controller::direct_row);
+    // POST api/mass/dirtyone
+    route.post("/mass/dirtyone", handlers::mass_controller::dirtyone_row);
+    // POST api/mass/dirtytwo
+    route.post("/mass/dirtytwo", handlers::mass_controller::dirtytwo_row);
     // POST api/mass/fillsave
     route.post("/mass/fillsave", handlers::mass_controller::fillsave_row);
     // POST api/mass/fillthen
@@ -206,6 +210,8 @@ pub fn routes(route: &mut Router) {
     route.post("/mass/updatemerge", handlers::mass_controller::updatemerge_row);
     // POST api/mass/updateopen
     route.post("/mass/updateopen", handlers::mass_controller::updateopen_row);
+    // POST api/mass/updateoptions
+    route.post("/mass/updateoptions", handlers::mass_controller::updateoptions_row);
     // POST api/mass/updateplain
     route.post("/mass/updateplain", handlers::mass_controller::updateplain_row);
     // POST api/mass/updateset

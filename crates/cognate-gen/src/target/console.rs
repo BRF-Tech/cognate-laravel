@@ -10,7 +10,15 @@ pub fn expr_of(c: &ConsoleE) -> String {
         ConsoleE::Central | ConsoleE::CacheRemember { .. } => "()".to_owned(),
         ConsoleE::CacheForget(key) => format!("crate::php_cache::forget(&{}).await?", key_of(key)),
         // The generated enum serializes to its case's PHP value (`#[serde(rename = ..)]`).
-        ConsoleE::EnumValue { model, field } => format!(
+        ConsoleE::EnumValue {
+            model,
+            field,
+            nullable: true,
+        } => format!(
+            "serde_json::to_value(({}).{field}).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))",
+            expr(model)
+        ),
+        ConsoleE::EnumValue { model, field, .. } => format!(
             "serde_json::to_value(({}).{field}).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned)).unwrap_or_default()",
             expr(model)
         ),

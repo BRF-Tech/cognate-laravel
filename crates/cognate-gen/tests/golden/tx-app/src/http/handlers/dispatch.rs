@@ -62,9 +62,7 @@ pub async fn dispatch_orders_order_bill(Params(segments): Params<HashMap<String,
     }
     // POST api/orders/{order}/bill
     if chosen == Some("POST api/orders/{order}/bill") {
-        let Ok(p1) = segment(&segments, "order").parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p1 = segment(&segments, "order").to_owned();
         return super::order_controller::bill(Params(p1)).await;
     }
     Err(crate::route_check::not_found())
@@ -88,9 +86,7 @@ pub async fn dispatch_orders_order_confirm(Params(segments): Params<HashMap<Stri
     }
     // POST api/orders/{order}/confirm
     if chosen == Some("POST api/orders/{order}/confirm") {
-        let Ok(p1) = segment(&segments, "order").parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p1 = segment(&segments, "order").to_owned();
         return super::order_controller::confirm(Params(p1)).await;
     }
     Err(crate::route_check::not_found())
@@ -152,9 +148,7 @@ pub async fn dispatch_orders_order_revise(Params(segments): Params<HashMap<Strin
     }
     // POST api/orders/{order}/revise
     if chosen == Some("POST api/orders/{order}/revise") {
-        let Ok(p1) = segment(&segments, "order").parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p1 = segment(&segments, "order").to_owned();
         return super::order_controller::revise(Params(p1)).await;
     }
     Err(crate::route_check::not_found())
@@ -178,9 +172,7 @@ pub async fn dispatch_orders_order_ship(Params(segments): Params<HashMap<String,
     }
     // POST api/orders/{order}/ship
     if chosen == Some("POST api/orders/{order}/ship") {
-        let Ok(p1) = segment(&segments, "order").parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p1 = segment(&segments, "order").to_owned();
         return super::order_controller::ship(Params(p1)).await;
     }
     Err(crate::route_check::not_found())

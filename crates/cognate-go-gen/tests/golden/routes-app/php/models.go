@@ -179,6 +179,53 @@ func BindInt(v any) (int64, error) {
 	return *n, nil
 }
 
+// IntFromText is text written to an integer column: the integer it spells. Text that spells it
+// otherwise ("01") is a change to Eloquent where the number isn't, and SQLite keeps other text:
+// those answer 501.
+func IntFromText(text string) (int64, error) {
+	n, err := strconv.ParseInt(text, 10, 64)
+	if err != nil || strconv.FormatInt(n, 10) != text {
+		return 0, NotTranslatedHere("text that isn't a plain whole number, written to an integer column")
+	}
+
+	return n, nil
+}
+
+// OptIntFromText is IntFromText of a value that may be null.
+func OptIntFromText(text *string) (*int64, error) {
+	if text == nil {
+		return nil, nil
+	}
+	n, err := IntFromText(*text)
+	if err != nil {
+		return nil, err
+	}
+
+	return &n, nil
+}
+
+// EnumFromText is text written to a column with an enum cast, whose cases have these values. PHP's
+// from() throws for other text; that answers 501.
+func EnumFromText(text string, cases ...string) (string, error) {
+	if !slices.Contains(cases, text) {
+		return "", NotTranslatedHere("text that is no case of the enum, written to a column with an enum cast")
+	}
+
+	return text, nil
+}
+
+// OptEnumFromText is EnumFromText of a value that may be null.
+func OptEnumFromText(text *string, cases ...string) (*string, error) {
+	if text == nil {
+		return nil, nil
+	}
+	if _, err := EnumFromText(*text, cases...); err != nil {
+		return nil, err
+	}
+
+	return text, nil
+}
+
 // Changed is save()'s change check of one attribute against its original (Eloquent's
 // isDirty(): originalIsEquivalent() is `===` of the cast values for integers, text and
 // booleans).
@@ -516,61 +563,156 @@ func Must[T any](p *T, prop string) (*T, error) {
 	return p, nil
 }
 
-// TextIntKey is text used as an integer key (find() with a route parameter): PostgreSQL's
-// integer input (surrounding blanks, a sign, digits); anything else is the database's error.
-func TextIntKey(v string) (int64, error) {
-	t := strings.Trim(v, " \t\n\r")
-	n, err := strconv.ParseInt(t, 10, 64)
-	if err != nil {
-		return 0, Thrown(`SQLSTATE[22P02]: Invalid text representation: invalid input syntax for type bigint: "`+v+`"`, QueryException...)
+// IntKey is text or an array value that where(), whereKey(), find() or whereIn() compares with an
+// integer column of bits bits (op: the comparison), bound as PHP binds it. The database reads the
+// text: SQLite by the column's affinity (1.0 finds 1, abc finds no row), PostgreSQL as an integer,
+// or its error. nil is whereNull(), or Laravel's error for another comparison
+// (Query\Builder::invalidOperatorAndValue()), a bool is 1 or 0. An array answers 501, and so does
+// text another database reads, or that only some versions of PostgreSQL read (0x1f, 1_000).
+func IntKey(ctx context.Context, v any, bits int64, op string) (any, error) {
+	return intKey(db.From(ctx).Dialect(), v, bits, op)
+}
+
+func intKey(dialect db.Dialect, v any, bits int64, op string) (any, error) {
+	postgres := dialect == db.Postgres
+	number := func(n int64) (any, error) {
+		var err error
+		switch {
+		case postgres && bits == 32:
+			_, err = ToI32(n)
+		case postgres && bits == 16:
+			_, err = ToI16(n)
+		}
+		if err != nil {
+			return nil, err
+		}
+
+		return n, nil
+	}
+	if text, ok := v.(*string); ok {
+		v = nil
+		if text != nil {
+			v = *text
+		}
+	}
+	switch x := v.(type) {
+	case nil:
+		if op == "eq" || op == "ne" {
+			return nil, nil
+		}
+
+		return nil, Thrown("Illegal operator and value combination.", "InvalidArgumentException", "LogicException", "Exception", "Throwable")
+	case bool:
+		if x {
+			return number(1)
+		}
+
+		return number(0)
+	case int64:
+		return number(x)
+	case int:
+		return number(int64(x))
+	case string, float64:
+		text := Str(x)
+		switch {
+		case dialect == db.SQLite:
+			return text, nil
+		case postgres:
+			n, err := postgresInt(text)
+			if err != nil {
+				return nil, err
+			}
+
+			return number(n)
+		}
+		n, err := plainInt(text)
+		if err != nil {
+			return nil, err
+		}
+
+		return number(n)
+	}
+
+	return nil, NotTranslatedHere("where() or find() of an array on an integer column isn't translated")
+}
+
+// postgresInt is PostgreSQL's integer input: blanks around it, a sign, digits.
+func postgresInt(text string) (int64, error) {
+	t := strings.Trim(text, " \t\n\r\v\f")
+	digits := t
+	if t != "" && (t[0] == '+' || t[0] == '-') {
+		digits = t[1:]
+	}
+	if digits != "" && strings.Trim(digits, "0123456789") == "" {
+		n, err := strconv.ParseInt(t, 10, 64)
+		if err != nil {
+			return 0, Thrown(`SQLSTATE[22003]: Numeric value out of range: 7 ERROR:  value "`+text+`" is out of range for type bigint`, QueryException...)
+		}
+
+		return n, nil
+	}
+	prefixed := len(digits) > 2 && digits[0] == '0' && strings.ContainsRune("xXoObB", rune(digits[1]))
+	if prefixed || (digits != "" && digits[0] >= '0' && digits[0] <= '9' && strings.Contains(digits, "_")) {
+		return 0, NotTranslatedHere("where() of text only some versions of PostgreSQL read as an integer isn't translated")
+	}
+
+	return 0, Thrown(`SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: "`+text+`"`, QueryException...)
+}
+
+// plainInt is the integer text spells the way PHP writes one, which every database reads as that
+// integer.
+func plainInt(text string) (int64, error) {
+	n, err := strconv.ParseInt(text, 10, 64)
+	if err != nil || strings.HasPrefix(text, "+") {
+		return 0, NotTranslatedHere("where() of text that isn't an integer on an integer column isn't translated")
 	}
 
 	return n, nil
 }
 
-// FindJSON is Model::find($value) with an array value: an integer key (integer) or a text one, no
-// query for null or a value that can't be one.
-func FindJSON[T any](ctx context.Context, v any, integer bool) (*T, error) {
-	var key any
+// TextIntKey is text compared with SQLite's one-byte integer column: the integer it spells, or a 501.
+func TextIntKey(v string) (int64, error) { return plainInt(v) }
+
+// WhereOptIntText is [TextIntKey] of text that may be null.
+func WhereOptIntText(v *string) (*int64, error) {
+	return optTo(v, plainInt)
+}
+
+func optTo[T, U any](v *T, convert func(T) (U, error)) (*U, error) {
+	if v == nil {
+		return nil, nil
+	}
+	out, err := convert(*v)
+	if err != nil {
+		return nil, err
+	}
+
+	return &out, nil
+}
+
+// FindJSON is Model::find($value) with an array value or text: an integer key of bits bits as
+// the database reads it, or a text one (bits is 0), no query for null.
+func FindJSON[T any](ctx context.Context, v any, bits int64) (*T, error) {
+	if bits > 0 {
+		key, err := IntKey(ctx, v, bits, "eq")
+		if err != nil || key == nil {
+			return nil, err
+		}
+
+		return First(ctx, model.Query[T]().Where("id", "=", key))
+	}
 	switch x := v.(type) {
 	case nil:
 		return nil, nil
 	case bool:
-		if !integer {
-			if !x {
-				return nil, nil
-			}
-			key = "1"
-			break
+		if !x {
+			return nil, nil
 		}
-		key = int64(0)
-		if x {
-			key = int64(1)
-		}
-	case string:
-		if integer {
-			n, err := strconv.ParseInt(strings.TrimSpace(x), 10, 64)
-			if err != nil {
-				return nil, nil
-			}
-			key = n
-		} else {
-			key = x
-		}
-	default:
-		text := Str(x)
-		if integer {
-			n, err := strconv.ParseInt(text, 10, 64)
-			if err != nil {
-				return nil, nil
-			}
-			key = n
-		} else {
-			key = text
-		}
-	}
 
-	return Find[T](ctx, key)
+		return Find[T](ctx, "1")
+	default:
+		return Find[T](ctx, Str(x))
+	}
 }
 
 // Find is Model::find($key): the model, or nil when there is none. A text key is read as
@@ -654,6 +796,15 @@ func Load[T any](ctx context.Context, m T, relations ...string) (T, error) {
 	}
 
 	// Load only fetched the relations. The parent can still hold its original input.
+	return readDB(m, false)
+}
+
+// LoadPaths is Load of nested relations ("comments.user"); the caller marks each path loaded.
+func LoadPaths[T any](ctx context.Context, m T, relations ...string) (T, error) {
+	if err := model.Load(ctx, &m, relations...); err != nil {
+		return m, err
+	}
+
 	return readDB(m, false)
 }
 
@@ -819,6 +970,21 @@ func QueryFind[T any](ctx context.Context, q *model.Builder[T], key any) (*T, er
 	return &m, nil
 }
 
+// QueryFirstOrMissing is a query's findOrFail($key) whose key is already a clause of q: the model, or
+// ModelNotFoundException with the key as the app gave it.
+func QueryFirstOrMissing[T any](ctx context.Context, q *model.Builder[T], given any, class string) (T, error) {
+	var zero T
+	m, err := First(ctx, q)
+	if err != nil {
+		return zero, err
+	}
+	if m == nil {
+		return zero, ModelNotFound(class, given)
+	}
+
+	return *m, nil
+}
+
 // QueryFindOrFail is a query's findOrFail($key): the model, or ModelNotFoundException. key is
 // in its column's form, given is the key as the app gave it, which the exception prints
 // (Builder::findOrFail passes $id to setModel as it came: "09" stays "09").
@@ -843,14 +1009,6 @@ func List[T any](rows []T) []any {
 	}
 
 	return out
-}
-
-// ParamInt reads the integer key of a model bound to a route parameter; ok is false for text
-// that isn't an integer's.
-func ParamInt(text string) (int64, bool) {
-	n, err := strconv.ParseInt(text, 10, 64)
-
-	return n, err == nil
 }
 
 // RouteInt is a route parameter's text passed to the handler's `int` parameter: Laravel calls
@@ -980,53 +1138,24 @@ func flattenAll(items []any, out []any) []any {
 	return out
 }
 
-// IntBindings are whereIn()/whereNotIn()'s values on an integer column of bits bits (64, 32
-// or 16) as PHP binds them (Laravel 13.45 Query/Builder.php whereIn, Connection::prepareBindings
-// :778-794, PDO's bindValue): null as NULL, a bool as 1 or 0, an integer as it is, anything else
-// as the text PostgreSQL reads as an integer (surrounding blanks, a sign, digits), where text it
-// can't read, or a value past the column's range, is the database's error (QueryException);
-// an array inside the list is Laravel's InvalidArgumentException.
-func IntBindings(v any, bits int) ([]any, error) {
+// IntBindings are whereIn()/whereNotIn()'s values on an integer column of bits bits, each as
+// [IntKey] binds it; an array inside the list is Laravel's InvalidArgumentException.
+func IntBindings(ctx context.Context, v any, bits int64) ([]any, error) {
+	return intBindings(db.From(ctx).Dialect(), v, bits)
+}
+
+func intBindings(dialect db.Dialect, v any, bits int64) ([]any, error) {
 	items, err := whereInItems(v)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]any, 0, len(items))
 	for _, item := range items {
-		var n int64
-		switch x := item.(type) {
-		case nil:
-			out = append(out, nil)
-			continue
-		case bool:
-			if x {
-				n = 1
-			}
-		case int64:
-			n = x
-		case int:
-			n = int64(x)
-		case float64, string:
-			text := strings.Trim(Str(x), " \t\n\r\v\f")
-			parsed, err := strconv.ParseInt(text, 10, 64)
-			if err != nil {
-				return nil, Thrown(`SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: "`+Str(x)+`"`, QueryException...)
-			}
-			n = parsed
-		default:
-			return nil, NotTranslatedHere("a whereIn() value of this kind isn't translated")
+		key, err := intKey(dialect, item, bits, "eq")
+		if err != nil {
+			return nil, err
 		}
-		switch bits {
-		case 32:
-			if _, err := ToI32(n); err != nil {
-				return nil, err
-			}
-		case 16:
-			if _, err := ToI16(n); err != nil {
-				return nil, err
-			}
-		}
-		out = append(out, n)
+		out = append(out, key)
 	}
 
 	return out, nil

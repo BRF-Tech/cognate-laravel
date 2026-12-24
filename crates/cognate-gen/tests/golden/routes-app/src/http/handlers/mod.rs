@@ -4,6 +4,7 @@
 //! Handlers, one module per PHP controller (closures in `closures`).
 
 pub mod anchor_controller;
+pub mod band_controller;
 pub mod barge_controller;
 pub mod book_intake_controller;
 pub mod book_page_controller;
@@ -12,20 +13,26 @@ pub mod closures;
 pub mod defaults_controller;
 pub mod dispatch;
 pub mod flash_controller;
+pub mod hamper_controller;
 pub mod hook_controller;
 pub mod kite_controller;
 pub mod ledger_controller;
 pub mod map_controller;
 pub mod note_controller;
 pub mod params_controller;
+pub mod parcel_count_controller;
+pub mod parcel_form_controller;
 pub mod pin_controller;
 pub mod ply_controller;
 pub mod quill_controller;
 pub mod raft_controller;
 pub mod reel_controller;
+pub mod satchel_controller;
 pub mod shelf_controller;
 pub mod skiff_controller;
 pub mod spool_controller;
+pub mod stop_controller;
 pub mod strict_controller;
 pub mod tag_controller;
 pub mod tally_controller;
+pub mod text_key_controller;

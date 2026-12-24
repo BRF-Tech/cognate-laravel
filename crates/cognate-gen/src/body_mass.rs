@@ -10,6 +10,7 @@
 use std::collections::BTreeSet;
 
 use super::app::AppE;
+use super::login::{ALLOWS, AUTHORIZE};
 use super::{Ctx, E, InputRead, S, T, Ty};
 use crate::ir;
 use crate::names;
@@ -32,6 +33,8 @@ const SENT_CALL: &str = "cognate sent";
 const HAS_CALL: &str = "cognate has";
 /// `either($condition, $a, $b)`.
 const EITHER_CALL: &str = "cognate either";
+/// `changed('k', [..])`: what `update()` sets too when it changes `k`.
+const CHANGED_CALL: &str = "cognate changed";
 /// `only([..])` and `except([..])` of a validated input's `safe()`: the array, then the keys.
 pub(crate) const ONLY: &str = "validated only";
 pub(crate) const EXCEPT: &str = "validated except";
@@ -135,20 +138,88 @@ const SHOWS: [&str; 14] = [
     "toJson",
 ];
 
+/// Methods that answer the model they are called on, with the attributes it already has: what is done
+/// with their value is done with the model. As a statement of its own such a call shows nothing.
+const ITSELF: [&str; 12] = [
+    "load",
+    "loadAvg",
+    "loadCount",
+    "loadExists",
+    "loadMax",
+    "loadMin",
+    "loadMissing",
+    "loadMorph",
+    "loadMorphCount",
+    "loadSum",
+    "setRelation",
+    "unsetRelation",
+];
+
+/// The columns that aren't text, and whether no statement so far writes a model.
+type By<'a> = (&'a BTreeSet<String>, bool);
+
+/// `Gate::authorize()`, `allows()` or `$user->can()`, as `body_login.rs` leaves them.
+fn asks_gate(e: &Expr) -> bool {
+    match e {
+        Expr::Call(f, _) => f == ALLOWS || f == AUTHORIZE,
+        Expr::MethodCall { object, method, .. } => {
+            matches!(&**object, Expr::Var(_))
+                && matches!(method.as_str(), "can" | "cannot" | "cant")
+        }
+        _ => false,
+    }
+}
+
+/// `$request->validate([..])`: its rules read a model's key (`Rule::unique()->ignore($post)`).
+fn validates(e: &Expr) -> bool {
+    matches!(e, Expr::MethodCall { object, method, .. }
+        if method == "validate" && matches!(&**object, Expr::Var(v) if v == "request"))
+}
+
+/// Whether a statement may write a model or change what it holds.
+fn writes(s: &Stmt) -> bool {
+    let mut hit = false;
+    php::visit_stmt(s, &mut |e| {
+        hit |= match e {
+            Expr::Assign { target, .. } => !matches!(&**target, Expr::Var(_)),
+            Expr::MethodCall { method, .. } | Expr::StaticCall { method, .. } => {
+                WRITES.contains(&method.as_str())
+                    || [
+                        "save",
+                        "saveQuietly",
+                        "push",
+                        "increment",
+                        "decrement",
+                        "touch",
+                        "setAttribute",
+                        "firstOrCreate",
+                        "updateOrCreate",
+                    ]
+                    .contains(&method.as_str())
+            }
+            _ => false,
+        }
+    });
+    hit
+}
+
 /// The variables a body gives to an answer, a view or another function as they are, or reads one of
-/// `numbers` (columns that aren't text) of. A route's parameter takes only a model's key.
+/// `numbers` (columns that aren't text) of. A route's parameter takes only a model's key, and a
+/// question to the gate or a validation before the first write is about what the row holds.
 pub(super) fn shown(body: &[Stmt], numbers: &BTreeSet<String>) -> BTreeSet<String> {
-    fn walk(e: &Expr, numbers: &BTreeSet<String>, out: &mut BTreeSet<String>) {
+    fn walk(e: &Expr, (numbers, unwritten): By<'_>, out: &mut BTreeSet<String>) {
+        let by = (numbers, unwritten);
         match e {
+            e if unwritten && (asks_gate(e) || validates(e)) => {}
             Expr::Var(v) => {
                 out.insert(v.clone());
             }
             Expr::Assign { op, target, value } => {
-                walk(value, numbers, out);
+                walk(value, by, out);
                 if *op != AssignOp::Assign || !matches!(&**target, Expr::Var(_)) {
                     match &**target {
                         Expr::Prop { object, .. } if matches!(&**object, Expr::Var(_)) => {}
-                        t => walk(t, numbers, out),
+                        t => walk(t, by, out),
                     }
                 }
             }
@@ -160,26 +231,83 @@ pub(super) fn shown(body: &[Stmt], numbers: &BTreeSet<String>) -> BTreeSet<Strin
                 args,
                 ..
             } => {
-                if !matches!(&**object, Expr::Var(_)) || SHOWS.contains(&method.as_str()) {
-                    walk(object, numbers, out);
+                if !matches!(&**object, Expr::Var(_))
+                    || SHOWS.contains(&method.as_str())
+                    || ITSELF.contains(&method.as_str())
+                {
+                    walk(object, by, out);
                 }
                 if method != "route" {
-                    args.iter().for_each(|a| walk(&a.value, numbers, out));
+                    args.iter().for_each(|a| walk(&a.value, by, out));
                 }
             }
             Expr::Call(f, _) if f == "route" || f == "to_route" => {}
             Expr::Closure(c) => {
+                let alone = alone(&c.body);
                 for s in &c.body {
-                    php::for_each_expr_in_stmt(s, &mut |e| walk(e, numbers, out));
+                    php::for_each_expr_in_stmt(s, &mut |e| top(e, &alone, by, out));
                 }
             }
-            _ => php::for_each_child(e, &mut |c| walk(c, numbers, out)),
+            _ => php::for_each_child(e, &mut |c| walk(c, by, out)),
         }
     }
-    let mut out = BTreeSet::new();
-    for s in body {
-        php::for_each_expr_in_stmt(s, &mut |e| walk(e, numbers, &mut out));
+    /// A statement's expression: the value of a call in `alone` goes nowhere.
+    fn top(e: &Expr, alone: &[*const Expr], by: By<'_>, out: &mut BTreeSet<String>) {
+        match e {
+            Expr::MethodCall { args, .. } if alone.contains(&std::ptr::from_ref(e)) => {
+                args.iter().for_each(|a| walk(&a.value, by, out));
+            }
+            e => walk(e, by, out),
+        }
     }
+    let written = body.iter().position(writes).unwrap_or(body.len());
+    let mut out = BTreeSet::new();
+    let alone = alone(body);
+    for (i, s) in body.iter().enumerate() {
+        php::for_each_expr_in_stmt(s, &mut |e| top(e, &alone, (numbers, i < written), &mut out));
+    }
+    out
+}
+
+/// The statements of a body, nested ones too, that are only a call of one of [`ITSELF`] on a variable
+/// (`$post->load('author');`).
+fn alone(body: &[Stmt]) -> Vec<*const Expr> {
+    fn walk(body: &[Stmt], out: &mut Vec<*const Expr>) {
+        for s in body {
+            match s {
+                Stmt::Expr(_, e) => {
+                    if let Expr::MethodCall { object, method, .. } = e
+                        && matches!(&**object, Expr::Var(_))
+                        && ITSELF.contains(&method.as_str())
+                    {
+                        out.push(std::ptr::from_ref(e));
+                    }
+                }
+                Stmt::If {
+                    branches,
+                    otherwise,
+                    ..
+                } => {
+                    branches.iter().for_each(|(_, b)| walk(b, out));
+                    otherwise.iter().for_each(|b| walk(b, out));
+                }
+                Stmt::Foreach { body, .. } | Stmt::While { body, .. } => walk(body, out),
+                Stmt::Try {
+                    body,
+                    catches,
+                    finally,
+                    ..
+                } => {
+                    walk(body, out);
+                    catches.iter().for_each(|c| walk(&c.body, out));
+                    finally.iter().for_each(|b| walk(b, out));
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(body, &mut out);
     out
 }
 
@@ -274,7 +402,7 @@ pub(super) fn mass_vars(body: &[Stmt]) -> BTreeSet<String> {
 fn merges(e: &Expr) -> bool {
     match e {
         Expr::Array(_) => true,
-        Expr::Call(f, _) => f == "array_merge",
+        Expr::Call(f, _) if f == "array_merge" => true,
         Expr::Binary(BinOp::Add, l, r) => merges(l) || merges(r),
         e => picked(e).is_some(),
     }
@@ -368,7 +496,8 @@ fn held_array(e: &Expr) -> bool {
 ///
 /// * `Model::create($request->validate([..]))`: the validation first, in a variable;
 /// * `$model->fill($data)->save()` and `$model->fill($data); $model->save();`: what
-///   `$model->update($data)` does (Laravel 13 `Model::update`);
+///   `$model->update($data)` does (Laravel 13 `Model::update`), with
+///   `if ($model->isDirty('k')) { $model->other = null; }` between the two;
 /// * `$model = new Model($data); $model->owner_id = ..; $model->save();`: a create.
 fn rewritten(body: &[Stmt], classes: &dyn Fn(&str) -> bool) -> Vec<Stmt> {
     let mut made = BTreeSet::new();
@@ -376,6 +505,7 @@ fn rewritten(body: &[Stmt], classes: &dyn Fn(&str) -> bool) -> Vec<Stmt> {
         php::visit_stmt(s, &mut |e| {
             if let Expr::Assign { target, value, .. } = e
                 && let Expr::Var(v) = &**target
+                && !super::login::reads_user(value)
                 && !matches!(&**value, Expr::StaticCall { .. })
                 && !matches!(&**value, Expr::MethodCall { method, .. } if method.starts_with("find") || method == "first" || method == "firstOrFail")
             {
@@ -411,10 +541,19 @@ fn block(
         if let Some((line, var, given)) = filled(&s)
             && !made.contains(&var)
         {
-            let saved = body.get(i + 1).is_some_and(|n| saves(n, &var));
-            if given.1 || saved {
-                used = if given.1 { 1 } else { 2 };
-                s = Stmt::Expr(line, call(Expr::Var(var), "update", given.0));
+            let changed = if given.1 {
+                Vec::new()
+            } else {
+                when_changed(&body[i + 1..], &var)
+            };
+            let save = i + 1 + changed.len();
+            if given.1 || body.get(save).is_some_and(|n| saves(n, &var)) {
+                used = if given.1 { 1 } else { 2 + changed.len() };
+                let mut update = call(Expr::Var(var), "update", given.0);
+                if let Expr::MethodCall { args, .. } = &mut update {
+                    args.extend(changed.into_iter().map(positional));
+                }
+                s = Stmt::Expr(line, update);
             }
         }
         match &mut s {
@@ -474,6 +613,106 @@ fn positional(value: Expr) -> php::Arg {
         name: None,
         value,
         spread: false,
+    }
+}
+
+/// The statements `if ($var->isDirty('k')) { $var->column = null; }` that `stmts` starts with, each
+/// as `changed('k', ['column' => null])`: columns set to literals, and no question about a column
+/// one of them set.
+fn when_changed(stmts: &[Stmt], var: &str) -> Vec<Expr> {
+    let is = |e: &Expr| matches!(e, Expr::Var(v) if v == var);
+    let mut out = Vec::new();
+    let mut set = BTreeSet::new();
+    for s in stmts {
+        let Stmt::If {
+            branches,
+            otherwise: None,
+            ..
+        } = s
+        else {
+            break;
+        };
+        let [
+            (
+                Expr::MethodCall {
+                    object,
+                    method,
+                    args,
+                    nullsafe: false,
+                },
+                then,
+            ),
+        ] = branches.as_slice()
+        else {
+            break;
+        };
+        let Some(Expr::Str(key)) = Expr::positional(args, 0) else {
+            break;
+        };
+        if method != "isDirty" || args.len() != 1 || !is(object) || set.contains(key) {
+            break;
+        }
+        let items: Option<Vec<ArrayItem>> = then
+            .iter()
+            .map(|s| {
+                let Stmt::Expr(
+                    _,
+                    Expr::Assign {
+                        op: AssignOp::Assign,
+                        target,
+                        value,
+                    },
+                ) = s
+                else {
+                    return None;
+                };
+                let Expr::Prop {
+                    object,
+                    name,
+                    nullsafe: false,
+                } = &**target
+                else {
+                    return None;
+                };
+                let literal = matches!(
+                    &**value,
+                    Expr::Null | Expr::Bool(_) | Expr::Int(_) | Expr::Str(_)
+                );
+                (is(object) && literal && set.insert(name.clone())).then(|| ArrayItem {
+                    key: Some(Expr::Str(name.clone())),
+                    value: (**value).clone(),
+                    spread: false,
+                })
+            })
+            .collect();
+        match items {
+            Some(items) if !items.is_empty() => out.push(internal(
+                CHANGED_CALL,
+                vec![Expr::Str(key.clone()), Expr::Array(items)],
+            )),
+            _ => break,
+        }
+    }
+    out
+}
+
+/// The column asked about and what is set when it changed, of a `changed('k', [..])`.
+pub(super) fn changed_sets(e: &Expr) -> Option<(&str, &[ArrayItem])> {
+    let Expr::Call(f, args) = e else {
+        return None;
+    };
+    match args.as_slice() {
+        [
+            php::Arg {
+                value: Expr::Str(key),
+                ..
+            },
+            php::Arg {
+                value: Expr::Array(items),
+                ..
+            },
+        ] if f == CHANGED_CALL => Some((key, items)),
+        _ => None,
     }
 }
 
@@ -544,7 +783,12 @@ fn new_model(body: &[Stmt], classes: &dyn Fn(&str) -> bool) -> Option<(Stmt, usi
     let mut set = Vec::new();
     for (i, s) in body.iter().enumerate().skip(1) {
         if saves(s, var) {
-            let given = given.filter(held_array)?;
+            // `new Model;` has no attributes but the ones set.
+            let given = match given {
+                Some(given) if held_array(&given) => given,
+                None if !set.is_empty() => Expr::Array(Vec::new()),
+                _ => return None,
+            };
             return Some((
                 Stmt::Expr(
                     *line,
@@ -588,6 +832,13 @@ fn new_model(body: &[Stmt], classes: &dyn Fn(&str) -> bool) -> Option<(Stmt, usi
             reads |= matches!(e, Expr::Var(v) if v == var)
         });
         if reads || !matches!(&**object, Expr::Var(v) if v == var) {
+            return None;
+        }
+        // Set twice, an attribute keeps its first place and its last value.
+        if set
+            .iter()
+            .any(|i: &ArrayItem| i.key.as_ref().and_then(Expr::as_str) == Some(name))
+        {
             return None;
         }
         set.push(ArrayItem {
@@ -1416,6 +1667,7 @@ impl T<'_, '_> {
             );
             return None;
         };
+        let ty = super::read_as(ty);
         // Null where the request left it out: what reads it has asked first.
         let of = Box::new(E::Var(var.to_owned(), of));
         let read = E::InputField(of, key.to_owned(), ty.clone(), InputRead::Exact, true);
@@ -1515,5 +1767,55 @@ impl T<'_, '_> {
                 Some((f.name.clone(), c.clone()))
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shown_in(body: &str) -> Vec<String> {
+        let file = php::parse(
+            format!("<?php\nfunction f($request, $user, $post) {{ {body} }}\n").as_bytes(),
+        );
+        shown(&file.functions[0].body, &BTreeSet::new())
+            .into_iter()
+            .collect()
+    }
+
+    /// What asks about the row before the write doesn't show the model that is written after it.
+    #[test]
+    fn a_question_before_the_write_shows_no_model() {
+        let ask = "if (! $user->can('update', $post)) { abort(403); }";
+        let rules =
+            "$data = $request->validate(['slug' => [Rule::unique('posts')->ignore($post)]]);";
+        let write = "$post->update($data);";
+        let to = "return redirect()->route('posts.show', $post);";
+        assert!(!shown_in(&format!("{ask} {rules} {write} {to}")).contains(&"post".to_owned()));
+        assert!(shown_in(&format!("{rules} {write} {ask} {to}")).contains(&"post".to_owned()));
+        assert!(shown_in(&format!("{write} {rules} {to}")).contains(&"post".to_owned()));
+        assert!(shown_in(&format!("{ask} {write} return $post;")).contains(&"post".to_owned()));
+    }
+
+    /// `load()` answers the model itself: what is done with its value is done with the model.
+    #[test]
+    fn a_model_a_load_answers_is_shown() {
+        let post = "post".to_owned();
+        for shows in [
+            "return response()->json($post->load('author'));",
+            "return $post->load('author');",
+            "return new PostResource($post->loadMissing('author')->loadCount('tags'));",
+            "$loaded = $post->load('author'); return $loaded;",
+            "if ($request->x) { return $post->load('author'); }",
+        ] {
+            assert!(shown_in(shows).contains(&post), "{shows}");
+        }
+        for silent in [
+            "$post->load('author'); return response()->noContent();",
+            "if ($request->x) { $post->loadCount('tags'); } return to_route('posts.show', $post);",
+            "return $post->fresh();",
+        ] {
+            assert!(!shown_in(silent).contains(&post), "{silent}");
+        }
     }
 }

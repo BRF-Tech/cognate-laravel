@@ -779,7 +779,8 @@
         },
         "cookies": {
           "clear": [],
-          "serialize": false
+          "serialize": false,
+          "session": "laravel-session"
         },
         "signature": {
           "except": []

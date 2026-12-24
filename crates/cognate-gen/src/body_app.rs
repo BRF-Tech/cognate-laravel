@@ -59,6 +59,9 @@ pub struct AppCtx<'a> {
     pub input_keys: RefCell<BTreeMap<String, Vec<String>>>,
     /// The values an input's `unique` rules leave out ([`ir::PhpRules::ignored`]), by its name.
     pub ignored: RefCell<BTreeMap<String, Vec<Expr>>>,
+    /// The keys of an input whose files the handler may read ([`super::upload::files`]), by its
+    /// name.
+    pub input_files: RefCell<BTreeMap<String, Vec<String>>>,
     /// `config()` keys translated bodies read (added to `crate::services::php_config`, which
     /// `crate::php::php_config` reads).
     pub config_keys: RefCell<std::collections::BTreeSet<String>>,
@@ -68,8 +71,13 @@ pub struct AppCtx<'a> {
     pub guard: RefCell<super::login::Guard>,
     /// Where the app or a package changes how the gate answers (`body_gate.rs`), once asked.
     pub gate_hooks: std::cell::OnceCell<Option<String>>,
+    /// Code beside the handlers may load a relation on the logged-in user (`body_loads.rs`),
+    /// once asked.
+    pub user_loaded: std::cell::OnceCell<bool>,
     /// A translated handler reads the user of the app's own guard, or logs in or out.
     pub own_login: std::cell::Cell<bool>,
+    /// The generated app issues or reads the app's API tokens.
+    pub own_tokens: std::cell::Cell<bool>,
     /// Session guards bodies ask the PHP app about (`Auth::guard('name')`), for the PHP side's
     /// `cognate-bridge.auth.guards`.
     pub php_guards: RefCell<BTreeSet<String>>,
@@ -93,8 +101,14 @@ pub struct AppCtx<'a> {
     pub guard_attributes: RefCell<BTreeSet<String>>,
     /// A translated function reads the request it runs in (`crate::request_context`).
     pub request_context: std::cell::Cell<bool>,
+    /// A translated query has a `like` clause (`crate::php::like`).
+    pub likes: std::cell::Cell<bool>,
+    /// The keys `$request->key` reads.
+    pub request_properties: std::cell::RefCell<std::collections::BTreeSet<String>>,
     /// A translated body answers with a paginator (`crate::http::page`).
     pub pages: std::cell::Cell<bool>,
+    pub pivot_writes: std::cell::Cell<bool>,
+    pub pivots: std::cell::Cell<bool>,
     /// The web routes keep PHP's session through the bridge (`target::bridge::php_session_used`).
     pub php_session: bool,
     /// A handler's redirect reads or writes the session (`body_redirect.rs`).
@@ -146,6 +160,9 @@ pub struct AppFn {
     pub runtime_gaps: Vec<Gap>,
     /// Paths that fail closed only when the function runs inside its caller's transaction.
     pub tx_runtime_gaps: Vec<Gap>,
+    /// What the body does statement by statement, for the 501s its callers may answer after a
+    /// write (`late.rs`); empty for a function that isn't translated in full.
+    pub parts: Vec<crate::late::Part>,
     /// The function may leave a stancl/tenancy tenant initialized for its caller: its own
     /// `tenancy()->initialize()`, or a call of a function that may. PHP's `tenancy()` keeps
     /// a tenant for the rest of the request, so the code after the call runs in it.
@@ -192,11 +209,14 @@ impl<'a> AppCtx<'a> {
             inputs: RefCell::new(BTreeMap::new()),
             input_keys: RefCell::new(BTreeMap::new()),
             ignored: RefCell::new(BTreeMap::new()),
+            input_files: RefCell::new(BTreeMap::new()),
             config_keys: RefCell::new(BTreeSet::new()),
             adapters: super::adapters::Adapters::default(),
             guard: RefCell::new(super::login::Guard::default()),
             gate_hooks: std::cell::OnceCell::new(),
+            user_loaded: std::cell::OnceCell::new(),
             own_login: std::cell::Cell::new(false),
+            own_tokens: std::cell::Cell::new(false),
             php_guards: RefCell::new(BTreeSet::new()),
             queue: RefCell::new(None),
             queue_tenancy: super::tx::queue_tenancy(facts),
@@ -207,7 +227,11 @@ impl<'a> AppCtx<'a> {
             tenant_used: std::cell::Cell::new(false),
             guard_attributes: RefCell::new(BTreeSet::new()),
             request_context: std::cell::Cell::new(false),
+            likes: std::cell::Cell::new(false),
+            request_properties: std::cell::RefCell::default(),
             pages: std::cell::Cell::new(false),
+            pivot_writes: std::cell::Cell::new(false),
+            pivots: std::cell::Cell::new(false),
             php_session: false,
             redirect_session: std::cell::Cell::new(false),
             records: RefCell::new(BTreeMap::new()),
@@ -830,13 +854,8 @@ pub enum AppE {
     QueryParam(String),
     /// `$request->route('name')`: the matched route's parameter, as text.
     RouteParam(String),
-    /// The text a route's model binding queries: the matched route's parameter, or with `int` the
-    /// integer it is; other text is `class`'s missing-model 404.
-    RouteKey {
-        name: String,
-        class: String,
-        int: bool,
-    },
+    /// The text a route's model binding queries: the matched route's parameter.
+    RouteKey(String),
     /// `$request->ip()`.
     ClientIp,
     /// `url($path)`: the absolute URL, from the request's scheme and host.
@@ -848,6 +867,8 @@ pub enum AppE {
         keys: Vec<String>,
         ignored: Vec<E>,
     },
+    /// An uploaded file (`body_upload.rs`).
+    Upload(super::upload::Upload),
     /// `$request->safe()->only([...])` and `except([...])`: the validated input `of`, and the rule
     /// keys of it that are left, in the order PHP gives them (those the request hasn't got are
     /// left out).
@@ -1037,6 +1058,8 @@ pub struct AppQuery {
     /// `where(fn ($q) => $q->where(..)->orWhereNull(..))`: each group is the OR of its clauses
     /// (same shape as `filters`), ANDed with the rest.
     pub groups: Vec<Vec<(String, &'static str, E)>>,
+    /// `when($value, fn ($q, $value) => $q->where(..))` (`body_when.rs`).
+    pub whens: Vec<When>,
     pub order: Vec<(String, bool)>,
     pub limit: Option<i64>,
     /// The row lock, as laravel-rust's builder methods (`.lock_for_update().skip_locked()`).
@@ -1080,6 +1103,7 @@ impl AppQuery {
             connection: None,
             filters: Vec::new(),
             groups: Vec::new(),
+            whens: Vec::new(),
             order: Vec::new(),
             limit: None,
             lock: None,
@@ -1125,8 +1149,33 @@ fn closure_links(f: &php::FunctionLike) -> Option<Vec<(&str, &[php::Arg])>> {
     matches!(cur, Expr::Var(v) if *v == param.name).then_some(links)
 }
 
+/// One clause a query has only when a value is truthy to PHP: `any` of its filters (one, or a
+/// group's), whose optional values `guards` bind as [`AppQuery::guards`] does.
+#[derive(Debug, Clone, PartialEq)]
+pub struct When {
+    pub test: E,
+    pub guards: Vec<(String, E, Ty)>,
+    pub any: Vec<(String, &'static str, E)>,
+}
+
 /// The binding of `findOrFail()`'s key as the app gave it ([`AppQuery::find_key`]).
 pub const FIND_KEY: &str = "cognate_find_key";
+
+/// Text into an integer column (`op`: `crate::php::int_from_text` or the one of a value that may
+/// be null). A validated value is read as the column's: a JSON body may send the number itself.
+fn int_from_text(v: E, op: &'static str) -> E {
+    match v {
+        E::InputField(of, key, ty, _, or_null) => {
+            let int = if matches!(ty, Ty::Opt(_)) {
+                Ty::Opt(Box::new(Ty::Int))
+            } else {
+                Ty::Int
+            };
+            E::InputField(of, key, int, InputRead::Column, or_null)
+        }
+        v => E::App(Box::new(AppE::Php { op, args: vec![v] })),
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum QEnd {
@@ -1347,7 +1396,7 @@ impl T<'_, '_> {
         self.ctx.app
     }
 
-    fn app_gap(&mut self, line: u32, construct: &str, evidence: String) {
+    pub(super) fn app_gap(&mut self, line: u32, construct: &str, evidence: String) {
         self.gap(line, GapClass::NotYet, construct, evidence);
     }
 
@@ -2147,6 +2196,7 @@ impl T<'_, '_> {
                     || matches!(&**object, Expr::Call(n, a) if n == "app" && a.len() == 1 && matches!(&a[0].value, Expr::ClassName(_)))
                     || matches!(&**object, Expr::Var(v) if self.injected_vars.contains_key(v))
                     || self.app_query_shape(e)
+                    || self.pivot_shape(e)
                     || self.model_method_shape(e)
             }
             Expr::StaticCall { class, method, .. } => {
@@ -2467,6 +2517,12 @@ impl T<'_, '_> {
         if let Some(out) = self.mass_expr(line, e) {
             return Some(out);
         }
+        if let Some(out) = self.pivot_write(line, e) {
+            return Some(out);
+        }
+        if let Some(out) = self.upload_expr(line, e) {
+            return Some(out);
+        }
         if let Some(out) = self.draft_prop(line, e) {
             return Some(out);
         }
@@ -2578,6 +2634,26 @@ impl T<'_, '_> {
             {
                 self.request_input(line, e)
             }
+            // `$request->key` (`Request::__get()`): the input's value, else the uploaded file's,
+            // else the route's parameter of the name. `input_value` answers 501 where a file may
+            // be there.
+            Expr::Prop {
+                object,
+                name,
+                nullsafe: false,
+            } if self.is_request(object)
+                && self.ctx.mode != Mode::Middleware
+                && !crate::form_request::OF_REQUEST.contains(&name.as_str())
+                && (self.route_names.as_ref())
+                    .is_some_and(|route| !route.iter().any(|p| p == name)) =>
+            {
+                if let Some(app) = self.app() {
+                    app.request_properties.borrow_mut().insert(name.clone());
+                }
+                self.needs_request = true;
+                self.uses.input = true;
+                Some(Some((E::Input(name.clone()), Ty::Opt(Box::new(Ty::Str)))))
+            }
             // `$request->boolean('key')`: `filter_var($request->input('key', false),
             // FILTER_VALIDATE_BOOLEAN)` (Laravel 13 `InteractsWithInput::boolean`), on the input as
             // the global `TrimStrings` and `ConvertEmptyStringsToNull` leave it. A missing, empty
@@ -2606,6 +2682,19 @@ impl T<'_, '_> {
                 && self.ctx.mode != Mode::Middleware =>
             {
                 self.request_integer(line, e)
+            }
+            // `$request->filled('key')` (Laravel 13 `InteractsWithData::filled`): the request has the
+            // key, with a value that isn't null or blank text.
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } if self.is_request(object)
+                && method == "filled"
+                && self.ctx.mode != Mode::Middleware =>
+            {
+                Some(self.request_filled(line, args))
             }
             // `$request->route('name')`: the matched route's parameter as text (PHP's route
             // parameters are the decoded path segments; no binding is registered for them).
@@ -2769,6 +2858,23 @@ impl T<'_, '_> {
             }
             Expr::Call(name, args) if name == "now" && args.is_empty() => {
                 Some(Some((E::Now, Ty::Time)))
+            }
+            // PHP's `count($models)` calls the collection's own `count()`.
+            Expr::Call(name, args) if name == "count" && args.len() == 1 && !args[0].spread => {
+                let of = Expr::MethodCall {
+                    object: Box::new(args[0].value.clone()),
+                    method: "count".to_owned(),
+                    args: Vec::new(),
+                    nullsafe: false,
+                };
+                let mark = self.gaps.len();
+                let counted = self.coll_chain(line, &of);
+                // Not for a value that may be null, on which it throws.
+                if matches!(counted, Some(Some((_, Ty::Int)))) {
+                    return counted;
+                }
+                self.gaps.truncate(mark);
+                None
             }
             Expr::Call(name, args) if name == "collect" && args.is_empty() => Some(Some((
                 E::App(Box::new(AppE::Php {
@@ -3165,6 +3271,15 @@ impl T<'_, '_> {
                     Ty::Opt(Box::new(Ty::Str)),
                 ),
                 Expr::Int(n) => ("sent_or_int", E::Int(*n), Ty::Json),
+                Expr::Array(items) if items.is_empty() => {
+                    return Some(Some((
+                        E::App(Box::new(AppE::Php {
+                            op: "sent_or_list",
+                            args: vec![E::App(Box::new(AppE::InputValue(key.clone())))],
+                        })),
+                        Ty::Json,
+                    )));
+                }
                 _ => {
                     self.app_gap(
                         line,
@@ -3282,6 +3397,31 @@ impl T<'_, '_> {
             })),
             Ty::Int,
         )))
+    }
+
+    fn request_filled(&mut self, line: u32, args: &[php::Arg]) -> Option<(E, Ty)> {
+        let key = match Expr::positional(args, 0) {
+            Some(Expr::Str(k)) if args.len() == 1 && !k.contains('.') && !k.contains('*') => {
+                k.clone()
+            }
+            _ => {
+                self.app_gap(
+                    line,
+                    "$request->filled() with several keys, or a computed or dotted one",
+                    String::new(),
+                );
+                return None;
+            }
+        };
+        self.needs_request = true;
+        self.uses.input = true;
+        Some((
+            E::App(Box::new(AppE::Php {
+                op: "input_filled",
+                args: vec![E::App(Box::new(AppE::InputValue(key)))],
+            })),
+            Ty::Bool,
+        ))
     }
 
     fn url_of_path(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
@@ -4157,6 +4297,18 @@ impl T<'_, '_> {
             if let Ty::Input(_) = at {
                 // An input field that may be null.
                 let (lv, lt) = self.expr(line, l)?;
+                // A list may be missing or null, whatever its rules.
+                if lt == Ty::Json {
+                    let (d, dt) = self.expr(line, r)?;
+                    let d = self.to_json(d, &dt);
+                    return Some(Some((
+                        E::App(Box::new(AppE::Php {
+                            op: "json_or",
+                            args: vec![lv.input_as(InputRead::Exact, true), d],
+                        })),
+                        Ty::Json,
+                    )));
+                }
                 // A required one is there: the default is never read.
                 if !matches!(lt, Ty::Opt(_)) {
                     return Some(Some((lv, lt)));
@@ -4779,7 +4931,8 @@ impl T<'_, '_> {
                         || self.aggregate_table(class, e).is_some())
                         && (APP_QUERY.contains(&method.as_str())
                             || method == "query"
-                            || method == "on")
+                            || method == "on"
+                            || n >= 1 && self.static_scope(class, method))
                         && (n >= 1
                             || matches!(
                                 method.as_str(),
@@ -4808,21 +4961,32 @@ impl T<'_, '_> {
         let Expr::MethodCall { method, .. } = e else {
             return None;
         };
-        let app = self.app()?;
-        let scope = format!("scope{}{}", method[..1].to_ascii_uppercase(), &method[1..]);
-        for class in self.ctx.structs.keys() {
-            if let Some((_, p)) = app.facts.class(class)
-                && let Some(c) = p.class(class)
-                && c.method(&scope).is_some()
-            {
-                return Some(class.clone());
-            }
-        }
-        None
+        let mut models = self.ctx.structs.keys();
+        models
+            .find(|class| self.local_scope(class, method).is_ok())
+            .cloned()
     }
 }
 
 /// The column a field stands for.
+/// The condition of a column `AppS::Fill` sets when it changes another one, whose field is the
+/// argument. Only the write itself knows it: [`fill_changed`].
+const FILL_CHANGED: &str = "fill_changed";
+
+/// The field whose change is the condition `sent` of a column of `AppS::Fill`.
+pub fn fill_changed(sent: &E) -> Option<&str> {
+    let E::App(a) = sent else {
+        return None;
+    };
+    match &**a {
+        AppE::Php { op, args } if *op == FILL_CHANGED => match args.as_slice() {
+            [E::Str(field)] => Some(field),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 pub(super) fn column_of(f: &ir::Field) -> &str {
     f.column.as_deref().unwrap_or(&f.name)
 }
@@ -4872,7 +5036,7 @@ fn scalar_aggregate(e: &Expr, allowed: impl Fn(&str) -> bool) -> bool {
 }
 
 /// A query's filters: `(field, op, value)`.
-type Filters = Vec<(String, &'static str, E)>;
+pub(super) type Filters = Vec<(String, &'static str, E)>;
 
 /// Raw attributes: (attribute, Rust field, how PHP holds it).
 type RawAttrsList = Vec<(String, String, &'static str)>;
@@ -4988,6 +5152,7 @@ const APP_QUERY: &[&str] = &[
     "onlyTrashed",
     "withoutTrashed",
     "query",
+    "when",
     "where",
     "whereKey",
     "whereNull",
@@ -5604,6 +5769,7 @@ impl T<'_, '_> {
                 cut: None,
                 runtime_gaps: Vec::new(),
                 tx_runtime_gaps: Vec::new(),
+                parts: Vec::new(),
                 tenant: false,
                 loads: super::loads::Loads::default(),
                 counts: Counts::default(),
@@ -5656,13 +5822,34 @@ impl T<'_, '_> {
         let mut ok = true;
         let mut first_write: Option<(u32, usize, usize)> = None;
         let mut first_gap: Option<(u32, usize, usize)> = None;
+        let mut after_write: Option<super::reads::AfterWrite> = None;
+        let mut marks: Vec<super::reads::Mark> = Vec::new();
+        let mut parts = Vec::new();
+        let late = super::reads::validates_late(&m.body);
         for (i, s) in m.body.iter().enumerate() {
             if first_write.is_none() && super::php_writes(s, &t.ctx.effectful_injected()) {
                 first_write = Some((s.line(), stmts.len(), t.gaps.len()));
             }
+            if let Some((_, line)) = late.filter(|(at, _)| *at == i) {
+                t.gaps.push(super::late_validate_gap(&file, line));
+                if first_gap.is_none() {
+                    first_gap = Some((line, stmts.len(), t.gaps.len() - 1));
+                }
+                ok = false;
+                continue;
+            }
             if let Some(r) = t.tenant_rest(s, &m.body[i + 1..]) {
-                match r {
+                if let Some((_, line)) = late {
+                    t.gaps.push(super::late_validate_gap(&file, line));
+                }
+                match r.filter(|_| late.is_none()) {
                     Some(v) => {
+                        let at = stmts.len();
+                        after_write = after_write.or(Some(super::reads::AfterWrite {
+                            write: at,
+                            reads: at,
+                        }));
+                        marks.push(super::reads::mark(s, at, &t.ctx.effectful_injected(), true));
                         stmts.extend(v);
                     }
                     None => {
@@ -5675,8 +5862,26 @@ impl T<'_, '_> {
                 break;
             }
             let (at, before) = (stmts.len(), t.gaps.len());
+            let calls = t.package_calls;
             match t.stmt(s) {
                 Some(v) => {
+                    after_write = after_write.or_else(|| {
+                        let source = std::slice::from_ref(s);
+                        let package = t.package_calls > calls;
+                        super::reads::after_write(
+                            source,
+                            &v,
+                            at,
+                            &t.ctx.effectful_injected(),
+                            package,
+                        )
+                    });
+                    marks.push(super::reads::mark(
+                        s,
+                        at,
+                        &t.ctx.effectful_injected(),
+                        t.package_calls > calls,
+                    ));
                     t.credit_stmt(s);
                     stmts.extend(v);
                 }
@@ -5713,6 +5918,11 @@ impl T<'_, '_> {
             if ret == Ty::Null && !super::leaves(&stmts) {
                 stmts.push(S::App(Box::new(AppS::ReturnVoid)));
             }
+            let args: Vec<String> = m.params.iter().map(|p| p.name.clone()).collect();
+            parts = super::reads::parts(&stmts, &marks, None, after_write, &args);
+            if let Some(after) = after_write {
+                super::reads::check_first(&mut stmts, None, after, &args);
+            }
             if ret != Ty::Null && !super::leaves(&stmts) {
                 Err(vec![gap(
                     "function that can end without returning its value",
@@ -5747,6 +5957,7 @@ impl T<'_, '_> {
             cut,
             runtime_gaps,
             tx_runtime_gaps,
+            parts,
             tenant,
             loads,
             counts,
@@ -6334,7 +6545,7 @@ impl T<'_, '_> {
                     return Some(None);
                 };
                 let items = &filled;
-                let sent = Self::sent_fields(&m, &sent, items);
+                let mut sent = Self::sent_fields(&m, &sent, items);
                 for item in items {
                     let Some(Expr::Str(k)) = &item.key else {
                         self.app_gap(line, "update() with a computed key", String::new());
@@ -6349,6 +6560,48 @@ impl T<'_, '_> {
                     }
                     let (f, v) = self.column_value(line, &m, k, &item.value)?;
                     sets.push((f, "=", v));
+                }
+                for arg in args.iter().skip(1) {
+                    let Some((asked, items)) = super::mass::changed_sets(&arg.value) else {
+                        self.app_gap(line, "update() with options", String::new());
+                        return Some(None);
+                    };
+                    let field = m.fields.iter().find(|f| column_of(f) == asked);
+                    let Some(asked) = field
+                        .map(|f| f.name.clone())
+                        .filter(|f| sets.iter().any(|(x, _, _)| x == f))
+                    else {
+                        self.app_gap(
+                            line,
+                            "isDirty() of a column the fill() before it doesn't set",
+                            format!("`{}::{asked}`", m.name),
+                        );
+                        return Some(None);
+                    };
+                    for item in items {
+                        let k = item.key.as_ref().and_then(Expr::as_str)?;
+                        if let Some((_, label)) = self.secure_cast_of(&m, k) {
+                            self.secure_gap(line, "update()", &m, k, &label);
+                            return Some(None);
+                        }
+                        let (f, v) = self.column_value(line, &m, k, &item.value)?;
+                        if sets.iter().any(|(x, _, _)| *x == f) {
+                            self.app_gap(
+                                line,
+                                "a column set by fill() and again before save()",
+                                format!("`{}::{f}`", m.name),
+                            );
+                            return Some(None);
+                        }
+                        sent.push((
+                            f.clone(),
+                            E::App(Box::new(AppE::Php {
+                                op: FILL_CHANGED,
+                                args: vec![E::Str(asked.clone())],
+                            })),
+                        ));
+                        sets.push((f, "=", v));
+                    }
                 }
                 if self.pending.contains_key(var) {
                     self.app_gap(
@@ -7816,6 +8069,10 @@ impl T<'_, '_> {
                 return None;
             }
         };
+        if let FieldType::Enum(_) = &f.ty {
+            let v = self.enum_write(line, m, &f, value)?;
+            return Some((f.name.clone(), v));
+        }
         let (v, ty) = self.expr(line, value)?;
         let (v, ty) = match self.sent_value(m, &f, encrypted, &v) {
             Some(sent) => sent,
@@ -7824,11 +8081,8 @@ impl T<'_, '_> {
         // `"7"` is written to an integer column as 7, but PHP's model keeps the text until the
         // row is read again: where the body shows the model, only a value of the column's own
         // type is written.
-        let v = if self.shows_write && matches!(self.field_cast(m, column), Ok(None)) {
-            v
-        } else {
-            v.for_column()
-        };
+        let shown = self.shows_write && matches!(self.field_cast(m, column), Ok(None));
+        let v = if shown { v } else { v.for_column() };
         // Text into a `date`-cast attribute (v0.12): PostgreSQL's `date` column keeps the day of
         // the `Y-m-d H:i:s` text Eloquent stores; on another driver the generated code fails
         // closed at run time (`crate::php::date_cast_from_text`). A model pinned to a
@@ -7979,6 +8233,12 @@ impl T<'_, '_> {
                     E::App(Box::new(AppE::Php { op, args: vec![v] })),
                     f.nullable,
                 )
+            }
+            // Text no rule says is a number (`exists:categories,id` alone) into an integer
+            // column: the number it spells (`crate::php::int_from_text`).
+            Ty::Str if want == Ty::Int && !shown => (int_from_text(v, "int_from_text"), false),
+            Ty::Opt(inner) if **inner == Ty::Str && want == Ty::Int && f.nullable && !shown => {
+                (int_from_text(v, "opt_int_from_text"), true)
             }
             // Text into a date column: Eloquent's `fromDateTime()` parses it
             // (`crate::php::date_from_text`).
@@ -8324,9 +8584,12 @@ impl T<'_, '_> {
             },
             _ => every(),
         };
-        self.json_extras
-            .borrow_mut()
-            .extend(self.relations_shown(v, name));
+        let pivots = self.pivots_shown(v, ty).is_some();
+        self.json_extras.borrow_mut().extend(
+            self.relations_shown(v, name)
+                .into_iter()
+                .filter(|(gap, _)| !(pivots && *gap == super::loads::PIVOT_JSON)),
+        );
         let mut shown: BTreeSet<String> = BTreeSet::from([name.clone()]);
         for path in &loads {
             let mut cur = vec![name.clone()];
@@ -8748,6 +9011,17 @@ impl T<'_, '_> {
                                 return None;
                             }
                         },
+                        name if !APP_QUERY.contains(&name)
+                            && self.local_scope(&class, name).is_ok()
+                            && !self.static_scope(&class, name) =>
+                        {
+                            self.app_gap(
+                                line,
+                                "static call that isn't one of the model's scopes",
+                                format!("`{class}::{name}()`"),
+                            );
+                            return None;
+                        }
                         _ => links.push((method.as_str(), args.as_slice())),
                     }
                     start = Some((model, Vec::new(), None));
@@ -8774,6 +9048,7 @@ impl T<'_, '_> {
             connection: connection.or_else(|| self.pinned_connection(&m.class)),
             filters: base,
             groups: Vec::new(),
+            whens: Vec::new(),
             order: Vec::new(),
             limit: None,
             lock: None,
@@ -8874,6 +9149,14 @@ impl T<'_, '_> {
             }
             app.aggregate_tables.borrow_mut().insert(m.class.clone());
         }
+        if create.is_some() && !q.whens.is_empty() {
+            self.app_gap(
+                line,
+                "when() of this shape on a query",
+                "a query that creates".to_owned(),
+            );
+            return None;
+        }
         let value = match create {
             Some(c) => c,
             None => E::App(Box::new(AppE::Query(Box::new(q)))),
@@ -8968,24 +9251,7 @@ impl T<'_, '_> {
                 }
                 continue;
             }
-            let mut q = AppQuery {
-                model: m.name.clone(),
-                class: m.class.clone(),
-                connection: None,
-                filters: Vec::new(),
-                groups: Vec::new(),
-                order: Vec::new(),
-                limit: None,
-                lock: None,
-                with: Vec::new(),
-                with_rust: Vec::new(),
-                end: QEnd::Get,
-                guards: Vec::new(),
-                find_key: None,
-                soft: true,
-                soft_with: None,
-                counts: Vec::new(),
-            };
+            let mut q = AppQuery::of(&m.name, &m.class);
             let (mut ended, mut create, mut ty) = (false, None, Ty::Models(m.name.clone()));
             self.query_link(
                 line,
@@ -9004,7 +9270,7 @@ impl T<'_, '_> {
             }
             if !matches!(
                 q.filters[0].1,
-                "eq" | "ne" | "lt" | "le" | "gt" | "ge" | "is_null" | "is_not_null"
+                "eq" | "ne" | "lt" | "le" | "gt" | "ge" | "like" | "is_null" | "is_not_null"
             ) {
                 gap(self, &format!("a `{}` clause in the group", q.filters[0].1));
                 return None;
@@ -9132,7 +9398,7 @@ impl T<'_, '_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn query_link(
+    pub(super) fn query_link(
         &mut self,
         line: u32,
         m: &ir::Model,
@@ -9163,7 +9429,7 @@ impl T<'_, '_> {
             }
         };
         // A value in a filter's column's form (`x` of type `xt`, already translated).
-        let to_column = |t: &mut Self, f: &ir::Field, x: E, xt: &Ty| -> Option<E> {
+        let to_column = |t: &mut Self, f: &ir::Field, x: E, xt: &Ty, op: &str| -> Option<E> {
             // A PostgreSQL `real` column: PHP binds the value as text the server reads as a
             // float4 there.
             if t.real4_gap(line, "query value", m, f) {
@@ -9186,19 +9452,49 @@ impl T<'_, '_> {
             }
             let want = match &f.ty {
                 FieldType::Timestamp | FieldType::DateTime => Ty::Time,
+                FieldType::Enum(name) => {
+                    t.app_gap(
+                        line,
+                        "query value of an enum column that isn't one of its cases",
+                        format!("`{}`: {name}", f.name),
+                    );
+                    return None;
+                }
                 ft => field_ty(ft)?,
             };
+            // Text, or an array value, compared with an integer column: PHP binds it as it is and
+            // the database reads it (`crate::php::int_key`).
+            let text = matches!(xt, Ty::Str | Ty::Json)
+                || matches!(xt, Ty::Opt(inner) if **inner == Ty::Str);
+            if want == Ty::Int && text && !f.sqlite_tiny {
+                let bits = match f.ty {
+                    FieldType::I16 => 16,
+                    FieldType::I32 => 32,
+                    _ => 64,
+                };
+                return Some(E::App(Box::new(AppE::Php {
+                    op: "int_key",
+                    args: vec![x, E::Int(bits), E::Str(op.to_owned())],
+                })));
+            }
             let (x, from_opt) = match xt {
                 a if *a == want => (x, false),
                 Ty::Opt(inner) if **inner == want => (x, true),
-                // A route parameter or input text used as an integer key: PostgreSQL's integer
-                // input rules, its error otherwise.
+                // Text on SQLite's one-byte integer column: the integer it spells.
                 Ty::Str if want == Ty::Int => (
                     E::App(Box::new(AppE::Php {
                         op: "text_int_key",
                         args: vec![x],
                     })),
                     false,
+                ),
+                // The same where the text may be null, `$request->input('key')`.
+                Ty::Opt(inner) if **inner == Ty::Str && want == Ty::Int => (
+                    E::App(Box::new(AppE::Php {
+                        op: "where_opt_int_text",
+                        args: vec![x],
+                    })),
+                    true,
                 ),
                 // An array value: bound as PHP binds it (`crate::php::where_opt_*`: null is
                 // `whereNull()`, a bool 1 or 0, a number its text, an array 501).
@@ -9242,9 +9538,17 @@ impl T<'_, '_> {
                 },
             })))
         };
-        let filter_value = |t: &mut Self, f: &ir::Field, v: &Expr| -> Option<E> {
+        // `=` or `!=` of an enum column and one of its cases.
+        let enum_case = |t: &Self, f: &ir::Field, v: &Expr| -> Option<E> {
+            let parts = t.enum_case(m, f, v)?;
+            Some(E::App(Box::new(AppE::Php {
+                op: "enum_case",
+                args: parts.into_iter().map(E::Str).collect(),
+            })))
+        };
+        let filter_value = |t: &mut Self, f: &ir::Field, v: &Expr, op: &str| -> Option<E> {
             let (x, xt) = t.expr(line, v)?;
-            to_column(t, f, x.for_column(), &xt)
+            to_column(t, f, x.for_column(), &xt, op)
         };
         let guard = |q: &mut AppQuery, f: &ir::Field, v: E| -> E {
             match v {
@@ -9280,12 +9584,33 @@ impl T<'_, '_> {
             }
             ("where", 2) => {
                 let f = field(self, pos(0)?)?;
-                let v = filter_value(self, &f, pos(1)?)?;
-                let v = guard(q, &f, v);
+                let v = match enum_case(self, &f, pos(1)?) {
+                    Some(case) => case,
+                    None => {
+                        let v = filter_value(self, &f, pos(1)?, "eq")?;
+                        guard(q, &f, v)
+                    }
+                };
                 q.filters.push((f.name.clone(), "eq", v));
             }
             ("where", 3) => {
                 let f = field(self, pos(0)?)?;
+                if matches!(pos(1), Some(Expr::Str(o)) if o.eq_ignore_ascii_case("like")) {
+                    // Laravel's grammars compare a text column with the pattern as it is.
+                    let (v, vt) = self.expr(line, pos(2)?)?;
+                    let v = v.for_column();
+                    if f.ty != FieldType::Text || vt != Ty::Str || f.sqlite_tiny {
+                        self.app_gap(
+                            line,
+                            "where() with `like` on other than text",
+                            format!("`{}`: {vt:?}", f.name),
+                        );
+                        return None;
+                    }
+                    self.app()?.likes.set(true);
+                    q.filters.push((f.name.clone(), "like", v));
+                    return Some(());
+                }
                 let op = match pos(1) {
                     Some(Expr::Str(o)) => match o.as_str() {
                         "=" => "eq",
@@ -9308,13 +9633,22 @@ impl T<'_, '_> {
                         return None;
                     }
                 };
-                let v = filter_value(self, &f, pos(2)?)?;
-                let v = guard(q, &f, v);
+                let v = match enum_case(self, &f, pos(2)?) {
+                    Some(case) if matches!(op, "eq" | "ne") => case,
+                    _ => {
+                        let v = filter_value(self, &f, pos(2)?, op)?;
+                        guard(q, &f, v)
+                    }
+                };
                 q.filters.push((f.name.clone(), op, v));
+            }
+            ("when", 2) => {
+                let whens = self.when_link(line, m, pos(0)?, pos(1)?)?;
+                q.whens.extend(whens);
             }
             ("whereKey", 1) => {
                 let f = m.fields.iter().find(|f| f.name == "id" || f.key)?.clone();
-                let v = filter_value(self, &f, pos(0)?)?;
+                let v = filter_value(self, &f, pos(0)?, "eq")?;
                 let v = guard(q, &f, v);
                 q.filters.push((f.name.clone(), "eq", v));
             }
@@ -9535,6 +9869,20 @@ impl T<'_, '_> {
                 *ended = true;
             }
             ("count", 0) if last => {
+                // `select count(*) .. limit 5` has one row: the limit doesn't change the count.
+                match q.limit {
+                    Some(n) if n <= 0 => {
+                        self.app_gap(
+                            line,
+                            "count() of a query without rows",
+                            format!("limit {n}"),
+                        );
+                        return None;
+                    }
+                    _ => q.limit = None,
+                }
+                // `Query\Builder::setAggregate()` drops the order (PostgreSQL would refuse it).
+                q.order.clear();
                 q.end = QEnd::Count;
                 *ty = Ty::Int;
                 *ended = true;
@@ -9550,11 +9898,12 @@ impl T<'_, '_> {
                     // `ModelNotFoundException` prints the key as the app gave it: bound once
                     // (`FIND_KEY`), the query takes it in its column's form.
                     let (x, xt) = self.expr(line, pos(0)?)?;
-                    let v = to_column(self, &f, E::Var(FIND_KEY.to_owned(), xt.clone()), &xt)?;
+                    let v =
+                        to_column(self, &f, E::Var(FIND_KEY.to_owned(), xt.clone()), &xt, "eq")?;
                     q.find_key = Some((x, xt));
                     v
                 } else {
-                    filter_value(self, &f, pos(0)?)?
+                    filter_value(self, &f, pos(0)?, "eq")?
                 };
                 let v = guard(q, &f, v);
                 q.end = QEnd::Find(v, meth == "findOrFail");
@@ -9812,71 +10161,11 @@ impl T<'_, '_> {
                 return None;
             }
             (scope, _) => {
-                // A local scope: `scopeX(Builder $query, ...)` returning a chain on `$query`.
-                let app = self.app()?;
-                let name = format!("scope{}{}", scope[..1].to_ascii_uppercase(), &scope[1..]);
-                let Some((_, parsed)) = app.facts.class(&m.class) else {
-                    self.app_gap(
-                        line,
-                        &format!("Eloquent ->{scope}() with {} argument(s)", args.len()),
-                        String::new(),
-                    );
-                    return None;
-                };
-                let Some(f) = parsed
-                    .class(&m.class)
-                    .and_then(|c| c.method(&name))
-                    .cloned()
-                else {
-                    self.app_gap(
-                        line,
-                        &format!("Eloquent ->{scope}() with {} argument(s)", args.len()),
-                        String::new(),
-                    );
-                    return None;
-                };
-                if f.params.len() != 1 || !args.is_empty() {
-                    self.app_gap(line, "local scope with parameters", format!("`{name}`"));
-                    return None;
-                }
-                let qv = f.params[0].name.clone();
-                let Some(Stmt::Return(_, Some(chain))) = f.body.first() else {
-                    self.app_gap(
-                        line,
-                        "local scope that isn't one returned chain",
-                        format!("`{name}`"),
-                    );
-                    return None;
-                };
-                // Walk the scope's chain from `$query` and apply its links here.
-                let mut inner: Vec<(&str, &[php::Arg])> = Vec::new();
-                let mut c = chain;
-                loop {
-                    match c {
-                        Expr::MethodCall {
-                            object,
-                            method,
-                            args,
-                            ..
-                        } => {
-                            inner.push((method.as_str(), args.as_slice()));
-                            c = object;
-                        }
-                        Expr::Var(v) if *v == qv => break,
-                        _ => {
-                            self.app_gap(
-                                line,
-                                "local scope that doesn't chain on its query",
-                                format!("`{name}`"),
-                            );
-                            return None;
-                        }
-                    }
-                }
-                inner.reverse();
+                // A local scope: its calls on the query, here.
+                let inner = self.scope_links(line, m, scope, args)?;
                 let saved_class = self.self_class.replace(m.class.clone());
                 let mut ok = true;
-                for (im, ia) in inner {
+                for (im, ia) in &inner {
                     let mut e2 = false;
                     let mut c2 = None;
                     let mut t2 = ty.clone();
@@ -9888,7 +10177,11 @@ impl T<'_, '_> {
                         break;
                     }
                     if e2 {
-                        self.app_gap(line, "local scope that runs its query", format!("`{name}`"));
+                        self.app_gap(
+                            line,
+                            "local scope that runs its query",
+                            format!("`{scope}`"),
+                        );
                         ok = false;
                         break;
                     }

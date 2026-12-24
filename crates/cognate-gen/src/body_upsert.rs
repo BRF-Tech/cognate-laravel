@@ -227,7 +227,9 @@ impl T<'_, '_> {
             | FieldType::I32
             | FieldType::I64
             | FieldType::Text
-            | FieldType::PasswordHash => Ok(Cmp::Eq),
+            | FieldType::PasswordHash
+            // The backing value of a case.
+            | FieldType::Enum(_) => Ok(Cmp::Eq),
             FieldType::Bool => {
                 // A cast compares `(bool)` of both; without one PHP compares the raw value the
                 // driver returned (an integer on SQLite and MySQL, a boolean on PostgreSQL) with
@@ -568,6 +570,7 @@ impl T<'_, '_> {
         let value_items = &self.fill_items(line, m, &format!("{name}()"), value_items)?;
         if q.filters.iter().any(|(_, op, _)| *op != "eq_raw")
             || !q.groups.is_empty()
+            || !q.whens.is_empty()
             || !q.guards.is_empty()
             || !q.order.is_empty()
             || q.limit.is_some()

@@ -68,4 +68,8 @@ pub fn routes(route: &mut Router) {
     route.get("/ledger-givers", handlers::ledger_controller::givers);
     // GET|HEAD ledger/{page} (name: ledger.show)
     route.get("/ledger/{page}", handlers::ledger_controller::show);
+    // POST stops
+    route.post("/stops", handlers::stop_controller::store);
+    // GET|HEAD stops/{why}
+    route.get("/stops/{why}", handlers::stop_controller::stop);
 }

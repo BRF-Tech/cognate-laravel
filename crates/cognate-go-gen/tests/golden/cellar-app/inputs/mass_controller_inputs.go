@@ -35,6 +35,30 @@ func ValidateMassDirectRowInput(r *web.Request) (MassDirectRowInput, error) {
 	return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
 }
 
+// MassDirtyoneRowInput is from `$request->validate([...])` in `App\Http\Controllers\MassController@dirtyoneRow` (app/Http/Controllers/MassController.php:833).
+//
+// cognate-go: who may submit it isn't settled for the Laravel Go target (needs_decision): it refuses every request (fails closed).
+type MassDirtyoneRowInput = php.Validated
+
+// ValidateMassDirtyoneRowInput validates the request's input as PHP's validate() does.
+func ValidateMassDirtyoneRowInput(r *web.Request) (MassDirtyoneRowInput, error) {
+	_ = r
+
+	return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
+}
+
+// MassDirtytwoRowInput is from `$request->validate([...])` in `App\Http\Controllers\MassController@dirtytwoRow` (app/Http/Controllers/MassController.php:846).
+//
+// cognate-go: who may submit it isn't settled for the Laravel Go target (needs_decision): it refuses every request (fails closed).
+type MassDirtytwoRowInput = php.Validated
+
+// ValidateMassDirtytwoRowInput validates the request's input as PHP's validate() does.
+func ValidateMassDirtytwoRowInput(r *web.Request) (MassDirtytwoRowInput, error) {
+	_ = r
+
+	return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
+}
+
 // MassFillsaveRowInput is from `$request->validate([...])` in `App\Http\Controllers\MassController@fillsaveRow` (app/Http/Controllers/MassController.php:250).
 //
 // cognate-go: who may submit it isn't settled for the Laravel Go target (needs_decision): it refuses every request (fails closed).
@@ -584,6 +608,18 @@ type MassUpdateopenRowInput = php.Validated
 
 // ValidateMassUpdateopenRowInput validates the request's input as PHP's validate() does.
 func ValidateMassUpdateopenRowInput(r *web.Request) (MassUpdateopenRowInput, error) {
+	_ = r
+
+	return php.Validated{}, php.HTTP(403, "This action is unauthorized.")
+}
+
+// MassUpdateoptionsRowInput is from `$request->validate([...])` in `App\Http\Controllers\MassController@updateoptionsRow` (app/Http/Controllers/MassController.php:863).
+//
+// cognate-go: who may submit it isn't settled for the Laravel Go target (needs_decision): it refuses every request (fails closed).
+type MassUpdateoptionsRowInput = php.Validated
+
+// ValidateMassUpdateoptionsRowInput validates the request's input as PHP's validate() does.
+func ValidateMassUpdateoptionsRowInput(r *web.Request) (MassUpdateoptionsRowInput, error) {
 	_ = r
 
 	return php.Validated{}, php.HTTP(403, "This action is unauthorized.")

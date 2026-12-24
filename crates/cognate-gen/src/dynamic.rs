@@ -7,7 +7,8 @@
 //! `require`/`include` with a computed path, `eval`, variable functions (`$f()`), variable
 //! methods, properties, static calls and class constants, `new $class`, variable variables
 //! (`$$x`, `${expr}`), and `compact()`, `extract()`, `call_user_func()`,
-//! `call_user_func_array()`.
+//! `call_user_func_array()`. `view($name, compact('a', 'b'))` names its variables in the source, and
+//! the body translator writes that array: in a unit translated in full it is no gap.
 //!
 //! Which PHP a unit stands for: a handler, its method or closure and the methods of its class it
 //! calls through `$this->`, `self::` or `static::` (helpers); a job, command, policy, service or
@@ -25,7 +26,7 @@ use mago_syntax::walker::MutWalker;
 
 use crate::facts::Facts;
 use crate::php;
-use crate::report::{Gap, GapClass, Kind, Unit};
+use crate::report::{Gap, GapClass, Kind, Status, Unit};
 
 /// One dynamic construct in a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +39,8 @@ pub struct Finding {
     /// The lines of the statements around it, innermost last (a translator's gap names the
     /// line of the statement it stopped at).
     pub statements: Vec<u32>,
+    /// A view's data as `compact()` of names written in the source.
+    pub named_data: bool,
 }
 
 /// Every dynamic construct in a PHP source, in source order.
@@ -55,6 +58,7 @@ pub fn scan(source: &[u8]) -> Vec<Finding> {
         line_starts,
         statements: Vec::new(),
         methods: Vec::new(),
+        named_data: BTreeSet::new(),
         findings: Vec::new(),
     };
     Scanner.walk_program(program, &mut state);
@@ -79,8 +83,10 @@ pub fn annotate(facts: &Facts, units: &mut [Unit]) {
             .or_insert_with(|| read(facts, &file).map(|s| scan(&s)).unwrap_or_default());
         let mut merged: BTreeSet<usize> = BTreeSet::new();
         let mut added = false;
+        let translated = unit.status == Status::Generated && unit.gaps.is_empty();
         for f in findings
             .iter()
+            .filter(|f| !(translated && f.named_data))
             .filter(|f| regions.iter().any(|(a, b)| (*a..=*b).contains(&f.line)))
         {
             let location = format!("{file}:{}", f.line);
@@ -296,6 +302,8 @@ struct State<'s> {
     statements: Vec<u32>,
     /// The enclosing methods: (lowercased name, parameters typed `Closure`).
     methods: Vec<(String, Vec<String>)>,
+    /// Where the `compact()` calls that are a view's data and name their variables start.
+    named_data: BTreeSet<u32>,
     findings: Vec<Finding>,
 }
 
@@ -326,12 +334,14 @@ impl State<'_> {
 
     fn found(&mut self, at: impl HasSpan, whole: impl HasSpan, construct: &str, why: &str) {
         let line = self.line(at.span().start.offset);
+        let named_data = self.named_data.contains(&whole.span().start.offset);
         let evidence = format!("`{}`: {why}", self.snippet(whole));
         self.findings.push(Finding {
             line,
             construct: construct.to_owned(),
             evidence,
             statements: self.statements.clone(),
+            named_data,
         });
     }
 }
@@ -385,6 +395,38 @@ fn unparenthesized<'a, 'arena>(e: &'a Expression<'arena>) -> &'a Expression<'are
     }
 }
 
+/// Where the data of `view($name, compact('a', ['b']))` starts.
+fn named_view_data(call: &FunctionCall<'_>) -> Option<u32> {
+    let is = |f: &Expression<'_>, name: &[u8]| {
+        matches!(f, Expression::Identifier(id)
+            if id.value().strip_prefix(b"\\").unwrap_or(id.value()).eq_ignore_ascii_case(name))
+    };
+    if !is(unparenthesized(call.function), b"view") {
+        return None;
+    }
+    let Some(Argument::Positional(data)) = call.argument_list.arguments.iter().nth(1) else {
+        return None;
+    };
+    let Expression::Call(Call::Function(data)) = data.value else {
+        return None;
+    };
+    let named = is(data.function, b"compact")
+        && data.argument_list.arguments.iter().all(|a| {
+            matches!(a, Argument::Positional(a) if a.ellipsis.is_none() && names_variables(a.value))
+        });
+    named.then(|| data.span().start.offset)
+}
+
+fn names_variables(e: &Expression<'_>) -> bool {
+    let name =
+        |e: &ArrayElement<'_>| matches!(e, ArrayElement::Value(v) if is_literal_string(v.value));
+    match e {
+        Expression::Array(a) => a.elements.iter().all(name),
+        Expression::LegacyArray(a) => a.elements.iter().all(name),
+        other => is_literal_string(other),
+    }
+}
+
 const DYNAMIC_FUNCTIONS: &[&str] = &[
     "call_user_func",
     "call_user_func_array",
@@ -423,6 +465,7 @@ impl<'ast, 'arena, 's> MutWalker<'ast, 'arena, State<'s>> for Scanner {
     }
 
     fn walk_in_function_call(&mut self, call: &'ast FunctionCall<'arena>, state: &mut State<'s>) {
+        state.named_data.extend(named_view_data(call));
         match unparenthesized(call.function) {
             Expression::Identifier(id) => {
                 let raw = String::from_utf8_lossy(id.value());
@@ -764,6 +807,24 @@ mod tests {
                 row(6, "number_format", "x")
             ]
         );
+    }
+
+    #[test]
+    fn only_a_views_data_with_its_names_in_the_source_is_named_data() {
+        for (code, named) in [
+            ("view('a', compact('b'))", true),
+            ("view('a', compact('b', ['c', 'd']))", true),
+            ("view('a', compact($names))", false),
+            ("view('a', compact('b', $names))", false),
+            ("view('a', compact(...$names))", false),
+            ("view('a', extract($b))", false),
+            ("response()->json(compact('b'))", false),
+            ("view(compact('b'))", false),
+        ] {
+            let f = scan(format!("<?php\nreturn {code};\n").as_bytes());
+            assert_eq!(f.len(), 1, "{code}");
+            assert_eq!(f[0].named_data, named, "{code}");
+        }
     }
 
     #[test]

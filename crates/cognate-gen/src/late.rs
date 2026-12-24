@@ -1,0 +1,249 @@
+//! The handlers that may answer 501 at run time after their first write. A 501 for a value of the
+//! request comes before it (`body_reads.rs`). What only the statements after a write can know (a
+//! computed value, a row they read, a function they call) still stops there, with the rows
+//! written: the report names each such handler and its routes in `details.stops_after_write`, with
+//! the place and the reason. No status changes: PHP's own answer is translated.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::body::{AppFn, Body};
+use crate::ir::{App, Driver, FieldType, Model};
+use crate::report::{Kind, Report, Status};
+
+/// The key of the reasons in a unit's `details`.
+pub const DETAIL: &str = "stops_after_write";
+
+/// What a statement of a body does, in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Step {
+    /// It calls one of the app's functions, by its generated name.
+    Call(String),
+    /// It runs a member of the app's services.
+    Service(String),
+    /// It reads rows of a model, or of the relation `path` of one.
+    Rows { model: String, path: String },
+    /// It may answer 501. `early`: the same check runs before the body's first write too.
+    Stop { why: String, early: bool },
+}
+
+/// A PHP statement of a body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Part {
+    pub line: u32,
+    /// It may write, a call of one of the app's functions apart.
+    pub writes: bool,
+    /// Its write may come before its other steps.
+    pub first: bool,
+    /// The next statement may run after what it wrote.
+    pub flows: bool,
+    pub steps: Vec<Step>,
+}
+
+/// Why the runtime operation `op` may answer 501; `None` for one that doesn't on either target.
+pub(crate) fn why(op: &str) -> Option<&'static str> {
+    Some(match op {
+        "int_from_text" | "opt_int_from_text" | "bind_int" | "bind_opt_int" | "json_int"
+        | "sent_or_int" => "a value for an integer column that isn't written as a whole number",
+        "enum_from_text" | "opt_enum_from_text" => "text that is no case of the column's enum",
+        "date_from_text"
+        | "opt_date_from_text"
+        | "date_cast_from_text"
+        | "opt_date_cast_from_text"
+        | "uncast_time_text"
+        | "opt_uncast_time_text" => "a date in a form the generated code doesn't read",
+        "hash_make" | "hash_check" | "hashed_fits" | "opt_hashed_fits" => {
+            "a text over 72 bytes to hash"
+        }
+        "sent" | "sent_int" | "sent_opt_int" | "sent_text" | "sent_opt_text" | "sent_bool"
+        | "sent_opt_bool" | "input_text_or" | "bind_text" | "bind_opt_text" => {
+            "a value of the request in another type than the code reads"
+        }
+        "in_array_loose" => "`in_array()` of values of different types",
+        "mb_strtolower" | "mb_strtoupper" => "a letter whose case PHP versions change differently",
+        "int_key" | "text_int_key" | "json_get_key" | "json_index" => {
+            "a key of another type than the code reads"
+        }
+        "where_opt_text" | "where_opt_int" | "where_opt_int_text" => {
+            "a list where a query compares with one value"
+        }
+        "float_text" | "opt_float_text" | "implode" => {
+            "a number whose text PHP versions write differently"
+        }
+        "tiny_read" | "opt_tiny_read" => "a stored value that isn't an integer",
+        "encrypt" | "decrypt" | "decrypt_opt" => {
+            "a value the generated code can't encrypt or decrypt"
+        }
+        "pivot_attach" | "pivot_detach" | "pivot_sync" | "pivot_keep" | "pivot_toggle" => {
+            "ids that aren't written as whole numbers"
+        }
+        _ => return None,
+    })
+}
+
+struct Look<'a> {
+    app: &'a App,
+    fns: BTreeMap<&'a str, &'a AppFn>,
+}
+
+/// What a walk through a body found.
+#[derive(Default)]
+struct Seen<'a> {
+    reasons: Vec<String>,
+    /// The functions being walked, each with whether rows were written at its call.
+    open: BTreeSet<(&'a str, bool)>,
+}
+
+impl<'a> Look<'a> {
+    /// Walks `parts` of `file`, entered with rows `written` or not. Returns whether it may have
+    /// written any.
+    fn walk(&self, file: &str, parts: &'a [Part], mut written: bool, seen: &mut Seen<'a>) -> bool {
+        let entered = written;
+        let mut wrote = written;
+        for part in parts {
+            let mut now = written || part.first;
+            let at = format!("{file}:{}", part.line);
+            for step in &part.steps {
+                match step {
+                    Step::Call(name) => now |= self.call(name, &at, now, seen),
+                    Step::Service(member) if now => {
+                        seen.add(&at, &format!("a call of `{member}`, which may stop"));
+                    }
+                    Step::Rows { model, path } if now => {
+                        if let Some(why) = self.stored(model, path) {
+                            seen.add(&at, &why);
+                        }
+                    }
+                    // A check before the body's own first write comes after its caller's.
+                    Step::Stop { why, early } if now && (entered || !early) => seen.add(&at, why),
+                    _ => {}
+                }
+            }
+            now |= part.writes;
+            wrote |= now;
+            if part.flows {
+                written = now;
+            }
+        }
+        wrote
+    }
+
+    fn call(&self, name: &str, at: &str, written: bool, seen: &mut Seen<'a>) -> bool {
+        let Some((&name, f)) = self.fns.get_key_value(name) else {
+            return false;
+        };
+        if written && f.cut.is_some() {
+            seen.add(
+                at,
+                &format!("a call of `{}`, which isn't translated in full", f.key),
+            );
+        }
+        if !seen.open.insert((name, written)) {
+            return false;
+        }
+        let file = f
+            .source
+            .rsplit_once(':')
+            .map_or(f.source.as_str(), |(f, _)| f);
+        let wrote = self.walk(file, &f.parts, written, seen);
+        seen.open.remove(&(name, written));
+        wrote
+    }
+
+    /// Why a row of `model` (of its relation `path`) may stop when it is read: a column whose
+    /// stored text the generated model checks.
+    fn stored(&self, model: &str, path: &str) -> Option<String> {
+        let find = |name: &str| self.app.models.iter().find(|m| m.name == name);
+        let mut models: Vec<&Model> = vec![find(model)?];
+        for step in path.split('.').filter(|s| !s.is_empty()) {
+            let relation = models.last()?.relations.iter().find(|r| r.field == step)?;
+            models.push(find(&relation.target)?);
+        }
+        // The relation's own models: the one it starts from was read before.
+        models
+            .iter()
+            .skip(usize::from(models.len() > 1))
+            .find_map(|m| {
+                m.fields.iter().find_map(|f| {
+                    let date = self.app.driver == Driver::Sqlite
+                        && f.ty == FieldType::Date
+                        && f.cast.is_some();
+                    (!f.hidden && (f.sqlite_tiny || date)).then(|| {
+                        let column = f.column.as_ref().unwrap_or(&f.name);
+                        format!(
+                            "a stored `{}.{column}` in a form PHP doesn't write",
+                            m.table
+                        )
+                    })
+                })
+            })
+    }
+}
+
+impl Seen<'_> {
+    fn add(&mut self, at: &str, why: &str) {
+        let text = format!("{at}: {why}");
+        if !self.reasons.contains(&text) {
+            self.reasons.push(text);
+        }
+    }
+}
+
+/// The reasons of each handler that has any, and of its routes, by unit.
+pub fn found(app: &App) -> BTreeMap<String, Vec<String>> {
+    let look = Look {
+        app,
+        fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
+    };
+    let mut out = BTreeMap::new();
+    for h in app.handlers.iter().flat_map(|m| &m.handlers) {
+        let Body::Translated(t) = &h.body else {
+            continue;
+        };
+        let source = h.source.as_deref().unwrap_or(&h.php);
+        let file = source.rsplit_once(':').map_or(source, |(f, _)| f);
+        let mut seen = Seen::default();
+        look.walk(file, &t.parts, false, &mut seen);
+        if seen.reasons.is_empty() {
+            continue;
+        }
+        for r in &h.routes {
+            out.insert(format!("route:{r}"), seen.reasons.clone());
+        }
+        out.insert(format!("handler:{}", h.php), seen.reasons);
+    }
+    out
+}
+
+/// Writes what [`found`] gives into the report, but for a unit that answers 501 as a whole. No
+/// unit's status or count changes.
+pub fn note(report: &mut Report, found: &BTreeMap<String, Vec<String>>) {
+    for unit in &mut report.units {
+        if matches!(unit.status, Status::Generated | Status::Partial)
+            && unit.details.get("body").and_then(|b| b.as_str()) != Some("stub")
+            && let Some(reasons) = found.get(&unit.id)
+        {
+            unit.details
+                .insert(DETAIL.to_owned(), serde_json::json!(reasons));
+        }
+    }
+}
+
+/// The routes with a reason, for the summary the command prints.
+pub(crate) fn summary(report: &Report) -> String {
+    let mut lines = String::new();
+    let mut routes = 0;
+    for unit in report.units.iter().filter(|u| u.kind == Kind::Route) {
+        let Some(reasons) = unit.details.get(DETAIL).and_then(|d| d.as_array()) else {
+            continue;
+        };
+        routes += 1;
+        let reasons: Vec<&str> = reasons.iter().filter_map(|r| r.as_str()).collect();
+        lines += &format!("  {}: {}\n", unit.id, reasons.join("; "));
+    }
+    if routes == 0 {
+        return lines;
+    }
+    format!(
+        "may answer 501 after their first write, with what they wrote kept: {routes} routes\n{lines}"
+    )
+}

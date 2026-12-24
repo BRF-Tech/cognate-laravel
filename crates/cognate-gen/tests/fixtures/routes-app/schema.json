@@ -168,6 +168,17 @@
           "default": "'in'"
         },
         {
+          "name": "binding",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'cloth'"
+        },
+        {
+          "name": "wear",
+          "type": "varchar",
+          "nullable": true
+        },
+        {
           "name": "created_at",
           "type": "datetime",
           "nullable": true
@@ -250,6 +261,112 @@
       "foreign_keys": []
     },
     {
+      "name": "bands",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "formed_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "skills",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "band_skill",
+      "columns": [
+        {
+          "name": "band_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "skill_id",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "primary_key": [
+        "band_id",
+        "skill_id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "trainings",
+      "columns": [
+        {
+          "name": "band_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "skill_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
       "name": "crews",
       "columns": [
         {
@@ -298,6 +415,162 @@
           "name": "giver_id",
           "type": "integer",
           "nullable": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "depots",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "parcels",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "depot_id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "grams",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "deleted_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "hampers",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "barge_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "tons",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "satchels",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "label",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": "varchar",
+          "nullable": true
+        },
+        {
+          "name": "clasp",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'brass'"
+        },
+        {
+          "name": "rank",
+          "type": "integer",
+          "nullable": false,
+          "default": "5"
+        },
+        {
+          "name": "depot_id",
+          "type": "integer",
+          "nullable": true
         }
       ],
       "primary_key": [

@@ -18,6 +18,9 @@ pub struct Book {
     pub copies: i64,
     #[default]
     pub stock: Stock,
+    #[default]
+    pub binding: Binding,
+    pub wear: Option<Wear>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 

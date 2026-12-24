@@ -213,11 +213,15 @@ pub async fn input_value(
         crate::http::php_input::before_validate(request, true).await?;
     }
     let tree = crate::http::php_input::input_tree(request).await?;
-    Ok(tree
-        .get(key)
-        .cloned()
-        .or_else(|| bracketed(&tree, key))
-        .map(|v| crate::php::cleaned(key, v)))
+    let value = tree.get(key).cloned().or_else(|| bracketed(&tree, key));
+    // The keys the app reads as `$request->key`, which gives an uploaded file too.
+    let properties: &[&str] = &[];
+    if value.is_none() && properties.contains(&key) && crate::http::php_input::multipart(request) {
+        return Err(crate::php::not_translated(format!(
+            "a multipart form without the text `{key}`, which may be a file the app reads"
+        )));
+    }
+    Ok(value.map(|v| crate::php::cleaned(key, v)))
 }
 
 /// The values of the keys `key[..]` in order, when there are any: an array.

@@ -24,8 +24,8 @@
     "units": 65,
     "by_status": {
       "forwarded": 2,
-      "generated": 44,
-      "partial": 19
+      "generated": 46,
+      "partial": 17
     },
     "by_kind": {
       "command": {
@@ -38,8 +38,8 @@
         "partial": 1
       },
       "handler": {
-        "generated": 17,
-        "partial": 3
+        "generated": 18,
+        "partial": 2
       },
       "job": {
         "partial": 2
@@ -60,8 +60,8 @@
       },
       "route": {
         "forwarded": 2,
-        "generated": 18,
-        "partial": 3
+        "generated": 19,
+        "partial": 2
       },
       "service": {
         "generated": 2
@@ -71,19 +71,17 @@
   "routes": {
     "total": 23,
     "registered": 23,
-    "complete": 18,
+    "complete": 19,
     "forwarded": 2,
     "body_only": 0,
-    "stub_categories": {
-      "not translated yet: laravel-go: route_param() with these argument types": 1
-    },
+    "stub_categories": {},
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 30,
-    "methods_translated": 19,
+    "methods_translated": 20,
     "expressions_total": 278,
-    "expressions_translated": 166,
+    "expressions_translated": 174,
     "methods_forwarded": 1,
     "expressions_forwarded": 3
   },
@@ -249,19 +247,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD hi/{who}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: route_param() with these argument types",
-          "location": "routes/web.php:28",
-          "evidence": "[Str]"
-        }
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "source": "routes/web.php:28",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET hi/{who}",
         "php": "Closure (routes/web.php:28)"
       }
@@ -448,7 +438,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST users/{name}",
-        "php": "App\\Http\\Controllers\\UserController@store"
+        "php": "App\\Http\\Controllers\\UserController@store",
+        "stops_after_write": [
+          "app/Http/Controllers/UserController.php:22: a value the generated code can't encrypt or decrypt"
+        ]
       }
     },
     {
@@ -459,7 +452,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST users/{user}/password/{password}",
-        "php": "App\\Http\\Controllers\\UserController@password"
+        "php": "App\\Http\\Controllers\\UserController@password",
+        "stops_after_write": [
+          "app/Http/Controllers/UserController.php:29: a value the generated code can't encrypt or decrypt"
+        ]
       }
     },
     {
@@ -562,7 +558,10 @@
         "expressions": 9,
         "expressions_translated": 9,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/UserController.php:29: a value the generated code can't encrypt or decrypt"
+        ]
       }
     },
     {
@@ -575,7 +574,10 @@
         "expressions": 25,
         "expressions_translated": 25,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/UserController.php:22: a value the generated code can't encrypt or decrypt"
+        ]
       }
     },
     {
@@ -659,22 +661,14 @@
     {
       "kind": "handler",
       "id": "handler:Closure (routes/web.php:28)",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: route_param() with these argument types",
-          "location": "routes/web.php:28",
-          "evidence": "[Str]"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/closures.go",
       "source": "routes/web.php:28",
       "details": {
         "expressions": 8,
-        "expressions_translated": 0,
+        "expressions_translated": 8,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -1175,12 +1169,6 @@
       "construct": "laravel-go: queued jobs",
       "count": 2,
       "first": null
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: route_param() with these argument types",
-      "count": 2,
-      "first": "routes/web.php:28"
     },
     {
       "class": "dynamic",

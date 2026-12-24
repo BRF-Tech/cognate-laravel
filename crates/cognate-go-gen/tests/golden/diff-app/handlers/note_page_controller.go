@@ -10,6 +10,7 @@ import (
 	"app/models"
 	"app/php"
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -51,20 +52,21 @@ func NotePageControllerCreate(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func NotePageControllerShow(r *web.Request, params []string) *web.Response {
-	note_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Note", params[0]))
-	}
+	note_key := params[0]
 	_ = note_key
-	cognate_go1, err := php.Bind[models.Note](r, note_key, "App\\Models\\Note")
+	cognate_go1, err := php.IntKey(r, note_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	note := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Note]().Where("id", "=", cognate_go1), note_key, "App\\Models\\Note")
+	if err != nil {
+		return web.Fail(err)
+	}
+	note := cognate_go2
 	_ = note
-	cognate_go2, err := php.Load(r, note, "user")
+	cognate_go3, err := php.Load(r, note, "user")
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.View(r, "notes.show", php.Object{{Key: "note", Value: cognate_go2}, {Key: "nonce", Value: php.Random(int64(16))}})
+	return php.View(r, "notes.show", php.Object{{Key: "note", Value: cognate_go3}, {Key: "nonce", Value: php.Random(int64(16))}})
 }

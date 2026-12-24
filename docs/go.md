@@ -57,8 +57,9 @@ the same recordings as a Rust one ([Differential testing](diff.md)).
 Both targets render the same analysis of the PHP app. They differ in what they can render, and in the
 shape of the code:
 
-- **Coverage.** Jobs, console commands, policies, config sections and Laravel's HTTP client aren't
-  rendered in Go, nor are morph and many-to-many relations.
+- **Coverage.** Jobs, console commands, policy classes, config sections and Laravel's HTTP client aren't
+  rendered in Go, nor are morph relations. A many-to-many relation is written, loaded and shown in
+  JSON.
 - **JSON bytes.** The Go app writes PHP's JSON escapes. The Rust app writes the same values with
   literal slashes and UTF-8 ([JSON response bytes](#json-response-bytes)).
 - **Exceptions.** A PHP throwable is a panic recovered at one boundary, not a `Result`
@@ -290,7 +291,8 @@ The generated code builds the PHP behaviour itself where it can. What it can't i
 | mixed path segments, regex routes, fall-through constraints | `routepattern.go`, `constraint.go` | constraints on whole parameters are checked in the route; the rest answers 501 |
 | merged request input | `web/bind.go`, `web/validate.go` | generated helper |
 | several guards in one request | `internal/authguard/authguard.go` | other guards through the bridge |
-| soft deletes, global scopes | `db/schema_blueprint.go` (column only), `model/query.go` (local scopes only) | the report names the model, and code that queries it answers 501 |
+| soft deletes | `db/schema_blueprint.go` (column only) | the condition written into [each query](generate.md#soft-deletes); a statement that can't be shown to have it answers 501 |
+| global scopes | `model/query.go` (local scopes only) | the model stays in PHP: the report names it, and code that queries it answers 501 |
 | observers, `saving`/`saved`/`retrieved`, dirty tracking | `model/hooks.go`, `model/events.go` | generated calls |
 | a null-returning `first()` | `model/query.go` | `php.First` |
 | `firstOrNew` | `model/write.go` | not rendered yet |
@@ -316,16 +318,16 @@ application does when the difference affects a response or a database write.
 | no merged input (`web/bind.go`, `web/validate.go`); TrimStrings with `strings.TrimSpace` (`middleware/input.go`) | `$request->input()`: body then query; TrimStrings (`Str::trim()`'s characters, but the keys Laravel and the app's `trimStrings(except: [..])` leave out) and ConvertEmptyStringsToNull | `php.Input` (`templates/php/input.go`); Laravel Go's TrimStrings and ConvertEmptyStrings removed from the global stack |
 | In v0.5.0, `middleware.ValidateCSRFToken` reports a token mismatch as HTTP 403 | Laravel uses 419. Laravel 13 can also accept a same-origin request based on `Sec-Fetch-Site`. Laravel 12 requires a token on protected writes. | The native check in `templates/php/errors.go` selects `_token` from PHP's merged input. A body field shadows the query value even when empty. A value PHP treats as false, including `"0"`, falls back to `X-CSRF-TOKEN`, then to the encrypted `X-XSRF-TOKEN`. A nonempty array or a mismatched token yields 419. Origin rejections and unrelated 403 responses keep their status. |
 | The router parses the request body and applies byte, field, file and nesting limits (`web/body.go`) | PHP accepts some inputs the Go parser rejects, including duplicate JSON keys. | `parseCheck` in `templates/php/input.go` preserves 413 for recognized byte limits on bodies, form text, nested form keys, JSON keys and JSON containers. A confirmed server timeout while reading the body returns 408. Set `SERVER_BODY_TIMEOUT=0` to disable the timeout. Other parser failures, including field and file count limits, return 501. |
-| Parsing a multipart body consumes it. | PHP exposes text fields in `$_POST`. PHP 8.3 and 8.4 handle some non-POST bodies differently. | The generated code buffers multipart POST data before parsing. Reading a file part returns 501. So do version-dependent inputs such as a multipart `PUT`, a `PATCH` body without `Content-Type`, or a mixed-case JSON type when the Laravel major is unknown. |
+| Parsing a multipart body consumes it. | PHP exposes text fields in `$_POST`. PHP 8.3 and 8.4 handle some non-POST bodies differently. | The generated code buffers multipart POST data before parsing. A file a rule asks for by its key is validated and stored as in PHP; a handler that reads the whole input of a request with a file answers 501. So do version-dependent inputs such as a multipart `PUT`, a `PATCH` body without `Content-Type`, or a mixed-case JSON type when the Laravel major is unknown. |
 | typed binding rejects text before any rule (`web/validate.go`) | rules in order, PHP's English messages, "(and N more errors)" | `php.RuleSet` (`templates/php/validate*.go`) reads the rules' text at run time and answers as Laravel 12 or 13 does. A rule, a pattern or a value it can't answer for is a 501 that names it, only for a request PHP runs that rule for: rule objects other than `Rule::enum()`, `Rule::in()`, `Rule::exists()` and `Rule::unique()`, a rule outside the ones it runs (`required_unless`, `required_with_all`, `accepted_if`, `max_digits`, `dimensions`, ..), an array for `unique`, `exists` and `unique` on another connection or on a column the table doesn't have, a key that starts with `*`, date text in other forms than `Y-m-d`, `Y-m-d H:i[:s]` and ISO 8601, a pattern Go's `regexp` doesn't match as PCRE does (a back reference, a possessive quantifier, a lookbehind), and the messages of the app's own language files. `tests/app-tests/rules_test.go` lists every such reason of its tables, which are Laravel's own answers. A validated value read as another type than the request sent is a 501 too |
 | global `SecurityHeaders`, `TrustHosts` (`laravel.go`; TrustHosts answers 400 for a host other than APP_URL's, `middleware/hosts.go`) | neither in Laravel 13's skeleton | removed in `bootstrap.stacks` |
 | one application clock, only tests can stop it (`internal/scope/clock.go`) | Carbon::setTestNow per replayed request | `php.WithNow` / `php.Now(ctx)`; the services read their own request's, an explicit `phprt.Rt` (`templates/phprt/config.go`); Laravel Go's own clock (sessions, signed URLs) stays real |
 | `DATABASE_URL` only; `DB_CONNECTION` names an entry of `Connections` (`config/database.go`, `laravel.go`) | `DB_CONNECTION`, `DB_HOST`, `DB_DATABASE`, ... | `bootstrap.configure` builds the URL from PHP's names when DATABASE_URL is empty, clears `Default` |
 | `DB_TIME_PRECISION` defaults to microseconds (`config/database.go`) | `Y-m-d H:i:s` | `TimePrecision = time.Second` |
-| SQLite driver turns WAL on (`db/sqlite/sqlite.go`) | The differential test restores the database file from a snapshot between requests. | `Init: PRAGMA journal_mode = DELETE`, one connection |
+| SQLite driver turns WAL on (`db/sqlite/sqlite.go`) | PHP sets a journal mode only where `config/database.php` names one, so the file keeps its own. The differential test restores the database file from a snapshot between requests. | `php.SQLite` (`templates/php/sqlite.go`) opens the file as the framework's driver does, without the journal mode; a configured `journal_mode` is set on each connection; one connection |
 | X-Forwarded-* of an untrusted peer deleted before middleware (`web/proxy.go`) | the replay guard refuses a request with a forwarding header | a replay copy trusts loopback proxies, the shim refuses |
 | `auth.Check` panics on a route without a guard (`auth/auth.go`) | `auth` on an API route answers 401 | `php.Authenticate` uses `auth.ID` |
-| `Find` of a text key parses it to the key's type, unparseable is NotFound (`model/query.go`) | binding queries the text; "No query results for model [App\Models\Note] abc"; `find()` of route text on an integer key is PostgreSQL's `22P02` error | `php.Bind` with PHP's message; `php.TextIntKey` (`templates/php/models.go`) |
+| `Find` of a text key parses it to the key's type, unparseable is NotFound (`model/query.go`) | binding queries the text; "No query results for model [App\Models\Note] abc"; text compared with an integer column is read by the database: SQLite by the column's affinity (`1.0` finds 1, `abc` no row), PostgreSQL as an integer or its `22P02` error | `php.Bind` and, on an integer key, `php.QueryFirstOrMissing` with PHP's message; `php.IntKey` (`templates/php/models.go`), which answers 501 for text only some versions of PostgreSQL read (`0x1f`, `1_000`) and, on other databases, for text that isn't a plain integer |
 | `First` returns `*db.NotFoundError` (`model/query.go`) | `first()` returns null | `php.First` |
 | no app time zone (`docs/time.md`) | `config('app.timezone')` | `php.Zone`, set in `configure` |
 | `Options()` runs before `.env` is read (`command.go`, `laravel.go`) | `config/*.php` read `env()` at boot | env-dependent settings are read in `Configure` |
@@ -587,10 +589,12 @@ translate) are listed per statement either way.
 
 The constructs the target doesn't render yet:
 
-- **Whole kinds of unit:** jobs, console commands, policies and config sections.
+- **Whole kinds of unit:** jobs, console commands, policy classes and config sections. A handler that
+  asks a policy (`Gate::authorize()`, `$user->can()`) or a view with `@can` has the check
+  [written into it](generate.md#what-the-logged-in-user-may-do), as on Laravel Rust.
 - **Calls:** Laravel's HTTP client, adapter calls (`PackageCall`), `Cache::remember()` callbacks,
   console and `File` statements.
-- **Models:** morph, many-to-many and ordered relations; `encrypted` casts of other types than text
+- **Models:** morph, ordered relations and many-to-many ones with pivot attributes; `encrypted` casts of other types than text
   (`encrypted:array`, ...); `create()` with a key the model generates (`HasUuids`, `HasUlids`);
   `firstOrNew()`, and some upserts, such as one that finds by a JSON column; the change check of a
   JSON attribute in `save()`.

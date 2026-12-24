@@ -40,13 +40,18 @@ use crate::php::{Arg, Expr, Stmt};
 use crate::report::Review;
 
 /// Laravel 13's CSRF middleware and its deprecated names, which extend it unchanged
-/// (`VerifyCsrfToken.php`, `ValidateCsrfToken.php`).
+/// (`VerifyCsrfToken.php`, `ValidateCsrfToken.php`). Laravel 12 has only the two old names:
+/// `VerifyCsrfToken` is the check, and the `web` group runs `ValidateCsrfToken`, which extends it.
 pub const PREVENT_REQUEST_FORGERY: &str =
     "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery";
-const LARAVEL_ALIASES: &[&str] = &[
-    "Illuminate\\Foundation\\Http\\Middleware\\VerifyCsrfToken",
-    "Illuminate\\Foundation\\Http\\Middleware\\ValidateCsrfToken",
-];
+const VERIFY: &str = "Illuminate\\Foundation\\Http\\Middleware\\VerifyCsrfToken";
+const VALIDATE: &str = "Illuminate\\Foundation\\Http\\Middleware\\ValidateCsrfToken";
+const LARAVEL_ALIASES: &[&str] = &[VERIFY, VALIDATE];
+
+/// Whether the installed Laravel is from before `PreventRequestForgery`.
+fn before_13(facts: &Facts) -> bool {
+    laravel_major(facts).is_some_and(|major| major < 13)
+}
 
 const BOOTSTRAP: &str = "bootstrap/app.php";
 
@@ -72,7 +77,15 @@ pub struct Read {
 pub fn analyze(facts: &Facts) -> Read {
     let mut r = Reader {
         facts,
-        class: Some(PREVENT_REQUEST_FORGERY.to_owned()),
+        // `Configuration/Middleware.php` `getMiddlewareGroups()`.
+        class: Some(
+            if before_13(facts) {
+                VALIDATE
+            } else {
+                PREVENT_REQUEST_FORGERY
+            }
+            .to_owned(),
+        ),
         never_verify: Vec::new(),
         origin_only: false,
         allow_same_site: false,
@@ -181,7 +194,7 @@ pub fn review(config: &CsrfConfig) -> Option<Review> {
         )
     } else {
         (
-            "The generated app checks the CSRF token as the app's Laravel major does (Laravel 13's PreventRequestForgery, Laravel 12's VerifyCsrfToken; the major from php-facts), with the excluded paths, `originOnly` and `allowSameSite` read from the code; a value the code computes, a call in a condition or an app class that changes the middleware's methods can't be read, and guessing would let a forged request through or refuse a good one. Until then the `web` group answers 501.".to_owned(),
+            "The generated app checks the CSRF token as the app's Laravel major does (Laravel 13's PreventRequestForgery, Laravel 12's VerifyCsrfToken; the major from php-facts), with the excluded paths, `originOnly` and `allowSameSite` read from the code; a value the code computes, a call in a condition or an app class that changes the middleware's methods can't be read, and guessing would let a forged request through or refuse a good one. Until then the `web` group answers 501 (only its writes, where the visitors' session is the app's own).".to_owned(),
             vec![
                 format!("(i) {fix}"),
                 "(ii) forward the routes to the PHP app whole (http_forward)".to_owned(),
@@ -904,14 +917,17 @@ impl Reader<'_> {
     }
 
     /// Whether `class` extends `parent`, through the app's classes (`Facts::ancestors`) and
-    /// Laravel's names (each of `LARAVEL_ALIASES` extends `PreventRequestForgery`).
+    /// Laravel's names: each of `LARAVEL_ALIASES` extends `PreventRequestForgery`; on Laravel 12
+    /// `ValidateCsrfToken` extends `VerifyCsrfToken`, which extends nothing.
     fn extends(&self, class: &str, parent: &str) -> bool {
         let mut chain = vec![class.to_owned()];
         chain.extend(self.facts.ancestors(class));
-        if chain
-            .last()
-            .is_some_and(|l| LARAVEL_ALIASES.contains(&l.as_str()))
-        {
+        let last = chain.last().map_or("", String::as_str);
+        if before_13(self.facts) {
+            if last == VALIDATE {
+                chain.push(VERIFY.to_owned());
+            }
+        } else if LARAVEL_ALIASES.contains(&last) {
             chain.push(PREVENT_REQUEST_FORGERY.to_owned());
         }
         chain[1..].iter().any(|p| p == parent)
@@ -923,7 +939,9 @@ impl Reader<'_> {
         class == PREVENT_REQUEST_FORGERY
             || LARAVEL_ALIASES.contains(&class)
             || ((class.starts_with("App\\") || class.starts_with("Modules\\"))
-                && self.extends(class, PREVENT_REQUEST_FORGERY))
+                && (self.extends(class, PREVENT_REQUEST_FORGERY)
+                    || self.extends(class, VERIFY)
+                    || self.extends(class, VALIDATE)))
     }
 
     /// Whether a literal value names a CSRF class.

@@ -25,6 +25,22 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("band_skill", |table| {
+            table.big_integer("band_id");
+            table.big_integer("skill_id");
+            table.primary(["band_id", "skill_id"]);
+        })
+        .await?;
+    tx.schema()
+        .create("bands", |table| {
+            table.id();
+            table.string("name");
+            table.date("formed_on").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("barge_port", |table| {
             table.big_integer("barge_id");
             table.big_integer("port_id");
@@ -46,6 +62,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.big_integer("pages");
             table.big_integer("copies").default(1);
             table.string("stock").default("in");
+            table.string("binding").default("cloth");
+            table.string("wear").nullable();
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
         })
@@ -67,6 +85,34 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("depots", |table| {
+            table.id();
+            table.string("name");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("hampers", |table| {
+            table.id();
+            table.big_integer("barge_id");
+            table.big_integer("tons");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("parcels", |table| {
+            table.id();
+            table.big_integer("depot_id").nullable();
+            table.string("state");
+            table.big_integer("grams");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+            table.timestamp("deleted_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("ports", |table| {
             table.id();
             table.string("name");
@@ -81,10 +127,34 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("satchels", |table| {
+            table.id();
+            table.string("label");
+            table.string("note").nullable();
+            table.string("clasp").default("brass");
+            table.big_integer("rank").default(5);
+            table.big_integer("depot_id").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("shelves", |table| {
             table.id();
             table.big_integer("room_id").nullable();
             table.string("name");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("skills", |table| {
+            table.id();
+            table.string("name");
+        })
+        .await?;
+    tx.schema()
+        .create("trainings", |table| {
+            table.big_integer("band_id");
+            table.big_integer("skill_id");
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
         })

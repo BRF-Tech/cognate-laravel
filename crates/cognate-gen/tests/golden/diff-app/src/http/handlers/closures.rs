@@ -38,10 +38,10 @@ pub async fn get_demo() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD notes/{note}/raw`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn get_notes_note_raw(Params(note_key): Params<i64>) -> laravel::Result<Response> {
-    let note = match Note::find(note_key).await? {
+pub async fn get_notes_note_raw(Params(note_key): Params<String>) -> laravel::Result<Response> {
+    let note = match Note::query().filter(Note::id.eq(crate::php::int_key(note_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "title": (crate::php::json_finite(&(note.title.clone()))?) })).checked()?.into_response())
 }

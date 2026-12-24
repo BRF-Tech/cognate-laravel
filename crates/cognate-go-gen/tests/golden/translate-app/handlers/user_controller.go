@@ -57,40 +57,41 @@ func UserControllerStore(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func UserControllerPassword(r *web.Request, params []string) *web.Response {
-	user_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\User", params[0]))
-	}
+	user_key := params[0]
 	_ = user_key
 	password := params[1]
 	_ = password
-	cognate_go1, err := php.Bind[models.User](r, user_key, "App\\Models\\User")
+	cognate_go1, err := php.IntKey(r, user_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	user := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.User]().Where("id", "=", cognate_go1), user_key, "App\\Models\\User")
+	if err != nil {
+		return web.Fail(err)
+	}
+	user := cognate_go2
 	_ = user
-	cognate_go2 := db.Values{}
-	cognate_go3 := false
-	cognate_go5, err := php.HashedCast(r, password)
+	cognate_go3 := db.Values{}
+	cognate_go4 := false
+	cognate_go6, err := php.HashedCast(r, password)
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go6 := cognate_go5
-	cognate_go2["password"] = cognate_go6
-	cognate_go3 = cognate_go3 || cognate_go6 != user.Password
-	if cognate_go3 {
-		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go7
-		if _, err := model.Query[models.User]().Where("id", "=", user.ID).Update(r, cognate_go2); err != nil {
+	cognate_go7 := cognate_go6
+	cognate_go3["password"] = cognate_go7
+	cognate_go4 = cognate_go4 || cognate_go7 != user.Password
+	if cognate_go4 {
+		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3["updated_at"] = cognate_go8
+		if _, err := model.Query[models.User]().Where("id", "=", user.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
 		}
-		user.Password = cognate_go6
-		user.UpdatedAt = php.FromDB(cognate_go7)
+		user.Password = cognate_go7
+		user.UpdatedAt = php.FromDB(cognate_go8)
 	}
-	cognate_go8, err := php.DecryptOpt(r, user.Note)
+	cognate_go9, err := php.DecryptOpt(r, user.Note)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "note", Value: cognate_go8}}, 200)
+	return php.JSONResponse(php.Object{{Key: "note", Value: cognate_go9}}, 200)
 }

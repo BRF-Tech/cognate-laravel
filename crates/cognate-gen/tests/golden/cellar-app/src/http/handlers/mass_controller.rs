@@ -89,6 +89,84 @@ pub async fn direct_row(mut request: laravel::http::Request) -> laravel::Result<
     Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&(crate::php::json_sent(crate::php::json_held(&({ let mut cognate_new = laravel::model::create!(Keg { name: crate::http::rules::text("name", data.index("name")?)?, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }); if crate::php::json_has(&cognate_sent_data.clone(), "kind") { cognate_new = cognate_new.kind(crate::http::rules::opt_text("kind", data.index("kind")?)?); } if crate::php::json_has(&cognate_sent_data.clone(), "qty") { cognate_new = cognate_new.qty(crate::php::to_i32(crate::http::rules::int("qty", data.index("qty")?)?)?); } if crate::php::json_has(&cognate_sent_data.clone(), "ok") { cognate_new = cognate_new.ok(crate::http::rules::column_boolean("ok", data.index("ok")?)?); } cognate_new.await? }), &["name", "kind", "qty", "ok", "updated_at", "created_at", "id"], &["crew_id", "due", "cask_id", "state"])?, &[("kind", crate::php::json_has(&cognate_sent_data.clone(), "kind")), ("qty", crate::php::json_has(&cognate_sent_data.clone(), "qty")), ("ok", crate::php::json_has(&cognate_sent_data.clone(), "ok"))])))?) })).checked()?.with_status(201))
 }
 
+/// PHP: `App\Http\Controllers\MassController@dirtyoneRow` (app/Http/Controllers/MassController.php:831).
+///
+/// Routes: `POST api/mass/dirtyone`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn dirtyone_row(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let data = crate::http::rules::validate::<MassDirtyoneRowInput>(&mut request, &[]).await?;
+    let cognate_sent_data = data.all()?;
+    let mut row = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Keg::query().filter(Keg::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Keg", cognate_find_ids)) } };
+    {
+        let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?;
+        let cognate_v1 = if crate::php::json_has(&cognate_sent_data.clone(), "kind") { Some(crate::http::rules::opt_text("kind", data.index("kind")?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::int("qty", data.index("qty")?)?)?) } else { None };
+        let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
+        let cognate_v4 = if cognate_v0 != row.name { Some("moved".to_owned()) } else { None };
+        if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) || cognate_v4.clone().is_some_and(|cognate_v| cognate_v != row.state) {
+            let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
+            cognate_update = cognate_update.name(cognate_v0.clone());
+            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v3 { cognate_update = cognate_update.ok(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v4 { cognate_update = cognate_update.state(cognate_v.clone()); }
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update.await?;
+            row.name = cognate_v0;
+            if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
+            if let Some(cognate_v) = cognate_v2 { row.qty = cognate_v; }
+            if let Some(cognate_v) = cognate_v3 { row.ok = cognate_v; }
+            if let Some(cognate_v) = cognate_v4 { row.state = cognate_v; }
+            row.updated_at = cognate_now;
+        }
+    }
+    Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
+}
+
+/// PHP: `App\Http\Controllers\MassController@dirtytwoRow` (app/Http/Controllers/MassController.php:844).
+///
+/// Routes: `POST api/mass/dirtytwo`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn dirtytwo_row(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let data = crate::http::rules::validate::<MassDirtytwoRowInput>(&mut request, &[]).await?;
+    let cognate_sent_data = data.all()?;
+    let mut row = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Keg::query().filter(Keg::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Keg", cognate_find_ids)) } };
+    {
+        let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?;
+        let cognate_v1 = if crate::php::json_has(&cognate_sent_data.clone(), "kind") { Some(crate::http::rules::opt_text("kind", data.index("kind")?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::column_int("qty", data.index("qty")?)?)?) } else { None };
+        let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
+        let cognate_v4 = if cognate_v0 != row.name { Some("moved".to_owned()) } else { None };
+        let cognate_v5 = if cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) { Some(Some(9_i64)) } else { None };
+        let cognate_v6 = if cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) { Some(crate::php::none::<crate::clock::DbTime>()) } else { None };
+        if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) || cognate_v4.clone().is_some_and(|cognate_v| cognate_v != row.state) || cognate_v5.clone().is_some_and(|cognate_v| cognate_v != row.crew_id) || cognate_v6.clone().is_some_and(|cognate_v| crate::php::time_changed_opt(cognate_v, row.due)) {
+            let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
+            cognate_update = cognate_update.name(cognate_v0.clone());
+            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v3 { cognate_update = cognate_update.ok(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v4 { cognate_update = cognate_update.state(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v5 { cognate_update = cognate_update.crew_id(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v6 { cognate_update = cognate_update.due(cognate_v.clone()); }
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update.await?;
+            row.name = cognate_v0;
+            if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
+            if let Some(cognate_v) = cognate_v2 { row.qty = cognate_v; }
+            if let Some(cognate_v) = cognate_v3 { row.ok = cognate_v; }
+            if let Some(cognate_v) = cognate_v4 { row.state = cognate_v; }
+            if let Some(cognate_v) = cognate_v5 { row.crew_id = cognate_v; }
+            if let Some(cognate_v) = cognate_v6 { row.due = cognate_v; }
+            row.updated_at = cognate_now;
+        }
+    }
+    Ok(Json(crate::php::json_finite(&(row.fresh().await?))?).checked()?.into_response())
+}
+
 /// PHP: `App\Http\Controllers\MassController@fillsaveRow` (app/Http/Controllers/MassController.php:248).
 ///
 /// Routes: `POST api/mass/fillsave`.
@@ -316,7 +394,7 @@ pub async fn guarded_row(mut request: laravel::http::Request) -> laravel::Result
 /// Routes: `POST api/mass/helper`.
 ///
 /// cognate: body not translated (not translated yet: call of `MassController::store()`, not translated).
-/// - call of `MassController::store()`, not translated at app/Http/Controllers/MassController.php:382: create() with a computed array at app/Http/Controllers/MassController.php:833
+/// - call of `MassController::store()`, not translated at app/Http/Controllers/MassController.php:382: create() with a computed array at app/Http/Controllers/MassController.php:872
 /// - undefined variable at app/Http/Controllers/MassController.php:384: `$row`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn helper_row() -> laravel::Result<Response> {
@@ -857,10 +935,10 @@ pub async fn softforced_row() -> laravel::Result<Response> {
 /// Routes: `POST api/mass/softfresh/{cask}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn softfresh_row(Params(cask_key): Params<i64>) -> laravel::Result<Response> {
-    let mut cask = match Cask::query().filter(Cask::id.eq(cask_key)).filter(Cask::deleted_at.is_null()).first().await? {
+pub async fn softfresh_row(Params(cask_key): Params<String>) -> laravel::Result<Response> {
+    let mut cask = match Cask::query().filter(Cask::id.eq(crate::php::int_key(cask_key.clone(), 64_i64, "eq".to_owned())?)).filter(Cask::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key.clone()))),
     };
     let cognate_deleted_at818 = crate::clock::now();
     let _ = i64::try_from(Cask::query().filter(Cask::id.eq(cask.id)).update_values(laravel::db::Values::new().set(Cask::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at818.clone()))).set(Cask::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
@@ -874,10 +952,10 @@ pub async fn softfresh_row(Params(cask_key): Params<i64>) -> laravel::Result<Res
 /// Routes: `POST api/mass/softgone/{cask}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn softgone_row(Params(cask_key): Params<i64>) -> laravel::Result<Response> {
-    let mut cask = match Cask::query().filter(Cask::id.eq(cask_key)).filter(Cask::deleted_at.is_null()).first().await? {
+pub async fn softgone_row(Params(cask_key): Params<String>) -> laravel::Result<Response> {
+    let mut cask = match Cask::query().filter(Cask::id.eq(crate::php::int_key(cask_key.clone(), 64_i64, "eq".to_owned())?)).filter(Cask::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key.clone()))),
     };
     let cognate_deleted_at639 = crate::clock::now();
     let _ = i64::try_from(Cask::query().filter(Cask::id.eq(cask.id)).update_values(laravel::db::Values::new().set(Cask::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at639.clone()))).set(Cask::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
@@ -891,10 +969,10 @@ pub async fn softgone_row(Params(cask_key): Params<i64>) -> laravel::Result<Resp
 /// Routes: `POST api/mass/softgoneshown/{cask}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn softgoneshown_row(Params(cask_key): Params<i64>) -> laravel::Result<Response> {
-    let mut cask = match Cask::query().filter(Cask::id.eq(cask_key)).filter(Cask::deleted_at.is_null()).first().await? {
+pub async fn softgoneshown_row(Params(cask_key): Params<String>) -> laravel::Result<Response> {
+    let mut cask = match Cask::query().filter(Cask::id.eq(crate::php::int_key(cask_key.clone(), 64_i64, "eq".to_owned())?)).filter(Cask::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key.clone()))),
     };
     let cognate_deleted_at646 = crate::clock::now();
     let _ = i64::try_from(Cask::query().filter(Cask::id.eq(cask.id)).update_values(laravel::db::Values::new().set(Cask::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at646.clone()))).set(Cask::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
@@ -1018,10 +1096,10 @@ pub async fn softrelq_row() -> laravel::Result<Response> {
 /// Routes: `POST api/mass/softsave/{cask}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn softsave_row(Params(cask_key): Params<i64>) -> laravel::Result<Response> {
-    let mut cask = match Cask::query().filter(Cask::id.eq(cask_key)).filter(Cask::deleted_at.is_null()).first().await? {
+pub async fn softsave_row(Params(cask_key): Params<String>) -> laravel::Result<Response> {
+    let mut cask = match Cask::query().filter(Cask::id.eq(crate::php::int_key(cask_key.clone(), 64_i64, "eq".to_owned())?)).filter(Cask::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key.clone()))),
     };
     let cognate_was_cask_name = cask.name.clone();
     cask.name = "y".to_owned();
@@ -1038,10 +1116,10 @@ pub async fn softsave_row(Params(cask_key): Params<i64>) -> laravel::Result<Resp
 /// Routes: `POST api/mass/softshown/{cask}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn softshown_row(Params(cask_key): Params<i64>) -> laravel::Result<Response> {
-    let cask = match Cask::query().filter(Cask::id.eq(cask_key)).filter(Cask::deleted_at.is_null()).first().await? {
+pub async fn softshown_row(Params(cask_key): Params<String>) -> laravel::Result<Response> {
+    let cask = match Cask::query().filter(Cask::id.eq(crate::php::int_key(cask_key.clone(), 64_i64, "eq".to_owned())?)).filter(Cask::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Cask", crate::php::model_ids(&cask_key.clone()))),
     };
     Ok(Json(crate::php::json_finite(&(cask.clone()))?).checked()?.into_response())
 }
@@ -1137,6 +1215,10 @@ pub async fn state_row(mut request: laravel::http::Request) -> laravel::Result<R
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn transaction_row(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let data = crate::http::rules::validate::<MassTransactionRowInput>(&mut request, &[]).await?;
+    crate::http::rules::opt_text("name", data.value("name")?)?;
+    crate::http::rules::opt_text("kind", data.value("kind")?)?;
+    crate::http::rules::opt_int("qty", data.value("qty")?)?;
+    crate::http::rules::opt_column_boolean("ok", data.value("ok")?)?;
     let cognate_sent_data = data.all()?;
     let row = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<Keg> {
         return Ok({ let mut cognate_new = laravel::model::create!(Keg { name: crate::http::rules::text("name", data.index("name")?)?, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }); if crate::php::json_has(&cognate_sent_data.clone(), "kind") { cognate_new = cognate_new.kind(crate::http::rules::opt_text("kind", data.index("kind")?)?); } if crate::php::json_has(&cognate_sent_data.clone(), "qty") { cognate_new = cognate_new.qty(crate::php::to_i32(crate::http::rules::int("qty", data.index("qty")?)?)?); } if crate::php::json_has(&cognate_sent_data.clone(), "ok") { cognate_new = cognate_new.ok(crate::http::rules::column_boolean("ok", data.index("ok")?)?); } cognate_new.await? });
@@ -1342,6 +1424,21 @@ pub async fn updateopen_row(mut request: laravel::http::Request) -> laravel::Res
         }
     }
     Ok(Json(crate::php::json_finite(&(row.fresh().await?))?).checked()?.into_response())
+}
+
+/// PHP: `App\Http\Controllers\MassController@updateoptionsRow` (app/Http/Controllers/MassController.php:861).
+///
+/// Routes: `POST api/mass/updateoptions`.
+///
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/MassController.php:865` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() with options at app/Http/Controllers/MassController.php:865
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn updateoptions_row(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let data = crate::http::rules::validate::<MassUpdateoptionsRowInput>(&mut request, &[]).await?;
+    let cognate_sent_data = data.all()?;
+    let row = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Keg::query().filter(Keg::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Keg", cognate_find_ids)) } };
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/MassController.php:865, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\MassController@updateplainRow` (app/Http/Controllers/MassController.php:223).

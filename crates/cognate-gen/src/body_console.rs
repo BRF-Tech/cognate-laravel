@@ -853,7 +853,12 @@ pub enum ConsoleE {
     /// `Cache::forget($key)` on the PHP app's cache store (`crate::php_cache::forget`).
     CacheForget(E),
     /// `$model->field->value` of a string-backed enum cast (`body_cache.rs`): the case's value.
-    EnumValue { model: E, field: String },
+    /// On a `nullable` column, its value or null.
+    EnumValue {
+        model: E,
+        field: String,
+        nullable: bool,
+    },
     /// A package model's write through the bridge (`adapter_call`): the adapter returns the
     /// row's key, then the model is read back from the database.
     PackageWrite {

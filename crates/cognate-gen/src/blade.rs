@@ -68,6 +68,9 @@ pub struct Converted {
     /// The properties it reads on a value whose origin isn't known here: a component's own
     /// variable, one the view sets, an item of a computed list.
     pub untraced: BTreeSet<String>,
+    /// What it writes as JSON (`@json`, `Js::from()`, `json_encode()`), as [`Self::paths`] names it:
+    /// `("post", "")` is the variable itself. An empty name is a value of unknown origin.
+    pub written: BTreeSet<(String, String)>,
     /// The variables it reads as a paginator (`$posts->links()`): the handler passes one.
     pub pages: BTreeSet<String>,
     /// Those whose `total()` or `lastPage()` it reads, which `simplePaginate()` has none of.
@@ -119,6 +122,11 @@ pub trait ViewApp {
 
     /// The enum the app's models cast a column of this name to; `Some(None)` where models differ.
     fn enum_column(&self, _name: &str) -> Option<Option<ViewEnum>> {
+        None
+    }
+
+    /// What `app()->version()` answers: the installed Laravel's `Application::VERSION`.
+    fn laravel(&self) -> Option<String> {
         None
     }
 
@@ -792,7 +800,10 @@ impl Conv<'_> {
                 }
                 let echo = echoed.and_then(|e| match js_from_arg(&e) {
                     // `e()` prints an `Htmlable` as its `toHtml()`, unescaped.
-                    Some(arg) => Some(format!("{{{{ ({})|php_js|safe }}}}", self.jinja(arg)?)),
+                    Some(arg) => {
+                        self.write_json(arg);
+                        Some(format!("{{{{ ({})|php_js|safe }}}}", self.jinja(arg)?))
+                    }
                     None if html_string_arg(&e).is_some() => Some(format!(
                         "{{{{ ({})|php|safe }}}}",
                         self.jinja(html_string_arg(&e)?)?
@@ -1341,13 +1352,13 @@ impl Conv<'_> {
                     String::new()
                 }
             },
-            "json" => match self.expr_source(&a) {
+            "json" => match self.written_source(&a) {
                 Some(j) => format!("{{{{ ({j})|php_json|safe }}}}"),
                 None => String::new(),
             },
             // `Js::from($x)->toHtml()`, unescaped: a string in single quotes, other values as
             // JavaScript (`php_js`).
-            "js" => match self.expr_source(&a) {
+            "js" => match self.written_source(&a) {
                 Some(j) => format!("{{{{ ({j})|php_js|safe }}}}"),
                 None => String::new(),
             },
@@ -1726,6 +1737,23 @@ impl Conv<'_> {
         self.jinja(&e)
     }
 
+    /// An expression the view writes as JSON.
+    fn written_source(&mut self, src: &str) -> Option<String> {
+        let e = self.parse_expr(src)?;
+        self.write_json(&e);
+        self.jinja(&e)
+    }
+
+    /// Notes each value in `e` that JSON of `e` can hold.
+    fn write_json(&mut self, e: &Expr) {
+        if matches!(e, Expr::Var(_) | Expr::Prop { .. }) {
+            let path = self.path_of(e).unwrap_or_default();
+            self.result.written.insert(path);
+            return;
+        }
+        crate::php::for_each_child(e, &mut |c| self.write_json(c));
+    }
+
     /// A condition: PHP truthiness.
     fn cond_source(&mut self, src: &str) -> Option<String> {
         let e = self.parse_expr(src)?;
@@ -2041,6 +2069,13 @@ impl Conv<'_> {
                 {
                     return self.locale_call(method, args);
                 }
+                if matches!(&**object, Expr::Call(f, a) if f == "app" && a.is_empty())
+                    && method == "version"
+                    && args.is_empty()
+                    && let Some(version) = self.components.and_then(|c| c.laravel())
+                {
+                    return Some(jinja_str(&version));
+                }
                 if matches!(&**object, Expr::Call(f, a) if f == "request" && a.is_empty())
                     && matches!(method.as_str(), "input" | "query")
                     && let Some(asked) = self.request_call(method, args)
@@ -2098,6 +2133,7 @@ impl Conv<'_> {
             }
             Expr::StaticCall { .. } if js_from_arg(e).is_some() => {
                 let arg = js_from_arg(e)?;
+                self.write_json(arg);
                 format!("({})|php_js", self.jinja(arg)?)
             }
             Expr::StaticCall {
@@ -2625,6 +2661,9 @@ impl Conv<'_> {
             _ => {}
         }
         for a in args {
+            if name == "json_encode" {
+                self.write_json(&a.value);
+            }
             vals.push(self.jinja(&a.value)?);
         }
         Some(match (name, vals.as_slice()) {

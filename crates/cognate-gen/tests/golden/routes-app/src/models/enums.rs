@@ -6,6 +6,26 @@
 use laravel::Enum;
 use serde::{Deserialize, Serialize};
 
+/// PHP `App\Enums\Binding`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+pub enum Binding {
+    #[serde(rename = "cloth")]
+    Cloth,
+    #[serde(rename = "half-calf")]
+    HalfCalf,
+}
+
+/// PHP `App\Enums\ParcelState`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+pub enum ParcelState {
+    #[serde(rename = "packed")]
+    Packed,
+    #[serde(rename = "on the way")]
+    OnTheWay,
+    #[serde(rename = "received")]
+    Received,
+}
+
 /// PHP `App\Enums\Stock`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 pub enum Stock {
@@ -13,4 +33,13 @@ pub enum Stock {
     In,
     #[serde(rename = "out")]
     Out,
+}
+
+/// PHP `App\Enums\Wear`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+pub enum Wear {
+    #[serde(rename = "new")]
+    New,
+    #[serde(rename = "worn")]
+    Worn,
 }

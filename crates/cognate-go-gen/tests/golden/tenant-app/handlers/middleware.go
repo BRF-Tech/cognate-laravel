@@ -203,7 +203,7 @@ func middlewareTenantFromSignedToken(r *web.Request, next web.Next) *web.Respons
 		if err != nil {
 			return nil, err
 		}
-		cognate_go4, err := php.FindJSON[models.Tenant](r, cognate_go3, false)
+		cognate_go4, err := php.FindJSON[models.Tenant](r, cognate_go3, 0)
 		if err != nil {
 			return nil, err
 		}

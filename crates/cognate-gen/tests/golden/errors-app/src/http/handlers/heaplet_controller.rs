@@ -25,10 +25,10 @@ pub async fn index() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD scoped/heaplets/bound/{heaplet}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn bind(Params(heaplet_key): Params<i64>) -> laravel::Result<Response> {
-    let heaplet = match Heaplet::query().filter(Heaplet::id.eq(heaplet_key)).filter(Heaplet::deleted_at.is_null()).first().await? {
+pub async fn bind(Params(heaplet_key): Params<String>) -> laravel::Result<Response> {
+    let heaplet = match Heaplet::query().filter(Heaplet::id.eq(crate::php::int_key(heaplet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Heaplet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key.clone()))),
     };
     Ok(Json(crate::php::json_finite(&(heaplet.clone()))?).checked()?.into_response())
 }
@@ -38,10 +38,10 @@ pub async fn bind(Params(heaplet_key): Params<i64>) -> laravel::Result<Response>
 /// Routes: `POST scoped/heaplets/bound/{heaplet}/delete`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn delete(Params(heaplet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut heaplet = match Heaplet::query().filter(Heaplet::id.eq(heaplet_key)).filter(Heaplet::deleted_at.is_null()).first().await? {
+pub async fn delete(Params(heaplet_key): Params<String>) -> laravel::Result<Response> {
+    let mut heaplet = match Heaplet::query().filter(Heaplet::id.eq(crate::php::int_key(heaplet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Heaplet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key.clone()))),
     };
     let cognate_deleted_at23 = crate::clock::now();
     let _ = i64::try_from(Heaplet::query().filter(Heaplet::id.eq(heaplet.id)).update_values(laravel::db::Values::new().set(Heaplet::deleted_at.name(), Some(crate::clock::db_time(cognate_deleted_at23.clone()))).set(Heaplet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
@@ -55,10 +55,10 @@ pub async fn delete(Params(heaplet_key): Params<i64>) -> laravel::Result<Respons
 /// Routes: `POST scoped/heaplets/bound/{heaplet}/force-delete`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn force_delete(Params(heaplet_key): Params<i64>) -> laravel::Result<Response> {
-    let heaplet = match Heaplet::query().filter(Heaplet::id.eq(heaplet_key)).filter(Heaplet::deleted_at.is_null()).first().await? {
+pub async fn force_delete(Params(heaplet_key): Params<String>) -> laravel::Result<Response> {
+    let heaplet = match Heaplet::query().filter(Heaplet::id.eq(crate::php::int_key(heaplet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Heaplet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key.clone()))),
     };
     let _ = i64::try_from(Heaplet::query().filter(Heaplet::id.eq(heaplet.id)).delete().await?).unwrap_or(i64::MAX);
     Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
@@ -69,10 +69,10 @@ pub async fn force_delete(Params(heaplet_key): Params<i64>) -> laravel::Result<R
 /// Routes: `POST scoped/heaplets/bound/{heaplet}/save`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn save(Params(heaplet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut heaplet = match Heaplet::query().filter(Heaplet::id.eq(heaplet_key)).filter(Heaplet::deleted_at.is_null()).first().await? {
+pub async fn save(Params(heaplet_key): Params<String>) -> laravel::Result<Response> {
+    let mut heaplet = match Heaplet::query().filter(Heaplet::id.eq(crate::php::int_key(heaplet_key.clone(), 64_i64, "eq".to_owned())?)).filter(Heaplet::deleted_at.is_null()).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heaplet", crate::php::model_ids(&heaplet_key.clone()))),
     };
     let cognate_was_heaplet_code = heaplet.code.clone();
     heaplet.code = "b".to_owned();
@@ -121,10 +121,10 @@ pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// Routes: `GET|HEAD scoped/heaplets/holdlet-query/{holdlet}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result<Response> {
-    let holdlet = match Holdlet::find(holdlet_key).await? {
+pub async fn relation_query(Params(holdlet_key): Params<String>) -> laravel::Result<Response> {
+    let holdlet = match Holdlet::query().filter(Holdlet::id.eq(crate::php::int_key(holdlet_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key.clone()))),
     };
     Ok(Json(crate::php::json_finite(&(Heaplet::query().filter(Heaplet::holdlet_id.eq(holdlet.id)).filter(Heaplet::deleted_at.is_null()).order_by(Heaplet::id).get().await?))?).checked()?.into_response())
 }

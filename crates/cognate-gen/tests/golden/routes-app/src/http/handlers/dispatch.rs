@@ -32,9 +32,7 @@ pub async fn dispatch_books_bound() -> laravel::Result<Response> {
     let chosen = select_dispatch_books_bound("", &|name: &str| { let _ = name; String::new() });
     // PATCH api/books/{book}
     if chosen == Some("PATCH api/books/{book}") {
-        let Ok(p1) = "bound".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p1 = "bound".to_owned();
         let _ = p1;
         // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
         return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
@@ -54,9 +52,7 @@ pub async fn dispatch_books_branch() -> laravel::Result<Response> {
     let chosen = select_dispatch_books_branch("", &|name: &str| { let _ = name; String::new() });
     // PATCH api/books/{book}
     if chosen == Some("PATCH api/books/{book}") {
-        let Ok(p1) = "branch".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p1 = "branch".to_owned();
         let _ = p1;
         // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
         return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
@@ -76,9 +72,7 @@ pub async fn dispatch_books_given() -> laravel::Result<Response> {
     let chosen = select_dispatch_books_given("", &|name: &str| { let _ = name; String::new() });
     // PATCH api/books/{book}
     if chosen == Some("PATCH api/books/{book}") {
-        let Ok(p1) = "given".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p1 = "given".to_owned();
         let _ = p1;
         // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
         return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
@@ -98,9 +92,7 @@ pub async fn dispatch_books_page() -> laravel::Result<Response> {
     let chosen = select_dispatch_books_page("", &|name: &str| { let _ = name; String::new() });
     // PATCH api/books/{book}
     if chosen == Some("PATCH api/books/{book}") {
-        let Ok(p1) = "page".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p1 = "page".to_owned();
         let _ = p1;
         // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
         return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
@@ -120,9 +112,129 @@ pub async fn dispatch_books_plain() -> laravel::Result<Response> {
     let chosen = select_dispatch_books_plain("", &|name: &str| { let _ = name; String::new() });
     // PATCH api/books/{book}
     if chosen == Some("PATCH api/books/{book}") {
-        let Ok(p1) = "plain".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p1 = "plain".to_owned();
+        let _ = p1;
+        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
+        return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_parcels_open` answers a request with (`PUT api/parcels/{parcel}`, then `GET|HEAD api/parcels/{parcel}`), or none.
+pub fn select_dispatch_parcels_open(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "PUT") {
+        return Some("PUT api/parcels/{parcel}");
+    }
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD api/parcels/{parcel}");
+    }
+    None
+}
+
+/// `/parcels/open`: `PUT api/parcels/{parcel}`, then `GET|HEAD api/parcels/{parcel}`.
+pub async fn dispatch_parcels_open(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_parcels_open(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // PUT api/parcels/{parcel}
+    if chosen == Some("PUT api/parcels/{parcel}") {
+        let p1 = "open".to_owned();
+        let _ = p1;
+        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
+        return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
+    }
+    // GET|HEAD api/parcels/{parcel}
+    if chosen == Some("GET|HEAD api/parcels/{parcel}") {
+        let p1 = "open".to_owned();
+        return super::parcel_form_controller::show(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[3] = true;
+    allow[0] = true; allow[1] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_satchels_carry` answers a request with (`PUT api/satchels/{satchel}`), or none.
+pub fn select_dispatch_satchels_carry(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("PUT api/satchels/{satchel}")
+}
+
+/// `/satchels/carry`: `PUT api/satchels/{satchel}`.
+pub async fn dispatch_satchels_carry() -> laravel::Result<Response> {
+    let chosen = select_dispatch_satchels_carry("", &|name: &str| { let _ = name; String::new() });
+    // PUT api/satchels/{satchel}
+    if chosen == Some("PUT api/satchels/{satchel}") {
+        let p1 = "carry".to_owned();
+        let _ = p1;
+        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
+        return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_satchels_open` answers a request with (`PUT api/satchels/{satchel}`), or none.
+pub fn select_dispatch_satchels_open(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("PUT api/satchels/{satchel}")
+}
+
+/// `/satchels/open`: `PUT api/satchels/{satchel}`.
+pub async fn dispatch_satchels_open() -> laravel::Result<Response> {
+    let chosen = select_dispatch_satchels_open("", &|name: &str| { let _ = name; String::new() });
+    // PUT api/satchels/{satchel}
+    if chosen == Some("PUT api/satchels/{satchel}") {
+        let p1 = "open".to_owned();
+        let _ = p1;
+        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
+        return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_satchels_send` answers a request with (`PUT api/satchels/{satchel}`), or none.
+pub fn select_dispatch_satchels_send(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("PUT api/satchels/{satchel}")
+}
+
+/// `/satchels/send`: `PUT api/satchels/{satchel}`.
+pub async fn dispatch_satchels_send() -> laravel::Result<Response> {
+    let chosen = select_dispatch_satchels_send("", &|name: &str| { let _ = name; String::new() });
+    // PUT api/satchels/{satchel}
+    if chosen == Some("PUT api/satchels/{satchel}") {
+        let p1 = "send".to_owned();
+        let _ = p1;
+        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
+        return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_satchels_wear` answers a request with (`PUT api/satchels/{satchel}`), or none.
+pub fn select_dispatch_satchels_wear(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("PUT api/satchels/{satchel}")
+}
+
+/// `/satchels/wear`: `PUT api/satchels/{satchel}`.
+pub async fn dispatch_satchels_wear() -> laravel::Result<Response> {
+    let chosen = select_dispatch_satchels_wear("", &|name: &str| { let _ = name; String::new() });
+    // PUT api/satchels/{satchel}
+    if chosen == Some("PUT api/satchels/{satchel}") {
+        let p1 = "wear".to_owned();
         let _ = p1;
         // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
         return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));

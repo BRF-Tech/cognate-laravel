@@ -447,6 +447,26 @@ func MbSubstr(s string, start int64, length *int64) string {
 	return string(runes[start:end])
 }
 
+// RouteParam is a route parameter in a named route's URL: Laravel's RouteUrlGenerator
+// rawurlencode()s the URL and then puts back the characters it keeps ($dontEncode).
+func RouteParam(value string) string {
+	const kept = "-_.~/@:;,=+!*|?&#%"
+	const digits = "0123456789ABCDEF"
+	var out strings.Builder
+	for i := range len(value) {
+		b := value[i]
+		if 'A' <= b && b <= 'Z' || 'a' <= b && b <= 'z' || '0' <= b && b <= '9' || strings.IndexByte(kept, b) >= 0 {
+			out.WriteByte(b)
+		} else {
+			out.WriteByte('%')
+			out.WriteByte(digits[b>>4])
+			out.WriteByte(digits[b&15])
+		}
+	}
+
+	return out.String()
+}
+
 // UUID is Str::uuid(): a version 4 UUID as text (Laravel 13's ordered UUIDs are Str::orderedUuid).
 func UUID() string {
 	var b [16]byte

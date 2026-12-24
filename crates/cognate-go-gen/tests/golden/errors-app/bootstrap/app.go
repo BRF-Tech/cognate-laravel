@@ -40,7 +40,7 @@ func Options() laravel.Options {
 
 	return laravel.Options{
 		Routes:     laravel.Routes{Web: routes.Web, API: routes.API, APIPrefix: "/api", Bare: routes.Bare},
-		Drivers:    []db.Driver{sqlite.Driver},
+		Drivers:    []db.Driver{php.SQLite{Driver: sqlite.Driver}},
 		Migrations: migrations.All,
 		Morphs:     models.Morphs,
 		Configure:  configure,
@@ -69,16 +69,18 @@ func configure(cfg *config.Config, env *config.Env) {
 		}
 	}
 	php.SetConnector(env.String("TRUSTED_PROXIES", ""), env.String("APP_KEY", ""))
+	// PHP's session cookie (`config('session.cookie')`), unless SESSION_COOKIE names another.
+	if _, set := env.Lookup("SESSION_COOKIE"); !set {
+		cfg.Session.Cookie = "laravel-session"
+	}
 	// PHP keeps reads on replicas unless the connection enables sticky.
 	if _, set := env.Lookup("DB_STICKY"); !set && len(cfg.Database.ReadHosts) > 0 {
 		cfg.Database.Sticky = config.NeverSticky
 	}
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	php.LaravelMajor = 13
-	// The diff harness copies a snapshot over the file between requests: no WAL file, and
-	// one connection that rereads it. Laravel Go's SQLite driver turns WAL
-	// on (db/sqlite/sqlite.go:67).
-	cfg.Database.Init = append(cfg.Database.Init, "PRAGMA journal_mode = DELETE")
+	// The diff harness copies a snapshot over the file between requests, and one connection
+	// rereads it.
 	cfg.Database.MaxConnections = 1
 	php.DefaultLocale = env.String("APP_LOCALE", "en")
 	php.FallbackLocale = env.String("APP_FALLBACK_LOCALE", "en")
@@ -139,5 +141,5 @@ func stacks(m *laravel.Middleware, _ *config.Config) {
 		m.Replace(middleware.ValidateCSRFToken{Except: []string{"*"}})
 		m.Proxies = []string{"127.0.0.1", "::1"}
 	}
-	php.WrapNativeCSRF(m.Web)
+	php.WrapNativeCSRF(m.Web, php.CSRFRules{})
 }

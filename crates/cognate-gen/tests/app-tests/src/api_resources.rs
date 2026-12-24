@@ -48,7 +48,7 @@ async fn a_resource_answers_as_php(app: laravel::Application) -> laravel::Result
     }
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/api-resources.json")).unwrap();
-    assert_eq!(cases.len(), 34);
+    assert_eq!(cases.len(), 45);
 
     let mut wrong = Vec::new();
     for case in &cases {

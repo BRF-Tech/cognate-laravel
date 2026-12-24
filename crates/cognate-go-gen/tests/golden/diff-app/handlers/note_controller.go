@@ -50,16 +50,17 @@ func NoteControllerStore(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/NoteController.php:65` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func NoteControllerDestroy(r *web.Request, params []string) *web.Response {
-	note_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Note", params[0]))
-	}
+	note_key := params[0]
 	_ = note_key
-	cognate_go1, err := php.Bind[models.Note](r, note_key, "App\\Models\\Note")
+	cognate_go1, err := php.IntKey(r, note_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	note := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Note]().Where("id", "=", cognate_go1), note_key, "App\\Models\\Note")
+	if err != nil {
+		return web.Fail(err)
+	}
+	note := cognate_go2
 	_ = note
 	return php.NotTranslated()
 }
@@ -70,22 +71,23 @@ func NoteControllerDestroy(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func NoteControllerShow(r *web.Request, params []string) *web.Response {
-	note_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Note", params[0]))
-	}
+	note_key := params[0]
 	_ = note_key
-	cognate_go1, err := php.Bind[models.Note](r, note_key, "App\\Models\\Note")
+	cognate_go1, err := php.IntKey(r, note_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	note := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Note]().Where("id", "=", cognate_go1), note_key, "App\\Models\\Note")
+	if err != nil {
+		return web.Fail(err)
+	}
+	note := cognate_go2
 	_ = note
-	cognate_go2, err := php.Load(r, note, "attachments")
+	cognate_go3, err := php.Load(r, note, "attachments")
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "data", Value: cognate_go2}, {Key: "request_id", Value: php.UUID()}}, 200)
+	return php.JSONResponse(php.Object{{Key: "data", Value: cognate_go3}, {Key: "request_id", Value: php.UUID()}}, 200)
 }
 
 // NoteControllerUpdate is PHP's `App\Http\Controllers\NoteController@update` (app/Http/Controllers/NoteController.php:54).
@@ -95,16 +97,17 @@ func NoteControllerShow(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/NoteController.php:57` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func NoteControllerUpdate(r *web.Request, params []string) *web.Response {
-	note_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Note", params[0]))
-	}
+	note_key := params[0]
 	_ = note_key
-	cognate_go1, err := php.Bind[models.Note](r, note_key, "App\\Models\\Note")
+	cognate_go1, err := php.IntKey(r, note_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	note := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Note]().Where("id", "=", cognate_go1), note_key, "App\\Models\\Note")
+	if err != nil {
+		return web.Fail(err)
+	}
+	note := cognate_go2
 	_ = note
 	data, err := inputs.ValidateNoteUpdateInput(r)
 	if err != nil {
@@ -121,16 +124,17 @@ func NoteControllerUpdate(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/NoteController.php:74` (its first gap); from there it answers
 // 501 (fails closed): nothing before it writes.
 func NoteControllerAttach(r *web.Request, params []string) *web.Response {
-	note_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Note", params[0]))
-	}
+	note_key := params[0]
 	_ = note_key
-	cognate_go1, err := php.Bind[models.Note](r, note_key, "App\\Models\\Note")
+	cognate_go1, err := php.IntKey(r, note_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	note := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Note]().Where("id", "=", cognate_go1), note_key, "App\\Models\\Note")
+	if err != nil {
+		return web.Fail(err)
+	}
+	note := cognate_go2
 	_ = note
 	_cognate_valid0, err := inputs.ValidateNoteAttachInput(r)
 	if err != nil {

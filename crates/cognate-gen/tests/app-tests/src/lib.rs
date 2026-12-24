@@ -4,18 +4,25 @@
 mod api_not_found;
 mod api_pages;
 mod api_resources;
+mod band_skills;
 mod bridge_form;
 mod driver_values;
+mod error_pages;
 mod http_settings;
 mod in_rule;
 mod json_flags;
 mod ledger_pages;
+mod parcel_counts;
+mod parcel_forms;
 mod redirect_flash;
 mod row_routes;
 mod rules;
 mod stalled_body;
 mod symfony_page;
+mod text_keys;
+mod typed_reads;
 mod validate_order;
+mod written_models;
 
 /// The golden routes-app as its `main` builds it, with `APP_DEBUG` off and `env` on top.
 fn routes_app(env: &[(&str, &str)]) -> laravel::Application {

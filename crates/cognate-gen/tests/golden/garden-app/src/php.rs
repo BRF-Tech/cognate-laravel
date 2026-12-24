@@ -42,6 +42,15 @@ pub fn not_translated(message: impl Into<String>) -> laravel::Error {
     )
 }
 
+/// What `answer` stops the generated code for ([`not_translated`]), before the app's first write.
+/// Any other error is PHP's, which the write itself raises.
+pub fn only_stops<T>(answer: laravel::Result<T>) -> laravel::Result<()> {
+    match answer {
+        Err(e) if e.downcast_ref::<Exception>().is_some_and(|e| e.classes == crate::errors::NOT_TRANSLATED) => Err(e),
+        _ => Ok(()),
+    }
+}
+
 /// What a rule of `crate::php_version` answers: PHP's warning is Laravel's `ErrorException`.
 fn versioned<T>(answer: crate::php_version::Answer<T>) -> laravel::Result<T> {
     answer.map_err(|stop| match stop {
@@ -375,6 +384,16 @@ pub fn input_integer(v: Option<Value>, default: i64) -> laravel::Result<i64> {
     v.map_or(Ok(default), json_int)
 }
 
+/// `$request->filled($key)` (Laravel 13 `InteractsWithData::isEmptyString`): the input is there and
+/// isn't null or text `trim()` leaves empty. false and an empty list are values.
+pub fn input_filled(v: Option<Value>) -> bool {
+    match v {
+        None | Some(Value::Null) => false,
+        Some(Value::String(s)) => !s.trim_matches([' ', '\n', '\r', '\t', '\x0b', '\0']).is_empty(),
+        Some(_) => true,
+    }
+}
+
 /// `mb_substr($s, $start, $length)` in UTF-8 (PHP 8 `ext/mbstring`): a negative start counts
 /// from the end; a negative length leaves that many characters off the end; a start past the end
 /// gives `""`.
@@ -576,6 +595,13 @@ pub fn random_hex(n: i64) -> laravel::Result<String> {
     Ok(buf.iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// `random_bytes(N)`.
+pub fn random_bytes<const N: usize>() -> laravel::Result<[u8; N]> {
+    let mut buf = [0u8; N];
+    getrandom(&mut buf)?;
+    Ok(buf)
+}
+
 fn getrandom(buf: &mut [u8]) -> laravel::Result<()> {
     use std::io::Read as _;
     let mut f = std::fs::File::open("/dev/urandom").map_err(|e| {
@@ -741,6 +767,34 @@ pub fn bind_int(v: Value) -> laravel::Result<i64> {
     bind_opt_int(v)?.ok_or_else(|| error(QUERY_EXCEPTION, "SQLSTATE[23502]: Not null violation".to_owned()))
 }
 
+/// Text written to an integer column: the integer it spells. Text that spells it otherwise (`01`)
+/// is a change to Eloquent where the number isn't, and SQLite keeps other text: those answer 501.
+pub fn int_from_text(text: String) -> laravel::Result<i64> {
+    match text.parse::<i64>() {
+        Ok(n) if n.to_string() == text => Ok(n),
+        _ => Err(not_translated(
+            "text that isn't a plain whole number, written to an integer column",
+        )),
+    }
+}
+
+/// [`int_from_text`] of a value that may be null.
+pub fn opt_int_from_text(text: Option<String>) -> laravel::Result<Option<i64>> {
+    text.map(int_from_text).transpose()
+}
+
+/// Text written to a column with an enum cast: the case it is the value of. PHP's `from()` throws
+/// for other text; that answers 501.
+pub fn enum_from_text<T: serde::de::DeserializeOwned>(text: String) -> laravel::Result<T> {
+    serde_json::from_value(Value::String(text))
+        .map_err(|_| not_translated("text that is no case of the enum, written to a column with an enum cast"))
+}
+
+/// [`enum_from_text`] of a value that may be null.
+pub fn opt_enum_from_text<T: serde::de::DeserializeOwned>(text: Option<String>) -> laravel::Result<Option<T>> {
+    text.map(enum_from_text).transpose()
+}
+
 /// An array value PHP binds to a text column: a bool as the integer 1 or 0
 /// (`Connection::prepareBindings()`, as in [`bind_opt_int`]), anything else as PHP's `(string)`,
 /// `null` as SQL's `NULL`, an array PHP's "Array to string conversion".
@@ -784,6 +838,11 @@ pub fn input_text_or(v: Option<Value>, default: impl Into<String>) -> laravel::R
         Value::Bool(true) => Ok(Some("1".to_owned())),
         other => Ok(Some(json_text(other))),
     }
+}
+
+/// [`sent_or`] with an empty array as the default.
+pub fn sent_or_list(v: Option<Value>) -> Value {
+    v.unwrap_or_else(|| Value::Array(Vec::new()))
 }
 
 fn is_array(v: &Value) -> bool {
@@ -1175,16 +1234,98 @@ pub fn identical_json(a: Value, b: Value) -> bool {
     identical(&a, &b)
 }
 
-/// Text used as an integer key (`find($id)` with a route parameter): PostgreSQL's integer input
-/// (surrounding spaces, a sign, digits); anything else is its error, as PHP's query raises it.
+/// A value PHP compares with an integer column, bound as PHP binds it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IntKey(laravel::db::Value<'static>);
+
+impl From<IntKey> for laravel::db::Value<'static> {
+    fn from(key: IntKey) -> Self {
+        key.0
+    }
+}
+
+impl laravel::model::ComparableTo<i64> for IntKey {}
+impl laravel::model::ComparableTo<Option<i64>> for IntKey {}
+impl laravel::model::ComparableTo<i32> for IntKey {}
+impl laravel::model::ComparableTo<Option<i32>> for IntKey {}
+impl laravel::model::ComparableTo<i16> for IntKey {}
+impl laravel::model::ComparableTo<Option<i16>> for IntKey {}
+
+/// Text or an array value that `where()`, `whereKey()`, `find()` or `whereIn()` compares with an
+/// integer column of `bits` bits (`op`: the comparison). PHP binds text as it is and the database
+/// reads it: SQLite by the column's affinity (`1.0` finds 1, `abc` finds no row), PostgreSQL as an
+/// integer, or its error. `null` is `whereNull()`, or Laravel's error for another comparison
+/// (`Query\Builder::invalidOperatorAndValue()`), a bool is 1 or 0. An array answers 501, and so does
+/// text another database reads, or that only some versions of PostgreSQL read (`0x1f`, `1_000`).
+pub fn int_key(v: impl Into<Value>, bits: i64, op: String) -> laravel::Result<IntKey> {
+    int_key_on(laravel::db::default_connection()?.driver(), v.into(), bits, &op)
+}
+
+fn int_key_on(driver: laravel::db::Driver, v: Value, bits: i64, op: &str) -> laravel::Result<IntKey> {
+    use laravel::db::{Driver, Value as Bound};
+    let postgres = matches!(driver, Driver::Postgres);
+    let int = |n: i64| -> laravel::Result<IntKey> {
+        if postgres && bits == 32 {
+            to_i32(n)?;
+        }
+        if postgres && bits == 16 {
+            to_i16(n)?;
+        }
+        Ok(IntKey(Bound::BigInteger(Some(n))))
+    };
+    let text = match v {
+        Value::Null if matches!(op, "eq" | "ne") => return Ok(IntKey(Bound::BigInteger(None))),
+        Value::Null => {
+            return Err(error(
+                &["InvalidArgumentException", "LogicException", "Exception", "Throwable"],
+                "Illegal operator and value combination.".to_owned(),
+            ));
+        }
+        Value::Bool(b) => return int(i64::from(b)),
+        Value::Number(n) => match n.as_i64() {
+            Some(n) => return int(n),
+            None => float_to_string(n.as_f64().unwrap_or(0.0)),
+        },
+        Value::String(s) => s,
+        Value::Array(_) | Value::Object(_) => {
+            return Err(not_translated("where() or find() of an array on an integer column isn't translated"));
+        }
+    };
+    match driver {
+        Driver::Sqlite => Ok(IntKey(Bound::Text(Some(text.into())))),
+        Driver::Postgres => int(postgres_int(&text)?),
+        _ => int(plain_int(&text)?),
+    }
+}
+
+/// PostgreSQL's integer input: blanks around it, a sign, digits.
+fn postgres_int(text: &str) -> laravel::Result<i64> {
+    let blank = |c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c');
+    let t = text.trim_matches(blank);
+    let digits = t.strip_prefix(['+', '-']).unwrap_or(t);
+    if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
+        return t.parse::<i64>().map_err(|_| {
+            error(QUERY_EXCEPTION, format!("SQLSTATE[22003]: Numeric value out of range: 7 ERROR:  value \"{text}\" is out of range for type bigint"))
+        });
+    }
+    let prefixed = digits.len() > 2 && matches!(&digits.as_bytes()[..2], [b'0', b'x' | b'X' | b'o' | b'O' | b'b' | b'B']);
+    if prefixed || (digits.starts_with(|c: char| c.is_ascii_digit()) && digits.contains('_')) {
+        return Err(not_translated("where() of text only some versions of PostgreSQL read as an integer isn't translated"));
+    }
+    Err(error(QUERY_EXCEPTION, format!("SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: \"{text}\"")))
+}
+
+/// The integer text spells the way PHP writes one, which every database reads as that integer.
+fn plain_int(text: &str) -> laravel::Result<i64> {
+    match text.parse::<i64>() {
+        Ok(n) if !text.starts_with('+') => Ok(n),
+        _ => Err(not_translated("where() of text that isn't an integer on an integer column isn't translated")),
+    }
+}
+
+/// Text compared with SQLite's one-byte integer column: the integer it spells, or a 501.
 pub fn text_int_key(v: String) -> laravel::Result<i64> {
-    let t = v.trim_matches(|c: char| c == ' ' || c == '\t' || c == '\n' || c == '\r');
-    t.parse::<i64>().map_err(|_| {
-        error(
-            &["Illuminate\\Database\\QueryException", "PDOException", "RuntimeException", "Exception", "Throwable"],
-            format!("SQLSTATE[22P02]: Invalid text representation: invalid input syntax for type bigint: \"{v}\""),
-        )
-    })
+    plain_int(&v)
 }
 
 /// An array value used as a text key: text as it is, an integer as its digits, null as none.
@@ -1213,8 +1354,14 @@ pub fn where_opt_text(v: Value) -> laravel::Result<Option<String>> {
 pub fn where_opt_int(v: Value) -> laravel::Result<Option<i64>> {
     match v {
         Value::Array(_) | Value::Object(_) => Err(not_translated("where() or find() of an array on an integer column isn't translated")),
+        Value::String(s) => plain_int(&s).map(Some),
         other => bind_opt_int(other),
     }
+}
+
+/// [`text_int_key`] of text that may be null.
+pub fn where_opt_int_text(v: Option<String>) -> laravel::Result<Option<i64>> {
+    v.map(text_int_key).transpose()
 }
 
 /// An optional value, or its type's empty value (`?? collect()` on a list of models).
@@ -2486,6 +2633,65 @@ pub async fn hashed_cast(value: &str) -> laravel::Result<laravel::hash::Password
     }
 }
 
+/// Whether [`hashed_cast`] hashes the text or refuses it as PHP does.
+pub fn hashed_fits(value: String) -> laravel::Result<()> {
+    if value.len() > 72 && !value.contains('\0') && password_info(&value)?.is_none() {
+        return Err(not_translated("a value over 72 bytes for a `hashed` column"));
+    }
+    Ok(())
+}
+
+/// [`hashed_fits`] of a value that may be null.
+pub fn opt_hashed_fits(value: Option<String>) -> laravel::Result<()> {
+    value.map_or(Ok(()), hashed_fits)
+}
+
+/// Whether [`hash_make`] hashes the password. A null password raises what it raises there.
+pub fn password_fits(value: Value) -> laravel::Result<()> {
+    if !value.is_null() && password_text(&value)?.len() > 72 {
+        return Err(not_translated("Hash::make() of a password over 72 bytes"));
+    }
+    Ok(())
+}
+
+/// A password as the text PHP's bcrypt reads; a value that isn't text fails closed.
+fn password_text(value: &Value) -> laravel::Result<String> {
+    match value {
+        Value::String(s) if !s.contains('\0') => Ok(s.clone()),
+        Value::Number(n) if n.is_i64() => Ok(n.to_string()),
+        _ => Err(not_translated(
+            "hashing a password that isn't text, or has a NUL byte, isn't translated here",
+        )),
+    }
+}
+
+/// `Hash::make($password)` with Laravel's bcrypt hasher. PHP hashes the first 72 bytes of a longer
+/// password; the Rust hasher refuses it, so that answers 501.
+pub async fn hash_make(value: Value) -> laravel::Result<String> {
+    let value = password_text(&value)?;
+    if value.len() > 72 {
+        return Err(not_translated(
+            "Hash::make() of a password over 72 bytes: PHP's bcrypt hashes its first 72 bytes, the Rust hasher refuses it",
+        ));
+    }
+    Ok(laravel::hash::make(value).await?.into_string())
+}
+
+/// `Hash::check($password, $hash)`: false for no hash. PHP raises an exception for a hash that
+/// isn't bcrypt's `$2y$`; that answers 501.
+pub async fn hash_check(value: Value, hashed: String) -> laravel::Result<bool> {
+    let value = password_text(&value)?;
+    if hashed.is_empty() {
+        return Ok(false);
+    }
+    if !hashed.starts_with("$2y$") || hashed.len() != 60 {
+        return Err(not_translated(
+            "a password hash that isn't bcrypt's isn't checked here",
+        ));
+    }
+    Ok(laravel::hash::check(value, hashed).await)
+}
+
 // ---------------------------------------------------------------------------------------------
 // Cache headers
 // ---------------------------------------------------------------------------------------------
@@ -2499,7 +2705,8 @@ pub fn php_empty_headers(status: u16, headers: &mut laravel::http::HeaderMap) {
     }
 }
 
-/// `Set-Cookie` as Symfony's `Cookie::__toString` writes it: its order and case of the attributes,
+/// `Set-Cookie` as Symfony's `Cookie::__toString` writes it, the remember cookie last, where
+/// Laravel's `AddQueuedCookiesToResponse` adds it: its order and case of the attributes,
 /// and `expires` beside `Max-Age`, which Laravel Rust's cookies (the session's, `XSRF-TOKEN`) have
 /// alone: `now` (Unix seconds) plus it, or a year and a second ago for a cookie being deleted.
 pub fn php_cookies(now: i64, headers: &mut laravel::http::HeaderMap) {
@@ -2517,7 +2724,10 @@ pub fn php_cookies(now: i64, headers: &mut laravel::http::HeaderMap) {
         })
         .collect();
     headers.remove(SET_COOKIE);
-    for cookie in written {
+    let (last, first): (Vec<_>, Vec<_>) = written
+        .into_iter()
+        .partition(|cookie| cookie.as_bytes().starts_with(b"remember_"));
+    for cookie in first.into_iter().chain(last) {
         headers.append(SET_COOKIE, cookie);
     }
 }
@@ -3034,18 +3244,42 @@ mod tests {
         );
         assert_eq!(text_list(json!([null])).unwrap(), vec![None]);
         assert_eq!(text_list(json!([])).unwrap(), Vec::<Option<String>>::new());
-        assert_eq!(
-            int_list(json!([6, null, true, false, 10.0, "4"])).unwrap(),
-            vec![Some(6), None, Some(1), Some(0), Some(10), Some(4)]
-        );
-        assert!(int_list(json!(["x"])).is_err());
+        use laravel::db::Driver::{MySql, Postgres, Sqlite};
+        let key = |driver, v, op: &str| int_key_on(driver, v, 64, op).map(|k| k.0);
+        let int = |n: i64| laravel::db::Value::BigInteger(Some(n));
+        let text = |t: &str| laravel::db::Value::Text(Some(t.to_owned().into()));
+        let list = |driver| {
+            let keys = int_list_on(driver, json!([6, null, true, false, 10.0, "4"]), 64).unwrap();
+            keys.into_iter().map(|k| k.0).collect::<Vec<_>>()
+        };
+        let null = laravel::db::Value::BigInteger(None);
+        assert_eq!(list(Postgres), [int(6), null.clone(), int(1), int(0), int(10), int(4)]);
+        assert_eq!(list(Sqlite), [int(6), null.clone(), int(1), int(0), text("10"), text("4")]);
+        // Text compared with an integer column: SQLite reads it itself, PostgreSQL's rules are here.
+        assert_eq!(key(Sqlite, json!("1.0"), "eq").unwrap(), text("1.0"));
+        for (t, n) in [("1", 1), (" 1\n", 1), ("+1", 1), ("-01", -1)] {
+            assert_eq!(key(Postgres, json!(t), "eq").unwrap(), int(n), "{t:?}");
+        }
+        for t in ["", "abc", "1abc", "1.0", "1e1", "+", "- 1", "a_1", "0x", "\u{a0}1", "9223372036854775808"] {
+            assert_eq!(key(Postgres, json!(t), "eq").unwrap_err().status().as_u16(), 500, "{t:?}");
+        }
+        for (driver, t) in [(Postgres, "0x1f"), (Postgres, "1_000"), (MySql, "1abc"), (MySql, "+1")] {
+            crate::errors::guard_tests::assert_guard("where() text on an integer", &key(driver, json!(t), "eq").unwrap_err());
+        }
+        assert_eq!(key(MySql, json!("-12"), "lt").unwrap(), int(-12));
+        assert_eq!(key(Sqlite, json!(null), "ne").unwrap(), null);
+        assert_eq!(key(Sqlite, json!(null), "lt").unwrap_err().status().as_u16(), 500);
+        assert!(int_key_on(Postgres, json!("3000000000"), 32, "eq").is_err());
+        assert!(int_key_on(Sqlite, json!(3_000_000_000_i64), 32, "eq").is_ok());
+        assert!(int_list_on(Postgres, json!(["x"]), 64).is_err());
         // A list in the list: `InvalidArgumentException` when a one-level flatten changes the
         // count, the array's binding error otherwise; a value that isn't a list is an error too.
         assert!(text_list(json!([["A", "B"]])).is_err());
         assert!(text_list(json!([[]])).is_err());
         assert!(text_list(json!([["A"]])).is_err());
         assert!(text_list(json!("A")).is_err());
-        assert!(int_list(json!([[6, 10]])).is_err());
+        assert!(int_list_on(Sqlite, json!([[6, 10]]), 64).is_err());
+        assert!(int_list_on(Sqlite, json!([[6]]), 64).is_err());
         // `where()`: null is `whereNull()`, a scalar binds as above, an array answers 501.
         assert_eq!(where_opt_text(json!(true)).unwrap(), some("1"));
         assert_eq!(where_opt_text(json!(null)).unwrap(), None);
@@ -3111,6 +3345,12 @@ mod tests {
         assert_guard("unique() of lists", &coll_unique(&json!([[1], [1]])).unwrap_err());
         assert_guard("where() text in a list", &where_opt_text(json!(["A"])).unwrap_err());
         assert_guard("where() integers in a list", &where_opt_int(json!([6])).unwrap_err());
+        for text in ["x", "", "+2", " 2", "2.0", "99999999999999999999"] {
+            assert_guard("where() text on a one-byte integer", &text_int_key(text.to_owned()).unwrap_err());
+            assert_guard("where() text that isn't an integer", &where_opt_int_text(Some(text.to_owned())).unwrap_err());
+        }
+        assert_eq!(where_opt_int_text(Some("-12".to_owned())).unwrap(), Some(-12));
+        assert_eq!(where_opt_int_text(None).unwrap(), None);
         assert_guard("a date only strtotime() reads", &date("tomorrow"));
         assert_guard("a day past the month's end", &date("2030-02-30"));
         let thrown = in_array_loose(json!(1), json!("text")).unwrap_err();
@@ -3450,6 +3690,24 @@ mod tests {
         assert_eq!(super::mb_substr("abc", -5, Some(2)), "ab");
         assert_eq!(super::mb_substr("abc", 0, Some(-5)), "");
         assert_eq!(super::mb_substr("abc", 3, Some(1)), "");
+    }
+
+    #[test]
+    fn input_filled_like_php() {
+        use serde_json::json;
+        for (v, filled) in [
+            (json!(null), false),
+            (json!(""), false),
+            (json!(" \t\n\r\u{b}\0"), false),
+            (json!("\u{a0}"), true),
+            (json!("0"), true),
+            (json!(0), true),
+            (json!(false), true),
+            (json!([]), true),
+        ] {
+            assert_eq!(super::input_filled(Some(v.clone())), filled, "{v}");
+        }
+        assert!(!super::input_filled(None));
     }
 
     #[test]
@@ -5102,10 +5360,19 @@ fn where_in_items(v: Value) -> laravel::Result<Vec<Value>> {
     Ok(items)
 }
 
-/// `whereIn($col, $list)` / `whereNotIn()` on an integer column: each value as [`bind_opt_int`]
-/// binds it (`null` as SQL's `NULL`, a bool as 1 or 0, text the database reads or its error).
-pub fn int_list(v: Value) -> laravel::Result<Vec<Option<i64>>> {
-    where_in_items(v)?.into_iter().map(bind_opt_int).collect()
+/// `whereIn($col, $list)` / `whereNotIn()` on an integer column of `bits` bits: each value as
+/// [`int_key`] binds it. A list in the list is the error of binding an array.
+pub fn int_list(v: Value, bits: i64) -> laravel::Result<Vec<IntKey>> {
+    let driver = laravel::db::default_connection()?.driver();
+    int_list_on(driver, v, bits)
+}
+
+fn int_list_on(driver: laravel::db::Driver, v: Value, bits: i64) -> laravel::Result<Vec<IntKey>> {
+    let bind = |item: Value| match item {
+        Value::Array(_) | Value::Object(_) => Err(bind_opt_int(item).err().unwrap_or_else(|| not_translated("an array in a whereIn() list"))),
+        item => int_key_on(driver, item, bits, "eq"),
+    };
+    where_in_items(v)?.into_iter().map(bind).collect()
 }
 
 /// `whereIn($col, $list)` / `whereNotIn()` on a text column: each value as [`bind_opt_text`] binds

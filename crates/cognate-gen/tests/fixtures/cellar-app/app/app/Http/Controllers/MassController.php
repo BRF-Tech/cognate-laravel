@@ -828,6 +828,45 @@ class MassController extends Controller
         return response()->json(['done' => true]);
     }
 
+    public function dirtyoneRow(Request $request): JsonResponse
+    {
+        $data = $request->validate(['name' => 'required|string', 'kind' => 'nullable|string', 'qty' => 'sometimes|integer', 'ok' => 'boolean']);
+        $row = Keg::findOrFail(1);
+        $row->fill($data);
+        if ($row->isDirty('name')) {
+            $row->state = 'moved';
+        }
+        $row->save();
+
+        return response()->json($row);
+    }
+
+    public function dirtytwoRow(Request $request): JsonResponse
+    {
+        $data = $request->validate(['name' => 'required|string', 'kind' => 'nullable|string', 'qty' => 'sometimes|integer', 'ok' => 'boolean']);
+        $row = Keg::findOrFail(1);
+        $row->fill($data);
+        if ($row->isDirty('name')) {
+            $row->state = 'moved';
+        }
+        if ($row->isDirty('qty')) {
+            $row->crew_id = 9;
+            $row->due = null;
+        }
+        $row->save();
+
+        return response()->json($row->fresh());
+    }
+
+    public function updateoptionsRow(Request $request): JsonResponse
+    {
+        $data = $request->validate(['name' => 'required|string', 'kind' => 'nullable|string', 'qty' => 'sometimes|integer', 'ok' => 'boolean']);
+        $row = Keg::findOrFail(1);
+        $row->update($data, ['timestamps' => false]);
+
+        return response()->json($row);
+    }
+
     private function store(array $data): Keg
     {
         return Keg::create($data);

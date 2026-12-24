@@ -8,9 +8,9 @@
 
 use crate::http::rules::{Input, Rule, Rules};
 
-/// From `$request->validate([...])` in `App\Http\Controllers\BookIntakeController@change` (app/Http/Controllers/BookIntakeController.php:59).
+/// From `$request->validate([...])` in `App\Http\Controllers\BookIntakeController@change` (app/Http/Controllers/BookIntakeController.php:61).
 ///
-/// cognate: decision `D-16` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
+/// cognate: decision `D-18` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
 ///
 /// The struct holds what a multipart form sends, for its files; the rules run in
@@ -29,6 +29,64 @@ impl Input for BookIntakeChangeInput {
             ("title", &[Rule::Text("sometimes"), Rule::Text("required"), Rule::Text("string"), Rule::Text("max:9")]),
             ("pages", &[Rule::Text("required"), Rule::Text("sometimes"), Rule::Text("integer")]),
             ("shelf_id", &[Rule::Text("sometimes"), Rule::Text("nullable"), Rule::Text("integer")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
+}
+
+/// From `$request->validate([...])` in `App\Http\Controllers\BookIntakeController@refile` (app/Http/Requests/BookShelveRequest.php:14).
+///
+/// cognate: who may submit it is `App\Http\Requests\BookShelveRequest::authorize()`'s answer (app/Http/Requests/BookShelveRequest.php:9), which the handler asks
+/// before these rules run.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
+#[laravel::input]
+#[validate(anyone)]
+pub struct BookIntakeRefileInput {
+    pub title: Option<serde_json::Value>,
+    pub pages: Option<serde_json::Value>,
+    pub note: Option<serde_json::Value>,
+}
+
+impl Input for BookIntakeRefileInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("title", &[Rule::Text("required"), Rule::Text("string"), Rule::Text("max:9")]),
+            ("pages", &[Rule::Text("required"), Rule::Text("integer")]),
+            ("note", &[Rule::Text("nullable"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
+}
+
+/// From `$request->validate([...])` in `App\Http\Controllers\BookIntakeController@shelve` (app/Http/Requests/BookShelveRequest.php:14).
+///
+/// cognate: who may submit it is `App\Http\Requests\BookShelveRequest::authorize()`'s answer (app/Http/Requests/BookShelveRequest.php:9), which the handler asks
+/// before these rules run.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
+#[laravel::input]
+#[validate(anyone)]
+pub struct BookIntakeShelveInput {
+    pub title: Option<serde_json::Value>,
+    pub pages: Option<serde_json::Value>,
+    pub note: Option<serde_json::Value>,
+}
+
+impl Input for BookIntakeShelveInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("title", &[Rule::Text("required"), Rule::Text("string"), Rule::Text("max:9")]),
+            ("pages", &[Rule::Text("required"), Rule::Text("integer")]),
+            ("note", &[Rule::Text("nullable"), Rule::Text("string")]),
         ],
         messages: &[],
         attributes: &[],

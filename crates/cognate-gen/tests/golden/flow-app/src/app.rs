@@ -42,6 +42,16 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::TrustHosts>();
         })
+        // PHP sends no X-Frame-Options or X-Content-Type-Options of its own.
+        .with_middleware(|middleware, _| {
+            middleware.remove::<laravel::http::middleware::SecurityHeaders>();
+        })
+        // PHP's session cookie (`config('session.cookie')`), unless SESSION_COOKIE names another.
+        .with_config(|config, env| {
+            if env.get::<String>("SESSION_COOKIE").is_none() {
+                config.session.cookie = "laravel-session".to_owned();
+            }
+        })
         // PHP's `input()`: the query added to the body's input when it is read, from the
         // request's real method and Content-Type, before any middleware reads it
         // (src/http/php_input.rs).

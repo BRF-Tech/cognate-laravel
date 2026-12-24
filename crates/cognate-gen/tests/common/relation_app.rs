@@ -494,10 +494,11 @@ pub fn rows(report: &Value) -> Vec<(String, String, String)> {
             } else {
                 why.push(of["status"].as_str().unwrap().to_owned());
             }
-            // The one gap that is the answer's and not the relation's.
+            // A gap that is the answer's and not the relation's.
             for g in handler["gaps"].as_array().into_iter().flatten() {
-                if g["construct"] == PIVOT_JSON {
-                    why.push(PIVOT_JSON.to_owned());
+                let gap = g["construct"].as_str().unwrap();
+                if gap.starts_with("JSON of a ") {
+                    why.push(gap.to_owned());
                 }
             }
             (
@@ -509,13 +510,9 @@ pub fn rows(report: &Value) -> Vec<(String, String, String)> {
         .collect()
 }
 
-/// PHP's JSON of a many-to-many relation's models has their `pivot`, which the generated model
-/// doesn't read: the relation is generated, an answer that shows it is 501.
-const PIVOT_JSON: &str = "JSON of a many-to-many relation's models";
-
 /// What each method must be. `generated`: PHP's relation, on PHP's keys. `rust`: the same on
 /// Laravel Rust; the Go target doesn't render the relation's kind (501). Otherwise a 501, and the
-/// text is the gap the relation leaves on its model, or `PIVOT_JSON`.
+/// text is the gap the relation leaves on its model, or on the answer.
 const EXPECTED: &[(&str, &str)] = &[
     ("author", "generated"),
     ("bin", "generated"),
@@ -549,8 +546,9 @@ const EXPECTED: &[(&str, &str)] = &[
     ("seats", "kept-in-PHP"),
     ("signer", "generated"),
     ("slats", "generated"),
-    ("spelled", PIVOT_JSON),
-    ("tags", PIVOT_JSON),
+    // Shown with the `pivot` PHP gives each model (fixtures/band-skills.json records it).
+    ("spelled", "generated"),
+    ("tags", "generated"),
     ("writer", "generated"),
 ];
 

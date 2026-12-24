@@ -9,6 +9,7 @@ import (
 	"app/inputs"
 	"app/models"
 	"app/php"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -32,26 +33,27 @@ func ChestControllerStore(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ChestControllerUpdate(r *web.Request, params []string) *web.Response {
-	chest_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chest", params[0]))
-	}
+	chest_key := params[0]
 	_ = chest_key
-	cognate_go1, err := php.Bind[models.Chest](r, chest_key, "App\\Models\\Chest")
+	cognate_go1, err := php.IntKey(r, chest_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	chest := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Chest]().Where("id", "=", cognate_go1), chest_key, "App\\Models\\Chest")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chest := cognate_go2
 	_ = chest
-	cognate_go2 := "" + php.Str(chest.ID)
-	cognate_go3, err := inputs.ValidateChestUpdateInput(r, cognate_go2)
+	cognate_go3 := "" + php.Str(chest.ID)
+	cognate_go4, err := inputs.ValidateChestUpdateInput(r, cognate_go3)
 	if err != nil {
 		return web.Fail(err)
 	}
-	data := cognate_go3
+	data := cognate_go4
 	_ = data
-	cognate_go4 := "chest=" + php.Str(chest.ID) + " name=" + php.InputExact[string](data, "name", false)
-	return php.HTMLResponse(cognate_go4, 200)
+	cognate_go5 := "chest=" + php.Str(chest.ID) + " name=" + php.InputExact[string](data, "name", false)
+	return php.HTMLResponse(cognate_go5, 200)
 }
 
 // ChestControllerMove is PHP's `App\Http\Controllers\ChestController@move` (app/Http/Controllers/ChestController.php:36).
@@ -60,24 +62,25 @@ func ChestControllerUpdate(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ChestControllerMove(r *web.Request, params []string) *web.Response {
-	chest_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chest", params[0]))
-	}
+	chest_key := params[0]
 	_ = chest_key
-	cognate_go1, err := php.Bind[models.Chest](r, chest_key, "App\\Models\\Chest")
+	cognate_go1, err := php.IntKey(r, chest_key, 64, "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
-	chest := cognate_go1
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Chest]().Where("id", "=", cognate_go1), chest_key, "App\\Models\\Chest")
+	if err != nil {
+		return web.Fail(err)
+	}
+	chest := cognate_go2
 	_ = chest
-	cognate_go2 := "" + php.Str(chest.ID)
-	cognate_go3, err := inputs.ValidateChestMoveInput(r, cognate_go2)
+	cognate_go3 := "" + php.Str(chest.ID)
+	cognate_go4, err := inputs.ValidateChestMoveInput(r, cognate_go3)
 	if err != nil {
 		return web.Fail(err)
 	}
-	data := cognate_go3
+	data := cognate_go4
 	_ = data
-	cognate_go4 := "chest=" + php.Str(chest.ID) + " name=" + php.InputExact[string](data, "name", false)
-	return php.HTMLResponse(cognate_go4, 200)
+	cognate_go5 := "chest=" + php.Str(chest.ID) + " name=" + php.InputExact[string](data, "name", false)
+	return php.HTMLResponse(cognate_go5, 200)
 }
