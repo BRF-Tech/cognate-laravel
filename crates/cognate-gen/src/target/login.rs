@@ -3,7 +3,7 @@
 use super::{HEADER, expr};
 use crate::body::login::{GUARD_VAR, LoginE, Via};
 use crate::body::{Body, HParam};
-use crate::ir::App;
+use crate::ir::{self, App, FieldType};
 
 pub(super) fn expr_of(l: &LoginE) -> String {
     match l {
@@ -62,7 +62,38 @@ pub(super) fn module(app: &App) -> Option<String> {
             }),
             Body::Stub(_) => None,
         })?;
-    Some(format!("{}{}", HEADER, TEMPLATE.replace("{model}", model)))
+    let stamp = app
+        .models
+        .iter()
+        .find(|m| m.name == *model && m.stamps("updated_at"))
+        .map(stamp)
+        .unwrap_or_default();
+    let text = TEMPLATE
+        .replace("{stamp}", &stamp)
+        .replace("{model}", model);
+    Some(format!("{HEADER}{text}"))
+}
+
+/// `updated_at` of a user whose password the login hashed again: the framework stores the new hash
+/// alone.
+fn stamp(user: &ir::Model) -> String {
+    let field = |name: &str| user.fields.iter().find(|f| f.name == name);
+    let now = "crate::clock::db_time(crate::clock::now())";
+    let now = match field("updated_at") {
+        Some(f) if f.nullable => format!("Some({now})"),
+        _ => now.to_owned(),
+    };
+    let id = match field("id").map(|f| &f.ty) {
+        Some(FieldType::I16 | FieldType::I32 | FieldType::I64) => "user.id",
+        _ => "user.id.clone()",
+    };
+    format!(
+        "    // PHP stores the new hash of a password with `save()`, which sets `updated_at`.
+    if user.auth_password().map(|hash| hash.as_str()) != stored.as_deref() {{
+        laravel::model::update!({{model}}::query().filter({{model}}::id.eq({id})) {{ updated_at: {now} }}).await?;
+    }}
+"
+    )
 }
 
 const TEMPLATE: &str = r#"
@@ -96,14 +127,14 @@ pub async fn attempt(
     let (email, password) = (text(email)?, text(password)?);
     // PHP refuses to compare a hash that isn't bcrypt's `$2y$`, with an exception; the framework
     // would take the older prefixes, or answer as for a wrong password.
-    let found = {model}::query()
+    let stored = {model}::query()
         .filter({model}::email.eq(email.clone()))
         .first()
-        .await?;
-    if let Some(user) = found
-        && let Some(hash) = user.auth_password()
-        && !hash.as_str().is_empty()
-        && !(hash.as_str().starts_with("$2y$") && hash.as_str().len() == 60)
+        .await?
+        .and_then(|user| user.auth_password().map(|hash| hash.as_str().to_owned()));
+    if let Some(hash) = &stored
+        && !hash.is_empty()
+        && !(hash.starts_with("$2y$") && hash.len() == 60)
     {
         return Err(crate::php::not_translated(
             "a password hash that isn't bcrypt's isn't checked here",
@@ -112,7 +143,7 @@ pub async fn attempt(
     let Some(user) = auth.validate(&email, &Password::from(password)).await? else {
         return Ok(false);
     };
-    // A new session ID, so that one an attacker planted is worth nothing.
+{stamp}    // A new session ID, so that one an attacker planted is worth nothing.
     auth.login(&user).remember(remember).await?;
     Ok(true)
 }

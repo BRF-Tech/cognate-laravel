@@ -623,6 +623,21 @@ impl T<'_, '_> {
             self.gap(line, GapClass::NotYet, construct, why);
             return None;
         }
+        // PHP stores a remember token, and the new hash of a password, with the user's `save()`.
+        let class = self.ctx.app?.model(&model)?.class.clone();
+        let why = match self.observer_calls_split(&class, super::tx::WriteKind::Save) {
+            Ok((before, after)) => before.into_iter().chain(after).next().map(|(o, event)| {
+                format!(
+                    "`{}::{event}()` runs when the login or the logout saves the user",
+                    names::basename(&o)
+                )
+            }),
+            Err(why) => Some(why),
+        };
+        if let Some(why) = why {
+            self.gap(line, GapClass::NotYet, construct, why);
+            return None;
+        }
         self.needs_request = true;
         self.ctx.app?.own_login.set(true);
         Some(model)
@@ -652,6 +667,20 @@ impl T<'_, '_> {
     fn attempt(&mut self, line: u32, args: &[Arg]) -> Option<(E, Ty)> {
         const WHAT: &str = "Auth::attempt()";
         let model = self.changing(line, WHAT)?;
+        // A login that hashes the password again saves the user.
+        let user = self.ctx.app?.model(&model)?.clone();
+        if self.write_rules_gap(line, &user, super::Write::Save) {
+            return None;
+        }
+        if let Some(f) = user.fields.iter().find(|f| f.name == "updated_at")
+            && !(user.stamps("updated_at") && f.ty == crate::ir::FieldType::Timestamp)
+        {
+            return self.login_gap(
+                line,
+                WHAT,
+                format!("PHP doesn't set `{}.updated_at` as a timestamp", user.name),
+            );
+        }
         let credentials = Expr::positional(args, 0)?;
         // PHP looks the user up by every key but the password, so the keys have to be known.
         let fields: Vec<(String, Expr)> = match credentials {

@@ -166,7 +166,15 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         ),
     ] {
         let case = case(what, &["web"], "return view('door');", why);
-        run_with(generate, app, &starred(&facts), &case, None, Some(page));
+        run_with(generate, app, &starred(&facts), &case, None, Some((page, STARRED)));
+    }
+    // The login may hash the password again, and both store a remember token: the user's `save()`.
+    let watched = "\n    protected static function booted(): void\n    {\n        static::saved(fn () => null);\n    }\n}\n";
+    for mut case in cases().into_iter().filter(|c| c.why.is_none()) {
+        if case.body.contains("Auth::attempt(") || case.body.contains("Auth::logout(") {
+            case.why = Some("User::booted()");
+            run_with(generate, app, &facts, &case, None, Some(("", watched)));
+        }
     }
     let shares = "shares its session";
     let package = route(
@@ -212,26 +220,26 @@ fn run(
     run_with(generate, app, facts, case, also, None);
 }
 
-/// With a `page`: the view `door`, in an app whose user has `STARRED`.
+/// With a `page`: the view `door`, in an app whose user model ends with the code beside it.
 fn run_with(
     generate: &dyn Fn(&Path, &Path) -> Generated,
     app: &Path,
     facts: &Value,
     case: &Case,
     also: Option<&Value>,
-    page: Option<&str>,
+    page: Option<(&str, &str)>,
 ) {
     let what = case.what;
     let dir = tempfile::tempdir().unwrap();
     let to = dir.path().join("app");
     copy(app, &to);
-    if let Some(page) = page {
+    if let Some((page, code)) = page {
         std::fs::create_dir_all(to.join("resources/views")).unwrap();
         std::fs::write(to.join("resources/views/door.blade.php"), page).unwrap();
         let file = to.join("app/Models/User.php");
         let text = std::fs::read_to_string(&file).unwrap();
         let end = text.rfind('}').unwrap();
-        std::fs::write(&file, format!("{}{STARRED}", &text[..end])).unwrap();
+        std::fs::write(&file, format!("{}{code}", &text[..end])).unwrap();
     }
     std::fs::write(
         to.join("app/Http/Controllers/DoorController.php"),
