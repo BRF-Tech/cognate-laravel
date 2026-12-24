@@ -1395,6 +1395,18 @@ func TestPreventRequestForgeryLikePHP(t *testing.T) {
 			t.Errorf("inExceptArray(%v) = %v", e.except, got)
 		}
 	}
+	if got := fullURL(csrfRequest("GET", "http://seeds.test/p/?tags[]=1&b=2&a=+", "", "", nil)); got != "http://seeds.test/p?a=%20&b=2&tags%5B0%5D=1" {
+		t.Errorf("fullUrl() = %s", got)
+	}
+	if got := fullURL(csrfRequest("GET", "http://seeds.test/?b=2&a[y]=1&a[x][]=2", "", "", nil)); got != "http://seeds.test/?a%5By%5D=1&a%5Bx%5D%5B0%5D=2&b=2" {
+		t.Errorf("fullUrl() of the root = %s", got)
+	}
+	if got := JSONEncode(onlyKeys(Object{{Key: "name", Value: "Ada"}, {Key: "x", Value: "y"}, {Key: "email", Value: "a"}}, []string{"email", "none", "name", "email"}), 0); got != `{"email":"a","name":"Ada"}` {
+		t.Errorf("onlyKeys: %s", got)
+	}
+	if got, err := SessionJSON(Object{{Key: "b", Value: math.Copysign(0, -1)}, {Key: "a", Value: int64(1)}}); err != nil || got != `{"b":-0.0,"a":1}` {
+		t.Errorf("SessionJSON() = %s, %v", got, err)
+	}
 	if !InExceptArray(csrfRequest("POST", "http://seeds.test/", "", "", nil), []string{"/"}) {
 		t.Error("`/` excepts the root")
 	}

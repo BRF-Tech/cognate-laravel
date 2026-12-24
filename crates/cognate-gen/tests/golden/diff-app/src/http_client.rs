@@ -759,7 +759,7 @@ impl Response {
 
     /// `json()`: the body decoded as an array, `null` when it isn't JSON.
     pub fn json(&self) -> serde_json::Value {
-        serde_json::from_slice(&self.body).unwrap_or(serde_json::Value::Null)
+        serde_json::from_slice(&crate::php::json_zeros(&self.body)).unwrap_or(serde_json::Value::Null)
     }
 
     /// `header($name)`: the first value, `""` when there is none.
@@ -781,6 +781,16 @@ mod tests {
             { "method": "POST", "url": "https://hooks.test/in", "status": 202, "headers": { "X-Seen": ["yes"] }, "body": { "text": "queued" } },
             { "method": "GET", "url": "https://down.test/", "connection_failed": "cURL error 6: Could not resolve host: down.test" },
         ])
+    }
+
+    #[test]
+    fn an_answer_s_negative_zero_is_the_integer_php_reads() {
+        let answer = Response {
+            status: 200,
+            headers: Vec::new(),
+            body: br#"{"v":-0,"f":-0.0}"#.to_vec(),
+        };
+        assert_eq!(crate::php::php_json_encode(&answer.json()), r#"{"v":0,"f":-0}"#);
     }
 
     #[tokio::test]

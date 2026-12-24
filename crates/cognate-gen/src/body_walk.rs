@@ -895,6 +895,7 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
 fn each_call_in_upsert(u: &Upsert, f: &mut OnCall<'_>) {
     let Upsert {
         update: _,
+        live_only,
         model,
         connection: _,
         find,
@@ -913,7 +914,7 @@ fn each_call_in_upsert(u: &Upsert, f: &mut OnCall<'_>) {
         before,
         draft_defaults: _,
     } = u;
-    f(Visit::Reads(model));
+    f(rows(model, *live_only));
     each_call_in_pairs(find, f);
     each_call_in_pairs(values, f);
     each_call_in_pairs(stamps, f);
@@ -1252,7 +1253,7 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         AppS::Throw(x) => each_call(x, f),
         AppS::Return(x) => each_call(x, f),
         AppS::ReturnResponse(x) => each_call(x, f),
-        AppS::SetRequestLocale(x) => each_call(x, f),
+        AppS::MergeInput(x) | AppS::SetRequestLocale(x) => each_call(x, f),
         AppS::ReturnVoid => {}
         AppS::Effect(x) => each_call(x, f),
         AppS::Declare {

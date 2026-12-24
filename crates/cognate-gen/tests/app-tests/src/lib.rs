@@ -15,6 +15,7 @@ mod ledger_pages;
 mod parcel_counts;
 mod parcel_forms;
 mod redirect_flash;
+mod request_merge;
 mod row_routes;
 mod rules;
 mod stalled_body;

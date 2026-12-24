@@ -40,7 +40,7 @@ pub async fn assets() -> laravel::Result<Response> {
     Ok({ let cognate_data = serde_json::json!({  }); crate::views::render("ledger.assets", cognate_data, vec![])? })
 }
 
-/// PHP: `App\Http\Controllers\LedgerController@badges` (app/Http/Controllers/LedgerController.php:100).
+/// PHP: `App\Http\Controllers\LedgerController@badges` (app/Http/Controllers/LedgerController.php:102).
 ///
 /// Routes: `GET|HEAD ledger-badges`.
 ///
@@ -75,7 +75,7 @@ pub async fn moored(Params(barge_key): Params<String>) -> laravel::Result<Respon
     Ok(laravel::view::view("ledger.moored", serde_json::json!({ "barge": (crate::php::view_float(&({ let mut cognate_of = barge.clone(); cognate_of.load_missing((Barge::anchors.with(Anchor::barge), Barge::ports)).await?; cognate_of }))?) })).into_response())
 }
 
-/// PHP: `App\Http\Controllers\LedgerController@aboard` (app/Http/Controllers/LedgerController.php:95).
+/// PHP: `App\Http\Controllers\LedgerController@aboard` (app/Http/Controllers/LedgerController.php:97).
 ///
 /// Routes: `GET|HEAD ledger-barges/{barge}/crews`.
 ///
@@ -116,7 +116,7 @@ pub async fn loaded(Params(barge_key): Params<String>) -> laravel::Result<Respon
     Ok(laravel::view::view("ledger.loaded", serde_json::json!({ "barge": (crate::php::view_float(&({ let mut cognate_of = barge.clone(); cognate_of.load_missing(Barge::moorings.query(|cognate_q| cognate_q.order_by(Anchor::name.desc())).with(Anchor::barge)).await?; cognate_of }))?) })).into_response())
 }
 
-/// PHP: `App\Http\Controllers\LedgerController@when` (app/Http/Controllers/LedgerController.php:76).
+/// PHP: `App\Http\Controllers\LedgerController@when` (app/Http/Controllers/LedgerController.php:77).
 ///
 /// Routes: `GET|HEAD ledger-barges/{barge}/when`.
 ///
@@ -130,7 +130,7 @@ pub async fn when(Params(barge_key): Params<String>) -> laravel::Result<Response
     Ok(Json(serde_json::json!({ "barge": (crate::php::json_finite(&(barge.clone()))?), "count": (crate::php::json_finite(&((({ let cognate_of = barge.clone(); cognate_of.anchors.to_vec() }).len() as i64)))?) })).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\LedgerController@counted` (app/Http/Controllers/LedgerController.php:110).
+/// PHP: `App\Http\Controllers\LedgerController@counted` (app/Http/Controllers/LedgerController.php:112).
 ///
 /// Routes: `GET|HEAD ledger-counted`.
 ///
@@ -141,7 +141,7 @@ pub async fn counted(cognate_locale: crate::lang::Locale, mut request: laravel::
     Ok(laravel::view::view("ledger.counted", serde_json::json!({ "barges": (crate::php::view_float(&(crate::http::page::page_view(cognate_barges_page.clone(), serde_json::json!(crate::php::json_leaf(&(barges.clone()))?))))?), "cognate::locale": (crate::php::view_float(&(cognate_locale.as_str().to_owned()))?) })).into_response())
 }
 
-/// PHP: `App\Http\Controllers\LedgerController@crews` (app/Http/Controllers/LedgerController.php:83).
+/// PHP: `App\Http\Controllers\LedgerController@crews` (app/Http/Controllers/LedgerController.php:85).
 ///
 /// Routes: `GET|HEAD ledger-crews`.
 ///
@@ -152,7 +152,7 @@ pub async fn crews(cognate_locale: crate::lang::Locale, mut request: laravel::ht
     Ok(laravel::view::view("ledger.crews", serde_json::json!({ "crews": (crate::php::view_float(&(crate::http::page::page_view(cognate_crews_page.clone(), serde_json::json!(crate::php::json_leaf(&({ use laravel::model::ModelList as _; let mut cognate_of = crews.clone(); cognate_of.load_missing(Crew::barge).await?; cognate_of }))?))))?), "cognate::locale": (crate::php::view_float(&(cognate_locale.as_str().to_owned()))?) })).into_response())
 }
 
-/// PHP: `App\Http\Controllers\LedgerController@short` (app/Http/Controllers/LedgerController.php:90).
+/// PHP: `App\Http\Controllers\LedgerController@short` (app/Http/Controllers/LedgerController.php:92).
 ///
 /// Routes: `GET|HEAD ledger-crews/short`.
 ///
@@ -182,12 +182,12 @@ pub async fn form(mut request: laravel::http::Request) -> laravel::Result<Respon
     Ok(laravel::view::view("ledger.form", serde_json::json!({ "kinds": [("in".to_owned()), ("out".to_owned())], "note": (crate::php::view_float(&(note.clone()))?), "cognate::input.tab": (crate::php::view_float(&(crate::php::sent_value(crate::http::middleware::input_value(&mut request, "tab").await?)))?), "cognate::input.tab.Str(\"no \\\"tab\\\"\")": (crate::php::view_float(&(crate::php::sent_or(crate::http::middleware::input_value(&mut request, "tab").await?, "no \"tab\"".to_owned())))?), "cognate::query.tab": (crate::php::view_float(&(crate::http::middleware::query_text(&request, "tab")?))?) })).into_response())
 }
 
-/// PHP: `App\Http\Controllers\LedgerController@givers` (app/Http/Controllers/LedgerController.php:105).
+/// PHP: `App\Http\Controllers\LedgerController@givers` (app/Http/Controllers/LedgerController.php:107).
 ///
 /// Routes: `GET|HEAD ledger-givers`.
 ///
 /// cognate: body not translated (not translated yet: read of a model PHP soft-deletes that may show deleted rows).
-/// - read of a model PHP soft-deletes that may show deleted rows at app/Http/Controllers/LedgerController.php:107: `Crew` (`Badge::giver`)
+/// - read of a model PHP soft-deletes that may show deleted rows at app/Http/Controllers/LedgerController.php:109: `Crew` (`Badge::giver`)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn givers() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\LedgerController@givers isn't translated (see cognate/report.json)"))

@@ -301,12 +301,17 @@ func TrashletControllerFirst(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST scoped/trashlets/first-or-create`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: firstOrCreate() on a filtered query).
-// - firstOrCreate() on a filtered query at app/Http/Controllers/TrashletController.php:95
-// - firstOrCreate() on a filtered query at app/Http/Controllers/TrashletController.php:95
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerFirstOrCreate(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "a"
+	cognate_go2, cognate_go3, err := php.FirstOrCreate[models.Trashlet](r, "trashlets", db.Values{"code": cognate_go1}, db.Values{"created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))}, func(q *model.Builder[models.Trashlet]) *model.Builder[models.Trashlet] {
+		return q.WhereNull("deleted_at")
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go3
+	return php.JSONResponse(php.Object{{Key: "id", Value: cognate_go2.ID}}, 200)
 }
 
 // TrashletControllerRelationPage is PHP's `App\Http\Controllers\TrashletController@relationPage` (app/Http/Controllers/TrashletController.php:98).

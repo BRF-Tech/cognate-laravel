@@ -166,6 +166,8 @@ mod form_requests;
 mod framework_routes;
 #[path = "common/load_order.rs"]
 mod load_order;
+#[path = "common/load_shapes.rs"]
+mod load_shapes;
 #[path = "common/login.rs"]
 mod login;
 #[path = "common/model_events.rs"]
@@ -196,6 +198,20 @@ mod route_middleware;
 mod scope_guard;
 #[path = "common/soft_deletes.rs"]
 mod soft_deletes;
+
+#[path = "common/request_changes.rs"]
+mod request_changes;
+
+#[test]
+fn request_changes_and_scoped_writes() {
+    let opts = options("errors-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("errors-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    request_changes::check(&generate, &opts.app_dir, &opts.php_facts);
+}
 #[path = "common/stub_reach.rs"]
 mod stub_reach;
 #[path = "common/throttled_routes.rs"]
@@ -2619,6 +2635,71 @@ fn a_login_in_php_s_session_is_not_asked_of_the_app_s_own_guard() {
     assert_eq!(session, Some("php"));
     assert_eq!(refused, ["GET|HEAD len/{word}", "GET|HEAD posts/stats"]);
     assert_eq!(gaps(false), (Some("own"), Vec::new()));
+}
+
+/// No session value leaves PHP. Where the pages use PHP's session, a view's `session('key')` is what a
+/// redirect flashed, which PHP shows; a value the app keeps there would be missing, so it is a gap.
+#[test]
+fn a_view_does_not_read_what_php_s_session_keeps() {
+    let gaps = |package: bool, write: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("routes-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        let provider = app.join("app/Kept.php");
+        std::fs::write(&provider, format!("<?php\n\n{write};\n")).unwrap();
+        opts.app_dir = app;
+        let read = |path: &Path| -> serde_json::Value {
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+        };
+        let mut facts = read(&opts.php_facts);
+        if package {
+            // The page of a package, with a session, is what makes this app use PHP's.
+            let other = read(&options("translate-app").php_facts);
+            let theirs = other["laravel"]["routes"].as_array().unwrap().iter();
+            let theirs = theirs.filter(|r| r["uri"].as_str().unwrap().starts_with("livewire"));
+            facts["laravel"]["routes"]
+                .as_array_mut()
+                .unwrap()
+                .extend(theirs.cloned());
+        }
+        opts.php_facts = dir.path().join("php-facts.json");
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let report = cognate_gen::generate(&opts).expect("generate").report;
+        assert_eq!(report.session, Some(if package { "php" } else { "own" }));
+        let gaps = report.units.iter().flat_map(|u| &u.gaps);
+        let mut why: Vec<String> = gaps
+            .filter(|g| g.construct == "session() in a view with the PHP app's session")
+            .map(|g| g.evidence.clone())
+            .collect();
+        why.sort();
+        why.dedup();
+        why
+    };
+    for write in [
+        "session(['success' => 1])",
+        "$request->session()->put('success.at', 1)",
+        "Session::push('success', 1)",
+        "$this->session->put($key, 1)",
+        "session()->put([...$all])",
+    ] {
+        assert_eq!(gaps(false, write), Vec::<String>::new(), "{write}");
+        assert_eq!(
+            gaps(true, write),
+            [
+                "`session('success')` may be a value PHP's session keeps, which doesn't leave PHP (written at app/Kept.php:3)"
+            ],
+            "{write}"
+        );
+    }
+    for write in [
+        "session()->flash('success', 1)",
+        "session(['other' => 1])",
+        "session('success')",
+        "$cache->put($key, 1)",
+    ] {
+        assert_eq!(gaps(true, write), Vec::<String>::new(), "{write}");
+    }
 }
 
 /// `Js::from()` writes text as the app's Laravel major does; when php-facts records no version, or
@@ -11966,6 +12047,17 @@ fn a_model_s_json_has_its_relations_in_load_order() {
         cognate_gen::generate(&opts).unwrap()
     };
     load_order::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
+#[test]
+fn a_load_with_a_condition_answers_as_php_or_not_at_all() {
+    let opts = options("routes-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("routes-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    load_shapes::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// Generates tx-app from the facts as they are and as each case changes them, and checks the two.

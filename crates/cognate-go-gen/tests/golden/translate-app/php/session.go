@@ -163,18 +163,14 @@ func PreviousURL(r *web.Request) (string, bool) {
 	return fullURL(r), true
 }
 
-// fullURL is $request->fullUrl(): the URL without a trailing `/`, and the query string (as
-// sent; Symfony sorts its parameters, which matters only to a pattern over several of them).
+// fullURL is $request->fullUrl().
 func fullURL(r *web.Request) string {
-	url := Root(r) + strings.TrimRight(r.URL.EscapedPath(), "/")
-	switch {
-	case r.URL.RawQuery == "":
-		return url
-	case Path(r) == "/":
-		return url + "/?" + r.URL.RawQuery
+	url := Root(r) + r.URL.EscapedPath()
+	if r.URL.RawQuery != "" {
+		url += "?" + r.URL.RawQuery
 	}
 
-	return url + "?" + r.URL.RawQuery
+	return phpURL(url)
 }
 
 // strIs is Str::is($pattern, $value): the pattern quoted, each `*` any text (newlines

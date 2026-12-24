@@ -1,0 +1,125 @@
+{
+    "GET": [
+        "query",
+        " final ",
+        " final ",
+        {
+            "code": " final ",
+            "other": "keep",
+            "copy": "query",
+            "empty": "",
+            "flag": false,
+            "n": 7,
+            "nullable": null
+        },
+        {
+            "code": " final ",
+            "n": 7,
+            "flag": false
+        },
+        " final ",
+        "query",
+        "query",
+        false,
+        true,
+        false,
+        7,
+        0
+    ],
+    "POST": [
+        "body",
+        " final ",
+        "query",
+        {
+            "code": " final ",
+            "copy": "body",
+            "empty": "",
+            "flag": false,
+            "n": 7,
+            "nullable": null,
+            "other": "keep"
+        },
+        {
+            "code": " final ",
+            "n": 7,
+            "flag": false
+        },
+        " final ",
+        "body",
+        null,
+        false,
+        true,
+        false,
+        7,
+        0
+    ],
+    "JSON": [
+        "body",
+        " final ",
+        "query",
+        {
+            "code": " final ",
+            "copy": "body",
+            "empty": "",
+            "flag": false,
+            "n": 7,
+            "nullable": null,
+            "other": "keep"
+        },
+        {
+            "code": " final ",
+            "n": 7,
+            "flag": false
+        },
+        " final ",
+        "body",
+        null,
+        false,
+        true,
+        false,
+        7,
+        0
+    ],
+    "afterMerge": {
+        "name": "x",
+        "validated": "prepared"
+    },
+    "firstOrCreate": [
+        false,
+        [
+            [
+                2,
+                true,
+                "insert"
+            ],
+            [
+                2,
+                false,
+                "insert"
+            ]
+        ],
+        [
+            "gone",
+            "insert"
+        ]
+    ],
+    "updateOrCreate": [
+        false,
+        [
+            [
+                2,
+                true,
+                "insert"
+            ],
+            [
+                2,
+                false,
+                "update"
+            ]
+        ],
+        [
+            "gone",
+            "update"
+        ]
+    ]
+}

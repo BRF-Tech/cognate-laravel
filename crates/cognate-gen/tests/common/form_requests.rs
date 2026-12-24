@@ -59,7 +59,13 @@ fn cases() -> Vec<Case> {
             "a change before the validation",
             with("protected function prepareForValidation(): void\n{\n$this->merge(['name' => 'x']);\n}"),
             ALL,
-            Some("has the method `prepareForValidation()`"),
+            None,
+        ),
+        (
+            "a change before validation other than a merge",
+            with("protected function prepareForValidation(): void\n{\n$this->replace(['name' => 'x']);\n}"),
+            ALL,
+            Some("prepareForValidation() does more than merge input"),
         ),
         (
             "a check after the rules",
@@ -120,7 +126,13 @@ fn cases() -> Vec<Case> {
             "a property after the input changed",
             with(""),
             "$form->merge(['name' => 'x']);\nreturn response()->json(['a' => $form->name]);",
-            Some("$request"),
+            None,
+        ),
+        (
+            "a property after a nested merge",
+            with(""),
+            "$form->merge(['name.first' => 'x']);\nreturn response()->json(['a' => $form->name]);",
+            Some("merge() with a repeated, nested or numeric key"),
         ),
     ]
 }

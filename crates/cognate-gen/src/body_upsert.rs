@@ -59,6 +59,8 @@ pub enum Cmp {
 pub struct Upsert {
     /// `updateOrCreate()`: a found row is filled with `values` and saved.
     pub update: bool,
+    /// The default SoftDeletingScope belongs to both lookups, never the insert.
+    pub live_only: bool,
     pub model: String,
     /// A named connection (a model pinned to one).
     pub connection: Option<String>,
@@ -568,8 +570,13 @@ impl T<'_, '_> {
             }
         };
         let value_items = &self.fill_items(line, m, &format!("{name}()"), value_items)?;
-        if q.filters.iter().any(|(_, op, _)| *op != "eq_raw")
-            || !q.groups.is_empty()
+        let live_only = m.soft
+            && q.filters
+                .iter()
+                .any(|(field, op, _)| field == super::soft::DELETED_AT && *op == "is_null");
+        if q.filters.iter().any(|(field, op, _)| {
+            *op != "eq_raw" && !(live_only && field == super::soft::DELETED_AT && *op == "is_null")
+        }) || !q.groups.is_empty()
             || !q.whens.is_empty()
             || !q.guards.is_empty()
             || !q.order.is_empty()
@@ -828,6 +835,7 @@ impl T<'_, '_> {
                 .any(|e| writes_var(e, UPSERTED));
         Some(E::App(Box::new(AppE::Upsert(Box::new(Upsert {
             update,
+            live_only,
             model: m.name.clone(),
             connection: q.connection.clone(),
             find,

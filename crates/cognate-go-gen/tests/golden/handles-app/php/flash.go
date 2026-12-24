@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/validation"
@@ -25,7 +27,44 @@ type Flash func(*web.Request)
 
 // FlashWith is ->with($key, $value).
 func FlashWith(key string, value any) Flash {
-	return func(r *web.Request) { r.Session().Flash(key, json.RawMessage(JSONEncode(value, 0))) }
+	return func(r *web.Request) { r.Session().Flash(key, sessionKept(value)) }
+}
+
+// sessionJSON is the key of the text sessionKept keeps an array or a number as.
+const sessionJSON = "_json"
+
+// sessionKept is a value as the session keeps it. Laravel Go's session holds decoded JSON: a map
+// has no order and an integer is a float, so an array and a number are kept as their JSON text.
+func sessionKept(value any) any {
+	text := json.RawMessage(JSONEncode(value, JSONPreserveZeroFraction))
+	if strings.HasPrefix(string(text), `"`) || slices.Contains([]string{"null", "true", "false"}, string(text)) {
+		return text
+	}
+
+	return map[string]any{sessionJSON: string(text)}
+}
+
+// SessionValue is session($key): dots go into arrays.
+func SessionValue(r *web.Request, key string) (any, bool) {
+	first, rest, _ := strings.Cut(key, ".")
+	kept, _ := r.Session().Get(first).(map[string]any)
+	text, ok := kept[sessionJSON].(string)
+	if !ok {
+		return r.Session().Get(key), r.Session().Exists(key)
+	}
+	value, err := DecodeJSON(text)
+	if err != nil {
+		return nil, false
+	}
+	value = phpArray(value)
+	for rest != "" {
+		first, rest, _ = strings.Cut(rest, ".")
+		if value = get(value, first); !isDefined(value) {
+			return nil, false
+		}
+	}
+
+	return value, true
 }
 
 // FlashErrors is ->withErrors([$field => $messages]): the default bag, beside the other bags.
@@ -49,22 +88,31 @@ func flashErrors(r *web.Request, bag string, fields validation.Errors) {
 // FlashInput is ->withInput(), or ->onlyInput(...$keys): $request->input() for old().
 func FlashInput(keys ...string) Flash {
 	return func(r *web.Request) {
-		var kept Object
-		for _, p := range Input(r) {
-			if len(keys) == 0 || slices.Contains(keys, p.Key) {
-				kept = append(kept, p)
-			}
+		input := Input(r)
+		if len(keys) > 0 {
+			input = onlyKeys(input, keys)
 		}
-		flashInput(r, kept)
+		flashInput(r, input)
 	}
 }
 
-func flashInput(r *web.Request, input Object) {
-	text := "{}"
-	if len(input) > 0 {
-		text = JSONEncode(input, 0)
+// onlyKeys is $request->only($keys): in the order of the keys, not of the request.
+func onlyKeys(input Object, keys []string) Object {
+	var kept Object
+	for i, key := range keys {
+		if value, ok := input.Get(key); ok && !slices.Contains(keys[:i], key) {
+			kept = append(kept, Pair{Key: key, Value: value})
+		}
 	}
-	r.Session().Flash("_old_input", json.RawMessage(text))
+
+	return kept
+}
+
+// oldInput is the session's key for old().
+const oldInput = "_old_input"
+
+func flashInput(r *web.Request, input Object) {
+	r.Session().Flash(oldInput, sessionKept(input))
 }
 
 // Flashed is a redirect with what it leaves in the session. Without one PHP fails.
@@ -292,36 +340,128 @@ func phpURL(url string) string {
 	return at + "?" + query
 }
 
-// normalizeQuery is Symfony's Request::normalizeQueryString() for parameters without brackets; a
-// query with a `[..]` parameter is kept as it was sent.
+// normalizeQuery is Symfony's Request::normalizeQueryString(): HeaderUtils::parseQuery(), ksort()
+// and http_build_query(.., PHP_QUERY_RFC3986).
 func normalizeQuery(query string) string {
-	var pairs [][2]string
+	top := queryParams{}
 	for _, part := range strings.Split(query, "&") {
 		key, value, _ := strings.Cut(part, "=")
 		key, _, _ = strings.Cut(urlDecode(key), "\x00")
-		key = strings.TrimLeft(key, " ")
-		if strings.Contains(key, "[") {
-			return query
+		if base, path, ok := queryPath(strings.TrimLeft(key, " ")); ok {
+			top.set(base, path, urlDecode(value))
 		}
-		if key == "" {
-			continue
-		}
-		value = urlDecode(value)
-		if i := slices.IndexFunc(pairs, func(p [2]string) bool { return p[0] == key }); i >= 0 {
-			pairs[i][1] = value
-			continue
-		}
-		pairs = append(pairs, [2]string{key, value})
 	}
-	slices.SortStableFunc(pairs, func(a, b [2]string) int {
-		order, _ := phpCompare(a[0], b[0])
+	slices.SortStableFunc(top.pairs, func(a, b queryParam) int {
+		order, _ := phpCompare(a.key, b.key)
 
 		return order
 	})
-	parts := make([]string, len(pairs))
-	for i, p := range pairs {
-		parts[i] = rawURLEncode(p[0]) + "=" + rawURLEncode(p[1])
+	var parts []string
+	for _, p := range top.pairs {
+		parts = p.write(parts, rawURLEncode(p.key))
 	}
 
 	return strings.Join(parts, "&")
+}
+
+// queryPath is a parameter's name as php_register_variable_ex() (main/php_variables.c) reads it: the
+// text before the first `[` and the keys in brackets, nil for `[]`. A bracket that isn't closed is
+// text of the first name, with `_` for each blank and dot after it, and ends the keys after it. A
+// name PHP drops isn't ok.
+func queryPath(name string) (base string, path []*string, ok bool) {
+	base, rest, nested := strings.Cut(name, "[")
+	if base == "" {
+		return "", nil, false
+	}
+	for nested {
+		// max_input_nesting_level
+		if len(path) == 64 {
+			return "", nil, false
+		}
+		// A blank after the bracket is skipped to find `[ ]`.
+		skip := 0
+		if rest != "" && strings.ContainsRune(" \t\n\v\f\r", rune(rest[0])) {
+			skip = 1
+		}
+		end := strings.IndexByte(rest[skip:], ']')
+		if end < 0 {
+			if len(path) == 0 {
+				return base + "[" + strings.NewReplacer(" ", "_", ".", "_").Replace(rest), nil, true
+			}
+
+			break
+		}
+		var key *string
+		if end > 0 {
+			text := rest[:skip+end]
+			key = &text
+		}
+		path = append(path, key)
+		rest, nested = strings.CutPrefix(rest[skip+end+1:], "[")
+	}
+
+	return base, path, true
+}
+
+// queryParam is a parameter of a query: its text, or the array its brackets made.
+type queryParam struct {
+	key   string
+	text  string
+	inner *queryParams
+}
+
+// queryParams is a PHP array of them, in its order.
+type queryParams struct{ pairs []queryParam }
+
+func (q *queryParams) set(key string, path []*string, value string) {
+	at := slices.IndexFunc(q.pairs, func(p queryParam) bool { return p.key == key })
+	if at < 0 {
+		at = len(q.pairs)
+		q.pairs = append(q.pairs, queryParam{key: key})
+	}
+	p := &q.pairs[at]
+	if len(path) == 0 {
+		p.text, p.inner = value, nil
+
+		return
+	}
+	if p.inner == nil {
+		p.inner = &queryParams{}
+	}
+	next, ok := p.inner.next()
+	if path[0] != nil {
+		next, ok = *path[0], true
+	}
+	if ok {
+		p.inner.set(next, path[1:], value)
+	}
+}
+
+// next is the key `[]` gets: one past the greatest integer key.
+func (q *queryParams) next() (string, bool) {
+	greatest, found := int64(0), false
+	for _, p := range q.pairs {
+		if n, err := strconv.ParseInt(p.key, 10, 64); err == nil && strconv.FormatInt(n, 10) == p.key && (!found || n > greatest) {
+			greatest, found = n, true
+		}
+	}
+	switch {
+	case !found:
+		return "0", true
+	case greatest == math.MaxInt64:
+		return "", false
+	}
+
+	return strconv.FormatInt(greatest+1, 10), true
+}
+
+func (p queryParam) write(parts []string, name string) []string {
+	if p.inner == nil {
+		return append(parts, name+"="+rawURLEncode(p.text))
+	}
+	for _, i := range p.inner.pairs {
+		parts = i.write(parts, name+"%5B"+rawURLEncode(i.key)+"%5D")
+	}
+
+	return parts
 }

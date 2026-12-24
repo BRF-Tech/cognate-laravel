@@ -56,6 +56,7 @@ foreach ([
     ['/api/hampers', FORM, 'name=oak&tons=x'],
     ['/api/hampers', FORM, 'name=oak'],
     ['/api/hampers', JSON, '{"name":"oak","tons":7}'],
+    ['/api/hampers', JSON, '{"name":"oak","tons":-0}'],
     ['/api/hampers', JSON, '{"name":"oak","tons":7.0}'],
     ['/api/hampers', JSON, '{"name":"oak","tons":true}'],
     ['/api/hampers/weigh', FORM, 'name=elm&tons=8'],

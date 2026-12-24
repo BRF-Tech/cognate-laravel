@@ -7,6 +7,9 @@
 pub mod locale_from_query;
 pub mod resolve_client;
 
+#[derive(Clone)]
+pub struct MergedQuery(pub serde_json::Map<String, serde_json::Value>);
+
 /// `$request->header($name)`: the first value as PHP reads it (bytes as text), `None` when the
 /// header is missing.
 pub fn header(request: &laravel::http::Request, name: &str) -> Option<String> {
@@ -101,6 +104,13 @@ pub fn has_attribute(request: &laravel::http::Request, name: &str) -> bool {
 /// `$request->query($key)` as PHP reads it after its global `TrimStrings` and
 /// `ConvertEmptyStringsToNull`: `None` when missing or empty. A list (`key[]=..`) answers 501.
 pub fn query_text(request: &laravel::http::Request, key: &str) -> laravel::Result<Option<String>> {
+    if let Some(v) = request.extension::<MergedQuery>().and_then(|m| m.0.get(key)) {
+        return match v {
+            serde_json::Value::String(text) => Ok(Some(text.clone())),
+            serde_json::Value::Null => Ok(None),
+            _ => Err(crate::php::not_translated("a non-text query value from merge()")),
+        };
+    }
     let query = request.uri().query().unwrap_or("");
     let mut found = None;
     let mut list = false;
@@ -190,7 +200,8 @@ pub async fn input_scalar(
 fn scalar_text(value: Option<serde_json::Value>) -> Option<String> {
     match value? {
         serde_json::Value::String(s) => Some(s),
-        serde_json::Value::Number(n) => Some(n.to_string()),
+        // A float as PHP prints it: `7.0` is `7`.
+        n @ serde_json::Value::Number(_) => Some(crate::php::json_text(n)),
         serde_json::Value::Bool(true) => Some("1".to_owned()),
         _ => None,
     }
@@ -207,6 +218,9 @@ pub async fn input_value(
     request: &mut laravel::http::Request,
     key: &str,
 ) -> laravel::Result<Option<serde_json::Value>> {
+    if let Some(value) = crate::http::php_input::merged(request, key) {
+        return Ok(Some(value));
+    }
     if !key.is_empty() && key.bytes().all(|b| b.is_ascii_digit()) {
         crate::http::php_input::before_validate(request, true).await?;
     }
@@ -248,7 +262,9 @@ pub async fn validated_json(
     let mut out = serde_json::Map::new();
     for key in keys {
         if let Some(v) = tree.get(*key) {
-            out.insert((*key).to_owned(), crate::php::cleaned(key, v.clone()));
+            let value = crate::http::php_input::merged(request, key)
+                .unwrap_or_else(|| crate::php::cleaned(key, v.clone()));
+            out.insert((*key).to_owned(), value);
         }
     }
     Ok(serde_json::Value::Object(out))

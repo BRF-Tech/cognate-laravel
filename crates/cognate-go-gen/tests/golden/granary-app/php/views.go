@@ -397,11 +397,13 @@ func funcs(r *web.Request) template.FuncMap {
 		if r == nil || !r.HasSession() {
 			return nil, NotTranslatedHere("session() in a view without a session")
 		}
-		return r.Session().Get(key), nil
+		v, _ := SessionValue(r, key)
+
+		return v, nil
 	}
 	m["old"] = func(key any, otherwise ...any) any {
 		if r != nil && r.HasSession() {
-			if v, ok := r.Session().OldInput(Str(plain(key))); ok {
+			if v, ok := SessionValue(r, oldInput+"."+Str(plain(key))); ok {
 				return v
 			}
 		}

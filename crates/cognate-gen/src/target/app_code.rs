@@ -254,6 +254,14 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
         AppS::Return(e) => {
             let _ = writeln!(s, "{ind}return Ok({});", top(e));
         }
+        AppS::MergeInput(e) => {
+            // Evaluate every right-hand side before changing the request.
+            let _ = writeln!(s, "{ind}let cognate_merge = {};", expr(e));
+            let _ = writeln!(
+                s,
+                "{ind}crate::http::php_input::merge(&mut request, cognate_merge)?;"
+            );
+        }
         AppS::SetRequestLocale(e) => {
             let _ = writeln!(
                 s,
@@ -900,6 +908,9 @@ pub fn app_expr(e: &AppE) -> String {
         ),
         AppE::ClientIp => "Some(request.ip().to_string())".to_owned(),
         AppE::Url(path) => format!("laravel::url::to(&{})", expr(path)),
+        AppE::Php {
+            op: "request_all", ..
+        } => "crate::http::php_input::all(&mut request).await?".to_owned(),
         AppE::InputValue(key) => format!(
             "crate::http::middleware::input_value(&mut request, {}).await?",
             lit(key)

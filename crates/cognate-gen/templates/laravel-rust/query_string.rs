@@ -1,8 +1,7 @@
-/// Symfony's `Request::normalizeQueryString` (`HeaderUtils::parseQuery`, `ksort`,
-/// `http_build_query(.., PHP_QUERY_RFC3986)`) for parameters without brackets; a query with a
-/// `[..]` parameter is kept as it was sent.
+/// Symfony's `Request::normalizeQueryString`: `HeaderUtils::parseQuery`, `ksort` and
+/// `http_build_query(.., PHP_QUERY_RFC3986)`.
 fn normalize_query(query: &str) -> String {
-    let mut pairs: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
+    let mut top: QueryParams = Vec::new();
     for part in query.split('&') {
         let (key, value) = part.split_once('=').unwrap_or((part, ""));
         let mut key = url_decode(key);
@@ -10,39 +9,113 @@ fn normalize_query(query: &str) -> String {
             key.truncate(nul);
         }
         let start = key.iter().position(|b| *b != b' ').unwrap_or(key.len());
-        let key = key[start..].to_vec();
-        if key.contains(&b'[') {
-            return query.to_owned();
-        }
-        if key.is_empty() {
-            continue;
-        }
-        let value = url_decode(value);
-        match pairs.iter_mut().find(|(k, _)| *k == key) {
-            Some(pair) => pair.1 = value,
-            None => pairs.push((key, value)),
+        if let Some((base, path)) = query_path(&key[start..]) {
+            set_param(&mut top, base, &path, url_decode(value));
         }
     }
-    pairs.sort_by(|(a, _), (b, _)| php_key_cmp(a, b));
-    pairs
-        .iter()
-        .map(|(k, v)| format!("{}={}", raw_url_encode(k), raw_url_encode(v)))
-        .collect::<Vec<_>>()
-        .join("&")
+    top.sort_by(|(a, _), (b, _)| php_key_cmp(a, b));
+    let mut parts = Vec::new();
+    for (key, param) in &top {
+        write_param(&mut parts, &raw_url_encode(key), param);
+    }
+    parts.join("&")
+}
+
+/// A parameter of a query: its text, or the array its brackets made.
+enum QueryParam {
+    Text(Vec<u8>),
+    Array(QueryParams),
+}
+
+/// A PHP array of them, in its order.
+type QueryParams = Vec<(Vec<u8>, QueryParam)>;
+
+/// A parameter's name as `php_register_variable_ex` (main/php_variables.c) reads it: the text before
+/// the first `[` and the keys in brackets, `None` for `[]`. A bracket that isn't closed is text of
+/// the first name, with `_` for each blank and dot after it, and ends the keys after it. `None` for
+/// a name PHP drops.
+fn query_path(name: &[u8]) -> Option<(Vec<u8>, Vec<Option<Vec<u8>>>)> {
+    let open = name.iter().position(|b| *b == b'[').unwrap_or(name.len());
+    if open == 0 {
+        return None;
+    }
+    let (base, mut rest) = name.split_at(open);
+    let mut path = Vec::new();
+    while let Some(inside) = rest.strip_prefix(b"[") {
+        // max_input_nesting_level
+        if path.len() == 64 {
+            return None;
+        }
+        // A blank after the bracket is skipped to find `[ ]`.
+        let blank = |b: &u8| matches!(b, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r');
+        let skip = usize::from(inside.first().is_some_and(blank));
+        let Some(end) = inside[skip..].iter().position(|b| *b == b']') else {
+            if path.is_empty() {
+                let text = inside.iter().map(|b| if matches!(b, b' ' | b'.') { b'_' } else { *b });
+                return Some((base.iter().copied().chain([b'[']).chain(text).collect(), path));
+            }
+            break;
+        };
+        path.push((end > 0).then(|| inside[..skip + end].to_vec()));
+        rest = &inside[skip + end + 1..];
+    }
+    Some((base.to_vec(), path))
+}
+
+fn set_param(params: &mut QueryParams, key: Vec<u8>, path: &[Option<Vec<u8>>], value: Vec<u8>) {
+    let at = params.iter().position(|(k, _)| *k == key).unwrap_or_else(|| {
+        params.push((key, QueryParam::Text(Vec::new())));
+        params.len() - 1
+    });
+    let param = &mut params[at].1;
+    let Some((next, path)) = path.split_first() else {
+        *param = QueryParam::Text(value);
+        return;
+    };
+    if let QueryParam::Text(_) = param {
+        *param = QueryParam::Array(Vec::new());
+    }
+    if let QueryParam::Array(inner) = param
+        && let Some(next) = next.clone().or_else(|| next_key(inner))
+    {
+        set_param(inner, next, path, value);
+    }
+}
+
+/// The key `[]` gets: one past the greatest integer key.
+fn next_key(params: &QueryParams) -> Option<Vec<u8>> {
+    let next = match params.iter().filter_map(|(k, _)| int_key(k)).max() {
+        Some(greatest) => greatest.checked_add(1)?,
+        None => 0,
+    };
+    Some(next.to_string().into_bytes())
+}
+
+fn write_param(parts: &mut Vec<String>, name: &str, param: &QueryParam) {
+    match param {
+        QueryParam::Text(text) => parts.push(format!("{name}={}", raw_url_encode(text))),
+        QueryParam::Array(inner) => {
+            for (key, param) in inner {
+                write_param(parts, &format!("{name}%5B{}%5D", raw_url_encode(key)), param);
+            }
+        }
+    }
+}
+
+/// A decimal integer key, which PHP's arrays hold as an int.
+fn int_key(k: &[u8]) -> Option<i64> {
+    let text = std::str::from_utf8(k).ok()?;
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let canonical = !digits.is_empty()
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && (digits == "0" || !digits.starts_with('0'))
+        && text != "-0";
+    canonical.then(|| text.parse().ok()).flatten()
 }
 
 /// `ksort`'s comparison of two array keys (PHP 8, `SORT_REGULAR`): a decimal integer key is an
 /// int; numeric strings compare as numbers, anything else byte by byte.
 fn php_key_cmp(a: &[u8], b: &[u8]) -> std::cmp::Ordering {
-    fn int_key(k: &[u8]) -> Option<i64> {
-        let text = std::str::from_utf8(k).ok()?;
-        let digits = text.strip_prefix('-').unwrap_or(text);
-        let canonical = !digits.is_empty()
-            && digits.bytes().all(|b| b.is_ascii_digit())
-            && (digits == "0" || !digits.starts_with('0'))
-            && text != "-0";
-        canonical.then(|| text.parse().ok()).flatten()
-    }
     fn numeric(k: &[u8]) -> Option<f64> {
         let text = std::str::from_utf8(k).ok()?;
         let text = text.trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{0B}' | '\u{0C}'));

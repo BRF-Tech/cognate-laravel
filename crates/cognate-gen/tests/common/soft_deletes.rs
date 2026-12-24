@@ -56,7 +56,7 @@ const TRASHLET: Methods = &[
     ("queryForceDelete", Every),
     ("appMethod", NotTranslated),
     ("bindTrashed", NotTranslated),
-    ("firstOrCreate", NotTranslated),
+    ("firstOrCreate", Live),
     ("pluck", NotTranslated),
     // `$holdlet->trashlets` read by a view: loaded without the deleted rows.
     ("relationPage", Live),

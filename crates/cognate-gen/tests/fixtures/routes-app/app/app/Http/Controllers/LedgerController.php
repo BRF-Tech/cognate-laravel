@@ -69,13 +69,15 @@ class LedgerController
     public function json(Barge $barge)
     {
         $barge->load('moorings.barge', 'anchors');
+        $barge->loadMissing(['anchors' => fn ($q) => $q->where('name', 'bow')]);
 
         return $barge;
     }
 
     public function when(Barge $barge)
     {
-        $barge->load(['anchors' => fn ($q) => $q->where('id', '>', 1)->latest('id')]);
+        $barge->loadMissing(['anchors' => fn ($q) => $q->where('id', '>', 1)->latest('id')]);
+        $barge->loadMissing(['anchors' => fn ($q) => $q->where('name', 'bow')]);
 
         return response()->json(['barge' => $barge, 'count' => $barge->anchors->count()]);
     }

@@ -43,6 +43,8 @@ pub struct Output {
     pub tenant_bodies: bool,
     /// A handler's redirect reads or writes the session (`body_redirect.rs`).
     pub redirect_session: bool,
+    /// A view reads `session('key')`.
+    pub views_read_session: bool,
     /// The app's own methods handlers call, translated (`src/app_code.rs`).
     pub app_fns: Vec<body::AppFn>,
     /// Guarded models used solely as table descriptors by scalar queries.
@@ -523,7 +525,10 @@ pub(crate) fn analyze_with_tables(
     let mut pending: Vec<Pending> = Vec::new();
     let mut blockers: Vec<Blocker> = Vec::new();
     let mut health: Option<ir::Health> = None;
-    let views = crate::view_files::Views::new(facts);
+    let mut views = crate::view_files::Views::new(facts);
+    if php_session {
+        views = views.with_php_session();
+    }
     let mut sorted: Vec<&PhpRoute> = facts.routes.iter().collect();
     sorted.sort_by(|a, b| (&a.domain, &a.uri, &a.methods).cmp(&(&b.domain, &b.uri, &b.methods)));
     b.summary.total = sorted.len();
@@ -1284,6 +1289,7 @@ pub(crate) fn analyze_with_tables(
         pivot_writes: app.pivot_writes.get(),
         pivots: app.pivots.get(),
         redirect_session: app.redirect_session.get(),
+        views_read_session: views.read_session(),
         records: app.records.borrow().values().cloned().collect(),
         tenant_bodies: app.tenant_used.get(),
         classes,

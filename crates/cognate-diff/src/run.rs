@@ -266,6 +266,17 @@ pub fn run(o: &Options) -> Result<Report> {
         &rec.context.morph_map,
         rec.context.session_cookie.clone(),
     );
+    // A difference of format only is reported beside the others, unless the times are compared as
+    // written (`off`) or not at all (`mask`).
+    let time_forms =
+        (config.compare.timestamps == crate::config::Timestamps::Canonical).then(|| {
+            Normalizer::new(
+                &config,
+                &rec.context.morph_map,
+                rec.context.session_cookie.clone(),
+            )
+            .with_time_forms()
+        });
     let client = Client::new(Duration::from_secs(config.compare.timeout.max(1)));
 
     let selected: Vec<&RecordedRequest> = rec
@@ -304,6 +315,7 @@ pub fn run(o: &Options) -> Result<Report> {
             recorded_status: r.response.as_ref().and_then(|x| x.status),
             targets: BTreeMap::new(),
             differences: Vec::new(),
+            time_forms: Vec::new(),
             noise_filtered: Vec::new(),
             baseline: Vec::new(),
             id_map: BTreeMap::new(),
@@ -480,17 +492,20 @@ pub fn run(o: &Options) -> Result<Report> {
         };
         let no_ids = BTreeMap::new();
         let primary_lits = lits("primary");
-        let p_facts = compare::facts(
-            primary,
-            &FactContext {
-                normalizer: &normalizer,
-                config: &config,
-                literals: &primary_lits,
-                ids: &no_ids,
-            },
-            primary.db.as_ref(),
-        );
-        let mut facts_of = |name: &str| -> Option<compare::Facts> {
+        let primary_facts = |normalizer: &Normalizer| {
+            compare::facts(
+                primary,
+                &FactContext {
+                    normalizer,
+                    config: &config,
+                    literals: &primary_lits,
+                    ids: &no_ids,
+                },
+                primary.db.as_ref(),
+            )
+        };
+        let p_facts = primary_facts(&normalizer);
+        let mut facts_of = |name: &str, normalizer: &Normalizer| -> Option<compare::Facts> {
             let obs = observations.get(name)?;
             let mut changes = obs.db.clone();
             let mut flat = BTreeMap::new();
@@ -506,7 +521,7 @@ pub fn run(o: &Options) -> Result<Report> {
             Some(compare::facts(
                 obs,
                 &FactContext {
-                    normalizer: &normalizer,
+                    normalizer,
                     config: &config,
                     literals: &l,
                     ids: &flat,
@@ -514,8 +529,14 @@ pub fn run(o: &Options) -> Result<Report> {
                 changes.as_ref(),
             ))
         };
-        let s_facts = facts_of("secondary");
-        let c_facts = facts_of("candidate");
+        let s_facts = facts_of("secondary", &normalizer);
+        let c_facts = facts_of("candidate", &normalizer);
+        let forms = time_forms.as_ref().and_then(|n| {
+            let p = primary_facts(n);
+            let c = compare::diff(&p, &facts_of("candidate", n)?);
+            let s = facts_of("secondary", n).map(|s| compare::diff(&p, &s));
+            Some((c, Noise::from_diff(&s.unwrap_or_default())))
+        });
 
         let baseline = s_facts
             .as_ref()
@@ -528,6 +549,15 @@ pub fn run(o: &Options) -> Result<Report> {
             .as_ref()
             .map(|c| compare::diff(&p_facts, c))
             .unwrap_or_default();
+        // A text that differs otherwise too isn't compared for its formats: its lines are.
+        if let Some((forms, noise)) = forms {
+            let text = candidate.iter().any(|d| d.lines.is_some());
+            result.time_forms = forms
+                .into_iter()
+                .filter(|d| !noise.explains(d) && !(text && d.lines.is_some()))
+                .filter(|d| candidate.iter().all(|c| c.path != d.path))
+                .collect();
+        }
         result.outcome = if unstable {
             Outcome::Unstable
         } else {
@@ -612,8 +642,13 @@ pub fn run(o: &Options) -> Result<Report> {
             }
             summary.noise_filtered += result.noise_filtered.len();
             summary.differences += result.differences.len();
+            result.time_forms.retain(|d| {
+                !config.ignores(&result.route, &d.path) && !result.noise_filtered.contains(&d.path)
+            });
             if result.outcome == Outcome::Pass && !result.differences.is_empty() {
                 result.outcome = Outcome::Fail;
+            } else if result.outcome == Outcome::Pass && !result.time_forms.is_empty() {
+                result.outcome = Outcome::TimeForm;
             }
             fidelity.compared += 1;
             let primary_status = result.targets.get("primary").and_then(|t| t.status);
@@ -636,6 +671,7 @@ pub fn run(o: &Options) -> Result<Report> {
             Outcome::Skipped => summary.skipped += 1,
             Outcome::Error => summary.errors += 1,
             Outcome::SetupGap => summary.setup_gaps += 1,
+            Outcome::TimeForm => summary.time_forms += 1,
         }
         let route = routes
             .entry(result.route.clone())
@@ -669,7 +705,7 @@ pub fn run(o: &Options) -> Result<Report> {
     summary.normalised = normalizer.cookie_rule_counts();
     summary.outcome = if !has_candidate {
         "baseline"
-    } else if summary.failed > 0 || summary.errors > 0 {
+    } else if summary.failed > 0 || summary.errors > 0 || summary.time_forms > 0 {
         "fail"
     } else {
         "pass"

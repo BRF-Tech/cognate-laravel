@@ -1412,6 +1412,12 @@ struct T<'c, 'a> {
     json_extras: std::cell::RefCell<Vec<(&'static str, String)>>,
     /// What PHP reads or loads on each variable's model (`body_loads.rs`).
     touched: loads::Touched,
+    /// Where the body names a variable's model twice, and what it reads before a `loadMissing()`.
+    load_uses: loads::Uses,
+    /// Variable -> the relation paths a `load()` with a condition or an order loaded on it.
+    narrowed: loads::Touched,
+    /// Variable -> the relations a method it was passed to read on it, so far.
+    read_by_calls: loads::Touched,
     /// Variable -> the eager loads its model is known to carry; `None`: any.
     carried: BTreeMap<String, Option<std::collections::BTreeSet<String>>>,
     /// Variable -> what PHP's model holds of one the body created, and the block it was bound in
@@ -1798,6 +1804,7 @@ pub fn translate(
     t.mass_vars = mass::mass_vars(&f.body);
     t.shown_models = mass::shown(&f.body, &t.number_columns());
     t.touched = loads::touched(&f.body);
+    t.load_uses = loads::uses(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
     for s in &f.body {
@@ -2516,6 +2523,7 @@ fn translate_unit_with(
     t.mass_vars = mass::mass_vars(&f.body);
     t.shown_models = mass::shown(&f.body, &t.number_columns());
     t.touched = loads::touched(&f.body);
+    t.load_uses = loads::uses(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
     for s in &f.body {
@@ -3291,6 +3299,9 @@ impl<'c, 'a> T<'c, 'a> {
             json_left_out: std::cell::RefCell::new(Vec::new()),
             json_extras: std::cell::RefCell::new(Vec::new()),
             touched: loads::Touched::new(),
+            load_uses: loads::Uses::default(),
+            narrowed: loads::Touched::new(),
+            read_by_calls: loads::Touched::new(),
             carried: BTreeMap::new(),
             created: BTreeMap::new(),
             set_in: BTreeMap::new(),

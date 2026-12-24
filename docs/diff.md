@@ -436,7 +436,7 @@ Every normalizer runs on every target before anything is compared.
 
 | Normalizer | What it rewrites |
 |---|---|
-| timestamps | ISO-8601 and SQL datetimes become `YYYY-MM-DDTHH:MM:SSZ` in UTC. Fractional seconds are dropped, and a time without an offset is taken as UTC. `timestamps = "mask"` writes `<timestamp>` instead; `"off"` leaves them alone. |
+| timestamps | ISO-8601 and SQL datetimes become `YYYY-MM-DDTHH:MM:SSZ` in UTC. Fractional seconds are dropped, and a time without an offset is taken as UTC. What this hides of the format is [counted on its own](#time-formats). `timestamps = "mask"` writes `<timestamp>` instead; `"off"` leaves them alone. |
 | CSRF and session | `<meta name="csrf-token">`, `_token` inputs and JSON keys (`_token`, `csrf_token`, `csrfToken`, `csrf`) become `<csrf>`. The `XSRF-TOKEN` cookie value becomes `<csrf>`; the session cookie value (its name comes from `context.json`) becomes `<session>`. |
 | encrypted payloads | Laravel `Crypt` output (`eyJpdiI6...`, a new random IV every time) becomes `<encrypted>`. |
 | JSON key order | JSON objects are compared as maps, never as text. |
@@ -445,6 +445,52 @@ Every normalizer runs on every target before anything is compared.
 | target paths | Each target's app path, storage path and `127.0.0.1:<port>` become `<app>`, `<storage>` and `<host>`. |
 | health page | Laravel's own `/up` page prints its render time, "Response rendered in 12ms." (`Illuminate/Foundation/resources/health-up.blade.php:38`, `round((microtime(true) - LARAVEL_START) * 1000)`), different on every run. In an HTML body that also carries that page's heading ("Application up" or "Application experiencing problems") and its "HTTP request received." line, the sentence becomes "Response rendered in `<ms>`ms.". The noise baseline can't be trusted with it: the route usually has one request, and primary and secondary often render in the same millisecond. The same sentence anywhere else is compared. |
 | user rules | `[[replace]]` regexes from the config file. |
+
+### Time formats
+
+`2026-03-01T10:00:00.000000Z` and `2026-03-01T10:00:00Z` are one moment, but not one answer: a
+client that parses the text sees the difference. So each answer is compared a second time with its
+times as they are written, only the digits of a fraction as zeros. A field that differs there and
+nowhere else is in the request's `time_forms`, and a request with no other difference has the
+outcome `time_form`: neither a pass nor a fail in the counts. The summary says how many there are and
+shows up to three:
+
+```text
+time format only: 2 answers hold the primary's moments, written in another format
+  #4 GET /api/comments/1 body/json/created_at: "2026-03-01T10:00:00.000000Z" -> "2026-03-01T10:00:00Z"
+```
+
+One such answer makes the run fail. A format the secondary writes differently too is noise, and
+`[[ignore]]` applies. `timestamps = "off"` compares every time as written, so these are ordinary
+differences there, and `"mask"` looks at no time at all.
+
+### What a pass doesn't prove
+
+Everything the comparison rewrites, masks or leaves out, and what a real difference could hide
+behind it:
+
+| What is equated | What it can hide |
+|---|---|
+| The fraction of a second | Two times inside one second. The number of digits is reported (above), their value isn't. |
+| A time without an offset, read as UTC | An app that writes local time where PHP writes UTC with its offset: reported as a time format, not as another moment. |
+| A masked CSRF token, session cookie or encrypted value | A wrong token, session id or plaintext. Only that one is there is compared. |
+| `candidate_session_cookie` | The session cookie's name. |
+| Cookie attributes: their case and order, the `expires` date, and any positive `max-age` | How long a cookie lives: two hours and a year are the same here, and an `expires` that contradicts `max-age`, or is there on one side only, isn't seen: a target that sent `max-age` without it passed against PHP, which sends both. Whether it is deleted is compared. |
+| Two cookies of one name | Only the last is compared. |
+| The headers | Only `content-type`, `location`, `content-disposition`, `www-authenticate` and `set-cookie` are compared. `cache-control`, `vary`, `allow`, `retry-after`, `x-ratelimit-*`, `etag` and the security headers aren't, unless `headers` lists them. |
+| JSON compared as parsed values | Key order, white space, and how a character is escaped (`\/`, `\u00e9`). `1` and `1.0` differ, and so do `{}` and `[]`. |
+| HTML and text compared line by line | White space at the ends of a line and in runs, and empty lines, which show in `<pre>`, `<textarea>` and plain text. In HTML also a space between two tags, which shows between inline elements. |
+| Class names equal to their morph alias | An app that writes the class where PHP writes the alias, or the other way round. |
+| Paired auto-increment ids | Ids that differ: rows inserted in another order, or an id a rolled back insert used up. |
+| Target paths and hosts | A path or port of one target in the other's answer is reported; one under the target's own path isn't. |
+| Noise (`noise = "route"`) | A real difference in a field that changed between two PHP runs on any request of the route, in any row. `"request"` is narrower. |
+| `unstable` requests | Their differences are listed, but don't make the run fail. |
+| `ignore_tables`, `[[ignore]]`, `[[replace]]` | What they name. The report counts dropped fields (`ignored`); it doesn't count tables or replacements. |
+| What was never recorded | A pass covers the kinds of answer the requests got, no others. `response()->json(null, 204)` drops its `Content-Type` in PHP; a target that kept it passed as long as every recorded 204 came from `noContent()`. |
+| Not looked at | Files, mail, queued jobs, the cache, logs, the response's timing, and `sessions`. |
+
+Read `noise_filtered`, `ignored` and `unstable` next to a pass: with all three at zero, the rest of
+this table is what is left.
 
 ### Noise baseline
 
@@ -515,6 +561,7 @@ terminal.
     "requests": 13, "replayed": 13, "skipped": 0, "errors": 0,
     "passed": 13, "failed": 0, "unstable": 0,
     "setup_gaps": 0,              // failed in the recording for a setup reason: not judged
+    "time_forms": 0,              // differ only in how a time is written
     "differences": 0,             // candidate fields that differ and aren't noise
     "noise_filtered": 7,          // candidate fields filtered by the noise baseline
     "ignored": 0,                 // candidate fields dropped by [[ignore]]
@@ -527,7 +574,7 @@ terminal.
              "requests": 1, "passed": 1, "failed": 0, "unstable": 0, "skipped": 0, "errors": 0}],
   "requests": [{
     "seq": 4, "test": "...", "route": "POST api/notes", "method": "POST", "uri": "/api/notes",
-    "outcome": "fail",            // pass | fail | unstable | skipped | error | setup_gap
+    "outcome": "fail",            // pass | fail | unstable | skipped | error | setup_gap | time_form
     "reason": null,               // why skipped, error or setup_gap
     "setup_gap": null,            // for setup_gap: {"kind": "vite_manifest", "evidence": "response.exception",
                                   //   "exception": "...", "message": "...", "missing": ".../public/build/manifest.json"}

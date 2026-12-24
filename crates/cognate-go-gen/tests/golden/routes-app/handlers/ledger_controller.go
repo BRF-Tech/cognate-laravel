@@ -55,7 +55,7 @@ func LedgerControllerAssets(r *web.Request, params []string) *web.Response {
 	return php.View(r, "ledger.assets", php.Object{})
 }
 
-// LedgerControllerBadges is PHP's `App\Http\Controllers\LedgerController@badges` (app/Http/Controllers/LedgerController.php:100).
+// LedgerControllerBadges is PHP's `App\Http\Controllers\LedgerController@badges` (app/Http/Controllers/LedgerController.php:102).
 //
 // Routes: `GET|HEAD ledger-badges`.
 //
@@ -121,7 +121,7 @@ func LedgerControllerMoored(r *web.Request, params []string) *web.Response {
 	return php.View(r, "ledger.moored", php.Object{{Key: "barge", Value: cognate_go3}})
 }
 
-// LedgerControllerAboard is PHP's `App\Http\Controllers\LedgerController@aboard` (app/Http/Controllers/LedgerController.php:95).
+// LedgerControllerAboard is PHP's `App\Http\Controllers\LedgerController@aboard` (app/Http/Controllers/LedgerController.php:97).
 //
 // Routes: `GET|HEAD ledger-barges/{barge}/crews`.
 //
@@ -218,7 +218,7 @@ func LedgerControllerLoaded(r *web.Request, params []string) *web.Response {
 	return php.View(r, "ledger.loaded", php.Object{{Key: "barge", Value: cognate_go5}})
 }
 
-// LedgerControllerWhen is PHP's `App\Http\Controllers\LedgerController@when` (app/Http/Controllers/LedgerController.php:76).
+// LedgerControllerWhen is PHP's `App\Http\Controllers\LedgerController@when` (app/Http/Controllers/LedgerController.php:77).
 //
 // Routes: `GET|HEAD ledger-barges/{barge}/when`.
 //
@@ -247,7 +247,7 @@ func LedgerControllerWhen(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "barge", Value: barge}, {Key: "count", Value: int64(len(barge.Anchors))}}, 200)
 }
 
-// LedgerControllerCounted is PHP's `App\Http\Controllers\LedgerController@counted` (app/Http/Controllers/LedgerController.php:110).
+// LedgerControllerCounted is PHP's `App\Http\Controllers\LedgerController@counted` (app/Http/Controllers/LedgerController.php:112).
 //
 // Routes: `GET|HEAD ledger-counted`.
 //
@@ -275,7 +275,7 @@ func LedgerControllerCounted(r *web.Request, params []string) *web.Response {
 	return php.View(r, "ledger.counted", php.Object{{Key: "barges", Value: php.PageView(cognate_barges_page, barges, len(barges))}, {Key: "cognate::locale", Value: php.Locale(r)}})
 }
 
-// LedgerControllerCrews is PHP's `App\Http\Controllers\LedgerController@crews` (app/Http/Controllers/LedgerController.php:83).
+// LedgerControllerCrews is PHP's `App\Http\Controllers\LedgerController@crews` (app/Http/Controllers/LedgerController.php:85).
 //
 // Routes: `GET|HEAD ledger-crews`.
 //
@@ -308,7 +308,7 @@ func LedgerControllerCrews(r *web.Request, params []string) *web.Response {
 	return php.View(r, "ledger.crews", php.Object{{Key: "crews", Value: php.PageView(cognate_crews_page, cognate_go4, len(crews))}, {Key: "cognate::locale", Value: php.Locale(r)}})
 }
 
-// LedgerControllerShort is PHP's `App\Http\Controllers\LedgerController@short` (app/Http/Controllers/LedgerController.php:90).
+// LedgerControllerShort is PHP's `App\Http\Controllers\LedgerController@short` (app/Http/Controllers/LedgerController.php:92).
 //
 // Routes: `GET|HEAD ledger-crews/short`.
 //
@@ -365,12 +365,12 @@ func LedgerControllerForm(r *web.Request, params []string) *web.Response {
 	return php.View(r, "ledger.form", php.Object{{Key: "kinds", Value: []any{"in", "out"}}, {Key: "note", Value: note}, {Key: "cognate::input.tab", Value: php.SentValue(php.InputOpt(r, "tab"))}, {Key: "cognate::input.tab.Str(\"no \\\"tab\\\"\")", Value: php.SentOr(php.InputOpt(r, "tab"), "no \"tab\"")}, {Key: "cognate::query.tab", Value: php.QueryText(r, "tab")}})
 }
 
-// LedgerControllerGivers is PHP's `App\Http\Controllers\LedgerController@givers` (app/Http/Controllers/LedgerController.php:105).
+// LedgerControllerGivers is PHP's `App\Http\Controllers\LedgerController@givers` (app/Http/Controllers/LedgerController.php:107).
 //
 // Routes: `GET|HEAD ledger-givers`.
 //
 // cognate-go: body not translated by Cognate (not translated yet: read of a model PHP soft-deletes that may show deleted rows).
-// - read of a model PHP soft-deletes that may show deleted rows at app/Http/Controllers/LedgerController.php:107
+// - read of a model PHP soft-deletes that may show deleted rows at app/Http/Controllers/LedgerController.php:109
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LedgerControllerGivers(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

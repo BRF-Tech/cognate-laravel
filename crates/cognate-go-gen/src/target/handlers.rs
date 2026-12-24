@@ -1318,8 +1318,15 @@ impl<'a, 'c> Gen<'a, 'c> {
         let mv = self.temp();
         let cv = self.temp();
         let all: Vec<String> = values.iter().chain(&stamps).cloned().collect();
+        let scope = if u.live_only {
+            self.uses("go.laravel.com/model");
+            let kept = self.query_closure(&model, ".WhereNull(\"deleted_at\")");
+            format!(", {kept}")
+        } else {
+            String::new()
+        };
         self.line(&format!(
-            "{mv}, {cv}, err := php.FirstOrCreate[models.{model}](r, {}, db.Values{{{}}}, db.Values{{{}}})",
+            "{mv}, {cv}, err := php.FirstOrCreate[models.{model}](r, {}, db.Values{{{}}}, db.Values{{{}}}{scope})",
             quote(&table),
             find.join(", "),
             all.join(", ")
@@ -2868,6 +2875,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                         return unsupported("a middleware that returns nothing", "");
                     }
                 },
+                AppS::MergeInput(e) => {
+                    self.uses("app/php");
+                    self.reads_input = true;
+                    let (values, _) = self.expr(e)?;
+                    self.line(&format!("r = php.MergeInput(r, {values})"));
+                }
                 AppS::SetRequestLocale(e) => self.set_locale(e)?,
                 AppS::Try(t) => self.try_stmt(t)?,
                 AppS::Write { var, model, sets } => self.write(var, model, sets)?,
@@ -3132,6 +3145,11 @@ impl<'a, 'c> Gen<'a, 'c> {
             E::Float(f) => {
                 if !f.is_finite() {
                     return unsupported("a float that isn't finite", f.to_string());
+                }
+                if *f == 0.0 && f.is_sign_negative() {
+                    // Go's constants have no negative zero.
+                    self.uses("math");
+                    return Ok(("math.Copysign(0, -1)".to_owned(), Ty::Float));
                 }
                 (format!("float64({f:?})"), Ty::Float)
             }
@@ -4332,6 +4350,11 @@ impl<'a, 'c> Gen<'a, 'c> {
         let types: Vec<&Ty> = a.iter().map(|(_, t)| t).collect();
         let code = |i: usize| bare(a[i].0.clone());
         Ok(match (op, types.as_slice()) {
+            ("request_all", []) => {
+                self.uses("app/php");
+                self.reads_input = true;
+                ("php.AllInput(r)".to_owned(), Ty::Json)
+            }
             ("tenancy_initialized", []) => {
                 self.uses("app/bridgeapp");
                 ("bridgeapp.TenancyInitialized(r)".to_owned(), Ty::Bool)

@@ -908,9 +908,12 @@ func markLoadedPath(v reflect.Value, steps []LoadStep) {
 // request inserted (the read's own error is the error), or is the error itself. The stored row is
 // read back (php.Create's way), its times in the app's zone. created says whether this call
 // inserted it (wasRecentlyCreated).
-func FirstOrCreate[T any](ctx context.Context, table string, find, values db.Values) (m T, created bool, err error) {
+func FirstOrCreate[T any](ctx context.Context, table string, find, values db.Values, scopes ...func(*model.Builder[T]) *model.Builder[T]) (m T, created bool, err error) {
 	query := func() *model.Builder[T] {
 		q := model.Query[T]()
+		for _, scope := range scopes {
+			q = scope(q)
+		}
 		for _, column := range slices.Sorted(maps.Keys(find)) {
 			q = q.Where(column, "=", find[column])
 		}

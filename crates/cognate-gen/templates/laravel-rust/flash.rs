@@ -87,7 +87,11 @@ pub fn errors(request: &Request, fields: Vec<(&str, Vec<String>)>) -> laravel::R
 pub async fn input(request: &mut Request, only: Option<&[&str]>) -> laravel::Result<()> {
     let mut input = crate::http::php_input::input_tree(request).await?;
     if let Some(only) = only {
-        input.retain(|key, _| only.contains(&key.as_str()));
+        // PHP's only() goes over the keys: theirs is the order, not the request's.
+        input = only
+            .iter()
+            .filter_map(|key| Some(((*key).to_owned(), input.remove(*key)?)))
+            .collect();
     }
     request.session()?.flash("_old_input", input);
     Ok(())

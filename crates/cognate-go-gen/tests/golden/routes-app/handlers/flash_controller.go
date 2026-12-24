@@ -6,8 +6,11 @@
 package handlers
 
 import (
+	"math"
+
 	"app/inputs"
 	"app/php"
+	"app/phprt"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 )
@@ -18,7 +21,18 @@ import (
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FlashControllerBack(r *web.Request, params []string) *web.Response {
-	return php.Flashed(r, php.RedirectBack(r, 302), php.FlashWith("success", "Kept"))
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
+	cognate_go1, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		cognate_i0 := php.InputText(r, "kept")
+		_ = cognate_i0
+		return phprt.Concat("Kept ", phprt.ToStr(phprt.OptValue(cognate_i0)))
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.Flashed(r, php.RedirectBack(r, 302), php.FlashWith("success", cognate_go1))
 }
 
 // FlashControllerDone is PHP's `App\Http\Controllers\FlashController@done` (app/Http/Controllers/FlashController.php:11).
@@ -36,7 +50,7 @@ func FlashControllerDone(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FlashControllerFacade(r *web.Request, params []string) *web.Response {
-	return php.Flashed(r, php.Redirect(r, "/flash/done", 302), php.FlashWith("list", php.Object{{Key: "a", Value: int64(1)}, {Key: "b", Value: []any{"x", "y/z"}}}))
+	return php.Flashed(r, php.Redirect(r, "/flash/done", 302), php.FlashWith("list", php.Object{{Key: "b", Value: []any{"x", "y/z"}}, {Key: "a", Value: int64(1)}, {Key: "c", Value: php.Object{{Key: "2", Value: float64(1.5)}, {Key: "1", Value: nil}, {Key: "3", Value: math.Copysign(0, -1)}}}}))
 }
 
 // FlashControllerHelper is PHP's `App\Http\Controllers\FlashController@helper` (app/Http/Controllers/FlashController.php:21).
@@ -45,7 +59,7 @@ func FlashControllerFacade(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FlashControllerHelper(r *web.Request, params []string) *web.Response {
-	return php.Flashed(r, php.Redirect(r, "/flash/done", 302), php.FlashWith("status", "saved"), php.FlashWith("count", int64(3)), php.FlashWith("note", nil))
+	return php.Flashed(r, php.Redirect(r, "/flash/done", 302), php.FlashWith("status", "saved"), php.FlashWith("count", int64(9007199254740993)), php.FlashWith("note", nil))
 }
 
 // FlashControllerInput is PHP's `App\Http\Controllers\FlashController@input` (app/Http/Controllers/FlashController.php:46).

@@ -84,8 +84,8 @@
   "coverage": {
     "methods_total": 165,
     "methods_translated": 151,
-    "expressions_total": 2185,
-    "expressions_translated": 1993
+    "expressions_total": 2215,
+    "expressions_translated": 2023
   },
   "lang": {
     "locales": [
@@ -3246,8 +3246,8 @@
       "file": "src/http/handlers/flash_controller.rs",
       "source": "app/Http/Controllers/FlashController.php:31",
       "details": {
-        "expressions": 4,
-        "expressions_translated": 4,
+        "expressions": 8,
+        "expressions_translated": 8,
         "methods": 1,
         "methods_translated": 1
       }
@@ -3272,8 +3272,8 @@
       "file": "src/http/handlers/flash_controller.rs",
       "source": "app/Http/Controllers/FlashController.php:26",
       "details": {
-        "expressions": 11,
-        "expressions_translated": 11,
+        "expressions": 19,
+        "expressions_translated": 19,
         "methods": 1,
         "methods_translated": 1
       }
@@ -3639,7 +3639,7 @@
       "id": "handler:App\\Http\\Controllers\\LedgerController@aboard",
       "status": "generated",
       "file": "src/http/handlers/ledger_controller.rs",
-      "source": "app/Http/Controllers/LedgerController.php:95",
+      "source": "app/Http/Controllers/LedgerController.php:97",
       "details": {
         "expressions": 4,
         "expressions_translated": 4,
@@ -3678,7 +3678,7 @@
       "id": "handler:App\\Http\\Controllers\\LedgerController@badges",
       "status": "generated",
       "file": "src/http/handlers/ledger_controller.rs",
-      "source": "app/Http/Controllers/LedgerController.php:100",
+      "source": "app/Http/Controllers/LedgerController.php:102",
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
@@ -3704,7 +3704,7 @@
       "id": "handler:App\\Http\\Controllers\\LedgerController@counted",
       "status": "generated",
       "file": "src/http/handlers/ledger_controller.rs",
-      "source": "app/Http/Controllers/LedgerController.php:110",
+      "source": "app/Http/Controllers/LedgerController.php:112",
       "details": {
         "expressions": 12,
         "expressions_translated": 12,
@@ -3717,7 +3717,7 @@
       "id": "handler:App\\Http\\Controllers\\LedgerController@crews",
       "status": "generated",
       "file": "src/http/handlers/ledger_controller.rs",
-      "source": "app/Http/Controllers/LedgerController.php:83",
+      "source": "app/Http/Controllers/LedgerController.php:85",
       "details": {
         "expressions": 11,
         "expressions_translated": 11,
@@ -3762,12 +3762,12 @@
         {
           "class": "not_yet",
           "construct": "read of a model PHP soft-deletes that may show deleted rows",
-          "location": "app/Http/Controllers/LedgerController.php:107",
+          "location": "app/Http/Controllers/LedgerController.php:109",
           "evidence": "`Crew` (`Badge::giver`)"
         }
       ],
       "file": "src/http/handlers/ledger_controller.rs",
-      "source": "app/Http/Controllers/LedgerController.php:105",
+      "source": "app/Http/Controllers/LedgerController.php:107",
       "details": {
         "expressions": 7,
         "expressions_translated": 0,
@@ -3782,8 +3782,8 @@
       "file": "src/http/handlers/ledger_controller.rs",
       "source": "app/Http/Controllers/LedgerController.php:69",
       "details": {
-        "expressions": 7,
-        "expressions_translated": 7,
+        "expressions": 16,
+        "expressions_translated": 16,
         "methods": 1,
         "methods_translated": 1
       }
@@ -3819,7 +3819,7 @@
       "id": "handler:App\\Http\\Controllers\\LedgerController@short",
       "status": "generated",
       "file": "src/http/handlers/ledger_controller.rs",
-      "source": "app/Http/Controllers/LedgerController.php:90",
+      "source": "app/Http/Controllers/LedgerController.php:92",
       "details": {
         "expressions": 11,
         "expressions_translated": 11,
@@ -3858,10 +3858,10 @@
       "id": "handler:App\\Http\\Controllers\\LedgerController@when",
       "status": "generated",
       "file": "src/http/handlers/ledger_controller.rs",
-      "source": "app/Http/Controllers/LedgerController.php:76",
+      "source": "app/Http/Controllers/LedgerController.php:77",
       "details": {
-        "expressions": 21,
-        "expressions_translated": 21,
+        "expressions": 30,
+        "expressions_translated": 30,
         "methods": 1,
         "methods_translated": 1
       }
@@ -5763,7 +5763,7 @@
       "class": "not_yet",
       "construct": "read of a model PHP soft-deletes that may show deleted rows",
       "count": 1,
-      "first": "app/Http/Controllers/LedgerController.php:107"
+      "first": "app/Http/Controllers/LedgerController.php:109"
     },
     {
       "class": "not_yet",

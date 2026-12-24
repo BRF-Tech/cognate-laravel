@@ -16,7 +16,7 @@
 //!   handler's extractor read the body. The same bytes go on; a body over its limit still gets
 //!   laravel-rust's own `413`.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use laravel::axum::http::{HeaderMap, Method, header};
 use laravel::http::{Next, Request, Response, middleware};
@@ -225,9 +225,21 @@ fn add_missing(input: &mut Map<String, Value>, query: Map<String, Value>) {
     }
 }
 
+/// Remember which keys came only from the query before the framework combined the bags.
+/// A later merge() inserts new body fields ahead of these keys, even after validation.
+#[derive(Clone, Default)]
+struct QueryOnly(Arc<OnceLock<Vec<String>>>);
+
 /// A repeated query read presents the same map. Keep the transform armed until
 /// a different map (the body) arrives, then leave every subsequent read alone.
 fn merge_once(request: &mut Request, source: Source, query: Map<String, Value>) {
+    let only = if query.is_empty() || source == Source::Query {
+        None
+    } else {
+        let keys = request.extension::<QueryOnly>().cloned().unwrap_or_default();
+        request.extensions_mut().insert(keys.clone());
+        Some(keys)
+    };
     let pending = Mutex::new(Some(query));
     request.transform_input(move |input| {
         let mut slot = pending.lock().unwrap_or_else(PoisonError::into_inner);
@@ -238,6 +250,9 @@ fn merge_once(request: &mut Request, source: Source, query: Map<String, Value>) 
             if source == Source::Query {
                 *input = query;
             } else {
+                if let Some(keys) = &only {
+                    keys.0.get_or_init(|| query.keys().filter(|k| !input.contains_key(*k)).cloned().collect());
+                }
                 add_missing(input, query);
             }
         }
@@ -392,12 +407,72 @@ pub async fn before_validate(request: &mut Request, odd: bool) -> laravel::Resul
     Ok(())
 }
 
+/// PHP merges into the input source after global middleware. Keep these values separate
+/// so validation and repeated reads do not trim them or convert empty strings to null.
+#[derive(Clone, Default)]
+struct Merged(Map<String, Value>);
+
+pub fn merged(request: &Request, key: &str) -> Option<Value> {
+    request.extension::<Merged>()?.0.get(key).cloned()
+}
+
+pub fn merge(request: &mut Request, values: Value) -> laravel::Result<()> {
+    here(request)?;
+    if multipart(request) {
+        return Err(not_here(request, "merge() with uploaded files"));
+    }
+    let Value::Object(values) = values else {
+        return Err(not_here(request, "merge() without a named array"));
+    };
+    if values.values().any(|v| v.is_array() || v.is_object()) {
+        return Err(not_here(request, "merge() with a non-scalar input value"));
+    }
+    let mut changes = request.extension::<Merged>().cloned().unwrap_or_default();
+    changes.0.extend(values);
+    if matches!(request.extension::<InputSource>(), Some(InputSource(Source::Query))) {
+        let query = crate::http::middleware::MergedQuery(changes.0.clone());
+        request.extensions_mut().insert(query);
+    }
+    request.extensions_mut().insert(changes);
+    Ok(())
+}
+
+/// Return the top-level values without guessing the keys of uploaded files or bracketed forms.
+pub async fn all(request: &mut Request) -> laravel::Result<Value> {
+    before_validate(request, true).await?;
+    if multipart(request) {
+        return Err(not_here(request, "all() with uploaded files"));
+    }
+    let mut tree = input_tree(request).await?;
+    for (key, v) in &mut tree {
+        if key.contains(['[', ']']) || key.parse::<i64>().is_ok() || v.is_object() || v.is_array() {
+            return Err(not_here(request, "all() with nested or numeric input"));
+        }
+        if merged(request, key).is_none() {
+            *v = crate::php::cleaned(key, v.take());
+        }
+    }
+    Ok(if tree.is_empty() { Value::Array(Vec::new()) } else { Value::Object(tree) })
+}
+
 /// PHP's `$request->input()`: add the transformed query when there was no form merge.
 /// A text body, an empty body and a JSON list have no framework input object to transform.
 pub async fn input_tree(request: &mut Request) -> laravel::Result<Map<String, Value>> {
     here(request)?;
     request.load_input().await?;
     let mut input = request.parse::<Map<String, Value>>()?;
+    if let Some(changes) = request.extension::<Merged>() {
+        if matches!(request.extension::<InputSource>(), Some(InputSource(Source::Query))) {
+            input = query_values(request)?;
+        } else if let Some(keys) = request.extension::<QueryOnly>().and_then(|only| only.0.get()) {
+            for key in keys {
+                input.shift_remove(key);
+            }
+        }
+        input.extend(changes.0.clone());
+        add_missing(&mut input, query_values(request)?);
+        return Ok(input);
+    }
     if !has_form(request) {
         add_missing(&mut input, query_values(request)?);
     }

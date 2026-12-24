@@ -75,6 +75,8 @@ pub struct Views<'f> {
     vite_navigate: bool,
     /// The app's Laravel preloads only a chunk's own imports, not theirs (`flat_imports`).
     vite_flat: bool,
+    /// What PHP's session keeps, when the pages use it (`flash::kept_in_session`).
+    kept: Option<crate::flash::Kept>,
     /// The directives the installed Laravel compiles, in lower case.
     compiled: Option<BTreeSet<String>>,
     /// Those the app's own code registers, for facts that don't list them.
@@ -115,6 +117,7 @@ impl<'f> Views<'f> {
             strict: app_calls(facts, "Model", &["preventLazyLoading", "shouldBeStrict"]),
             vite_navigate: livewire_navigate(&facts.app_dir),
             vite_flat: flat_imports(facts) == Some(true),
+            kept: None,
             compiled: compiled_words(&facts.app_dir),
             registered: facts.blade_directives.is_none().then(|| {
                 let mut words = BTreeSet::new();
@@ -127,6 +130,21 @@ impl<'f> Views<'f> {
                 words
             }),
         }
+    }
+
+    /// The views of an app whose pages use PHP's session.
+    pub fn with_php_session(mut self) -> Self {
+        self.kept = Some(crate::flash::kept_in_session(self.facts));
+        self
+    }
+
+    /// A view converted so far reads `session('key')`.
+    pub fn read_session(&self) -> bool {
+        self.converted
+            .borrow()
+            .values()
+            .flatten()
+            .any(|(_, c)| c.flash.iter().any(|(_, what)| session_key(what).is_some()))
     }
 
     /// Where the app forbids lazy loading, if it does: PHP throws on a relation a view reads of a
@@ -430,6 +448,20 @@ impl<'f> Views<'f> {
                         asks.insert(key.clone(), asked.clone());
                     }
                     for (line, what) in &c.flash {
+                        if let (Some(key), Some(kept)) = (session_key(what), &self.kept)
+                            && let Some(why) = kept.why(key)
+                        {
+                            gaps.push(Gap {
+                                class: GapClass::NotYet,
+                                construct: "session() in a view with the PHP app's session"
+                                    .to_owned(),
+                                location: Some(format!("{rel}:{line}")),
+                                evidence: format!(
+                                    "`{what}` may be a value PHP's session keeps, which doesn't leave PHP ({why})"
+                                ),
+                                bridge: None,
+                            });
+                        }
                         flash.push(format!("{rel}:{line}: {what}"));
                     }
                     if c.uses_vite {
@@ -657,6 +689,11 @@ pub(crate) fn app_calls(facts: &Facts, class: &str, methods: &[&str]) -> Option<
             .then(|| methods.iter().find(called))??;
         Some(format!("`{method}()` in {rel}"))
     })
+}
+
+/// The key of a `session('key')` among what a view reads of the flash.
+fn session_key(what: &str) -> Option<&str> {
+    what.strip_prefix("session('")?.strip_suffix("')")
 }
 
 /// The first answer of `read` for a PHP file of the app's own code (its path in the app, its text).

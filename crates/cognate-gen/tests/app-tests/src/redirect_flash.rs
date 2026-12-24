@@ -35,11 +35,21 @@ fn php_array(v: &Value) -> Value {
     }
 }
 
+/// The same keys, each with the same value in the same order.
+fn same(kept: &Map<String, Value>, want: &Value) -> bool {
+    let text = |v: &Value| php_array(v).to_string();
+    let want = want.as_object().unwrap();
+    kept.len() == want.len()
+        && kept
+            .iter()
+            .all(|(k, v)| want.get(k).is_some_and(|w| text(v) == text(w)))
+}
+
 #[laravel::test(app = app)]
 async fn redirects_and_their_flash_answer_as_php(app: laravel::Application) {
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/redirect-flash.json")).unwrap();
-    assert_eq!(cases.len(), 22);
+    assert_eq!(cases.len(), 48);
 
     let mut wrong = Vec::new();
     for case in &cases {
@@ -63,6 +73,11 @@ async fn redirects_and_their_flash_answer_as_php(app: laravel::Application) {
         }
         if let Some(referer) = case["referer"].as_str() {
             request = request.header("referer", referer);
+        }
+        if let Some(sent) = case["sent"].as_str() {
+            request = request
+                .header("content-type", "application/json")
+                .body(sent.to_owned());
         }
         let response = request.await;
         let location = response
@@ -92,11 +107,12 @@ async fn redirects_and_their_flash_answer_as_php(app: laravel::Application) {
         let want = &case["session"];
         if u64::from(status) != case["status"].as_u64().unwrap()
             || location.as_deref() != case["location"].as_str()
-            || php_array(&Value::Object(kept.clone())) != php_array(want)
+            || !same(&kept, want)
         {
             wrong.push(format!(
-                "{} after {}, referer {}\n  got  {status} {location:?} {}\n  want {} {} {want}",
+                "{} {} after {}, referer {}\n  got  {status} {location:?} {}\n  want {} {} {want}",
                 case["path"],
+                case["sent"],
                 case["before"],
                 case["referer"],
                 Value::Object(kept),
