@@ -14,6 +14,10 @@ pub struct Book {
     pub shelf_id: Option<i64>,
     pub title: String,
     pub pages: i64,
+    #[default]
+    pub copies: i64,
+    #[default]
+    pub stock: Stock,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 

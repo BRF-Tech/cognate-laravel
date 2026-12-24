@@ -61,6 +61,24 @@ func viteTag(url string, chunk viteChunk, extra Object) string {
 	return "<script " + strings.Join(parts, " ") + "></script>"
 }
 
+// viteFonts is `@fonts` (Laravel 13 Vite::fonts), which prints nothing without a font manifest. The
+// tags of a build that has one aren't translated.
+func viteFonts(r *web.Request) error {
+	if r == nil {
+		return NotTranslatedHere("@fonts in a view without a request")
+	}
+	public := config.From(r).App.PublicPath()
+	isFile := func(path ...string) bool {
+		info, err := os.Stat(filepath.Join(append([]string{public}, path...)...))
+		return err == nil && !info.IsDir()
+	}
+	if hot := isFile("hot"); hot && isFile("fonts-manifest.dev.json") || !hot && isFile("build", "fonts-manifest.json") {
+		return NotTranslatedHere("@fonts of a build with a font manifest")
+	}
+
+	return nil
+}
+
 // viteTags is `@vite($entries)`, Vite::__invoke with Laravel's defaults: the dev server's tags
 // while `public/hot` names one, otherwise the tags of the build in `public/build`: preloads,
 // then stylesheets, then scripts, each once. A build that isn't there is an error, as in PHP.

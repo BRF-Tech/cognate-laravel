@@ -3,6 +3,7 @@
 
 //! The app's models, one file each.
 
+mod enums;
 mod anchor;
 mod badge;
 mod barge;
@@ -13,6 +14,7 @@ mod port;
 mod room;
 mod shelf;
 
+pub use enums::*;
 pub use anchor::Anchor;
 pub use badge::Badge;
 pub use barge::Barge;

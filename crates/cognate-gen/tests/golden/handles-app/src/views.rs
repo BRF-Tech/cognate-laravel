@@ -31,6 +31,10 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_filter("php_echo", |value: Value| -> Result<Value, Error> {
         if value.is_safe() { Ok(value) } else { php(value).map(Value::from) }
     });
+    environment.add_filter("php_ltrim", |text: Value| {
+        let text = text.to_string();
+        Value::from_safe_string(text.trim_start_matches([' ', '\t', '\n', '\r', '\0', '\x0B']).to_owned())
+    });
     environment.add_function("php_compare", php_compare);
     environment.add_function("php_arith", php_arith);
     environment.add_function("php_slot", php_slot);
@@ -56,6 +60,7 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_function("cognate_call", cognate_call);
     // Laravel's `@vite`, in place of laravel-rust's `vite()` (registered after it, so this one
     // answers; generators v0.12).
+    environment.add_function("php_fonts", php_fonts);
     environment.add_function("php_vite", |entries: Value| vite_tags(&entries, &[], false));
     environment.add_function("php_vite_flat", |entries: Value| vite_tags(&entries, &[], true));
     environment.add_function("php_vite_navigate", |entries: Value| {
@@ -64,6 +69,18 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_function("php_vite_navigate_flat", |entries: Value| {
         vite_tags(&entries, &[("data-navigate-track", "reload")], true)
     });
+}
+
+/// `@fonts` (Laravel 13 `Vite::fonts`), which prints nothing without a font manifest. The tags of a
+/// build that has one aren't translated: the request stops.
+fn php_fonts() -> Result<Value, Error> {
+    let public = |path: &str| std::path::PathBuf::from(laravel::config().app.public_path(path));
+    let manifest = if public("hot").is_file() { "fonts-manifest.dev.json" } else { "build/fonts-manifest.json" };
+    if public(manifest).is_file() {
+        crate::php::stop_request("@fonts of a build with a font manifest isn't translated");
+        return Err(raise("@fonts of a build with a font manifest".to_owned()));
+    }
+    Ok(Value::from(""))
 }
 
 /// What the view leaves to its handler (`request('search')`), which passes it.

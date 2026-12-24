@@ -1,2 +1,2 @@
-{% for barge in (barges["items"])|php_values %}<p>{{ (barge.name)|php }}: {{ (barge.crews_count)|php }}</p>
-{% endfor %}{% if (barges["elements"] is not none) %}{% with paginator = barges, elements = barges["elements"] %}{% include "vendor/pagination/tailwind.html" %}{% endwith %}{% else %}{% with paginator = barges, elements = barges["elements"] %}{% include "vendor/pagination/simple-tailwind.html" %}{% endwith %}{% endif %}{{ "\n" }}
+{% filter php_ltrim %}{% for barge in (barges["items"])|php_values %}<p>{{ (barge.name)|php }}: {{ (barge.crews_count)|php }}</p>
+{% endfor %}{% if (barges["elements"] is not none) %}{% with paginator = barges, elements = barges["elements"] %}{% include "vendor/pagination/tailwind.html" %}{% endwith %}{% else %}{% with paginator = barges, elements = barges["elements"] %}{% include "vendor/pagination/simple-tailwind.html" %}{% endwith %}{% endif %}{{ "\n" }}{% endfilter %}

@@ -431,6 +431,7 @@ pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
     (&["PATCH"], "/api/barges/{barge}/load", None),
     (&["PATCH"], "/api/barges/{barge}/seal", None),
     (&["PATCH"], "/api/barges/{barge}/tons/{tons}", None),
+    (&["PATCH"], "/api/books/{book}", None),
     (&["POST"], "/api/chests", None),
     (&["PUT"], "/api/chests/{chest}", None),
     (&["PUT"], "/api/chests/{chest}/move", None),

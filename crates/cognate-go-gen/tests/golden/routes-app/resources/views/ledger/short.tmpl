@@ -1,3 +1,6 @@
-{{range $crew := (iter (get (get $ "crews") "items"))}}<p>{{out (php (get $crew "name"))}}</p>
+{{startSlot}}{{range $crew := (iter (get (get $ "crews") "items"))}}<p>{{out (php (get $crew "name"))}}</p>
 {{else}}<p>none</p>
 {{end}}{{if (jtruthy (notnone (get (get $ "crews") "elements")))}}{{range $paginator := (list (get $ "crews"))}}{{range $elements := (list (get (get $ "crews") "elements"))}}{{/*cognate-go:include views/vendor/pagination/tailwind.tmpl*/}}{{template "views/vendor/pagination/tailwind.tmpl" (scope $ "elements" $elements "paginator" $paginator)}}{{end}}{{end}}{{else}}{{range $paginator := (list (get $ "crews"))}}{{range $elements := (list (get (get $ "crews") "elements"))}}{{/*cognate-go:include views/vendor/pagination/simple-tailwind.tmpl*/}}{{template "views/vendor/pagination/simple-tailwind.tmpl" (scope $ "elements" $elements "paginator" $paginator)}}{{end}}{{end}}{{end}}
+<style>@media (max-width: 9px) { p { color: red } }</style>
+<p>crew@example.com @example @if($crews)</p>
+{{endView}}

@@ -946,11 +946,10 @@ pub async fn k_plain() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/new/kResource`.
 ///
-/// cognate: body not translated (not translated yet: read of a column a create() wasn't given).
-/// - read of a column a create() wasn't given at app/Http/Controllers/YardController.php:1023: `Keg::state`: null in PHP, the table's default here
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn k_resource() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\YardController@kResource isn't translated (see cognate/report.json)"))
+    let row = laravel::model::create!(Keg { name: "a".to_owned(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(row.id))?), "name": (crate::php::json_finite(&(row.name.clone()))?), "state": (()), "kind": (()) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\YardController@kReturned` (app/Http/Controllers/YardController.php:834).

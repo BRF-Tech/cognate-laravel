@@ -1,4 +1,4 @@
-{% from "components/layout.html" import x_layout %}{% call x_layout(title="New &amp; empty") %}
+{% filter php_ltrim %}{% from "components/layout.html" import x_layout %}{% call x_layout(title="New &amp; empty") %}
     {% if (php_errors("any"))|php_truthy %}        <p>{{ (php_errors("count"))|php }}: {{ (php_errors("first"))|php }}</p>
         <ul>
             {% for error in (php_errors("all"))|php_values %}                <li>{{ (error)|php }}</li>
@@ -18,4 +18,4 @@
             {% endfor %}        </select>
         {% if (php_errors("has", "kind"))|php_truthy %}            <span>{{ (php_errors("first", "kind"))|php }}</span>
         {% endif %}    </form>
-{% endcall %}
+{% endcall %}{% endfilter %}

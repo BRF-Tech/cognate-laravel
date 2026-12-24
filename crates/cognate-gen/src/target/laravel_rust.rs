@@ -4223,6 +4223,7 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
     match handler.map(|h| &h.body) {
         Some(Body::Translated(t)) => {
             let mut args = Vec::new();
+            let mut read = Vec::new();
             for p in &t.params {
                 match p {
                     HParam::Params(list) => {
@@ -4273,6 +4274,7 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
                             }
                             vals.push(var);
                         }
+                        read.extend(vals.iter().cloned());
                         if vals.len() == 1 {
                             args.push(format!("Params({})", vals[0]));
                         } else {
@@ -4285,6 +4287,9 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
                     // A handler that logs in or out takes the request too.
                     HParam::Guard { .. } => {}
                     HParam::Valid { .. } | HParam::Request { .. } => {
+                        for var in &read {
+                            let _ = writeln!(s, "        let _ = {var};");
+                        }
                         let _ = writeln!(
                             s,
                             "        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.\n        return Err({});",

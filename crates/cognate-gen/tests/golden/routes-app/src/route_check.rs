@@ -177,7 +177,7 @@ fn cache_headers(facts: &RequestFacts, checked: bool, response: &mut Response) {
         );
         let status = response.status().as_u16();
         crate::php::php_empty_headers(status, response.headers_mut());
-        crate::php::php_cookie_expiry(crate::clock::now().as_second(), response.headers_mut());
+        crate::php::php_cookies(crate::clock::now().as_second(), response.headers_mut());
     }
 }
 
@@ -866,6 +866,18 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["PATCH"], "/api/barges/{barge}/seal", None, Owner::Route("PATCH api/barges/{barge}/seal")),
     (&["PATCH"], "/api/barges/{barge}/tons/{tons}", None, Owner::Route("PATCH api/barges/{barge}/tons/{tons}")),
     (&["GET", "HEAD"], "/api/books", None, Owner::Route("GET|HEAD api/books")),
+    (&["POST"], "/api/books", None, Owner::Route("POST api/books")),
+    (&["POST"], "/api/books/bound", None, Owner::Route("POST api/books/bound")),
+    (&["PATCH"], "/api/books/bound", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_books_bound)),
+    (&["POST"], "/api/books/branch", None, Owner::Route("POST api/books/branch")),
+    (&["PATCH"], "/api/books/branch", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_books_branch)),
+    (&["POST"], "/api/books/given", None, Owner::Route("POST api/books/given")),
+    (&["PATCH"], "/api/books/given", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_books_given)),
+    (&["POST"], "/api/books/page", None, Owner::Route("POST api/books/page")),
+    (&["PATCH"], "/api/books/page", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_books_page)),
+    (&["POST"], "/api/books/plain", None, Owner::Route("POST api/books/plain")),
+    (&["PATCH"], "/api/books/plain", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_books_plain)),
+    (&["PATCH"], "/api/books/{book}", None, Owner::Route("PATCH api/books/{book}")),
     (&["POST"], "/api/chests", None, Owner::Route("POST api/chests")),
     (&["PUT"], "/api/chests/{chest}", None, Owner::Route("PUT api/chests/{chest}")),
     (&["PUT"], "/api/chests/{chest}/move", None, Owner::Route("PUT api/chests/{chest}/move")),

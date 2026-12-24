@@ -44,6 +44,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.big_integer("shelf_id").nullable();
             table.string("title");
             table.big_integer("pages");
+            table.big_integer("copies").default(1);
+            table.string("stock").default("in");
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
         })

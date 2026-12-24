@@ -2782,39 +2782,44 @@ func MassControllerUpdateinlineRow(r *web.Request, params []string) *web.Respons
 	_ = cognate_sent_cognate_input1
 	cognate_go4 := db.Values{}
 	cognate_go5 := false
-	cognate_go7 := php.InputExact[string](cognateInput1, "name", false)
-	cognate_go4["name"] = cognate_go7
-	cognate_go5 = cognate_go5 || cognate_go7 != row.Name
-	cognate_go8 := php.JSONHas(cognate_sent_cognate_input1, "kind")
-	cognate_go9 := row.Kind
-	if cognate_go8 {
-		cognate_go10 := php.InputExactPtr[string](cognateInput1, "kind", false)
-		cognate_go4["kind"] = cognate_go10
-		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go10, row.Kind)
-		cognate_go9 = cognate_go10
+	cognate_go6 := php.JSONHas(cognate_sent_cognate_input1, "name")
+	cognate_go7 := row.Name
+	if cognate_go6 {
+		cognate_go8 := php.InputExact[string](cognateInput1, "name", false)
+		cognate_go4["name"] = cognate_go8
+		cognate_go5 = cognate_go5 || cognate_go8 != row.Name
+		cognate_go7 = cognate_go8
 	}
-	cognate_go11 := php.JSONHas(cognate_sent_cognate_input1, "qty")
-	cognate_go12 := row.Qty
-	if cognate_go11 {
-		cognate_go13, err := php.ToI32(php.InputExact[int64](cognateInput1, "qty", false))
+	cognate_go9 := php.JSONHas(cognate_sent_cognate_input1, "kind")
+	cognate_go10 := row.Kind
+	if cognate_go9 {
+		cognate_go11 := php.InputExactPtr[string](cognateInput1, "kind", false)
+		cognate_go4["kind"] = cognate_go11
+		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go11, row.Kind)
+		cognate_go10 = cognate_go11
+	}
+	cognate_go12 := php.JSONHas(cognate_sent_cognate_input1, "qty")
+	cognate_go13 := row.Qty
+	if cognate_go12 {
+		cognate_go14, err := php.ToI32(php.InputExact[int64](cognateInput1, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
-		cognate_go14 := cognate_go13
-		cognate_go4["qty"] = cognate_go14
-		cognate_go5 = cognate_go5 || cognate_go14 != row.Qty
-		cognate_go12 = cognate_go14
+		cognate_go15 := cognate_go14
+		cognate_go4["qty"] = cognate_go15
+		cognate_go5 = cognate_go5 || cognate_go15 != row.Qty
+		cognate_go13 = cognate_go15
 	}
 	if cognate_go5 {
-		cognate_go15 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4["updated_at"] = cognate_go15
+		cognate_go16 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4["updated_at"] = cognate_go16
 		if _, err := model.Query[models.Keg]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)
 		}
 		row.Name = cognate_go7
-		row.Kind = cognate_go9
-		row.Qty = cognate_go12
-		row.UpdatedAt = php.FromDB(cognate_go15)
+		row.Kind = cognate_go10
+		row.Qty = cognate_go13
+		row.UpdatedAt = php.FromDB(cognate_go16)
 	}
 	return php.JSONResponse(row, 200)
 }
@@ -2914,41 +2919,46 @@ func MassControllerUpdateopenRow(r *web.Request, params []string) *web.Response 
 	_ = cognate_sent_data
 	cognate_go4 := db.Values{}
 	cognate_go5 := false
-	cognate_go7 := php.InputColumn[string](data, "name", false)
-	cognate_go4["name"] = cognate_go7
-	cognate_go5 = cognate_go5 || cognate_go7 != row.Name
-	cognate_go8 := php.JSONHas(cognate_sent_data, "kind")
-	cognate_go9 := row.Kind
-	if cognate_go8 {
-		cognate_go10 := php.InputColumnPtr[string](data, "kind", false)
-		cognate_go4["kind"] = cognate_go10
-		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go10, row.Kind)
-		cognate_go9 = cognate_go10
+	cognate_go6 := php.JSONHas(cognate_sent_data, "name")
+	cognate_go7 := row.Name
+	if cognate_go6 {
+		cognate_go8 := php.InputColumn[string](data, "name", false)
+		cognate_go4["name"] = cognate_go8
+		cognate_go5 = cognate_go5 || cognate_go8 != row.Name
+		cognate_go7 = cognate_go8
 	}
-	cognate_go11 := php.JSONHas(cognate_sent_data, "ok")
-	cognate_go12 := row.Ok
-	if cognate_go11 {
-		cognate_go13 := php.InputColumn[bool](data, "ok", false)
-		cognate_go4["ok"] = cognate_go13
-		cognate_go5 = cognate_go5 || cognate_go13 != row.Ok
-		cognate_go12 = cognate_go13
+	cognate_go9 := php.JSONHas(cognate_sent_data, "kind")
+	cognate_go10 := row.Kind
+	if cognate_go9 {
+		cognate_go11 := php.InputColumnPtr[string](data, "kind", false)
+		cognate_go4["kind"] = cognate_go11
+		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go11, row.Kind)
+		cognate_go10 = cognate_go11
+	}
+	cognate_go12 := php.JSONHas(cognate_sent_data, "ok")
+	cognate_go13 := row.Ok
+	if cognate_go12 {
+		cognate_go14 := php.InputColumn[bool](data, "ok", false)
+		cognate_go4["ok"] = cognate_go14
+		cognate_go5 = cognate_go5 || cognate_go14 != row.Ok
+		cognate_go13 = cognate_go14
 	}
 	if cognate_go5 {
-		cognate_go14 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4["updated_at"] = cognate_go14
+		cognate_go15 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4["updated_at"] = cognate_go15
 		if _, err := model.Query[models.Keg]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)
 		}
 		row.Name = cognate_go7
-		row.Kind = cognate_go9
-		row.Ok = cognate_go12
-		row.UpdatedAt = php.FromDB(cognate_go14)
+		row.Kind = cognate_go10
+		row.Ok = cognate_go13
+		row.UpdatedAt = php.FromDB(cognate_go15)
 	}
-	cognate_go15, err := php.Find[models.Keg](db.Writer(r), (row).ID)
+	cognate_go16, err := php.Find[models.Keg](db.Writer(r), (row).ID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(cognate_go15, 200)
+	return php.JSONResponse(cognate_go16, 200)
 }
 
 // MassControllerUpdateplainRow is PHP's `App\Http\Controllers\MassController@updateplainRow` (app/Http/Controllers/MassController.php:223).

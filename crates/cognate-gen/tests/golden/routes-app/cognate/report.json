@@ -21,10 +21,10 @@
     }
   },
   "summary": {
-    "units": 225,
+    "units": 241,
     "by_status": {
-      "generated": 209,
-      "partial": 16
+      "generated": 217,
+      "partial": 24
     },
     "by_kind": {
       "config": {
@@ -37,11 +37,11 @@
         "generated": 1
       },
       "handler": {
-        "generated": 86,
-        "partial": 10
+        "generated": 89,
+        "partial": 14
       },
       "input": {
-        "generated": 16
+        "generated": 17
       },
       "lang": {
         "generated": 2
@@ -53,21 +53,23 @@
         "generated": 9
       },
       "route": {
-        "generated": 91,
-        "partial": 6
+        "generated": 94,
+        "partial": 10
       },
       "service": {
-        "generated": 1
+        "generated": 2
       }
     }
   },
   "routes": {
-    "total": 97,
-    "registered": 97,
-    "complete": 91,
+    "total": 104,
+    "registered": 104,
+    "complete": 94,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
+      "not translated yet: condition that isn't a boolean": 1,
+      "not translated yet: read of a column a create() wasn't given": 3,
       "not translated yet: read of a model PHP soft-deletes that may show deleted rows": 1,
       "not translated yet: route parameter of an unsupported type": 1,
       "not translated yet: route parameters that don't equal the route's by position": 2,
@@ -76,10 +78,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 96,
-    "methods_translated": 92,
-    "expressions_total": 795,
-    "expressions_translated": 756
+    "methods_total": 103,
+    "methods_translated": 95,
+    "expressions_total": 905,
+    "expressions_translated": 801
   },
   "lang": {
     "locales": [
@@ -133,7 +135,7 @@
       "file": "src/models/book.rs",
       "source": "app/Models/Book.php",
       "details": {
-        "fields": 6,
+        "fields": 8,
         "relations": 1
       }
     },
@@ -1236,6 +1238,18 @@
     },
     {
       "kind": "route",
+      "id": "route:PATCH api/books/{book}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:57",
+      "details": {
+        "body": "translated",
+        "diff_key": "PATCH api/books/{book}",
+        "php": "App\\Http\\Controllers\\BookIntakeController@change"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:PATCH api/shelves/{shelf}",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -1244,6 +1258,90 @@
         "body": "translated",
         "diff_key": "PATCH api/shelves/{shelf}",
         "php": "App\\Http\\Controllers\\ShelfController@rename"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/books",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/books",
+        "php": "App\\Http\\Controllers\\BookIntakeController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/books/bound",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:36",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/books/bound",
+        "php": "App\\Http\\Controllers\\BookIntakeController@bound"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/books/branch",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:26",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/books/branch",
+        "php": "App\\Http\\Controllers\\BookIntakeController@branch"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/books/given",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:43",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/books/given",
+        "php": "App\\Http\\Controllers\\BookIntakeController@given"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/books/page",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:50",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/books/page",
+        "php": "App\\Http\\Controllers\\BookIntakeController@page"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/books/plain",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:19",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/books/plain",
+        "php": "App\\Http\\Controllers\\BookIntakeController@plain"
       }
     },
     {
@@ -1531,6 +1629,141 @@
       "details": {
         "expressions": 21,
         "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookIntakeController@bound",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column a create() wasn't given"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column a create() wasn't given",
+          "location": "app/Http/Controllers/BookIntakeController.php:40",
+          "evidence": "`Book::stock`: null in PHP, the table's default here"
+        }
+      ],
+      "file": "src/http/handlers/book_intake_controller.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:36",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookIntakeController@branch",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: condition that isn't a boolean"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "condition that isn't a boolean",
+          "location": "app/Http/Controllers/BookIntakeController.php:29",
+          "evidence": "PHP truthiness of a non-boolean value"
+        }
+      ],
+      "file": "src/http/handlers/book_intake_controller.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:26",
+      "details": {
+        "expressions": 20,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookIntakeController@change",
+      "status": "generated",
+      "file": "src/http/handlers/book_intake_controller.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:57",
+      "details": {
+        "expressions": 16,
+        "expressions_translated": 16,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookIntakeController@given",
+      "status": "generated",
+      "file": "src/http/handlers/book_intake_controller.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:43",
+      "details": {
+        "expressions": 19,
+        "expressions_translated": 19,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookIntakeController@page",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column a create() wasn't given"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column a create() wasn't given",
+          "location": "app/Http/Controllers/BookIntakeController.php:54",
+          "evidence": "`Book::copies`: null in PHP, the table's default here"
+        }
+      ],
+      "file": "src/http/handlers/book_intake_controller.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:50",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookIntakeController@plain",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column a create() wasn't given"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column a create() wasn't given",
+          "location": "app/Http/Controllers/BookIntakeController.php:23",
+          "evidence": "`Book::copies`: null in PHP, the table's default here"
+        }
+      ],
+      "file": "src/http/handlers/book_intake_controller.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:19",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BookIntakeController@store",
+      "status": "generated",
+      "file": "src/http/handlers/book_intake_controller.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:12",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
         "methods": 1,
         "methods_translated": 1
       }
@@ -2840,6 +3073,19 @@
     },
     {
       "kind": "input",
+      "id": "input:BookIntakeChangeInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-16` (fixture at 2026-12-24): anyone"
+      ],
+      "file": "src/http/inputs/book_intake_controller_inputs.rs",
+      "source": "app/Http/Controllers/BookIntakeController.php:59",
+      "details": {
+        "fields": 3
+      }
+    },
+    {
+      "kind": "input",
       "id": "input:ChestMoveInput",
       "status": "generated",
       "reasons": [
@@ -3006,6 +3252,19 @@
       }
     },
     {
+      "kind": "service",
+      "id": "service:App\\Enums\\Stock",
+      "status": "generated",
+      "file": "src/services/enums.rs",
+      "source": "app/Enums/Stock.php:5",
+      "details": {
+        "expressions": 0,
+        "expressions_translated": 0,
+        "methods": 0,
+        "methods_translated": 0
+      }
+    },
+    {
       "kind": "exceptions",
       "id": "exceptions:bootstrap/app.php",
       "status": "generated",
@@ -3086,6 +3345,13 @@
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-23"
+    },
+    {
+      "unit": "input:BookIntakeChangeInput",
+      "decision": "D-16",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24"
     },
     {
       "unit": "input:ChestMoveInput",
@@ -3200,6 +3466,12 @@
       "first": "app/Http/Controllers/LedgerController.php:97"
     },
     {
+      "class": "not_yet",
+      "construct": "read of a column a create() wasn't given",
+      "count": 3,
+      "first": "app/Http/Controllers/BookIntakeController.php:40"
+    },
+    {
       "class": "no_equivalent",
       "construct": "a route PHP orders differently from the generated app's router",
       "count": 2,
@@ -3210,6 +3482,12 @@
       "construct": "route parameters that don't equal the route's by position",
       "count": 2,
       "first": "app/Http/Controllers/ParamsController.php:13"
+    },
+    {
+      "class": "not_yet",
+      "construct": "condition that isn't a boolean",
+      "count": 1,
+      "first": "app/Http/Controllers/BookIntakeController.php:29"
     },
     {
       "class": "not_yet",
@@ -3250,6 +3528,7 @@
     "decision `D-8` (fixture at 2026-12-23) lets anyone submit `input:BargeRigInput`: an explicit human answer, never a default",
     "decision `D-7` (fixture at 2026-12-23) lets anyone submit `input:BargeSealInput`: an explicit human answer, never a default",
     "decision `D-6` (fixture at 2026-12-23) lets anyone submit `input:BargeWeighInput`: an explicit human answer, never a default",
+    "decision `D-16` (fixture at 2026-12-24) lets anyone submit `input:BookIntakeChangeInput`: an explicit human answer, never a default",
     "decision `D-12` (fixture at 2026-12-23) lets anyone submit `input:ChestStoreInput`: an explicit human answer, never a default",
     "decision `D-13` (fixture at 2026-12-23) lets anyone submit `input:ChestUpdateInput`: an explicit human answer, never a default",
     "decision `D-14` (fixture at 2026-12-23) lets anyone submit `input:ChestMoveInput`: an explicit human answer, never a default",

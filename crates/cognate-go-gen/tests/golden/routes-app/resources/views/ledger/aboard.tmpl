@@ -1,2 +1,2 @@
-{{range $crew := (iter (get (get $ "barge") "crews"))}}<p>{{out (php (get $crew "name"))}}</p>
-{{end}}
+{{startSlot}}{{range $crew := (iter (get (get $ "barge") "crews"))}}<p>{{out (php (get $crew "name"))}}</p>
+{{end}}{{endView}}

@@ -1258,18 +1258,18 @@ pub async fn updateinline_row(mut request: laravel::http::Request) -> laravel::R
     let cognate_input1 = crate::http::rules::validate::<crate::http::inputs::mass_controller_inputs::MassUpdateinlineRowInput>(&mut request, &[]).await?;
     let cognate_sent_cognate_input1 = cognate_input1.all()?;
     {
-        let cognate_v0 = crate::http::rules::text("name", cognate_input1.index("name")?)?;
+        let cognate_v0 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "name") { Some(crate::http::rules::text("name", cognate_input1.index("name")?)?) } else { None };
         let cognate_v1 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "kind") { Some(crate::http::rules::opt_text("kind", cognate_input1.index("kind")?)?) } else { None };
         let cognate_v2 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::int("qty", cognate_input1.index("qty")?)?)?) } else { None };
-        if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) {
+        if cognate_v0.clone().is_some_and(|cognate_v| cognate_v != row.name) || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
+            if let Some(cognate_v) = &cognate_v0 { cognate_update = cognate_update.name(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
             cognate_update = cognate_update.updated_at(cognate_now.clone());
             cognate_update.await?;
-            row.name = cognate_v0;
+            if let Some(cognate_v) = cognate_v0 { row.name = cognate_v; }
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
             if let Some(cognate_v) = cognate_v2 { row.qty = cognate_v; }
             row.updated_at = cognate_now;
@@ -1324,18 +1324,18 @@ pub async fn updateopen_row(mut request: laravel::http::Request) -> laravel::Res
     let data = crate::http::rules::validate::<crate::http::inputs::mass_controller_inputs::MassUpdateopenRowInput>(&mut request, &[]).await?;
     let cognate_sent_data = data.all()?;
     {
-        let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?;
+        let cognate_v0 = if crate::php::json_has(&cognate_sent_data.clone(), "name") { Some(crate::http::rules::text("name", data.index("name")?)?) } else { None };
         let cognate_v1 = if crate::php::json_has(&cognate_sent_data.clone(), "kind") { Some(crate::http::rules::opt_text("kind", data.index("kind")?)?) } else { None };
         let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
-        if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
+        if cognate_v0.clone().is_some_and(|cognate_v| cognate_v != row.name) || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
+            if let Some(cognate_v) = &cognate_v0 { cognate_update = cognate_update.name(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.ok(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
             cognate_update = cognate_update.updated_at(cognate_now.clone());
             cognate_update.await?;
-            row.name = cognate_v0;
+            if let Some(cognate_v) = cognate_v0 { row.name = cognate_v; }
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
             if let Some(cognate_v) = cognate_v2 { row.ok = cognate_v; }
             row.updated_at = cognate_now;

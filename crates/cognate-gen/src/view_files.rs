@@ -625,10 +625,11 @@ fn a_release_before_13_8_preloads_a_chunks_own_imports() {
 /// The first of the app's own files that names `class` and calls one of `methods`: "`m()` in f".
 fn app_calls(facts: &Facts, class: &str, methods: &[&str]) -> Option<String> {
     app_code(facts, |rel, text| {
-        let called = |m: &&&str| {
-            text.contains(&format!("::{m}(")) || text.contains(&format!("->{m}("))
-        };
-        let method = text.contains(class).then(|| methods.iter().find(called))??;
+        let called =
+            |m: &&&str| text.contains(&format!("::{m}(")) || text.contains(&format!("->{m}("));
+        let method = text
+            .contains(class)
+            .then(|| methods.iter().find(called))??;
         Some(format!("`{method}()` in {rel}"))
     })
 }

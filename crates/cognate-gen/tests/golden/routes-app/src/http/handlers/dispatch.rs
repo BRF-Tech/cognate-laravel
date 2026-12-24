@@ -20,6 +20,116 @@ fn segment<'a>(segments: &'a HashMap<String, String>, name: &str) -> &'a str {
     segments.get(name).map_or("", String::as_str)
 }
 
+/// The PHP route `dispatch_books_bound` answers a request with (`PATCH api/books/{book}`), or none.
+pub fn select_dispatch_books_bound(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("PATCH api/books/{book}")
+}
+
+/// `/books/bound`: `PATCH api/books/{book}`.
+pub async fn dispatch_books_bound() -> laravel::Result<Response> {
+    let chosen = select_dispatch_books_bound("", &|name: &str| { let _ = name; String::new() });
+    // PATCH api/books/{book}
+    if chosen == Some("PATCH api/books/{book}") {
+        let Ok(p1) = "bound".parse::<i64>() else {
+            return Err(laravel::abort(404));
+        };
+        let _ = p1;
+        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
+        return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_books_branch` answers a request with (`PATCH api/books/{book}`), or none.
+pub fn select_dispatch_books_branch(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("PATCH api/books/{book}")
+}
+
+/// `/books/branch`: `PATCH api/books/{book}`.
+pub async fn dispatch_books_branch() -> laravel::Result<Response> {
+    let chosen = select_dispatch_books_branch("", &|name: &str| { let _ = name; String::new() });
+    // PATCH api/books/{book}
+    if chosen == Some("PATCH api/books/{book}") {
+        let Ok(p1) = "branch".parse::<i64>() else {
+            return Err(laravel::abort(404));
+        };
+        let _ = p1;
+        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
+        return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_books_given` answers a request with (`PATCH api/books/{book}`), or none.
+pub fn select_dispatch_books_given(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("PATCH api/books/{book}")
+}
+
+/// `/books/given`: `PATCH api/books/{book}`.
+pub async fn dispatch_books_given() -> laravel::Result<Response> {
+    let chosen = select_dispatch_books_given("", &|name: &str| { let _ = name; String::new() });
+    // PATCH api/books/{book}
+    if chosen == Some("PATCH api/books/{book}") {
+        let Ok(p1) = "given".parse::<i64>() else {
+            return Err(laravel::abort(404));
+        };
+        let _ = p1;
+        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
+        return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_books_page` answers a request with (`PATCH api/books/{book}`), or none.
+pub fn select_dispatch_books_page(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("PATCH api/books/{book}")
+}
+
+/// `/books/page`: `PATCH api/books/{book}`.
+pub async fn dispatch_books_page() -> laravel::Result<Response> {
+    let chosen = select_dispatch_books_page("", &|name: &str| { let _ = name; String::new() });
+    // PATCH api/books/{book}
+    if chosen == Some("PATCH api/books/{book}") {
+        let Ok(p1) = "page".parse::<i64>() else {
+            return Err(laravel::abort(404));
+        };
+        let _ = p1;
+        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
+        return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_books_plain` answers a request with (`PATCH api/books/{book}`), or none.
+pub fn select_dispatch_books_plain(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("PATCH api/books/{book}")
+}
+
+/// `/books/plain`: `PATCH api/books/{book}`.
+pub async fn dispatch_books_plain() -> laravel::Result<Response> {
+    let chosen = select_dispatch_books_plain("", &|name: &str| { let _ = name; String::new() });
+    // PATCH api/books/{book}
+    if chosen == Some("PATCH api/books/{book}") {
+        let Ok(p1) = "plain".parse::<i64>() else {
+            return Err(laravel::abort(404));
+        };
+        let _ = p1;
+        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
+        return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
+    }
+    Err(crate::route_check::not_found())
+}
+
 /// The PHP route `dispatch_route_methods_anchors_anchor` answers a request with (`GET|HEAD route-methods/anchors/{anchor}`, then `GET|HEAD route-methods/anchors/{word}`), or none.
 pub fn select_dispatch_route_methods_anchors_anchor(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
     static S1_ANCHOR: LazyLock<Regex> =

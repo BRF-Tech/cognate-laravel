@@ -1,4 +1,4 @@
-{{/*cognate-go:component views/components/layout.tmpl*/}}{{startSlot}}
+{{startSlot}}{{/*cognate-go:component views/components/layout.tmpl*/}}{{startSlot}}
     {{if (jtruthy (phpTruthy (errors "any")))}}        <p>{{out (php (errors "count"))}}: {{out (php (errors "first"))}}</p>
         <ul>
             {{range $error := (iter (errors "all"))}}                <li>{{out (php $error)}}</li>
@@ -18,4 +18,4 @@
             {{end}}        </select>
         {{if (jtruthy (phpTruthy (errors "has" "kind")))}}            <span>{{out (php (errors "first" "kind"))}}</span>
         {{end}}    </form>
-{{component "views/components/layout.tmpl" "title" "New &amp; empty"}}
+{{component "views/components/layout.tmpl" "title" "New &amp; empty"}}{{endView}}

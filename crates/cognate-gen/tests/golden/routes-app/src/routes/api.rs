@@ -26,6 +26,30 @@ pub fn routes(route: &mut Router) {
     route.patch("/barges/{barge}/tons/{tons}", handlers::barge_controller::weigh);
     // GET|HEAD api/books
     route.get("/books", handlers::shelf_controller::books);
+    // POST api/books
+    route.post("/books", handlers::book_intake_controller::store);
+    // POST api/books/bound
+    route.post("/books/bound", handlers::book_intake_controller::bound);
+    // PATCH api/books/{book}
+    route.patch("/books/bound", handlers::dispatch::dispatch_books_bound);
+    // POST api/books/branch
+    route.post("/books/branch", handlers::book_intake_controller::branch);
+    // PATCH api/books/{book}
+    route.patch("/books/branch", handlers::dispatch::dispatch_books_branch);
+    // POST api/books/given
+    route.post("/books/given", handlers::book_intake_controller::given);
+    // PATCH api/books/{book}
+    route.patch("/books/given", handlers::dispatch::dispatch_books_given);
+    // POST api/books/page
+    route.post("/books/page", handlers::book_intake_controller::page);
+    // PATCH api/books/{book}
+    route.patch("/books/page", handlers::dispatch::dispatch_books_page);
+    // POST api/books/plain
+    route.post("/books/plain", handlers::book_intake_controller::plain);
+    // PATCH api/books/{book}
+    route.patch("/books/plain", handlers::dispatch::dispatch_books_plain);
+    // PATCH api/books/{book}
+    route.patch("/books/{book}", handlers::book_intake_controller::change);
     // POST api/chests
     route.post("/chests", handlers::chest_controller::store);
     // PUT api/chests/{chest}

@@ -16,6 +16,8 @@ type Book struct {
 	ShelfId          *int64     `db:"shelf_id"`
 	Title            string     `db:"title"`
 	Pages            int64      `db:"pages"`
+	Copies           int64      `db:"copies,default"`
+	Stock            string     `db:"stock,default"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
 	Shelf            *Shelf     `model:"belongs_to,foreign_key=shelf_id,owner_key=id"`
@@ -49,6 +51,8 @@ func (m Book) PHPArray() php.Object {
 	out = append(out, php.Pair{Key: "shelf_id", Value: m.ShelfId})
 	out = append(out, php.Pair{Key: "title", Value: m.Title})
 	out = append(out, php.Pair{Key: "pages", Value: m.Pages})
+	out = append(out, php.Pair{Key: "copies", Value: m.Copies})
+	out = append(out, php.Pair{Key: "stock", Value: m.Stock})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
 	for _, name := range m.cognate_goLoaded {

@@ -26,10 +26,10 @@
   "summary": {
     "units": 322,
     "by_status": {
-      "generated": 177,
+      "generated": 179,
       "kept-in-PHP": 1,
       "needs_decision": 2,
-      "partial": 142
+      "partial": 140
     },
     "by_kind": {
       "error_pages": {
@@ -42,8 +42,8 @@
         "generated": 4
       },
       "handler": {
-        "generated": 78,
-        "partial": 68
+        "generated": 79,
+        "partial": 67
       },
       "input": {
         "needs_decision": 2
@@ -57,15 +57,15 @@
         "partial": 5
       },
       "route": {
-        "generated": 78,
-        "partial": 68
+        "generated": 79,
+        "partial": 67
       }
     }
   },
   "routes": {
     "total": 146,
     "registered": 146,
-    "complete": 78,
+    "complete": 79,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
@@ -80,7 +80,7 @@
       "not translated yet: laravel-go: loading a relation of this kind": 1,
       "not translated yet: laravel-go: the PHP runtime operation `cloned` (AppE::Php)": 1,
       "not translated yet: laravel-go: with() of a relation of this kind": 1,
-      "not translated yet: read of a column a create() wasn't given": 3,
+      "not translated yet: read of a column a create() wasn't given": 2,
       "not translated yet: write of a column the model doesn't map": 5,
       "not translated yet: write of a value of another type than its column": 1,
       "not translated yet: write of a value that isn't text into a JSON column without a cast": 1,
@@ -90,9 +90,9 @@
   },
   "coverage": {
     "methods_total": 148,
-    "methods_translated": 80,
+    "methods_translated": 81,
     "expressions_total": 2284,
-    "expressions_translated": 1285
+    "expressions_translated": 1295
   },
   "units": [
     {
@@ -1703,13 +1703,10 @@
     {
       "kind": "route",
       "id": "route:POST api/new/kResource",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/new/kResource",
         "php": "App\\Http\\Controllers\\YardController@kResource"
       }
@@ -3347,25 +3344,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\YardController@kResource",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: read of a column a create() wasn't given"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "read of a column a create() wasn't given",
-          "location": "app/Http/Controllers/YardController.php:1023",
-          "evidence": "`Keg::state`: null in PHP, the table's default here"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/yard_controller.go",
       "source": "app/Http/Controllers/YardController.php:1019",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0,
+        "expressions_translated": 10,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -5482,12 +5468,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "read of a column a create() wasn't given",
-      "count": 3,
-      "first": "app/Http/Controllers/YardController.php:1023"
-    },
-    {
-      "class": "not_yet",
       "construct": "write of a value that isn't text into a JSON column without a cast",
       "count": 3,
       "first": "app/Http/Controllers/YardController.php:313"
@@ -5533,6 +5513,12 @@
       "construct": "laravel-go: with() of a relation of this kind",
       "count": 2,
       "first": "app/Http/Controllers/YardController.php:1110"
+    },
+    {
+      "class": "not_yet",
+      "construct": "read of a column a create() wasn't given",
+      "count": 2,
+      "first": "app/Http/Controllers/YardController.php:1030"
     },
     {
       "class": "not_yet",

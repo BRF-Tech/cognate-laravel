@@ -1,4 +1,4 @@
-{{startSlot}}
+{{startSlot}}{{startSlot}}
         <a href="{{out (php (route "/ledger/{page}" (dict) (dict "page" (arith "+" (get $ "page") 1) "tab" "a b" "q" "x&y")))}}">Next</a>
     {{$x_slot_side := endSlot}}{{/*cognate-go:component views/components/layout.tmpl*/}}{{startSlot}}
      
@@ -8,4 +8,4 @@
         Slots <b>keep</b> their HTML, {{out (php "<not this>")}}.
     {{component "views/components/note.tmpl" "kind" "plain"}}    <a href="{{out (php (route "/ledger/{page}" (dict) (list (get $ "page"))))}}">This</a>
     <a href="{{out (php (url "/ledger-form"))}}">Form</a>
-{{component "views/components/layout.tmpl" "title" (get $ "title") "wide" true "side" $x_slot_side}}
+{{component "views/components/layout.tmpl" "title" (get $ "title") "wide" true "side" $x_slot_side}}{{endView}}

@@ -1,4 +1,4 @@
-{{if (jtruthy (phpTruthy (get (get $ "paginator") "has_pages")))}}    <nav role="navigation" aria-label="{{out (php (trans "Pagination Navigation"))}}">
+{{startSlot}}{{if (jtruthy (phpTruthy (get (get $ "paginator") "has_pages")))}}    <nav role="navigation" aria-label="{{out (php (trans "Pagination Navigation"))}}">
 
         <div class="flex gap-2 items-center justify-between sm:hidden">
 
@@ -81,4 +81,4 @@
             </div>
         </div>
     </nav>
-{{end}}
+{{end}}{{endView}}

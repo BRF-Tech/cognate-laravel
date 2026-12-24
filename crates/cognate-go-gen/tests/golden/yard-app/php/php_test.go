@@ -2359,19 +2359,20 @@ func TestAnEmptyAnswerHasNoContentType(t *testing.T) {
 	}
 }
 
-func TestACookieWithMaxAgeGetsSymfonysExpires(t *testing.T) {
+func TestACookieIsWrittenAsSymfonyWritesIt(t *testing.T) {
 	now := time.Date(2024, 3, 30, 10, 0, 0, 0, time.UTC)
 	for _, c := range [][2]string{
-		{"a=b; Path=/; Max-Age=7200", "a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Path=/; Max-Age=7200"},
-		{"a=; Max-Age=0; Path=/", "a=; expires=Fri, 31 Mar 2023 09:59:59 GMT; Max-Age=0; Path=/"},
-		{"a=max-age=5; Path=/", "a=max-age=5; Path=/"},
-		{"a=b; Expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=1", "a=b; Expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=1"},
+		{
+			"a=b; Path=/; Domain=a.test; Max-Age=7200; HttpOnly; Secure; SameSite=Lax",
+			"a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=7200; path=/; domain=a.test; secure; httponly; samesite=lax",
+		},
+		{"a=; Max-Age=0; Path=/", "a=; expires=Fri, 31 Mar 2023 09:59:59 GMT; Max-Age=0; path=/"},
+		{"a=max-age=5; Path=/", "a=max-age=5; path=/"},
+		{"a=b; Max-Age=1; Expires=Sat, 30 Mar 2024 12:00:00 GMT", "a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=1"},
+		{"a=b; Priority=High", "a=b; Priority=High"},
 	} {
-		cookie, want := c[0], c[1]
-		h := http.Header{"Set-Cookie": {cookie}}
-		CookieExpiry(h, now)
-		if got := h.Get("Set-Cookie"); got != want {
-			t.Errorf("%s: %s, not %s", cookie, got, want)
+		if got := phpCookie(c[0], now); got != c[1] {
+			t.Errorf("%s: %s, not %s", c[0], got, c[1])
 		}
 	}
 }

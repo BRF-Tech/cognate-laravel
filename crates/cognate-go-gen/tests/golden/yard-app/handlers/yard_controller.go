@@ -1812,11 +1812,18 @@ func YardControllerKPlain(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/new/kResource`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column a create() wasn't given).
-// - read of a column a create() wasn't given at app/Http/Controllers/YardController.php:1023
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerKResource(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "a"
+	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go4, err := php.Create[models.Keg](r, "kegs", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go4
+	_ = row
+	return php.JSONResponse(php.Object{{Key: "id", Value: row.ID}, {Key: "name", Value: row.Name}, {Key: "state", Value: nil}, {Key: "kind", Value: nil}}, 200)
 }
 
 // YardControllerKReturned is PHP's `App\Http\Controllers\YardController@kReturned` (app/Http/Controllers/YardController.php:834).

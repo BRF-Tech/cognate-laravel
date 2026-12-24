@@ -470,7 +470,10 @@ pub fn trim_start(template: &str) -> String {
 
 /// The length of the `{% set name = value %}` that `template` starts with.
 fn prints_nothing(template: &str) -> Option<usize> {
-    let end = template.starts_with("{% set ").then(|| template.find("%}"))?? + 2;
+    let end = template
+        .starts_with("{% set ")
+        .then(|| template.find("%}"))??
+        + 2;
     let tag = &template[..end];
     // An odd quote: the `%}` found is inside a text.
     (tag.contains(" = ") && tag.matches('"').count().is_multiple_of(2)).then_some(end)
@@ -3053,7 +3056,10 @@ mod tests {
             convert("  @fonts\n<p>", &["fonts"]),
             kept("  {{ php_fonts() }}<p>")
         );
-        assert_eq!(convert("@fonts($x)", &["fonts"]).1, "@fonts with computed families");
+        assert_eq!(
+            convert("@fonts($x)", &["fonts"]).1,
+            "@fonts with computed families"
+        );
         // An escaped one loses the spaces before its parentheses.
         assert_eq!(
             convert("@@if ($x) @@media @@fonts @@@if\n", &["fonts"]),
@@ -3068,7 +3074,11 @@ mod tests {
         assert_eq!(convert("@hasStack('a')", &["hasstack"]).1, "@hasStack");
         assert_eq!(convert("@later", &["later"]).1, "@later");
         // Nothing known of the app: a word some release compiles isn't printed.
-        for (page, gap) in [("@hasStack('a')", true), ("@livewire('a')", true), ("@media", false)] {
+        for (page, gap) in [
+            ("@hasStack('a')", true),
+            ("@livewire('a')", true),
+            ("@media", false),
+        ] {
             assert_eq!(!super::convert(page).gaps.is_empty(), gap, "{page}");
         }
     }

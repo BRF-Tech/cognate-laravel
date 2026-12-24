@@ -1,4 +1,4 @@
-{% if (paginator["has_pages"])|php_truthy %}    <nav role="navigation" aria-label="{{ (php_trans("Pagination Navigation"))|php }}">
+{% filter php_ltrim %}{% if (paginator["has_pages"])|php_truthy %}    <nav role="navigation" aria-label="{{ (php_trans("Pagination Navigation"))|php }}">
 
         <div class="flex gap-2 items-center justify-between sm:hidden">
 
@@ -81,4 +81,4 @@
             </div>
         </div>
     </nav>
-{% endif %}
+{% endif %}{% endfilter %}

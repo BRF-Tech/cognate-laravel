@@ -1,4 +1,4 @@
-{% if (paginator["has_pages"])|php_truthy %}    <nav role="navigation" aria-label="{{ (php_trans("Pagination Navigation"))|php }}" class="flex gap-2 items-center justify-between">
+{% filter php_ltrim %}{% if (paginator["has_pages"])|php_truthy %}    <nav role="navigation" aria-label="{{ (php_trans("Pagination Navigation"))|php }}" class="flex gap-2 items-center justify-between">
 
         {% if (php_compare("<=", paginator["current_page"], 1))|php_truthy %}            <span class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-300 cursor-not-allowed leading-5 rounded-md dark:text-gray-300 dark:bg-gray-700 dark:border-gray-600">
                 {{ (php_trans("pagination.previous"))|php|safe }}
@@ -15,4 +15,4 @@
             </span>
         {% endif %}
     </nav>
-{% endif %}
+{% endif %}{% endfilter %}

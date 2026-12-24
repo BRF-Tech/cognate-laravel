@@ -1,2 +1,2 @@
-{{range $trashlet := (iter (get (get $ "holdlet") "trashlets"))}}<p>{{out (php (get $trashlet "id"))}}</p>
-{{end}}
+{{startSlot}}{{range $trashlet := (iter (get (get $ "holdlet") "trashlets"))}}<p>{{out (php (get $trashlet "id"))}}</p>
+{{end}}{{endView}}

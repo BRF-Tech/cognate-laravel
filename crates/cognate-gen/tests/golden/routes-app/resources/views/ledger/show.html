@@ -1,4 +1,4 @@
-{% set x_slot_side %}
+{% filter php_ltrim %}{% set x_slot_side %}
         <a href="{{ (php_route("/ledger/{page}", {}, {"page": php_arith("+", page, 1), "tab": "a b", "q": "x&y"}))|php }}">Next</a>
     {% endset %}{% from "components/layout.html" import x_layout %}{% call x_layout(title=title, wide=true, side=php_slot(x_slot_side)) %}
      
@@ -8,4 +8,4 @@
         Slots <b>keep</b> their HTML, {{ ("<not this>")|php }}.
     {% endcall %}    <a href="{{ (php_route("/ledger/{page}", {}, [page]))|php }}">This</a>
     <a href="{{ (url("/ledger-form"))|php }}">Form</a>
-{% endcall %}
+{% endcall %}{% endfilter %}

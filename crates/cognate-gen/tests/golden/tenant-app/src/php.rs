@@ -2499,68 +2499,97 @@ pub fn php_empty_headers(status: u16, headers: &mut laravel::http::HeaderMap) {
     }
 }
 
-/// Symfony's `Cookie::__toString` writes `expires` beside `Max-Age`; Laravel Rust's cookies (the
-/// session's, `XSRF-TOKEN`) have `Max-Age` alone. A cookie that has one without the other gets
-/// `expires`: `now` (Unix seconds) plus it, or a year and a second ago for one being deleted.
-pub fn php_cookie_expiry(now: i64, headers: &mut laravel::http::HeaderMap) {
+/// `Set-Cookie` as Symfony's `Cookie::__toString` writes it: its order and case of the attributes,
+/// and `expires` beside `Max-Age`, which Laravel Rust's cookies (the session's, `XSRF-TOKEN`) have
+/// alone: `now` (Unix seconds) plus it, or a year and a second ago for a cookie being deleted.
+pub fn php_cookies(now: i64, headers: &mut laravel::http::HeaderMap) {
     use laravel::http::{HeaderValue, header::SET_COOKIE};
-    let dated: Vec<HeaderValue> = headers
+    let written: Vec<HeaderValue> = headers
         .get_all(SET_COOKIE)
         .iter()
         .map(|cookie| {
             cookie
                 .to_str()
                 .ok()
-                .and_then(|text| cookie_with_expiry(now, text))
+                .and_then(|text| php_cookie(now, text))
                 .and_then(|text| HeaderValue::from_str(&text).ok())
                 .unwrap_or_else(|| cookie.clone())
         })
         .collect();
     headers.remove(SET_COOKIE);
-    for cookie in dated {
+    for cookie in written {
         headers.append(SET_COOKIE, cookie);
     }
 }
 
-fn cookie_with_expiry(now: i64, cookie: &str) -> Option<String> {
-    let attribute = |wanted: &str| {
-        cookie.split(';').skip(1).find_map(|part| {
-            let (name, value) = part.split_once('=').unwrap_or((part, ""));
-            name.trim().eq_ignore_ascii_case(wanted).then_some(value.trim())
-        })
-    };
-    if attribute("expires").is_some() {
-        return None;
+/// `None`: an attribute Symfony doesn't write, or a `Max-Age` that is no number.
+fn php_cookie(now: i64, cookie: &str) -> Option<String> {
+    const ORDER: [&str; 8] = [
+        "expires",
+        "Max-Age",
+        "path",
+        "domain",
+        "secure",
+        "httponly",
+        "samesite",
+        "partitioned",
+    ];
+    let mut parts = cookie.split(';');
+    let mut out = parts.next()?.to_owned();
+    let mut given: [Option<String>; 8] = Default::default();
+    for part in parts {
+        let (name, value) = part.split_once('=').unwrap_or((part, ""));
+        let at = ORDER
+            .iter()
+            .position(|known| name.trim().eq_ignore_ascii_case(known))?;
+        given[at] = Some(match ORDER[at] {
+            "samesite" => value.trim().to_ascii_lowercase(),
+            _ => value.trim().to_owned(),
+        });
     }
-    let seconds: i64 = attribute("max-age")?.parse().ok()?;
-    let at = if seconds > 0 {
-        now.checked_add(seconds)?
-    } else {
-        now.checked_sub(31_536_001)?
-    };
-    let at = laravel::time::Timestamp::from_second(at).ok()?;
-    let (pair, rest) = cookie.split_once(';')?;
-    Some(format!(
-        "{pair}; expires={};{rest}",
-        at.strftime("%a, %d %b %Y %H:%M:%S GMT")
-    ))
+    if let (None, Some(age)) = (&given[0], &given[1]) {
+        let seconds: i64 = age.parse().ok()?;
+        let at = if seconds > 0 {
+            now.checked_add(seconds)?
+        } else {
+            now.checked_sub(31_536_001)?
+        };
+        let at = laravel::time::Timestamp::from_second(at).ok()?;
+        given[0] = Some(at.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string());
+    }
+    for (name, value) in ORDER.iter().zip(given) {
+        let Some(value) = value else {
+            continue;
+        };
+        out.push_str("; ");
+        out.push_str(name);
+        if !matches!(*name, "secure" | "httponly" | "partitioned") {
+            out.push('=');
+            out.push_str(&value);
+        }
+    }
+    Some(out)
 }
 
 #[cfg(test)]
-mod cookie_expiry_tests {
+mod cookie_tests {
     #[test]
-    fn a_cookie_with_max_age_gets_symfonys_expires() {
-        let given = |cookie: &str| super::cookie_with_expiry(1_711_792_800, cookie);
+    fn a_cookie_is_written_as_symfony_writes_it() {
+        let given = |cookie: &str| super::php_cookie(1_711_792_800, cookie);
         assert_eq!(
-            given("a=b; Path=/; Max-Age=7200").as_deref(),
-            Some("a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Path=/; Max-Age=7200")
+            given("a=b; HttpOnly; SameSite=Lax; Secure; Path=/; Domain=a.test; Max-Age=7200").as_deref(),
+            Some("a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=7200; path=/; domain=a.test; secure; httponly; samesite=lax")
         );
         assert_eq!(
             given("a=; Max-Age=0; Path=/").as_deref(),
-            Some("a=; expires=Fri, 31 Mar 2023 09:59:59 GMT; Max-Age=0; Path=/")
+            Some("a=; expires=Fri, 31 Mar 2023 09:59:59 GMT; Max-Age=0; path=/")
         );
-        assert_eq!(given("a=max-age=5; Path=/"), None);
-        assert_eq!(given("a=b; Expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=1"), None);
+        assert_eq!(given("a=max-age=5; Path=/").as_deref(), Some("a=max-age=5; path=/"));
+        assert_eq!(
+            given("a=b; Max-Age=1; Expires=Sat, 30 Mar 2024 12:00:00 GMT").as_deref(),
+            Some("a=b; expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=1")
+        );
+        assert_eq!(given("a=b; Priority=High"), None);
     }
 }
 

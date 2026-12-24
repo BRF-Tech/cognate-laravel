@@ -1,3 +1,5 @@
-{% for crew in (crews["items"])|php_values %}<p>{{ (crew.name)|php }}</p>
+{% filter php_ltrim %}{% for crew in (crews["items"])|php_values %}<p>{{ (crew.name)|php }}</p>
 {% else %}<p>none</p>
-{% endfor %}{% if (crews["elements"] is not none) %}{% with paginator = crews, elements = crews["elements"] %}{% include "vendor/pagination/tailwind.html" %}{% endwith %}{% else %}{% with paginator = crews, elements = crews["elements"] %}{% include "vendor/pagination/simple-tailwind.html" %}{% endwith %}{% endif %}{{ "\n" }}
+{% endfor %}{% if (crews["elements"] is not none) %}{% with paginator = crews, elements = crews["elements"] %}{% include "vendor/pagination/tailwind.html" %}{% endwith %}{% else %}{% with paginator = crews, elements = crews["elements"] %}{% include "vendor/pagination/simple-tailwind.html" %}{% endwith %}{% endif %}
+<style>@media (max-width: 9px) { p { color: red } }</style>
+<p>crew@example.com @example @if($crews)</p>{{ "\n" }}{% endfilter %}
