@@ -47,3 +47,16 @@ pub async fn full(mut request: laravel::http::Request) -> laravel::Result<Respon
     crate::php::redirect_response(cognate_to, 302)?
 })
 }
+
+/// PHP: `App\Http\Controllers\BoardController@turn` (app/Http/Controllers/BoardController.php:26).
+///
+/// Routes: `POST board/turn`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn turn(request: laravel::http::Request) -> laravel::Result<Response> {
+    Ok({
+    let cognate_to = crate::http::flash::previous(&request);
+    crate::http::flash::with(&request, "status", &serde_json::json!("Turned over".to_owned()))?;
+    crate::php::redirect_response(cognate_to, 302)?
+})
+}

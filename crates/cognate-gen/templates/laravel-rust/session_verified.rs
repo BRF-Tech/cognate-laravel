@@ -24,5 +24,7 @@ pub async fn verified(request: Request, next: Next) -> laravel::Result<Response>
             },
         ));
     };
+    // `Redirect::guest()`.
+    remember_intended(&request, true);
     crate::php::redirect_response(laravel::url::to(notice), 302)
 }

@@ -14,6 +14,8 @@ use crate::http::{handlers, middleware};
 pub fn routes(route: &mut Router) {
     // GET|HEAD / (name: home)
     route.get("/", handlers::lodge_controller::hall);
+    // GET|HEAD back
+    route.get("/back", handlers::lodge_controller::back);
     // GET|HEAD board
     route.get("/board", handlers::board_controller::show)
         .middleware(laravel::auth::Authenticate);
@@ -22,6 +24,9 @@ pub fn routes(route: &mut Router) {
         .middleware(laravel::auth::Authenticate);
     // POST board/full
     route.post("/board/full", handlers::board_controller::full)
+        .middleware(laravel::auth::Authenticate);
+    // POST board/turn
+    route.post("/board/turn", handlers::board_controller::turn)
         .middleware(laravel::auth::Authenticate);
     // GET|HEAD desk (name: dashboard)
     route.get("/desk", handlers::lodge_controller::desk)
@@ -42,6 +47,8 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD me
     route.get("/me", handlers::lodge_controller::me)
         .middleware(laravel::auth::Authenticate);
+    // GET|HEAD resume
+    route.get("/resume", handlers::lodge_controller::resume);
     // GET|HEAD verify (name: verification.notice)
     route.get("/verify", handlers::lodge_controller::verify)
         .middleware(laravel::auth::Authenticate);

@@ -2,8 +2,8 @@
 // Regenerating overwrites this file.
 
 //! What a PHP redirect reads and leaves in the session: `back()`, `->with()`, `->withErrors()`,
-//! `->withInput()` and `->onlyInput()`. The session is laravel-rust's own; a request without one
-//! answers the `500` PHP answers.
+//! `->withInput()` and `->onlyInput()`, in laravel-rust's own session or on the way to PHP's
+//! (src/php_session.rs). A request without one answers the `500` PHP answers.
 
 use laravel::http::Request;
 use serde::Serialize;

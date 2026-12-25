@@ -57,6 +57,9 @@ var Verified = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Respo
 		return web.Fail(&php.Exception{Classes: php.RouteNotFoundClasses, Message: "Route [verification.notice] not defined."})
 	}
 
+	// Redirect::guest().
+	php.RememberIntended(r)
+
 	return php.Redirect(r, VerificationNotice, http.StatusFound)
 })
 

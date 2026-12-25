@@ -49,6 +49,23 @@ pub fn needs_form_history(app: &ir::App) -> bool {
         })
 }
 
+/// The `web` pages a guest is sent to the login from before anything else runs: `auth` comes first, and
+/// nothing of the app's decides what its exception answers. The touch keeps their address for
+/// `redirect()->intended()` in the save it makes anyway; after any other page that is a save more.
+pub fn guest_pages(app: &ir::App) -> impl Iterator<Item = &ir::Route> {
+    let plain = app.http.login.is_some()
+        && app.error_render.as_ref().is_none_or(Vec::is_empty)
+        && app
+            .error_json
+            .as_ref()
+            .is_some_and(|json| json.json_when.is_none());
+    app.routes.web.iter().filter(move |r| {
+        plain
+            && r.methods.iter().any(|m| m == "GET")
+            && r.middleware.first() == Some(&ir::MiddlewareRef::Authenticate)
+    })
+}
+
 /// What the analysis reads.
 pub struct Inputs<'a> {
     pub routes: &'a ir::Routes,

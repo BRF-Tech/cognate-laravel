@@ -29,6 +29,7 @@ func Options() laravel.Options {
 	php.CognateRoutes = routes.Cognate
 	php.FlashReaders = routes.FlashReaders
 	php.SessionWriters = routes.SessionWriters
+	php.GuestPages = routes.GuestPages
 	php.ValidatesFirst = routes.ValidatesFirst
 	bridgeapp.SessionKeys = []string{"covering_for", "desk.shift", "desk_0574e233acd2ffc8a1963d6efb7ef16110bae4b5"}
 	php.Views = resources.Views

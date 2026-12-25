@@ -8,15 +8,18 @@ import "app/php"
 // Cognate is this app's routes for the connector's route check (php/cognate.go).
 var Cognate = []php.CognateRoute{
 	{Methods: []string{"GET", "HEAD"}, URI: "/", Domain: "", PHP: "GET|HEAD /"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/back", Domain: "", PHP: "GET|HEAD back"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/board", Domain: "", PHP: "GET|HEAD board"},
 	{Methods: []string{"POST"}, URI: "/board", Domain: "", PHP: "POST board"},
 	{Methods: []string{"POST"}, URI: "/board/full", Domain: "", PHP: "POST board/full"},
+	{Methods: []string{"POST"}, URI: "/board/turn", Domain: "", PHP: "POST board/turn"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/desk", Domain: "", PHP: "GET|HEAD desk"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/keys", Domain: "", PHP: "GET|HEAD keys"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/login", Domain: "", PHP: "GET|HEAD login"},
 	{Methods: []string{"POST"}, URI: "/login", Domain: "", PHP: "POST login"},
 	{Methods: []string{"POST"}, URI: "/logout", Domain: "", PHP: "POST logout"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/me", Domain: "", PHP: "GET|HEAD me"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/resume", Domain: "", PHP: "GET|HEAD resume"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/verify", Domain: "", PHP: "GET|HEAD verify"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/storage/{path...}", Domain: "", PHP: "GET|HEAD storage/{path}"},
 	{Methods: []string{"PUT"}, URI: "/storage/{path...}", Domain: "", PHP: "PUT storage/{path}"},

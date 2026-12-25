@@ -48,10 +48,14 @@
 //! what the handler wrote and flashed goes to PHP's session with the one save after the action
 //! ([`Closing`], [`flashed`]), a refused form's messages and input (`Handler::invalid`) too.
 //!
-//! A refused form without a `Referer` goes back to the page PHP's session names, which this app
-//! doesn't know: behind the connector the same request goes to PHP ([`reroute`]), as long as
-//! nothing has been written yet ([`VALIDATES_FIRST`]) and the connector holds the body. Everything
-//! else answers `501` ([`invalid_form`]).
+//! The touch also tells where a redirect goes that PHP's session decides: `back()` and a refused form
+//! without a `Referer` ([`previous`]), and `redirect()->intended()` ([`intended`]). The page a guest
+//! is sent to the login from is kept there by the touch itself where the generator could tell the
+//! page needs a login ([`GUEST_PAGES`]), and by one more save after any other ([`remember_intended`]).
+//!
+//! A form refused in a request that doesn't hold the session goes to PHP behind the connector
+//! ([`reroute`]), as long as nothing has been written yet ([`VALIDATES_FIRST`]) and the connector holds
+//! the body. Everything else answers `501` ([`invalid_form`]).
 
 #![allow(dead_code)]
 
@@ -89,6 +93,13 @@ struct Left {
     /// PHP ended the session, and saved it, and deletes this remember-me cookie.
     ended: bool,
     forget: Option<String>,
+    /// PHP has a session: `$request->session()` answers.
+    started: bool,
+    /// The session's previous page, and the one a guest asked for, as the touch told them.
+    previous: Option<String>,
+    intended: Option<String>,
+    /// The touch kept this page for a guest.
+    kept: bool,
 }
 
 impl Closing {
@@ -118,6 +129,75 @@ impl Closing {
 /// then, the query's keys and a named error bag too.
 pub fn holds(request: &Request) -> bool {
     request.extension::<Closing>().is_some_and(|closing| closing.left().held)
+}
+
+fn referer(request: &Request) -> Option<&str> {
+    let referer = request.headers().get("referer")?;
+    let referer = std::str::from_utf8(referer.as_bytes()).ok()?;
+    (!referer.is_empty() && referer != "0").then_some(referer)
+}
+
+/// `url()->previous()`: the `Referer`, wherever it leads, else the last page PHP's session saw, else
+/// the root.
+pub fn previous(request: &Request) -> String {
+    if let Some(referer) = referer(request) {
+        return laravel::url::to(referer);
+    }
+    request
+        .extension::<Closing>()
+        .and_then(|closing| closing.left().previous.clone())
+        .filter(|url| !url.is_empty() && url != "0")
+        .unwrap_or_else(|| laravel::url::to("/"))
+}
+
+/// `redirect()->intended($fallback)`: the page a guest was sent to the login from, once.
+pub fn intended(request: &Request, fallback: &str) -> laravel::Result<String> {
+    let Some(closing) = request.extension::<Closing>() else {
+        return Err(no_session_store());
+    };
+    let mut left = closing.left();
+    if !left.started {
+        return Err(no_session_store());
+    }
+    let Some(url) = left.intended.take() else {
+        return Err(crate::php::not_translated(
+            "redirect()->intended() in a request that doesn't hold PHP's session (src/php_session.rs SESSION_WRITERS)",
+        ));
+    };
+    left.intended = Some(String::new());
+    if url.is_empty() {
+        return Ok(laravel::url::to(fallback));
+    }
+    left.ops.push(serde_json::json!({ "op": "pull_intended" }));
+    Ok(laravel::url::to(&url))
+}
+
+/// What `redirect()->guest()` keeps for `intended()`: a page's own URL, or for any other request (and
+/// one that asked for JSON) the page before it.
+pub fn remember_intended(request: &Request, wants_page: bool) {
+    let Some(closing) = request.extension::<Closing>() else {
+        return;
+    };
+    let url = if wants_page && *request.method() == Method::GET {
+        full_url(request)
+    } else {
+        previous(request)
+    };
+    let mut left = closing.left();
+    if left.started && !left.ended && !left.kept {
+        left.ops.push(serde_json::json!({ "op": "intended", "url": url }));
+    }
+}
+
+/// The page the touch keeps for a guest.
+fn guest_page(request: &Request) -> Option<String> {
+    let route = request.current_route()?;
+    let replayed = request.extension::<cognate::ReplayActAs>().is_some();
+    (*request.method() == Method::GET
+        && !replayed
+        && !crate::errors::expects_json(request)
+        && is_flash_reader(GUEST_PAGES, "GET", route.uri(), route.domain()))
+    .then(|| full_url(request))
 }
 
 /// Answers the error in place of the response. Not a return: what the request wrote is still to be
@@ -279,6 +359,10 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         flash: flash_keys(&request),
         writes: if held { SESSION_KEYS } else { &[] },
         flashes: if held { FLASHED_KEYS } else { &[] },
+        intended: ASKED_GUARD.filter(|_| !held).and_then(|_| guest_page(&request)),
+        read_previous: referer(&request).is_none()
+            && (GOES_BACK || *request.method() != Method::GET || crate::errors::expects_json(&request)),
+        read_intended: held && PULLS_INTENDED,
         ..Default::default()
     };
     let touched = bridge
@@ -306,6 +390,13 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     request
         .extensions_mut()
         .insert(TouchedUser(touched.user.clone()));
+    {
+        let mut left = closing.left();
+        left.started = touched.config.is_some();
+        left.previous = touched.previous_url.clone();
+        left.intended = touched.intended_url.clone();
+        left.kept = touched.intended_kept;
+    }
     let Some(settings) = touched.config.clone() else {
         // No session driver: PHP's StartSession does nothing and sends no cookie
         // (StartSession.php:52-54).
@@ -333,8 +424,6 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         xsrf: touched.xsrf,
     });
     let form = Form::of(&mut request, nonce);
-    // Without a `Referer` PHP goes back to the page its own session names, which isn't told here.
-    let back = request.headers().get("referer").is_some_and(|v| !v.is_empty() && v.as_bytes() != b"0");
     // Remember form origins when validation may redirect here. Reading PHP's
     // flash alone needs no local history.
     let page = KEEP_FORM_HISTORY.then(|| Served::of(&request)).flatten();
@@ -342,9 +431,9 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     if let Some(page) = page.filter(|_| response.status().is_success()) {
         page.remember();
     }
-    // A refused form of a request that can't save what it leaves, or that doesn't say where to go
-    // back to. Nothing is saved when PHP answers instead, so it still finds its flash; an error of
-    // this app's own is an answer like any other, and the session is saved after it.
+    // A refused form of a request that can't save what it leaves. Nothing is saved when PHP answers
+    // instead, so it still finds its flash; an error of this app's own is an answer like any other, and
+    // the session is saved after it.
     let mut messages = response.extensions_mut().remove::<RefusedForm>();
     if let Err(error) = crate::php::check_json_gap() {
         messages = None;
@@ -352,7 +441,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     }
     let refused = form.first.any() || messages.is_some();
     let first = form.first.clone();
-    if !(held && back) && response.status().is_redirection() && refused {
+    if !held && response.status().is_redirection() && refused {
         match form.refused() {
             InvalidForm::Own => {}
             InvalidForm::Reroute(nonce) => {
@@ -403,6 +492,14 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         let named = format!("{}={id}", settings.cookie);
         let saved = bridge
             .session_close(&named, ops, previous, visitor.clone(), touched.flash_seen.clone())
+            .await?;
+        (saved.id.unwrap_or(id), saved.token.unwrap_or(token))
+    } else if !ended && !ops.is_empty() {
+        // The touch saved the session, and its answer sends a guest away: the page asked for is kept
+        // in a save of its own, which leaves the flash for the page it was meant for.
+        let named = format!("{}={id}", settings.cookie);
+        let saved = bridge
+            .session_close(&named, ops, None, visitor.clone(), Some(Vec::new()))
             .await?;
         (saved.id.unwrap_or(id), saved.token.unwrap_or(token))
     } else {
@@ -1037,6 +1134,13 @@ pub fn refused_form(mut response: Response, error: &laravel::Error, request: &Re
     {
         let messages = serde_json::to_value(invalid.errors()).unwrap_or_default();
         if holds(request) {
+            if referer(request).is_none()
+                && let Ok(back) =
+                    crate::php::redirect_response(previous(request), response.status().as_u16())
+            {
+                // Laravel Rust went back to the page its own session names.
+                response = back;
+            }
             // The redirect was made for this error just now: its flash is all it carries, in a type
             // Laravel Rust doesn't export.
             response.extensions_mut().clear();
@@ -1839,6 +1943,14 @@ const SESSION_WRITERS: &[(&[&str], &str, Option<&str>)] = &[
 /// The `web` routes that validate the request before anything else: when that refuses it,
 /// nothing has been written yet, and PHP can answer it instead.
 const VALIDATES_FIRST: &[(&[&str], &str, Option<&str>)] = &[];
+
+/// The `web` pages whose first middleware is `auth`: the touch keeps their address for a guest
+/// (`url.intended`).
+const GUEST_PAGES: &[(&[&str], &str, Option<&str>)] = &[];
+
+/// A handler's redirect may go back, or to the page a guest was sent to the login from.
+const GOES_BACK: bool = true;
+const PULLS_INTENDED: bool = false;
 
 const KEEP_FORM_HISTORY: bool = false;
 

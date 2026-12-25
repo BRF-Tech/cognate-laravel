@@ -38,6 +38,8 @@ type closing struct {
 	// ended says PHP ended the session, and saved it; it deletes the remember-me cookie forget.
 	ended  bool
 	forget string
+	// session is what the redirects know of PHP's session; nil when PHP has none.
+	session *php.PHPSession
 }
 
 func closingOf(r *web.Request) *closing {
@@ -101,9 +103,10 @@ var QuietSessionCookie = web.MiddlewareFunc(func(r *web.Request, next web.Next) 
 //
 // A request that may write the session (php.WritesSession) holds it: the touch saves nothing, and what
 // the handler wrote and flashed is saved once after the action, a refused form's messages and input too.
-// A refused form without a Referer goes back to the page PHP's session names, which this app doesn't
-// know: the connector sends the same request to PHP in the same way, as long as nothing has been
-// written yet; else the answer is 501 (php.InvalidForm).
+// The touch also tells where a redirect goes that PHP's session decides: back() and a refused form
+// without a Referer, and redirect()->intended() (php.PHPSession). The page a guest is sent to the login
+// from is kept there by the touch itself where the generator could tell the page needs a login
+// (php.GuestPages), and by one more save after any other (php.RememberIntended).
 type PhpSession struct{}
 
 // Handle runs the request with PHP's session started.
@@ -116,8 +119,12 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	left := &closing{held: php.WritesSession(r)}
 	previous := previousURL(r)
 	ask := bridge.SessionAsk{Guard: AskedGuard, Hold: left.held, Flash: php.FlashKeys(r)}
+	ask.ReadPrevious = php.AsksPrevious(r)
 	if left.held {
 		ask.Writes, ask.Flashes = SessionKeys, FlashedKeys
+		ask.ReadIntended = php.PullsIntended
+	} else if AskedGuard != "" {
+		ask.Intended = php.GuestPage(r)
 	}
 	touched, err := Client.SessionTouchUser(r, r.Cookies(), previous, peek, bridge.VisitorOf(r), ask)
 	if err != nil {
@@ -137,8 +144,15 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	ctx := context.WithValue(context.WithValue(r.Context(), touchedKey{}, touched), closingKey{}, left)
 	r = php.WithFirstValidation(r.WithContext(ctx))
-	if left.held {
-		r = php.WithPHPFlash(r)
+	if touched.Config != nil {
+		left.session = &php.PHPSession{Held: left.held, Kept: touched.IntendedKept}
+		if touched.PreviousURL != nil {
+			left.session.Previous = *touched.PreviousURL
+		}
+		if touched.IntendedURL != nil {
+			left.session.Intended = *touched.IntendedURL
+		}
+		r = php.WithPHPSession(r, left.session)
 	}
 	if r.HasSession() && len(touched.Flash) > 0 {
 		if err := php.ShowFlash(r.Session(), touched.Flash); err != nil {
@@ -204,10 +218,22 @@ func (c *closing) close(r *web.Request, res *web.Response, touched *bridge.Sessi
 			ops = append(ops, bridge.FlashValues(flashed.Values))
 		}
 	}
-	if !c.held || c.ended {
+	if c.session.Pulled {
+		ops = append(ops, bridge.PullIntended())
+	}
+	seen := touched.FlashSeen
+	if c.session.Remember != "" {
+		ops = append(ops, bridge.KeepIntended(c.session.Remember))
+		if !c.held {
+			// The touch saved the session, and the answer sends a guest away: the page asked for is
+			// kept in a save of its own, which leaves the flash for the page it was meant for.
+			previous, seen = nil, []string{}
+		}
+	}
+	if c.ended || !c.held && c.session.Remember == "" {
 		return touched.ID, res
 	}
-	saved, err := Client.SessionClose(r, withSessionID(r.Cookies(), touched.Config.Cookie, touched.ID), previous, bridge.VisitorOf(r), touched.FlashSeen, ops...)
+	saved, err := Client.SessionClose(r, withSessionID(r.Cookies(), touched.Config.Cookie, touched.ID), previous, bridge.VisitorOf(r), seen, ops...)
 	if err != nil {
 		return touched.ID, web.Fail(err)
 	}

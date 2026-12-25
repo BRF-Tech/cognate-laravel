@@ -92,7 +92,7 @@ async fn session_ended(request: &Request) -> laravel::Result<bool> {
         return Ok(false);
     };
     if let Some(closing) = request.extension::<Closing>() {
-        closing.end(user.forget);
+        closing.end(user.forget, touched.id, touched.token);
     }
     Ok(true)
 }
@@ -103,9 +103,5 @@ fn intended_url(request: &Request) -> String {
     if *request.method() == Method::GET {
         return full_url(request);
     }
-    let referer = request.headers().get("referer").and_then(|v| v.to_str().ok());
-    match referer.filter(|v| !v.is_empty() && *v != "0") {
-        Some(referer) => laravel::url::to(referer),
-        None => laravel::url::to("/"),
-    }
+    laravel::url::to(referer(request).unwrap_or("/"))
 }

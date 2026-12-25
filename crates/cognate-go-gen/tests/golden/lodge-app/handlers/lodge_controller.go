@@ -22,7 +22,16 @@ func LodgeControllerHall(r *web.Request, params []string) *web.Response {
 	return php.View(r, "hall", php.Object{{Key: "cognate::user", Value: cognate_go1}})
 }
 
-// LodgeControllerDesk is PHP's `App\Http\Controllers\LodgeController@desk` (app/Http/Controllers/LodgeController.php:15).
+// LodgeControllerBack is PHP's `App\Http\Controllers\LodgeController@back` (app/Http/Controllers/LodgeController.php:15).
+//
+// Routes: `GET|HEAD back`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func LodgeControllerBack(r *web.Request, params []string) *web.Response {
+	return php.RedirectBack(r, 302)
+}
+
+// LodgeControllerDesk is PHP's `App\Http\Controllers\LodgeController@desk` (app/Http/Controllers/LodgeController.php:25).
 //
 // Routes: `GET|HEAD desk`.
 //
@@ -38,7 +47,7 @@ func LodgeControllerDesk(r *web.Request, params []string) *web.Response {
 	return php.View(r, "desk", php.Object{{Key: "name", Value: auth_user.Name}, {Key: "number", Value: auth_user.ID}})
 }
 
-// LodgeControllerKeys is PHP's `App\Http\Controllers\LodgeController@keys` (app/Http/Controllers/LodgeController.php:30).
+// LodgeControllerKeys is PHP's `App\Http\Controllers\LodgeController@keys` (app/Http/Controllers/LodgeController.php:40).
 //
 // Routes: `GET|HEAD keys`.
 //
@@ -54,7 +63,7 @@ func LodgeControllerKeys(r *web.Request, params []string) *web.Response {
 	return php.View(r, "keys", php.Object{{Key: "name", Value: auth_user.Name}})
 }
 
-// LodgeControllerMe is PHP's `App\Http\Controllers\LodgeController@me` (app/Http/Controllers/LodgeController.php:20).
+// LodgeControllerMe is PHP's `App\Http\Controllers\LodgeController@me` (app/Http/Controllers/LodgeController.php:30).
 //
 // Routes: `GET|HEAD me`.
 //
@@ -70,7 +79,16 @@ func LodgeControllerMe(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "id", Value: auth_user.ID}, {Key: "name", Value: auth_user.Name}, {Key: "in", Value: true}}, 200)
 }
 
-// LodgeControllerVerify is PHP's `App\Http\Controllers\LodgeController@verify` (app/Http/Controllers/LodgeController.php:25).
+// LodgeControllerResume is PHP's `App\Http\Controllers\LodgeController@resume` (app/Http/Controllers/LodgeController.php:20).
+//
+// Routes: `GET|HEAD resume`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func LodgeControllerResume(r *web.Request, params []string) *web.Response {
+	return php.RedirectIntended(r, "/desk", 302)
+}
+
+// LodgeControllerVerify is PHP's `App\Http\Controllers\LodgeController@verify` (app/Http/Controllers/LodgeController.php:35).
 //
 // Routes: `GET|HEAD verify`.
 //

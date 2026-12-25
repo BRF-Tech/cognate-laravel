@@ -171,24 +171,46 @@ func onlyKeys(input Object, keys []string) Object {
 	return kept
 }
 
-type phpFlashKey struct{}
+type phpSessionKey struct{}
 
-// WithPHPFlash is the request whose flash goes to PHP's session at its end.
-func WithPHPFlash(r *web.Request) *web.Request {
-	return r.WithContext(context.WithValue(r.Context(), phpFlashKey{}, new(bool)))
+// PHPSession is what a request knows of PHP's session, and what its redirect leaves for the end of it.
+type PHPSession struct {
+	// Held says the request saves the session at its end: what it flashes goes there.
+	Held bool
+	// Previous is the last page the session saw before this request, Intended the page a guest was
+	// sent to the login from; empty for none.
+	Previous, Intended string
+	// Kept says the session has this page for a guest already.
+	Kept bool
+	// Remember is the page to keep for a guest, Pulled says Intended was gone to.
+	Remember string
+	Pulled   bool
+
+	refused bool
+}
+
+// WithPHPSession is the request with what PHP's session told.
+func WithPHPSession(r *web.Request, s *PHPSession) *web.Request {
+	return r.WithContext(context.WithValue(r.Context(), phpSessionKey{}, s))
+}
+
+func phpSession(r *web.Request) *PHPSession {
+	s, _ := r.Value(phpSessionKey{}).(*PHPSession)
+
+	return s
 }
 
 func flashesToPHP(r *web.Request) bool {
-	_, to := r.Value(phpFlashKey{}).(*bool)
+	s := phpSession(r)
 
-	return to
+	return s != nil && s.Held
 }
 
 // Refused says a refused form left the input the request flashed.
 func Refused(r *web.Request) bool {
-	refused, ok := r.Value(phpFlashKey{}).(*bool)
+	s := phpSession(r)
 
-	return ok && *refused
+	return s != nil && s.refused
 }
 
 // ShowFlash puts what PHP flashed for this request where session(), old() and $errors read it, for
@@ -317,9 +339,41 @@ func IntendedURL(r *web.Request) string {
 		return ""
 	case r.Method == http.MethodGet:
 		return phpURL(r.FullURL())
+	case !hasReferer(r):
+		return Root(r)
 	}
 
 	return previousURL(r)
+}
+
+// GuestPages is the app's web pages (by PHP route) whose first middleware is `auth`
+// (routes.GuestPages). GoesBack says a handler's redirect may go back, PullsIntended that one may go
+// to the page a guest was sent to the login from.
+var (
+	GuestPages              []string
+	GoesBack, PullsIntended bool
+)
+
+// GuestPage is the page the touch keeps for a guest: its answer sends one to the login. Empty for any
+// other request, whose answer is known only once it ran.
+func GuestPage(r *web.Request) string {
+	id := cognateOwn(r)
+	if _, _, replayed := BridgedActAs(r); replayed || id == "" || r.Method != http.MethodGet || ExpectsJSON(r) || !slices.Contains(GuestPages, id) {
+		return ""
+	}
+
+	return phpURL(r.FullURL())
+}
+
+// AsksPrevious says the answer may go to the page PHP's session names: there is no Referer.
+func AsksPrevious(r *web.Request) bool {
+	return !hasReferer(r) && (GoesBack || r.Method != http.MethodGet || ExpectsJSON(r))
+}
+
+func hasReferer(r *web.Request) bool {
+	referer := r.Header.Get("Referer")
+
+	return referer != "" && referer != "0"
 }
 
 // oldInput is the session's key for old().
@@ -349,17 +403,19 @@ func RedirectBack(r *web.Request, status int) *web.Response {
 	return RedirectResponse(previousURL(r), status)
 }
 
-// rememberIntended is what redirect()->guest() keeps for intended(): the page asked for, or for any
+// RememberIntended is what redirect()->guest() keeps for intended(): the page asked for, or for any
 // request but a GET of a page the one before it.
-func rememberIntended(r *web.Request) {
-	if !OwnSession || !r.HasSession() {
-		return
-	}
+func RememberIntended(r *web.Request) {
 	url := previousURL(r)
 	if r.Method == http.MethodGet && !ExpectsJSON(r) {
 		url = phpURL(r.FullURL())
 	}
-	r.Session().Put("url.intended", url)
+	if s := phpSession(r); s != nil && !s.Kept {
+		s.Remember = url
+	}
+	if OwnSession && r.HasSession() {
+		r.Session().Put("url.intended", url)
+	}
 }
 
 // RedirectIntended is redirect()->intended($fallback): to the page a guest was sent to the login
@@ -367,6 +423,20 @@ func rememberIntended(r *web.Request) {
 func RedirectIntended(r *web.Request, fallback string, status int) *web.Response {
 	if !r.HasSession() {
 		return web.Fail(errors.New("redirect()->intended() on a route without a session"))
+	}
+	if !OwnSession {
+		s := phpSession(r)
+		switch {
+		case s == nil:
+			return web.Fail(errors.New("redirect()->intended() without PHP's session"))
+		case !s.Held:
+			return web.Fail(NotTranslatedHere("redirect()->intended() in a request that doesn't hold PHP's session (routes.SessionWriters)"))
+		case s.Intended == "" || s.Pulled:
+			return Redirect(r, fallback, status)
+		}
+		s.Pulled = true
+
+		return RedirectResponse(URL(r, s.Intended), status)
 	}
 	if url, ok := r.Session().Pull[string]("url.intended"); ok {
 		return RedirectResponse(phpURL(url), status)
@@ -381,8 +451,7 @@ func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 	if !r.HasSession() {
 		return RedirectResponse(to, 302)
 	}
-	// Without a Referer PHP goes back to the page its own session names, which isn't told here.
-	if referer := r.Header.Get("Referer"); !OwnSession && (!flashesToPHP(r) || referer == "" || referer == "0") {
+	if !OwnSession && !flashesToPHP(r) {
 		switch InvalidForm(ownPage(r), firstRefused(r), CognateNonce(r) != "" && Replayable(r) && validatesFirst(r)) {
 		case InvalidReroute:
 			return RerouteToPHP(r)
@@ -398,8 +467,8 @@ func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 		}
 	}
 	flashInput(r, except(in, DontFlash))
-	if refused, ok := r.Value(phpFlashKey{}).(*bool); ok {
-		*refused = true
+	if s := phpSession(r); s != nil {
+		s.refused = true
 	}
 	var fields validation.Errors
 	for _, p := range e.Errors {
@@ -529,8 +598,11 @@ func ownPage(r *web.Request) bool {
 
 // previousURL is url()->previous(): the Referer, else the last page the session saw, else the root.
 func previousURL(r *web.Request) string {
-	if referer := r.Header.Get("Referer"); referer != "" && referer != "0" {
-		return URL(r, referer)
+	if hasReferer(r) {
+		return URL(r, r.Header.Get("Referer"))
+	}
+	if s := phpSession(r); s != nil && s.Previous != "" && s.Previous != "0" {
+		return s.Previous
 	}
 	if OwnSession && r.HasSession() {
 		if previous := r.Session().PreviousURL(); previous != "" {

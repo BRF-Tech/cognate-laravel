@@ -45,6 +45,8 @@ pub struct Output {
     pub tenant_bodies: bool,
     /// A handler's redirect reads or writes the session (`body_redirect.rs`).
     pub redirect_session: bool,
+    /// A handler calls `redirect()->intended()`.
+    pub pulls_intended: bool,
     /// A view reads `session('key')`.
     pub views_read_session: bool,
     /// The app's own methods handlers call, translated (`src/app_code.rs`).
@@ -1514,6 +1516,7 @@ pub(crate) fn analyze_with_tables(
         pivot_writes: app.pivot_writes.get(),
         pivots: app.pivots.get(),
         redirect_session: app.redirect_session.get(),
+        pulls_intended: app.pulls_intended.get(),
         views_read_session: views.read_session(),
         records: app.records.borrow().values().cloned().collect(),
         tenant_bodies: app.tenant_used.get(),

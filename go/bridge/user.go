@@ -348,7 +348,14 @@ type SessionOp struct {
 	values  json.RawMessage
 	bag     string
 	refused []string
+	url     string
 }
+
+// KeepIntended keeps the page a guest asked for, for redirect()->intended() (`url.intended`).
+func KeepIntended(url string) SessionOp { return SessionOp{op: "intended", url: url} }
+
+// PullIntended takes it out of the session, once it is gone to.
+func PullIntended() SessionOp { return SessionOp{op: "pull_intended"} }
 
 // FlashValues keeps values, a JSON object, for the next request (->with()). Each key must be listed
 // in cognate-bridge.session.flash.
@@ -417,6 +424,11 @@ func (o SessionOp) MarshalJSON() ([]byte, error) {
 			Op      string `json:"op"`
 			Destroy bool   `json:"destroy"`
 		}{o.op, o.destroy})
+	case "intended", "pull_intended":
+		return marshal(struct {
+			Op  string `json:"op"`
+			URL string `json:"url,omitempty"`
+		}{o.op, o.url})
 	case "flash", "input", "errors":
 		return marshal(struct {
 			Op      string          `json:"op"`

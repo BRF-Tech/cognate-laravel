@@ -1421,8 +1421,8 @@ summary.
 
 **What stays in the Rust app's own session.** Its `_token` (set to PHP's on every request,
 above), laravel-rust's own previous URL, and its guard's login. What the PHP app reads is read and
-written in PHP's session through the bridge (`session/write`, the guards). Two things are gaps that
-fail closed with `501`: `back()` and `redirect()->intended()` (a page PHP's session names), and
+written in PHP's session through the bridge (`session/write`, the guards). One thing is a gap that
+fails closed with `501`:
 `session('key')` in a view when the app or one of its packages writes that key other than by a flash,
 or the app writes a key the code computes
 (`session() in a view with the PHP app's session`). For any other key the value is a flash, below. A
@@ -1434,9 +1434,15 @@ the session) holds it: the touch opens it and saves nothing. What the handler wr
 flashed (`redirect()->with(..)`, `withErrors()`, `withInput()`, a refused form's messages and input),
 goes to PHP in one `session/write` after the action and its error page, as Laravel's `StartSession`
 saves it. When PHP can't be reached for that save, the answer is `502` and what the handler wrote to the
-database stays. A refused form without a `Referer` goes back to the page PHP's session names, which the
-app doesn't know: behind the connector PHP answers it, else it is a `501`, and the session is saved
-after it as after any page.
+database stays.
+
+**The pages PHP's session names.** `back()` and a refused form go to the `Referer`, wherever it leads;
+without one, to the last page PHP's session saw, else to `/`: the touch tells it. `redirect()->intended()`
+goes to the page a guest was sent to the login from, once. That page is kept as Laravel's
+`redirect()->guest()` keeps it, by `auth` and by `verified`: the page's own URL for a `GET`, the page before
+it for any other method, and nothing for an answer in JSON. On a page whose first middleware is `auth`
+(`GUEST_PAGES`) the touch keeps it for a visitor the session alone shows to be a guest, in the save it makes
+anyway; every other time it is one `session/write` more.
 
 **PHP's flash: shown, or fail closed.** A page whose every read of the flash is known by its key
 (`old()`, `$errors`, `@error`, `session('status')`) asks the touch for those keys (`FLASH_KEYS`) and

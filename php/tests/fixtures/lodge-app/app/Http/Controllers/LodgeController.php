@@ -12,6 +12,16 @@ class LodgeController extends Controller
         return view('hall');
     }
 
+    public function back()
+    {
+        return back();
+    }
+
+    public function resume()
+    {
+        return redirect()->intended('/desk');
+    }
+
     public function desk(Request $request)
     {
         return view('desk', ['name' => $request->user()->name, 'number' => Auth::id()]);

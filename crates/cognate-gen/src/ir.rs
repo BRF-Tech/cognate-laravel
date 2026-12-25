@@ -86,6 +86,8 @@ pub struct App {
     pub pivots: bool,
     /// A handler's redirect reads or writes the session (`body_redirect.rs`): `src/http/flash.rs`.
     pub redirect_session: bool,
+    /// A handler calls `redirect()->intended()`.
+    pub pulls_intended: bool,
     /// PHP runs Filament's `PublishNotifications` on every request
     /// (`http_middleware::FILAMENT_NOTIFICATIONS`): the `web` routes refuse the answers it may
     /// change.

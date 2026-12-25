@@ -963,6 +963,9 @@ What a redirect leaves for the next page has ops of its own: `{"op": "flash", "v
 (`->withErrors()`), each at most `cognate-bridge.session.max_flash` bytes (1 MiB). PHP stores the input
 as it gets it, but for one with `"refused": [name, ...]`, a refused form's: the caller left those names
 out, and PHP leaves out the others the app's exception handler never flashes (`$dontFlash`).
+`{"op": "intended", "url"}` keeps the page a guest comes back to after the login
+(`redirect()->guest()`), and `{"op": "pull_intended"}` takes it out (`redirect()->intended()`): both write
+`url.intended`, which no `put` may name.
 
 `"close": true` makes the write the one save at the end of a request whose touch held the session
 (below): `ops` may then be empty, `previous` is kept as the touch keeps it, and the answer also has the
@@ -1045,9 +1048,9 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
 `POST /_cognate-bridge/session/touch`, body `{"cookies": {name: value}, "previous": null | {"url",
 "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard,
 "end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...],
-"flashes"?: [key, ...]}`. The answer is `{"id", "token", "started", "config": null |
+"flashes"?: [key, ...], "read_previous"?: bool, "read_intended"?: bool}`. The answer is `{"id", "token", "started", "config": null |
 {"cookie", "lifetime", "expire_on_close", "path", "domain", "secure", "http_only", "same_site",
-"partitioned"}, "xsrf", "flash_consumed", "flash_pending", "user"?, "flash"?, "flash_seen"?}`, and nothing else of the session.
+"partitioned"}, "xsrf", "flash_consumed", "flash_pending", "user"?, "flash"?, "flash_seen"?, "previous_url"?, "intended_url"?, "intended_kept"?}`, and nothing else of the session.
 
 - **Which session.** The one the browser's PHP session cookie names (decrypted with the app's own
   `EncryptCookies` when it arrives encrypted), never an ID from the body; without a valid one, a
@@ -1081,6 +1084,12 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   ended, and `forget` names the remember-me cookie to delete. The body names a guard, never a user. An older bridge package leaves
   `user` out: an app whose `web` group runs `AuthenticateSession` then answers `502`, any other
   asks `auth/user`.
+- **The pages a redirect goes to.** With `"read_previous": true` the answer has `previous_url`, the last page
+  the session saw before this request (`url()->previous()` without a `Referer`), and with
+  `"read_intended": true` `intended_url` (`url.intended`); an empty text for none. An older bridge
+  package leaves them out, and the client then answers `502`. `intended` without `end` is kept as
+  `url.intended` for a visitor who is certainly a guest (`id` null, `ask` false), unless the session is
+  held; `intended_kept` says whether it was.
 - **The flash.** `flash_consumed` says the session held a flash for this request (`_flash.old`
   wasn't empty). The save ages it as PHP's own save does (`Store::save`, Laravel 13.45
   `Session/Store.php:181-185`): this request consumed it, as the request that follows a redirect
@@ -1119,7 +1128,8 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
 ([Security model](#security-model)): the bridge's transport only, signed over the method, the
 endpoint, a timestamp and a nonce. What a caller holding the bridge key can do with it: learn the
 ID and the CSRF token of a session whose cookie it already holds (or start a new session), and
-keep that session alive. It can't name a session by ID, can't read or write the session's data,
+keep that session alive, and learn the page it saw last and the one its visitor was sent to the login
+from, or set the latter. It can't name a session by ID, can't read or write the rest of its data,
 and learns nothing of the CSRF middleware's configuration. A stolen bridge key already allows
 every exposed call as any user; this adds the token of a session the caller has the cookie of.
 
@@ -1243,7 +1253,7 @@ All endpoints are under `/{prefix}` (default `/_cognate-bridge`). Requests and r
 | `POST call` | `{"service": "media", "method": "add", "args": {...}}` | the method's result |
 | `POST auth/user` | `{"cookies": {name: value}, "guard"?: "web", "replay"?: {act_as, token}}` | `{"user": {type, id, attributes, via} \| null}` |
 | `POST session/write` | `{"cookies": {name: value}, "ops": [{op, key?, value?, keys?, destroy?, values?, bag?}, ...], "client"?: {ip, user_agent}, "close"?: bool, "previous"?: null \| {"url", "route"}}` | `{"cookie": {name, header} \| null, "id"?, "token"?}` |
-| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard, "end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...], "flashes"?: [key, ...]}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending", "user"?: {id, ask, password, ended?, forget?}, "flash"?: {key: value}, "flash_seen"?: [key, ...]}` |
+| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard, "end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...], "flashes"?: [key, ...], "read_previous"?: bool, "read_intended"?: bool}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending", "user"?: {id, ask, password, ended?, forget?}, "flash"?: {key: value}, "flash_seen"?: [key, ...], "previous_url"?: text, "intended_url"?: text, "intended_kept"?: bool}` |
 | `POST context/resolve` | `{"context": "tenant", "by": "domain", "value": "acme.example.com"}` | `{"context": {name, id, data} \| null}` |
 | `POST queue/dispatch` | a call, plus `"job": {queue?, delay?, tries?, timeout?, backoff?, callback?}`; `Idempotency-Key` required | `{"job", "connection", "queue", "expires_at"}` |
 | `POST batch` | `{"calls": [call, ...]}`, at most `cognate-bridge.max_batch` (100); no files, no Download results, no `Idempotency-Key` | `[{"status", "ok": true, "result"} \| {"status", "ok": false, "error"}, ...]`, in order; one call failing doesn't stop the others, nothing is rolled back |

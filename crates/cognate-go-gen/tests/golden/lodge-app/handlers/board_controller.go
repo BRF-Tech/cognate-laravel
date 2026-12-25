@@ -47,3 +47,12 @@ func BoardControllerFull(r *web.Request, params []string) *web.Response {
 	}
 	return php.Flashed(r, php.Redirect(r, "/board", 302), php.FlashErrors(validation.FieldError{Field: "title", Messages: []string{"The board is full."}}), php.FlashInput())
 }
+
+// BoardControllerTurn is PHP's `App\Http\Controllers\BoardController@turn` (app/Http/Controllers/BoardController.php:26).
+//
+// Routes: `POST board/turn`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func BoardControllerTurn(r *web.Request, params []string) *web.Response {
+	return php.Flashed(r, php.RedirectBack(r, 302), php.FlashWith("status", "Turned over"))
+}

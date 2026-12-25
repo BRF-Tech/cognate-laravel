@@ -22,4 +22,9 @@ class BoardController extends Controller
     {
         return redirect('/board')->withErrors(['title' => 'The board is full.'])->withInput();
     }
+
+    public function turn()
+    {
+        return back()->with('status', 'Turned over');
+    }
 }
