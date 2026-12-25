@@ -113,6 +113,7 @@ Browser::$xsrf = function (array $cookies) use ($db, $options, $open): string {
 
     return match (true) {
         $sent === $token => "the session's",
+        $token === 'no session' => 'for a session that was not saved',
         $sent === '' => $token === 'no token' ? 'empty, the session has no token' : 'empty',
         default => 'another',
     };

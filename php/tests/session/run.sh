@@ -52,6 +52,9 @@ mkdir -p "$work/app/storage/"{app,logs,framework/{cache/data,sessions,views}}
 # What the generated app may ask PHP for, as `cargo cognate generate` lists it.
 mkdir -p "$work/app/config"
 cp "$rust_golden/cognate/php/cognate-bridge.php" "$work/app/config/cognate-bridge.php"
+# No garbage collection by chance: where it deletes an expired row between the read and the save, Laravel's
+# database handler updates no row and the new session is lost, in PHP too.
+echo "<?php return ['lottery' => [0, 100]];" > "$work/app/config/session.php"
 export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1
 (
   cd "$work/app"
