@@ -3529,8 +3529,14 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it_on_go() {
     // What getAttributes() has for a cast is the column's own text: PHP logs the JSON text of the
     // list and the encrypted note, not the list or the note.
     for (method, set) in [
-        ("createList", "{Key: \"hlist\", Value: php.OptJSON(heirlet.Hlist)}"),
-        ("createNote", "{Key: \"hnote\", Value: php.OptJSON(heirlet.Hnote)}"),
+        (
+            "createList",
+            "{Key: \"hlist\", Value: php.OptJSON(heirlet.Hlist)}",
+        ),
+        (
+            "createNote",
+            "{Key: \"hnote\", Value: php.OptJSON(heirlet.Hnote)}",
+        ),
     ] {
         let b = handler_fn(&out, "HeirletController", method).unwrap_or_default();
         if !b.contains(set) {
@@ -3543,7 +3549,9 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it_on_go() {
             .lines()
             .any(|l| l.split_whitespace().take(2).eq([field, "*string"]))
         {
-            bad.push(format!("heirlet.go: {field} isn't the column's text\n{model}"));
+            bad.push(format!(
+                "heirlet.go: {field} isn't the column's text\n{model}"
+            ));
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
