@@ -326,6 +326,8 @@ pub struct Class {
     pub extends: Option<String>,
     pub implements: Vec<String>,
     pub traits: Vec<String>,
+    /// The names its `use T { method as name; }` give a trait's methods.
+    pub trait_aliases: Vec<String>,
     pub constants: Vec<(String, Expr)>,
     pub properties: Vec<Property>,
     pub methods: Vec<FunctionLike>,
@@ -1256,6 +1258,7 @@ impl Converter {
             implements: Vec::new(),
             enum_implements: Vec::new(),
             traits: Vec::new(),
+            trait_aliases: Vec::new(),
             constants: Vec::new(),
             properties: Vec::new(),
             methods: Vec::new(),
@@ -1273,6 +1276,15 @@ impl Converter {
                 ClassLikeMember::TraitUse(t) => {
                     for name in t.trait_names.iter() {
                         out.traits.push(self.resolve(&text(name.value())));
+                    }
+                    if let TraitUseSpecification::Concrete(s) = &t.specification {
+                        for a in s.adaptations.iter() {
+                            if let TraitUseAdaptation::Alias(a) = a
+                                && let Some(name) = &a.alias
+                            {
+                                out.trait_aliases.push(text(name.value));
+                            }
+                        }
                     }
                 }
                 ClassLikeMember::Constant(c) => {

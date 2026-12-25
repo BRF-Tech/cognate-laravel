@@ -2814,6 +2814,70 @@ fn misplaced_in_web(m: &str) -> crate::http_middleware::Unapplied {
     }
 }
 
+/// Packages whose middleware has no `terminate()` an app's class could inherit.
+const WITHOUT_TERMINATE: &[&str] = &["Illuminate\\", "Stancl\\Tenancy\\"];
+
+/// Whether PHP may run a `terminate()` of the middleware `class` after the answer is sent
+/// (`Kernel::terminateMiddleware`): (where it is, the evidence). The method is the class's own,
+/// one of its traits' (under its own name or an alias) or an ancestor's, the nearest first. A
+/// parent or trait whose source the app hasn't got may have one.
+fn terminates(facts: &Facts, class: &str) -> Option<(Option<String>, String)> {
+    let class = class.trim_start_matches('\\');
+    for owner in std::iter::once(class.to_owned()).chain(facts.ancestors(class)) {
+        let mut names = vec![owner];
+        let mut seen = BTreeSet::new();
+        let mut empty = false;
+        while let Some(name) = names.pop() {
+            if !seen.insert(name.clone()) {
+                continue;
+            }
+            let read = facts.class(&name);
+            let Some((at, c)) = read
+                .as_ref()
+                .and_then(|(at, parsed)| Some((at, parsed.class(&name)?)))
+            else {
+                if WITHOUT_TERMINATE.iter().any(|p| name.starts_with(p)) {
+                    continue;
+                }
+                return Some((
+                    None,
+                    format!("`{name}` isn't in the app's source and may have a `terminate()`"),
+                ));
+            };
+            if let Some(m) = c.method("terminate").filter(|m| !m.is_abstract) {
+                if !m.body.is_empty() {
+                    return Some((
+                        Some(format!("{at}:{}", m.line)),
+                        format!("`{name}::terminate()` runs after the answer is sent"),
+                    ));
+                }
+                empty = true;
+                continue;
+            }
+            if c.trait_aliases
+                .iter()
+                .any(|a| a.eq_ignore_ascii_case("terminate"))
+            {
+                return Some((
+                    Some(format!("{at}:{}", c.line)),
+                    format!(
+                        "`{name}` names a trait's method `terminate()`, which runs after the answer is sent"
+                    ),
+                ));
+            }
+            names.extend(
+                c.traits
+                    .iter()
+                    .map(|t| t.trim_start_matches('\\').to_owned()),
+            );
+        }
+        if empty {
+            return None;
+        }
+    }
+    None
+}
+
 /// The app's middleware `class`: `handle()` translated, or the gaps that stopped it. `None` for a
 /// class that isn't the app's or has no `handle()`.
 #[allow(clippy::type_complexity)]
@@ -2869,22 +2933,14 @@ fn translate_middleware(
             bridge: None,
         });
     }
-    // PHP runs `terminate()` after the answer is sent (`Kernel::terminateMiddleware`).
-    for owner in std::iter::once(class.to_owned()).chain(facts.ancestors(class)) {
-        if let Some((at, parsed)) = facts.class(&owner)
-            && let Some(m) = parsed.class(&owner).and_then(|c| c.method("terminate"))
-        {
-            if !m.body.is_empty() {
-                stopped.push(Gap {
-                    class: GapClass::NotYet,
-                    construct: "middleware with a `terminate()` method".to_owned(),
-                    location: Some(format!("{at}:{}", m.line)),
-                    evidence: format!("`{owner}::terminate()` runs after the answer is sent"),
-                    bridge: None,
-                });
-            }
-            break;
-        }
+    if let Some((location, evidence)) = terminates(facts, class) {
+        stopped.push(Gap {
+            class: GapClass::NotYet,
+            construct: "middleware with a `terminate()` method".to_owned(),
+            location: Some(location.unwrap_or_else(|| format!("{file}:{}", handle.line))),
+            evidence,
+            bridge: None,
+        });
     }
     if !stopped.is_empty() {
         if let Err(g) = result {

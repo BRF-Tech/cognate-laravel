@@ -368,6 +368,22 @@ class Lookup {
 "#
         .to_owned(),
     );
+    for (name, body) in [
+        (
+            "Sweeps",
+            "public function terminate($request, $response) { Models\\Barge::where('name', 5)->delete(); }",
+        ),
+        ("Cleans", "use Sweeps;"),
+        (
+            "Renames",
+            "public function sweep($request, $response) { Models\\Barge::where('name', 5)->delete(); }",
+        ),
+    ] {
+        write(
+            format!("app/{name}.php"),
+            format!("<?php\nnamespace App;\ntrait {name} {{\n{body}\n}}\n"),
+        );
+    }
     let bodies: String = actions.iter().map(|(_, body)| *body).collect();
     write(
         "app/Http/Controllers/BargeController.php".to_owned(),
@@ -600,6 +616,30 @@ const QUERIES: &[(&str, &str, &str)] = &[
         public function terminate($request, $response) { Barge::where('name', 5)->delete(); }",
         "middleware with a `terminate()` method",
     ),
+    (
+        "Swept",
+        r"use \App\Sweeps;
+        public function handle(Request $request, Closure $next) { return $next($request); }",
+        "middleware with a `terminate()` method",
+    ),
+    (
+        "Nested",
+        r"use \App\Cleans;
+        public function handle(Request $request, Closure $next) { return $next($request); }",
+        "middleware with a `terminate()` method",
+    ),
+    (
+        "Renamed",
+        r"use \App\Renames { sweep as terminate; }
+        public function handle(Request $request, Closure $next) { return $next($request); }",
+        "middleware with a `terminate()` method",
+    ),
+    (
+        "Packed",
+        r"use \Acme\Tools\Sweeps;
+        public function handle(Request $request, Closure $next) { return $next($request); }",
+        "middleware with a `terminate()` method",
+    ),
     // The route gives a parameter as text; PHP converts it to the declared type.
     (
         "Typed",
@@ -670,6 +710,13 @@ const PASSED: &[(&str, &str)] = &[
     (
         "Bare",
         "public function handle(Request $request, Closure $next) { if (! $request->header('X-Key')) { abort(401); } return $next($request); }",
+    ),
+    // The class's own method takes the trait's place.
+    (
+        "Emptied",
+        r"use \App\Sweeps;
+        public function handle(Request $request, Closure $next) { return $next($request); }
+        public function terminate($request, $response) {}",
     ),
     (
         "Asked",
