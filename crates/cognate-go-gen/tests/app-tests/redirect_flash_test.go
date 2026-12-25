@@ -32,9 +32,12 @@ func TestRedirectFlash(t *testing.T) {
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 48 {
+	if len(cases) != 51 {
 		t.Fatalf("%d cases", len(cases))
 	}
+	// Boot twice even when this test runs alone. A repeated exclusion would
+	// remove both the literal key and the nested value in the same request.
+	routesApp(t)
 	kept := map[string]any{}
 	app := routesAppWith(t, func(opt *laravel.Options) {
 		configured := opt.Middleware

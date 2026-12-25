@@ -1075,7 +1075,7 @@ pub(crate) fn bind<'a>(args: &'a [Arg], names: &[&str]) -> Option<Vec<Option<&'a
 
 /// A literal list of strings (`['webhooks/*', 'pay']`); a list's keys don't matter
 /// (`array_merge`, `Arr::wrap`).
-fn string_list(e: &Expr) -> Option<Vec<String>> {
+pub(crate) fn string_list(e: &Expr) -> Option<Vec<String>> {
     let Expr::Array(items) = e else {
         return None;
     };

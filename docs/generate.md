@@ -488,7 +488,8 @@ closed the way it does for any construct it doesn't translate:
 - a controller: each of its handlers answers 501 (an attribute anywhere in the controller stops
   all of them); a route's closure: its handler answers 501;
 - a middleware: the routes that run it answer 501;
-- a job or a command: its `handle()` fails; a policy: its abilities deny;
+- a job or a command: its `handle()` fails, and the code that sends the job answers 501 before it
+  writes; a policy: its abilities deny;
 - a service: its methods fail with `Cognate\NotTranslated`, and a call of one is a call of an
   untranslated method; an app class's method called as a function (`src/app_code.rs`) isn't
   translated, nor is a value object that holds models;
@@ -784,6 +785,7 @@ How the app configures Laravel's own middleware comes from the booted app as wel
 | `trustHosts()` | adds `TrustHosts` to the global middleware: `501` on every route. Without it any `Host` is served, in production too |
 | `trimStrings(except: [..])` with a list of keys | applied, `*` included, next to Laravel's `current_password`, `password` and `password_confirmation`: that input reaches the app with its spaces |
 | `trimStrings(except: [fn ..])`, `convertEmptyStringsToNull(except:)`, `TrimStrings::skipWhen()`, `ConvertEmptyStringsToNull::skipWhen()` | `501` on every route. Livewire's own callback isn't counted: it leaves the input of a request with an `X-Livewire` header as sent, and Livewire's script sends that header to its own endpoint only, which PHP answers. **Limit:** a request some other client sends to a translated route with that header is trimmed, and PHP wouldn't trim it. The callback is known by its code (Livewire 3.0.0, 3.6.4 and 4.0.0 read); one that differs is a `501` |
+| `$exceptions->dontFlash('pin')`, `dontFlash(['pin', 'card.cvc'])`, an exception handler's own `$dontFlash` | the names are left out of the old input a refused form keeps, next to Laravel's `current_password`, `password` and `password_confirmation`; an explicit `withInput()` keeps them, as in PHP. `501` on the `web` routes: a list the code computes, a call under a condition or outside `withExceptions()`, a `$dontFlash` without one of Laravel's three. Rust answers `501` for a refused form whose input has a dotted name as one key (`{"card.cvc": ..}`) or loses an item of a list. **Limit:** laravel-rust keeps such a one key when the messages come from `ValidationException::withMessages()` |
 | `encryptCookies(except:)` | nothing to do, unless it names the session cookie or `XSRF-TOKEN`: `501` on the `web` routes, as for `EncryptCookies::serialize()` |
 | `validateSignatures(except:)` | `501` on the `signed` routes |
 | `redirectGuestsTo()`, `redirectUsersTo()` | `501` on the `auth` and the `guest` routes. Laravel's default is applied: a guest goes to the route named `login`, a logged-in user to the route named (or at the path) `dashboard` or `home`, else to `/` |
@@ -3280,7 +3282,7 @@ translated and refused forms, with PHP's answers on Laravel 12 and 13.
   `back()` goes to the `Referer`, then to the session's previous page, then to `/`. A computed or
   dotted key, a flashed object, headers and `exceptInput()` are gaps. After a failed `validate()`,
   Rust answers 501 where the old input would have query values or the request names an error bag
-  (`_error_bag`). Measured with 22 requests in
+  (`_error_bag`). Measured with 25 requests in
   order against Laravel 13.46.0 and 12.78.0 (`crates/cognate-gen/tests/fixtures/redirect-flash.php`).
 - **`getAttributes()` in a `created` observer after `firstOrCreate()`, `updateOrCreate()` (also
   through a relation) and `firstOrNew()` + `save()`**: the attributes the create leaves, in PHP's

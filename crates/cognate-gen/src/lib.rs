@@ -25,6 +25,7 @@ pub mod decisions;
 pub mod derive;
 pub mod diff_coverage;
 pub mod disks;
+pub mod dont_flash;
 pub mod dynamic;
 pub mod enums;
 pub mod error_ir;
@@ -371,7 +372,7 @@ fn analyze_with_models(
     // own methods, the translated services), after the handlers.
     // MySQL handlers use the checked model and query subset.
     let tokens = body::login::tokens(&facts, &m.models, &db);
-    let analyze_routes = |php_session: bool| {
+    let analyze_once = |php_session: bool, failing: &BTreeMap<String, report::Gap>| {
         routes::analyze_with_tables(
             &facts,
             &m.structs,
@@ -386,10 +387,27 @@ fn analyze_with_models(
             rules == ModelRules::Rust && driver == ir::Driver::Sqlite,
             php_session,
             &tokens,
+            failing,
             &|app, fields, relations| {
                 classes::analyze(&facts, app.structs, fields, relations, Some(app))
             },
         )
+    };
+    // Code that sends a job whose body isn't generated is refused before it writes, so it is
+    // analyzed again with the jobs found so far. That may stop a job that sends one: until no
+    // other job is found, which is at most once for each.
+    let analyze_routes = |php_session: bool| {
+        let mut failing = BTreeMap::new();
+        loop {
+            let r = analyze_once(php_session, &failing);
+            let known = failing.len();
+            for (job, gap) in &r.failing_jobs {
+                failing.entry(job.clone()).or_insert_with(|| gap.clone());
+            }
+            if failing.len() == known {
+                return r;
+            }
+        }
     };
     let mut r = analyze_routes(false);
     // Whether the web routes keep PHP's session is known once the bodies are translated; then a

@@ -81,6 +81,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	_ = env.Export()
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	php.LaravelMajor = 13
+	php.DontFlash = []string{"current_password", "password", "password_confirmation", "pin", "card.cvc"}
 	// The diff harness copies a snapshot over the file between requests, and one connection
 	// rereads it.
 	cfg.Database.MaxConnections = 1

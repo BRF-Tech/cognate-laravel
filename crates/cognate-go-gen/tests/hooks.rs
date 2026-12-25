@@ -515,10 +515,11 @@ fn a_job_s_options_and_hooks_count_wherever_they_come_from() {
     check(&fixture("worker-app"), id, None, &cases);
 }
 
-/// A parent or trait the app hasn't the source of may set the job's connection or queue. A job with
-/// a hook that isn't read is refused where it is sent, before the handler writes anything.
+/// A parent or trait the app hasn't the source of may set the job's connection or queue. A job that
+/// isn't generated, whatever stops it, is refused by the code that sends it, before that code
+/// writes.
 #[test]
-fn a_dispatch_of_a_job_whose_hooks_are_not_read_is_named() {
+fn a_dispatch_of_a_job_that_is_not_generated_is_named() {
     const JOB: &str = "app/Jobs/IssueInvoice.php";
     let uses = |list: &str| {
         vec![Edit::In(
@@ -526,6 +527,18 @@ fn a_dispatch_of_a_job_whose_hooks_are_not_read_is_named() {
             "    use Queueable;\n",
             format!("    use {list};\n"),
         )]
+    };
+    let refused = Some("whose job isn't generated");
+    let stopped = |what, code: &str| {
+        case(
+            what,
+            refused,
+            vec![Edit::In(
+                JOB,
+                "    use Queueable;\n",
+                format!("    use Queueable;\n\n    {code}\n"),
+            )],
+        )
     };
     let cases = [
         case(
@@ -538,7 +551,7 @@ fn a_dispatch_of_a_job_whose_hooks_are_not_read_is_named() {
             Some("whose queue options aren't read"),
             uses("Queueable, \\Acme\\Jobs\\Tagged"),
         ),
-        case("a trait's failed()", Some("whose job isn't generated"), {
+        case("a trait's failed()", refused, {
             let mut edits = uses("Queueable, Tells");
             edits.push(new(
                 "app/Jobs/Tells.php",
@@ -546,6 +559,48 @@ fn a_dispatch_of_a_job_whose_hooks_are_not_read_is_named() {
             ));
             edits
         }),
+        stopped(
+            "its own middleware()",
+            "public function middleware(): array { return [new \\App\\Jobs\\Held]; }",
+        ),
+        stopped(
+            "Laravel's middleware",
+            "public function middleware(): array { return [new \\Illuminate\\Queue\\Middleware\\WithoutOverlapping]; }",
+        ),
+        stopped(
+            "retryUntil()",
+            "public function retryUntil() { return now()->addHour(); }",
+        ),
+        stopped("an option", "public $failOnTimeout = true;"),
+        stopped(
+            "a failed() that isn't translated",
+            "public function failed($e): void { shell_exec('true'); }",
+        ),
+        case(
+            "a handle() that isn't translated",
+            refused,
+            vec![Edit::In(
+                JOB,
+                "        if ($issued > 0) {\n",
+                "        shell_exec('true');\n        if ($issued > 0) {\n".to_owned(),
+            )],
+        ),
+        // The job it sends stops it, and so the handler.
+        case(
+            "a job that sends one",
+            refused,
+            vec![
+                Edit::In(
+                    JOB,
+                    "        if ($issued > 0) {\n",
+                    "        Stopped::dispatch();\n        if ($issued > 0) {\n".to_owned(),
+                ),
+                new(
+                    "app/Jobs/Stopped.php",
+                    "class Stopped implements \\Illuminate\\Contracts\\Queue\\ShouldQueue { use \\Illuminate\\Foundation\\Queue\\Queueable; public function handle(): void { shell_exec('true'); } }",
+                ),
+            ],
+        ),
     ];
     let id = "handler:App\\Http\\Controllers\\OrderController@bill";
     check(&fixture("tx-app"), id, None, &cases);

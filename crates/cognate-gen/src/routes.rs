@@ -86,6 +86,9 @@ pub struct Output {
     pub records: Vec<body::app::RecordDef>,
     /// The jobs, commands and policies, translated with the same app-level rules.
     pub classes: crate::classes::Output,
+    /// The jobs translated bodies send whose own body isn't generated, by PHP class, each with
+    /// its first gap: the caller analyzes again with them ([`body::app::AppCtx::failing_jobs`]).
+    pub failing_jobs: BTreeMap<String, Gap>,
     /// A translated body sends a request with Laravel's `Http` client (`src/http_client.rs`).
     pub http_client: bool,
     /// A translated body uses the PHP app's cache store (`src/php_cache.rs`): its config.
@@ -245,6 +248,7 @@ pub fn analyze(
         false,
         false,
         &Err("the database's tables aren't known here".to_owned()),
+        &BTreeMap::new(),
         classes,
     )
 }
@@ -264,6 +268,7 @@ pub(crate) fn analyze_with_tables(
     sqlite_date_json: bool,
     php_session: bool,
     tokens: &Result<body::login::Tokens, String>,
+    failing_jobs: &BTreeMap<String, Gap>,
     classes: &ClassesFn<'_>,
 ) -> Output {
     let mut b = Builder {
@@ -370,6 +375,7 @@ pub(crate) fn analyze_with_tables(
     let empty = BTreeMap::new();
     let worker_structs = if mysql { &empty } else { structs };
     let mut app = body::AppCtx::new(facts, structs, models, &route_names, services);
+    app.failing_jobs.clone_from(failing_jobs);
     app.kept_models = kept.clone();
     app.query_only = query_only;
     app.driver = driver;
@@ -1205,10 +1211,21 @@ pub(crate) fn analyze_with_tables(
         let mut worker = body::AppCtx::new(facts, worker_structs, &[], &route_names, services);
         worker.driver = driver;
         worker.kept_models = kept.clone();
-        classes(&worker, &ctx_fields, &relations)
+        worker.failing_jobs.clone_from(failing_jobs);
+        let out = classes(&worker, &ctx_fields, &relations);
+        app.sent_jobs
+            .borrow_mut()
+            .append(&mut worker.sent_jobs.borrow_mut());
+        out
     } else {
         classes(&app, &ctx_fields, &relations)
     };
+    let sent = app.sent_jobs.borrow();
+    let failing_jobs = (classes.jobs.iter())
+        .filter(|j| j.body.is_none() && sent.contains(&j.php_class))
+        .filter_map(|j| Some((j.php_class.clone(), j.gaps.first()?.clone())))
+        .collect();
+    drop(sent);
     let mut decided = b.apply_decisions(facts, answers);
     decided.extend(app.resolve_decided.borrow().iter().cloned());
     b.review.extend(app.reviews.borrow().iter().cloned());
@@ -1306,6 +1323,7 @@ pub(crate) fn analyze_with_tables(
         records: app.records.borrow().values().cloned().collect(),
         tenant_bodies: app.tenant_used.get(),
         classes,
+        failing_jobs,
         http_client: app.http_client.get(),
         php_cache: if app.cache_used.get() {
             app.cache.config.clone()

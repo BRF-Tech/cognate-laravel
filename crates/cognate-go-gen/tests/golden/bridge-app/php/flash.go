@@ -22,6 +22,67 @@ import (
 // OwnSession says the web routes keep Laravel Go's session, not PHP's (the bridge's).
 var OwnSession bool
 
+// DontFlash is the input a refused form never keeps: Laravel's own names, and the app's
+// (`$exceptions->dontFlash()`), which may be dotted paths.
+var DontFlash = []string{"current_password", "password", "password_confirmation"}
+
+// except is Arr::except(): the input without the names. A key written with the dots comes before the
+// path.
+func except(in Object, names []string) Object {
+	for _, name := range names {
+		path := []string{name}
+		if _, ok := in.Get(name); !ok {
+			path = strings.Split(name, ".")
+		}
+		in, _ = forgotten(in, path).(Object)
+	}
+
+	return in
+}
+
+// forgotten is a copy of the value without what is at the path. A list without one of its items but the
+// last is a map of the indexes that are left, as in PHP.
+func forgotten(value any, path []string) any {
+	switch at := value.(type) {
+	case Object:
+		i := slices.IndexFunc(at, func(p Pair) bool { return p.Key == path[0] })
+		if i < 0 {
+			return value
+		}
+		at = slices.Clone(at)
+		if len(path) == 1 {
+			return slices.Delete(at, i, i+1)
+		}
+		at[i].Value = forgotten(at[i].Value, path[1:])
+
+		return at
+	case []any:
+		i, err := strconv.Atoi(path[0])
+		if err != nil || strconv.Itoa(i) != path[0] || i < 0 || i >= len(at) {
+			return value
+		}
+		at = slices.Clone(at)
+		if len(path) > 1 {
+			at[i] = forgotten(at[i], path[1:])
+
+			return at
+		}
+		if i == len(at)-1 {
+			return at[:i]
+		}
+		left := Object{}
+		for j, item := range at {
+			if j != i {
+				left = append(left, Pair{Key: strconv.Itoa(j), Value: item})
+			}
+		}
+
+		return left
+	}
+
+	return value
+}
+
 // Flash is what a redirect leaves in the session for the next page.
 type Flash func(*web.Request)
 
@@ -179,10 +240,7 @@ func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 			bag = name
 		}
 	}
-	in = slices.DeleteFunc(slices.Clone(in), func(p Pair) bool {
-		return p.Key == "current_password" || p.Key == "password" || p.Key == "password_confirmation"
-	})
-	flashInput(r, in)
+	flashInput(r, except(in, DontFlash))
 	var fields validation.Errors
 	for _, p := range e.Errors {
 		field := validation.FieldError{Field: p.Key}

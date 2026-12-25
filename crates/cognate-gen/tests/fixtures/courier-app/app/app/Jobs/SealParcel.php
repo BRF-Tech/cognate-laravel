@@ -6,7 +6,7 @@ use App\Models\Mark;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
-/** An option the generator doesn't translate: what sends this job stays a 501 from its start. */
+/** An option the generator doesn't translate: what sends this job answers 501 before it writes. */
 class SealParcel implements ShouldQueue
 {
     use Queueable;

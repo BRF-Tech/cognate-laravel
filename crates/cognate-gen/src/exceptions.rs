@@ -618,7 +618,6 @@ const REPORT_ONLY: &[&str] = &[
     "stopIgnoring",
     "truncateRequestExceptionsAt",
     "dontTruncateRequestExceptions",
-    "dontFlash",
 ];
 
 /// Translates the app's `withExceptions(function (Exceptions $exceptions) { ... })`.
@@ -688,6 +687,8 @@ pub fn analyze(facts: &Facts, lang: bool) -> Output {
                         gaps.push(g);
                     }
                 },
+                // Applied by `dont_flash.rs`, or the routes with a session answer 501.
+                "dontFlash" => {}
                 "shouldRenderJsonWhen" => {
                     let mut r = R::new(facts, file, lang);
                     r.line = line;
