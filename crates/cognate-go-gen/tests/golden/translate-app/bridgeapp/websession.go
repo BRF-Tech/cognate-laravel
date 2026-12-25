@@ -38,6 +38,8 @@ type closing struct {
 	// ended says PHP ended the session, and saved it; it deletes the remember-me cookie forget.
 	ended  bool
 	forget string
+	// endedAs is the session after that. It has no token, and PHP's own XSRF-TOKEN is empty then.
+	endedAs *bridge.SessionTouched
 	// session is what the redirects know of PHP's session; nil when PHP has none.
 	session *php.PHPSession
 }
@@ -230,7 +232,14 @@ func (c *closing) close(r *web.Request, res *web.Response, touched *bridge.Sessi
 			previous, seen = nil, []string{}
 		}
 	}
-	if c.ended || !c.held && c.session.Remember == "" {
+	if c.ended {
+		if php.HasCookie(res, "XSRF-TOKEN") {
+			res = res.WithCookie(php.XSRFCookie(r, sessionConfig(*touched.Config), c.endedAs.Token))
+		}
+
+		return c.endedAs.ID, res
+	}
+	if !c.held && c.session.Remember == "" {
 		return touched.ID, res
 	}
 	saved, err := Client.SessionClose(r, withSessionID(r.Cookies(), touched.Config.Cookie, touched.ID), previous, bridge.VisitorOf(r), seen, ops...)

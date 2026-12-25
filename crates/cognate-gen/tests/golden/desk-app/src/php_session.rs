@@ -93,6 +93,8 @@ struct Left {
     /// PHP ended the session, and saved it, and deletes this remember-me cookie.
     ended: bool,
     forget: Option<String>,
+    /// The session's ID and token after that; the token is empty, as PHP's own cookie has it then.
+    ended_as: Option<(String, String)>,
     /// PHP has a session: `$request->session()` answers.
     started: bool,
     /// The session's previous page, and the one a guest asked for, as the touch told them.
@@ -118,8 +120,9 @@ impl Closing {
         None
     }
 
-    fn end(&self, forget: Option<String>) {
+    fn end(&self, forget: Option<String>, id: Option<String>, token: Option<String>) {
         let mut left = self.left();
+        left.ended_as = id.map(|id| (id, token.unwrap_or_default()));
         left.ended = true;
         left.forget = forget;
     }
@@ -484,10 +487,13 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     }
     // StartSession::saveSession(), after the action and its error page: the one save of a
     // request that held the session.
-    let (ended, forget) = {
+    let (ended, forget, ended_as) = {
         let mut left = closing.left();
-        (left.ended, left.forget.take())
+        (left.ended, left.forget.take(), left.ended_as.take())
     };
+    // The local session still mirrors the token from before the end.
+    let mirrored = ended_as.is_some().then(|| token.clone());
+    let (id, token) = ended_as.unwrap_or((id, token));
     let (id, token) = if held && !ended {
         let named = format!("{}={id}", settings.cookie);
         let saved = bridge
@@ -560,7 +566,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     if let Some((before, store)) = local
         && settings.cookie != laravel::config().session.cookie
         && store.id() == before
-        && php_only(&store.all(), &token)
+        && php_only(&store.all(), mirrored.as_deref().unwrap_or(&token))
     {
         response.extensions_mut().insert(PhpOnly);
     }
