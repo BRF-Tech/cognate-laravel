@@ -6,6 +6,7 @@
 
 use super::app::{AppE, QEnd};
 use super::{E, GapClass, S, T, Ty};
+use crate::hooks;
 use crate::php::{self, Expr, Stmt};
 
 /// The variable an answered paginator is bound to when the handler names none.
@@ -247,6 +248,22 @@ impl T<'_, '_> {
                 line,
                 "paginate() on a model whose page size may be its own",
                 format!("`{class}` in {file}"),
+            );
+        }
+        // Neither `null` nor zero.
+        if !matches!(per_page, E::Int(1..))
+            && let Some(app) = self.ctx.app
+            && let Some(why) = [
+                hooks::Member::Method("getPerPage"),
+                hooks::Member::Property("perPage"),
+            ]
+            .into_iter()
+            .find_map(|m| hooks::find(app.facts, &class, m, hooks::MODEL).elsewhere(m))
+        {
+            return self.page_gap(
+                line,
+                "paginate() on a model whose page size may be its own",
+                why,
             );
         }
         // `getCountForPagination()` leaves the order out.

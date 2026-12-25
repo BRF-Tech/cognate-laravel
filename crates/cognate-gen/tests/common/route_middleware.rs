@@ -606,6 +606,103 @@ fn registration<'a>(g: &'a Generated, target: &Target) -> &'a str {
     &rest[..end]
 }
 
+/// Give each action two registrations. Only one writes in middleware.
+pub fn translation_keys(o: &mut cognate_gen::Options, dir: &Path) {
+    let app = dir.join("app");
+    copy(&o.app_dir, &app);
+    o.app_dir = app.clone();
+    let http = app.join("app/Http");
+    std::fs::create_dir_all(http.join("Middleware")).unwrap();
+    std::fs::write(
+        http.join("Middleware/RecordVisit.php"),
+        r#"<?php
+namespace App\Http\Middleware;
+use App\Models\Skein;
+use Closure;
+use Illuminate\Http\Request;
+
+class RecordVisit
+{
+    public function handle(Request $request, Closure $next): mixed
+    {
+        $visit = Skein::query()->where('code', '7')->orderBy('id')->first();
+        if (! $visit) {
+            abort(404);
+        }
+        $visit->forceFill(['code' => 'visit'])->saveQuietly();
+        return $next($request);
+    }
+}
+"#,
+    )
+    .unwrap();
+    let controller = http.join("Controllers/LoomController.php");
+    let text = std::fs::read_to_string(&controller).unwrap();
+    let at = text.find("public function loud(").unwrap();
+    let end = at + text[at..].find("\n    }").unwrap() + 6;
+    let asked = text[at..end]
+        .replace("loud(", "asked(")
+        .replace("->input(", "->query(");
+    let direct = asked.replace("asked(", "direct(").replace("'looms.'.", "");
+    std::fs::write(
+        controller,
+        format!(
+            "{}\n    {asked}\n    {direct}{}",
+            &text[..end],
+            &text[end..]
+        ),
+    )
+    .unwrap();
+
+    let mut facts: Value = serde_json::from_slice(&std::fs::read(&o.php_facts).unwrap()).unwrap();
+    let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+    let loud = routes
+        .iter()
+        .find(|r| r["uri"] == "api/looms/loud")
+        .unwrap()
+        .clone();
+    for (uri, action, writes) in [
+        ("asked", "asked", false),
+        ("visit", "loud", true),
+        ("askvisit", "asked", true),
+        ("directvisit", "direct", true),
+    ] {
+        let mut r = loud.clone();
+        r["uri"] = json!(format!("api/looms/{uri}"));
+        r["action"] = json!(format!("App\\Http\\Controllers\\LoomController@{action}"));
+        r["order"] = json!(2000 + routes.len());
+        if writes {
+            for field in ["middleware", "middleware_expanded"] {
+                r[field]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!("App\\Http\\Middleware\\RecordVisit"));
+            }
+        }
+        routes.push(r);
+    }
+    o.php_facts = dir.join("facts.json");
+    std::fs::write(&o.php_facts, serde_json::to_vec(&facts).unwrap()).unwrap();
+}
+
+pub fn check_translation_keys(report: &Value, guard: &str) {
+    for uri in ["loud", "asked", "visit", "askvisit", "directvisit"] {
+        let id = format!("POST api/looms/{uri}");
+        let route = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == format!("route:{id}"))
+            .unwrap();
+        assert_eq!(route["status"], "generated", "{route}");
+        assert!(
+            route["details"].get("stops_after_write").is_none(),
+            "{route}"
+        );
+        assert_eq!(guard.contains(&id), uri.ends_with("visit"), "{id}");
+    }
+}
+
 pub fn copy(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap().flatten() {

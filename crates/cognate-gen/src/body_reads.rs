@@ -482,8 +482,20 @@ impl Early<'_> {
                     op: "json_text",
                     args,
                 } => Some(php("plain_text", vec![self.value(args.first()?, at)?.0])),
+                AppE::Php {
+                    op: "query_cast",
+                    args,
+                } if matches!(args.as_slice(), [E::App(read), E::Str(_)] if matches!(&**read, AppE::QueryParam(_))) => {
+                    Some(e.clone())
+                }
                 _ => None,
             },
+            E::UnwrapOr(read, default)
+                if matches!(&**read, E::App(q) if matches!(&**q, AppE::QueryParam(_)))
+                    && matches!(&**default, E::Str(_)) =>
+            {
+                Some(e.clone())
+            }
             e => self.value(e, at).filter(|(_, o)| !o).map(|(e, _)| e),
         }
     }
@@ -580,7 +592,26 @@ fn conversion(op: &str, args: &[E], early: &Early<'_>, at: &mut usize) -> Option
         "input_text_or" => ("input_text_or", "input_text_or"),
         "hash_make" => ("password_fits", "password_fits"),
         "pivot_attach" | "pivot_detach" | "pivot_sync" | "pivot_keep" | "pivot_toggle" => {
-            let (ids, _) = early.value(args.last()?, at)?;
+            let ids = args.last()?;
+            // validated('ids', []): retain the same empty-list default at the probe.
+            let ids = if let E::App(a) = ids
+                && let AppE::Php {
+                    op: "json_or",
+                    args,
+                } = &**a
+                && let [
+                    field @ E::InputField(_, _, Ty::Json, ..),
+                    E::JsonArray(empty),
+                ] = args.as_slice()
+                && empty.is_empty()
+            {
+                php(
+                    "json_or",
+                    vec![early.value(field, at)?.0, E::JsonArray(Vec::new())],
+                )
+            } else {
+                early.value(ids, at)?.0
+            };
             return Some(php("ids_fit", vec![ids]));
         }
         _ => return None,
@@ -622,4 +653,35 @@ fn types_read(stmts: &[S], var: &str) -> Vec<S> {
         }
     });
     reads.into_iter().map(S::Expr).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pivot_ids_with_an_empty_list_default_are_checked_after_validation() {
+        let field = E::InputField(
+            Box::new(E::Var("form".into(), Ty::Input("Update".into()))),
+            "tags".into(),
+            Ty::Json,
+            InputRead::Exact,
+            true,
+        );
+        let ids = php("json_or", vec![field, E::JsonArray(vec![])]);
+        let valid = [("form".into(), 2)];
+        let mut at = 0;
+        let check = conversion(
+            "pivot_sync",
+            std::slice::from_ref(&ids),
+            &early(&[], &valid, 0, &[]),
+            &mut at,
+        );
+        assert_eq!(check, Some(php("ids_fit", vec![ids.clone()])));
+        assert_eq!(at, 2);
+        assert_eq!(
+            conversion("pivot_sync", &[ids], &early(&[], &[], 0, &[]), &mut at),
+            None
+        );
+    }
 }

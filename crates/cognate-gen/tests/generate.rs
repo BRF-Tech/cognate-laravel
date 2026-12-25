@@ -194,6 +194,39 @@ mod queue_drivers;
 mod report_counts;
 #[path = "common/route_middleware.rs"]
 mod route_middleware;
+
+#[test]
+fn translation_groups_stop_before_the_first_writer() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("routes-app");
+    route_middleware::translation_keys(&mut opts, dir.path());
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let file = |name: &str| {
+        generated
+            .files
+            .iter()
+            .find(|f| f.path == name)
+            .unwrap()
+            .contents
+            .as_str()
+    };
+    let guard = file("src/route_check.rs")
+        .split_once("let mut response = next.run(request)")
+        .unwrap()
+        .0;
+    route_middleware::check_translation_keys(
+        &serde_json::to_value(&generated.report).unwrap(),
+        guard,
+    );
+    assert!(guard.contains("input_value(") && guard.contains("query_cast("));
+    assert!(guard.contains("query_text("));
+    let body = file("src/http/handlers/loom_controller.rs")
+        .split_once("pub async fn asked(")
+        .unwrap()
+        .1;
+    let before = body.split_once("laravel::model::create!").unwrap().0;
+    assert!(before.contains("only_stops(") && before.contains("query_cast("));
+}
 #[path = "common/scope_guard.rs"]
 mod scope_guard;
 #[path = "common/soft_deletes.rs"]

@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 use crate::body::{self, Mode, S, Ty};
 use crate::facts::Facts;
+use crate::hooks;
 use crate::ir;
 use crate::names;
 use crate::php::{self, ClassKind, Expr};
@@ -157,7 +158,7 @@ pub fn analyze(
                 Role::Job => {
                     let tenancy = app.and_then(|a| a.queue_tenancy.clone());
                     let (job, unit, counts) =
-                        job(class, &file, &module, structs, &ctx, tenancy, attrs);
+                        job(facts, class, &file, &module, structs, &ctx, tenancy, attrs);
                     // A body that isn't translated isn't written: `handle()` fails and
                     // nothing of it runs.
                     let translated = if job.body.is_some() {
@@ -442,9 +443,21 @@ fn backoff(class: &php::Class, file: &str, gaps: &mut Vec<Gap>) -> Vec<i64> {
         }
         return Vec::new();
     }
-    match class.property("backoff").and_then(|p| p.default.as_ref()) {
-        Some(e) => fold_list(class, e).unwrap_or_default(),
-        None => Vec::new(),
+    let Some(p) = class.property("backoff") else {
+        return Vec::new();
+    };
+    match &p.default {
+        None | Some(Expr::Null) => Vec::new(),
+        Some(e) => fold_list(class, e).unwrap_or_else(|_| {
+            gaps.push(Gap {
+                class: GapClass::NotYet,
+                construct: "job option that isn't mapped".to_owned(),
+                location: Some(format!("{file}:{}", p.line)),
+                evidence: "`$backoff` other than a number or a list of numbers".to_owned(),
+                bridge: None,
+            });
+            Vec::new()
+        }),
     }
 }
 
@@ -496,7 +509,104 @@ fn job_middleware(class: &php::Class, file: &str, gaps: &mut Vec<Gap>) {
     });
 }
 
+/// What PHP reads of a job beside its `handle()`, by name (Laravel 13 `Queue::createObjectPayload`,
+/// `CallQueuedHandler`, `Dispatcher::dispatchToQueue`).
+const JOB_METHODS: [&str; 6] = [
+    "tries",
+    "backoff",
+    "retryUntil",
+    "middleware",
+    "failed",
+    "queue",
+];
+const JOB_PROPERTIES: [&str; 10] = [
+    "tries",
+    "maxExceptions",
+    "timeout",
+    "failOnTimeout",
+    "backoff",
+    "retryUntil",
+    "deleteWhenMissingModels",
+    "shouldBeEncrypted",
+    "countCrashesAsExceptions",
+    "middleware",
+];
+/// The ones the job's unit is generated from where the class itself declares them.
+const JOB_READ: [&str; 6] = [
+    "tries",
+    "maxExceptions",
+    "timeout",
+    "failOnTimeout",
+    "backoff",
+    "deleteWhenMissingModels",
+];
+
+/// The job's options and hooks that aren't read: from a trait or a parent, from one whose source
+/// the app hasn't got, set by its constructor, or one the generator has no use for.
+pub(crate) fn job_hooks(facts: &Facts, class: &php::Class, file: &str, gaps: &mut Vec<Gap>) {
+    const ELSEWHERE: &str = "job option or hook from a trait or a parent class";
+    let mut unread = BTreeSet::new();
+    let mut add = |construct: &str, location: String, evidence: String| {
+        gaps.push(Gap {
+            class: GapClass::NotYet,
+            construct: construct.to_owned(),
+            location: Some(location),
+            evidence,
+            bridge: None,
+        });
+    };
+    let members = (JOB_METHODS.iter().map(|m| hooks::Member::Method(m)))
+        .chain(JOB_PROPERTIES.iter().map(|p| hooks::Member::Property(p)));
+    for member in members {
+        let read = match member {
+            hooks::Member::Method(name) => !matches!(name, "tries" | "queue"),
+            hooks::Member::Property(name) => {
+                JOB_READ.contains(&name) && class.property(name).is_some()
+            }
+        };
+        match hooks::find(facts, &class.fqn, member, hooks::JOB) {
+            hooks::Found::Absent => {}
+            hooks::Found::Own(p) => {
+                if !read && !(p.inert && matches!(member, hooks::Member::Property(_))) {
+                    add("job option that isn't mapped", p.at, format!("`{member}`"));
+                }
+            }
+            hooks::Found::Elsewhere(places) => {
+                if let Some(p) = places
+                    .iter()
+                    .find(|p| !(p.inert && matches!(member, hooks::Member::Property(_))))
+                {
+                    add(
+                        ELSEWHERE,
+                        p.at.clone(),
+                        format!("`{member}` comes from `{}`", p.class),
+                    );
+                }
+            }
+            // Said once: it may have any of them.
+            hooks::Found::Unknown(name) => {
+                if unread.insert(name.clone()) {
+                    add(
+                        ELSEWHERE,
+                        format!("{file}:{}", class.line),
+                        format!("`{name}` isn't in the app's source and may have one"),
+                    );
+                }
+            }
+        }
+    }
+    if let Some((name, at)) = hooks::set_when_built(facts, &class.fqn, &JOB_PROPERTIES) {
+        add(
+            "job option set when the job is built",
+            at,
+            format!("`${name}`"),
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn job(
+    facts: &Facts,
     class: &php::Class,
     file: &str,
     module: &str,
@@ -542,9 +652,20 @@ fn job(
             bridge: None,
         });
     }
+    job_hooks(facts, class, file, &mut gaps);
     let tries = class.property("tries").and_then(|p| match &p.default {
-        Some(Expr::Int(n)) => Some(*n),
-        _ => None,
+        None | Some(Expr::Null) => None,
+        Some(e) => fold_int(class, e, 0)
+            .map_err(|_| {
+                gaps.push(Gap {
+                    class: GapClass::NotYet,
+                    construct: "job option that isn't mapped".to_owned(),
+                    location: Some(format!("{file}:{}", p.line)),
+                    evidence: "`$tries` other than a number".to_owned(),
+                    bridge: None,
+                });
+            })
+            .ok(),
     });
     let backoff = backoff(class, file, &mut gaps);
     job_middleware(class, file, &mut gaps);

@@ -36,6 +36,7 @@ pub mod form_request;
 pub mod forwarded;
 pub mod guards;
 pub mod health;
+mod hooks;
 pub mod http_middleware;
 pub mod http_settings;
 pub mod inputs;

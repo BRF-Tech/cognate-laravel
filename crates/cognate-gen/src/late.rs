@@ -97,6 +97,7 @@ struct Look<'a> {
 #[derive(Default)]
 struct Seen<'a> {
     reasons: Vec<String>,
+    lines_checked: bool,
     /// The functions and jobs being walked, each with whether rows were written at its call.
     open: BTreeSet<(&'a str, bool)>,
 }
@@ -132,6 +133,10 @@ impl<'a> Look<'a> {
                         }
                     }
                     // A check before the body's own first write comes after its caller's.
+                    Step::Stop { why, .. }
+                        if seen.lines_checked
+                            && seen.open.is_empty()
+                            && Some(why.as_str()) == self::why("trans_text") => {}
                     Step::Stop { why, early } if now && (entered || !early) => seen.add(&at, why),
                     _ => {}
                 }
@@ -266,14 +271,19 @@ pub fn early_routes(app: &App) -> BTreeSet<String> {
 /// Visit the handler that actually owns each PHP registration. Two registrations of
 /// the same handler need not have the same middleware.
 pub(crate) fn each_registration(app: &App, mut visit: impl FnMut(String, &str, &str, bool, bool)) {
+    visit_routes(app, |id, module, function, r, unavailable| {
+        visit(id, module, function, writer(app, r).is_some(), unavailable);
+    });
+}
+
+fn visit_routes(app: &App, mut visit: impl FnMut(String, &str, &str, &crate::ir::Route, bool)) {
     for r in registrations(app) {
-        let writes = writer(app, r).is_some();
         let id = |methods: &[String], uri: &str| {
             crate::connector::route_id(methods, r.domain.as_deref(), uri)
         };
         match &r.target {
             crate::ir::RouteTarget::Handler { module, function } => {
-                visit(id(&r.methods, &r.php_uri), module, function, writes, false);
+                visit(id(&r.methods, &r.php_uri), module, function, r, false);
             }
             crate::ir::RouteTarget::Dispatch { function } => {
                 if let Some(d) = app.dispatchers.iter().find(|d| &d.function == function) {
@@ -283,7 +293,7 @@ pub(crate) fn each_registration(app: &App, mut visit: impl FnMut(String, &str, &
                                 id(&c.methods, uri),
                                 &c.module,
                                 &c.function,
-                                writes,
+                                r,
                                 c.not_here.is_some(),
                             );
                         }
@@ -292,6 +302,160 @@ pub(crate) fn each_registration(app: &App, mut visit: impl FnMut(String, &str, &
             }
         }
     }
+}
+
+/// A direct translation key the route can read before a middleware writes.
+#[derive(Clone, PartialEq, Eq)]
+pub enum KeyPart {
+    Literal(String),
+    Input(String, String),
+    Query(String, String),
+    QueryText(String, String),
+}
+
+fn key_parts(key: &crate::body::E, out: &mut Vec<KeyPart>) -> Option<()> {
+    use crate::body::{AppE, E};
+    match key {
+        E::Str(text) => out.push(KeyPart::Literal(text.clone())),
+        E::UnwrapOr(read, default) => {
+            let (E::App(q), E::Str(d)) = (&**read, &**default) else {
+                return None;
+            };
+            let AppE::QueryParam(k) = &**q else {
+                return None;
+            };
+            out.push(KeyPart::QueryText(k.clone(), d.clone()));
+        }
+        E::Format(parts) => {
+            for part in parts {
+                key_parts(part, out)?;
+            }
+        }
+        E::App(a) => {
+            let AppE::Php { op, args } = &**a else {
+                return None;
+            };
+            match (*op, args.as_slice()) {
+                ("query_cast", [E::App(q), E::Str(d)]) => {
+                    let AppE::QueryParam(k) = &**q else {
+                        return None;
+                    };
+                    out.push(KeyPart::Query(k.clone(), d.clone()));
+                }
+                ("json_text" | "plain_text", [E::App(sent)]) => {
+                    let AppE::Php { op, args } = &**sent else {
+                        return None;
+                    };
+                    let (read, default) = match (*op, args.as_slice()) {
+                        ("sent_value", [E::App(read)]) => (read, String::new()),
+                        ("sent_or", [E::App(read), E::Str(d)]) => (read, d.clone()),
+                        _ => return None,
+                    };
+                    let AppE::InputValue(k) = &**read else {
+                        return None;
+                    };
+                    out.push(KeyPart::Input(k.clone(), default));
+                }
+                _ => return None,
+            }
+        }
+        _ => return None,
+    }
+    Some(())
+}
+
+/// Keep the in-body probe for other registrations. A middleware that selects
+/// the language or changes input makes the line unknowable at route entry.
+pub fn early_lines(app: &App) -> BTreeMap<String, Vec<Vec<KeyPart>>> {
+    use crate::body::{
+        E,
+        walk::{Visit, each_call_in_stmts},
+    };
+    let mut routes = BTreeMap::new();
+    if app.writing_middleware.is_empty() {
+        return routes;
+    }
+    let mut handlers = BTreeMap::new();
+    for module in &app.handlers {
+        for h in &module.handlers {
+            let Body::Translated(t) = &h.body else {
+                continue;
+            };
+            if t.cut.is_some() || crate::body::sets_request_locale(&t.stmts) {
+                continue;
+            }
+            let mut keys = Vec::new();
+            let mut complete = true;
+            each_call_in_stmts(&t.stmts, &mut |v| {
+                let Visit::Op {
+                    op: "trans_text",
+                    args,
+                } = v
+                else {
+                    return;
+                };
+                let mut key = Vec::new();
+                if let [
+                    E::Trans {
+                        key: k,
+                        locale: None,
+                        ..
+                    },
+                ] = args
+                    && key_parts(k, &mut key).is_some()
+                    && key.iter().any(|p| !matches!(p, KeyPart::Literal(_)))
+                {
+                    if !keys.contains(&key) {
+                        keys.push(key);
+                    }
+                } else {
+                    complete = false;
+                }
+            });
+            // Never turn a conditional line or a read of merged input into an
+            // unconditional refusal at route entry.
+            if complete
+                && !keys.is_empty()
+                && t.stmts.iter().all(|s| {
+                    use crate::body::{AppS, S};
+                    match s {
+                        S::Let { .. } | S::Expr(_) | S::Assign { .. } | S::Return(_) => true,
+                        S::App(a) => matches!(
+                            &**a,
+                            AppS::Effect(_)
+                                | AppS::Return(_)
+                                | AppS::ReturnResponse(_)
+                                | AppS::Write { .. }
+                        ),
+                        _ => false,
+                    }
+                })
+                && !format!("{:?}", t.stmts).contains("IfElse(")
+            {
+                handlers.insert((module.module.as_str(), h.function.as_str()), keys);
+            }
+        }
+    }
+    if handlers.is_empty() {
+        return routes;
+    }
+    let changed: BTreeSet<_> = app
+        .middleware
+        .iter()
+        .filter_map(|m| {
+            let body = m.body.as_deref()?;
+            crate::body::sets_request_locale(body).then_some(m.module.as_str())
+        })
+        .collect();
+    visit_routes(app, |id, module, function, r, unavailable| {
+        if !unavailable && let Some(keys) = handlers.get(&(module, function))
+            && writer(app, r).is_some()
+            && !r.middleware.iter().any(|m| matches!(m, crate::ir::MiddlewareRef::Stub(path) if changed.contains(path.split("::").next().unwrap_or(path))))
+        {
+            routes.insert(id, keys.clone());
+        }
+    });
+    routes
 }
 
 /// `source` without its line.
@@ -307,6 +471,7 @@ pub fn found(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
         http,
         fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
     };
+    let lines = early_lines(app);
     let mut writers = BTreeMap::new();
     for r in registrations(app) {
         if let Some(middleware) = writer(app, r) {
@@ -342,7 +507,10 @@ pub fn found(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
             let Some(middleware) = writers.get(route) else {
                 continue;
             };
-            let mut after = Seen::default();
+            let mut after = Seen {
+                lines_checked: lines.contains_key(route),
+                ..Seen::default()
+            };
             look.walk(file, &t.parts, true, &mut after);
             for gap in &t.runtime_gaps {
                 after.add(gap.location.as_deref().unwrap_or(source), &gap.construct);

@@ -10,6 +10,7 @@ use super::login::{ALLOWS, AUTHORIZE, LoginE};
 use super::{AppE, E, GapClass, S, T, Ty};
 use crate::cache_store::{in_app, in_packages};
 use crate::facts::Facts;
+use crate::hooks;
 use crate::names;
 use crate::php::{Arg, Expr, Stmt, UnOp};
 
@@ -183,8 +184,15 @@ impl T<'_, '_> {
         }
         let policy = policy_of(app.facts, &class)
             .ok_or_else(|| format!("no policy is named after `{class}`"))?;
-        if self.find_method(&policy, "before").is_some() {
+        let before = hooks::Member::Method("before");
+        let found = hooks::find(app.facts, &policy, before, hooks::LARAVEL);
+        if let hooks::Found::Own(_) = found {
             return Err(format!("`{policy}::before()` answers first"));
+        }
+        if let Some(why) = found.elsewhere(before) {
+            return Err(format!(
+                "{why}: PHP asks `{policy}` that before the ability"
+            ));
         }
         if self.find_method(&policy, ability).is_none() {
             return Err(format!("`{policy}` has no method `{ability}()`"));

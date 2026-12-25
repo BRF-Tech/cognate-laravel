@@ -18,6 +18,8 @@ struct Case {
     what: &'static str,
     /// A file of the app's.
     file: Option<(&'static str, &'static str)>,
+    /// What the user model has beside `HasApiTokens`.
+    user: &'static str,
     /// The expression that issues the token.
     token: &'static str,
     /// The middleware of the logout.
@@ -29,6 +31,7 @@ struct Case {
 const PLAIN: Case = Case {
     what: "Sanctum's defaults",
     file: None,
+    user: "",
     token: TOKEN,
     leave: &["api", "auth:sanctum"],
     table: true,
@@ -62,6 +65,16 @@ fn cases() -> Vec<Case> {
                 "<?php\n\nnamespace App\\Providers;\n\nuse Illuminate\\Support\\ServiceProvider;\nuse Laravel\\Sanctum\\Sanctum;\n\nclass TokenProvider extends ServiceProvider\n{\n    public function boot(): void\n    {\n        Sanctum::authenticateAccessTokensUsing(fn ($token, $valid) => $valid && $token->name === 'api');\n    }\n}\n",
             )),
             refused: &[("enter", "authenticateAccessTokensUsing"), ("leave", "")],
+            ..PLAIN
+        },
+        Case {
+            what: "a trait's way to issue a token",
+            file: Some((
+                "app/Models/Signs.php",
+                "<?php\n\nnamespace App\\Models;\n\ntrait Signs\n{\n    public function createToken(string $name)\n    {\n        return $this->tokens()->make(['name' => $name]);\n    }\n}\n",
+            )),
+            user: "use Signs { Signs::createToken insteadof \\Laravel\\Sanctum\\HasApiTokens; }",
+            refused: &[("enter", "`createToken()` comes from"), ("leave", "")],
             ..PLAIN
         },
         Case {
@@ -123,8 +136,9 @@ pub fn check(
         write(
             "app/Models/User.php",
             &format!(
-                "{}\n    use \\Laravel\\Sanctum\\HasApiTokens;\n{}",
+                "{}\n    use \\Laravel\\Sanctum\\HasApiTokens;\n    {}\n{}",
                 &user[..brace],
+                case.user,
                 &user[brace..]
             ),
         );

@@ -4886,6 +4886,21 @@ impl<'a, 'c> Gen<'a, 'c> {
         // A conversion before the first write, for its 501 alone.
         if op == "only_stops" {
             self.uses("app/php");
+            if cognate_gen::body::casts_query(&args[0]) {
+                self.line("if err := php.OnlyStops(func() (err error) {");
+                self.depth += 1;
+                self.line("defer php.Raised(&err)");
+                let (value, _) = self.expr(&args[0])?;
+                self.line(&format!("_ = {}", bare(value)));
+                self.line("return nil");
+                self.depth -= 1;
+                self.line("}()); err != nil {");
+                self.depth += 1;
+                self.fail_line("err");
+                self.depth -= 1;
+                self.line("}");
+                return Ok(("true".to_owned(), Ty::Bool));
+            }
             self.only_stops = true;
             let answer = self.expr(&args[0]);
             self.only_stops = false;

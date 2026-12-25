@@ -3894,6 +3894,52 @@ fn cognate_rs(app: &App) -> String {
         );
     }
     let mut check = include_str!("../../templates/laravel-rust/route_check.rs").to_owned();
+    let lines = crate::late::early_lines(app);
+    if !lines.is_empty() {
+        use crate::late::KeyPart;
+        if lines
+            .values()
+            .flatten()
+            .flatten()
+            .any(|p| matches!(p, KeyPart::Input(..)))
+        {
+            guard.push_str("    let mut request = request;\n");
+        }
+        guard.push_str("    match own(&request) {\n");
+        for (id, keys) in lines {
+            let _ = writeln!(guard, "        Some({}) => {{", lit(&id));
+            for key in keys {
+                let mut call = String::from("String::new()");
+                for p in key {
+                    let text = match p {
+                        KeyPart::Literal(s) => lit(&s),
+                        KeyPart::QueryText(k, d) => format!(
+                            "&crate::http::middleware::query_text(&request, {})?.unwrap_or_else(|| {}.to_owned())",
+                            lit(&k),
+                            lit(&d)
+                        ),
+                        KeyPart::Query(k, d) => format!(
+                            "&crate::http::middleware::query_cast(&request, {}, {})?",
+                            lit(&k),
+                            lit(&d)
+                        ),
+                        KeyPart::Input(k, d) => format!(
+                            "&crate::php::json_text(crate::php::sent_or(crate::http::middleware::input_value(&mut request, {}).await?, {}))?",
+                            lit(&k),
+                            lit(&d)
+                        ),
+                    };
+                    let _ = write!(call, " + {text}");
+                }
+                let _ = writeln!(
+                    guard,
+                    "            crate::php::only_stops(async {{\n                let key = {call};\n                crate::php::trans_text(crate::lang::locale(&request).trans_json(&key, &[], None))\n            }}.await)?;"
+                );
+            }
+            guard.push_str("        }\n");
+        }
+        guard.push_str("        _ => {}\n    }\n");
+    }
     let queues = crate::queue_sites::early(app);
     if !queues.is_empty() {
         guard.push_str("    let checked = match own(&request) {\n");

@@ -18,6 +18,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::facts::Facts;
+use crate::hooks;
 use crate::php::{self, Expr, FunctionLike, Stmt};
 
 /// The app's classes (`app/**`, `Modules/**`) by name, with their files: module classes don't
@@ -366,6 +367,10 @@ fn find_method(facts: &Index<'_>, class: &str, method: &str) -> Option<(String, 
         let (file, c) = facts.class(&owner)?;
         if let Some(m) = c.method(method) {
             return Some((file, m.clone()));
+        }
+        // PHP takes a trait's before the parent's.
+        if hooks::in_traits(facts.facts, &c, method, hooks::LARAVEL) {
+            return None;
         }
         owner = c.extends.clone()?.trim_start_matches('\\').to_owned();
     }

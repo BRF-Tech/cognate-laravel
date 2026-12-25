@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::body::{self, Body, Counts};
 use crate::facts::{Facts, PhpRoute};
 use crate::form_request;
+use crate::hooks;
 use crate::inputs;
 use crate::ir::{self, Authorization, MiddlewareRef, RouteTarget};
 use crate::names;
@@ -2814,68 +2815,29 @@ fn misplaced_in_web(m: &str) -> crate::http_middleware::Unapplied {
     }
 }
 
-/// Packages whose middleware has no `terminate()` an app's class could inherit.
-const WITHOUT_TERMINATE: &[&str] = &["Illuminate\\", "Stancl\\Tenancy\\"];
-
 /// Whether PHP may run a `terminate()` of the middleware `class` after the answer is sent
 /// (`Kernel::terminateMiddleware`): (where it is, the evidence). The method is the class's own,
 /// one of its traits' (under its own name or an alias) or an ancestor's, the nearest first. A
 /// parent or trait whose source the app hasn't got may have one.
 fn terminates(facts: &Facts, class: &str) -> Option<(Option<String>, String)> {
-    let class = class.trim_start_matches('\\');
-    for owner in std::iter::once(class.to_owned()).chain(facts.ancestors(class)) {
-        let mut names = vec![owner];
-        let mut seen = BTreeSet::new();
-        let mut empty = false;
-        while let Some(name) = names.pop() {
-            if !seen.insert(name.clone()) {
-                continue;
-            }
-            let read = facts.class(&name);
-            let Some((at, c)) = read
-                .as_ref()
-                .and_then(|(at, parsed)| Some((at, parsed.class(&name)?)))
-            else {
-                if WITHOUT_TERMINATE.iter().any(|p| name.starts_with(p)) {
-                    continue;
-                }
-                return Some((
-                    None,
-                    format!("`{name}` isn't in the app's source and may have a `terminate()`"),
-                ));
-            };
-            if let Some(m) = c.method("terminate").filter(|m| !m.is_abstract) {
-                if !m.body.is_empty() {
-                    return Some((
-                        Some(format!("{at}:{}", m.line)),
-                        format!("`{name}::terminate()` runs after the answer is sent"),
-                    ));
-                }
-                empty = true;
-                continue;
-            }
-            if c.trait_aliases
-                .iter()
-                .any(|a| a.eq_ignore_ascii_case("terminate"))
-            {
-                return Some((
-                    Some(format!("{at}:{}", c.line)),
-                    format!(
-                        "`{name}` names a trait's method `terminate()`, which runs after the answer is sent"
-                    ),
-                ));
-            }
-            names.extend(
-                c.traits
-                    .iter()
-                    .map(|t| t.trim_start_matches('\\').to_owned()),
-            );
-        }
-        if empty {
-            return None;
-        }
+    let terminate = hooks::Member::Method("terminate");
+    let found = hooks::find(facts, class, terminate, hooks::TERMINATE);
+    if let hooks::Found::Unknown(name) = &found {
+        return Some((
+            None,
+            format!("`{name}` isn't in the app's source and may have a `terminate()`"),
+        ));
     }
-    None
+    let place = found.places().iter().find(|p| !p.inert)?;
+    let name = &place.class;
+    let evidence = if place.alias {
+        format!(
+            "`{name}` names a trait's method `terminate()`, which runs after the answer is sent"
+        )
+    } else {
+        format!("`{name}::terminate()` runs after the answer is sent")
+    };
+    Some((Some(place.at.clone()), evidence))
 }
 
 /// The app's middleware `class`: `handle()` translated, or the gaps that stopped it. `None` for a
@@ -3509,14 +3471,10 @@ impl Builder {
         let mut guard = body::login::Guard {
             required: true,
             refused: self.login_refused.clone(),
+            // Laravel's own is `AuthorizesRequests`.
             own_authorize: r.action.split_once('@').is_some_and(|(class, _)| {
-                std::iter::once(class.to_owned())
-                    .chain(facts.ancestors(class))
-                    .any(|c| {
-                        facts.class(&c).is_some_and(|(_, p)| {
-                            p.class(&c).is_some_and(|c| c.method("authorize").is_some())
-                        })
-                    })
+                let authorize = hooks::Member::Method("authorize");
+                hooks::find(facts, class, authorize, hooks::LARAVEL) != hooks::Found::Absent
             }),
             ..Default::default()
         };

@@ -484,6 +484,11 @@ fn cast_trait(class: &str) -> bool {
     class_row(class).is_some_and(|r| r.3 == "trait" && r.4 != "unknown")
 }
 
+/// A package's class or trait a model may be built from.
+pub(crate) fn known_class(class: &str) -> bool {
+    class_row(class).is_some()
+}
+
 /// A package's trait a model may use, checked in the version its row gives.
 pub(crate) fn known_trait(class: &str) -> bool {
     class_row(class).is_some_and(|r| r.3 == "trait")

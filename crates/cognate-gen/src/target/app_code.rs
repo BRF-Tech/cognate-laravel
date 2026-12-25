@@ -1204,7 +1204,11 @@ pub fn app_expr(e: &AppE) -> String {
         } => {
             let call = expr(&args[0]);
             let call = call.strip_suffix('?').unwrap_or(&call);
-            format!("crate::php::only_stops({call})?")
+            if crate::body::casts_query(&args[0]) {
+                format!("crate::php::only_stops(async {{ {call} }}.await)?")
+            } else {
+                format!("crate::php::only_stops({call})?")
+            }
         }
         AppE::Php {
             op: op @ ("enum_from_text" | "opt_enum_from_text"),

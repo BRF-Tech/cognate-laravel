@@ -1311,6 +1311,43 @@ impl Target for LaravelGo {
             let _ = writeln!(guard, "\tcase {ids}:\n\t\treturn NotTranslated()\n\t}}");
         }
         let mut check = include_str!("../../templates/laravel-go/php/cognate.go").to_owned();
+        let lines = cognate_gen::late::early_lines(app);
+        if !lines.is_empty() {
+            use cognate_gen::late::KeyPart;
+            let mut probes = String::from("\tswitch own {\n");
+            for (id, keys) in lines {
+                if early.contains(&id) {
+                    continue;
+                }
+                let _ = writeln!(probes, "\tcase {}:", quote(&id));
+                for key in keys {
+                    let key = key
+                        .into_iter()
+                        .map(|p| match p {
+                            KeyPart::Literal(s) => quote(&s),
+                            KeyPart::QueryText(k, d) => {
+                                format!("Or(QueryText(r, {}), {})", quote(&k), quote(&d))
+                            }
+                            KeyPart::Query(k, d) => {
+                                format!("QueryCast(r, {}, {})", quote(&k), quote(&d))
+                            }
+                            KeyPart::Input(k, d) => format!(
+                                "JSONText(SentOr(InputOpt(r, {}), {}))",
+                                quote(&k),
+                                quote(&d)
+                            ),
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" + ");
+                    let _ = writeln!(
+                        probes,
+                        "\t\tif err := OnlyStops(func() (err error) {{\n\t\t\tdefer Raised(&err)\n\t\t\t_ = TransText(r, {key}, nil, \"\")\n\t\t\treturn nil\n\t\t}}()); err != nil {{\n\t\t\treturn web.Fail(err)\n\t\t}}"
+                    );
+                }
+            }
+            probes.push_str("\t}\n");
+            check = check.replacen("\treturn next(r)", &format!("{probes}\treturn next(r)"), 1);
+        }
         let mut queues = cognate_gen::queue_sites::early(app);
         // A dispatcher can be unavailable even though its handler is emitted.
         if !queues.is_empty() && !job_code.is_empty() {
