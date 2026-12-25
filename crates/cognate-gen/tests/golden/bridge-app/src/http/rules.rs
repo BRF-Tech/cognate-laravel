@@ -1800,9 +1800,30 @@ fn valid_calendar(text: &str) -> laravel::Result<bool> {
     if !text.bytes().any(|b| b.is_ascii_digit()) || NO_DAY.is_match(text.trim()) {
         return Ok(false);
     }
-    match date(text).ok_or_else(date_gap)? {
+    // Laravel checks the original day, even when PHP normalizes hour 24
+    // or accepts a numeric offset outside the range we store.
+    static DAY_WITH_TIME: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ](?:[01][0-9]|2[0-4]):[0-5][0-9](?::[0-5][0-9])?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?\z").unwrap()
+    });
+    let parsed = date(text).or_else(|| {
+        let parts = DAY_WITH_TIME.captures(text.trim())?;
+        date(parts.get(1)?.as_str())
+    });
+    match parsed.ok_or_else(date_gap)? {
         Date::At { real, .. } => Ok(real),
         Date::No => Ok(false),
+    }
+}
+
+#[test]
+fn date_rule_accepts_24_01_and_plus_15_00_without_relaxing_timestamps() {
+    for text in ["2024-02-29 24:01", "2024-02-29T12:00:00+15:00"] {
+        assert!(valid_calendar(text).unwrap(), "{text}");
+        assert!(date(text).is_none(), "{text}");
+        assert!(crate::php::calendar(text).is_none(), "{text}");
+    }
+    for text in ["2023-02-29 24:01", "2023-02-29T12:00:00+15:00"] {
+        assert!(!valid_calendar(text).unwrap(), "{text}");
     }
 }
 

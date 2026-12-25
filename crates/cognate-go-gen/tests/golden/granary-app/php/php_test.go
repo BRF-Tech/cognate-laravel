@@ -1628,6 +1628,19 @@ func TestIntBindingsLikePHP(t *testing.T) {
 	}
 }
 
+func TestDateRuleAccepts24h01AndPlus15h00WithoutRelaxingTimestamps(t *testing.T) {
+	for _, text := range []string{"2024-02-29 24:01", "2024-02-29T12:00:00+15:00"} {
+		if !isDate(ruleCall{}, text) || calendar(text) != nil {
+			t.Errorf("expected only the date rule to accept %q", text)
+		}
+	}
+	for _, text := range []string{"2023-02-29 24:01", "2023-02-29T12:00:00+15:00"} {
+		if isDate(ruleCall{}, text) {
+			t.Errorf("accepted an invalid day in %q", text)
+		}
+	}
+}
+
 func TestCalendarRuleAndWrite(t *testing.T) {
 	defer func(z *time.Location) { Zone = z }(Zone)
 	Zone = time.UTC

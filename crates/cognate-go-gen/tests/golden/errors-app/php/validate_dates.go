@@ -352,6 +352,10 @@ func dateOf(c *calendarDate) (time.Time, dateState) {
 	return time.Date(int(w.y), time.Month(w.mo), int(w.d), int(w.h), int(w.mi), int(w.s), int(w.us)*1000, c.location), dateRead
 }
 
+// The date rule checks the original day even when PHP normalizes hour 24
+// or accepts a numeric offset outside the range we store.
+var dayWithTime = regexp.MustCompile(`^([0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ](?:[01][0-9]|2[0-4]):[0-5][0-9](?::[0-5][0-9])?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?\z`)
+
 // isDate is validateDate(): strtotime() reads it, and date_parse() finds a day of the calendar.
 func isDate(call ruleCall, value any) bool {
 	if !scalarText(value) {
@@ -362,6 +366,11 @@ func isDate(call ruleCall, value any) bool {
 		return false
 	}
 	match := calendar(text)
+	if match == nil {
+		if parts := dayWithTime.FindStringSubmatch(strings.TrimSpace(text)); parts != nil {
+			match = calendar(parts[1])
+		}
+	}
 	if match == nil {
 		stop(unreadDate)
 	}

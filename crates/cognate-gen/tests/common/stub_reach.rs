@@ -603,7 +603,12 @@ pub fn check(
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|g| !g["evidence"].as_str().unwrap_or("").contains("`number_format`"))
+        .filter(|g| {
+            !g["evidence"]
+                .as_str()
+                .unwrap_or("")
+                .contains("`number_format`")
+        })
         .collect();
     if gaps.len() != 1 {
         bad.push(format!("{what}: the service that calls it has {gaps:?}"));
