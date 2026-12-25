@@ -1,8 +1,8 @@
 
 /// PHP's rules on laravel-rust, with a job that writes a row: a `sync` job runs inside the
 /// caller's transaction and rolls back with it; an after-commit job waits for the commit and
-/// never runs when the transaction rolls back; a job PHP would push before the commit fails
-/// closed inside a transaction.
+/// never runs when the transaction rolls back; a job PHP writes to its table before the commit is
+/// part of the transaction.
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -100,6 +100,17 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_serving_app_names_the_worker_its_jobs_wait_for() {
+        let database = connection("database", false);
+        for command in [None, Some("serve"), Some("--port=80")] {
+            let note = worker_note(command, &database).unwrap();
+            assert!(note.contains("`queue:work database`"), "{note}");
+        }
+        assert_eq!(worker_note(Some("queue:work"), &database), None);
+        assert_eq!(worker_note(None, &connection("sync", false)), None);
+    }
+
     #[laravel::test(app = probe_app)]
     async fn a_sync_job_runs_in_the_callers_transaction_and_rolls_back_with_it() -> laravel::Result<()> {
         probe_table().await?;
@@ -185,7 +196,7 @@ mod tests {
         using_connection("tenant", inside).await?;
         assert_eq!(both("waited").await?, (0, 1));
 
-        // Of a central one around the tenant: PHP runs it when the tenant has ended.
+        // Of one around the tenant that wasn't begun with `transaction`: where it began isn't known.
         let around = laravel::db::transaction(async |_tx| -> laravel::Result<()> {
             using_connection("tenant", run(probe("around"), &sync, Some(true), None, "test")).await
         })
@@ -270,6 +281,10 @@ mod tests {
 
     /// The same app with the `database` queue as its default, which a test then sends to.
     fn database_app() -> laravel::Application {
+        database_builder().create()
+    }
+
+    fn database_builder() -> laravel::foundation::ApplicationBuilder {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let file = std::env::temp_dir().join(format!(
@@ -287,7 +302,6 @@ mod tests {
                 ("CACHE_STORE", "memory"),
                 ("SESSION_DRIVER", "memory"),
             ])
-            .create()
     }
 
     async fn queued(table: &str) -> laravel::Result<i64> {
@@ -361,6 +375,24 @@ mod tests {
         Ok(())
     }
 
+    /// PHP takes the queue names `''` and `'0'` for none.
+    #[laravel::test(app = database_app)]
+    async fn a_job_without_a_queue_name_goes_to_the_connections() -> laravel::Result<()> {
+        laravel::db::transaction(async |tx| crate::queue_tables::create(tx).await).await?;
+        for name in [None, Some(""), Some("0"), Some("00")] {
+            dispatch(probe("named"), None, Some("database"), name, "test").await?;
+        }
+        let rows: Vec<(String, i64)> = laravel::db::default_connection()?
+            .table("cognate_jobs")
+            .select(["queue", "attempts"])
+            .get()
+            .await?;
+        let mut names: Vec<&str> = rows.iter().map(|row| row.0.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["00", "default", "default", "default"]);
+        Ok(())
+    }
+
     #[laravel::test(app = database_app)]
     async fn a_queue_table_of_php_is_refused_before_anything_is_written() -> laravel::Result<()> {
         let database = laravel::db::default_connection()?;
@@ -373,8 +405,59 @@ mod tests {
         Ok(())
     }
 
+    /// laravel-rust sends every job of a test to the default connection.
+    fn within_app() -> laravel::Application {
+        database_builder()
+            .with_config(|config, _| {
+                crate::queue_within::WITHIN.clone_into(&mut config.queue.default);
+            })
+            .create()
+    }
+
+    #[laravel::test(app = within_app)]
+    async fn a_job_pushed_inside_a_transaction_is_part_of_it() -> laravel::Result<()> {
+        laravel::db::transaction(async |tx| crate::queue_tables::create(tx).await).await?;
+        let database = connection("database", false);
+        let send = async |marker: &str, queue: Option<&str>| {
+            let queue = queue.map(str::to_owned);
+            let on = Some(String::new());
+            push_inside(probe(marker), &database, queue, on).await.unwrap()
+        };
+        transaction(async |_tx| -> laravel::Result<()> {
+            send("kept", Some("mail")).await?;
+            // Before the commit, in the transaction.
+            assert_eq!(queued("cognate_jobs").await?, 1);
+            let undone = transaction(async |_tx| -> laravel::Result<()> {
+                send("savepoint", None).await?;
+                assert_eq!(queued("cognate_jobs").await?, 2);
+                Err(rollback())
+            })
+            .await;
+            assert!(undone.is_err());
+            assert_eq!(queued("cognate_jobs").await?, 1);
+            Ok(())
+        })
+        .await?;
+        let failed = transaction(async |_tx| -> laravel::Result<()> {
+            send("undone", None).await?;
+            assert_eq!(queued("cognate_jobs").await?, 2);
+            Err(rollback())
+        })
+        .await;
+        assert!(failed.is_err());
+        let rows: Vec<(String, i64, String)> = laravel::db::default_connection()?
+            .table("cognate_jobs")
+            .select(["queue", "attempts", "payload"])
+            .get()
+            .await?;
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0].0.as_str(), rows[0].1), ("mail", 0));
+        assert!(rows[0].2.contains("kept"), "{}", rows[0].2);
+        Ok(())
+    }
+
     #[laravel::test(app = probe_app)]
-    async fn a_job_php_pushes_before_the_commit_fails_closed_inside_a_transaction() -> laravel::Result<()> {
+    async fn a_job_a_test_would_send_elsewhere_fails_closed_inside_a_transaction() -> laravel::Result<()> {
         probe_table().await?;
         let database = connection("database", false);
         assert!(!in_transaction().await?);

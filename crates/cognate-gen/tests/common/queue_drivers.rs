@@ -1,7 +1,7 @@
-//! A job on the queue drivers `deferred`, `background` and `failover`
-//! (`body::tx::unsent_driver`): the handler that sends it isn't translated, whoever names the
-//! connection, and neither is one whose job, or `Queue::route()`, sets its queue options where the
-//! generator doesn't read them. Both targets' tests check copies of tx-app.
+//! A job on a queue connection the generated app can't use (`body::tx::unsent_gap`): the route that
+//! sends it isn't `generated`, whoever names the connection, and neither is one whose job, or
+//! `Queue::route()`, sets its queue options where the generator doesn't read them, or whose job isn't
+//! generated. Both targets' tests check copies of tx-app.
 
 use std::path::{Path, PathBuf};
 
@@ -20,6 +20,11 @@ const QUEUE: &str = "config/queue.php";
 const SENT: &str = "IssueInvoice::dispatch($order->id)->onQueue('billing');";
 const DEFAULT: &str = "'default' => env('QUEUE_CONNECTION', 'database'),";
 const CONSTRUCTOR: &str = "    public function __construct(public int $orderId) {}\n";
+const HANDLE: &str =
+    "        $issued = Invoice::query()->where('order_id', $this->orderId)->count();\n";
+const ON_REDIS: &str = "IssueInvoice::dispatch($order->id)->onConnection('redis');";
+const REDIS_QUEUE: &str = "'queue' => env('REDIS_QUEUE', 'default'),";
+const COMPUTED: &str = "'queue' => strtolower('Default'),";
 const CLASS: &str = "class IssueInvoice implements ShouldQueue\n";
 
 /// What changes in tx-app (file, text, its replacement), and what the report then says.
@@ -71,6 +76,61 @@ const CASES: &[Case] = &[
             (QUEUE, "'driver' => 'sync'", "'driver' => 'background'"),
         ],
         "job on the queue driver `background`",
+    ),
+    (
+        &[
+            (CONTROLLER, SENT, ON_REDIS),
+            (QUEUE, "'driver' => 'redis'", "'driver' => 'sqs'"),
+        ],
+        "job on the queue driver `sqs`",
+    ),
+    (
+        &[(QUEUE, DEFAULT, "'default' => env('QUEUE_CONNECTION'),")],
+        "job on the queue driver `null`",
+    ),
+    (
+        &[
+            (CONTROLLER, SENT, ON_REDIS),
+            (QUEUE, "'driver' => 'redis'", "'driver' => 'database'"),
+        ],
+        "job on a queue connection of another name than `database`",
+    ),
+    (
+        &[(CONTROLLER, SENT, ON_REDIS), (QUEUE, REDIS_QUEUE, COMPUTED)],
+        "job on a Redis connection that isn't read",
+    ),
+    (
+        &[
+            (
+                QUEUE,
+                DEFAULT,
+                "'default' => env('QUEUE_CONNECTION', 'redis'),",
+            ),
+            (QUEUE, REDIS_QUEUE, COMPUTED),
+        ],
+        "job on a Redis connection that isn't read",
+    ),
+    // The job runs in the request, and sends one itself.
+    (
+        &[
+            (CONTROLLER, SENT, "IssueInvoice::dispatchSync($order->id);"),
+            (
+                JOB,
+                HANDLE,
+                "        NotifyWarehouse::dispatch($this->orderId);\n        $issued = 0;\n",
+            ),
+            (
+                QUEUE,
+                DEFAULT,
+                "'default' => env('QUEUE_CONNECTION', 'redis'),",
+            ),
+            (QUEUE, "'driver' => 'redis'", "'driver' => 'sqs'"),
+        ],
+        "job on the queue driver `sqs`",
+    ),
+    (
+        &[(JOB, HANDLE, "        $issued = eval('return 0;');\n")],
+        "dispatch of `IssueInvoice`, whose job isn't generated",
     ),
     (
         &[(QUEUE, DEFAULT, "'default' => 'deferred',")],
@@ -198,6 +258,49 @@ const CASES: &[Case] = &[
         "dispatch of `IssueInvoice`, whose queue options aren't read",
     ),
 ];
+
+/// The jobs' database connection where the generator doesn't read it: whether a job sent in a
+/// transaction is part of it isn't known, so only that path answers 501. The app's own `env()` is
+/// read, and has no gap.
+pub fn check_inside(app: &Path, generate: &dyn Fn(PathBuf) -> Generated) {
+    const FROM: &str = "'connection' => env('DB_QUEUE_CONNECTION'),";
+    type Edits<'a> = &'a [(&'a str, &'a str, &'a str)];
+    let cases: [(Edits, bool); 4] = [
+        (&[], true),
+        (&[(QUEUE, FROM, "'connection' => 'main',")], true),
+        (
+            &[(QUEUE, FROM, "'connection' => strtolower('Main'),")],
+            false,
+        ),
+        // Redis isn't part of a transaction.
+        (
+            &[
+                (QUEUE, FROM, "'connection' => strtolower('Main'),"),
+                (QUEUE, DEFAULT, "'default' => 'redis',"),
+            ],
+            true,
+        ),
+    ];
+    for (edits, read) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let got = generate(edited(app, dir.path(), edits));
+        let handler = "handler:App\\Http\\Controllers\\OrderController@store";
+        let handler = got.report.units.iter().find(|u| u.id == handler).unwrap();
+        let inside = |g: &Gap| g.construct == "job pushed to a queue inside a transaction";
+        assert_eq!(
+            handler.gaps.iter().any(inside),
+            !read,
+            "{edits:?}: {:?}",
+            handler.gaps
+        );
+        assert_eq!(
+            handler.status == Status::Generated,
+            read,
+            "{edits:?}: {:?}",
+            handler.gaps
+        );
+    }
+}
 
 /// A copy of the app at `app` in `dir`, with `edits` made.
 pub fn edited(app: &Path, dir: &Path, edits: &[(&str, &str, &str)]) -> PathBuf {

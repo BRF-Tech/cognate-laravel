@@ -11,8 +11,9 @@ use laravel::config::queue::{ConnectionConfig, FailedJobs};
 use laravel::db::Transaction;
 
 /// Points laravel-rust's queue at the app's own tables. They stay on the default connection of the
-/// configuration (or on `DB_QUEUE_CONNECTION`) while a tenant's is current: one worker reads them.
-pub fn configure(config: &mut Config, prefix: Option<String>) {
+/// configuration while a tenant's is current: one worker reads them. `named`: they are on
+/// `DB_QUEUE_CONNECTION`, as in PHP, whose `config/queue.php` reads it.
+pub fn configure(config: &mut Config, prefix: Option<String>, named: bool) {
     let prefix = prefix
         .filter(|prefix| !prefix.is_empty())
         .unwrap_or_else(|| "cognate_".to_owned());
@@ -20,6 +21,11 @@ pub fn configure(config: &mut Config, prefix: Option<String>) {
     for connection in config.queue.connections.values_mut() {
         if let ConnectionConfig::Database(jobs) = connection {
             jobs.table = format!("{prefix}jobs");
+            // PHP takes an empty name for the default connection.
+            jobs.connection = jobs
+                .connection
+                .take()
+                .filter(|name| named && !name.is_empty());
             jobs.connection.get_or_insert_with(|| central.clone());
         }
     }

@@ -12,6 +12,7 @@ pub mod jobs;
 pub mod models;
 pub mod php_round;
 pub mod php_rt;
+pub mod queue_within;
 pub mod queueing;
 pub mod queue_tables;
 pub mod app_code;

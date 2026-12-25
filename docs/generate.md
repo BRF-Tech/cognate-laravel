@@ -3440,18 +3440,36 @@ and `after_commit`, with `env()` read by PHP's rules):
 | the `sync` driver | run in place, in the caller's transaction (`laravel::queue::dispatch_sync`: the job's context keeps the caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`), so a rollback undoes what it wrote |
 | the `deferred`, `background` and `failover` drivers | 501, before the job goes anywhere: PHP runs the job after the answer and only when the answer's status is below 400 (`deferred` in its own process, `background` in one it starts), or tries a list of connections in turn, and Laravel Rust's queue does neither (below) |
 | the `database` driver, outside a transaction | pushed now to laravel-rust's connection of the same name (`laravel::queue::dispatch(..).on_connection(..)`), in [the app's own tables](#the-database-queue) |
-| `redis`, `sqs` and any other driver | 501, before the job goes anywhere: the generated app has only the `sync` and `database` drivers |
-| the `database` driver, inside a transaction | PHP pushes it before the commit. laravel-rust holds every dispatch until the commit (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, the one way out of the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`): (a). The generated code answers 501 on this path only (a [run-time guard](#run-time-guards)) |
+| the `redis` driver | pushed now, also inside a transaction, where a rollback leaves the job in the queue, as in PHP: in [keys of the app's own](#the-redis-queue) |
+| `sqs` and any other driver | 501, before the job goes anywhere: the generated app has only the `sync`, `database` and `redis` drivers |
+| the `database` driver, inside a transaction | written now, as in PHP: in the transaction when the jobs are on its connection, so a rollback (a savepoint's too) takes the job back; on another connection at once, where a rollback leaves it. laravel-rust itself holds every dispatch until the commit (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`), so `src/queue_within.rs` has a queue driver that writes laravel-rust's row in the caller's transaction |
 
-A dispatch that isn't after commit for every connection and doesn't name `sync`, and can run
-inside a transaction, makes its unit `partial` with that (a) gap (`job pushed to a queue inside a
+The jobs' connection is the `connection` of the queue connection `database` in `config/queue.php`: a
+literal or `env()`; `null` is the current default connection, which in a tenant is the tenant's. The
+row still goes to the central table, as the generated app has one worker. A computed `connection`
+leaves open whether the row belongs to the transaction, and that path alone answers 501 (a [run-time
+guard](#run-time-guards)): a dispatch that isn't after commit for every connection and doesn't name
+`sync`, and can run inside a transaction, then makes its unit `partial` with an (a) gap (`job pushed to a queue inside a
 transaction`), though its body is translated in full: inside a `DB::transaction()` closure, or in
 one of the app's functions, which a caller may run inside one (the gap then reaches the callers
-that do, and stays the function's own). A handler's own statements run outside a transaction.
+that do, and stays the function's own). A handler's own statements run outside a transaction, and a
+job that always goes to a `redis` connection has no such gap. In the `testing` environment
+laravel-rust sends every job to the default connection, so a `database` job sent inside a transaction
+answers 501 there unless the test makes `cognate_within` the default.
 A route whose handler has the gap doesn't count in `routes.complete`. The job's connection
-must exist in Laravel Rust's queue configuration under PHP's name (`database` or `sync`), or the
-request answers 501. `crate::queueing::in_transaction()` tells a transaction from none by registering a
+must exist in Laravel Rust's queue configuration under PHP's name (`database`, `sync`, or any
+`redis` connection of `config/queue.php`), or the request answers 501. `crate::queueing::in_transaction()` tells a transaction from none by registering a
 no-op `after_commit` callback (it runs at once only outside one).
+
+**What the app's files already say is in the report.** A route whose code sends a job the generated
+app can't send isn't `generated`: a job on a driver other than `sync`, `database` and `redis` (an
+unset `QUEUE_CONNECTION` without a default is PHP's `null` driver), on a `database` connection of
+another name than `database`, on a Redis connection that isn't read, on a stancl/tenancy `central`
+connection, or a job whose own code isn't translated. Such a unit is `partial`, and its gap says so;
+where only an `env()` default leads there, the gap names the variable that may choose another
+connection. The same holds for a job that a `sync` job sends in the request, and for one a middleware
+of the route sends. What only the database or the environment's values say (a table that isn't
+there, a Redis host that isn't one) is a 501 at run time.
 
 <a id="the-database-queue"></a>
 **The `database` queue.** The generated app keeps its jobs in tables of its own and never reads or
@@ -3479,12 +3497,56 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
   `queue:failed` and `queue:retry` see only their own side's.
 - A handler or a command that may send a job checks first, before anything of it runs
   (`crate::queueing::ready`), and answers 501 with the reason when a table isn't there, when it is
-  PHP's, when the connection's driver isn't `sync` or `database`, or when PHP would push the job
-  inside a transaction. The check covers every job the code may send, on any path, and those the
+  PHP's, when the connection's driver isn't `sync`, `database` or `redis`, or when a job
+  may be sent inside a transaction and the jobs' connection is computed. The check covers every job the code may send, on any path, and those the
   sent jobs send on `sync`. A middleware checks all of these but the transaction, which stops at the
   dispatch.
+- On a route whose middleware may write, `crate::route_check` makes the handler's check before that
+  middleware runs. While the queue can't be used, such a route answers 501 also to a request the
+  middleware would refuse. A job that a later middleware sends is checked where that middleware
+  starts.
 - What fails after that fails as in PHP: an after-commit job whose push fails leaves
   `DB::transaction()` as an error, with the rows committed.
+
+The command and `cognate/report.json` warn about an app with such a queue, and the generated app logs
+one line when it starts to serve with `queue.default` on one: without its own `queue:work` the jobs
+pile up without an error.
+
+<a id="the-redis-queue"></a>
+**The `redis` queue.** The generated app uses the Redis servers of `config/database.php` and never
+reads or writes PHP's keys. Both frameworks keep a queue under `queues:<name>`, in formats the other
+can't read, so the generated app's queue names start with a prefix of its own:
+`cognate_<prefix>_<hash>:`, from PHP's own Redis prefix (`redis.options.prefix` as config/database.php has
+it). `<prefix>` shows it with every character but ASCII letters, digits and `-_.` as `_`; `<hash>`, 12
+digits of its SHA-256, keeps apart the apps PHP keeps apart. With `REDIS_PREFIX=parcels_`, the queue
+`default` is `queues:{cognate_parcels_5bcbe221d9c1:default}`. Where PHP makes the prefix of `APP_NAME`, the
+name itself is hashed, not its slug: every process of the app needs the same `APP_NAME`. A blank
+`REDIS_PREFIX` is no prefix, as in PHP.
+
+- `COGNATE_QUEUE_PREFIX` takes the place of all that, as it is: end it with a `:`, and give each app on the
+  Redis database its own. With a character other than ASCII letters, digits and `-_.:` a job of the `redis`
+  queue is a 501.
+
+- **Run `queue:work redis` of the generated app** beside PHP's workers and Horizon, which never see its
+  jobs. Other queues than the connection's own take their full name, as in
+  `queue:work redis --queue=cognate_parcels_5bcbe221d9c1:high,cognate_parcels_5bcbe221d9c1:default`; the
+  app's log says what they start with when `queue.default` is a `redis` connection. The jobs are missing from
+  Horizon's dashboard, metrics, tags and alerts, and PHP's `queue:failed` and `queue:retry` don't list
+  them. PHP's and this app's jobs on a queue of the same name have no common order, and a limit such as
+  one worker per queue no longer holds across the two. Before you go back to PHP, stop sending and let
+  this app's worker empty its queues.
+- The connection's `url`, `scheme`, `host`, `port`, `username`, `password` and `database` are read from
+  the environment variables `config/database.php` names. A cluster, a Unix socket, a TLS context, options in the URL, a prefix of the
+  connection's own, a `redis.options` entry that PHP puts over the connections' settings (`database`) and a
+  computed setting answer 501 before anything of the request runs. No error names a password.
+- A failed job goes to `cognate_failed_jobs`, so the migration is needed here too.
+- The check before the request doesn't ask the server. When Redis is down the dispatch fails where PHP's
+  does, with the rows written before it kept: a 500, or what a `catch (\Exception)` makes of it. A read
+  of that exception's message, and a catch of `RuntimeException`, can't be PHP's (its text is the PHP
+  extension's), as for an error of the database driver. A Redis connection PHP hasn't got is PHP's
+  `InvalidArgumentException`, also where the job is sent.
+- PHP takes a job again after `retry_after`, though it may still run. The generated app's worker holds a
+  running job for as long as it runs, and a dead worker's job comes back after about a minute.
 
 **Queue drivers that answer 501.** A job on a connection whose driver is `deferred`, `background`
 or `failover` isn't sent, since any other way would run it at another time or although the answer
@@ -3521,8 +3583,8 @@ CI), on a pool of connections to a file of the test's own, without the test tran
 would take another connection and keep its row. A `sync` job's row is there before the commit
 and gone after a rollback; an after-commit job's row appears only after the commit, never after
 a rollback, at once outside a transaction, and what it throws is what the transaction ends with; a
-job PHP would push before the commit fails inside a
-transaction and is pushed outside one.
+`database` job's row is there before the commit, stays after it, and is gone after a rollback and
+after a savepoint's.
 
 **Events** (v0.8). `E::dispatch(..)`, `event(new E(..))` and `Event::dispatch(new E(..))` of one of
 the app's events run, where the statement stands, the listeners PHP's dispatcher holds for it, in
@@ -3939,7 +4001,7 @@ command return an error (a [run-time guard](#run-time-guards)), a policy ability
   kills itself when an attempt runs past `$timeout` and the job comes back after the queue's
   `retry_after`; laravel-rust ends the attempt at its next `.await` and retries it after its
   `backoff`. Both count the attempt, and the job fails for good after the same attempts.
-- **Jobs in a tenant** (v0.10): when `config/tenancy.php` registers stancl/tenancy's
+- **Jobs in a tenant** (v0.10; both targets, on `sync`, `database` and `redis`): when `config/tenancy.php` registers stancl/tenancy's
   `QueueTenancyBootstrapper` in `bootstrappers` (`body::tx::queue_tenancy`), PHP queues every
   job with the key of the tenant it was dispatched in (`Queue::createPayloadUsing`, a top-level
   `tenant_id` in the payload) and initializes that tenant when the job runs (`JobProcessing`,
@@ -3955,7 +4017,8 @@ command return an error (a [run-time guard](#run-time-guards)), a policy ability
   (laravel-rust's `{version, id, job, data, ..}` against Laravel's
   `{uuid, displayName, job: "Illuminate\Queue\CallQueuedHandler@call", data: {command}}`), so
   a PHP worker doesn't run a job the Rust app queued, or the other way round. A job property
-  named `tenant_id` under the bootstrapper is a gap. Without the bootstrapper a job is
+  named `tenant_id` under the bootstrapper is a gap, and a queue connection with stancl's `central`
+  setting answers 501. Without the bootstrapper a job is
   generated exactly as before. Needed in Rust and not in PHP: laravel-rust runs a `sync` job in
   a fresh context that drops the caller's default connection (laravel-rust-core 0.1.5
   `src/context/mod.rs:652`, `Context::fresh`; laravel-rust-queue `src/queue/payload.rs:335`),
@@ -4752,8 +4815,7 @@ differential test covers behaviour, on the same requests.
   PHP (uniform either way).
 - The app's own methods are translated when every construct in them is (above). Not yet: queued,
   closure and wildcard listeners, observer methods that run before a write (but `saving`/`creating`
-  before a find-or-create's insert, v0.12), a job pushed to a non-`sync`
-  queue inside a transaction (laravel-rust can't: (a), [above](#transactions-jobs-and-model-events)),
+  before a find-or-create's insert, v0.12),
   model accessors, collection methods beyond those listed above (`groupBy`, `sum`, `sortBy`, a
   `filter()` callback with statements), a constrained eager load, `$model->getChanges()` and
   `getAttributes()` anywhere but in a `created` observer right after a create (`create()`, the

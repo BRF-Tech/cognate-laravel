@@ -1,0 +1,1774 @@
+{
+    "requests": [
+        {
+            "queue": "sync",
+            "statuses": [
+                500,
+                204,
+                204,
+                500,
+                500,
+                204
+            ],
+            "sent": {
+                "notes": "seen, Note 2 is locked. / seen, Note 2 is locked. / seen, Note 2 is locked.",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, Note 2 is locked. / seen, Note 2 is locked. / seen, Note 2 is locked.",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "job": 2,
+                    "payload_tenant": "north",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "request": "api/v1/notes/2/seen",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "api/v1/notes/1/seen",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "api/v1/central/notes/1/seen",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "api/v1/notes/2/seen",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "api/v1/central/notes/2/seen",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "north",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "request": "api/v1/notes/1/seen",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "statuses": [
+                204,
+                204,
+                204,
+                204,
+                204,
+                204
+            ],
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "6",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, Note 2 is locked. / seen, Note 2 is locked. / seen, Note 2 is locked.",
+                "jobs": "0",
+                "failed": "3"
+            },
+            "steps": [
+                {
+                    "request": "api/v1/notes/2/seen",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "request": "api/v1/notes/1/seen",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "api/v1/central/notes/1/seen",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "api/v1/notes/2/seen",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "api/v1/central/notes/2/seen",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "api/v1/notes/1/seen",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": "north",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "north",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                }
+            ],
+            "done_by_a_worker_each": {
+                "notes": "seen, Note 2 is locked. / seen, Note 2 is locked. / seen, Note 2 is locked.",
+                "jobs": "0",
+                "failed": "3"
+            },
+            "steps_of_a_worker_each": [
+                {
+                    "request": "api/v1/notes/2/seen",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "request": "api/v1/notes/1/seen",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "api/v1/central/notes/1/seen",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "api/v1/notes/2/seen",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "api/v1/central/notes/2/seen",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "api/v1/notes/1/seen",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": "north",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "north",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "statuses": [
+                204,
+                204,
+                204,
+                204,
+                204,
+                204
+            ],
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "6",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, Note 2 is locked. / seen, Note 2 is locked. / seen, Note 2 is locked.",
+                "jobs": "0",
+                "failed": "3"
+            },
+            "steps": [
+                {
+                    "request": "api/v1/notes/2/seen",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "request": "api/v1/notes/1/seen",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "api/v1/central/notes/1/seen",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "api/v1/notes/2/seen",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "api/v1/central/notes/2/seen",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "api/v1/notes/1/seen",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": "north",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "north",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                }
+            ],
+            "done_by_a_worker_each": {
+                "notes": "seen, Note 2 is locked. / seen, Note 2 is locked. / seen, Note 2 is locked.",
+                "jobs": "0",
+                "failed": "3"
+            },
+            "steps_of_a_worker_each": [
+                {
+                    "request": "api/v1/notes/2/seen",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "request": "api/v1/notes/1/seen",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "api/v1/central/notes/1/seen",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "api/v1/notes/2/seen",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "api/v1/central/notes/2/seen",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "api/v1/notes/1/seen",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": "north",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "job": 2,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "north",
+                    "tenant": "north",
+                    "schema": "tenant_north",
+                    "search_path": "tenant_north"
+                }
+            ]
+        }
+    ],
+    "undefined_redis": {
+        "statuses": [
+            500,
+            500,
+            500,
+            500,
+            500,
+            500
+        ],
+        "done": {
+            "notes": "new, locked / new, locked / new, locked",
+            "jobs": "0",
+            "failed": "0"
+        }
+    },
+    "without_bootstrapper": [
+        {
+            "queue": "sync",
+            "sent": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "tenant",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "tenant",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "tenant",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        }
+    ],
+    "central_transaction": [
+        {
+            "queue": "sync",
+            "end": "commit",
+            "inside": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "sent": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "central/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "sync",
+            "end": "rollback",
+            "inside": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "sent": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "central/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "end": "commit",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "central/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "end": "rollback",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "central/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "end": "commit",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "central/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "end": "rollback",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "central/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        }
+    ],
+    "before_commit": [
+        {
+            "queue": "database",
+            "on": "pgsql",
+            "transaction": "tenant",
+            "end": "commit",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/tenant/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": "pgsql",
+            "transaction": "tenant",
+            "end": "rollback",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/tenant/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": "pgsql",
+            "transaction": "tenant",
+            "end": "savepoint",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/tenant/savepoint",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": "pgsql",
+            "transaction": "central",
+            "end": "commit",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/central/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": "pgsql",
+            "transaction": "central",
+            "end": "rollback",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/central/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": "pgsql",
+            "transaction": "central",
+            "end": "savepoint",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/central/savepoint",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": "pgsql",
+            "transaction": "around",
+            "end": "commit",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/around/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": "pgsql",
+            "transaction": "around",
+            "end": "rollback",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/around/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": "pgsql",
+            "transaction": "around",
+            "end": "savepoint",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/around/savepoint",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": null,
+            "transaction": "tenant",
+            "end": "commit",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/tenant/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": null,
+            "transaction": "tenant",
+            "end": "rollback",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/tenant/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": null,
+            "transaction": "tenant",
+            "end": "savepoint",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/tenant/savepoint",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": null,
+            "transaction": "central",
+            "end": "commit",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/central/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": null,
+            "transaction": "central",
+            "end": "rollback",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/central/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": null,
+            "transaction": "central",
+            "end": "savepoint",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/central/savepoint",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": null,
+            "transaction": "around",
+            "end": "commit",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/around/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": null,
+            "transaction": "around",
+            "end": "rollback",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/around/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "database",
+            "on": null,
+            "transaction": "around",
+            "end": "savepoint",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/around/savepoint",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "on": "pgsql",
+            "transaction": "tenant",
+            "end": "commit",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/tenant/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "on": "pgsql",
+            "transaction": "tenant",
+            "end": "rollback",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/tenant/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "on": "pgsql",
+            "transaction": "tenant",
+            "end": "savepoint",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/tenant/savepoint",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "on": "pgsql",
+            "transaction": "central",
+            "end": "commit",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/central/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "on": "pgsql",
+            "transaction": "central",
+            "end": "rollback",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/central/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "on": "pgsql",
+            "transaction": "central",
+            "end": "savepoint",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/central/savepoint",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "on": "pgsql",
+            "transaction": "around",
+            "end": "commit",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/around/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "on": "pgsql",
+            "transaction": "around",
+            "end": "rollback",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/around/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        },
+        {
+            "queue": "redis",
+            "on": "pgsql",
+            "transaction": "around",
+            "end": "savepoint",
+            "sent": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "1",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "before/around/savepoint",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                }
+            ]
+        }
+    ],
+    "sync_after_commit": [
+        {
+            "bootstrapper": true,
+            "transaction": "tenant",
+            "end": "commit",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "job": 1,
+                    "payload_tenant": "south",
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "after/tenant/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "bootstrapper": true,
+            "transaction": "tenant",
+            "end": "rollback",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "after/tenant/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "bootstrapper": true,
+            "transaction": "around",
+            "end": "commit",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "after/around/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "bootstrapper": true,
+            "transaction": "around",
+            "end": "rollback",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "after/around/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "bootstrapper": false,
+            "transaction": "tenant",
+            "end": "commit",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / seen, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": "south",
+                    "schema": "tenant_south",
+                    "search_path": "tenant_south"
+                },
+                {
+                    "request": "after/tenant/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "bootstrapper": false,
+            "transaction": "tenant",
+            "end": "rollback",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "after/tenant/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "bootstrapper": false,
+            "transaction": "around",
+            "end": "commit",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "seen, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "job": 1,
+                    "payload_tenant": null,
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                },
+                {
+                    "request": "after/around/commit",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        },
+        {
+            "bootstrapper": false,
+            "transaction": "around",
+            "end": "rollback",
+            "inside": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "done": {
+                "notes": "new, locked / new, locked / new, locked",
+                "jobs": "0",
+                "failed": "0"
+            },
+            "steps": [
+                {
+                    "request": "after/around/rollback",
+                    "tenant": null,
+                    "schema": "public",
+                    "search_path": "public"
+                }
+            ]
+        }
+    ]
+}

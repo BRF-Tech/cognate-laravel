@@ -36,7 +36,7 @@ pub fn configure() -> ApplicationBuilder {
         })
         // The `database` queue keeps its jobs in this app's own tables (src/queue_tables.rs).
         .with_config(|config, env| {
-            crate::queue_tables::configure(config, env.get::<String>("COGNATE_QUEUE_PREFIX"));
+            crate::queue_tables::configure(config, env.get::<String>("COGNATE_QUEUE_PREFIX"), true);
         })
         // The SQLite file keeps the journal mode PHP gives it (src/sqlite.rs).
         .with_config(|config, _| {

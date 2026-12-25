@@ -8,6 +8,7 @@ package handlers
 import (
 	"context"
 
+	"app/bridgeapp"
 	"app/models"
 	"app/php"
 	"go.laravel.com/db"
@@ -15,9 +16,10 @@ import (
 	"go.laravel.com/web"
 )
 
-// JobMarkNoteSeen is PHP's queued job `App\Jobs\MarkNoteSeen` (app/Jobs/MarkNoteSeen.php:13): its data as the queue keeps it.
+// JobMarkNoteSeen is PHP's queued job `App\Jobs\MarkNoteSeen` (app/Jobs/MarkNoteSeen.php:15): its data as the queue keeps it.
 type JobMarkNoteSeen struct {
-	NoteId int64
+	NoteId        int64
+	CognateTenant *string `json:"tenant_id"`
 }
 
 // JobName is the PHP class.
@@ -33,8 +35,59 @@ func (cognate_goJob JobMarkNoteSeen) Failed(ctx context.Context, err error) erro
 	return php.FailJob(ctx, cognate_goJob, err)
 }
 
-// Run is `handle()`.
+// Run is `handle()` in the tenant the job was sent in, outside one for a job sent outside.
 func (cognate_goJob JobMarkNoteSeen) Run(r *web.Request, cognate_goAttempt int64) error {
+	return bridgeapp.RunJob(r, cognate_goJob.CognateTenant, func(r *web.Request) error { return cognate_goJob.run(r, cognate_goAttempt) })
+}
+
+// Fail is `failed()`, there too.
+func (cognate_goJob JobMarkNoteSeen) Fail(r *web.Request, cognate_goError *php.Exception) error {
+	return bridgeapp.RunJob(r, cognate_goJob.CognateTenant, func(r *web.Request) error { return cognate_goJob.fail(r, cognate_goError) })
+}
+
+// SentIn is the job as sent in another tenant, or outside one.
+func (cognate_goJob JobMarkNoteSeen) SentIn(tenant *string) php.Job {
+	cognate_goJob.CognateTenant = tenant
+
+	return cognate_goJob
+}
+
+// run is `handle()`.
+func (cognate_goJob JobMarkNoteSeen) run(r *web.Request, cognate_goAttempt int64) error {
+	cognate_go1, err := php.QueryFind(r, model.Query[models.Note](), cognate_goJob.NoteId)
+	if err != nil {
+		return err
+	}
+	note := cognate_go1
+	_ = note
+	if note == nil {
+		return nil
+	}
+	cognate_go2 := *note
+	_ = cognate_go2
+	if cognate_go2.Title == "locked" {
+		cognate_go3 := "Note " + php.Str(cognate_goJob.NoteId) + " is locked."
+		cognate_go4 := cognate_go3
+		cognate_go5 := &php.Exception{Classes: []string{"RuntimeException", "Exception", "Throwable"}, Message: cognate_go4}
+		return cognate_go5
+	}
+	cognate_go6 := cognate_go2.Title
+	_ = cognate_go6
+	cognate_go2.Title = "seen"
+	if php.Changed(cognate_go2.Title, cognate_go6) {
+		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go8, err := model.Query[models.Note]().Where("id", "=", cognate_go2.ID).Update(r, db.Values{"title": cognate_go2.Title, "updated_at": cognate_go7})
+		if err != nil {
+			return err
+		}
+		_ = cognate_go8
+		cognate_go2.UpdatedAt = php.FromDB(cognate_go7)
+	}
+	return nil
+}
+
+// fail is `failed()`.
+func (cognate_goJob JobMarkNoteSeen) fail(r *web.Request, e *php.Exception) error {
 	cognate_go1, err := php.QueryFind(r, model.Query[models.Note](), cognate_goJob.NoteId)
 	if err != nil {
 		return err
@@ -48,20 +101,19 @@ func (cognate_goJob JobMarkNoteSeen) Run(r *web.Request, cognate_goAttempt int64
 	_ = cognate_go2
 	cognate_go3 := cognate_go2.Title
 	_ = cognate_go3
-	cognate_go2.Title = "seen"
+	cognate_go4, err := php.ExceptionMessage(e)
+	if err != nil {
+		return err
+	}
+	cognate_go2.Title = cognate_go4
 	if php.Changed(cognate_go2.Title, cognate_go3) {
-		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Note]().Where("id", "=", cognate_go2.ID).Update(r, db.Values{"title": cognate_go2.Title, "updated_at": cognate_go4})
+		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go6, err := model.Query[models.Note]().Where("id", "=", cognate_go2.ID).Update(r, db.Values{"title": cognate_go2.Title, "updated_at": cognate_go5})
 		if err != nil {
 			return err
 		}
-		_ = cognate_go5
-		cognate_go2.UpdatedAt = php.FromDB(cognate_go4)
+		_ = cognate_go6
+		cognate_go2.UpdatedAt = php.FromDB(cognate_go5)
 	}
-	return nil
-}
-
-// Fail is `failed()`, which the class hasn't got.
-func (cognate_goJob JobMarkNoteSeen) Fail(r *web.Request, _ *php.Exception) error {
 	return nil
 }

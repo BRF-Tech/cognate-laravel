@@ -111,7 +111,7 @@ func OrderControllerReopen(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerStore(r *web.Request, params []string) *web.Response {
-	if err := php.QueueReady(r, php.QueueSite{At: "app/Services/Checkout.php:18", Inside: true}, php.QueueSite{At: "app/Services/Checkout.php:19", AfterCommit: php.Ptr(true)}); err != nil {
+	if err := php.QueueReady(r, php.QueueSite{At: "app/Services/Checkout.php:18"}, php.QueueSite{At: "app/Services/Checkout.php:19", AfterCommit: php.Ptr(true)}); err != nil {
 		return web.Fail(err)
 	}
 	number := params[0]

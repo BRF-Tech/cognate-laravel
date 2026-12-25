@@ -100,16 +100,20 @@ if [[ $name == tenant-app ]]; then
   fi
   if [[ $without_pg == no ]]; then
     : "${COGNATE_TEST_PG_URL:?The tenant test needs PostgreSQL. COGNATE_SKIP_PG_TESTS=1 leaves it out.}"
-    required+=(app/php:TestTenantReplayReconnect)
-    if ! CGO_ENABLED=1 go test -race -count=1 -timeout=90s -json \
-      -overlay=../../tenant-tests/overlay.json -run '^TestTenantReplayReconnect$' ./php >> "$log"; then
-      if [[ ${GITHUB_ACTIONS:-} == true ]]; then
-        echo "::error::TestTenantReplayReconnect failed"
-      else
-        jq -rj 'select(.Test == "TestTenantReplayReconnect" and .Output) | .Output' "$log"
+    tenant_tests=(php:TestTenantReplayReconnect bootstrap:TestQueuedJobsRunInTheirTenant
+      bootstrap:TestJobsSentBeforeTheCommit bootstrap:TestASyncJobWaitsForTheCommit bootstrap:TestAJobThatCantBeSentStopsBeforeTheMiddlewareWrites)
+    for test in "${tenant_tests[@]}"; do
+      required+=("app/$test")
+      if ! CGO_ENABLED=1 go test -race -count=1 -timeout=120s -json \
+        -overlay=../../tenant-tests/overlay.json -run "^${test#*:}\$" "./${test%%:*}" >> "$log"; then
+        if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+          echo "::error::${test#*:} failed"
+        else
+          jq -rj --arg test "${test#*:}" 'select((.Test // "" | startswith($test)) and .Output) | .Output' "$log"
+        fi
+        exit 1
       fi
-      exit 1
-    fi
+    done
   else
     echo "PostgreSQL tenant pools not exercised (no test database configured)"
   fi
@@ -126,10 +130,21 @@ if [[ $name == courier-app ]]; then
     app/bootstrap:TestQueuedJobsRunAsPHP
     app/bootstrap:TestQueuedJobsThatCannotBeSentWriteNothing
     app/bootstrap:TestQueuedJobsOnAnUnknownConnectionFailAsPHP
+    app/bootstrap:TestQueuedJobsWithoutAQueueNameTakeTheConnections
+    app/php:TestQueuedJobsNameTheirWorker
+    app/php:TestQueuedJobsKeepTheirRedisNamesApart
+    app/php:TestQueuedJobsHaveRedisNamesOfTheirOwn
   )
+  jobs='^TestQueuedJobs'
+  if [[ -n ${COGNATE_TEST_REDIS_PORT:-} ]]; then
+    required+=(app/bootstrap:TestRedisQueuedJobsRunAsPHP)
+    jobs='^Test(Redis)?QueuedJobs'
+  else
+    echo "The redis queue not exercised (no COGNATE_TEST_REDIS_PORT)"
+  fi
   if ! CGO_ENABLED=1 go test -race -count=1 -timeout=120s -json \
-    -overlay=../../courier-tests/overlay.json -run '^TestQueuedJobs' ./bootstrap >> "$log"; then
-    jq -rj 'select(.Package == "app/bootstrap" and .Output) | .Output' "$log"
+    -overlay=../../courier-tests/overlay.json -run "$jobs" ./bootstrap ./php >> "$log"; then
+    jq -rj 'select((.Package == "app/bootstrap" or .Package == "app/php") and .Output) | .Output' "$log"
     exit 1
   fi
   # The same with the client of an app that has Guzzle 8.

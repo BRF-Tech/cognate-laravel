@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/middleware"
+	"go.laravel.com/queue"
 	"go.laravel.com/web"
 )
 
@@ -38,14 +39,16 @@ func Options() laravel.Options {
 	php.ErrorViews["503"] = php.ErrorView{Before: "\n\n", After: "\n"}
 
 	return laravel.Options{
-		Routes:     laravel.Routes{Web: routes.Web, API: routes.API, APIPrefix: "/api", Bare: routes.Bare},
-		Drivers:    []db.Driver{php.SQLite{Driver: sqlite.Driver}},
-		Migrations: migrations.All,
-		Morphs:     models.Morphs,
-		Jobs:       []any{handlers.JobIssueInvoice{}, handlers.JobNotifyWarehouse{}},
-		Configure:  configure,
-		Middleware: stacks,
-		Errors:     web.Errors{Render: php.Render},
+		Routes:           laravel.Routes{Web: routes.Web, API: routes.API, APIPrefix: "/api", Bare: routes.Bare},
+		Drivers:          []db.Driver{php.SQLite{Driver: sqlite.Driver}},
+		Migrations:       migrations.All,
+		Morphs:           models.Morphs,
+		Jobs:             []any{handlers.JobIssueInvoice{}, handlers.JobNotifyWarehouse{}},
+		Configure:        configure,
+		LogHandler:       php.NoteQueueWorker,
+		QueueConnections: map[string]queue.Connection{php.JobsWithin: {Driver: php.WithinDriver{}}},
+		Middleware:       stacks,
+		Errors:           web.Errors{Render: php.Render},
 	}
 }
 
@@ -79,7 +82,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	// The services read env() as PHP does: the process environment, with .env's values.
 	_ = env.Export()
-	php.QueueConfigured(cfg)
+	php.QueueConfigured(cfg, env, "sqlite")
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	php.LaravelMajor = 13
 	// The diff harness copies a snapshot over the file between requests, and one connection

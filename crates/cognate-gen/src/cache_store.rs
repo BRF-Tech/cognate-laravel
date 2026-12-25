@@ -353,7 +353,7 @@ fn store(e: &Expr) -> StoreKind {
     }
 }
 
-fn prefix(e: &Expr) -> Option<Prefix> {
+pub(crate) fn prefix(e: &Expr) -> Option<Prefix> {
     match e {
         Expr::Str(s) => Some(Prefix::Lit(Some(s.clone()))),
         Expr::Null => Some(Prefix::Lit(None)),
@@ -535,7 +535,8 @@ fn glob(pattern: &str, name: &str) -> bool {
     true
 }
 
-fn tenancy(facts: &Facts) -> Option<String> {
+/// Where the app says that it uses stancl/tenancy.
+pub(crate) fn tenancy(facts: &Facts) -> Option<String> {
     if facts.app_dir.join("vendor/stancl/tenancy").is_dir() {
         return Some("vendor/stancl/tenancy".to_owned());
     }

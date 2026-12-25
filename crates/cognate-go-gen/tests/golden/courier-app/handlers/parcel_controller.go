@@ -110,7 +110,7 @@ func ParcelControllerCall(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ParcelControllerDrop(r *web.Request, params []string) *web.Response {
-	if err := php.QueueReady(r, php.QueueSite{At: "app/Http/Controllers/ParcelController.php:57", Inside: true}); err != nil {
+	if err := php.QueueReady(r, php.QueueSite{At: "app/Http/Controllers/ParcelController.php:57"}); err != nil {
 		return web.Fail(err)
 	}
 	parcel_key := params[0]
@@ -585,7 +585,7 @@ func ParcelControllerSend(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ParcelControllerSort(r *web.Request, params []string) *web.Response {
-	if err := php.QueueReady(r, php.QueueSite{At: "app/Services/Sorter.php:16", Inside: true}); err != nil {
+	if err := php.QueueReady(r, php.QueueSite{At: "app/Services/Sorter.php:16"}); err != nil {
 		return web.Fail(err)
 	}
 	parcel_key := params[0]

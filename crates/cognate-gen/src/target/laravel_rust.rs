@@ -339,6 +339,16 @@ impl Target for LaravelRust {
         }
         if let Some(q) = &app.queue {
             add("src/queueing.rs", queueing_rs(app, q));
+            add(
+                "src/queue_within.rs",
+                format!(
+                    "{HEADER}{}",
+                    include_str!("../../templates/laravel-rust/queue_within.rs")
+                ),
+            );
+            if let Some(redis) = &q.redis {
+                add("src/queue_redis.rs", queue_redis_rs(redis));
+            }
         }
         if own_queue(app) {
             add(
@@ -489,6 +499,17 @@ impl Target for LaravelRust {
             contents: models,
         });
         out.sort_by(|a, b| a.path.cmp(&b.path));
+        if app.queue.is_some() {
+            // PHP pushes a job at once, also inside a transaction (src/queueing.rs).
+            for file in &mut out {
+                if file.path.starts_with("src/") && file.path != "src/queueing.rs" {
+                    file.contents = file.contents.replace(
+                        "laravel::db::transaction(async |",
+                        "crate::queueing::transaction(async |",
+                    );
+                }
+            }
+        }
         out
     }
 }
@@ -502,50 +523,186 @@ fn own_queue(app: &App) -> bool {
 /// send answers 501 there, before a row is written. `gaps`: the body's run-time gaps, which name
 /// the dispatches inside a transaction (a middleware's aren't kept: `dispatch` refuses those).
 fn queue_ready(app: &App, body: &[S], gaps: &[crate::report::Gap], ind: &str) -> String {
-    fn list(sites: &[crate::queue_sites::QueueSite]) -> String {
-        let one = |s: &crate::queue_sites::QueueSite| {
-            let connection = match &s.connection {
-                Some(c) => format!("Some({})", lit(c)),
-                None => "None".to_owned(),
-            };
-            format!(
-                "crate::queueing::Site {{ at: {}, connection: {connection}, after_commit: {:?}, inside: {}, then: {} }}",
-                lit(&s.at),
-                s.after_commit,
-                s.inside,
-                list(&s.then)
-            )
-        };
-        format!(
-            "&[{}]",
-            sites.iter().map(one).collect::<Vec<_>>().join(", ")
-        )
-    }
     let sites = crate::queue_sites::queue_sites(app, body, Some(gaps));
     if sites.is_empty() {
         return String::new();
     }
-    format!("{ind}crate::queueing::ready({}).await?;\n", list(&sites))
+    let mut s = String::new();
+    // Sent, it would wait in this app's queue and fail there, or stop the request halfway.
+    if let Some(why) = unwritten_job(&sites) {
+        let _ = writeln!(
+            s,
+            "{ind}Err::<(), _>(crate::php::not_translated({}))?;",
+            lit(&why)
+        );
+    }
+    let _ = writeln!(
+        s,
+        "{ind}crate::queueing::ready({}).await?;",
+        queue_site_list(&sites)
+    );
+    s
+}
+
+/// Why a body that sends a job without a translation stops.
+fn unwritten_job(sites: &[crate::queue_sites::QueueSite]) -> Option<String> {
+    let (class, at) = crate::queue_sites::unwritten(sites)?;
+    Some(format!(
+        "a queued job that isn't translated: `{class}` ({at})"
+    ))
+}
+
+/// `sites` as a `&'static [crate::queueing::Site]`.
+fn queue_site_list(sites: &[crate::queue_sites::QueueSite]) -> String {
+    let one = |s: &crate::queue_sites::QueueSite| {
+        let connection = match &s.connection {
+            Some(c) => format!("Some({})", lit(c)),
+            None => "None".to_owned(),
+        };
+        format!(
+            "crate::queueing::Site {{ at: {}, connection: {connection}, after_commit: {:?}, inside: {}, then: {} }}",
+            lit(&s.at),
+            s.after_commit,
+            s.inside,
+            queue_site_list(&s.then)
+        )
+    };
+    format!(
+        "&[{}]",
+        sites.iter().map(one).collect::<Vec<_>>().join(", ")
+    )
 }
 
 /// `src/queueing.rs`: PHP's rules for a dispatched job (the template), the connections of the
 /// app's `config/queue.php` (`target`), and, in a SQLite crate, the tests that show the rules
 /// on laravel-rust: a `sync` job rolls back with the caller's transaction, an after-commit job
 /// never runs when it rolls back.
+/// `src/queue_redis.rs`: the template and the connections the app's files name.
+fn queue_redis_rs(q: &crate::queue_redis::RedisQueues) -> String {
+    use crate::ir::ConfigText;
+    let setting = |t: &ConfigText| match t {
+        ConfigText::Literal(v) => format!("Setting::Text({})", lit(v)),
+        ConfigText::Env(var, d) => format!(
+            "Setting::Env({}, {})",
+            lit(var),
+            lit(d.as_deref().unwrap_or_default())
+        ),
+    };
+    let why = |w: &Option<String>| {
+        w.as_ref()
+            .map_or("None".to_owned(), |w| format!("Some({})", lit(w)))
+    };
+    let mut s = HEADER.to_owned();
+    s.push_str(include_str!("../../templates/laravel-rust/queue_redis.rs"));
+    // The tests stay last.
+    let tests = s.split_off(s.find("#[cfg(test)]").unwrap_or(s.len()));
+    let list = |all: &[String]| all.iter().map(|v| lit(v)).collect::<Vec<_>>().join(", ");
+    let _ = write!(
+        s,
+        "/// `redis.options.prefix` of config/database.php.\nconst PREFIX: Prefix = Prefix {{\n    vars: &[{}],\n    app: {},\n    text: {},\n}};\n\nconst QUEUES: &[Queue] = &[\n",
+        list(&q.prefix.vars),
+        q.prefix
+            .app
+            .as_ref()
+            .map_or("None".to_owned(), |app| format!("Some([{}])", list(app))),
+        lit(&q.prefix.text)
+    );
+    for r in &q.queues {
+        let _ = writeln!(
+            s,
+            "    Queue {{\n        name: {},\n        unread: {},\n        connection: {},\n        queue: {},\n        block_for: {},\n    }},",
+            lit(&r.name),
+            why(&r.unread),
+            setting(&r.connection),
+            setting(&r.queue),
+            r.block_for
+                .as_ref()
+                .map_or("Setting::Text(\"\")".to_owned(), setting)
+        );
+    }
+    s.push_str("];\n\nconst CONNECTIONS: Result<&[Connection], &str> = ");
+    match &q.connections {
+        Err(w) => {
+            let _ = writeln!(s, "Err({});\n", lit(w));
+        }
+        Ok(all) => {
+            s.push_str("Ok(&[\n");
+            for c in all {
+                let settings: Vec<String> = c
+                    .settings
+                    .iter()
+                    .map(|t| format!("            {},\n", setting(t)))
+                    .collect();
+                let _ = writeln!(
+                    s,
+                    "    Connection {{\n        name: {},\n        unread: {},\n        settings: [\n{}        ],\n    }},",
+                    lit(&c.name),
+                    why(&c.unread),
+                    settings.concat()
+                );
+            }
+            s.push_str("]);\n\n");
+        }
+    }
+    s.push_str(&tests);
+    s
+}
+
+/// Whether the app sends jobs and has a `redis` queue connection.
+pub(super) fn redis_queue(app: &App) -> bool {
+    app.queue.as_ref().is_some_and(|q| q.redis.is_some())
+}
+
 fn queueing_rs(app: &App, q: &crate::ir::QueueConfig) -> String {
     use crate::ir::{ConfigBool, ConfigText};
     let mut s = HEADER.to_owned();
     s.push_str(include_str!("../../templates/laravel-rust/queueing.rs"));
     s.push_str(include_str!("../../templates/laravel-rust/queue_ready.rs"));
+    // An app without a redis connection has no src/queue_redis.rs.
+    for (mark, code) in [
+        (
+            "    // cognate: the redis queue's name\n",
+            "    let queue = if target.driver == \"redis\" {\n        crate::queue_redis::queue_name(&target.connection, queue)?\n    } else {\n        queue\n    };\n",
+        ),
+        (
+            "    // cognate: redis\n",
+            "    if target.driver == \"redis\" {\n        crate::queue_redis::sendable(name)?;\n        return failed_table(name).await;\n    }\n",
+        ),
+        (
+            "        // cognate: the redis queues' names\n",
+            "        let note = if target.driver == \"redis\" {\n            note + &crate::queue_redis::names(&target.connection)\n        } else {\n            note\n        };\n",
+        ),
+    ] {
+        s = s.replace(mark, if q.redis.is_some() { code } else { "" });
+    }
+    s = s.replace(
+        "    // cognate: the current tenant\n",
+        if app.bridge.tenant {
+            "    cognate::current_context(\"tenant\").map(|tenant| tenant.id)\n"
+        } else {
+            "    None\n"
+        },
+    );
+    s = s.replace(
+        "    // cognate: the tenant at the commit\n",
+        if app.bridge.tenant {
+            "    match tenant {\n        Some(tenant) => {\n            let job = run_here(job, Some(Some(tenant.clone())));\n            crate::bridge::run_in(&tenant, job).await\n        }\n        None => crate::bridge::central(run_here(job, Some(None))).await,\n    }\n"
+        } else {
+            "    run_here(job, Some(tenant)).await\n"
+        },
+    );
     let default = match &q.default {
         ConfigText::Literal(v) => format!("{}.to_owned()", lit(v)),
         ConfigText::Env(var, Some(d)) => format!(
-            "match env_text({}) {{\n            None => {}.to_owned(),\n            Some(v) => v.unwrap_or_default(),\n        }}",
+            "match env_text({}) {{\n            None => {}.to_owned(),\n            Some(v) => v.unwrap_or_else(|| \"null\".to_owned()),\n        }}",
             lit(var),
             lit(d)
         ),
         ConfigText::Env(var, None) => {
-            format!("env_text({}).flatten().unwrap_or_default()", lit(var))
+            format!(
+                "env_text({}).flatten().unwrap_or_else(|| \"null\".to_owned())",
+                lit(var)
+            )
         }
     };
     let _ = write!(
@@ -553,7 +710,28 @@ fn queueing_rs(app: &App, q: &crate::ir::QueueConfig) -> String {
         "\n/// The connection PHP sends a job to, as `{}` defines it: the one the job names, else\n/// `queue.default`.\npub fn target(connection: Option<&str>) -> laravel::Result<Target> {{\n    let name = match connection {{\n        Some(c) => c.to_owned(),\n        None => {default},\n    }};\n    let (driver, after_commit) = match name.as_str() {{\n",
         q.source
     );
+    let database = match &q.database {
+        None => "None".to_owned(),
+        Some(ConfigText::Literal(v)) => format!("Some({}.to_owned())", lit(v)),
+        Some(ConfigText::Env(var, d)) => format!(
+            "Some(match env_text({}) {{\n        None => {}.to_owned(),\n        Some(v) => v.unwrap_or_default(),\n    }})",
+            lit(var),
+            lit(d.as_deref().unwrap_or_default())
+        ),
+    };
+    let database = if q.central {
+        format!(
+            "// Laravel before 13.30 makes the queue before a tenant's connection is the default one.\n    {database}.map(|name: String| {{\n        if name.is_empty() {{\n            laravel::config().database.default.clone()\n        }} else {{\n            name\n        }}\n    }})"
+        )
+    } else {
+        database
+    };
+    // `QueueManager::getConfig`: that name, or none, is the driver that drops every job.
+    s.push_str("        \"null\" => (\"null\", false),\n");
     for (name, driver, after) in &q.connections {
+        if name == "null" {
+            continue;
+        }
         if crate::body::tx::unsent_driver(driver).is_some() {
             let _ = writeln!(
                 s,
@@ -570,6 +748,11 @@ fn queueing_rs(app: &App, q: &crate::ir::QueueConfig) -> String {
         let _ = writeln!(s, "        {} => ({}, {after}),", lit(name), lit(driver));
     }
     s.push_str("        _ => return Err(not_configured(&name)),\n    };\n    Ok(Target {\n        connection: name,\n        driver: driver.to_owned(),\n        after_commit,\n    })\n}\n");
+    let _ = write!(
+        s,
+        "\n/// The database connection PHP writes the jobs of the `database` queue on (`{}`): `\"\"` is the\n/// current default one. `None`: it is computed.\nfn jobs_connection() -> Option<String> {{\n    {database}\n}}\n",
+        q.source
+    );
     if app.driver == Driver::Sqlite {
         s.push_str(include_str!(
             "../../templates/laravel-rust/queueing_tests.rs"
@@ -585,11 +768,14 @@ fn cargo_toml(app: &App) -> String {
         Driver::Sqlite => "database-sqlite",
     };
     // `minijinja` renders the converted Blade views.
-    let feature = if app.views.is_empty() {
-        driver.to_owned()
-    } else {
-        format!("{driver}\", \"minijinja")
-    };
+    let mut feature = driver.to_owned();
+    if !app.views.is_empty() {
+        feature.push_str("\", \"minijinja");
+    }
+    // The `redis` queue connections (src/queue_redis.rs).
+    if redis_queue(app) {
+        feature.push_str("\", \"redis");
+    }
     format!(
         "# Generated by Cognate for Laravel (`cargo cognate generate`) from the Laravel PHP app `{php}`.\n\
          # The framework version is pinned to the release tested with these templates.\n\
@@ -623,10 +809,16 @@ fn cargo_toml(app: &App) -> String {
          # src/clock.rs: the request's frozen time is a task-local value.\n\
          tokio = {{ version = \"1\", default-features = false, features = [\"rt\"] }}\n\
          {sha2}\
+         {tracing}\
          \n\
          [dev-dependencies]\n\
          tokio = {{ version = \"1\", default-features = false, features = [\"rt-multi-thread\", \"macros\"] }}\n",
         sha2 = super::storage::HASH_DEPENDENCIES,
+        tracing = if app.queue.is_some() {
+            "# src/queueing.rs: the log line about the queue's worker.\ntracing = \"0.1\"\n"
+        } else {
+            ""
+        },
         csrf = if native_csrf_used(app) {
             "subtle = \"=2.6.1\"\n"
         } else {
@@ -734,7 +926,10 @@ fn lib_rs(app: &App) -> String {
         s.push_str("pub mod policies;\n");
     }
     if app.queue.is_some() {
-        s.push_str("pub mod queueing;\n");
+        s.push_str("pub mod queue_within;\npub mod queueing;\n");
+    }
+    if redis_queue(app) {
+        s.push_str("pub mod queue_redis;\n");
     }
     if own_queue(app) {
         s.push_str("pub mod queue_tables;\n");
@@ -1742,8 +1937,27 @@ fn app_rs(app: &App) -> String {
         }})"#,
     );
     if own_queue(app) {
+        // PHP reads DB_QUEUE_CONNECTION only where config/queue.php does.
+        let named = app
+            .queue
+            .as_ref()
+            .and_then(|q| q.database.as_ref())
+            .is_none_or(
+                |c| matches!(c, crate::ir::ConfigText::Env(var, _) if var == "DB_QUEUE_CONNECTION"),
+            );
+        let _ = write!(
+            s,
+            "\n        // The `database` queue keeps its jobs in this app's own tables (src/queue_tables.rs).\n        .with_config(|config, env| {{\n            crate::queue_tables::configure(config, env.get::<String>(\"COGNATE_QUEUE_PREFIX\"), {named});\n        }})"
+        );
+    }
+    if redis_queue(app) {
         s.push_str(
-            "\n        // The `database` queue keeps its jobs in this app's own tables (src/queue_tables.rs).\n        .with_config(|config, env| {\n            crate::queue_tables::configure(config, env.get::<String>(\"COGNATE_QUEUE_PREFIX\"));\n        })",
+            "\n        // The `redis` queues of config/queue.php, in keys of this app's own (src/queue_redis.rs).\n        .with_config(|config, env| {\n            crate::queue_redis::configure(config, |name| env.get::<String>(name));\n        })",
+        );
+    }
+    if app.queue.is_some() {
+        s.push_str(
+            "\n        // A job sent inside a transaction (src/queue_within.rs).\n        .with_config(|config, _| crate::queue_within::configure(config))\n        .with_services(|app| crate::queue_within::register(app))\n        // Jobs that wait for a worker are no error, so the log names it (src/queueing.rs).\n        .booted(|_| async { crate::queueing::note_worker() })",
         );
     }
     if app.driver == Driver::Sqlite {
@@ -5055,8 +5269,13 @@ fn job_module(j: &Job, here: bool) -> String {
                 if j.tenant.is_none() {
                     return format!("        {}\n", own(call));
                 }
+                let tenant = if here {
+                    "crate::queueing::tenant(self.tenant_id.clone())"
+                } else {
+                    "self.tenant_id.clone()"
+                };
                 format!(
-                    "        match self.tenant_id.clone() {{\n            Some(cognate_tenant) => {{\n                crate::bridge::run_in(&cognate_tenant, {call}).await\n            }}\n            None => {},\n        }}\n",
+                    "        match {tenant} {{\n            Some(cognate_tenant) => {{\n                crate::bridge::run_in(&cognate_tenant, {call}).await\n            }}\n            None => {},\n        }}\n",
                     own(call)
                 )
             };

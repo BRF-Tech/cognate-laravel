@@ -7,7 +7,7 @@ pub struct Site {
     pub connection: Option<&'static str>,
     /// What the job says about it (`None`: the connection decides).
     pub after_commit: Option<bool>,
-    /// It may run inside a transaction.
+    /// It may run inside a transaction (told only where that may stop it: `jobs_connection`).
     pub inside: bool,
     pub then: &'static [Site],
 }
@@ -30,17 +30,18 @@ pub async fn ready(sites: &'static [Site]) -> laravel::Result<()> {
             continue;
         }
         sendable(&target).await?;
-        if inside && !waits {
+        if inside && !waits && target.driver == "database" && jobs_connection().is_none() {
             return Err(pushed_inside(&target, site.at));
         }
     }
     Ok(())
 }
 
-/// The 501 of a job PHP pushes before the commit.
+/// The 501 of a job PHP pushes before the commit, where the transaction or the jobs' connection
+/// isn't known.
 fn pushed_inside(target: &Target, site: &str) -> laravel::Error {
     crate::php::not_translated(format!(
-        "a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, laravel-rust can't (see cognate/report.json)",
+        "a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, and whether the row belongs to the transaction isn't known here (see cognate/report.json)",
         target.connection
     ))
 }
@@ -48,11 +49,12 @@ fn pushed_inside(target: &Target, site: &str) -> laravel::Error {
 /// Whether this app can send a job to `target`: in place, or to its own `database` queue, whose
 /// tables are there (src/queue_tables.rs).
 async fn sendable(target: &Target) -> laravel::Result<()> {
-    use laravel::config::queue::{ConnectionConfig, FailedJobs};
+    use laravel::config::queue::ConnectionConfig;
     let name = &target.connection;
     if target.driver == "sync" {
         return Ok(());
     }
+    // cognate: redis
     if target.driver != "database" {
         return Err(crate::php::not_translated(format!(
             "a job on the queue connection `{name}` (driver `{}`): the generated app sends jobs on the `sync` and `database` drivers",
@@ -66,6 +68,13 @@ async fn sendable(target: &Target) -> laravel::Result<()> {
         )));
     };
     own_table(name, jobs.connection.as_deref(), &jobs.table, "available_at").await?;
+    failed_table(name).await
+}
+
+/// The failed jobs' table, which every driver's worker writes.
+async fn failed_table(name: &str) -> laravel::Result<()> {
+    use laravel::config::queue::FailedJobs;
+    let config = laravel::config();
     if let FailedJobs::Database(failed) = &config.queue.failed {
         own_table(name, failed.connection.as_deref(), &failed.table, "failed_at").await?;
     }
@@ -114,4 +123,26 @@ async fn own_table(
         found().insert(key);
     }
     Ok(())
+}
+
+/// Says once, when the app starts to serve, that the jobs of `queue.default` wait for this app's
+/// own worker (`src/app.rs`). Nothing else would: a job no worker takes is no error.
+pub fn note_worker() {
+    if let Ok(target) = target(None)
+        && let Some(note) = worker_note(std::env::args().nth(1).as_deref(), &target)
+    {
+        // cognate: the redis queues' names
+        tracing::warn!("{note}");
+    }
+}
+
+/// `command`: the program's first argument; without one, or with a flag, it serves.
+fn worker_note(command: Option<&str>, target: &Target) -> Option<String> {
+    let serves = command.is_none_or(|c| c == "serve" || c.starts_with('-'));
+    (serves && matches!(target.driver.as_str(), "database" | "redis")).then(|| {
+        format!(
+            "cognate: jobs on the queue connection `{0}` wait until this app's own worker runs: `queue:work {0}`. PHP's queue:work and Horizon don't read them.",
+            target.connection
+        )
+    })
 }

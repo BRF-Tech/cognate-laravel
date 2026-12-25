@@ -670,14 +670,25 @@ properties, `Run` (`handle()`) and `Fail` (`failed()`). `php/queueing.go` sends 
   The migration `0001_01_01_000001_cognate_queue_tables` makes them: run it on PHP's database too.
   A job is run by the side that sent it, PHP's `jobs` by PHP's worker and `cognate_jobs` by this
   app's: while both apps answer routes, run both workers, and keep PHP's until its table is empty.
+- Inside a transaction PHP pushes a job at once unless it waits for the commit. A `database` job's row is
+  written in the transaction when the jobs are on its connection, and goes with a rollback; on another
+  connection, and on `redis`, a rollback leaves the job. Laravel Go holds every dispatch until the
+  commit, so `php.WithinDriver` writes its row in the caller's transaction. The rules are [the Rust
+  target's](generate.md#transactions-jobs-and-model-events).
 - `tries`, `backoff`, `$timeout`, `$maxExceptions` and `$this->attempts()` are the worker's. A model
   property travels as its key and its loaded relations, and is read again before `handle()`. If its
   row is gone, the job fails for good.
 
+- The `redis` driver: Laravel Go's queue, in [keys of the app's own](generate.md#the-redis-queue), with
+  the rules, the worker and the limits of the Rust target.
+- In an app with stancl/tenancy's `QueueTenancyBootstrapper` a job carries the key of the tenant it was
+  sent in, and `Run` and `Fail` run in that tenant (`bridgeapp.RunJob`), or centrally without one.
+
 What this app can't send answers 501 before the request writes anything (`php.QueueReady`, the first
-line of each handler and middleware that may send a job): another driver, a `database` connection
-whose table is missing or PHP's, a job for a worker in an app with tenants, and a job PHP pushes to
-the table inside a transaction, before its commit (Laravel Go pushes it after). A handler that sends a
+line of each handler and middleware that may send a job; `php.RouteCheck` asks it first on a route
+whose middleware may write): another driver, a `database` connection
+whose table is missing or PHP's, a `redis` connection that can't be read, and a job that may
+be sent inside a transaction while the jobs' database connection in `config/queue.php` is computed. A handler that sends a
 job the target doesn't render answers 501 as a whole.
 
 Jobs the target doesn't render: a nullable model or array property, a model whose relations have

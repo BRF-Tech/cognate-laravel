@@ -4,15 +4,19 @@
 package php
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"reflect"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"go.laravel.com/config"
@@ -35,9 +39,11 @@ import (
 //     (QueueReady);
 //   - any other driver answers 501.
 //
-// Laravel Go itself holds every dispatch until the commit, and would run a sync job after it. So
-// this file sends a sync job itself, and a job PHP pushes inside a transaction answers 501. All of
-// these 501s come from QueueReady, before a request's first statement: none comes after a write.
+// PHP pushes a job at once, also inside a transaction, where the row of a database job goes with a
+// rollback when the jobs are on the transaction's connection. Laravel Go itself holds every dispatch
+// until the commit, and would run a sync job after it. So this file sends a sync job itself, a redis
+// job outside the transaction, and writes a database job's row in it (pushInside). A queue this app
+// can't use answers 501 from QueueReady, before a request's first statement: none comes after a write.
 
 // Job is a queued job the generator translated (handlers/jobs.go).
 type Job interface {
@@ -45,6 +51,12 @@ type Job interface {
 	Run(r *web.Request, attempt int64) error
 	// Fail is PHP's failed() hook, on a job read again; without a hook it only reads the job.
 	Fail(r *web.Request, e *Exception) error
+}
+
+// tenantJob is a job that names the tenant it was sent in.
+type tenantJob interface {
+	// SentIn is the job as sent in another tenant, or outside one.
+	SentIn(tenant *string) Job
 }
 
 // JobSend is how a job is sent.
@@ -110,6 +122,10 @@ func Dispatch(r *web.Request, job Job, send JobSend) error {
 	if err != nil {
 		return err
 	}
+	if send.Queue == "0" {
+		// `$queue ?: $this->default` in PHP's DatabaseQueue::getQueue() and RedisQueue::getQueue().
+		send.Queue = ""
+	}
 	if target.driver != "sync" {
 		// PHP makes the payload at once, whenever it pushes it.
 		if err := jobPayload(job); err != nil {
@@ -120,35 +136,147 @@ func Dispatch(r *web.Request, job Job, send JobSend) error {
 	if send.AfterCommit != nil {
 		waits = *send.AfterCommit
 	}
+	// on is where the transaction is that the job may wait for.
+	on, tenant := r.Context(), inTenantDatabase(r)
 	if !db.InTransaction(r) {
-		return pushJob(r, job, target, send)
+		// A tenant's code may run while a transaction of the central database is open: PHP's job
+		// waits for that one.
+		central, ok := centralDatabase(r)
+		if !ok || !db.InTransaction(central) {
+			if waiting, ok := r.Value(waitingJobsKey{}).(*waitingJobs); ok && waiting.open && waits {
+				return NotTranslatedHere("a job sent in a tenant after the commit of a transaction of another tenant (" + send.At + ")")
+			}
+
+			return pushJob(r, job, target, send)
+		}
+		on, tenant = central, false
 	}
 	if !waits {
-		if target.driver != "sync" {
-			return pushedInside(target, send.At)
+		if target.driver == "database" {
+			return pushInside(r, job, target, send)
 		}
 
+		// PHP pushes to Redis at once, and a rollback leaves the job there.
 		return pushJob(r, job, target, send)
 	}
 	waiting, ok := r.Value(waitingJobsKey{}).(*waitingJobs)
-	if !ok || waiting.tenant != inTenantDatabase(r) {
+	if !ok || waiting.tenant != tenant {
 		return NotTranslatedHere("a job sent after the commit of a transaction the generated code didn't open here (" + send.At + ")")
 	}
 
-	return db.AfterCommit(r, func(ctx context.Context) error {
+	at := r.WithContext(db.Outside(r))
+	if target.driver == "sync" && !tenant && inTenantDatabase(r) {
+		// PHP makes the payload of a sync job and runs it at the commit (SyncQueue::push()), when the
+		// tenant started inside the transaction has ended.
+		at = r.WithContext(waiting.began)
+		if named, ok := job.(tenantJob); ok {
+			job = named.SentIn(nil)
+		}
+	}
+
+	return db.AfterCommit(on, func(context.Context) error {
 		// PHP stops at the first callback that throws, and DB::transaction() throws it on.
 		// Laravel Go would report it and return no error, so TransactionValue gives it back.
 		if waiting.err == nil {
-			waiting.err = pushJob(r.WithContext(ctx), job, target, send)
+			waiting.err = pushJob(at, job, target, send)
 		}
 
 		return nil
 	})
 }
 
-// pushedInside is the 501 of a job PHP pushes before the commit.
+// pushInside sends a job of the database queue while a transaction is open. On its connection PHP's
+// row is part of it, and goes with a rollback, a savepoint's too; on another one the row is written at
+// once, and stays.
+func pushInside(r *web.Request, job Job, target queueTarget, send JobSend) error {
+	name, known := jobsDatabase()
+	if !known {
+		return pushedInside(target, send.At)
+	}
+	on, tenant := r.Context(), inTenantDatabase(r)
+	if name != "" {
+		if name != queueTables.database {
+			return pushJob(r, job, target, send)
+		}
+		if tenant {
+			on, _ = centralDatabase(on)
+			tenant = false
+		}
+	}
+	if !db.InTransaction(on) {
+		return pushJob(r, job, target, send)
+	}
+
+	return queueTables.within(r, on, tenant, job, target, send)
+}
+
+// JobsWithin is the queue connection of a job written in the caller's transaction (bootstrap/app.go).
+// Nothing waits on it: the row is one of the database connection's, whose worker takes it.
+const JobsWithin = "cognate_within"
+
+// WithinDriver is Laravel Go's row for a job (queue/database.go), in the caller's transaction.
+type WithinDriver struct{}
+
+type withinKey struct{}
+
+// jobsPlace is where the row goes: a context in the transaction, and the table.
+type jobsPlace struct {
+	on    context.Context
+	table string
+}
+
+// Push writes the job's row.
+func (WithinDriver) Push(ctx context.Context, name string, payload []byte, delay time.Duration) error {
+	place, ok := ctx.Value(withinKey{}).(jobsPlace)
+	if !ok {
+		return NotTranslatedHere("a job sent to the queue connection `" + JobsWithin + "` itself")
+	}
+	now := time.Now()
+
+	return db.Table(place.table).Insert(place.on, db.Values{
+		"queue": name, "payload": string(payload), "attempts": 0,
+		"available_at": now.Add(max(delay, 0)), "created_at": now,
+	})
+}
+
+// Reserve takes nothing: the jobs are on the database connection.
+func (WithinDriver) Reserve(context.Context, []string) (queue.Reserved, error) {
+	return nil, errWithin
+}
+
+// Clear clears nothing.
+func (WithinDriver) Clear(context.Context, string) (int64, error) { return 0, errWithin }
+
+var errWithin = errors.New("the jobs of the queue connection `" + JobsWithin + "` are on `database`: run `queue:work database`")
+
+// within writes the job's row on the connection of on, in its open transaction.
+func (s *queueStore) within(r *web.Request, on context.Context, tenant bool, job Job, target queueTarget, send JobSend) error {
+	s.mu.Lock()
+	conn, fixed := s.connections[target.name], s.fixed
+	s.mu.Unlock()
+	if fixed != "" {
+		return NotTranslatedHere("a job on the queue connection `" + target.name + "` inside a transaction in the testing environment, where Laravel Go sends it to `" + fixed + "`")
+	}
+	place := jobsPlace{on, conn.Table}
+	if tenant {
+		// A tenant's connection is on the same database with a schema of its own first, so the
+		// central table needs its schema's name there.
+		schema, err := db.SelectOne[string](queueDatabase(r), "SELECT n.nspname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = to_regclass(?)", conn.Table)
+		if err != nil {
+			return err
+		}
+		place.table = schema + "." + conn.Table
+	}
+	// Outside the transaction, where Laravel Go pushes at once; the driver writes in it.
+	outside := context.WithValue(db.Outside(queueDatabase(r)), withinKey{}, place)
+	_, err := queue.From(r).Connection(JobsWithin).OnQueue(cmp.Or(send.Queue, conn.Queue, "default")).Dispatch(outside, job)
+
+	return err
+}
+
+// pushedInside is the 501 of a job PHP pushes before the commit, where the jobs' connection isn't read.
 func pushedInside(target queueTarget, at string) error {
-	return NotTranslatedHere("a job sent to the `" + target.name + "` queue inside a transaction (" + at + "): PHP pushes it before the commit, Laravel Go after it (see cognate/report.json)")
+	return NotTranslatedHere("a job sent to the `" + target.name + "` queue inside a transaction (" + at + "): PHP pushes it before the commit, and whether the row belongs to the transaction isn't known here (see cognate/report.json)")
 }
 
 type waitingJobsKey struct{}
@@ -157,6 +285,9 @@ type waitingJobsKey struct{}
 type waitingJobs struct {
 	err    error
 	tenant bool
+	// began is where the transaction was begun, open whether its code still runs.
+	began context.Context
+	open  bool
 }
 
 // inTenantDatabase reports whether ctx runs on a tenant's database.
@@ -166,14 +297,40 @@ func inTenantDatabase(ctx context.Context) bool {
 	return ok
 }
 
+// centralDatabase is ctx on the central database, for code that runs in a tenant.
+func centralDatabase(ctx context.Context) (context.Context, bool) {
+	central, ok := ctx.Value(centralKey{}).(*db.DB)
+	if !ok {
+		return ctx, false
+	}
+
+	return central.Context(ctx), true
+}
+
+// queueDatabase is ctx where this app's queue tables are: on the central database, which its worker
+// reads, also while a tenant's is current.
+func queueDatabase(ctx context.Context) context.Context {
+	central, ok := centralDatabase(ctx)
+	if !ok {
+		return ctx
+	}
+
+	return db.Outside(central)
+}
+
 // TransactionValue is DB::transaction() (transactionValue) with the jobs that wait for its commit:
 // the error of one is thrown once the rows are committed, as PHP's after-commit callbacks throw.
 func TransactionValue[T any](ctx context.Context, fn func(ctx context.Context) (T, error)) (T, error) {
 	if db.InTransaction(ctx) {
 		return transactionValue(ctx, fn)
 	}
-	waiting := &waitingJobs{tenant: inTenantDatabase(ctx)}
-	value, err := transactionValue(context.WithValue(ctx, waitingJobsKey{}, waiting), fn)
+	waiting := &waitingJobs{tenant: inTenantDatabase(ctx), began: ctx}
+	value, err := transactionValue(context.WithValue(ctx, waitingJobsKey{}, waiting), func(ctx context.Context) (T, error) {
+		waiting.open = true
+		defer func() { waiting.open = false }()
+
+		return fn(ctx)
+	})
 	if err == nil && waiting.err != nil {
 		var zero T
 		return zero, waiting.err
@@ -187,16 +344,24 @@ func pushJob(r *web.Request, job Job, target queueTarget, send JobSend) error {
 	switch target.driver {
 	case "sync":
 		return runJob(r, job)
-	case "database":
+	case "database", "redis":
+		// Outside the transaction that may be open: Laravel Go would wait for its commit.
+		on, name := db.Outside(queueDatabase(r)), send.Queue
+		if target.driver == "redis" {
+			var err error
+			if name, err = redisQueueName(target, name); err != nil {
+				return err
+			}
+		}
 		q := queue.From(r)
 		if err := q.CheckConnection(target.name); err != nil {
 			return NotTranslatedHere(err.Error())
 		}
 		q = q.Connection(target.name)
-		if send.Queue != "" {
-			q = q.OnQueue(send.Queue)
+		if name != "" {
+			q = q.OnQueue(name)
 		}
-		_, err := q.Dispatch(r, job)
+		_, err := q.Dispatch(on, job)
 
 		return err
 	}
@@ -206,7 +371,7 @@ func pushJob(r *web.Request, job Job, target queueTarget, send JobSend) error {
 
 // unsentDriver is the 501 of a queue driver the generated code hasn't got.
 func unsentDriver(target queueTarget) error {
-	return NotTranslatedHere("a job on the queue connection `" + target.name + "` (driver `" + target.driver + "`): the Go target sends jobs on the `sync` and `database` drivers")
+	return NotTranslatedHere("a job on the queue connection `" + target.name + "` (driver `" + target.driver + "`): the Go target sends jobs on the `sync`, `database` and `redis` drivers")
 }
 
 // runJob is SyncQueue::push(): the first and only attempt; an error runs the failed() hook, whose
@@ -321,7 +486,7 @@ type QueueSite struct {
 	// Connection and AfterCommit are JobSend's.
 	Connection  *string
 	AfterCommit *bool
-	// Inside: it may run inside a transaction.
+	// Inside: it may run inside a transaction (told only where that may stop it: jobsDatabase).
 	Inside bool
 	// Then are the places the job's own code sends jobs from.
 	Then []QueueSite
@@ -360,8 +525,14 @@ func (s QueueSite) ready(r *web.Request, inside bool) error {
 
 		return nil
 	case "database":
-		if inside && !waits {
+		if _, known := jobsDatabase(); inside && !waits && !known {
 			return pushedInside(target, s.At)
+		}
+
+		return queueTables.ready(r, target)
+	case "redis":
+		if route, err := redisReady(target); err != nil || route.undefined != "" {
+			return err
 		}
 
 		return queueTables.ready(r, target)
@@ -377,8 +548,11 @@ type queueStore struct {
 	mu          sync.Mutex
 	connections map[string]config.QueueConnection
 	failed      config.FailedJobs
+	databases   map[string]config.Connection
+	database    string
 	fixed       string
 	own         map[string]bool
+	redis       map[string]redisRoute
 }
 
 // QueueConfigured names the queue's tables: this app's own, never PHP's. COGNATE_QUEUE_PREFIX names
@@ -388,28 +562,52 @@ type queueStore struct {
 //
 // It also tells the generated code Laravel Go's queue connections, and gives Laravel Go a default it knows: the generated code names the connection of each job itself, and an app whose
 // QUEUE_CONNECTION it can't use still answers every request that sends none.
-func QueueConfigured(cfg *config.Config) {
-	prefix := os.Getenv("COGNATE_QUEUE_PREFIX")
-	if prefix == "" {
-		prefix = "cognate_"
+//
+// DB_QUEUE_CONNECTION, where config/queue.php reads it, and DB_QUEUE_FAILED_CONNECTION may name PHP's default database connection
+// (DB_CONNECTION, else database), which has no name in Laravel Go.
+func QueueConfigured(cfg *config.Config, env *config.Env, database string) {
+	database = env.String("DB_CONNECTION", database)
+	unnamed := func(connection string) string {
+		if connection == database {
+			return ""
+		}
+
+		return connection
 	}
+	prefix := env.String("COGNATE_QUEUE_PREFIX", "cognate_")
+	redis := configureRedis(cfg, env)
 	for name, conn := range cfg.Queue.Connections {
 		if conn.Driver == "database" {
 			conn.Table = prefix + "jobs"
+			conn.Connection = unnamed(conn.Connection)
+			if !jobsDatabaseNamed {
+				conn.Connection = ""
+			}
 			cfg.Queue.Connections[name] = conn
 		}
 	}
 	cfg.Queue.Failed.Table = prefix + "failed_jobs"
+	cfg.Queue.Failed.Connection = unnamed(cfg.Queue.Failed.Connection)
 	cfg.Queue.Batches.Table = prefix + "job_batches"
 	cfg.Queue.Batches.JobsTable = prefix + "job_batch_jobs"
+	all := maps.Clone(cfg.Queue.Connections)
+	for name, conn := range all {
+		// Laravel Go would refuse to start; here the request that sends a job there answers (ready).
+		if _, known := cfg.Database.Connections[conn.Connection]; conn.Driver == "database" && conn.Connection != "" && !known {
+			delete(cfg.Queue.Connections, name)
+		}
+	}
 	if _, ok := cfg.Queue.Connections[cfg.Queue.Default]; !ok {
 		cfg.Queue.Default = "sync"
 	}
 	queueTables.mu.Lock()
 	defer queueTables.mu.Unlock()
-	queueTables.connections = cfg.Queue.Connections
+	queueTables.connections = all
 	queueTables.failed = cfg.Queue.Failed
+	queueTables.databases = cfg.Database.Connections
+	queueTables.database = database
 	queueTables.own = map[string]bool{}
+	queueTables.redis = redis
 	queueTables.fixed = ""
 	if cfg.App.Env == config.Testing {
 		// Laravel Go sends every job to the default connection in this environment.
@@ -426,15 +624,24 @@ func (s *queueStore) ready(r *web.Request, target queueTarget) error {
 	}
 	conn, ok := s.connections[target.name]
 	switch {
-	case QueueTenants:
-		return NotTranslatedHere("a job on the queue connection `" + target.name + "`, for a worker, in an app with tenants")
 	case !ok || conn.Driver != target.driver:
 		return NotTranslatedHere("a job on the queue connection `" + target.name + "`, which Laravel Go's configuration hasn't got with the driver `" + target.driver + "`")
 	case s.fixed != "" && s.fixed != target.name:
 		return NotTranslatedHere("a job on the queue connection `" + target.name + "` in the testing environment, where Laravel Go sends it to `" + s.fixed + "`")
 	}
-	if err := ownQueueTable(r, target.name, conn.Connection, conn.Table, "available_at"); err != nil {
-		return err
+	for _, name := range []string{conn.Connection, s.failed.Connection} {
+		// Laravel Go panics on a connection it doesn't have. A redis queue's own one is a server.
+		if conn.Driver == "redis" && name == conn.Connection {
+			continue
+		}
+		if _, ok := s.databases[name]; name != "" && !ok {
+			return NotTranslatedHere("a job on the queue connection `" + target.name + "`: its database connection `" + name + "` isn't in Laravel Go's configuration")
+		}
+	}
+	if conn.Driver == "database" {
+		if err := ownQueueTable(r, target.name, conn.Connection, conn.Table, "available_at"); err != nil {
+			return err
+		}
 	}
 	if !s.failed.Discard {
 		if err := ownQueueTable(r, target.name, s.failed.Connection, s.failed.Table, "failed_at"); err != nil {
@@ -449,7 +656,7 @@ func (s *queueStore) ready(r *web.Request, target queueTarget) error {
 // ownQueueTable refuses a queue table that isn't there, or that is PHP's. moment is a column Laravel
 // Go keeps as a timestamp; PHP's failed_jobs, whose failed_at is one too, has no job_id.
 func ownQueueTable(r *web.Request, queue, connection, table, moment string) error {
-	on := db.From(r)
+	on := db.From(queueDatabase(r))
 	if connection != "" {
 		on = db.From(db.Connection(r, connection))
 	}
@@ -509,6 +716,19 @@ func queueName(name, fallback string) string {
 	return *text
 }
 
+// queueSetting is a text setting read from an environment variable, null as "".
+func queueSetting(name, fallback string) string {
+	text, set := queueText(name)
+	switch {
+	case !set:
+		return fallback
+	case text == nil:
+		return ""
+	}
+
+	return *text
+}
+
 // queueFlag is an after_commit read from an environment variable.
 func queueFlag(name string, fallback bool) bool {
 	text, set := queueText(name)
@@ -523,4 +743,36 @@ func queueFlag(name string, fallback bool) bool {
 // doesn't have.
 func queueNotConfigured(name string) error {
 	return Thrown("The ["+name+"] queue connection has not been configured.", "InvalidArgumentException", "LogicException", "Exception", "Throwable")
+}
+
+// NoteQueueWorker says once, when the app starts to serve, that the jobs of queue.default wait for
+// this app's own worker. Nothing else would: a job no worker takes is no error. It leaves the log
+// handler as it is.
+func NoteQueueWorker(next slog.Handler, env *config.Env) (slog.Handler, error) {
+	// laravel.Run does this too, but only after the log is made; queue.default may be in .env.
+	if err := env.Export(); err != nil {
+		return nil, err
+	}
+	target, err := queueTargetOf(nil)
+	if err == nil {
+		if note := workerNote(os.Args[1:], target); note != "" {
+			if namespace, unread := redisNames(env); target.driver == "redis" && unread == "" {
+				note += " Its queues' names start with `" + namespace + "`, as in `--queue=" + namespace + "high," + namespace + "low`."
+			}
+			slog.New(next).Warn(note)
+		}
+	}
+
+	return next, nil
+}
+
+// workerNote is the line for the program's arguments: without a command, or with a flag first, it
+// serves.
+func workerNote(args []string, target queueTarget) string {
+	serves := len(args) == 0 || args[0] == "serve" || strings.HasPrefix(args[0], "-")
+	if !serves || (target.driver != "database" && target.driver != "redis") {
+		return ""
+	}
+
+	return "cognate: jobs on the queue connection `" + target.name + "` wait until this app's own worker runs: `queue:work " + target.name + "`. PHP's queue:work and Horizon don't read them."
 }

@@ -41,7 +41,7 @@ pub async fn checkout_bump(mut order: &mut Order) -> laravel::Result<()> {
 
 /// PHP: `App\Services\Checkout::place` (app/Services/Checkout.php:13).
 pub async fn checkout_place(mut number: String, mut total: i64) -> laravel::Result<Order> {
-    let cognate_tx = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<Order> {
+    let cognate_tx = crate::queueing::transaction(async |_cognate_tx| -> laravel::Result<Order> {
         Box::pin(async {
             let order = laravel::model::create!(Order { number: number.clone(), total: total, status: "placed".to_owned(), revision: 1_i64, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
             crate::queueing::dispatch(crate::jobs::IssueInvoice { order_id: order.id }, None, None, None, "app/Services/Checkout.php:18").await?;

@@ -5,11 +5,13 @@
 use std::collections::BTreeMap;
 
 use crate::body::app::AppS;
+use crate::body::{Body, tx};
 use crate::body::{S, walk};
-use crate::ir::App;
-use crate::report::Gap;
+use crate::ir::{App, ConfigBool, MiddlewareRef, QueueConfig, RouteTarget};
+use crate::report::{Gap, GapClass, Report, Status};
 
-/// The gap of a dispatch that may run inside a transaction (`body_tx.rs`).
+/// The gap of a dispatch that may run inside a transaction, in an app whose `database` queue is on a
+/// connection that isn't read (`body_tx.rs`).
 pub const PUSHED_INSIDE: &str = "job pushed to a queue inside a transaction";
 
 /// A place that may send a job.
@@ -23,10 +25,12 @@ pub struct QueueSite {
     pub connection: Option<String>,
     /// What the job says about it (`None`: the connection decides).
     pub after_commit: Option<bool>,
-    /// It may run inside a transaction.
+    /// It may run inside a transaction (told only where that stops it: `PUSHED_INSIDE`).
     pub inside: bool,
     /// The places the job's own code sends jobs from.
     pub then: Vec<QueueSite>,
+    /// The job's PHP class, when its `handle()` isn't translated: sent, it would fail each time.
+    pub unwritten: Option<String>,
 }
 
 /// The dispatches `body` may reach. `gaps`: its run-time gaps, which name those that may run
@@ -51,6 +55,9 @@ fn sites(app: &App, body: &[S], gaps: Option<&[Gap]>, within: &mut Vec<String>) 
         }
         within.push(s.job.clone());
         for j in app.jobs.iter().filter(|j| j.name == s.job) {
+            if j.body.is_none() {
+                s.unwritten = Some(j.php_class.clone());
+            }
             if let Some(body) = &j.body {
                 s.then
                     .extend(sites(app, body, Some(&j.runtime_gaps), within));
@@ -87,6 +94,7 @@ pub fn sent(app: &App, body: &[S]) -> Vec<QueueSite> {
                         after_commit: *after_commit,
                         inside: false,
                         then: Vec::new(),
+                        unwritten: None,
                     });
                 }
             }
@@ -104,6 +112,137 @@ pub fn sent(app: &App, body: &[S]) -> Vec<QueueSite> {
         }
     }
     out
+}
+
+/// The first job among `sites`, and what those jobs send, whose own code isn't translated: its PHP
+/// class and where it is sent.
+pub fn unwritten(sites: &[QueueSite]) -> Option<(&str, &str)> {
+    sites.iter().find_map(|s| {
+        let own = s.unwritten.as_deref().map(|class| (class, s.at.as_str()));
+        own.or_else(|| unwritten(&s.then))
+    })
+}
+
+/// What of `sites` answers 501 before the body runs, as far as the app's files say: the run-time
+/// check (`crate::queueing::ready`, `php.QueueReady`) on the connections they name.
+fn refused(q: &QueueConfig, sites: &[QueueSite], inside: bool, out: &mut Vec<Gap>) {
+    for s in sites {
+        let mut add = |gap: Gap| {
+            let same = |g: &Gap| g.construct == gap.construct && g.location == gap.location;
+            if !out.iter().any(same) {
+                out.push(gap);
+            }
+        };
+        if let Some(class) = &s.unwritten {
+            add(Gap {
+                class: GapClass::NotYet,
+                construct: "a queued job that isn't translated".to_owned(),
+                location: Some(s.at.clone()),
+                evidence: format!("see the unit `job:{class}`; it isn't sent"),
+                bridge: None,
+            });
+        }
+        if let Some((gap, _)) = tx::unsent_gap(q, s.connection.as_deref(), &s.job, &s.at) {
+            add(gap);
+            continue;
+        }
+        let Some((name, driver, _)) = tx::sent_to(q, s.connection.as_deref()) else {
+            continue;
+        };
+        let configured = q.connections.iter().find(|(n, ..)| n == name);
+        let waits = s.after_commit.unwrap_or_else(|| {
+            configured.is_some_and(|(.., after)| match after {
+                ConfigBool::Literal(b) | ConfigBool::Env(_, b) => *b,
+            })
+        });
+        let inside = (inside || s.inside) && !waits;
+        match driver {
+            "sync" => refused(q, &s.then, inside, out),
+            "database" if inside && q.database.is_none() => {
+                add(tx::pushed_inside_gap(&s.job, &s.at))
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Writes into the report what stops a request before a job is sent, where the body's own gaps
+/// don't say it: a job sent by a job that runs in the request, or by a middleware, and a job that
+/// isn't translated. A unit that has one isn't `generated`.
+pub fn note_refusals(app: &App, report: &mut Report) {
+    let Some(q) = &app.queue else {
+        return;
+    };
+    let find = |body: &[S], gaps: &[Gap]| {
+        let mut out = Vec::new();
+        refused(q, &queue_sites(app, body, Some(gaps)), false, &mut out);
+        out
+    };
+    let mut found: BTreeMap<String, Vec<Gap>> = Default::default();
+    for h in app.handlers.iter().flat_map(|m| &m.handlers) {
+        if let Body::Translated(t) = &h.body
+            && t.cut.is_none()
+        {
+            let gaps = find(&t.stmts, &t.runtime_gaps);
+            for route in &h.routes {
+                let of = found.entry(format!("route:{route}")).or_default();
+                of.extend(gaps.iter().cloned());
+            }
+            found.insert(format!("handler:{}", h.php), gaps);
+        }
+    }
+    for c in &app.commands {
+        if let Some(body) = &c.body {
+            found.insert(format!("command:{}", c.name), find(body, &c.runtime_gaps));
+        }
+    }
+    let registered = app.routes.web.iter().chain(&app.routes.api);
+    for r in registered.chain(&app.routes.plain) {
+        for m in &app.middleware {
+            let runs = r.middleware.iter().any(|x| {
+                matches!(x, MiddlewareRef::Stub(path) if path.split("::").next() == Some(&m.module))
+            });
+            let Some(body) = m.body.as_ref().filter(|_| runs) else {
+                continue;
+            };
+            let gaps = find(body, &[]);
+            let routes: Vec<String> = match &r.target {
+                RouteTarget::Handler { .. } => {
+                    vec![format!("{} {}", r.methods.join("|"), r.php_uri)]
+                }
+                RouteTarget::Dispatch { function } => app
+                    .dispatchers
+                    .iter()
+                    .filter(|d| &d.function == function)
+                    .flat_map(|d| &d.candidates)
+                    .map(|c| c.php_route.clone())
+                    .collect(),
+            };
+            for route in routes {
+                let of = found.entry(format!("route:{route}")).or_default();
+                of.extend(gaps.iter().cloned());
+            }
+            found.insert(format!("middleware:{}", m.php_class), gaps);
+        }
+    }
+    for unit in &mut report.units {
+        // A route that isn't `generated` says already which of its parts isn't.
+        let open = match unit.status {
+            Status::Generated => true,
+            Status::Partial => unit.kind != crate::report::Kind::Route,
+            _ => false,
+        };
+        let Some(gaps) = found.remove(&unit.id).filter(|_| open) else {
+            continue;
+        };
+        for gap in gaps {
+            let same = |g: &Gap| g.construct == gap.construct && g.location == gap.location;
+            if !unit.gaps.iter().any(same) {
+                unit.gaps.push(gap);
+                unit.status = unit.status.with_gap();
+            }
+        }
+    }
 }
 
 /// Keep the in-handler check for direct calls and for registrations without a writer.
@@ -155,90 +294,52 @@ pub fn early(app: &App) -> BTreeMap<String, &crate::ir::Handler> {
     routes
 }
 
-/// A fixed refusal makes the route partial. A check that depends on the environment
-/// or on the installed queue tables belongs with the other run-time guards.
-#[derive(Debug, Default, Clone)]
-pub struct Readiness {
-    fixed: Vec<Gap>,
-    runtime: Vec<String>,
-}
-
-impl Readiness {
-    fn inspect(
-        &mut self,
-        config: &crate::ir::QueueConfig,
-        sites: &[QueueSite],
-        tenant_workers_blocked: bool,
-        in_transaction: bool,
-    ) {
-        use crate::ir::{ConfigBool, ConfigText};
-        for site in sites {
-            let connection = match (&site.connection, &config.default) {
-                (Some(name), _) | (None, ConfigText::Literal(name)) => name,
-                (None, ConfigText::Env(var, _)) => {
-                    self.runtime.push(format!("{}: queue readiness depends on {var} (driver, transaction timing and worker support)", site.at));
-                    continue;
-                }
-            };
-            let Some((_, driver, after)) = config
-                .connections
-                .iter()
-                .find(|(name, _, _)| name == connection)
-            else {
-                // A missing connection is PHP's own exception at dispatch.
+/// The queue checks of `sites` that depend on the environment or on what is installed: they belong with
+/// the other run-time guards. What the app's files settle is a gap (`note_refusals`).
+fn guards(config: &QueueConfig, sites: &[QueueSite], out: &mut Vec<String>) {
+    use crate::ir::ConfigText;
+    for site in sites {
+        let connection = match (&site.connection, &config.default) {
+            (Some(name), _) | (None, ConfigText::Literal(name)) => name,
+            (None, ConfigText::Env(var, _)) => {
+                out.push(format!(
+                    "{}: queue readiness depends on {var} (driver and transaction timing)",
+                    site.at
+                ));
                 continue;
-            };
-            let inside = in_transaction || site.inside;
-            let waits = site.after_commit.or(match after {
-                ConfigBool::Literal(value) => Some(*value),
-                ConfigBool::Env(..) => None,
-            });
-            let reason = match driver.as_str() {
-                "sync" => {
-                    self.inspect(
-                        config,
-                        &site.then,
-                        tenant_workers_blocked,
-                        inside && waits == Some(false),
-                    );
-                    continue;
-                }
-                "database" if tenant_workers_blocked => "a queue worker in an app with tenants",
-                "database" if inside && waits == Some(false) => PUSHED_INSIDE,
-                "database" => {
-                    self.runtime.push(format!("{}: queue connection `{connection}` needs the target's own database queue tables and compatible transaction timing", site.at));
-                    continue;
-                }
-                _ => "unsupported queue driver",
-            };
-            self.fixed.push(Gap {
-                class: crate::report::GapClass::NotYet,
-                construct: format!("{reason} (queue `{connection}`, driver `{driver}`)"),
-                location: Some(site.at.clone()),
-                evidence: format!(
-                    "{} selects this connection before the handler runs",
-                    config.source
-                ),
-                bridge: None,
-            });
+            }
+        };
+        // A missing connection is PHP's own exception at dispatch.
+        let found = config.connections.iter().find(|(n, ..)| n == connection);
+        match found.map(|(_, driver, _)| driver.as_str()) {
+            Some("sync") => guards(config, &site.then, out),
+            Some("database") => out.push(format!(
+                "{}: queue connection `{connection}` needs the target's own database queue tables",
+                site.at
+            )),
+            Some("redis") => out.push(format!(
+                "{}: queue connection `{connection}` needs a Redis connection the target can use and its own table of failed jobs",
+                site.at
+            )),
+            _ => {}
         }
     }
 }
 
 /// Record only the checks the target actually runs at the start of a handler.
-pub fn readiness(app: &App, tenant_workers_blocked: bool) -> BTreeMap<String, Readiness> {
+pub fn readiness(app: &App) -> BTreeMap<String, Vec<String>> {
     let mut found = BTreeMap::new();
     let Some(config) = &app.queue else {
         return found;
     };
     for h in app.handlers.iter().flat_map(|module| &module.handlers) {
-        let crate::body::Body::Translated(t) = &h.body else {
+        let Body::Translated(t) = &h.body else {
             continue;
         };
+        let mut checks = Vec::new();
         let sites = queue_sites(app, &t.stmts, Some(&t.runtime_gaps));
-        let mut checks = Readiness::default();
-        checks.inspect(config, &sites, tenant_workers_blocked, false);
-        if checks.fixed.is_empty() && checks.runtime.is_empty() {
+        guards(config, &sites, &mut checks);
+        if checks.is_empty() {
             continue;
         }
         for route in &h.routes {
@@ -250,8 +351,7 @@ pub fn readiness(app: &App, tenant_workers_blocked: bool) -> BTreeMap<String, Re
 }
 
 /// Apply after the target has identified its stubs and recorded other run-time guards.
-pub fn note(report: &mut crate::report::Report, found: &BTreeMap<String, Readiness>) {
-    use crate::report::Status;
+pub fn note(report: &mut Report, found: &BTreeMap<String, Vec<String>>) {
     for unit in &mut report.units {
         if !matches!(unit.status, Status::Generated | Status::Partial)
             || unit.details.get("body").and_then(|b| b.as_str()) == Some("stub")
@@ -261,24 +361,12 @@ pub fn note(report: &mut crate::report::Report, found: &BTreeMap<String, Readine
         let Some(checks) = found.get(&unit.id) else {
             continue;
         };
-        if !checks.fixed.is_empty() {
-            unit.status = unit.status.with_gap();
-            unit.gaps.extend_from_slice(&checks.fixed);
-        }
-        if !checks.runtime.is_empty() {
-            let guards = unit
-                .details
-                .entry(crate::guards::DETAIL.to_owned())
-                .or_insert_with(|| serde_json::json!([]));
-            if let Some(list) = guards.as_array_mut() {
-                list.extend(
-                    checks
-                        .runtime
-                        .iter()
-                        .cloned()
-                        .map(serde_json::Value::String),
-                );
-            }
+        let guards = unit
+            .details
+            .entry(crate::guards::DETAIL.to_owned())
+            .or_insert_with(|| serde_json::json!([]));
+        if let Some(list) = guards.as_array_mut() {
+            list.extend(checks.iter().cloned().map(serde_json::Value::String));
         }
     }
 }

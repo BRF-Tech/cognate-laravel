@@ -316,6 +316,15 @@ pub struct QueueConfig {
     /// (name, driver, after_commit), in the file's order, then the ones Laravel adds
     /// (`body::tx::MERGED`).
     pub connections: Vec<(String, String, ConfigBool)>,
+    /// The database connection PHP writes the `database` connection's jobs on; empty text is the
+    /// current default one. `None`: it is computed, so whether the row belongs to an open
+    /// transaction isn't known.
+    pub database: Option<ConfigText>,
+    /// Without a name that is the central connection, in a tenant too: stancl's queue bootstrapper
+    /// has Laravel before 13.30 make the queue before the tenant's connection is the default one.
+    pub central: bool,
+    /// What the `redis` connections among them are made of (`queue_redis.rs`).
+    pub redis: Option<crate::queue_redis::RedisQueues>,
 }
 
 /// A config value PHP reads as text: a literal, or `env('NAME', default)`.

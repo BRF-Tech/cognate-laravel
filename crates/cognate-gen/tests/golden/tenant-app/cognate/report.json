@@ -126,8 +126,8 @@
   "coverage": {
     "methods_total": 242,
     "methods_translated": 87,
-    "expressions_total": 1579,
-    "expressions_translated": 795
+    "expressions_total": 1606,
+    "expressions_translated": 822
   },
   "units": [
     {
@@ -3973,7 +3973,7 @@
         "diff_key": "POST api/v1/central/notes/{id}/seen",
         "php": "App\\Http\\Controllers\\NoteController@seenCentral",
         "run_time_guards": [
-          "app/Http/Controllers/NoteController.php:48: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/NoteController.php:48: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -4380,7 +4380,7 @@
         "diff_key": "POST api/v1/notes/{id}/seen",
         "php": "App\\Http\\Controllers\\NoteController@seen",
         "run_time_guards": [
-          "app/Http/Controllers/NoteController.php:29: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/NoteController.php:29: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -7956,7 +7956,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/NoteController.php:29: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/NoteController.php:29: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -7972,7 +7972,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/NoteController.php:48: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/NoteController.php:48: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -10315,10 +10315,10 @@
       "id": "job:App\\Jobs\\MarkNoteSeen",
       "status": "generated",
       "file": "src/jobs/mark_note_seen.rs",
-      "source": "app/Jobs/MarkNoteSeen.php:13",
+      "source": "app/Jobs/MarkNoteSeen.php:15",
       "details": {
-        "expressions": 15,
-        "expressions_translated": 15,
+        "expressions": 42,
+        "expressions_translated": 42,
         "methods": 1,
         "methods_translated": 1
       }
@@ -11024,6 +11024,7 @@
     }
   ],
   "warnings": [
+    "queued jobs need the generated app's own worker: run its `queue:work <connection>` beside it. What it sends to `database` (driver `database`), `redis` (driver `redis`) waits in its own storage until then, without an error; PHP's `queue:work` and Horizon never read it",
     "no audit.json given: package routes and config files are recognised by namespace and name only"
   ]
 }

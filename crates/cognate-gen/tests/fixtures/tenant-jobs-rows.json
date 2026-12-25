@@ -1,0 +1,39 @@
+{
+    "create": [
+        "CREATE SCHEMA tenant_north",
+        "CREATE SCHEMA tenant_south",
+        "CREATE TABLE public.tenants (id varchar(255) PRIMARY KEY, created_at timestamp(0), updated_at timestamp(0), data json)",
+        "CREATE TABLE public.key_index (id bigserial PRIMARY KEY, digest varchar(64) NOT NULL, tenant_id varchar(255) NOT NULL, created_at timestamp(0), updated_at timestamp(0))",
+        "CREATE TABLE public.notes (id bigserial PRIMARY KEY, title varchar(255) NOT NULL, created_at timestamp(0), updated_at timestamp(0))",
+        "CREATE TABLE tenant_north.notes (id bigserial PRIMARY KEY, title varchar(255) NOT NULL, created_at timestamp(0), updated_at timestamp(0))",
+        "CREATE TABLE tenant_south.notes (id bigserial PRIMARY KEY, title varchar(255) NOT NULL, created_at timestamp(0), updated_at timestamp(0))",
+        "CREATE TABLE tenant_north.access_keys (id bigserial PRIMARY KEY, digest varchar(64) NOT NULL, revoked_at timestamp(0), last_used_at timestamp(0), created_at timestamp(0), updated_at timestamp(0))",
+        "CREATE TABLE tenant_south.access_keys (id bigserial PRIMARY KEY, digest varchar(64) NOT NULL, revoked_at timestamp(0), last_used_at timestamp(0), created_at timestamp(0), updated_at timestamp(0))",
+        "INSERT INTO public.tenants (id, data) VALUES ('north', '{}'), ('south', '{}')",
+        "INSERT INTO public.key_index (digest, tenant_id) SELECT encode(sha256(id::bytea), 'hex'), id FROM public.tenants",
+        "INSERT INTO tenant_north.access_keys (digest) VALUES (encode(sha256('north'), 'hex'))",
+        "INSERT INTO tenant_south.access_keys (digest) VALUES (encode(sha256('south'), 'hex'))"
+    ],
+    "php": [
+        "UPDATE public.tenants SET data = json_build_object('tenancy_db_name', 'tenant_' || id)",
+        "CREATE TABLE public.jobs (id bigserial PRIMARY KEY, queue varchar(255) NOT NULL, payload text NOT NULL, attempts smallint NOT NULL, reserved_at integer, available_at integer NOT NULL, created_at integer NOT NULL)",
+        "CREATE TABLE public.failed_jobs (id bigserial PRIMARY KEY, uuid varchar(255) NOT NULL, connection text NOT NULL, queue text NOT NULL, payload text NOT NULL, exception text NOT NULL, failed_at timestamp(0) NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+    ],
+    "reset": [
+        "TRUNCATE public.notes, tenant_north.notes, tenant_south.notes, public.jobs, public.failed_jobs",
+        "INSERT INTO public.notes (id, title) VALUES (1, 'new'), (2, 'locked')",
+        "INSERT INTO tenant_north.notes (id, title) VALUES (1, 'new'), (2, 'locked')",
+        "INSERT INTO tenant_south.notes (id, title) VALUES (1, 'new'), (2, 'locked')"
+    ],
+    "requests": [
+        {"tenant": "north", "path": "/api/v1/notes/2/seen"},
+        {"tenant": "south", "path": "/api/v1/notes/1/seen"},
+        {"tenant": null, "path": "/api/v1/central/notes/1/seen"},
+        {"tenant": "south", "path": "/api/v1/notes/2/seen"},
+        {"tenant": null, "path": "/api/v1/central/notes/2/seen"},
+        {"tenant": "north", "path": "/api/v1/notes/1/seen"}
+    ],
+    "notes": "SELECT concat_ws(' / ', (SELECT string_agg(title, ', ' ORDER BY id) FROM public.notes), (SELECT string_agg(title, ', ' ORDER BY id) FROM tenant_north.notes), (SELECT string_agg(title, ', ' ORDER BY id) FROM tenant_south.notes))",
+    "jobs": "SELECT count(*)::text FROM public.jobs",
+    "failed": "SELECT count(*)::text FROM public.failed_jobs"
+}

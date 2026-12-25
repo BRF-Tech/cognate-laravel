@@ -63,7 +63,7 @@ func NoteControllerSeenCentral(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	if err := php.Dispatch(r, JobMarkNoteSeen{NoteId: id}, php.JobSend{At: "app/Http/Controllers/NoteController.php:48"}); err != nil {
+	if err := php.Dispatch(r, JobMarkNoteSeen{NoteId: id, CognateTenant: bridgeapp.CurrentTenantKey(r)}, php.JobSend{At: "app/Http/Controllers/NoteController.php:48"}); err != nil {
 		return web.Fail(err)
 	}
 	return php.NoContent()
@@ -138,7 +138,7 @@ func NoteControllerSeen(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	if err := php.Dispatch(r, JobMarkNoteSeen{NoteId: id}, php.JobSend{At: "app/Http/Controllers/NoteController.php:29"}); err != nil {
+	if err := php.Dispatch(r, JobMarkNoteSeen{NoteId: id, CognateTenant: bridgeapp.CurrentTenantKey(r)}, php.JobSend{At: "app/Http/Controllers/NoteController.php:29"}); err != nil {
 		return web.Fail(err)
 	}
 	return php.NoContent()
