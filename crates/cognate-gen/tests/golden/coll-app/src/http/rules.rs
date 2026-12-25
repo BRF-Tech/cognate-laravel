@@ -1586,7 +1586,11 @@ fn email(s: &str) -> Option<bool> {
     if local.is_empty() || domain.is_empty() {
         return Some(false);
     }
-    if !local.bytes().all(|b| b.is_ascii_alphanumeric() || b".!#$%&'*+-/=?^_`{|}~".contains(&b))
+    if !local.chars().all(|c| {
+        c.is_ascii_alphanumeric()
+            || ".!#$%&'*+-/=?^_`{|}~".contains(c)
+            || matches!(c, 'À'..='Ö' | 'Ø'..='ö' | 'ø'..='ſ')
+    })
         || !domain.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
         || local.len() > 64
         || domain.split('.').any(|l| l.len() >= 63)
@@ -1599,6 +1603,17 @@ fn email(s: &str) -> Option<bool> {
         return Some(false);
     }
     Some(!domain.starts_with('-') && !domain.ends_with('-') && !domain.contains("-."))
+}
+
+#[test]
+fn latin_email_local_part() {
+    for name in ["test+tag", "élève", "Český", "Özışık", "søren"] {
+        assert_eq!(email(&format!("{name}@example.test")), Some(true));
+    }
+    assert_eq!(email("é..e@example.test"), Some(false));
+    assert_eq!(email("a×b@example.test"), None);
+    assert_eq!(email("a÷b@example.test"), None);
+    assert_eq!(email("a@é.test"), None);
 }
 
 fn mac(s: &str) -> bool {

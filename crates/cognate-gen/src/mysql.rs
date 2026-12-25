@@ -887,6 +887,106 @@ fn application_method(
     Some(false)
 }
 
+/// The login and validation passes represent the logged-in user by a local
+/// and a validated request property by an indexed read with a null default.
+fn validated_text_key(prefix: &[crate::php::Stmt], expr: &crate::php::Expr, column: &str) -> bool {
+    use crate::php::{BinOp, Expr};
+    matches!(expr, Expr::Binary(BinOp::Coalesce, read, fallback)
+        if matches!(fallback.as_ref(), Expr::Null)
+            && matches!(read.as_ref(), Expr::Index(object, Some(key))
+                if key.as_str() == Some(column)
+                    && matches!(object.as_ref(), Expr::Var(var)
+                        if crate::form_request::validated_text(prefix, var, column))))
+}
+
+/// A single authenticated model write of the path returned by a file store.
+/// Neither a builder update nor an arbitrary array of request values qualifies.
+fn stored_path_update(
+    prefix: &[crate::php::Stmt],
+    update: &crate::php::Expr,
+    auth: Option<&str>,
+) -> bool {
+    use crate::php::{AssignOp, Expr, Stmt};
+    let Some(auth) = auth else { return false };
+    let [
+        ..,
+        previous,
+        Stmt::Expr(
+            _,
+            Expr::Assign {
+                op: AssignOp::Assign,
+                target: name,
+                value: read,
+            },
+        ),
+    ] = prefix
+    else {
+        return false;
+    };
+    if !matches!(name.as_ref(),Expr::Var(v) if v == auth)
+        || !matches!(read.as_ref(),Expr::Call(name, args) if name == "auth user" && args.is_empty())
+    {
+        return false;
+    }
+    let Stmt::Expr(
+        _,
+        Expr::Assign {
+            op: AssignOp::Assign,
+            target,
+            value,
+        },
+    ) = previous
+    else {
+        return false;
+    };
+    let Expr::Var(path) = target.as_ref() else {
+        return false;
+    };
+    let Expr::MethodCall {
+        object: file,
+        method: store,
+        args: options,
+        nullsafe: false,
+    } = value.as_ref()
+    else {
+        return false;
+    };
+    let Expr::MethodCall {
+        object: user,
+        method,
+        args,
+        nullsafe: false,
+    } = update
+    else {
+        return false;
+    };
+    let [arg] = args.as_slice() else { return false };
+    let Expr::Array(fields) = &arg.value else {
+        return false;
+    };
+    let [field] = fields.as_slice() else {
+        return false;
+    };
+    let request = |expr: &Expr, call: &str, count: usize| {
+        matches!(expr, Expr::MethodCall { object, method, args, nullsafe: false }
+            if method == call && crate::inputs::is_request(object) && args.len() == count
+                && args.iter().all(|a| !a.spread && a.name.is_none() && a.value.as_str().is_some()))
+    };
+    store == "store"
+        && options.len() == 2
+        && options
+            .iter()
+            .all(|a| !a.spread && a.name.is_none() && a.value.as_str().is_some())
+        && request(file, "file", 1)
+        && matches!(user.as_ref(), Expr::Var(v) if v == auth)
+        && method == "update"
+        && !arg.spread
+        && arg.name.is_none()
+        && !field.spread
+        && field.key.as_ref().and_then(Expr::as_str).is_some()
+        && matches!(&field.value, Expr::Var(name) if name == path)
+}
+
 /// Accept only the checked Eloquent query families in controller actions.
 /// Individual expressions still have to pass the normal body translator.
 /// A raw SQL call, arbitrary builder write or unsupported model anywhere
@@ -902,7 +1002,7 @@ pub(crate) fn controller(
     let mut safe = true;
     let mut writes = 0;
     let mut validated = false;
-    for stmt in &f.body {
+    for (index, stmt) in f.body.iter().enumerate() {
         php::visit_stmt(stmt, &mut |expr| match expr {
             Expr::StaticCall {
                 class,
@@ -929,7 +1029,12 @@ pub(crate) fn controller(
                                 Expr::MethodCall { object, method, .. } => {
                                     method == "input" && crate::inputs::is_request(object)
                                 }
-                                _ => false,
+                                value => {
+                                    validated
+                                        && args[0].value.as_str().is_some_and(|column| {
+                                            validated_text_key(&f.body[..index], value, column)
+                                        })
+                                }
                             } => {}
                     _ => safe = false,
                 }
@@ -955,6 +1060,17 @@ pub(crate) fn controller(
                 ..
             } => match method.as_str() {
                 "validate" | "validated" | "safe" => validated = true,
+                "update"
+                    if validated
+                        && stored_path_update(
+                            &f.body[..index],
+                            expr,
+                            app.guard.borrow().user.as_deref(),
+                        ) =>
+                {
+                    measured = true;
+                    writes += 1;
+                }
                 "save" | "update" | "delete" | "restore" | "fill" => {
                     let token_delete = method == "delete"
                         && args.is_empty()
@@ -1109,6 +1225,71 @@ class PostPolicy {
         for name in ["destroy", "restore"] {
             assert!(nested_query(policy.method(name).unwrap()).is_some());
         }
+    }
+
+    #[test]
+    fn only_the_stored_path_can_be_written_to_the_authenticated_model() {
+        use crate::php::Stmt;
+        let file = crate::php::parse(
+            br#"<?php
+class Upload {
+    function save($request) {
+        $path = $request->file('image')->store('images', 'public');
+        $user->update(['photo' => $path]);
+        $user->update(['photo' => $input]);
+        $user->update(['name' => $path, 'active' => true]);
+        $user->posts()->update(['photo' => $path]);
+    }
+}"#,
+        );
+        let body = &file.class("Upload").unwrap().method("save").unwrap().body;
+        assert_eq!(body.len(), 5);
+        let mut prefix = vec![body[0].clone()];
+        use crate::php::{AssignOp, Expr};
+        prefix.push(Stmt::Expr(
+            0,
+            Expr::Assign {
+                op: AssignOp::Assign,
+                target: Box::new(Expr::Var("user".into())),
+                value: Box::new(Expr::Call("auth user".into(), vec![])),
+            },
+        ));
+        for (index, stmt) in body[1..].iter().enumerate() {
+            let Stmt::Expr(_, call) = stmt else { panic!() };
+            assert!(!stored_path_update(&prefix[..1], call, Some("user")));
+            assert_eq!(stored_path_update(&prefix, call, Some("user")), index == 0);
+        }
+    }
+
+    #[test]
+    fn validated_text_lookups_require_the_same_field_and_null_fallback() {
+        use crate::php::Stmt;
+        let file = crate::php::parse(
+            br#"<?php
+class Lookup {
+    function get($request) {
+        $request->validate(['email' => 'required|email']);
+        return $request->email;
+    }
+}"#,
+        );
+        let mut f = file.class("Lookup").unwrap().method("get").unwrap().clone();
+        crate::inputs::name_validated(&mut f.body);
+        crate::form_request::read_fields(&mut f, &[]);
+        let Stmt::Return(_, Some(expr)) = &f.body[1] else {
+            panic!()
+        };
+        assert!(validated_text_key(&f.body[..1], expr, "email"));
+        assert!(!validated_text_key(&f.body[..1], expr, "name"));
+        assert!(!validated_text_key(&[], expr, "email"));
+        assert!(!crate::form_request::validated_text(
+            &f.body[..1],
+            "other",
+            "email"
+        ));
+        let mut twice = f.body[..1].to_vec();
+        twice.push(twice[0].clone());
+        assert!(!validated_text_key(&twice, expr, "email"));
     }
 
     #[test]
