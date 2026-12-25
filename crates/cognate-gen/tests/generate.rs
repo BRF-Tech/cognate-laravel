@@ -2409,7 +2409,7 @@ fn a_job_runs_in_the_tenant_it_was_queued_in() {
         "{job}"
     );
     assert!(
-        job.contains("None => self.cognate_handle().await,"),
+        job.contains("None => crate::queueing::here(self.cognate_handle()).await,"),
         "{job}"
     );
     // Both dispatch sites take the tenant the request runs in: the access key's on one route,
@@ -2430,6 +2430,29 @@ fn a_job_runs_in_the_tenant_it_was_queued_in() {
     // Without the bootstrapper a job keeps its shape (the fleet fixture's).
     let fleet = outputs("fleet-app");
     assert!(!fleet["src/jobs/sort_parcel.rs"].contains("tenant_id"));
+}
+
+/// Without stancl's `QueueTenancyBootstrapper` a job names no tenant, and a `sync` one still runs in
+/// the tenant it was sent in (`a_sync_job_runs_in_the_tenant_it_was_sent_in` runs one).
+#[test]
+fn a_sync_job_without_the_bootstrapper_stays_in_its_tenant() {
+    const LISTED: &str = "        QueueTenancyBootstrapper::class,\n";
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_tree(&root().join("tests/fixtures/tenant-app/app"), &app);
+    let config = app.join("config/tenancy.php");
+    let text = std::fs::read_to_string(&config).unwrap();
+    assert!(text.contains(LISTED));
+    std::fs::write(&config, text.replace(LISTED, "")).unwrap();
+    let mut opts = options("tenant-app");
+    opts.app_dir = app;
+    let generated = cognate_gen::generate(&opts).expect("generate");
+    let job = file_of(&generated, "src/jobs/mark_note_seen.rs").unwrap();
+    assert!(!job.contains("tenant_id"), "{job}");
+    assert!(
+        job.contains("        crate::queueing::here(self.cognate_handle()).await\n"),
+        "{job}"
+    );
 }
 
 #[test]

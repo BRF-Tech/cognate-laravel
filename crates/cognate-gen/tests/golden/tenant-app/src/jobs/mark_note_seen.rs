@@ -31,7 +31,7 @@ impl MarkNoteSeen {
             Some(cognate_tenant) => {
                 crate::bridge::run_in(&cognate_tenant, self.cognate_handle()).await
             }
-            None => self.cognate_handle().await,
+            None => crate::queueing::here(self.cognate_handle()).await,
         }
     }
 }

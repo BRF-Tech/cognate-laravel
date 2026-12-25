@@ -9,7 +9,7 @@
 //!   connection's `after_commit`): held until the current transaction commits and dropped when it
 //!   rolls back; run now outside a transaction (`laravel::db::after_commit`);
 //! - the `sync` driver: run in place, in the caller's transaction, so a rollback undoes what the
-//!   job wrote (`laravel::queue::dispatch_sync`: the job runs in a fresh context that keeps the
+//!   job wrote (`run_here`: with `laravel::queue::dispatch_sync` it runs in a fresh context that keeps the
 //!   caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`);
 //! - the `deferred`, `background` and `failover` drivers: laravel-rust has none of them, so the
 //!   dispatch answers 501 before the job goes anywhere (`unsent`);
@@ -64,6 +64,11 @@ where
 {
     crate::php::check_json_gap()?;
     if after_commit.unwrap_or(target.after_commit) {
+        if target.driver == "sync" && began_inside().await? {
+            return Err(crate::php::not_translated(format!(
+                "a `sync` job sent in a tenant after the commit of a transaction the tenant is inside of ({site}): PHP runs it when the tenant has ended"
+            )));
+        }
         let target = target.clone();
         // A replayed request's frozen clock (`crate::clock`) goes with the job: the callback runs
         // outside the request's future, and a `sync` job PHP runs at the commit reads the
@@ -80,12 +85,48 @@ where
         .map_err(crate::errors::Exception::committed);
     }
     if target.driver == "sync" {
-        return laravel::queue::dispatch_sync(job).await;
+        return run_here(job).await;
     }
     if in_transaction().await? {
         return Err(pushed_inside(target, site));
     }
     push(job, target, queue).await
+}
+
+/// Whether another connection than the configured default is current (a tenant's), and began to be inside
+/// the open transaction, which is of another one.
+async fn began_inside() -> laravel::Result<bool> {
+    let current = laravel::db::default_connection()?;
+    Ok(current.name() != laravel::config().database.default
+        && !current.in_transaction()
+        && in_transaction().await?)
+}
+
+tokio::task_local! {
+    /// The default connection where a `sync` job was sent.
+    static HERE: String;
+}
+
+/// Runs a `sync` job now. laravel-rust gives it a fresh context, which keeps the open transaction but
+/// not the current default connection, a tenant's: `here` puts that back.
+async fn run_here<J>(job: J) -> laravel::Result<()>
+where
+    J: laravel::queue::Job + Send + 'static,
+{
+    let job = laravel::queue::dispatch_sync(job);
+    match laravel::db::default_connection() {
+        Ok(current) => HERE.scope(current.name().to_owned(), job).await,
+        Err(_) => job.await,
+    }
+}
+
+/// The body of a job that names no tenant: a `sync` one stays in the tenant it was sent in, as in PHP,
+/// and a worker's runs centrally.
+pub async fn here<F: std::future::Future>(body: F) -> F::Output {
+    match HERE.try_with(Clone::clone) {
+        Ok(name) => laravel::db::using_connection(name, body).await,
+        Err(_) => body.await,
+    }
 }
 
 /// The job, sent now: in place on the `sync` driver, to laravel-rust's connection of the same
@@ -96,7 +137,7 @@ where
 {
     crate::php::check_json_gap()?;
     if target.driver == "sync" {
-        return laravel::queue::dispatch_sync(job).await;
+        return run_here(job).await;
     }
     let mut pending = laravel::queue::dispatch(job).on_connection(target.connection.clone());
     if let Some(queue) = queue {
@@ -354,10 +395,14 @@ mod tests {
     impl CognateProbe {
         async fn handle(self) -> laravel::Result<()> {
             let marker = self.marker;
-            laravel::db::query!("INSERT INTO cognate_probe (marker) VALUES ({marker})")
-                .insert()
-                .await?;
-            Ok(())
+            // As `handle()` of a job is in an app with tenants.
+            here(async move {
+                laravel::db::query!("INSERT INTO cognate_probe (marker) VALUES ({marker})")
+                    .insert()
+                    .await?;
+                Ok(())
+            })
+            .await
         }
     }
 
@@ -433,6 +478,76 @@ mod tests {
         assert!(failed.is_err());
         // The rollback undid what the job wrote.
         assert_eq!(rows("undone").await?, 0);
+        Ok(())
+    }
+
+    /// The same app with a second database, a tenant's.
+    fn tenant_app() -> laravel::Application {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let [central, tenant] = ["central", "tenant"].map(|name| {
+            let file = std::env::temp_dir().join(format!(
+                "cognate-sync-{name}-{}-{n}.sqlite",
+                std::process::id()
+            ));
+            let _ = std::fs::remove_file(&file);
+            format!("sqlite://{}?mode=rwc", file.display())
+        });
+        crate::configure()
+            .with_config(move |config, _| {
+                config.database.add_connection(
+                    "tenant",
+                    laravel::config::database::ConnectionConfig::new(tenant.clone()),
+                );
+            })
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_envs([
+                ("DATABASE_URL", central.as_str()),
+                ("QUEUE_CONNECTION", "sync"),
+                ("CACHE_STORE", "memory"),
+                ("SESSION_DRIVER", "memory"),
+            ])
+            .create()
+    }
+
+    /// PHP runs a `sync` job in the process that sends it, so in the tenant that is started there,
+    /// whether or not the job names it.
+    #[laravel::test(app = tenant_app)]
+    async fn a_sync_job_runs_in_the_tenant_it_was_sent_in() -> laravel::Result<()> {
+        use laravel::db::using_connection;
+        async fn both(marker: &str) -> laravel::Result<(i64, i64)> {
+            let tenant = using_connection("tenant", rows(marker)).await?;
+            Ok((rows(marker).await?, tenant))
+        }
+        probe_table().await?;
+        using_connection("tenant", probe_table()).await?;
+        let sync = connection("sync", false);
+
+        run(probe("central"), &sync, None, None, "test").await?;
+        assert_eq!(both("central").await?, (1, 0));
+        using_connection("tenant", run(probe("sent"), &sync, None, None, "test")).await?;
+        assert_eq!(both("sent").await?, (0, 1));
+
+        // After the commit of the tenant's own transaction. `transaction` takes the default connection
+        // when it is called, not when it is awaited.
+        let inside = async {
+            laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                run(probe("waited"), &sync, Some(true), None, "test").await?;
+                assert_eq!(rows("waited").await?, 0);
+                Ok(())
+            })
+            .await
+        };
+        using_connection("tenant", inside).await?;
+        assert_eq!(both("waited").await?, (0, 1));
+
+        // Of a central one around the tenant: PHP runs it when the tenant has ended.
+        let around = laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+            using_connection("tenant", run(probe("around"), &sync, Some(true), None, "test")).await
+        })
+        .await;
+        crate::errors::guard_tests::assert_guard("around the tenant", &around.unwrap_err());
+        assert_eq!(both("around").await?, (0, 0));
         Ok(())
     }
 
