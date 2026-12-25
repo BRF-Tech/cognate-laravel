@@ -15,7 +15,7 @@ import (
 //
 // cognate-go: who may submit it isn't settled for the Laravel Go target (needs_decision): it refuses every request (fails closed).
 //
-// cognate-go: rule not translated by Cognate: `opens_at`: `date` reads Y-m-d, Y-m-d H:i[:s] and ISO 8601; most other text PHP's `strtotime()` may read answers 501
+// cognate-go: rule not translated by Cognate: `opens_at`: `date` reads calendar dates, English month names and ISO timestamps. Other strtotime forms can answer 501
 type ShelfStoreInput = php.Validated
 
 // ValidateShelfStoreInput validates the request's input as PHP's validate() does.

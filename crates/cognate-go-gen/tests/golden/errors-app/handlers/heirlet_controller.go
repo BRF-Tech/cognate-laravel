@@ -6,6 +6,8 @@
 package handlers
 
 import (
+	"context"
+
 	"app/models"
 	"app/php"
 	"go.laravel.com/db"
@@ -18,7 +20,7 @@ import (
 // Routes: `POST heirlets/create/at`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level expression (body_app): AppE::RawAttributes
+// - a raw attribute of this kind: Heirlet: opt_wall
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func HeirletControllerCreateAt(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -28,22 +30,57 @@ func HeirletControllerCreateAt(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST heirlets/create/list`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level expression (body_app): AppE::RawAttributes
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeirletControllerCreateList(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "c3"
+	cognate_go2, err := php.JSONCastPtr([]any{"a", "b"}, "App\\Models\\Heirlet", "hlist")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := cognate_go2
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6, err := php.Create[models.Heirlet](r, "heirlets", db.Values{"code": cognate_go1, "hlist": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go6.Hlist = cognate_go3
+	heirlet := cognate_go6
+	_ = heirlet
+	var cognate_attributes any = php.Object{{Key: "code", Value: heirlet.Code}, {Key: "hlist", Value: php.OptJSON(heirlet.Hlist)}, {Key: "updated_at", Value: php.OptDateTimeText(heirlet.UpdatedAt)}, {Key: "created_at", Value: php.OptDateTimeText(heirlet.CreatedAt)}, {Key: "id", Value: heirlet.ID}}
+	_ = cognate_attributes
+	if err := AppHeirletObserverCreated(r, heirlet, cognate_attributes); err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: heirlet.ID}}, 200)
 }
 
 // HeirletControllerCreateNote is PHP's `App\Http\Controllers\HeirletController@createNote` (app/Http/Controllers/HeirletController.php:74).
 //
 // Routes: `POST heirlets/create/note`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level expression (body_app): AppE::RawAttributes
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeirletControllerCreateNote(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "c1"
+	cognate_go2, err := php.Encrypt(r, "a note")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := php.Ptr(cognate_go2)
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6, err := php.Create[models.Heirlet](r, "heirlets", db.Values{"code": cognate_go1, "hnote": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	heirlet := cognate_go6
+	_ = heirlet
+	var cognate_attributes any = php.Object{{Key: "code", Value: heirlet.Code}, {Key: "hnote", Value: php.OptJSON(heirlet.Hnote)}, {Key: "updated_at", Value: php.OptDateTimeText(heirlet.UpdatedAt)}, {Key: "created_at", Value: php.OptDateTimeText(heirlet.CreatedAt)}, {Key: "id", Value: heirlet.ID}}
+	_ = cognate_attributes
+	if err := AppHeirletObserverCreated(r, heirlet, cognate_attributes); err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "id", Value: heirlet.ID}}, 200)
 }
 
 // HeirletControllerFreshList is PHP's `App\Http\Controllers\HeirletController@freshList` (app/Http/Controllers/HeirletController.php:65).
@@ -95,11 +132,39 @@ func HeirletControllerKeepAt(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST heirlets/keep/list`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an upsert whose model has observers: Heirlet
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func HeirletControllerKeepList(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	var row any = php.Object{{Key: "hlist", Value: []any{"a", "b"}}}
+	_ = row
+	cognate_go1 := "l1"
+	cognate_go2, err := php.JSONGet(row, "hlist", true)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3, err := php.JSONCastPtr(cognate_go2, "App\\Models\\Heirlet", "hlist")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go4 := cognate_go3
+	cognate_go7 := func(ctx context.Context, cognate_go5 models.Heirlet) (models.Heirlet, error) {
+		r := r.WithContext(ctx)
+		_ = r
+		cognate_go5.Hlist = cognate_go4
+		cognate_go6 := php.Object{{Key: "code", Value: cognate_go5.Code}, {Key: "hlist", Value: php.OptJSON(cognate_go5.Hlist)}, {Key: "updated_at", Value: php.OptDateTimeText(cognate_go5.UpdatedAt)}, {Key: "created_at", Value: php.OptDateTimeText(cognate_go5.CreatedAt)}, {Key: "id", Value: cognate_go5.ID}}
+		_ = cognate_go6
+		if err := AppHeirletObserverCreated(r, cognate_go5, cognate_go6); err != nil {
+			return cognate_go5, err
+		}
+		return cognate_go5, nil
+	}
+	cognate_go8, cognate_go9, err := php.FirstOrCreateWith[models.Heirlet](r, "heirlets", db.Values{"code": cognate_go1}, db.Values{"hlist": cognate_go4, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))}, nil, cognate_go7)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go9
+	heirlet := cognate_go8
+	_ = heirlet
+	return php.JSONResponse(php.Object{{Key: "id", Value: heirlet.ID}}, 200)
 }
 
 // HeirletControllerKeepNote is PHP's `App\Http\Controllers\HeirletController@keepNote` (app/Http/Controllers/HeirletController.php:15).

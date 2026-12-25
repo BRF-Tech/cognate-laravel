@@ -102,3 +102,70 @@ pub async fn barge_share(mut cognate_this: Barge) -> laravel::Result<f64> {
 pub async fn barge_sides(mut cognate_this: Barge) -> laravel::Result<serde_json::Value> {
     return Ok(serde_json::json!([("port".to_owned()), ("a/b <c>".to_owned()), (crate::php::json_leaf(&(cognate_this.name.clone()))?)]));
 }
+
+/// PHP: `App\Observers\BuoyObserver::created` (app/Observers/BuoyObserver.php:25).
+pub async fn buoy_observer_created(mut buoy: Buoy, mut cognate_attributes: serde_json::Value) -> laravel::Result<()> {
+    if buoy.name.clone() == "cursed".to_owned() {
+        return Err(crate::errors::Exception::app(&["LogicException", "Exception", "Throwable"], "Cursed".to_owned(), vec![]));
+    }
+    let _ = { let cognate_j0 = crate::php::opt_php_json(cognate_attributes.clone()); let mut cognate_row = laravel::model::create!(Logline { code: format!("created {}", buoy.name.clone()), changes: cognate_j0.clone(), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
+    return Ok(());
+}
+
+/// PHP: `App\Observers\BuoyObserver::creating` (app/Observers/BuoyObserver.php:12).
+pub async fn buoy_observer_creating(mut buoy: Buoy) -> laravel::Result<()> {
+    if buoy.name.clone() == "sunk".to_owned() {
+        return Err(crate::errors::Exception::app(&["LogicException", "Exception", "Throwable"], "Sunk".to_owned(), vec![]));
+    }
+    if buoy.name.clone() == "raced".to_owned() {
+        let _ = laravel::model::create!(Twin { name: buoy.name.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    }
+    let _ = laravel::model::create!(Logline { code: format!("creating {}", buoy.name.clone()), .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\BuoyObserver::saved` (app/Observers/BuoyObserver.php:40).
+pub async fn buoy_observer_saved(mut buoy: Buoy) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: format!("saved {} {}", buoy.name.clone(), buoy.id), .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\BuoyObserver::updated` (app/Observers/BuoyObserver.php:35).
+pub async fn buoy_observer_updated(mut buoy: Buoy) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: {
+        let cognate_i4 = crate::php_rt::Str::from(format!("updated {} ", buoy.name.clone()).as_str());
+        let cognate_i5 = buoy.depth.clone();
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(php_rt::concat(&[cognate_i4.clone(), php_rt::to_str(&match cognate_i5.clone() { Some(v) => php_rt::Value::from(v), None => php_rt::Value::Null })?]))
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_text(&cognate_value)?
+    }, .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\MarkerObserver::created` (app/Observers/MarkerObserver.php:15).
+pub async fn marker_observer_created(mut marker: Marker) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: format!("created {}", marker.name.clone()), .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\MarkerObserver::creating` (app/Observers/MarkerObserver.php:20).
+pub async fn marker_observer_creating(mut marker: Marker) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: format!("creating {}", marker.name.clone()), .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\MarkerObserver::saved` (app/Observers/MarkerObserver.php:10).
+pub async fn marker_observer_saved(mut marker: Marker) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: format!("saved {}", marker.name.clone()), .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\MarkerObserver::saving` (app/Observers/MarkerObserver.php:25).
+pub async fn marker_observer_saving(mut marker: Marker) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: format!("saving {}", marker.name.clone()), .. }).await?;
+    return Ok(());
+}

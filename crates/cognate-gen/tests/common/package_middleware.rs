@@ -176,6 +176,53 @@ fn refused(got: &Generated, class: &str, why: &[&str], some_kept: bool) {
     }
 }
 
+/// Exercise the shared scope check through both targets, including the handler that reads the model.
+pub fn check_versions(app: &Path, facts: &Path, generate: Generate<'_>) {
+    for (locked, version, legacy, allowed) in [
+        (false, Some("v3.10.1"), false, true),
+        (false, Some("v3.10.1"), true, true),
+        (true, Some("v3.11.0"), false, false),
+        (true, Some("dev-main"), false, false),
+        (true, None, false, false),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let to = dir.path().join("app");
+        copy(app, &to);
+        if !locked {
+            std::fs::remove_file(to.join("composer.lock")).unwrap();
+        }
+        let vendor = to.join("vendor/composer");
+        std::fs::create_dir_all(&vendor).unwrap();
+        let packages = serde_json::json!([
+            {"name":"stancl/tenancy", "version":version},
+            {"name":"stancl/virtualcolumn", "version":"v1.5.0"}
+        ]);
+        let installed = if legacy {
+            packages
+        } else {
+            serde_json::json!({"packages":packages})
+        };
+        std::fs::write(vendor.join("installed.json"), installed.to_string()).unwrap();
+        let got = generate(to, facts.to_path_buf());
+        let unit = |id: &str| got.report.units.iter().find(|u| u.id == id).unwrap();
+        let model = unit("model:App\\Models\\Tenant");
+        let handler = unit("handler:App\\Http\\Controllers\\NoteController@board");
+        if allowed {
+            assert_eq!(model.status, Status::Generated, "{:?}", model.reasons);
+            assert_eq!(handler.status, Status::Generated, "{:?}", handler.reasons);
+        } else {
+            assert_eq!(model.status, Status::KeptInPhp);
+            assert_eq!(handler.status, Status::Partial);
+            assert!(model.reasons.join(" ").contains("stancl/tenancy"));
+            assert!(
+                serde_json::to_string(handler)
+                    .unwrap()
+                    .contains("stancl/tenancy")
+            );
+        }
+    }
+}
+
 /// No handler that queues a deferred callback is translated in full. The app is tx-app.
 pub fn check_defers(app: &Path, facts: &Path, generate: Generate<'_>) {
     for call in DEFERS {

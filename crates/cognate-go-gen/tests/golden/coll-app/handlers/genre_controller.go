@@ -6,6 +6,8 @@
 package handlers
 
 import (
+	"strings"
+
 	"app/models"
 	"app/php"
 	"app/phprt"
@@ -83,11 +85,126 @@ func GenreControllerCopies(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/genres/featured`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a collection method of this kind (keyed models, a callback with statements, keyBy): MapBlock
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func GenreControllerFeatured(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go2, err := php.Get(r, model.Query[models.Shelf]().OrderBy("id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_go1 []php.Entry
+	for cognate_go3, cognate_go4 := range cognate_go2 {
+		_ = cognate_go3
+		s := cognate_go4
+		_ = s
+		cognate_go10, err := func() (any, error) {
+			cognate_go5, err := phprt.CatchIn(r, func(rt *phprt.Rt) *services.GenreCatalog {
+				return services.NewGenreCatalog(rt)
+			})
+			if err != nil {
+				return nil, err
+			}
+			cognate_go6, err := phprt.CatchIn(r, func(rt *phprt.Rt) *services.Genre {
+				cognate_i0 := cognate_go5
+				_ = cognate_i0
+				cognate_i1 := php.Deref(s.Category)
+				_ = cognate_i1
+				return cognate_i0.Find(rt, cognate_i1)
+			})
+			if err != nil {
+				return nil, err
+			}
+			genre := cognate_go6
+			_ = genre
+			if genre == nil {
+				return nil, nil
+			}
+			cognate_go7 := genre
+			_ = cognate_go7
+			cognate_go8, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+				genre := cognate_go7
+				_ = genre
+				return genre.F_label
+			})
+			if err != nil {
+				return nil, err
+			}
+			cognate_go9, err := phprt.CatchIn(r, func(rt *phprt.Rt) int64 {
+				genre := cognate_go7
+				_ = genre
+				return phprt.Count(genre.F_aisles)
+			})
+			if err != nil {
+				return nil, err
+			}
+			return php.Object{{Key: "name", Value: s.Name}, {Key: "genre", Value: cognate_go8}, {Key: "aisles", Value: cognate_go9}}, nil
+		}()
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go1 = append(cognate_go1, php.Entry{Key: int64(cognate_go3), Value: cognate_go10})
+	}
+	cognate_go11, err := php.CollFilter(php.KeyedArray(cognate_go1))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go12, err := php.CollValues(cognate_go11)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var rows any = cognate_go12
+	_ = rows
+	cognate_go14, err := php.Get(r, model.Query[models.Shelf]().WhereNotNull("labels").OrderBy("id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_go13 []any
+	for cognate_go15, cognate_go16 := range cognate_go14 {
+		_ = cognate_go15
+		s := cognate_go16
+		_ = s
+		cognate_go13 = append(cognate_go13, php.JSONOr(php.JSONColumnPtr(s.Labels), []any{}))
+	}
+	cognate_go17, err := php.CollCollapse(cognate_go13)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go18, err := php.ForeachEntries(cognate_go17)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_go19 []php.Entry
+	for _, cognate_go20 := range cognate_go18 {
+		cognate_go21, err := php.StrictText(cognate_go20.Value)
+		if err != nil {
+			return web.Fail(err)
+		}
+		t := cognate_go21
+		_ = t
+		var cognate_go22 string
+		if strings.Contains(t, ":") {
+			cognate_go22 = t
+		} else {
+			cognate_go23 := "tag:" + t
+			cognate_go22 = cognate_go23
+		}
+		cognate_go19 = append(cognate_go19, php.Entry{Key: cognate_go20.Key, Value: cognate_go22})
+	}
+	cognate_go24, err := php.CollUnique(php.KeyedArray(cognate_go19))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go25, err := php.CollValues(cognate_go24)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var tags any = cognate_go25
+	_ = tags
+	cognate_go26, err := php.Implode(" ", tags)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go27 := "# " + cognate_go26
+	return php.JSONResponse(php.Object{{Key: "rows", Value: rows}, {Key: "tags", Value: tags}, {Key: "joined", Value: php.Trim(cognate_go27)}, {Key: "quiet", Value: php.MbStrToLower("ÇAĞRI Ünal")}}, 200)
 }
 
 // GenreControllerPage is PHP's `App\Http\Controllers\GenreController@page` (app/Http/Controllers/GenreController.php:77).

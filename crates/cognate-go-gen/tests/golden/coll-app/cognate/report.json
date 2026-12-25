@@ -23,9 +23,9 @@
   "summary": {
     "units": 59,
     "by_status": {
-      "generated": 35,
+      "generated": 37,
       "needs_decision": 1,
-      "partial": 23
+      "partial": 21
     },
     "by_kind": {
       "config": {
@@ -41,8 +41,8 @@
         "generated": 11
       },
       "handler": {
-        "generated": 7,
-        "partial": 9
+        "generated": 8,
+        "partial": 8
       },
       "input": {
         "needs_decision": 1
@@ -55,8 +55,8 @@
         "partial": 2
       },
       "route": {
-        "generated": 7,
-        "partial": 9
+        "generated": 8,
+        "partial": 8
       },
       "service": {
         "generated": 3,
@@ -67,13 +67,13 @@
   "routes": {
     "total": 16,
     "registered": 16,
-    "complete": 7,
+    "complete": 8,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 3,
-      "not translated yet: laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)": 3,
-      "not translated yet: laravel-go: an app-level expression (body_app)": 1,
+      "not translated yet: laravel-go: a collection method of this kind (keyed models, keyBy)": 2,
+      "not translated yet: laravel-go: a raw attribute of this kind": 1,
       "not translated yet: laravel-go: an app-level statement (body_app)": 1,
       "not translated yet: write of a column the model doesn't map": 1
     },
@@ -81,9 +81,9 @@
   },
   "coverage": {
     "methods_total": 36,
-    "methods_translated": 25,
+    "methods_translated": 26,
     "expressions_total": 854,
-    "expressions_translated": 417
+    "expressions_translated": 495
   },
   "units": [
     {
@@ -266,7 +266,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "construct": "laravel-go: a collection method of this kind (keyed models, keyBy)",
           "location": "app/Http/Controllers/ShelfController.php:59",
           "evidence": "KeyBy"
         }
@@ -321,19 +321,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/genres/featured",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
-          "location": "app/Http/Controllers/GenreController.php:18",
-          "evidence": "MapBlock"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/GenreController.php:18",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/genres/featured",
         "php": "App\\Http\\Controllers\\GenreController@featured"
       }
@@ -357,7 +349,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "construct": "laravel-go: a collection method of this kind (keyed models, keyBy)",
           "location": "app/Http/Controllers/ShelfController.php:13",
           "evidence": "Filter"
         }
@@ -407,9 +399,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: an app-level expression (body_app)",
+          "construct": "laravel-go: a raw attribute of this kind",
           "location": "app/Http/Controllers/ShelfController.php:32",
-          "evidence": "AppE::RawAttributes"
+          "evidence": "Shelf: opt_wall"
         }
       ],
       "file": "routes/api.go",
@@ -520,22 +512,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\GenreController@featured",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
-          "location": "app/Http/Controllers/GenreController.php:18",
-          "evidence": "MapBlock"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/genre_controller.go",
       "source": "app/Http/Controllers/GenreController.php:18",
       "details": {
         "expressions": 78,
-        "expressions_translated": 0,
+        "expressions_translated": 78,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -680,7 +664,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "construct": "laravel-go: a collection method of this kind (keyed models, keyBy)",
           "location": "app/Http/Controllers/ShelfController.php:13",
           "evidence": "Filter"
         }
@@ -733,13 +717,13 @@
           "class": "not_yet",
           "construct": "text written to a date column in a form only strtotime() reads",
           "location": "app/Http/Controllers/ShelfController.php:40",
-          "evidence": "`opens_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads `Y-m-d`, `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z`/offset, as PHP stores them (the text's own wall time), and answers 501 for other text"
+          "evidence": "`opens_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads common numeric dates, English months, 12-hour times and ISO timestamps. Eight-digit numeric strings are Unix seconds on write. Other forms can answer 501"
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go: an app-level expression (body_app)",
+          "construct": "laravel-go: a raw attribute of this kind",
           "location": "app/Http/Controllers/ShelfController.php:32",
-          "evidence": "AppE::RawAttributes"
+          "evidence": "Shelf: opt_wall"
         }
       ],
       "file": "handlers/shelf_controller.go",
@@ -758,7 +742,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "construct": "laravel-go: a collection method of this kind (keyed models, keyBy)",
           "location": "app/Http/Controllers/ShelfController.php:59",
           "evidence": "KeyBy"
         }
@@ -784,7 +768,7 @@
           "class": "not_yet",
           "construct": "validation rule",
           "location": "app/Http/Controllers/ShelfController.php:34",
-          "evidence": "`opens_at`: `date` reads Y-m-d, Y-m-d H:i[:s] and ISO 8601; most other text PHP's `strtotime()` may read answers 501"
+          "evidence": "`opens_at`: `date` reads calendar dates, English month names and ISO timestamps. Other strtotime forms can answer 501"
         }
       ],
       "file": "inputs/shelf_controller_inputs.go",
@@ -1121,8 +1105,8 @@
   "gaps": [
     {
       "class": "not_yet",
-      "construct": "laravel-go: a collection method of this kind (keyed models, a callback with statements, keyBy)",
-      "count": 6,
+      "construct": "laravel-go: a collection method of this kind (keyed models, keyBy)",
+      "count": 4,
       "first": "app/Http/Controllers/ShelfController.php:59"
     },
     {
@@ -1133,7 +1117,7 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: an app-level expression (body_app)",
+      "construct": "laravel-go: a raw attribute of this kind",
       "count": 2,
       "first": "app/Http/Controllers/ShelfController.php:32"
     },

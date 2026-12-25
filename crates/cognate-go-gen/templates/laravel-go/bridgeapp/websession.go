@@ -9,7 +9,9 @@ import (
 	"net/http"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
+	"go.laravel.com/config"
 	"go.laravel.com/crypt"
+	"go.laravel.com/session"
 	"go.laravel.com/web"
 
 	"app/php"
@@ -24,6 +26,34 @@ import (
 // EncryptCookies encrypts them on the way out as PHP's does. The API routes have none of this.
 
 type touchedKey struct{}
+
+// QuietSessionCookie runs outside StartSession, which attaches the local cookie
+// after PhpSession returns. Never suppress an existing session's refresh.
+type quietKey struct{}
+
+func quietSession(s *session.Session, before, token string) bool {
+	return before != "" && before == s.ID() && token == s.Token() && len(s.All()) == 0 && len(s.ErrorBags()) == 0
+}
+
+var QuietSessionCookie = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+	name := config.From(r).Session.Cookie
+	if _, err := r.Cookie(name); err != http.ErrNoCookie {
+		return next(r)
+	}
+	var quiet bool
+	res := next(r.WithContext(context.WithValue(r.Context(), quietKey{}, &quiet)))
+	if quiet {
+		attached := res.Cookies()
+		for i, c := range attached {
+			if c.Name == name && c.MaxAge >= 0 {
+				// As in php.SendCookies, net/http omits a cookie without a name.
+				attached[i] = &http.Cookie{}
+			}
+		}
+	}
+
+	return res
+})
 
 // PhpSession is Laravel 13's StartSession for the PHP app's session
 // (Illuminate/Session/Middleware/StartSession.php, handleStatefulRequest): before the action it
@@ -74,12 +104,21 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if touched.Config != nil {
 		r = php.WithPageToken(r, touched.Token)
 	}
+	var before, token string
+	if r.HasSession() {
+		before, token = r.Session().ID(), r.Session().Token()
+	}
 	res := next(r)
-	php.RememberPage(r, res)
+	if keepFormHistory {
+		php.RememberPage(r, res)
+	}
 	if touched.Config == nil {
 		return res
 	}
 	cfg := sessionConfig(*touched.Config)
+	if quiet, ok := r.Context().Value(quietKey{}).(*bool); ok && r.HasSession() && cfg.Cookie != config.From(r).Session.Cookie {
+		*quiet = quietSession(r.Session(), before, token)
+	}
 	if php.HasCookie(res, cfg.Cookie) {
 		return res
 	}

@@ -52,6 +52,35 @@ $check = static function (bool $ok, string $what) use (&$failures): void {
 $tmp = rtrim(sys_get_temp_dir(), '/').'/cognate-facts-unit-'.getmypid().'-'.bin2hex(random_bytes(3));
 mkdir($tmp, 0777, true);
 
+// Token-only fallback: a nonstandard app layout must work without a bootable application.
+$scan = $tmp.'/model-scan';
+foreach ([
+    'app/Models/Root.php' => 'Root',
+    'app/Domain/Orders/Archive/Models/History/Entry.php' => 'Entry',
+    'app/Domain/Models/Sub/Models/Inner.php' => 'Inner',
+    'app/Domain/NotModels/Unrelated.php' => 'Unrelated',
+    'app/vendor/Package/Models/Library.php' => 'Library',
+    'app/Models/vendor/Library.php' => 'OtherLibrary',
+    'Modules/News/app/Models/Story.php' => 'Story',
+    'Modules/News/Models/Note.php' => 'Note',
+    'Modules/News/Entities/Article.php' => 'Article',
+    'Modules/vendor/Models/Ignored.php' => 'Ignored',
+    'outside/Models/Secret.php' => 'Outside',
+] as $file => $class) {
+    @mkdir(dirname($scan.'/'.$file), 0777, true);
+    file_put_contents($scan.'/'.$file, "<?php\nnamespace Example;\nclass $class extends Base {}\n");
+}
+@symlink($scan.'/outside/Models', $scan.'/app/Domain/Models/Linked');
+@symlink($scan.'/outside/Models/Secret.php', $scan.'/app/Models/Alias.php');
+@symlink($scan.'/outside', $scan.'/Modules/Alias');
+$found = \Cognate\Audit\Facts\ModelScanner::scan($scan);
+$check(array_column($found, 'class') === [
+    'Example\\Article', 'Example\\Entry', 'Example\\Inner', 'Example\\Note', 'Example\\Root', 'Example\\Story',
+], 'model scan: nested Models and module layouts, excluding vendor and links');
+$check(($found[1]['file'] ?? null) === 'app/Domain/Orders/Archive/Models/History/Entry.php'
+    && $found[1]['line'] === 3 && ! $found[1]['abstract'], 'model scan: preserve the declaration site');
+
+
 // 1a. EnvFile
 $env = EnvFile::build(implode("\n", [
     'APP_NAME=Demo',

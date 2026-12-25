@@ -932,6 +932,15 @@ func markLoadedPath(v reflect.Value, steps []LoadStep) {
 // read back (php.Create's way), its times in the app's zone. created says whether this call
 // inserted it (wasRecentlyCreated).
 func FirstOrCreate[T any](ctx context.Context, table string, find, values db.Values, scopes ...func(*model.Builder[T]) *model.Builder[T]) (m T, created bool, err error) {
+	return FirstOrCreateWith(ctx, table, find, values, nil, nil, scopes...)
+}
+
+// FirstOrCreateWith is FirstOrCreate of a model with observers: before runs the ones of `saving`
+// and `creating` when no row was found, after the ones of `created` and `saved` on the stored row,
+// whose model it returns. PHP fires them all inside create(), so inside the savepoint and the catch
+// of createOrFirst(): in a transaction an observer's error takes the insert back, and a unique
+// violation of an observer's own write reads the row as the insert's does.
+func FirstOrCreateWith[T any](ctx context.Context, table string, find, values db.Values, before func(ctx context.Context) error, after func(ctx context.Context, m T) (T, error), scopes ...func(*model.Builder[T]) *model.Builder[T]) (m T, created bool, err error) {
 	query := func() *model.Builder[T] {
 		q := model.Query[T]()
 		for _, scope := range scopes {
@@ -954,7 +963,19 @@ func FirstOrCreate[T any](ctx context.Context, table string, find, values db.Val
 	maps.Copy(row, find)
 	maps.Copy(row, values)
 	insert := func(ctx context.Context) error {
+		if before != nil {
+			if err := before(ctx); err != nil {
+				return err
+			}
+		}
 		m, err = db.Table(table).InsertReturning[T](ctx, row)
+		if err != nil {
+			return err
+		}
+		if m, err = readDB(m, false); err != nil || after == nil {
+			return err
+		}
+		m, err = after(ctx, m)
 
 		return err
 	}
@@ -972,10 +993,6 @@ func FirstOrCreate[T any](ctx context.Context, table string, find, values db.Val
 			return *again, false, nil
 		}
 	}
-	if err != nil {
-		return m, false, err
-	}
-	m, err = readDB(m, false)
 
 	return m, err == nil, err
 }

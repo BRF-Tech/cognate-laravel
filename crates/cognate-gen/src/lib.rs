@@ -717,6 +717,12 @@ fn analyze_with_models(
         migration,
         sections: c.sections,
         routes: r.routes,
+        writing_middleware: r
+            .middleware
+            .iter()
+            .filter(|m| m.body.is_some() && !flash::writes_nothing(&facts, m))
+            .map(|m| (m.module.clone(), m.php_class.clone()))
+            .collect(),
         middleware: r.middleware,
         handlers: r.handlers,
         inputs: r.inputs,

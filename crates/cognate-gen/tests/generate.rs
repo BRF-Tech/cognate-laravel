@@ -541,6 +541,37 @@ fn generated_files_name_only_their_own_target() {
     output_terms::check("laravel-rust");
 }
 
+/// TenantFromAccessKey writes last_used_at before calling the action. An unsupported
+/// controller must stop even before that lookup. A runtime gap instead names the writer.
+#[test]
+fn a_stub_precedes_the_middleware_write() {
+    let out = outputs("tenant-app");
+    let check = &out["src/route_check.rs"];
+    let first = check.split_once("pub async fn route_check(").unwrap().1;
+    let (guard, _) = first
+        .split_once("let mut response = next.run(request)")
+        .unwrap();
+    assert!(guard.contains("\"GET|HEAD api/v1/access-keys\""));
+    assert!(guard.contains("return Err(crate::php::not_translated"));
+    assert!(!guard.contains("\"GET|HEAD api/v1/notes\""));
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let reason = |id: &str| {
+        report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap()["details"]["stops_after_write"]
+            .clone()
+    };
+    assert!(reason("route:GET|HEAD api/v1/access-keys").is_null());
+    assert!(
+        reason("route:POST api/v1/coffers/pass")
+            .to_string()
+            .contains("TenantFromAccessKey")
+    );
+}
+
 #[test]
 fn output_matches_the_golden_files() {
     for fixture in FIXTURES {
@@ -1503,7 +1534,7 @@ fn an_updated_observer_reads_what_each_update_changed() {
         "let cognate_changes = ",
         "if cognate_d0 || cognate_d1",
         // `creating` on the new model, before the insert (v0.12, `body_hooks.rs`).
-        "None => { let cognate_draft = Warden { ",
+        "None => crate::php::create_or_first(async || -> laravel::Result<Warden> { let cognate_draft = Warden { ",
         "crate::app_code::warden_observer_creating(cognate_draft.clone()).await?",
     ] {
         assert!(open.contains(part), "{part}\n{open}");
@@ -12228,6 +12259,16 @@ fn a_handler_that_defers_is_not_translated() {
     });
 }
 
+#[test]
+fn installed_package_versions_guard_model_queries() {
+    let opts = options("tenant-app");
+    package_middleware::check_versions(&opts.app_dir, &opts.php_facts, &|app, facts| {
+        let mut opts = options("tenant-app");
+        (opts.app_dir, opts.php_facts) = (app, facts);
+        cognate_gen::generate(&opts).unwrap()
+    });
+}
+
 /// A job PHP would run after the answer, or send to the first connection that takes it, isn't
 /// sent another way: its handler is a stub.
 #[test]
@@ -12611,4 +12652,31 @@ fn who_is_logged_in_is_a_501_where_a_token_says_it() {
         "",
     );
     assert!(!gaps.is_empty() && refused, "{gaps:?}\n{body}");
+}
+
+#[test]
+fn a_service_reached_without_middleware_still_has_its_hash_helper() {
+    // PermitDesk::admit hashes a stamp in app_code, without a middleware
+    // computing a hash of its own. Keep the service and its route intact.
+    let mut opts = options("flow-app");
+    let dir = tempfile::tempdir().unwrap();
+    let mut facts: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&opts.php_facts).unwrap()).unwrap();
+    for route in facts["laravel"]["routes"].as_array_mut().unwrap() {
+        route["middleware"] = serde_json::json!([]);
+    }
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let files: BTreeMap<_, _> = generated
+        .files
+        .iter()
+        .map(|f| (f.path.as_str(), f.contents.as_str()))
+        .collect();
+    assert!(
+        files
+            .get("src/app_code.rs")
+            .is_some_and(|code| code.contains("middleware::sha256_hex("))
+    );
+    assert!(files["src/http/middleware/mod.rs"].contains("pub fn sha256_hex("));
 }

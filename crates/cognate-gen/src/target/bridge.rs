@@ -166,6 +166,8 @@ pub fn php_session_module(app: &App) -> String {
         s.push('\n');
     }
     s.push_str("];\n");
+    let history = crate::flash::needs_form_history(app);
+    let _ = writeln!(s, "\nconst KEEP_FORM_HISTORY: bool = {history};");
     s
 }
 

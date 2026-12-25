@@ -11,6 +11,7 @@ import (
 	"app/models"
 	"app/php"
 	"app/phprt"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -148,4 +149,132 @@ func AppBargeShare(r *web.Request, cognate_this models.Barge) (float64, error) {
 // AppBargeSides is PHP's `App\Models\Barge::sides` (app/Models/Barge.php:62), one of the app's own methods its handlers call.
 func AppBargeSides(r *web.Request, cognate_this models.Barge) (any, error) {
 	return []any{"port", "a/b <c>", cognate_this.Name}, nil
+}
+
+// AppBuoyObserverCreated is PHP's `App\Observers\BuoyObserver::created` (app/Observers/BuoyObserver.php:25), one of the app's own methods its handlers call.
+func AppBuoyObserverCreated(r *web.Request, buoy models.Buoy, cognate_attributes any) error {
+	if buoy.Name == "cursed" {
+		return &php.Exception{Classes: []string{"LogicException", "Exception", "Throwable"}, Message: "Cursed"}
+	}
+	cognate_go1 := "created " + buoy.Name
+	cognate_go2 := cognate_go1
+	cognate_go3, err := php.JSONCastPtr(cognate_attributes, "App\\Models\\Logline", "changes")
+	if err != nil {
+		return err
+	}
+	cognate_go4 := cognate_go3
+	cognate_go5, err := php.Create[models.Logline](r, "loglines", db.Values{"code": cognate_go2, "changes": cognate_go4}, nil)
+	if err != nil {
+		return err
+	}
+	cognate_go5.Changes = cognate_go4
+	_ = cognate_go5
+	return nil
+}
+
+// AppBuoyObserverCreating is PHP's `App\Observers\BuoyObserver::creating` (app/Observers/BuoyObserver.php:12), one of the app's own methods its handlers call.
+func AppBuoyObserverCreating(r *web.Request, buoy models.Buoy) error {
+	if buoy.Name == "sunk" {
+		return &php.Exception{Classes: []string{"LogicException", "Exception", "Throwable"}, Message: "Sunk"}
+	}
+	if buoy.Name == "raced" {
+		cognate_go1 := buoy.Name
+		cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go4, err := php.Create[models.Twin](r, "buoys", db.Values{"name": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
+		if err != nil {
+			return err
+		}
+		_ = cognate_go4
+	}
+	cognate_go5 := "creating " + buoy.Name
+	cognate_go6 := cognate_go5
+	cognate_go7, err := php.Create[models.Logline](r, "loglines", db.Values{"code": cognate_go6}, nil)
+	if err != nil {
+		return err
+	}
+	_ = cognate_go7
+	return nil
+}
+
+// AppBuoyObserverSaved is PHP's `App\Observers\BuoyObserver::saved` (app/Observers/BuoyObserver.php:40), one of the app's own methods its handlers call.
+func AppBuoyObserverSaved(r *web.Request, buoy models.Buoy) error {
+	cognate_go1 := "saved " + buoy.Name + " " + php.Str(buoy.ID)
+	cognate_go2 := cognate_go1
+	cognate_go3, err := php.Create[models.Logline](r, "loglines", db.Values{"code": cognate_go2}, nil)
+	if err != nil {
+		return err
+	}
+	_ = cognate_go3
+	return nil
+}
+
+// AppBuoyObserverUpdated is PHP's `App\Observers\BuoyObserver::updated` (app/Observers/BuoyObserver.php:35), one of the app's own methods its handlers call.
+func AppBuoyObserverUpdated(r *web.Request, buoy models.Buoy) error {
+	cognate_go1 := "updated " + buoy.Name + " "
+	cognate_go2, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		cognate_i4 := cognate_go1
+		_ = cognate_i4
+		cognate_i5 := buoy.Depth
+		_ = cognate_i5
+		return phprt.Concat(cognate_i4, phprt.ToStr(phprt.OptValue(cognate_i5)))
+	})
+	if err != nil {
+		return err
+	}
+	cognate_go3 := cognate_go2
+	cognate_go4, err := php.Create[models.Logline](r, "loglines", db.Values{"code": cognate_go3}, nil)
+	if err != nil {
+		return err
+	}
+	_ = cognate_go4
+	return nil
+}
+
+// AppMarkerObserverCreated is PHP's `App\Observers\MarkerObserver::created` (app/Observers/MarkerObserver.php:15), one of the app's own methods its handlers call.
+func AppMarkerObserverCreated(r *web.Request, marker models.Marker) error {
+	cognate_go1 := "created " + marker.Name
+	cognate_go2 := cognate_go1
+	cognate_go3, err := php.Create[models.Logline](r, "loglines", db.Values{"code": cognate_go2}, nil)
+	if err != nil {
+		return err
+	}
+	_ = cognate_go3
+	return nil
+}
+
+// AppMarkerObserverCreating is PHP's `App\Observers\MarkerObserver::creating` (app/Observers/MarkerObserver.php:20), one of the app's own methods its handlers call.
+func AppMarkerObserverCreating(r *web.Request, marker models.Marker) error {
+	cognate_go1 := "creating " + marker.Name
+	cognate_go2 := cognate_go1
+	cognate_go3, err := php.Create[models.Logline](r, "loglines", db.Values{"code": cognate_go2}, nil)
+	if err != nil {
+		return err
+	}
+	_ = cognate_go3
+	return nil
+}
+
+// AppMarkerObserverSaved is PHP's `App\Observers\MarkerObserver::saved` (app/Observers/MarkerObserver.php:10), one of the app's own methods its handlers call.
+func AppMarkerObserverSaved(r *web.Request, marker models.Marker) error {
+	cognate_go1 := "saved " + marker.Name
+	cognate_go2 := cognate_go1
+	cognate_go3, err := php.Create[models.Logline](r, "loglines", db.Values{"code": cognate_go2}, nil)
+	if err != nil {
+		return err
+	}
+	_ = cognate_go3
+	return nil
+}
+
+// AppMarkerObserverSaving is PHP's `App\Observers\MarkerObserver::saving` (app/Observers/MarkerObserver.php:25), one of the app's own methods its handlers call.
+func AppMarkerObserverSaving(r *web.Request, marker models.Marker) error {
+	cognate_go1 := "saving " + marker.Name
+	cognate_go2 := cognate_go1
+	cognate_go3, err := php.Create[models.Logline](r, "loglines", db.Values{"code": cognate_go2}, nil)
+	if err != nil {
+		return err
+	}
+	_ = cognate_go3
+	return nil
 }

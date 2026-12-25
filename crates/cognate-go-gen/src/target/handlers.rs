@@ -13,7 +13,7 @@ use cognate_gen::body::app::{
 };
 use cognate_gen::body::login::{LoginE, Via};
 use cognate_gen::body::redirect::Flash;
-use cognate_gen::body::upsert::{Cmp, Upsert};
+use cognate_gen::body::upsert::{Cmp, UPSERTED, Upsert};
 use cognate_gen::body::walk;
 use cognate_gen::body::{Absent, Body, E, HParam, InputRead, QueryEnd, S, Ty};
 use cognate_gen::ir::{
@@ -579,6 +579,15 @@ fn truthy_is_not_nil(t: &Ty) -> bool {
         Ty::Opt(inner) => matches!(**inner, Ty::Obj(_, cognate_gen::body::ObjTy::Service(_))),
         other => is_handle(other),
     }
+}
+
+/// Whether `e` is a `?->` chain whose last step is a collection method on models or an array.
+fn is_collection_chain(e: &E) -> bool {
+    let E::App(e) = e else { return false };
+    let AppE::OptChain { body, .. } = &**e else {
+        return false;
+    };
+    matches!(&**body, E::App(step) if matches!(**step, AppE::ModelColl(_)))
 }
 
 /// The value the Go variable `ptr` of a nullable holds once it isn't null: `*ptr`, or the
@@ -1197,9 +1206,11 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// `Cmp::Time`) is updated with every value and `updated_at` (`touch`) through a keyed query,
     /// and the model takes them (Cognate's `upsert.rs`). A JSON column is written as its
     /// cast encodes it (`json_column`), and a created model holds that text. The model and
-    /// whether this call created it. Observers, a named connection other than the app's default
-    /// or the central one, a JSON column to find by, an array value of another column and a
-    /// change check of another kind fail closed.
+    /// whether this call created it. The observers of a create run in php.FirstOrCreateWith
+    /// (`upsert_hooks`), the ones of a found row's save after its update. A named connection other
+    /// than the app's default or the central one, a JSON column to find by, an array value of
+    /// another column, a change check of another kind and an observer that reads `getChanges()`
+    /// fail closed.
     fn upsert(&mut self, u: &Upsert) -> R<(String, String)> {
         if let Some(c) = &u.connection {
             let central_key = c == "config:tenancy.database.central_connection";
@@ -1222,16 +1233,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                 return Ok((m, "false".to_owned()));
             }
         }
-        if !u.before.is_empty()
-            || !u.on_created.is_empty()
-            || !u.on_updated.is_empty()
-            || !u.on_saved.is_empty()
-        {
-            return unsupported("an upsert whose model has observers", u.model.clone());
-        }
-        if u.created_raw.is_some() || u.changes.is_some() {
+        if u.changes.is_some() {
             return unsupported(
-                "an upsert whose observers read the attributes or the changes",
+                "an upsert whose observers read the changes",
                 u.model.clone(),
             );
         }
@@ -1254,6 +1258,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         };
         let field_of = |name: &str| columns.iter().find(|(f, _, _)| f == name).cloned();
         let mut find = Vec::new();
+        // The new model's attributes, for the observers that run before the insert: the field,
+        // the variable that holds its value and whether it is a time.
+        let mut draft: Vec<(String, String, bool)> = Vec::new();
         for (f, v) in &u.find {
             let Some((_, col, _)) = field_of(f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
@@ -1266,7 +1273,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 return unsupported("an upsert of an array value", format!("{f}: {ty:?}"));
             }
             // A column value (`AppE::Column`), in the column's form already.
-            let bound = self.float_param(bare(code), &ty);
+            let mut code = bare(code);
+            if !u.before.is_empty() && !u.values.iter().any(|(x, _)| x == f) {
+                code = self.hold_column(m, f, code);
+                draft.push((model_field(m, f), code.clone(), is_time(&ty)));
+            }
+            let bound = self.float_param(code, &ty);
             let held = self.hold(bound);
             find.push(format!("{}: {held}", quote(&col)));
         }
@@ -1283,20 +1295,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                     format!("{f}: {ty:?}"),
                 );
             }
-            let code = bare(code);
-            let held = match m.fields.iter().find(|x| &x.name == f) {
-                Some(field) if code == "nil" => {
-                    // Go gives `nil` no type of its own.
-                    let held = self.temp();
-                    let (go, time) = super::models::field_type(&field.ty, field.nullable);
-                    if time {
-                        self.uses("time");
-                    }
-                    self.line(&format!("var {held} {go}"));
-                    held
-                }
-                _ => self.hold(code),
-            };
+            let held = self.hold_column(m, f, bare(code));
+            draft.push((model_field(m, f), held.clone(), is_time(&ty)));
             let bound = self.float_param(held.clone(), &ty);
             values.push(format!("{}: {bound}", quote(&col)));
             written.push((f.clone(), col, nullable, held, ty));
@@ -1316,6 +1316,15 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.uses("app/php");
         self.uses("app/models");
         self.uses("go.laravel.com/db");
+        let json: Vec<(String, String)> = written
+            .iter()
+            .filter(|(f, ..)| is_json(f))
+            .map(|(f, _, _, held, _)| (model_field(m, f), held.clone()))
+            .collect();
+        let (call, hooks) = match self.upsert_hooks(u, &draft, &json)? {
+            Some((before, after)) => ("FirstOrCreateWith", format!(", {before}, {after}")),
+            None => ("FirstOrCreate", String::new()),
+        };
         let mv = self.temp();
         let cv = self.temp();
         let all: Vec<String> = values.iter().chain(&stamps).cloned().collect();
@@ -1327,7 +1336,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             String::new()
         };
         self.line(&format!(
-            "{mv}, {cv}, err := php.FirstOrCreate[models.{model}](r, {}, db.Values{{{}}}, db.Values{{{}}}{scope})",
+            "{mv}, {cv}, err := php.{call}[models.{model}](r, {}, db.Values{{{}}}, db.Values{{{}}}{hooks}{scope})",
             quote(&table),
             find.join(", "),
             all.join(", ")
@@ -1338,12 +1347,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.depth -= 1;
         self.line("}");
         self.line(&format!("_ = {cv}"));
-        let json: Vec<(String, String)> = written
-            .iter()
-            .filter(|(f, ..)| is_json(f))
-            .map(|(f, _, _, held, _)| (model_field(m, f), held.clone()))
-            .collect();
-        if !json.is_empty() {
+        // The observers after the insert see the text too: `upsert_hooks` gave it to them.
+        if !json.is_empty() && u.on_created.is_empty() && u.on_saved.is_empty() {
             self.line(&format!("if {cv} {{"));
             self.depth += 1;
             for (field, held) in &json {
@@ -1351,6 +1356,12 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             self.depth -= 1;
             self.line("}");
+        }
+        // `save()` of the found row fires `saved` whether an attribute changed or not.
+        let saves = u.update && !u.on_saved.is_empty();
+        if saves {
+            self.line(&format!("if !{cv} {{"));
+            self.depth += 1;
         }
         if u.update && !written.is_empty() {
             if u.compare.len() != written.len() {
@@ -1368,7 +1379,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                 };
                 dirty.push(change_check(field, ty, *cmp, held, &go_field)?);
             }
-            self.line(&format!("if !{cv} && ({}) {{", dirty.join(" || ")));
+            if saves {
+                self.line(&format!("if {} {{", dirty.join(" || ")));
+            } else {
+                self.line(&format!("if !{cv} && ({}) {{", dirty.join(" || ")));
+            }
             self.depth += 1;
             let mut sets = values;
             let mut touched = None;
@@ -1410,10 +1425,217 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let go_field = model_field(self.model(&model)?, "updated_at");
                 self.line(&format!("{mv}.{go_field} = php.FromDB({now})"));
             }
+            self.observers(&u.on_updated, &model, &mv)?;
+            self.depth -= 1;
+            self.line("}");
+        }
+        if saves {
+            self.observers(&u.on_saved, &model, &mv)?;
             self.depth -= 1;
             self.line("}");
         }
         Ok((mv, cv))
+    }
+
+    /// A column's value in a variable of the field's type: Go gives `nil` no type of its own.
+    fn hold_column(&mut self, m: &Model, name: &str, code: String) -> String {
+        match m.fields.iter().find(|x| x.name == name) {
+            Some(field) if code == "nil" => {
+                let held = self.temp();
+                let (go, time) = super::models::field_type(&field.ty, field.nullable);
+                if time {
+                    self.uses("time");
+                }
+                self.line(&format!("var {held} {go}"));
+                held
+            }
+            _ => self.hold(code),
+        }
+    }
+
+    /// The calls of an upsert's observers on the model in the Go variable `held`.
+    fn observers(&mut self, calls: &[E], model: &str, held: &str) -> R<()> {
+        self.push_scope(BTreeMap::new());
+        self.narrow(UPSERTED, Ty::Model(model.to_owned()), held.to_owned());
+        let done = self.calls(calls);
+        self.pop_scope();
+        done
+    }
+
+    /// Observer calls, each a statement: a call lifts its own statement and leaves `nil`, so only
+    /// a value is discarded, as a statement's is (`S::Expr`); `_ = nil` doesn't build.
+    fn calls(&mut self, calls: &[E]) -> R<()> {
+        for e in calls {
+            let (code, _) = self.expr(e)?;
+            if !is_plain_name(&code) || code.starts_with("cognate_go") {
+                self.line(&format!("_ = {}", bare(code)));
+            }
+        }
+        Ok(())
+    }
+
+    /// The observers of an upsert's create as php.FirstOrCreateWith's two closures (`nil` for
+    /// none), in variables of their own: the ones before the insert read the new model in memory
+    /// (`draft`: the field, the variable of its value, whether it is a time), the ones after it the
+    /// stored row, with its JSON columns' text as the cast wrote it (`json`) and, when one reads
+    /// `getAttributes()`, the raw attributes the create left. `None`: the create has no observer.
+    fn upsert_hooks(
+        &mut self,
+        u: &Upsert,
+        draft: &[(String, String, bool)],
+        json: &[(String, String)],
+    ) -> R<Option<(String, String)>> {
+        if u.before.is_empty() && u.on_created.is_empty() && u.on_saved.is_empty() {
+            return Ok(None);
+        }
+        let model = u.model.clone();
+        let mut before = "nil".to_owned();
+        if !u.before.is_empty() {
+            let body = self.hook(None, |g| {
+                let fields: Vec<String> = draft
+                    .iter()
+                    .map(|(field, held, time)| {
+                        if *time {
+                            format!("{field}: php.FromDB({held})")
+                        } else {
+                            format!("{field}: {held}")
+                        }
+                    })
+                    .collect();
+                let new = g.hold(format!("models.{model}{{{}}}", fields.join(", ")));
+                g.line(&format!("_ = {new}"));
+                g.narrow(
+                    cognate_gen::body::hooks::DRAFT,
+                    Ty::Model(model.clone()),
+                    new,
+                );
+                g.calls(&u.before)
+            })?;
+            before = self.temp();
+            self.line(&format!("{before} := func(ctx context.Context) error {{"));
+            self.out.push_str(&body);
+            self.line("}");
+        }
+        let mut after = "nil".to_owned();
+        if !u.on_created.is_empty() || !u.on_saved.is_empty() {
+            let row = self.temp();
+            let body = self.hook(Some(&row), |g| {
+                for (field, held) in json {
+                    g.line(&format!("{row}.{field} = {held}"));
+                }
+                g.narrow(UPSERTED, Ty::Model(model.clone()), row.clone());
+                if let Some(attrs) = &u.created_raw {
+                    let (raw, _) = g.raw_attributes(UPSERTED, attrs, &[])?;
+                    let raw = g.hold(raw);
+                    g.line(&format!("_ = {raw}"));
+                    g.narrow(app::RAW_ATTRIBUTES, Ty::Json, raw);
+                }
+                g.calls(&u.on_created)?;
+                g.calls(&u.on_saved)
+            })?;
+            after = self.temp();
+            self.line(&format!(
+                "{after} := func(ctx context.Context, {row} models.{model}) (models.{model}, error) {{"
+            ));
+            self.out.push_str(&body);
+            self.line("}");
+        }
+        Ok(Some((before, after)))
+    }
+
+    /// The body of a closure run on a context of its own (a savepoint's), which returns `value`,
+    /// if any, and an error.
+    fn hook(&mut self, value: Option<&str>, body: impl FnOnce(&mut Self) -> R<()>) -> R<String> {
+        let mut sub = self.sub(Mode::Function {
+            zero: value.map(str::to_owned),
+        });
+        sub.uses("go.laravel.com/web");
+        sub.line("r := r.WithContext(ctx)");
+        sub.line("_ = r");
+        sub.push_scope(BTreeMap::new());
+        body(&mut sub)?;
+        match value {
+            Some(v) => sub.line(&format!("return {v}, nil")),
+            None => sub.line("return nil"),
+        }
+        if sub.tenant {
+            // The closure goes on with a request of its own, as DB::transaction()'s does.
+            return unsupported("a call that may start a tenant in an observer", "");
+        }
+        self.uses("context");
+        Ok(self.absorb(sub))
+    }
+
+    /// What a closure rendered on its own (`sub`) leaves with its enclosing body, and its code.
+    fn absorb(&mut self, mut sub: Self) -> String {
+        self.tmp = sub.tmp;
+        self.imports.extend(std::mem::take(&mut sub.imports));
+        self.adapters.append(&mut sub.adapters);
+        if self.tiny.is_none() {
+            self.tiny = sub.tiny.take();
+        }
+        self.reads_input |= sub.reads_input;
+        sub.out
+    }
+
+    /// `getAttributes()` or `getChanges()` of the model in `var` (`AppE::RawAttributes`): the
+    /// attributes as PHP holds them, in PHP's order; one in `when` only when its flag is set.
+    fn raw_attributes(
+        &mut self,
+        var: &str,
+        attrs: &[(String, String, &'static str)],
+        when: &[(String, String)],
+    ) -> R<(String, Ty)> {
+        let (m, held) = self.model_var(var, "the raw attributes of a value that isn't a model")?;
+        self.uses("app/php");
+        let mut parts = Vec::new();
+        for (key, field, kind) in attrs {
+            let value = if *kind == "null" {
+                "nil".to_owned()
+            } else {
+                let Some(f) = m.fields.iter().find(|x| &x.name == field) else {
+                    return unsupported("a model field the IR doesn't list", field.clone());
+                };
+                let read = format!("{held}.{}", model_field(m, field));
+                let time = matches!(f.ty, FieldType::Timestamp | FieldType::DateTime);
+                match *kind {
+                    "text" | "opt_text" | "hashed" | "int" | "opt_int" | "bool" | "opt_bool"
+                    | "json_cast" | "opt_json_cast" => {
+                        self.check_tiny(m, field, &held);
+                        if f.nullable {
+                            format!("php.OptJSON({read})")
+                        } else {
+                            read
+                        }
+                    }
+                    "time" | "opt_time" if time && f.nullable => {
+                        format!("php.OptDateTimeText({read})")
+                    }
+                    "time" | "opt_time" if time => {
+                        format!("php.CarbonFormat({read}, \"Y-m-d H:i:s\")")
+                    }
+                    _ => {
+                        return unsupported(
+                            "a raw attribute of this kind",
+                            format!("{}: {kind}", m.name),
+                        );
+                    }
+                }
+            };
+            let flag = when.iter().find(|(k, _)| k == key).map(|(_, f)| f.clone());
+            parts.push((key.clone(), value, flag));
+        }
+        if parts.iter().all(|(_, _, flag)| flag.is_none()) {
+            let entries: Vec<String> = parts
+                .iter()
+                .map(|(k, v, _)| format!("{{Key: {}, Value: {v}}}", quote(k)))
+                .collect();
+            return Ok((format!("php.Object{{{}}}", entries.join(", ")), Ty::Json));
+        }
+        unsupported(
+            "the raw attributes only some of which changed",
+            m.name.clone(),
+        )
     }
 
     /// `$model->forceFill([...])->save()` on a model with an `id` key: the columns written
@@ -1912,14 +2134,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         if let Some((field, held)) = touched {
             self.line(&format!("{target}.{field} = php.FromDB({held})"));
         }
-        for e in on_updated {
-            let (code, _) = self.expr(e)?;
-            // An observer's call lifts its own statement and leaves `nil`: only a value is
-            // discarded, as a statement's is (`S::Expr`); `_ = nil` doesn't build.
-            if !is_plain_name(&code) || code.starts_with("cognate_go") {
-                self.line(&format!("_ = {}", bare(code)));
-            }
-        }
+        self.calls(on_updated)?;
         self.depth -= 1;
         self.line("}");
         Ok(())
@@ -3061,6 +3276,18 @@ impl<'a, 'c> Gen<'a, 'c> {
                     self.line(&line);
                 }
             }
+            // stancl/tenancy's `tenancy()->end()`: nothing to do outside a tenant, 501 inside one.
+            S::EndTenant(location) => {
+                self.uses("app/bridgeapp");
+                self.line(&format!(
+                    "if err := bridgeapp.EndTenant(r, {}); err != nil {{",
+                    quote(location)
+                ));
+                self.depth += 1;
+                self.fail_line("err");
+                self.depth -= 1;
+                self.line("}");
+            }
             other => return unsupported("this statement", describe_s(other)),
         }
         Ok(())
@@ -4123,6 +4350,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                     clauses,
                 } => self.view_load(value, *many, paths, clauses)?,
                 AppE::Fresh { model, of } => self.fresh(model, of)?,
+                AppE::RawAttributes { var, attrs, when } => {
+                    self.raw_attributes(var, attrs, when)?
+                }
                 AppE::MapModels { list, var, body } => self.map_models(list, var, body)?,
                 other => {
                     return unsupported(
@@ -5356,7 +5586,40 @@ impl<'a, 'c> Gen<'a, 'c> {
                             "{out} = append({out}, php.Entry{{Key: int64({i}), Value: {j}}})"
                         ));
                     },
-                    body,
+                    |g| {
+                        let (code, ty) = g.expr(body)?;
+                        g.json_of(code, &ty)
+                    },
+                )?;
+                (format!("php.KeyedArray({out})"), Ty::Json)
+            }
+            CollOp::MapBlock {
+                list,
+                keyed: false,
+                var,
+                key_var,
+                body,
+                ret,
+                falls_through,
+                value,
+            } => {
+                let out = self.temp();
+                self.models_loop(
+                    list,
+                    var,
+                    key_var.as_deref(),
+                    &format!("var {out} []php.Entry"),
+                    |g, i, j| {
+                        g.line(&format!(
+                            "{out} = append({out}, php.Entry{{Key: int64({i}), Value: {j}}})"
+                        ));
+                    },
+                    |g| {
+                        let v = g.callback(body, ret, *falls_through)?;
+                        g.narrow("cognate_v", ret.clone(), v);
+                        let (code, ty) = g.expr(value)?;
+                        g.json_of(code, &ty)
+                    },
                 )?;
                 (format!("php.KeyedArray({out})"), Ty::Json)
             }
@@ -5376,7 +5639,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                     |g, _, j| {
                         g.line(&format!("{out} = append({out}, {j})"));
                     },
-                    body,
+                    |g| {
+                        let (code, ty) = g.expr(body)?;
+                        g.json_of(code, &ty)
+                    },
                 )?;
                 (self.fallible(format!("php.CollCollapse({out})")), Ty::Json)
             }
@@ -5393,7 +5659,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             other => {
                 return unsupported(
-                    "a collection method of this kind (keyed models, a callback with statements, keyBy)",
+                    "a collection method of this kind (keyed models, keyBy)",
                     describe_dbg(other),
                 );
             }
@@ -5409,7 +5675,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         key_var: Option<&str>,
         decl: &str,
         push: impl FnOnce(&mut Self, &str, &str),
-        body: &E,
+        value: impl FnOnce(&mut Self) -> R<String>,
     ) -> R<()> {
         let (code, ty) = self.expr(list)?;
         let Ty::Models(m) = ty else {
@@ -5437,8 +5703,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.line(&format!("_ = {kv}"));
                 self.declare(k, Ty::Int);
             }
-            let (bc, bt) = self.expr(body)?;
-            let j = self.json_of(bc, &bt)?;
+            let j = value(self)?;
             push(self, &i, &j);
             Ok(())
         })();
@@ -5447,6 +5712,36 @@ impl<'a, 'c> Gen<'a, 'c> {
         result?;
         self.line("}");
         Ok(())
+    }
+
+    /// The statements of a callback that gives a value (`CollOp::MapBlock`), in a closure its
+    /// `return`s end; null when it ends without one (`falls_through`). The variable that holds
+    /// the value.
+    fn callback(&mut self, body: &[S], ret: &Ty, falls_through: bool) -> R<String> {
+        let go = self.typ(ret)?;
+        let zero = zero_for(ret, &go);
+        let mut sub = self.sub(Mode::Function {
+            zero: Some(zero.clone()),
+        });
+        let rendered = sub.stmts(body);
+        sub.with_passed(rendered)?;
+        if falls_through || !terminates(body) {
+            sub.line(&format!("return {zero}, nil"));
+        }
+        if sub.tenant {
+            return unsupported("a call that may start a tenant inside a callback", "");
+        }
+        let code = self.absorb(sub);
+        let t = self.temp();
+        self.line(&format!("{t}, err := func() ({go}, error) {{"));
+        self.out.push_str(&code);
+        self.line("}()");
+        self.line("if err != nil {");
+        self.depth += 1;
+        self.fail_line("err");
+        self.depth -= 1;
+        self.line("}");
+        Ok(t)
     }
 
     /// JSON of a model the request created (Cognate's `AppE::Held`): the attributes PHP's model
@@ -5666,10 +5961,17 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// A JSON value is nil for null, as `opt_field` holds it.
     fn opt_chain(&mut self, of: &E, body: &E, then: bool) -> R<(String, Ty)> {
         let (code, ty) = self.expr(of)?;
-        let Ty::OptModel(m) = &ty else {
-            return unsupported("`?->` on a value that isn't a model", format!("{ty:?}"));
+        let inner = match &ty {
+            Ty::OptModel(m) => Ty::Model(m.clone()),
+            // `$m->relation?->filter(..)` on a list of models that may be null.
+            Ty::Opt(inner) if matches!(**inner, Ty::Models(_)) => (**inner).clone(),
+            // The next call of such a chain: its value is a collection's array, so nil only when
+            // the chain stopped at null.
+            Ty::Json if is_collection_chain(of) => Ty::Json,
+            _ => {
+                return unsupported("`?->` on a value that isn't a model", format!("{ty:?}"));
+            }
         };
-        let inner = Ty::Model(m.clone());
         let held = if is_plain_name(&code) {
             code
         } else {
@@ -5681,7 +5983,12 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.depth += 1;
         self.push_scope(BTreeMap::new());
         let alias = self.temp();
-        self.line(&format!("{alias} := {}", deref(&held, &inner)));
+        let value = if inner == Ty::Json {
+            held
+        } else {
+            deref(&held, &inner)
+        };
+        self.line(&format!("{alias} := {value}"));
         self.line(&format!("_ = {alias}"));
         self.narrow("cognate_of", inner, alias);
         let done = self.expr(body);
@@ -7465,10 +7772,12 @@ fn is_time(ty: &Ty) -> bool {
 
 /// Cognate's runtime gaps (a path of a translated body that answers 501) the Go target renders as
 /// its own runtime 501: text written to a date column in a form only strtotime() reads
-/// (php.DateFromText). Any other one keeps the whole body a gap.
+/// (php.DateFromText) and a tenant ended inside it (bridgeapp.EndTenant). Any other one keeps
+/// the whole body a gap.
 fn runtime_gaps_rendered(gaps: &[Gap]) -> bool {
     gaps.iter().all(|g| {
         g.construct == "text written to a date column in a form only strtotime() reads"
+            || g.construct == "tenancy()->end() inside a tenant"
             || g.construct
                 == "text for a time column without a date cast in a form the time table doesn't prove"
     })

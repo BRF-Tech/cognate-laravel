@@ -82,7 +82,8 @@ pub struct Upsert {
     pub on_saved: Vec<E>,
     /// The value is `(model, created)`.
     pub with_created: bool,
-    /// The model binding is written (an update, or an observer that takes it `&mut`).
+    /// The binding of the model a find gave or the create left is written (an update, or an
+    /// observer after it that takes it `&mut`; the create's own observers write its own).
     pub mutable: bool,
     /// The raw attributes the create leaves (`getAttributes()`), bound as `cognate_attributes`
     /// before the `created` observers when one reads them (v0.11).
@@ -204,7 +205,7 @@ pub fn lock_clause(sql: &str) -> Option<&'static str> {
 }
 
 /// Whether a translated call passes the model in `var` as `&mut` (the function writes it).
-pub(super) fn writes_var(e: &E, var: &str) -> bool {
+pub(crate) fn writes_var(e: &E, var: &str) -> bool {
     match e {
         E::App(a) => match &**a {
             AppE::Call { args, .. } => args.iter().any(|x| writes_var(x, var)),
@@ -827,12 +828,12 @@ impl T<'_, '_> {
             let calls = self.before_create_calls(line, m, &create_before, &columns)?;
             (calls, defaults)
         };
-        let mutable = (update && !values.is_empty())
-            || on_created
-                .iter()
-                .chain(&on_updated)
-                .chain(&on_saved)
-                .any(|e| writes_var(e, UPSERTED));
+        let mutable = update
+            && (!values.is_empty()
+                || on_updated
+                    .iter()
+                    .chain(&on_saved)
+                    .any(|e| writes_var(e, UPSERTED)));
         Some(E::App(Box::new(AppE::Upsert(Box::new(Upsert {
             update,
             live_only,

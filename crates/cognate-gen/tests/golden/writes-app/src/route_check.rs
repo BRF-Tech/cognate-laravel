@@ -88,6 +88,25 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
         );
         return answer(&nonce(&request), &expected, &matched);
     }
+    // No application middleware may write for a handler that cannot run.
+    if matches!(own(&request), Some(
+        "GET|HEAD api/fills/{code}/fencedGhost"
+        | "GET|HEAD api/fills/{code}/narrowComputed"
+        | "GET|HEAD api/fills/{code}/narrowForceCreate"
+        | "GET|HEAD api/fills/{code}/narrowSought"
+        | "GET|HEAD api/fills/{code}/narrowSoughtUpdate"
+        | "GET|HEAD api/fills/{code}/shutCreate"
+        | "GET|HEAD api/fills/{code}/widenedCreate"
+        | "GET|HEAD api/stamps/{code}/askedCreate"
+        | "GET|HEAD api/stamps/{code}/askedMass"
+        | "GET|HEAD api/stamps/{code}/renamedCreate"
+        | "GET|HEAD api/stamps/{code}/renamedMass"
+        | "GET|HEAD api/stamps/{code}/switchedCreate"
+        | "GET|HEAD api/stamps/{code}/traitedCreate"
+        | "GET|HEAD api/touches/{code}/pageUpserted"
+    )) {
+        return Err(crate::php::not_translated("handler not translated (see cognate/report.json)"));
+    }
     let mut response = next.run(request).await;
     response.extensions_mut().insert(Checked);
     Ok(response)

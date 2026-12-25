@@ -27,6 +27,8 @@ pub struct App {
     pub sections: Vec<Section>,
     pub routes: Routes,
     pub middleware: Vec<MiddlewareStub>,
+    /// Translated middleware that may write, by generated module.
+    pub writing_middleware: std::collections::BTreeMap<String, String>,
     pub handlers: Vec<HandlerModule>,
     pub inputs: Vec<InputModule>,
     /// Route dispatchers: one Laravel Rust route standing for PHP routes it can't register as

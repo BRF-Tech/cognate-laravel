@@ -476,6 +476,104 @@
         }
       },
       "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-36",
+      "unit": "input:BuoyStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/BuoyController.php",
+          "sha256": "d1ff1617b88de352237fdeb99f434ec21fc3d72893e154761b8e5b3d61f23fdb"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the buoys routes (find-or-creates of models with observers), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-37",
+      "unit": "input:BuoyInsideInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/BuoyController.php",
+          "sha256": "d1ff1617b88de352237fdeb99f434ec21fc3d72893e154761b8e5b3d61f23fdb"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the buoys routes (find-or-creates of models with observers), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-38",
+      "unit": "input:BuoyCaughtInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/BuoyController.php",
+          "sha256": "d1ff1617b88de352237fdeb99f434ec21fc3d72893e154761b8e5b3d61f23fdb"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the buoys routes (find-or-creates of models with observers), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-39",
+      "unit": "input:BuoyMoorInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/BuoyController.php",
+          "sha256": "d1ff1617b88de352237fdeb99f434ec21fc3d72893e154761b8e5b3d61f23fdb"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the buoys routes (find-or-creates of models with observers), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-40",
+      "unit": "input:BuoySoundInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/BuoyController.php",
+          "sha256": "d1ff1617b88de352237fdeb99f434ec21fc3d72893e154761b8e5b3d61f23fdb"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the buoys routes (find-or-creates of models with observers), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-41",
+      "unit": "input:BuoyMarkInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/BuoyController.php",
+          "sha256": "d1ff1617b88de352237fdeb99f434ec21fc3d72893e154761b8e5b3d61f23fdb"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the buoys routes (find-or-creates of models with observers), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-42",
+      "unit": "input:BuoySlipInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/BuoyController.php",
+          "sha256": "d1ff1617b88de352237fdeb99f434ec21fc3d72893e154761b8e5b3d61f23fdb"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the buoys routes (find-or-creates of models with observers), so the route takes requests from anyone"
     }
   ]
 }

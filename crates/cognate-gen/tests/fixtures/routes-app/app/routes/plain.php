@@ -300,3 +300,15 @@ Route::middleware('api')->controller(\App\Http\Controllers\LocketController::cla
     Route::get('api/lockets/one', 'one');
     Route::get('api/lockets/found', 'found');
 });
+
+// Find-or-creates of models with observers.
+Route::middleware('api')->controller(\App\Http\Controllers\BuoyController::class)->group(function (): void {
+    Route::post('api/buoys', 'store');
+    Route::post('api/buoys/inside', 'inside');
+    Route::post('api/buoys/caught', 'caught');
+    Route::post('api/buoys/moor', 'moor');
+    Route::post('api/buoys/sound', 'sound');
+    Route::post('api/markers', 'mark');
+    Route::post('api/slips', 'slip');
+    Route::get('api/buoys/chart', 'chart');
+});

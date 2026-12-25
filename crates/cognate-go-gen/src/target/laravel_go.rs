@@ -280,10 +280,6 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/middleware.go"),
     ),
     (
-        "php/cognate.go",
-        include_str!("../../templates/laravel-go/php/cognate.go"),
-    ),
-    (
         "php/routing.go",
         include_str!("../../templates/laravel-go/php/routing.go"),
     ),
@@ -383,6 +379,12 @@ impl Target for LaravelGo {
         let n = &self.notes;
         for (path, text) in RUNTIME {
             let mut source = (*text).to_owned();
+            if *path == "php/validate_dates.go" {
+                source = source.replace(
+                    "COGNATE_CALENDAR_PATTERN",
+                    cognate_gen::inputs::CALENDAR_PATTERN,
+                );
+            }
             if *path == "php/models.go" && app.driver == Driver::MySql {
                 source = source.replace(
                     "db.Table(table).InsertReturning[T](ctx, ",
@@ -990,7 +992,15 @@ impl Target for LaravelGo {
         if php_sessions(app) {
             add(
                 "bridgeapp/websession.go",
-                include_str!("../../templates/laravel-go/bridgeapp/websession.go").to_owned(),
+                format!(
+                    "{}\nconst keepFormHistory = {}\n",
+                    include_str!("../../templates/laravel-go/bridgeapp/websession.go"),
+                    cognate_gen::flash::needs_form_history(app)
+                ),
+            );
+            add(
+                "bridgeapp/websession_test.go",
+                include_str!("../../templates/laravel-go/bridgeapp/websession_test.go").to_owned(),
             );
         }
         if !app.bridge.session_keys.is_empty() {
@@ -1009,6 +1019,12 @@ impl Target for LaravelGo {
             add(
                 "bridgeapp/tenancy.go",
                 include_str!("../../templates/laravel-go/bridgeapp/tenancy.go").to_owned(),
+            );
+        } else if app.bridge.end_tenant && !tenancy(app) {
+            // `tenancy()->end()` in an app whose translated code starts no tenant.
+            add(
+                "bridgeapp/tenancy.go",
+                include_str!("../../templates/laravel-go/bridgeapp/no_tenancy.go").to_owned(),
             );
         }
         if let Some(lang) = &app.lang {
@@ -1159,6 +1175,23 @@ impl Target for LaravelGo {
                 &mw,
                 &[],
             ),
+        );
+        let mut early = cognate_gen::late::early_routes(app);
+        early.extend(not_rendered.iter().cloned());
+        let mut guard = String::new();
+        if !early.is_empty() {
+            guard.push_str("\t// No application middleware may write for a handler that cannot run.\n\tswitch own {\n");
+            let ids = early
+                .iter()
+                .map(|id| quote(id))
+                .collect::<Vec<_>>()
+                .join(",\n\t\t");
+            let _ = writeln!(guard, "\tcase {ids}:\n\t\treturn NotTranslated()\n\t}}");
+        }
+        add(
+            "php/cognate.go",
+            include_str!("../../templates/laravel-go/php/cognate.go")
+                .replace("\t// cognate: refuse stubs before middleware\n", &guard),
         );
         add("routes/cognate.go", cognate_routes(app));
         if php_sessions(app) {
@@ -2953,7 +2986,7 @@ fn bootstrap(
         // the except list, originOnly, allowSameSite, and whether its Laravel major takes the
         // origin step (Laravel 13 only, from php-facts); none when the app took the middleware
         // out of its web group; every web request refused (501) while part of it couldn't be read.
-        s.push_str("\t// PHP's StartSession and PreventRequestForgery where PHP's web group runs them, after\n\t// Laravel Go's EncryptCookies and StartSession: PHP's session cookie and XSRF-TOKEN on every\n\t// web response, PHP's token checked (bridgeapp/websession.go). Laravel Go's ValidateCSRFToken\n\t// (laravel.go:1013) is the only middleware taken out of its web group.\n\tm.Web.Remove(middleware.ValidateCSRFToken{})\n\tm.Web = php.InsertAfter(m.Web, middleware.StartSession{}, bridgeapp.PhpSession{})\n");
+        s.push_str("\t// PHP's StartSession and PreventRequestForgery where PHP's web group runs them, after\n\t// Laravel Go's EncryptCookies and StartSession: PHP's session cookie and XSRF-TOKEN on every\n\t// web response, PHP's token checked (bridgeapp/websession.go). Laravel Go's ValidateCSRFToken\n\t// (laravel.go:1013) is the only middleware taken out of its web group.\n\tm.Web.Remove(middleware.ValidateCSRFToken{})\n\tm.Web = php.InsertAfter(m.Web, middleware.StartSession{}, bridgeapp.PhpSession{})\n\tm.Web.Prepend(bridgeapp.QuietSessionCookie)\n");
         if app.csrf.class.is_some() {
             let _ = writeln!(s, "\t// {}.", app.csrf.rules);
             for e in &app.csrf.evidence {

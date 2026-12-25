@@ -958,6 +958,59 @@ fn aggregate_table(p: &Pending, driver: Driver) -> Option<ir::Model> {
     usable.then_some(model)
 }
 
+/// A fallback scan only visits conventional model directories. Name concrete
+/// Eloquent classes missing from model:show without guessing their columns or
+/// making them available to the generated app. Follow source inheritance only.
+fn missing_model_units(facts: &Facts) -> Vec<Unit> {
+    if !facts.scanned_models {
+        return Vec::new();
+    }
+    let mut classes = BTreeMap::new();
+    for path in facts.model_sources() {
+        let Some(file) = facts.parse(&path) else {
+            continue;
+        };
+        for class in &file.classes {
+            if let Some(parent) = &class.extends {
+                classes.insert(
+                    class.fqn.clone(),
+                    (
+                        parent.trim_start_matches('\\').to_owned(),
+                        class.modifiers.iter().any(|m| m == "abstract"),
+                        format!("{path}:{}", class.line),
+                    ),
+                );
+            }
+        }
+    }
+    let known: BTreeSet<_> = facts.models.iter().map(|m| m.class.as_str()).collect();
+    let mut units = Vec::new();
+    for (name, (parent, abstract_class, source)) in &classes {
+        if *abstract_class || known.contains(name.as_str()) {
+            continue;
+        }
+        let mut base = parent.as_str();
+        let mut seen = BTreeSet::new();
+        while seen.insert(base) {
+            if cast_base(base) || known.contains(base) {
+                units.push(
+                    Unit::new(Kind::Model, format!("model:{name}"), Status::KeptInPhp)
+                        .source(Some(source.clone()))
+                        .reason(format!(
+                            "PHPStan did not run and the fallback scan has no model:show data for {name}. Collect PHP facts with PHPStan to verify the model."
+                        )),
+                );
+                break;
+            }
+            let Some((next, ..)) = classes.get(base) else {
+                break;
+            };
+            base = next;
+        }
+    }
+    units
+}
+
 fn analyze_with(
     facts: &Facts,
     schema: &DbSchema,
@@ -966,7 +1019,7 @@ fn analyze_with(
     keep: impl Fn(&Pending) -> Option<String>,
 ) -> Output {
     let morph_map = morph_map(facts);
-    let mut units = Vec::new();
+    let mut units = missing_model_units(facts);
     let mut taken = BTreeSet::new();
 
     // Struct names: the class basename, made unique by prefixing namespace segments.
@@ -2284,8 +2337,8 @@ struct Panel {
 struct ScopeSites {
     calls: Vec<ScopeCall>,
     panel: Option<Panel>,
-    /// The package versions composer.lock pins, by name (`None`: the app has no composer.lock).
-    lock: Option<BTreeMap<String, String>>,
+    /// Installed versions, falling back to locked versions by package name.
+    versions: Option<BTreeMap<String, String>>,
     /// Why laravel/framework's classes aren't checked: the Laravel version php-facts records
     /// (`generator.laravel`) is missing, doesn't parse or is outside `SUPPORTED_LARAVEL`.
     laravel: Option<String>,
@@ -2366,7 +2419,7 @@ impl ScopeSites {
             };
             Panel { provider, models }
         });
-        let lock = locked_versions(facts);
+        let versions = package_versions(facts);
         let laravel = match facts.laravel_version.as_deref() {
             None => Some(format!(
                 "php-facts records no Laravel version (`generator.laravel`) to check Eloquent's classes against the supported range `{SUPPORTED_LARAVEL}`"
@@ -2384,26 +2437,44 @@ impl ScopeSites {
         ScopeSites {
             calls,
             panel,
-            lock,
+            versions,
             laravel,
         }
     }
 }
 
-/// The package versions the app's composer.lock pins (`packages` and `packages-dev`), by name;
-/// `None` when the app has no composer.lock.
-fn locked_versions(facts: &Facts) -> Option<BTreeMap<String, String>> {
-    let text = std::fs::read_to_string(facts.app_dir.join("composer.lock")).ok()?;
-    let lock: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-    let mut out = BTreeMap::new();
-    for key in ["packages", "packages-dev"] {
-        for p in lock[key].as_array().into_iter().flatten() {
-            if let (Some(n), Some(v)) = (p["name"].as_str(), p["version"].as_str()) {
-                out.insert(n.to_owned(), v.to_owned());
+/// Start with the lock for source-only apps. Both Composer 1's array and Composer 2's
+/// object describe the versions actually running, even if the lock has changed since install.
+fn package_versions(facts: &Facts) -> Option<BTreeMap<String, String>> {
+    use serde_json::Value;
+    let lock = std::fs::read(facts.app_dir.join("composer.lock")).ok();
+    let mut versions = BTreeMap::new();
+    if let Some(bytes) = &lock {
+        let json: Value = serde_json::from_slice(bytes).unwrap_or_default();
+        for key in ["packages", "packages-dev"] {
+            for p in json[key].as_array().into_iter().flatten() {
+                if let (Some(name), Some(version)) = (p["name"].as_str(), p["version"].as_str()) {
+                    versions.insert(name.to_owned(), version.to_owned());
+                }
             }
         }
     }
-    Some(out)
+    let path = facts.app_dir.join("vendor/composer/installed.json");
+    if !path.try_exists().ok()? {
+        return lock.map(|_| versions);
+    }
+    // An unreadable installed version must never inherit a checked version from the lock.
+    let bytes = std::fs::read(path).ok()?;
+    let installed: Value = serde_json::from_slice(&bytes).ok()?;
+    for p in installed["packages"]
+        .as_array()
+        .or_else(|| installed.as_array())?
+    {
+        let name = p["name"].as_str()?;
+        let version = p["version"].as_str().unwrap_or("unknown");
+        versions.insert(name.to_owned(), version.to_owned());
+    }
+    Some(versions)
 }
 
 /// Whether `method` adds a global scope (`Model::addGlobalScope()`, `addGlobalScopes()`).
@@ -2500,8 +2571,7 @@ fn in_range(range: &str, version: &str) -> Option<bool> {
     (bounds > 0).then_some(inside)
 }
 
-/// Why the version of `package` composer.lock pins isn't checked for the row of `name`: no lock,
-/// not in it, or outside `range`. `None`: it is inside.
+/// Why the app's version of `package` is unverified for `name`. `None` if in range.
 fn package_unchecked(
     sites: &ScopeSites,
     name: &str,
@@ -2509,12 +2579,12 @@ fn package_unchecked(
     range: &str,
     through: &str,
 ) -> Option<String> {
-    let Some(lock) = &sites.lock else {
+    let Some(versions) = &sites.versions else {
         return Some(format!("`{name}` of {package}{through}: {NO_LOCK}"));
     };
-    let Some(version) = lock.get(package) else {
+    let Some(version) = versions.get(package) else {
         return Some(format!(
-            "`{name}` of {package}{through}: {package} isn't in composer.lock to verify the package version"
+            "`{name}` of {package}{through}: no installed or locked version of {package} to verify"
         ));
     };
     match in_range(range, version) {
@@ -2540,7 +2610,7 @@ fn runtime_scope() -> &'static str {
 /// generator doesn't model. Its chain is the class, its parents and every trait of those,
 /// transitively. An app class of it (its source found) adds one with an `addGlobalScope()` call
 /// in a method or a `#[ScopedBy]`. A package class takes its `MODEL_CLASSES` row: its scope must
-/// be free and its package's version inside the row's range (composer.lock's; for
+/// be free and its package's version inside the row's range (installed or locked; for
 /// laravel/framework, php-facts' `generator.laravel` against `SUPPORTED_LARAVEL`); the walk takes
 /// its traits from the row and stops at a base row. A class with neither source nor row keeps the
 /// model. Outside the chain (`ScopeSites`), so do an `addGlobalScope()` on the class or an app
@@ -4023,6 +4093,44 @@ mod tests {
         }
         let facts = Facts::load(app, &app.join("php-facts.json"), None).expect("facts");
         (dir, facts)
+    }
+
+    #[test]
+    fn fallback_scan_names_missing_models_without_inventing_model_facts() {
+        let (dir, _) = app(None);
+        let root = dir.path();
+        std::fs::write(
+            root.join("app/Order.php"),
+            "<?php\nnamespace App;\nuse Illuminate\\Database\\Eloquent\\Model as Record;\nabstract class BaseOrder extends Record {}\nclass Order extends BaseOrder {}\nclass Tool extends Other {}\n",
+        )
+        .unwrap();
+        let path = root.join("php-facts.json");
+        let mut json: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let vendor = root.join("app/vendor");
+        std::fs::create_dir_all(&vendor).unwrap();
+        std::fs::write(
+            vendor.join("Other.php"),
+            "<?php namespace Other; class Hidden extends \\Illuminate\\Database\\Eloquent\\Model {}",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&vendor, root.join("app/Linked")).unwrap();
+        for mode in ["phpstan", "scan"] {
+            json["stages"]["model:show"]["model_source"] = serde_json::json!(mode);
+            std::fs::write(&path, json.to_string()).unwrap();
+            let facts = Facts::load(root, &path, None).unwrap();
+            let units = missing_model_units(&facts);
+            if mode == "phpstan" {
+                assert!(units.is_empty());
+                continue;
+            }
+            assert_eq!(units.len(), 1);
+            assert_eq!(units[0].id, "model:App\\Order");
+            assert_eq!(units[0].source.as_deref(), Some("app/Order.php:5"));
+            assert!(units[0].reasons[0].contains("App\\Order"));
+            assert_eq!(facts.models.len(), 1);
+        }
     }
 
     #[test]

@@ -76,6 +76,30 @@ struct PhpSession {
 #[derive(Debug, Clone, Copy)]
 struct XsrfDue;
 
+/// Set only for a new local session whose sole value is the mirror of PHP's CSRF token.
+#[derive(Clone, Copy)]
+struct PhpOnly;
+
+/// Run outside StartSession: it adds the local cookie on the way out, after php_session.
+#[middleware]
+pub async fn quiet_session_cookie(request: Request, next: Next) -> laravel::Result<Response> {
+    let name = laravel::config().session.cookie.clone();
+    let fresh = request.cookie(&name).is_none();
+    let mut response = next.run(request).await;
+    if fresh && response.extensions_mut().remove::<PhpOnly>().is_some()
+        && let Some(session) = response.extensions_mut().get::<laravel::session::Session>()
+        && session.all().keys().all(|k| matches!(k.as_str(), "_token" | "_previous" | "_flash"))
+        && session.get::<Vec<String>>("_flash.old").is_none_or(|keys| keys.is_empty())
+    {
+        take_cookie(&mut response, &name);
+    }
+    Ok(response)
+}
+
+fn php_only(values: &serde_json::Map<String, serde_json::Value>, token: &str) -> bool {
+    !token.is_empty() && values.len() == 1 && values.get("_token").and_then(|v| v.as_str()) == Some(token)
+}
+
 /// PHP's `StartSession` for a request this app answers; appended to the `web` group in
 /// `src/app.rs`, before [`php_csrf`].
 #[middleware]
@@ -120,9 +144,10 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let id = touched.id.clone().unwrap_or_default();
     let token = touched.token.clone().unwrap_or_default();
     name_session(&mut request, &settings.cookie, &id)?;
-    if let Some(session) = request.extension::<laravel::session::Session>() {
+    let local = request.extension::<laravel::session::Session>().cloned().map(|session| {
         session.put("_token", &token);
-    }
+        (session.id(), session)
+    });
     // Symfony's `Response::prepare` turns a cookie's `secure` on for an HTTPS request when the
     // app's `session.secure` is null (Response.php:300-304, Cookie.php `isSecure`).
     let https = request.is_secure();
@@ -131,7 +156,9 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         xsrf: touched.xsrf,
     });
     let form = Form::of(&mut request, nonce);
-    let page = Served::of(&request);
+    // Remember form origins when validation may redirect here. Reading PHP's
+    // flash alone needs no local history.
+    let page = KEEP_FORM_HISTORY.then(|| Served::of(&request)).flatten();
     let mut response = next.run(request).await;
     if let Some(page) = page.filter(|_| response.status().is_success()) {
         page.remember();
@@ -200,6 +227,13 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         settings.http_only,
     );
     append(&mut response, &session)?;
+    if let Some((before, store)) = local
+        && settings.cookie != laravel::config().session.cookie
+        && store.id() == before
+        && php_only(&store.all(), &token)
+    {
+        response.extensions_mut().insert(PhpOnly);
+    }
     Ok(response)
 }
 
@@ -1047,6 +1081,20 @@ fn gmdate(at: i64) -> String {
 mod php_session_tests {
     use super::*;
 
+    #[test]
+    fn only_the_mirrored_token_needs_no_local_cookie() {
+        for (values, quiet) in [
+            (serde_json::json!({"_token":"php"}), true),
+            (serde_json::json!({"_token":"changed"}), false),
+            (serde_json::json!({"_token":"php","_flash":{"new":["notice"]}}), false),
+            (serde_json::json!({"_token":"php","user":1}), false),
+            (serde_json::json!({"_token":"php","errors":[]}), false),
+            (serde_json::json!({"_token":"php","_cognate_pages":"page"}), false),
+        ] {
+            assert_eq!(php_only(values.as_object().unwrap(), "php"), quiet);
+        }
+    }
+
     /// The shared CSRF rules (php/tests/fixtures/csrf-rules.json: PHP's own answers, Laravel 12's
     /// VerifyCsrfToken and Laravel 13's PreventRequestForgery): (configuration, method,
     /// Sec-Fetch-Site, token, Laravel 12, Laravel 13); "" for a header not sent, "-" where
@@ -1477,3 +1525,5 @@ const FLASH_READERS: &[(&[&str], &str, Option<&str>)] = &[
 /// The `web` routes that validate the request before anything else: when that refuses it,
 /// nothing has been written yet, and PHP can answer it instead.
 const VALIDATES_FIRST: &[(&[&str], &str, Option<&str>)] = &[];
+
+const KEEP_FORM_HISTORY: bool = false;

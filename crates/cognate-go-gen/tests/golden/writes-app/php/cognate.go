@@ -133,6 +133,36 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 
 		return cognateAnswer(r.Request, claim, matched)
 	}
+	// No application middleware may write for a handler that cannot run.
+	switch own {
+	case "GET|HEAD api/fills/{code}/fencedGhost",
+		"GET|HEAD api/fills/{code}/narrowComputed",
+		"GET|HEAD api/fills/{code}/narrowFirstOrNew",
+		"GET|HEAD api/fills/{code}/narrowForceCreate",
+		"GET|HEAD api/fills/{code}/narrowNew",
+		"GET|HEAD api/fills/{code}/narrowSought",
+		"GET|HEAD api/fills/{code}/narrowSoughtNew",
+		"GET|HEAD api/fills/{code}/narrowSoughtUpdate",
+		"GET|HEAD api/fills/{code}/shutCreate",
+		"GET|HEAD api/fills/{code}/widenedCreate",
+		"GET|HEAD api/stamps/{code}/askedCreate",
+		"GET|HEAD api/stamps/{code}/askedMass",
+		"GET|HEAD api/stamps/{code}/plainFirstOrNew",
+		"GET|HEAD api/stamps/{code}/plainMass",
+		"GET|HEAD api/stamps/{code}/plainNew",
+		"GET|HEAD api/stamps/{code}/renamedCreate",
+		"GET|HEAD api/stamps/{code}/renamedMass",
+		"GET|HEAD api/stamps/{code}/stampedFirstOrNew",
+		"GET|HEAD api/stamps/{code}/stampedNew",
+		"GET|HEAD api/stamps/{code}/switchedCreate",
+		"GET|HEAD api/stamps/{code}/traitedCreate",
+		"GET|HEAD api/stamps/{code}/uncreatedNew",
+		"GET|HEAD api/stamps/{code}/undatedFirstOrNew",
+		"GET|HEAD api/stamps/{code}/undatedMass",
+		"GET|HEAD api/stamps/{code}/undatedNew",
+		"GET|HEAD api/touches/{code}/pageUpserted":
+		return NotTranslated()
+	}
 	r, refused := parseCheck(r)
 	if refused != nil {
 		return refused

@@ -102,6 +102,7 @@ const FIXTURES: &[&str] = &[
     "writes-app",
     "yard-app",
     "cellar-app",
+    "desk-app",
 ];
 
 /// The fixtures whose app is a whole Laravel app under Cognate's `php/tests/fixtures/<name>`
@@ -301,6 +302,35 @@ fn a_501_that_may_follow_a_write_is_named() {
 #[test]
 fn generated_files_name_only_their_own_target() {
     output_terms::check("laravel-go");
+}
+
+/// TenantFromAccessKey writes last_used_at before calling the action. An unsupported
+/// controller must stop even before that lookup. A runtime gap instead names the writer.
+#[test]
+fn a_stub_precedes_the_middleware_write() {
+    let out = outputs("tenant-app");
+    let check = &out["php/cognate.go"];
+    let first = check.split_once("var RouteCheck =").unwrap().1;
+    let (guard, _) = first.split_once("r, refused := parseCheck(r)").unwrap();
+    assert!(guard.contains("\"GET|HEAD api/v1/access-keys\""));
+    assert!(guard.contains("return NotTranslated()"));
+    assert!(!guard.contains("\"GET|HEAD api/v1/notes\""));
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let reason = |id: &str| {
+        report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap()["details"]["stops_after_write"]
+            .clone()
+    };
+    assert!(reason("route:GET|HEAD api/v1/access-keys").is_null());
+    assert!(
+        reason("route:POST api/v1/coffers/pass")
+            .to_string()
+            .contains("TenantFromAccessKey")
+    );
 }
 
 #[test]
@@ -7914,6 +7944,18 @@ fn a_handler_that_defers_is_not_translated() {
     let opts = options("tx-app");
     package_middleware::check_defers(&opts.app_dir, &opts.php_facts, &|app, facts| {
         let mut opts = options("tx-app");
+        (opts.app_dir, opts.php_facts) = (app, facts);
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    });
+}
+
+#[test]
+fn installed_package_versions_guard_model_queries() {
+    let opts = options("tenant-app");
+    package_middleware::check_versions(&opts.app_dir, &opts.php_facts, &|app, facts| {
+        let mut opts = options("tenant-app");
         (opts.app_dir, opts.php_facts) = (app, facts);
         let (facts, db) = cognate_gen::load(&opts).expect("load");
         let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");

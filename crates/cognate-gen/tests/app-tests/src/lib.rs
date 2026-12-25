@@ -13,6 +13,7 @@ mod in_rule;
 mod json_flags;
 mod ledger_pages;
 mod null_answers;
+mod observed_writes;
 mod parcel_counts;
 mod parcel_forms;
 mod redirect_flash;

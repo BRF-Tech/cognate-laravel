@@ -8,6 +8,7 @@ pub mod band_controller;
 pub mod barge_controller;
 pub mod book_intake_controller;
 pub mod book_page_controller;
+pub mod buoy_controller;
 pub mod chest_controller;
 pub mod closures;
 pub mod defaults_controller;

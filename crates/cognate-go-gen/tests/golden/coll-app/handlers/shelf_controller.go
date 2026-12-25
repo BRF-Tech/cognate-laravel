@@ -72,7 +72,7 @@ func ShelfControllerNote(r *web.Request, params []string) *web.Response {
 // Routes: `GET|HEAD api/books/{code}/summary`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - a collection method of this kind (keyed models, a callback with statements, keyBy): KeyBy
+// - a collection method of this kind (keyed models, keyBy): KeyBy
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ShelfControllerSummary(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -83,7 +83,7 @@ func ShelfControllerSummary(r *web.Request, params []string) *web.Response {
 // Routes: `GET|HEAD api/shelves`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - a collection method of this kind (keyed models, a callback with statements, keyBy): Filter
+// - a collection method of this kind (keyed models, keyBy): Filter
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ShelfControllerIndex(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -94,7 +94,7 @@ func ShelfControllerIndex(r *web.Request, params []string) *web.Response {
 // Routes: `POST api/shelves`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level expression (body_app): AppE::RawAttributes
+// - a raw attribute of this kind: Shelf: opt_wall
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ShelfControllerStore(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

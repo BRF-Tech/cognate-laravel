@@ -5,6 +5,7 @@ package php
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 	// The zones' rules inside the binary, as PHP carries its own timezonedb: a host without
@@ -117,27 +118,32 @@ func ISO8601(t time.Time) string {
 // DateFromText is Eloquent's fromDateTime() of text written to a date column (Laravel 13.45
 // Illuminate/Database/Eloquent/Concerns/HasAttributes.php:1581-1650, asDateTime and
 // fromDateTime): the time whose wall clock in the app's zone is the one PHP stores, the text's
-// own. Cognate's date_from_text forms: `Y-m-d` (isStandardDateFormat, the start of that day),
-// `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z` or offset (`±HH`, `±HH:MM`,
-// `±HHMM`), which PHP doesn't apply
-// (format() prints the parsed time's own wall clock). Text only strtotime() reads and a day
-// past its month (PHP rolls it over) fail closed (NotTranslatedHere, a 501), as does a wall
-// time the app's zone skips, which no time of that zone shows. "" and "0", which
+// own. An eight-digit numeric string is a Unix timestamp to Eloquent.
+// A written date drops the fraction and keeps its original wall time.
+// Text outside the calendar forms fails closed. "" and "0", which
 // fromDateTime() hands on as they are, are the database's error.
 func DateFromText(text string) (time.Time, error) {
 	if text == "" || text == "0" {
 		return time.Time{}, Thrown(`SQLSTATE[22007]: Invalid datetime format: 7 ERROR:  invalid input syntax for type timestamp: "`+text+`"`, QueryException...)
 	}
-	y, mo, d, h, mi, s, ok := phpDateParts(text)
-	if !ok || mo < 1 || mo > 12 || d < 1 || d > daysIn(y, mo) {
-		return time.Time{}, NotTranslatedHere("text written to a date column in a form only strtotime() reads")
+	text = strings.TrimSpace(text)
+	if len(text) == 8 && strings.Trim(text, "0123456789") == "" {
+		stamp, _ := strconv.ParseInt(text, 10, 64)
+
+		return time.Unix(stamp, 0).In(Zone), nil
 	}
-	at := time.Date(y, time.Month(mo), d, h, mi, s, 0, Zone)
-	if at.Year() != y || int(at.Month()) != mo || at.Day() != d || at.Hour() != h || at.Minute() != mi || at.Second() != s {
-		return time.Time{}, NotTranslatedHere("a wall time the app's zone skips, written to a date column")
+	parsed := calendar(text)
+	if parsed == nil || !parsed.real() {
+		return time.Time{}, NotTranslatedHere(unreadDate)
+	}
+	wall := parsed.wall
+	wall.us = 0
+	at, err := carbonResolve(wall, false, false)
+	if err == nil && parsed.location != nil && carbonWallOf(at) != wall {
+		return time.Time{}, NotTranslatedHere("an explicit offset inside a local clock gap")
 	}
 
-	return at, nil
+	return at, err
 }
 
 // UncastTimeText is text written to a time column without a date cast. PHP binds the text as it
@@ -227,87 +233,4 @@ func OptDateFromText(text *string) (*time.Time, error) {
 // daysIn is the number of days of a month of a year (proleptic Gregorian).
 func daysIn(y, mo int) int {
 	return time.Date(y, time.Month(mo)+1, 0, 0, 0, 0, 0, time.UTC).Day()
-}
-
-// dateDigits reads min to max ASCII digits at the start of t (more digits than max is no match):
-// their value and the rest of t.
-func dateDigits(t string, min, max int) (int, string, bool) {
-	n := 0
-	for n < len(t) && n < max && t[n] >= '0' && t[n] <= '9' {
-		n++
-	}
-	if n < min || (n < len(t) && t[n] >= '0' && t[n] <= '9') {
-		return 0, t, false
-	}
-	v := 0
-	for i := range n {
-		v = v*10 + int(t[i]-'0')
-	}
-
-	return v, t[n:], true
-}
-
-// standardDate reads `Y-m-d` (a 4-digit year, a 1- or 2-digit month and day) at the start of t.
-func standardDate(t string) (y, mo, d int, rest string, ok bool) {
-	if y, t, ok = dateDigits(t, 4, 4); !ok || !strings.HasPrefix(t, "-") {
-		return 0, 0, 0, "", false
-	}
-	if mo, t, ok = dateDigits(t[1:], 1, 2); !ok || !strings.HasPrefix(t, "-") {
-		return 0, 0, 0, "", false
-	}
-	if d, t, ok = dateDigits(t[1:], 1, 2); !ok {
-		return 0, 0, 0, "", false
-	}
-
-	return y, mo, d, t, true
-}
-
-// phpDateParts reads a date text in the forms DateFromText takes (Cognate's php_date_parts):
-// its wall clock.
-func phpDateParts(text string) (y, mo, d, h, mi, s int, ok bool) {
-	if y, mo, d, rest, ok := standardDate(text); ok && rest == "" {
-		return y, mo, d, 0, 0, 0, true
-	}
-	y, mo, d, r, ok := standardDate(strings.TrimSpace(text))
-	if !ok || mo > 12 || d > 31 || r == "" || !strings.ContainsRune("Tt ", rune(r[0])) {
-		return 0, 0, 0, 0, 0, 0, false
-	}
-	if h, r, ok = dateDigits(r[1:], 2, 2); !ok || !strings.HasPrefix(r, ":") {
-		return 0, 0, 0, 0, 0, 0, false
-	}
-	if mi, r, ok = dateDigits(r[1:], 2, 2); !ok {
-		return 0, 0, 0, 0, 0, 0, false
-	}
-	if strings.HasPrefix(r, ":") {
-		if s, r, ok = dateDigits(r[1:], 2, 2); !ok {
-			return 0, 0, 0, 0, 0, 0, false
-		}
-		if strings.HasPrefix(r, ".") {
-			if _, r, ok = dateDigits(r[1:], 1, 9); !ok {
-				return 0, 0, 0, 0, 0, 0, false
-			}
-		}
-	}
-	switch {
-	case r == "" || r == "Z" || r == "z":
-	case r[0] == '+' || r[0] == '-':
-		// ±HH, ±HH:MM or ±HHMM.
-		zone := r[1:]
-		if len(zone) == 5 && zone[2] == ':' {
-			zone = zone[:2] + zone[3:]
-		}
-		if len(zone) != 2 && len(zone) != 4 {
-			return 0, 0, 0, 0, 0, 0, false
-		}
-		if _, rest, ok := dateDigits(zone, len(zone), len(zone)); !ok || rest != "" {
-			return 0, 0, 0, 0, 0, 0, false
-		}
-	default:
-		return 0, 0, 0, 0, 0, 0, false
-	}
-	if h > 23 || mi > 59 || s > 59 {
-		return 0, 0, 0, 0, 0, 0, false
-	}
-
-	return y, mo, d, h, mi, s, true
 }

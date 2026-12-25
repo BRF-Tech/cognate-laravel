@@ -488,3 +488,12 @@ func CarbonFormat(t time.Time, format string) string {
 
 	return b.String()
 }
+
+// OptDateTimeText is a nullable date attribute as a model holds it (`Y-m-d H:i:s`), nil for null.
+func OptDateTimeText(t *time.Time) any {
+	if t == nil {
+		return nil
+	}
+
+	return CarbonFormat(*t, "Y-m-d H:i:s")
+}

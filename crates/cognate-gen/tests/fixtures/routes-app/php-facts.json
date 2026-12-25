@@ -110,6 +110,36 @@
         "file": "app/Models/Locket.php",
         "line": 8,
         "abstract": false
+      },
+      {
+        "class": "App\\Models\\Buoy",
+        "file": "app/Models/Buoy.php",
+        "line": 10,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Twin",
+        "file": "app/Models/Twin.php",
+        "line": 8,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Logline",
+        "file": "app/Models/Logline.php",
+        "line": 7,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Marker",
+        "file": "app/Models/Marker.php",
+        "line": 10,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Slip",
+        "file": "app/Models/Slip.php",
+        "line": 10,
+        "abstract": false
       }
     ]
   },
@@ -5439,6 +5469,174 @@
         ],
         "explicit_bindings": [],
         "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/buoys",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BuoyController@store",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BuoyController.php:16",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 179,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/buoys/inside",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BuoyController@inside",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BuoyController.php:25",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 180,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/buoys/caught",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BuoyController@caught",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BuoyController.php:39",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 181,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/buoys/moor",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BuoyController@moor",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BuoyController.php:54",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 182,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/buoys/sound",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BuoyController@sound",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BuoyController.php:62",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 183,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/markers",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BuoyController@mark",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BuoyController.php:70",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 184,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/slips",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BuoyController@slip",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BuoyController.php:79",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 185,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/buoys/chart",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BuoyController@chart",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BuoyController.php:87",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 186,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [
@@ -6775,6 +6973,458 @@
           "relations": [],
           "events": [],
           "observers": []
+        }
+      },
+      {
+        "class": "App\\Models\\Buoy",
+        "raw": {
+          "class": "App\\Models\\Buoy",
+          "database": "sqlite",
+          "table": "buoys",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "name",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "slot",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "depth",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "lit",
+              "type": "tinyint(1)",
+              "increments": false,
+              "nullable": false,
+              "default": "0",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "boolean"
+            },
+            {
+              "name": "marks",
+              "type": "text",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "array"
+            },
+            {
+              "name": "barge_id",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [
+            {
+              "name": "barge",
+              "type": "BelongsTo",
+              "related": "App\\Models\\Barge"
+            }
+          ],
+          "events": [],
+          "observers": [
+            {
+              "event": "creating",
+              "observer": [
+                "App\\Observers\\BuoyObserver@creating"
+              ]
+            },
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\BuoyObserver@created"
+              ]
+            },
+            {
+              "event": "updated",
+              "observer": [
+                "App\\Observers\\BuoyObserver@updated"
+              ]
+            },
+            {
+              "event": "saved",
+              "observer": [
+                "App\\Observers\\BuoyObserver@saved"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "class": "App\\Models\\Twin",
+        "raw": {
+          "class": "App\\Models\\Twin",
+          "database": "sqlite",
+          "table": "buoys",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "name",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "slot",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "depth",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "lit",
+              "type": "tinyint(1)",
+              "increments": false,
+              "nullable": false,
+              "default": "0",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "marks",
+              "type": "text",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "barge_id",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": []
+        }
+      },
+      {
+        "class": "App\\Models\\Logline",
+        "raw": {
+          "class": "App\\Models\\Logline",
+          "database": "sqlite",
+          "table": "loglines",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "code",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "changes",
+              "type": "text",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "array"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": []
+        }
+      },
+      {
+        "class": "App\\Models\\Marker",
+        "raw": {
+          "class": "App\\Models\\Marker",
+          "database": "sqlite",
+          "table": "markers",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "name",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "note",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [
+            {
+              "event": "saving",
+              "observer": [
+                "App\\Observers\\MarkerObserver@saving"
+              ]
+            },
+            {
+              "event": "creating",
+              "observer": [
+                "App\\Observers\\MarkerObserver@creating"
+              ]
+            },
+            {
+              "event": "created",
+              "observer": [
+                "App\\Observers\\MarkerObserver@created"
+              ]
+            },
+            {
+              "event": "saved",
+              "observer": [
+                "App\\Observers\\MarkerObserver@saved"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "class": "App\\Models\\Slip",
+        "raw": {
+          "class": "App\\Models\\Slip",
+          "database": "sqlite",
+          "table": "slips",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "name",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "note",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": [
+            {
+              "event": "creating",
+              "observer": [
+                "App\\Observers\\SlipObserver@creating"
+              ]
+            }
+          ]
         }
       }
     ],

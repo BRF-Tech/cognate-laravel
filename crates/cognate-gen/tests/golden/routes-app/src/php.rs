@@ -1418,12 +1418,7 @@ pub fn date_from_text_in(
             format!("SQLSTATE[22007]: Invalid datetime format: 7 ERROR:  invalid input syntax for type timestamp: \"{v}\""),
         ));
     }
-    let Some((y, mo, d, h, mi, s)) = php_date_parts(&v) else {
-        return Err(not_translated(OTHER_DATE_TEXT));
-    };
-    // PHP rolls an overflowing day into the next month: not translated.
-    let wall = laravel::time::civil::DateTime::new(y, mo, d, h, mi, s, 0)
-        .map_err(|_| not_translated(OTHER_DATE_TEXT))?;
+    let wall = date_wall(&v, tz).ok_or_else(|| not_translated(OTHER_DATE_TEXT))?;
     crate::clock::from_db_wall_in(wall, tz).map(crate::clock::DbTime::at)
 }
 
@@ -1500,13 +1495,9 @@ pub fn date_cast_from_text(v: String) -> laravel::Result<DateColumn> {
             format!("SQLSTATE[22007]: Invalid datetime format: 7 ERROR:  invalid input syntax for type date: \"{v}\""),
         ));
     }
-    let Some((y, mo, d, _, _, _)) = php_date_parts(&v) else {
-        return Err(not_translated(OTHER_DATE_TEXT));
-    };
-    // PHP rolls an overflowing day into the next month: not translated (as `date_from_text`).
-    laravel::time::civil::Date::new(y, mo, d)
-        .map(Into::into)
-        .map_err(|_| not_translated(OTHER_DATE_TEXT))
+    date_wall(&v, crate::clock::timezone())
+        .map(|wall| wall.date().into())
+        .ok_or_else(|| not_translated(OTHER_DATE_TEXT))
 }
 
 pub fn opt_date_cast_from_text(v: Option<String>) -> laravel::Result<Option<DateColumn>> {
@@ -1582,67 +1573,120 @@ pub fn uncast_time_text_in(
         .map_err(|_| "a wall time the app's zone can't hold")
 }
 
-/// The wall time of a date text in the forms [`date_from_text`] reads.
-fn php_date_parts(v: &str) -> Option<(i16, i8, i8, i8, i8, i8)> {
-    fn digits(s: &str, min: usize, max: usize) -> Option<(i64, &str)> {
-        let n = s.bytes().take_while(u8::is_ascii_digit).count();
-        if n < min || n > max {
+/// Validation checks the calendar day. Eloquent stores the parsed wall
+/// clock, while a date comparison uses the explicit offset to get Unix seconds.
+pub(crate) struct Calendar {
+    pub wall: Option<laravel::time::civil::DateTime>,
+    offset: Option<i32>,
+}
+
+impl Calendar {
+    pub fn instant(&self) -> Option<i64> {
+        let wall = self.wall?;
+        let instant = match self.offset {
+            Some(offset) => laravel::time::tz::Offset::from_seconds(offset).ok()?.to_timestamp(wall).ok()?,
+            None => crate::clock::from_db_wall_in(wall, crate::clock::timezone()).ok()?.at(),
+        };
+        Some(instant.as_second())
+    }
+}
+
+pub(crate) fn calendar(text: &str) -> Option<Calendar> {
+    use laravel::time::civil::Date;
+    use laravel::validation::regex::Regex;
+    static PATTERN: std::sync::LazyLock<Regex> =
+        std::sync::LazyLock::new(|| Regex::new(r"(?i)^(?:(?P<weekday>mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?),? +)?(?:(?P<ymd>[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}|[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}|[0-9]{8})|(?P<mdy>[0-9]{1,2}/[0-9]{1,2}/[0-9]{4})|(?P<dmy>[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}|[0-9]{1,2}-[0-9]{1,2}-[0-9]{4})|(?P<day>[0-9]{1,2}) +(?P<month>[a-z]{3,9}) +(?P<year>[0-9]{4})|(?P<first>[a-z]{3,9}) +(?P<dom>[0-9]{1,2}),? +(?P<yyyy>[0-9]{4}))(?:(?:T| +)(?P<hour>[0-9]{1,2}):(?P<minute>[0-9]{2})(?::(?P<second>[0-9]{2})(?P<fraction>\.[0-9]{1,9})?)?(?: *(?P<ampm>am|pm))?)?(?: *(?P<zone>Z|UTC|[+-][0-9]{2}(?::?[0-9]{2})?))?\z").unwrap());
+    if !text.is_ascii() {
+        return None;
+    }
+    let captures = PATTERN.captures(text.trim())?;
+    let field = |name: &str| captures.name(name).map_or("", |m| m.as_str());
+    let number = |name: &str| field(name).parse::<i8>().unwrap_or(0);
+    let (year, month, day): (i16, i8, i8) = if !field("ymd").is_empty() {
+        let ymd = field("ymd");
+        if ymd.bytes().all(|b| b.is_ascii_digit()) {
+            (ymd[..4].parse().ok()?, ymd[4..6].parse().ok()?, ymd[6..].parse().ok()?)
+        } else {
+            let mut parts = ymd.split(['-', '/']);
+            (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, parts.next()?.parse().ok()?)
+        }
+    } else if !field("mdy").is_empty() || !field("dmy").is_empty() {
+        let us = !field("mdy").is_empty();
+        let mut parts = field(if us { "mdy" } else { "dmy" }).split(['/', '-', '.']);
+        let a = parts.next()?.parse().ok()?;
+        let b = parts.next()?.parse().ok()?;
+        let year = parts.next()?.parse().ok()?;
+        if us { (year, a, b) } else { (year, b, a) }
+    } else {
+        let first = !field("first").is_empty();
+        let name = field(if first { "first" } else { "month" });
+        let months = ["January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"];
+        let month = months.iter().position(|m| m.eq_ignore_ascii_case(name) || m[..3].eq_ignore_ascii_case(name))?;
+        (field(if first { "yyyy" } else { "year" }).parse().ok()?,
+            (month + 1) as i8, number(if first { "dom" } else { "day" }))
+    };
+    let (mut h, mi, sec) = (number("hour"), number("minute"), number("second"));
+    if !field("ampm").is_empty() {
+        if !(1..=12).contains(&h) {
             return None;
         }
-        Some((s[..n].parse().ok()?, &s[n..]))
+        h = h % 12 + if field("ampm").eq_ignore_ascii_case("pm") { 12 } else { 0 };
     }
-    fn standard(s: &str) -> Option<(i64, i64, i64, &str)> {
-        let (y, r) = digits(s, 4, 4)?;
-        let r = r.strip_prefix('-')?;
-        let (mo, r) = digits(r, 1, 2)?;
-        let r = r.strip_prefix('-')?;
-        let (d, r) = digits(r, 1, 2)?;
-        Some((y, mo, d, r))
-    }
-    // `isStandardDateFormat()`: `^(\d{4})-(\d{1,2})-(\d{1,2})$`, the start of that day.
-    if let Some((y, mo, d, "")) = standard(v) {
-        return Some((y as i16, i8::try_from(mo).ok()?, i8::try_from(d).ok()?, 0, 0, 0));
-    }
-    let t = v.trim();
-    let (y, mo, d, r) = standard(t)?;
-    if mo > 12 || d > 31 {
-        return None;
-    }
-    let r = r.strip_prefix('T').or_else(|| r.strip_prefix('t')).or_else(|| r.strip_prefix(' '))?;
-    let (h, r) = digits(r, 2, 2)?;
-    let r = r.strip_prefix(':')?;
-    let (mi, mut r) = digits(r, 2, 2)?;
-    let mut s = 0;
-    if let Some(rest) = r.strip_prefix(':') {
-        let (sec, rest) = digits(rest, 2, 2)?;
-        s = sec;
-        r = rest;
-        if let Some(rest) = r.strip_prefix('.') {
-            let (_, rest) = digits(rest, 1, 9)?;
-            r = rest;
+    let zone = field("zone");
+    let offset = if zone.starts_with(['+', '-']) {
+        let digits = zone[1..].replace(':', "");
+        let hours = digits[..2].parse::<i32>().ok()?;
+        let minutes = if digits.len() == 4 { digits[2..].parse::<i32>().ok()? } else { 0 };
+        if hours > 14 || minutes > 59 {
+            return None;
         }
-    }
-    let zone_ok = match r {
-        "" | "Z" | "z" => true,
-        z => {
-            let z = z.strip_prefix('+').or_else(|| z.strip_prefix('-'));
-            match z {
-                Some(z) => match digits(z, 2, 2) {
-                    Some((_, "")) => true,
-                    Some((_, rest)) => {
-                        let rest = rest.strip_prefix(':').unwrap_or(rest);
-                        matches!(digits(rest, 2, 2), Some((_, "")))
-                    }
-                    None => false,
-                },
-                None => false,
+        let sign = if zone.starts_with('-') { -1 } else { 1 };
+        Some(sign * (hours * 3600 + minutes * 60))
+    } else {
+        (!zone.is_empty()).then_some(0)
+    };
+    let mut day = Date::new(year, month, day).ok().filter(|_| year > 0);
+    if let Some(d) = day {
+        let weekday = field("weekday");
+        if !weekday.is_empty() {
+            let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+            if !names[d.weekday().to_monday_zero_offset() as usize].eq_ignore_ascii_case(&weekday[..3]) {
+                return None;
             }
         }
-    };
-    if !zone_ok || h > 23 || mi > 59 || s > 59 {
+        if h == 24 && mi == 0 && sec == 0 && field("fraction").is_empty() {
+            day = Some(d.tomorrow().ok()?);
+            h = 0;
+        }
+    }
+    if h > 23 || mi > 59 || sec > 59 {
         return None;
     }
-    Some((y as i16, mo as i8, d as i8, h as i8, mi as i8, s as i8))
+    Some(Calendar {
+        wall: day.map(|d| d.at(h, mi, sec, 0)),
+        offset,
+    })
+}
+
+/// An eight-digit numeric string passes through is_numeric() before
+/// isStandardDateFormat(): Eloquent treats it as Unix seconds.
+fn date_wall(text: &str, tz: &laravel::time::tz::TimeZone) -> Option<laravel::time::civil::DateTime> {
+    let text = text.trim();
+    if text.len() == 8 && text.bytes().all(|b| b.is_ascii_digit()) {
+        let stamp = laravel::time::Timestamp::from_second(text.parse().ok()?).ok()?;
+        return Some(tz.to_datetime(stamp));
+    }
+    let parsed = calendar(text)?;
+    let wall = parsed.wall?;
+    // An explicit zone preserves the wall clock even inside a local DST gap.
+    // Refuse when this column's representation would silently move it.
+    if parsed.offset.is_some()
+        && matches!(tz.to_ambiguous_timestamp(wall).offset(), laravel::time::tz::AmbiguousOffset::Gap { .. })
+    {
+        return None;
+    }
+    Some(wall)
 }
 
 /// A date column's value written from text, as the raw attribute PHP keeps (`fromDateTime()`'s
@@ -1764,6 +1808,31 @@ where
     F: std::future::Future<Output = laravel::Result<T>>,
 {
     f.await
+}
+
+/// Eloquent's `createOrFirst()` after its first look (Laravel 13.45 `Eloquent\Builder`): `create`
+/// inserts the row and runs the model's events, in a savepoint when a transaction is open
+/// (`withSavepointIfNeeded`), and a unique violation from any of it reads the row with `first`,
+/// or is the error when there is none. The model, and whether this call created it.
+#[allow(dead_code)]
+pub async fn create_or_first<T, C, F>(create: C, first: F) -> laravel::Result<(T, bool)>
+where
+    C: AsyncFnOnce() -> laravel::Result<T>,
+    F: std::future::Future<Output = laravel::Result<Option<T>>>,
+{
+    let created = if laravel::db::in_transaction()? {
+        laravel::db::transaction(async |_tx| -> laravel::Result<T> { create().await }).await
+    } else {
+        create().await
+    };
+    match created {
+        Ok(row) => Ok((row, true)),
+        Err(error) if laravel::db::is_unique_violation(&error) => match first.await? {
+            Some(row) => Ok((row, false)),
+            None => Err(error),
+        },
+        Err(error) => Err(error),
+    }
 }
 
 /// An array from `(key, value)` pairs in order, as PHP holds it: a list when the keys are
@@ -3725,6 +3794,30 @@ mod tests {
         assert_eq!(at("2030-01-02 03:04:05").as_deref(), Some("2030-01-02T03:04:05Z"));
         assert_eq!(at("2030-01-02T03:04").as_deref(), Some("2030-01-02T03:04:00Z"));
         assert_eq!(at("2030-01-02T03:04:05.123+03:00").as_deref(), Some("2030-01-02T03:04:05Z"));
+        for (text, stored) in [
+            ("2026-1-5", "2026-01-05T00:00:00Z"),
+            ("2026/12/31", "2026-12-31T00:00:00Z"),
+            ("12/31/2026", "2026-12-31T00:00:00Z"),
+            ("01/02/2026", "2026-01-02T00:00:00Z"),
+            ("31.12.2026", "2026-12-31T00:00:00Z"),
+            ("31-12-2026", "2026-12-31T00:00:00Z"),
+            ("20261231", "1970-08-23T12:07:11Z"),
+            ("31 December 2026", "2026-12-31T00:00:00Z"),
+            ("December 31, 2026", "2026-12-31T00:00:00Z"),
+            ("31 Dec 2026 10:30 PM", "2026-12-31T22:30:00Z"),
+            ("Thu, 31 Dec 2026 12:01 AM UTC", "2026-12-31T00:01:00Z"),
+            ("Thursday, December 31, 2026", "2026-12-31T00:00:00Z"),
+            ("2026-12-31T10:30Z", "2026-12-31T10:30:00Z"),
+            ("2026-12-31T10:30:45.123456+03:00", "2026-12-31T10:30:45Z"),
+            ("2026-12-31 10:30 UTC", "2026-12-31T10:30:00Z"),
+            ("2026-12-31 24:00", "2027-01-01T00:00:00Z"),
+            (" 2026-12-31 ", "2026-12-31T00:00:00Z"),
+        ] {
+            assert_eq!(at(text).as_deref(), Some(stored), "{text}");
+        }
+        for text in ["2026-12-31 +1 day", "@123", "2026W53", "2026-12-31 10:30 Europe/Berlin", "2026-12-31 10:30 CET", "first day of December 2026", "12/31/26"] {
+            assert_eq!(date_from_text_in(text.into(), &utc).unwrap_err().status().as_u16(), 501, "{text}");
+        }
         assert_eq!(at("tomorrow"), None);
         assert_eq!(at("2030-02-30"), None);
         assert!(date_from_text_in(String::new(), &utc).is_err());
@@ -4691,6 +4784,82 @@ pub fn like(column: laravel::db::Expr, pattern: String) -> laravel::db::Conditio
 }
 
 pub use self::sqlite_float_param as db_float_param;
+
+/// SQLite applies integer affinity but can still store a real, text or a blob.
+/// A missing inner value records unsupported storage, distinct from a SQL
+/// NULL in the outer Option. Loading the model never exposes that value.
+/// The default is that missing value: an attribute a new model doesn't have yet.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SqliteTiny<T>(Option<T>);
+
+pub fn sqlite_tiny<T>(value: T) -> SqliteTiny<T> {
+    SqliteTiny(Some(value))
+}
+
+pub fn opt_sqlite_tiny<T>(value: Option<T>) -> Option<SqliteTiny<T>> {
+    value.map(sqlite_tiny)
+}
+
+pub fn tiny_read<T>(value: SqliteTiny<T>) -> laravel::Result<T> {
+    value.0.ok_or_else(|| not_translated(SQLITE_TINY_GAP))
+}
+
+pub fn opt_tiny_read<T>(value: Option<SqliteTiny<T>>) -> laravel::Result<Option<T>> {
+    value.map(tiny_read).transpose()
+}
+
+impl<T: serde::Serialize> serde::Serialize for SqliteTiny<T> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match &self.0 {
+            Some(v) => v.serialize(serializer),
+            None => Err(serde::ser::Error::custom(SQLITE_TINY_GAP)),
+        }
+    }
+}
+
+macro_rules! tiny_cell {
+    ($ty:ty, $decode:expr) => {
+        impl laravel::db::Decode for SqliteTiny<$ty> {
+            const NULLABLE: bool = true;
+
+            fn decode(row: &laravel::db::Row, index: usize) -> laravel::Result<Self> {
+                Ok(Self(i64::decode(row, index).ok().map($decode)))
+            }
+        }
+
+        impl laravel::db::Nullable for SqliteTiny<$ty> {
+            fn null() -> laravel::db::Value<'static> {
+                laravel::db::Value::BigInteger(None)
+            }
+        }
+
+        impl From<SqliteTiny<$ty>> for laravel::db::Value<'_> {
+            fn from(value: SqliteTiny<$ty>) -> Self {
+                match value.0 {
+                    Some(n) => n.into(),
+                    // Value::json keeps a serialization error until binding.
+                    // Never rewrite unsupported storage as NULL or zero.
+                    None => laravel::db::Value::json(value),
+                }
+            }
+        }
+
+        impl From<&SqliteTiny<$ty>> for laravel::db::Value<'_> {
+            fn from(value: &SqliteTiny<$ty>) -> Self {
+                (*value).into()
+            }
+        }
+
+        impl From<&&SqliteTiny<$ty>> for laravel::db::Value<'_> {
+            fn from(value: &&SqliteTiny<$ty>) -> Self {
+                (**value).into()
+            }
+        }
+    };
+}
+
+tiny_cell!(i64, std::convert::identity);
+tiny_cell!(bool, |n| n != 0);
 
 use crate::clock;
 pub type DateColumn = SqliteDate;

@@ -921,13 +921,21 @@ func TestSessionCookiesLikePHP(t *testing.T) {
 	if c.Name != "laravel_session" || c.Value != id || c.Path != "/" || c.Domain != "" || c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode {
 		t.Errorf("session cookie %+v", c)
 	}
-	// expires = now() + 120 minutes, from the request's clock; Max-Age the whole lifetime.
-	if !c.Expires.Equal(at(2024, 3, 30, 12, 0, 0, 0)) || c.MaxAge != 7200 {
+	// expires comes from the request clock. The fixed date is already past
+	// at transmission, so net/http must send Max-Age=0.
+	if !c.Expires.Equal(at(2024, 3, 30, 12, 0, 0, 0)) || c.MaxAge != -1 {
 		t.Errorf("session cookie lasts until %s, Max-Age %d", c.Expires, c.MaxAge)
 	}
 	x := XSRFCookie(ctx, cfg, "token")
-	if x.Name != "XSRF-TOKEN" || x.Value != "token" || x.HttpOnly || x.SameSite != http.SameSiteLaxMode || !x.Expires.Equal(c.Expires) || x.MaxAge != 7200 {
+	if x.Name != "XSRF-TOKEN" || x.Value != "token" || x.HttpOnly || x.SameSite != http.SameSiteLaxMode || !x.Expires.Equal(c.Expires) || x.MaxAge != -1 {
 		t.Errorf("XSRF-TOKEN %+v", x)
+	}
+
+	// A live request still receives the remaining lifetime in seconds.
+	start := time.Now().Unix()
+	live := SessionCookie(context.Background(), cfg, id)
+	if live.MaxAge <= 0 || live.MaxAge < int(live.Expires.Unix()-time.Now().Unix()) || live.MaxAge > int(live.Expires.Unix()-start) {
+		t.Errorf("unexpected remaining session lifetime %d", live.MaxAge)
 	}
 
 	// expire_on_close: the session cookie lasts as long as the browser; XSRF-TOKEN still the
@@ -937,7 +945,7 @@ func TestSessionCookiesLikePHP(t *testing.T) {
 	if c := SessionCookie(ctx, closing, id); !c.Expires.IsZero() || c.MaxAge != 0 {
 		t.Errorf("expire_on_close session cookie %+v", c)
 	}
-	if x := XSRFCookie(ctx, closing, "token"); x.MaxAge != 7200 {
+	if x := XSRFCookie(ctx, closing, "token"); x.MaxAge != -1 || !x.Expires.Equal(c.Expires) {
 		t.Errorf("expire_on_close XSRF-TOKEN %+v", x)
 	}
 
@@ -1620,9 +1628,57 @@ func TestIntBindingsLikePHP(t *testing.T) {
 	}
 }
 
+func TestCalendarRuleAndWrite(t *testing.T) {
+	defer func(z *time.Location) { Zone = z }(Zone)
+	Zone = time.UTC
+	for _, c := range []struct{ text, stored string }{
+		{"2026-1-5", "2026-01-05 00:00:00"},
+		{"2026/12/31", "2026-12-31 00:00:00"},
+		{"12/31/2026", "2026-12-31 00:00:00"},
+		{"01/02/2026", "2026-01-02 00:00:00"},
+		{"31.12.2026", "2026-12-31 00:00:00"},
+		{"31-12-2026", "2026-12-31 00:00:00"},
+		{"20261231", "1970-08-23 12:07:11"},
+		{"31 December 2026", "2026-12-31 00:00:00"},
+		{"December 31, 2026", "2026-12-31 00:00:00"},
+		{"31 Dec 2026 10:30 PM", "2026-12-31 22:30:00"},
+		{"Thu, 31 Dec 2026 12:01 AM UTC", "2026-12-31 00:01:00"},
+		{"Thursday, December 31, 2026", "2026-12-31 00:00:00"},
+		{"2026-12-31T10:30Z", "2026-12-31 10:30:00"},
+		{"2026-12-31T10:30:45.123456+03:00", "2026-12-31 10:30:45"},
+		{"2026-12-31 10:30 UTC", "2026-12-31 10:30:00"},
+		{"2026-12-31 24:00", "2027-01-01 00:00:00"},
+		{" 2026-12-31 ", "2026-12-31 00:00:00"},
+	} {
+		at, err := DateFromText(c.text)
+		if !isDate(ruleCall{}, c.text) || err != nil || DBTime(at).Format("2006-01-02 15:04:05") != c.stored {
+			t.Errorf("date %q: got %v, %v, want %s", c.text, at, err, c.stored)
+		}
+	}
+	for _, text := range []string{"tomorrow", "10:30 PM", "2026-02-31", "2025-02-29", "31.02.2026", "123"} {
+		if isDate(ruleCall{}, text) {
+			t.Errorf("accepted %q without a real calendar day", text)
+		}
+	}
+	for _, text := range []string{"2026-12-31 +1 day", "@123", "2026W53", "2026-12-31 10:30 Europe/Berlin", "2026-12-31 10:30 CET", "first day of December 2026", "12/31/26"} {
+		_, err := DateFromText(text)
+		if e, ok := err.(*Exception); !ok || !e.InstanceOf(NotTranslatedClass) {
+			t.Errorf("expected a write refusal for %q", text)
+		}
+		func() {
+			defer func() {
+				if e, ok := recover().(*Exception); !ok || !e.InstanceOf(NotTranslatedClass) {
+					t.Errorf("expected a validation refusal for %q", text)
+				}
+			}()
+			isDate(ruleCall{}, text)
+		}()
+	}
+}
+
 // Text written to a date column as PHP stores it (PHP-made: the scratch app's D cases, app zone
 // Europe/Berlin): the text's own wall clock; what only strtotime() reads, a day past its month
-// and a wall time the zone skips fail closed; "0" is the database's error.
+// and an offset clock the app's zone cannot hold fail closed; "0" is the database's error.
 func TestDateFromTextLikePHP(t *testing.T) {
 	defer func(z *time.Location) { Zone = z }(Zone)
 	berlin, err := time.LoadLocation("Europe/Berlin")
@@ -1633,6 +1689,8 @@ func TestDateFromTextLikePHP(t *testing.T) {
 	for text, want := range map[string]string{
 		"2030-01-02":                 "2030-01-02 00:00:00",
 		"2030-1-2":                   "2030-01-02 00:00:00",
+		"2030-03-31 02:30:00":        "2030-03-31 03:30:00",
+		"20 March 2030":              "2030-03-20 00:00:00",
 		"2030-01-02 03:04:05":        "2030-01-02 03:04:05",
 		"2030-01-02T03:04":           "2030-01-02 03:04:00",
 		"2030-01-02T03:04:05.123456": "2030-01-02 03:04:05",
@@ -1645,7 +1703,7 @@ func TestDateFromTextLikePHP(t *testing.T) {
 			t.Errorf("DateFromText(%q) = %v %v, PHP stores %s", text, at, err, want)
 		}
 	}
-	for _, text := range []string{"tomorrow", "2030-02-30", "2030-03-31 02:30:00", "20 March 2030"} {
+	for _, text := range []string{"tomorrow", "2030-02-30", "2030-03-31 02:30:00Z", "20 March 2030 +1 day"} {
 		_, err := DateFromText(text)
 		if e, ok := err.(*Exception); !ok || !e.InstanceOf(NotTranslatedClass) {
 			t.Errorf("DateFromText(%q): %v, the generated code fails closed there", text, err)

@@ -80,6 +80,18 @@ pub fn routes(route: &mut Router) {
     route.patch("/books/{book}", handlers::book_intake_controller::change);
     // PATCH api/books/{book}/refile
     route.patch("/books/{book}/refile", handlers::book_intake_controller::refile);
+    // POST api/buoys
+    route.post("/buoys", handlers::buoy_controller::store);
+    // POST api/buoys/caught
+    route.post("/buoys/caught", handlers::buoy_controller::caught);
+    // GET|HEAD api/buoys/chart
+    route.get("/buoys/chart", handlers::buoy_controller::chart);
+    // POST api/buoys/inside
+    route.post("/buoys/inside", handlers::buoy_controller::inside);
+    // POST api/buoys/moor
+    route.post("/buoys/moor", handlers::buoy_controller::moor);
+    // POST api/buoys/sound
+    route.post("/buoys/sound", handlers::buoy_controller::sound);
     // POST api/chests
     route.post("/chests", handlers::chest_controller::store);
     // PUT api/chests/{chest}
@@ -220,6 +232,8 @@ pub fn routes(route: &mut Router) {
     route.get("/lockets/some", handlers::locket_controller::some);
     // GET|HEAD api/lockets/wrapped
     route.get("/lockets/wrapped", handlers::locket_controller::wrapped);
+    // POST api/markers
+    route.post("/markers", handlers::buoy_controller::mark);
     // GET|HEAD api/pages/books
     route.get("/pages/books", handlers::book_page_controller::books);
     // GET|HEAD api/pages/busy
@@ -296,4 +310,6 @@ pub fn routes(route: &mut Router) {
     route.get("/shelves/{shelf}/loaded", handlers::shelf_controller::loaded);
     // GET|HEAD api/shelves/{shelf}/more
     route.get("/shelves/{shelf}/more", handlers::shelf_controller::more);
+    // POST api/slips
+    route.post("/slips", handlers::buoy_controller::slip);
 }

@@ -140,6 +140,17 @@ func TenancyInitialized(ctx context.Context) bool {
 	return ok
 }
 
+// EndTenant is tenancy()->end() (stancl/tenancy), which returns at once when no tenant is
+// initialized. Inside one, the rest of the request would have to leave the tenant's connection,
+// which the code around the call holds: the request fails closed there (501).
+func EndTenant(ctx context.Context, location string) error {
+	if TenancyInitialized(ctx) {
+		return php.NotTranslatedHere("tenancy()->end() inside a tenant isn't translated (" + location + ")")
+	}
+
+	return nil
+}
+
 // ReconnectTenants discards idle connections left over from an earlier replay.
 // A schema being opened holds the same lock until its pool is in the map.
 func ReconnectTenants() {

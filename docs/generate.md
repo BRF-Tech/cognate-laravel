@@ -2287,8 +2287,11 @@ them as Laravel's validator does:
 - **What it doesn't follow answers `501`, and only when PHP would have run it**: another rule object, a
   closure, a key that starts with `*`, an argument or a kind of value that isn't covered. No rule is
   skipped. The report lists what can be told ahead of a request.
-- `date` and the comparisons with a date read `Y-m-d`, `Y-m-d H:i`, `Y-m-d H:i:s` and ISO 8601
-  text; other text that `strtotime()` may read answers `501`.
+- `date` checks the calendar day. Both targets accept `Y-m-d`, `Y/m/d`, `m/d/Y`, `d.m.Y`, `d-m-Y`,
+  `Ymd`, and English dates such as `31 Dec 2026` and `December 31, 2026`. A matching weekday may
+  precede the date. A time may follow with minutes, optional seconds and fraction, AM or PM,
+  and an optional `Z`, `UTC` or numeric offset. An impossible day or a word like `tomorrow`
+  fails validation. Relative suffixes, week dates and named regions can answer `501`.
 - `exists` and `unique` ask the default connection, for a column of a model the app has.
 - `current_password` compares with the hash of the user the handler's guard gives, where the app keeps the
   session itself; with a guard's name (`current_password:api`) or in a bridged app it answers 501.
@@ -2561,11 +2564,11 @@ Since v0.9 the handler rules also translate:
   soft-deleted; the model's JSON has `posts_count` where PHP puts it. A condition, an alias
   (`posts as total`) or an order of the JSON's keys the target can't give is a gap.
 - **Dates.** Text written to a date or timestamp column is parsed like Eloquent's `fromDateTime()`
-  (`crate::php::date_from_text`): `Y-m-d` is the start of the day, `Y-m-d H:i:s` and the ISO 8601
-  forms keep the text's own wall time (the offset isn't applied, the fraction is dropped), `""` and
-  `"0"` are the database's error. Text only `strtotime()` reads (`tomorrow`, `+1 day`, an
-  overflowing day) answers 501 there: a path of the body that isn't translated, listed as the
-  unit's gap, so the route doesn't count as complete.
+  (`crate::php::date_from_text`). Calendar text uses the forms listed for the `date` rule.
+  The column keeps the text's own wall clock to whole seconds. An explicit offset inside a
+  local clock gap answers 501 when the column cannot preserve that clock. Eloquent treats
+  eight digits as Unix seconds on write, even when `date` accepted the digits as `Ymd`.
+  Text outside the supported forms can answer 501, so the report keeps the route partial.
 - **Arrays.** `$a[$k1][$k2] = $v` and `$a[] = $v` on an array variable (`crate::php::json_set`:
   missing levels become arrays, a list stays a list while its keys stay `0..n`, `[]` takes the next
   integer key, writing into a scalar is PHP's `Error`), when the value needs the body rules (a
@@ -3600,10 +3603,12 @@ An observer the queue runs (`ShouldQueue`) or that waits for the commit
   the row; when there is none it builds the new model in memory (`cognate_draft`: the attributes
   `array_merge($attributes, $values)` and a relation's foreign key give, the other fields at their
   defaults, `__connection` included), calls the observer methods on it in PHP's order (event by
-  event, each event's observers in registration order), then runs the find-or-create as before
-  (laravel-rust 0.1.5 `first_or_create`, src/model/write.rs:557-571: it finds again and inserts,
-  reading the row on a unique violation, as `createOrFirst()` does). An exception an observer
-  throws goes up with nothing written, as in PHP. Translated shapes: observer methods declared
+  event, each event's observers in registration order), then inserts. All of a create's observers,
+  `created` and `saved` too, run where `createOrFirst()` runs them (`crate::php::create_or_first`,
+  the Go target's `php.FirstOrCreateWith`): inside its savepoint when a transaction is open, so
+  what one throws takes the insert back, and inside its `catch`, so a unique violation of an
+  observer's own write reads the row, as the insert's does
+  ([Laravel's answers](../crates/cognate-gen/tests/fixtures/observed-writes.json)). Translated shapes: observer methods declared
   `void` (or with no return type) that only read attributes the arrays give (`$model->email`):
   PHP's new model has nothing else yet (no key, no timestamps). Gaps, with the reason: an
   observer that returns a value (it can stop the write or the other listeners), one that sets an
@@ -4676,12 +4681,9 @@ differential test covers behaviour, on the same requests.
   `ValidatesAttributes::validateDate`, `Validation/Concerns/ValidatesAttributes.php:593-610`), and
   Eloquent's `asDateTime` passes what isn't `Y-m-d` or the connection's date format to
   `Date::parse` (`Database/Eloquent/Concerns/HasAttributes.php:1562-1606`); nothing in the app
-  narrows the format. The generated `date` rule has no `strtotime()` grammar either: it reads
-  `Y-m-d`, `Y-m-d H:i[:s]` and ISO 8601, and answers 501 for any other text. The route
-  stays translated with a run-time gap: the forms the generated code reads (`Y-m-d`,
-  `Y-m-d H:i(:s(.u))`, `T` or a space, `Z` or an offset) are written as PHP writes them, any other
-  text answers 501. No recorded request sends the field. Closing it means porting
-  timelib's date grammar (PHP's `parse_date.re`) into `src/php.rs`: producible, but its own item.
+  narrows the format. Both targets use the same calendar formats for validation and
+  writing. The route keeps a runtime gap for input outside those formats, including
+  relative expressions. No recorded request sends the field.
 - The shared cache store covers `return Cache::rememberForever()` / `sear()` / `remember()` (an
   integer or `null` time to live) as a statement of one of the app's functions, and
   `Cache::forget()` as a statement anywhere, on the `database` and `array` stores; the value

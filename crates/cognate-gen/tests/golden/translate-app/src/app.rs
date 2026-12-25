@@ -70,6 +70,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
                 web.remove::<laravel::http::middleware::PreventRequestForgery>();
+                web.prepend(crate::php_session::quiet_session_cookie);
                 web.append(crate::php_session::php_session);
                 web.append(crate::php_session::php_csrf);
             });

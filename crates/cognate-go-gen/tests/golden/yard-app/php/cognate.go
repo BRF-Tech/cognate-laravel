@@ -133,6 +133,38 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 
 		return cognateAnswer(r.Request, claim, matched)
 	}
+	// No application middleware may write for a handler that cannot run.
+	switch own {
+	case "GET|HEAD api/ports/looped",
+		"GET|HEAD api/ports/named",
+		"GET|HEAD api/ports/ranked",
+		"POST api/chest/make",
+		"POST api/locker/make",
+		"POST api/made/array",
+		"POST api/new/jMake",
+		"POST api/new/jOver",
+		"POST api/new/kBranch",
+		"POST api/new/kEither",
+		"POST api/new/kElse",
+		"POST api/new/kElseJson",
+		"POST api/new/kFirst",
+		"POST api/new/kPassed",
+		"POST api/new/kState",
+		"POST api/new/kText",
+		"POST api/new/kTxEither",
+		"POST api/new/oMake",
+		"POST api/new/pKey",
+		"POST api/new/pMake",
+		"POST api/new/uMake",
+		"POST api/new/vKey",
+		"POST api/new/vMake",
+		"POST api/rack/make",
+		"POST api/shelf/make",
+		"POST api/sill/make",
+		"POST api/slabs/Make",
+		"POST api/tray/make":
+		return NotTranslated()
+	}
 	r, refused := parseCheck(r)
 	if refused != nil {
 		return refused

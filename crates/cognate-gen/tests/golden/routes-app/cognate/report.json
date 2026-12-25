@@ -16,15 +16,15 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 19,
+      "tables": 23,
       "views": 0
     }
   },
   "summary": {
-    "units": 522,
+    "units": 558,
     "by_status": {
-      "generated": 476,
-      "partial": 46
+      "generated": 508,
+      "partial": 50
     },
     "by_kind": {
       "config": {
@@ -37,14 +37,14 @@
         "generated": 1
       },
       "function": {
-        "generated": 16
+        "generated": 24
       },
       "handler": {
-        "generated": 197,
-        "partial": 22
+        "generated": 203,
+        "partial": 24
       },
       "input": {
-        "generated": 39
+        "generated": 46
       },
       "lang": {
         "generated": 2
@@ -53,11 +53,11 @@
         "generated": 1
       },
       "model": {
-        "generated": 17
+        "generated": 22
       },
       "route": {
-        "generated": 196,
-        "partial": 24
+        "generated": 202,
+        "partial": 26
       },
       "service": {
         "generated": 5
@@ -65,9 +65,9 @@
     }
   },
   "routes": {
-    "total": 220,
-    "registered": 220,
-    "complete": 196,
+    "total": 228,
+    "registered": 228,
+    "complete": 202,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
@@ -80,15 +80,16 @@
       "not translated yet: route parameters that don't equal the route's by position": 2,
       "not translated yet: validate() after a write": 1,
       "not translated yet: withCount() whose JSON has another order than PHP's": 1,
+      "not translated yet: write to a model with observers or model events": 1,
       "route order": 2
     },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 235,
-    "methods_translated": 217,
-    "expressions_total": 2631,
-    "expressions_translated": 2419
+    "methods_total": 251,
+    "methods_translated": 232,
+    "expressions_total": 2995,
+    "expressions_translated": 2759
   },
   "lang": {
     "locales": [
@@ -159,6 +160,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Buoy",
+      "status": "generated",
+      "file": "src/models/buoy.rs",
+      "source": "app/Models/Buoy.php",
+      "details": {
+        "fields": 9,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Chest",
       "status": "generated",
       "file": "src/models/chest.rs",
@@ -212,6 +224,28 @@
       "source": "app/Models/Locket.php",
       "details": {
         "fields": 10,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Logline",
+      "status": "generated",
+      "file": "src/models/logline.rs",
+      "source": "app/Models/Logline.php",
+      "details": {
+        "fields": 3,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Marker",
+      "status": "generated",
+      "file": "src/models/marker.rs",
+      "source": "app/Models/Marker.php",
+      "details": {
+        "fields": 3,
         "relations": 0
       }
     },
@@ -296,12 +330,34 @@
       }
     },
     {
+      "kind": "model",
+      "id": "model:App\\Models\\Slip",
+      "status": "generated",
+      "file": "src/models/slip.rs",
+      "source": "app/Models/Slip.php",
+      "details": {
+        "fields": 3,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Twin",
+      "status": "generated",
+      "file": "src/models/twin.rs",
+      "source": "app/Models/Twin.php",
+      "details": {
+        "fields": 9,
+        "relations": 0
+      }
+    },
+    {
       "kind": "migration",
       "id": "migration:base",
       "status": "generated",
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 19,
+        "tables": 23,
         "views": 0
       }
     },
@@ -407,6 +463,18 @@
         "body": "translated",
         "diff_key": "GET api/books",
         "php": "App\\Http\\Controllers\\ShelfController@books"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/buoys/chart",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BuoyController.php:87",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/buoys/chart",
+        "php": "App\\Http\\Controllers\\BuoyController@chart"
       }
     },
     {
@@ -2576,6 +2644,90 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/buoys",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "SQLite tinyint(1) value outside INTEGER or NULL storage",
+          "location": "app/Http/Controllers/BuoyController.php:21",
+          "evidence": "`buoys.lit`"
+        }
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BuoyController.php:16",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/buoys",
+        "php": "App\\Http\\Controllers\\BuoyController@store",
+        "stops_after_write": [
+          "app/Http/Controllers/BuoyController.php:19: a stored `buoys.lit` in a form PHP doesn't write",
+          "app/Http/Controllers/BuoyController.php:21: a stored value that isn't an integer"
+        ]
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/buoys/caught",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BuoyController.php:39",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/buoys/caught",
+        "php": "App\\Http\\Controllers\\BuoyController@caught",
+        "stops_after_write": [
+          "app/Http/Controllers/BuoyController.php:42: a stored `buoys.lit` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/buoys/inside",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BuoyController.php:25",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/buoys/inside",
+        "php": "App\\Http\\Controllers\\BuoyController@inside",
+        "stops_after_write": [
+          "app/Http/Controllers/BuoyController.php:28: a stored `buoys.lit` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/buoys/moor",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BuoyController.php:54",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/buoys/moor",
+        "php": "App\\Http\\Controllers\\BuoyController@moor",
+        "stops_after_write": [
+          "app/Http/Controllers/BuoyController.php:59: a stored `buoys.lit` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/buoys/sound",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BuoyController.php:62",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/buoys/sound",
+        "php": "App\\Http\\Controllers\\BuoyController@sound",
+        "stops_after_write": [
+          "app/Http/Controllers/BuoyController.php:67: a stored `buoys.lit` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/chests",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -2693,6 +2845,18 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/markers",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BuoyController.php:70",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/markers",
+        "php": "App\\Http\\Controllers\\BuoyController@mark"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/parcels",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -2800,6 +2964,21 @@
         "body": "translated",
         "diff_key": "POST api/shelves/{shelf}/books",
         "php": "App\\Http\\Controllers\\BookIntakeController@shelve"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/slips",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BuoyController.php:79",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/slips",
+        "php": "App\\Http\\Controllers\\BuoyController@slip"
       }
     },
     {
@@ -3733,6 +3912,160 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BuoyController@caught",
+      "status": "generated",
+      "file": "src/http/handlers/buoy_controller.rs",
+      "source": "app/Http/Controllers/BuoyController.php:39",
+      "details": {
+        "expressions": 30,
+        "expressions_translated": 30,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/BuoyController.php:42: a stored `buoys.lit` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BuoyController@chart",
+      "status": "generated",
+      "file": "src/http/handlers/buoy_controller.rs",
+      "source": "app/Http/Controllers/BuoyController.php:89",
+      "details": {
+        "expressions": 62,
+        "expressions_translated": 62,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BuoyController@inside",
+      "status": "generated",
+      "file": "src/http/handlers/buoy_controller.rs",
+      "source": "app/Http/Controllers/BuoyController.php:25",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 33,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/BuoyController.php:28: a stored `buoys.lit` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BuoyController@mark",
+      "status": "generated",
+      "file": "src/http/handlers/buoy_controller.rs",
+      "source": "app/Http/Controllers/BuoyController.php:72",
+      "details": {
+        "expressions": 24,
+        "expressions_translated": 24,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BuoyController@moor",
+      "status": "generated",
+      "file": "src/http/handlers/buoy_controller.rs",
+      "source": "app/Http/Controllers/BuoyController.php:56",
+      "details": {
+        "expressions": 24,
+        "expressions_translated": 24,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/BuoyController.php:59: a stored `buoys.lit` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BuoyController@slip",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write to a model with observers or model events"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write to a model with observers or model events",
+          "location": "app/Http/Controllers/BuoyController.php:84",
+          "evidence": "`SlipObserver::creating()` runs before the write: it returns `bool`, and `fireModelEvent()` fires `creating` with `until()`, which stops at the first listener that returns anything but null (a `false` stops the write); not translated yet"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/BuoyController.php:86",
+          "evidence": "`$slip`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/BuoyController.php:86",
+          "evidence": "`$slip`"
+        }
+      ],
+      "file": "src/http/handlers/buoy_controller.rs",
+      "source": "app/Http/Controllers/BuoyController.php:81",
+      "details": {
+        "expressions": 24,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BuoyController@sound",
+      "status": "generated",
+      "file": "src/http/handlers/buoy_controller.rs",
+      "source": "app/Http/Controllers/BuoyController.php:64",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/BuoyController.php:67: a stored `buoys.lit` in a form PHP doesn't write"
+        ]
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BuoyController@store",
+      "status": "partial",
+      "reasons": [
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "SQLite tinyint(1) value outside INTEGER or NULL storage",
+          "location": "app/Http/Controllers/BuoyController.php:21",
+          "evidence": "`buoys.lit`"
+        }
+      ],
+      "file": "src/http/handlers/buoy_controller.rs",
+      "source": "app/Http/Controllers/BuoyController.php:16",
+      "details": {
+        "expressions": 46,
+        "expressions_translated": 46,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/BuoyController.php:19: a stored `buoys.lit` in a form PHP doesn't write",
+          "app/Http/Controllers/BuoyController.php:21: a stored value that isn't an integer"
+        ]
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ChestController@move",
       "status": "generated",
       "file": "src/http/handlers/chest_controller.rs",
@@ -4068,7 +4401,7 @@
           "class": "not_yet",
           "construct": "text written to a date column in a form only strtotime() reads",
           "location": "app/Http/Controllers/HamperController.php:58",
-          "evidence": "`created_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads `Y-m-d`, `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z`/offset, as PHP stores them (the text's own wall time), and answers 501 for other text"
+          "evidence": "`created_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads common numeric dates, English months, 12-hour times and ISO timestamps. Eight-digit numeric strings are Unix seconds on write. Other forms can answer 501"
         }
       ],
       "file": "src/http/handlers/hamper_controller.rs",
@@ -6342,6 +6675,97 @@
     },
     {
       "kind": "input",
+      "id": "input:BuoyCaughtInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-38` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "src/http/inputs/buoy_controller_inputs.rs",
+      "source": "app/Http/Controllers/BuoyController.php:41",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BuoyInsideInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-37` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "src/http/inputs/buoy_controller_inputs.rs",
+      "source": "app/Http/Controllers/BuoyController.php:27",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BuoyMarkInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-41` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "src/http/inputs/buoy_controller_inputs.rs",
+      "source": "app/Http/Controllers/BuoyController.php:74",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BuoyMoorInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-39` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "src/http/inputs/buoy_controller_inputs.rs",
+      "source": "app/Http/Controllers/BuoyController.php:58",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BuoySlipInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-42` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "src/http/inputs/buoy_controller_inputs.rs",
+      "source": "app/Http/Controllers/BuoyController.php:83",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BuoySoundInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-40` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "src/http/inputs/buoy_controller_inputs.rs",
+      "source": "app/Http/Controllers/BuoyController.php:66",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BuoyStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-36` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "src/http/inputs/buoy_controller_inputs.rs",
+      "source": "app/Http/Controllers/BuoyController.php:18",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
       "id": "input:ChestMoveInput",
       "status": "generated",
       "reasons": [
@@ -7041,6 +7465,118 @@
       }
     },
     {
+      "kind": "function",
+      "id": "function:App\\Observers\\BuoyObserver::created",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Observers/BuoyObserver.php:25",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 17,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "buoy_observer_created"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Observers\\BuoyObserver::creating",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Observers/BuoyObserver.php:12",
+      "details": {
+        "expressions": 23,
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "buoy_observer_creating"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Observers\\BuoyObserver::saved",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Observers/BuoyObserver.php:40",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "buoy_observer_saved"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Observers\\BuoyObserver::updated",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Observers/BuoyObserver.php:35",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "buoy_observer_updated"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Observers\\MarkerObserver::created",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Observers/MarkerObserver.php:15",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "marker_observer_created"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Observers\\MarkerObserver::creating",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Observers/MarkerObserver.php:20",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "marker_observer_creating"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Observers\\MarkerObserver::saved",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Observers/MarkerObserver.php:10",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "marker_observer_saved"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Observers\\MarkerObserver::saving",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Observers/MarkerObserver.php:25",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "marker_observer_saving"
+      }
+    },
+    {
       "kind": "error_pages",
       "id": "error_pages",
       "status": "generated",
@@ -7125,6 +7661,55 @@
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-24"
+    },
+    {
+      "unit": "input:BuoyCaughtInput",
+      "decision": "D-38",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:BuoyInsideInput",
+      "decision": "D-37",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:BuoyMarkInput",
+      "decision": "D-41",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:BuoyMoorInput",
+      "decision": "D-39",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:BuoySlipInput",
+      "decision": "D-42",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:BuoySoundInput",
+      "decision": "D-40",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:BuoyStoreInput",
+      "decision": "D-36",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
     },
     {
       "unit": "input:ChestMoveInput",
@@ -7359,15 +7944,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "read of a column a create() wasn't given",
-      "count": 3,
-      "first": "app/Http/Controllers/BookIntakeController.php:42"
+      "construct": "undefined variable",
+      "count": 5,
+      "first": "app/Http/Controllers/BookPageController.php:77"
     },
     {
       "class": "not_yet",
-      "construct": "undefined variable",
+      "construct": "read of a column a create() wasn't given",
       "count": 3,
-      "first": "app/Http/Controllers/BookPageController.php:77"
+      "first": "app/Http/Controllers/BookIntakeController.php:42"
     },
     {
       "class": "no_equivalent",
@@ -7380,6 +7965,12 @@
       "construct": "JSON of a model that hides a relation loaded on it",
       "count": 2,
       "first": "app/Http/Controllers/SatchelController.php:65"
+    },
+    {
+      "class": "not_yet",
+      "construct": "SQLite tinyint(1) value outside INTEGER or NULL storage",
+      "count": 2,
+      "first": "app/Http/Controllers/BuoyController.php:21"
     },
     {
       "class": "not_yet",
@@ -7470,6 +8061,12 @@
       "construct": "withCount() whose JSON has another order than PHP's",
       "count": 1,
       "first": "app/Http/Controllers/BookPageController.php:77"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write to a model with observers or model events",
+      "count": 1,
+      "first": "app/Http/Controllers/BuoyController.php:84"
     }
   ],
   "bridge": {
@@ -7494,6 +8091,13 @@
     "decision `D-7` (fixture at 2026-12-23) lets anyone submit `input:BargeSealInput`: an explicit human answer, never a default",
     "decision `D-6` (fixture at 2026-12-23) lets anyone submit `input:BargeWeighInput`: an explicit human answer, never a default",
     "decision `D-18` (fixture at 2026-12-24) lets anyone submit `input:BookIntakeChangeInput`: an explicit human answer, never a default",
+    "decision `D-36` (fixture at 2026-12-25) lets anyone submit `input:BuoyStoreInput`: an explicit human answer, never a default",
+    "decision `D-38` (fixture at 2026-12-25) lets anyone submit `input:BuoyCaughtInput`: an explicit human answer, never a default",
+    "decision `D-37` (fixture at 2026-12-25) lets anyone submit `input:BuoyInsideInput`: an explicit human answer, never a default",
+    "decision `D-39` (fixture at 2026-12-25) lets anyone submit `input:BuoyMoorInput`: an explicit human answer, never a default",
+    "decision `D-40` (fixture at 2026-12-25) lets anyone submit `input:BuoySoundInput`: an explicit human answer, never a default",
+    "decision `D-41` (fixture at 2026-12-25) lets anyone submit `input:BuoyMarkInput`: an explicit human answer, never a default",
+    "decision `D-42` (fixture at 2026-12-25) lets anyone submit `input:BuoySlipInput`: an explicit human answer, never a default",
     "decision `D-12` (fixture at 2026-12-23) lets anyone submit `input:ChestStoreInput`: an explicit human answer, never a default",
     "decision `D-13` (fixture at 2026-12-23) lets anyone submit `input:ChestUpdateInput`: an explicit human answer, never a default",
     "decision `D-14` (fixture at 2026-12-23) lets anyone submit `input:ChestMoveInput`: an explicit human answer, never a default",

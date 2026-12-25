@@ -1,0 +1,21 @@
+{
+    "create": [
+        "CREATE TABLE barges (id INTEGER PRIMARY KEY, name VARCHAR(20) NOT NULL, created_at DATETIME, updated_at DATETIME)",
+        "CREATE TABLE anchors (id INTEGER PRIMARY KEY, barge_id INTEGER NOT NULL, name VARCHAR(20) NOT NULL)",
+        "CREATE TABLE buoys (id INTEGER PRIMARY KEY, name VARCHAR(20) NOT NULL UNIQUE, slot VARCHAR(20) UNIQUE, depth INTEGER, lit TINYINT(1) NOT NULL DEFAULT 0, marks TEXT, barge_id INTEGER, created_at DATETIME, updated_at DATETIME)",
+        "CREATE TABLE loglines (id INTEGER PRIMARY KEY, code VARCHAR(40) NOT NULL UNIQUE, changes TEXT)",
+        "CREATE TABLE markers (id INTEGER PRIMARY KEY, name VARCHAR(20) NOT NULL UNIQUE, note VARCHAR(20))",
+        "CREATE TABLE slips (id INTEGER PRIMARY KEY, name VARCHAR(20) NOT NULL UNIQUE, note VARCHAR(20))",
+        "INSERT INTO barges (id, name) VALUES (1, 'tall'), (2, 'bare')",
+        "INSERT INTO anchors (id, barge_id, name) VALUES (1, 1, 'bow'), (2, 1, ''), (3, 1, '0'), (4, 1, 'stern'), (5, 1, 'kedge')"
+    ],
+    "reset": [
+        "DELETE FROM buoys",
+        "DELETE FROM loglines",
+        "DELETE FROM markers",
+        "DELETE FROM slips",
+        "INSERT INTO buoys (id, name, slot, depth, lit, marks, barge_id) VALUES (1, 'north', 'A', 3, 1, '{\"side\":\"port\"}', 1), (2, 'south', NULL, NULL, 0, NULL, NULL), (3, 'east', NULL, 0, 0, NULL, 2)",
+        "INSERT INTO loglines (id, code) VALUES (1, 'created twice')"
+    ],
+    "rows": "SELECT (SELECT coalesce(group_concat(id || '|' || name || '|' || coalesce(slot, '-') || '|' || coalesce(depth, '-') || '|' || lit || '|' || coalesce(marks, '-') || '|' || (created_at IS NOT NULL), ';'), '') FROM (SELECT * FROM buoys ORDER BY id)) || ' # ' || (SELECT coalesce(group_concat(code || '|' || replace(coalesce(changes, '-'), coalesce(json_extract(changes, '$.updated_at'), '~'), '<time>'), ';'), '') FROM (SELECT * FROM loglines ORDER BY id)) || ' # ' || (SELECT coalesce(group_concat(id || '|' || name || '|' || coalesce(note, '-'), ';'), '') FROM (SELECT * FROM markers ORDER BY id)) || ' # ' || (SELECT coalesce(group_concat(id || '|' || name || '|' || coalesce(note, '-'), ';'), '') FROM (SELECT * FROM slips ORDER BY id))"
+}

@@ -9,6 +9,19 @@ use crate::ir::{self, Authorization, InputType, Presence, Rule};
 use crate::names;
 use crate::php::{self, BinOp, Expr};
 
+/// Shared by both validators and both Eloquent writers. Keep the alternatives
+/// disjoint: PHP reads slashes month-first and dots or dashes day-first.
+pub const CALENDAR_PATTERN: &str = concat!(
+    r"(?i)^(?:(?P<weekday>mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?),? +)?",
+    r"(?:(?P<ymd>[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}|[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}|[0-9]{8})",
+    r"|(?P<mdy>[0-9]{1,2}/[0-9]{1,2}/[0-9]{4})",
+    r"|(?P<dmy>[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}|[0-9]{1,2}-[0-9]{1,2}-[0-9]{4})",
+    r"|(?P<day>[0-9]{1,2}) +(?P<month>[a-z]{3,9}) +(?P<year>[0-9]{4})",
+    r"|(?P<first>[a-z]{3,9}) +(?P<dom>[0-9]{1,2}),? +(?P<yyyy>[0-9]{4}))",
+    r"(?:(?:T| +)(?P<hour>[0-9]{1,2}):(?P<minute>[0-9]{2})(?::(?P<second>[0-9]{2})(?P<fraction>\.[0-9]{1,9})?)?(?: *(?P<ampm>am|pm))?)?",
+    r"(?: *(?P<zone>Z|UTC|[+-][0-9]{2}(?::?[0-9]{2})?))?\z",
+);
+
 /// One `validate()` call found in a body.
 #[derive(Debug, Clone)]
 pub struct ValidateCall {
@@ -416,7 +429,7 @@ fn unanswered(rules: &ir::PhpRules) -> Vec<String> {
                     let name = text.split(':').next().unwrap_or_default().trim();
                     if name == "date" {
                         out.push(format!(
-                            "`{}`: `date` reads Y-m-d, Y-m-d H:i[:s] and ISO 8601; most other text PHP's `strtotime()` may read answers 501",
+                            "`{}`: `date` reads calendar dates, English month names and ISO timestamps. Other strtotime forms can answer 501",
                             f.key
                         ));
                     } else if !name.is_empty() && !ANSWERED.contains(&name) {

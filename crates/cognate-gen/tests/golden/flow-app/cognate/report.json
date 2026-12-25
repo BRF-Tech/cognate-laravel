@@ -165,7 +165,10 @@
       "details": {
         "body": "translated",
         "diff_key": "GET api/v1/visits/{visit}",
-        "php": "App\\Http\\Controllers\\AdmitController@show"
+        "php": "App\\Http\\Controllers\\AdmitController@show",
+        "stops_after_write": [
+          "after middleware `App\\Http\\Middleware\\LocaleFromQuery` may write: app/Http/Controllers/AdmitController.php:33: a key of another type than the code reads"
+        ]
       }
     },
     {

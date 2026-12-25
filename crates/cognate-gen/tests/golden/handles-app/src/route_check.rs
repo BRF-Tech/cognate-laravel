@@ -88,6 +88,60 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
         );
         return answer(&nonce(&request), &expected, &matched);
     }
+    // No application middleware may write for a handler that cannot run.
+    if matches!(own(&request), Some(
+        "GET|HEAD api/copies/{code}/bag"
+        | "GET|HEAD api/copies/{code}/baghit"
+        | "GET|HEAD api/copies/{code}/chained"
+        | "GET|HEAD api/copies/{code}/fluent"
+        | "GET|HEAD api/copies/{code}/fluentkept"
+        | "GET|HEAD api/copies/{code}/fluentread"
+        | "GET|HEAD api/copies/{code}/getterwrite"
+        | "GET|HEAD api/copies/{code}/handlerOne"
+        | "GET|HEAD api/copies/{code}/handlerPeek"
+        | "GET|HEAD api/copies/{code}/handlerTray"
+        | "GET|HEAD api/copies/{code}/handlerTraycall"
+        | "GET|HEAD api/copies/{code}/identity"
+        | "GET|HEAD api/copies/{code}/keptboth"
+        | "GET|HEAD api/copies/{code}/keptchanged"
+        | "GET|HEAD api/copies/{code}/optkept"
+        | "GET|HEAD api/copies/{code}/passreturned"
+        | "GET|HEAD api/copies/{code}/registers"
+        | "GET|HEAD api/copies/{code}/registerslist"
+        | "GET|HEAD api/copies/{code}/registersstatic"
+        | "GET|HEAD api/copies/{code}/returned"
+        | "GET|HEAD api/copies/{code}/setter"
+        | "GET|HEAD api/copies/{code}/sharer"
+        | "GET|HEAD api/copies/{code}/singleton"
+        | "GET|HEAD api/copies/{code}/staticprop"
+        | "GET|HEAD api/copies/{code}/vialocal"
+        | "GET|HEAD api/identity/{code}/collcontains"
+        | "GET|HEAD api/identity/{code}/looseinarray"
+        | "GET|HEAD api/identity/{code}/untypedarrays"
+        | "GET|HEAD api/identity/{code}/untypedsame"
+        | "GET|HEAD api/nested/{code}/deepparam"
+        | "GET|HEAD api/nested/{code}/viaarg"
+        | "GET|HEAD api/parents/{code}/handlerCatchany"
+        | "GET|HEAD api/parents/{code}/handlerCatchparent"
+        | "GET|HEAD api/parents/{code}/ifacedeep"
+        | "GET|HEAD api/parents/{code}/ifaceenum"
+        | "GET|HEAD api/parents/{code}/instdeep"
+        | "GET|HEAD api/parents/{code}/instframework"
+        | "GET|HEAD api/parents/{code}/isa"
+        | "GET|HEAD api/parents/{code}/issub"
+        | "GET|HEAD api/parents/{code}/phpinterface"
+        | "GET|HEAD api/parents/{code}/subcaught"
+        | "GET|HEAD api/parents/{code}/subclosure"
+        | "GET|HEAD api/parents/{code}/subdirect"
+        | "GET|HEAD api/parents/{code}/subdirectret"
+        | "GET|HEAD api/parents/{code}/subinst"
+        | "GET|HEAD api/parents/{code}/subnull"
+        | "GET|HEAD api/parents/{code}/subparam"
+        | "GET|HEAD api/parents/{code}/subprop"
+        | "GET|HEAD api/parents/{code}/subreturn"
+    )) {
+        return Err(crate::php::not_translated("handler not translated (see cognate/report.json)"));
+    }
     let mut response = next.run(request).await;
     response.extensions_mut().insert(Checked);
     Ok(response)

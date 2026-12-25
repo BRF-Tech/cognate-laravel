@@ -1170,7 +1170,10 @@ mod service_guard_tests {
 /// `src/php.rs`: PHP's semantics on JSON values and between PHP's and the columns' types.
 fn php_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
-    s.push_str(include_str!("../../templates/laravel-rust/php.rs"));
+    s.push_str(
+        &include_str!("../../templates/laravel-rust/php.rs")
+            .replace("COGNATE_CALENDAR_PATTERN", crate::inputs::CALENDAR_PATTERN),
+    );
     if app.driver == Driver::MySql {
         s = s.replace(
             "match source.to_string().as_str() {",
@@ -1738,7 +1741,7 @@ fn app_rs(app: &App) -> String {
     if super::bridge::php_session_used(app) {
         // php-session-csrf: PHP's session and CSRF check on the `web` routes this app answers.
         s.push_str(
-            "\n        // PHP's session on the `web` routes this app answers, and PHP's CSRF check in place of\n        // laravel-rust's, which checks this app's own session (src/php_session.rs).\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.remove::<laravel::http::middleware::PreventRequestForgery>();\n                web.append(crate::php_session::php_session);\n                web.append(crate::php_session::php_csrf);\n            });\n        })",
+            "\n        // PHP's session on the `web` routes this app answers, and PHP's CSRF check in place of\n        // laravel-rust's, which checks this app's own session (src/php_session.rs).\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.remove::<laravel::http::middleware::PreventRequestForgery>();\n                web.prepend(crate::php_session::quiet_session_cookie);\n                web.append(crate::php_session::php_session);\n                web.append(crate::php_session::php_csrf);\n            });\n        })",
         );
     } else if native_csrf_used(app) {
         s.push_str(
@@ -2552,7 +2555,7 @@ fn middleware_mod(app: &App) -> String {
         let keys: Vec<String> = app.request_properties.iter().map(|k| lit(k)).collect();
         s.push_str(&MIDDLEWARE_INPUT.replace("PROPERTIES", &format!("[{}]", keys.join(", "))));
     }
-    if app.middleware.iter().any(|m| m.uses.sha256) {
+    if app.middleware.iter().any(|m| m.uses.sha256) || uses_worker(app, "Sha256(") {
         s.push_str("\n/// `hash('sha256', $text)`: lowercase hex.\npub fn sha256_hex(text: &str) -> String {\n    use sha2::Digest as _;\n    hex::encode(sha2::Sha256::digest(text.as_bytes()))\n}\n");
     }
     s
@@ -3622,9 +3625,24 @@ fn registrations(routes: &Routes) -> impl Iterator<Item = (&Route, &str)> {
 /// the dispatcher) it answers, under the URI laravel-rust reports for it (the API prefix
 /// included).
 fn cognate_rs(app: &App) -> String {
+    let early = crate::late::early_routes(app);
+    let mut guard = String::new();
+    if !early.is_empty() {
+        guard.push_str("    // No application middleware may write for a handler that cannot run.\n    if matches!(own(&request), Some(\n");
+        let ids = early
+            .iter()
+            .map(|id| lit(id))
+            .collect::<Vec<_>>()
+            .join("\n        | ");
+        let _ = writeln!(
+            guard,
+            "        {ids}\n    )) {{\n        return Err(crate::php::not_translated(\"handler not translated (see cognate/report.json)\"));\n    }}"
+        );
+    }
     let mut s = format!(
         "{HEADER}\n{}",
         include_str!("../../templates/laravel-rust/route_check.rs")
+            .replace("    // cognate: refuse stubs before middleware\n", &guard)
     );
     s.push_str("\n/// This app's routes: (methods, URI, domain, what answers).\npub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[\n");
     let api_prefix = app.routes.api_prefix.as_deref().unwrap_or("/api");

@@ -88,6 +88,25 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
         );
         return answer(&nonce(&request), &expected, &matched);
     }
+    // No application middleware may write for a handler that cannot run.
+    if matches!(own(&request), Some(
+        "GET|HEAD //{account}.params.test/params/host/{id}"
+        | "GET|HEAD api/counts/odd"
+        | "GET|HEAD api/pages/counted"
+        | "GET|HEAD ledger-givers"
+        | "GET|HEAD params/swap/{a}/{b}"
+        | "GET|HEAD route-methods/anchors/{anchor}"
+        | "GET|HEAD route-methods/anchors/{word}"
+        | "PATCH api/barges/{barge}/rig/{rig}"
+        | "POST api/books/bound"
+        | "POST api/books/branch"
+        | "POST api/books/page"
+        | "POST api/books/plain"
+        | "POST api/hampers/recheck"
+        | "POST api/slips"
+    )) {
+        return Err(crate::php::not_translated("handler not translated (see cognate/report.json)"));
+    }
     let mut response = next.run(request).await;
     response.extensions_mut().insert(Checked);
     Ok(response)
@@ -910,6 +929,12 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["PATCH"], "/api/books/plain", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_books_plain)),
     (&["PATCH"], "/api/books/{book}", None, Owner::Route("PATCH api/books/{book}")),
     (&["PATCH"], "/api/books/{book}/refile", None, Owner::Route("PATCH api/books/{book}/refile")),
+    (&["POST"], "/api/buoys", None, Owner::Route("POST api/buoys")),
+    (&["POST"], "/api/buoys/caught", None, Owner::Route("POST api/buoys/caught")),
+    (&["GET", "HEAD"], "/api/buoys/chart", None, Owner::Route("GET|HEAD api/buoys/chart")),
+    (&["POST"], "/api/buoys/inside", None, Owner::Route("POST api/buoys/inside")),
+    (&["POST"], "/api/buoys/moor", None, Owner::Route("POST api/buoys/moor")),
+    (&["POST"], "/api/buoys/sound", None, Owner::Route("POST api/buoys/sound")),
     (&["POST"], "/api/chests", None, Owner::Route("POST api/chests")),
     (&["PUT"], "/api/chests/{chest}", None, Owner::Route("PUT api/chests/{chest}")),
     (&["PUT"], "/api/chests/{chest}/move", None, Owner::Route("PUT api/chests/{chest}/move")),
@@ -980,6 +1005,7 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/api/lockets/returned-text", None, Owner::Route("GET|HEAD api/lockets/returned-text")),
     (&["GET", "HEAD"], "/api/lockets/some", None, Owner::Route("GET|HEAD api/lockets/some")),
     (&["GET", "HEAD"], "/api/lockets/wrapped", None, Owner::Route("GET|HEAD api/lockets/wrapped")),
+    (&["POST"], "/api/markers", None, Owner::Route("POST api/markers")),
     (&["GET", "HEAD"], "/api/pages/books", None, Owner::Route("GET|HEAD api/pages/books")),
     (&["GET", "HEAD"], "/api/pages/busy", None, Owner::Route("GET|HEAD api/pages/busy")),
     (&["GET", "HEAD"], "/api/pages/counted", None, Owner::Route("GET|HEAD api/pages/counted")),
@@ -1018,6 +1044,7 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/api/shelves/{shelf}/inside", None, Owner::Route("GET|HEAD api/shelves/{shelf}/inside")),
     (&["GET", "HEAD"], "/api/shelves/{shelf}/loaded", None, Owner::Route("GET|HEAD api/shelves/{shelf}/loaded")),
     (&["GET", "HEAD"], "/api/shelves/{shelf}/more", None, Owner::Route("GET|HEAD api/shelves/{shelf}/more")),
+    (&["POST"], "/api/slips", None, Owner::Route("POST api/slips")),
     (&["GET", "HEAD"], "/params/swap/{a}/{b}", None, Owner::Route("GET|HEAD params/swap/{a}/{b}")),
     (&["GET", "HEAD"], "/route-methods/anchors/{anchor}", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_route_methods_anchors_anchor)),
     (&["GET", "HEAD"], "/route-methods/badges/{badge?}", None, Owner::Route("GET|HEAD route-methods/badges/{badge?}")),
