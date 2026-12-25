@@ -66,7 +66,7 @@ class SkyController
         return response()->json(['beacon' => 'on']);
     }
 
-    /** A note flashed for the next request (the generator doesn't translate `->with()`: a gap). */
+    /** A note flashed for the next request. */
     public function flash(string $text)
     {
         return redirect('/')->with('status', $text);

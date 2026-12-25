@@ -5,7 +5,6 @@ package bridgeapp
 
 import (
 	"encoding/json"
-	"net/http"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"go.laravel.com/web"
@@ -66,6 +65,12 @@ func (s *SessionWrites) Finish(r *web.Request, res *web.Response) *web.Response 
 	if len(s.ops) == 0 {
 		return res
 	}
+	if c := closingOf(r); c != nil && c.held {
+		// PhpSession saves the session once, after the action.
+		c.ops = append(c.ops, s.ops...)
+
+		return res
+	}
 	if Client == nil {
 		return web.Fail(php.HTTP(500, "the bridge isn't set up: COGNATE_BRIDGE_URL"))
 	}
@@ -86,18 +91,4 @@ func (s *SessionWrites) Finish(r *web.Request, res *web.Response) *web.Response 
 	}
 
 	return res.WithCookie(cookie)
-}
-
-// withSessionID is the request's cookies with PHP's session cookie naming the session
-// PhpSession started (its plain ID, which the bridge's PHP side takes as it takes a decrypted
-// cookie).
-func withSessionID(cookies []*http.Cookie, name, id string) []*http.Cookie {
-	out := []*http.Cookie{{Name: name, Value: id}}
-	for _, c := range cookies {
-		if c.Name != name {
-			out = append(out, c)
-		}
-	}
-
-	return out
 }

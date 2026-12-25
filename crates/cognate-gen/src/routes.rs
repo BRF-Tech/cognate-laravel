@@ -22,6 +22,7 @@ pub struct Output {
     pub routes: ir::Routes,
     /// The `web` routes that may show PHP's flash (php-session-csrf, `flash.rs`).
     pub flash_readers: Vec<ir::FlashReader>,
+    pub session_writers: Vec<ir::SessionWriter>,
     pub validates_first: Vec<ir::ValidatesFirst>,
     pub dispatchers: Vec<ir::Dispatcher>,
     /// The Laravel Rust target's registration in PHP's order across patterns.
@@ -98,6 +99,8 @@ pub struct Output {
     pub session_writes: Vec<(String, body::session::SessionWrite)>,
     /// A translated handler or function calls `tenancy()->end()` (`crate::bridge::end_tenant`).
     pub ends_tenant: bool,
+    /// The `web` routes read the user PHP's session names.
+    pub session_user: Option<ir::SessionUser>,
 }
 
 impl Output {
@@ -116,6 +119,13 @@ impl Output {
         // stancl's `QueueTenancyBootstrapper`: jobs run in the tenant they were dispatched in, so the
         // crate needs the bridge's tenant functions even when no translated middleware starts one.
         let queue_tenant = body::tx::queue_tenancy(facts).is_some();
+        let mut guards = self.php_guards.clone();
+        if let Some(user) = &self.session_user
+            && !guards.contains(&user.guard)
+        {
+            guards.push(user.guard.clone());
+            guards.sort();
+        }
         ir::BridgeWiring {
             forward: self.forward.clone(),
             tenant: self.tenant_bodies
@@ -123,10 +133,21 @@ impl Output {
                 || queue_tenant,
             queue_tenant,
             adapters: self.adapters.clone(),
-            guards: self.php_guards.clone(),
+            guards,
             guard_attributes: self.guard_attributes.clone(),
             session_keys: session_keys.into_iter().collect(),
+            session_flash: self
+                .flash_readers
+                .iter()
+                .flat_map(|r| r.keys.iter().flatten().cloned())
+                .chain(crate::flash::written(&self.handlers))
+                .filter(|k| k != crate::flash::INPUT && k != crate::flash::ERRORS)
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect(),
             end_tenant: self.ends_tenant,
+            php_session: false,
+            session_user: self.session_user.clone(),
         }
     }
 }
@@ -152,6 +173,86 @@ pub fn is_web(middleware: &[String]) -> bool {
     middleware
         .iter()
         .any(|m| m == "web" || WEB_MEMBERS.contains(&m.as_str()))
+}
+
+/// What Laravel's `verified` asks of the user model, or why the generated app can't answer it.
+fn verified(facts: &Facts, models: &[ir::Model]) -> Result<ir::Verified, String> {
+    const CONTRACT: &str = "Illuminate\\Contracts\\Auth\\MustVerifyEmail";
+    let notice = crate::http_settings::named(facts, "verification.notice").transpose()?;
+    let user = models.iter().find(|m| m.authenticatable);
+    // The model, its parents and their traits. The framework's own have Laravel's method.
+    let mut sources: Vec<String> = Vec::new();
+    if let Some(user) = user {
+        sources.push(user.class.clone());
+        sources.extend(facts.ancestors(&user.class));
+    }
+    let must = sources
+        .iter()
+        .any(|c| crate::body::implements(facts, c, CONTRACT, 0));
+    let unread = sources
+        .last()
+        .filter(|c| !must && facts.class(c).is_none() && !c.starts_with("Illuminate\\"));
+    if let Some(parent) = unread {
+        return Err(format!(
+            "whether `{parent}` implements `MustVerifyEmail` isn't known: its source isn't the app's"
+        ));
+    }
+    let Some(user) = user.filter(|_| must) else {
+        return Ok(ir::Verified {
+            must: false,
+            notice,
+        });
+    };
+    let mut at = 0;
+    while at < sources.len() {
+        if let Some((_, file)) = facts.class(&sources[at])
+            && let Some(c) = file.class(&sources[at])
+        {
+            for name in &c.traits {
+                let name = name.trim_start_matches('\\').to_owned();
+                if !sources.contains(&name) {
+                    sources.push(name);
+                }
+            }
+        }
+        at += 1;
+    }
+    sources.retain(|c| !c.starts_with("Illuminate\\"));
+    let own = sources.iter().find(|c| {
+        facts.class(c).is_some_and(|(_, file)| {
+            file.class(c)
+                .is_some_and(|c| c.method("hasVerifiedEmail").is_some())
+        })
+    });
+    if let Some(own) = own {
+        return Err(format!(
+            "`{own}` has a `hasVerifiedEmail()` of its own, which isn't translated yet"
+        ));
+    }
+    let column = user.fields.iter().find(|f| f.name == "email_verified_at");
+    if !column.is_some_and(|f| f.nullable) {
+        return Err(format!(
+            "`{}` has no nullable `email_verified_at` field, which `hasVerifiedEmail()` reads",
+            user.class
+        ));
+    }
+    Ok(ir::Verified { must: true, notice })
+}
+
+fn is_authenticate_session(m: &str) -> bool {
+    m == "auth.session" || m == crate::http_middleware::AUTHENTICATE_SESSION
+}
+
+/// Whose session the `web` routes keep.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PhpSession {
+    /// The generated app's own.
+    Own,
+    /// PHP's, through the bridge.
+    Php,
+    /// PHP's, in an app with tenants: a tenant may keep its users, and the session's user is found
+    /// before the tenant is known.
+    PhpWithTenants,
 }
 
 /// Whether PHP starts a session for a route, Sanctum's for a page of the app's own included. Without the resolved middleware (`middleware_expanded`)
@@ -246,7 +347,7 @@ pub fn analyze(
         &[],
         None,
         false,
-        false,
+        PhpSession::Own,
         &Err("the database's tables aren't known here".to_owned()),
         &BTreeMap::new(),
         classes,
@@ -266,11 +367,12 @@ pub(crate) fn analyze_with_tables(
     query_only: &[ir::Model],
     driver: Option<ir::Driver>,
     sqlite_date_json: bool,
-    php_session: bool,
+    session: PhpSession,
     tokens: &Result<body::login::Tokens, String>,
     failing_jobs: &BTreeMap<String, Gap>,
     classes: &ClassesFn<'_>,
 ) -> Output {
+    let php_session = session != PhpSession::Own;
     let mut b = Builder {
         services: services.cloned(),
         ..Builder::default()
@@ -313,17 +415,44 @@ pub(crate) fn analyze_with_tables(
             ),
         )
     });
-    b.no_login = no_guard.clone().or_else(|| {
-        php_session.then(|| {
-            "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one".to_owned()
-        })
+    let second_login = php_session.then(|| {
+        "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one".to_owned()
     });
     // The target framework's guard reads the login from its own session. Where the pages use PHP's,
-    // PHP logs the visitors in, and every one of them would be a guest here.
-    let shared_login = php_session.then(|| {
-        "the app's pages use PHP's session (cognate/report.json, `session`), which holds the login: the app's own guard would take a logged-in visitor for a guest".to_owned()
+    // PHP logs the visitors in, and every one of them would be a guest here. A route
+    // of the `web` group gets PHP's user with the session (`session/touch`).
+    let user_key = models.iter().find(|m| m.authenticatable).and_then(|m| {
+        let mut keys = m.fields.iter().filter(|f| f.key || f.name == "id");
+        keys.next().filter(|_| keys.next().is_none())
     });
-    b.login_refused = body::login::unlike_php(facts);
+    let finds_user = user_key.is_some_and(|f| {
+        !f.nullable
+            && matches!(
+                f.ty,
+                ir::FieldType::I16 | ir::FieldType::I32 | ir::FieldType::I64 | ir::FieldType::Text
+            )
+    });
+    let reads_user = session == PhpSession::Php && no_guard.is_none() && finds_user;
+    let shared_login = php_session.then(|| {
+        if reads_user {
+            "the generated app uses the PHP app and shares its session (cognate/report.json, `session`), which holds the login: only a route of the `web` group reads it there".to_owned()
+        } else {
+            "the app's pages use PHP's session (cognate/report.json, `session`), which holds the login: the app's own guard would take a logged-in visitor for a guest".to_owned()
+        }
+    });
+    if reads_user {
+        b.no_login = None;
+        b.login_refused = second_login;
+    } else {
+        b.no_login = no_guard.clone().or(second_login);
+        b.login_refused = body::login::unlike_php(facts);
+    }
+    let authenticates_sessions = facts
+        .http_middleware
+        .as_ref()
+        .is_some_and(crate::http_middleware::HttpMiddleware::web_authenticates_sessions);
+    let mut ends_sessions = false;
+    let verified = verified(facts, models);
     b.no_tokens = tokens.as_ref().err().cloned();
     let mut redirect_routes: Vec<ir::RedirectRoute> = Vec::new();
     let mut redirect_names: BTreeSet<String> = BTreeSet::new();
@@ -732,6 +861,29 @@ pub(crate) fn analyze_with_tables(
             stubbed.push((u.name.clone(), u.why.clone(), GapClass::NotYet));
             middleware.push(MiddlewareRef::Stub(module_fn));
         }
+        // The `web` group's AuthenticateSession runs with the session's user, before anything of the
+        // app's own. A route that names it alone, or leaves the group's out, stays PHP's.
+        let checked = reads_user && is_web && authenticates_sessions;
+        if checked && !r.middleware.iter().any(|m| is_authenticate_session(m)) {
+            const NAME: &str = "web without AuthenticateSession";
+            let why = "the PHP app doesn't run it on this route, and the generated app's `web` group can't leave it out";
+            let module_fn = b.refused_stub(NAME, &names::ident(NAME), why);
+            stubbed.push((NAME.to_owned(), why.to_owned(), GapClass::NotYet));
+            middleware.push(MiddlewareRef::Stub(module_fn));
+        }
+        let framework = |m: &String| {
+            m == "web"
+                || WEB_MEMBERS.contains(&m.as_str())
+                || GROUP_NEUTRAL.contains(&m.as_str())
+                || csrf_class.as_ref() == Some(m)
+                || web_first.contains(m)
+                || matches!(map_middleware(m), Some(MiddlewareRef::Authenticate))
+        };
+        let checked = checked
+            && r.middleware
+                .iter()
+                .take_while(|m| !is_authenticate_session(m))
+                .all(framework);
         // PHP looks the route's models up before these, the handler after them.
         let after_bindings = match &facts.http_middleware {
             Some(http) => http.after_bindings(r),
@@ -749,6 +901,10 @@ pub(crate) fn analyze_with_tables(
             }
             if after_bindings.contains(&m) {
                 bind_at.get_or_insert(middleware.len());
+            }
+            if checked && is_authenticate_session(m) {
+                ends_sessions = true;
+                continue;
             }
             let mapped = map_middleware(m);
             // Sanctum's guard asks the session's first, so only a route without one is only the
@@ -776,9 +932,36 @@ pub(crate) fn analyze_with_tables(
             }
             // A guard middleware without a session guard to run it on, or whose login is in PHP's
             // session: a 501 stub. Without a session PHP's guard finds nobody either.
-            let no_guard = no_guard
-                .as_ref()
-                .or_else(|| shared_login.as_ref().filter(|_| starts_session(r)));
+            let no_guard = no_guard.as_ref().or_else(|| {
+                let reads = reads_user && is_web;
+                shared_login
+                    .as_ref()
+                    .filter(|_| starts_session(r) && !reads)
+            });
+            // `verified` reads the user model: whether it must verify its email, and where PHP
+            // sends one that hasn't.
+            let unread = match (&mapped, &verified) {
+                _ if no_guard.is_some() => None,
+                (Some(MiddlewareRef::RequireVerifiedEmail), Err(why)) => Some(why.clone()),
+                (Some(MiddlewareRef::RequireVerifiedEmail), Ok(v)) if v.must && !(reads_user && is_web) => {
+                    Some("the user model implements `MustVerifyEmail`, which the generated app's own guard doesn't check yet".to_owned())
+                }
+                _ => None,
+            };
+            if let Some(why) = unread {
+                let module_fn = b.guardless_stub(m, &why);
+                stubbed.push((m.clone(), why, GapClass::NotYet));
+                middleware.push(MiddlewareRef::Stub(module_fn));
+                continue;
+            }
+            let mapped = match mapped {
+                Some(MiddlewareRef::RequireVerifiedEmail)
+                    if reads_user && is_web && no_guard.is_none() =>
+                {
+                    Some(MiddlewareRef::RequireVerifiedUser)
+                }
+                mapped => mapped,
+            };
             if let (
                 Some(
                     MiddlewareRef::Authenticate
@@ -1245,17 +1428,16 @@ pub(crate) fn analyze_with_tables(
     // php-session-csrf (fail closed): the `web` routes that may show PHP's flash.
     let own_namespaces: BTreeSet<String> = views.namespace_names().into_iter().collect();
     let composers = crate::flash::view_composers(facts, &own_namespaces);
-    let flash_readers = crate::flash::readers(
-        &crate::flash::Inputs {
-            routes: &routes,
-            dispatchers: &dispatchers,
-            handlers: &handlers,
-            middleware: &middleware,
-            app_fns: &app_fns,
-            composers: &composers,
-        },
-        &views,
-    );
+    let flash_inputs = crate::flash::Inputs {
+        routes: &routes,
+        dispatchers: &dispatchers,
+        handlers: &handlers,
+        middleware: &middleware,
+        app_fns: &app_fns,
+        composers: &composers,
+    };
+    let flash_readers = crate::flash::readers(&flash_inputs, &views);
+    let session_writers = crate::flash::writers(&flash_inputs);
     // The same for the Laravel Rust target's own registration.
     let order_routes = ir::Routes {
         web: rust_order.web.clone(),
@@ -1263,21 +1445,32 @@ pub(crate) fn analyze_with_tables(
         plain: rust_order.plain.clone(),
         ..routes.clone()
     };
-    rust_order.flash_readers = crate::flash::readers(
-        &crate::flash::Inputs {
-            routes: &order_routes,
-            dispatchers: &rust_order.dispatchers,
-            handlers: &handlers,
-            middleware: &middleware,
-            app_fns: &app_fns,
-            composers: &composers,
-        },
-        &views,
-    );
+    let flash_inputs = crate::flash::Inputs {
+        routes: &order_routes,
+        dispatchers: &rust_order.dispatchers,
+        handlers: &handlers,
+        middleware: &middleware,
+        app_fns: &app_fns,
+        composers: &composers,
+    };
+    let order_readers = crate::flash::readers(&flash_inputs, &views);
+    let order_writers = crate::flash::writers(&flash_inputs);
+    rust_order.flash_readers = order_readers;
+    rust_order.session_writers = order_writers;
     let validates_first = crate::flash::validates_first(facts, &routes, &handlers, &middleware);
     rust_order.validates_first =
         crate::flash::validates_first(facts, &order_routes, &handlers, &middleware);
     let view_files = views.files();
+    let session_user = (reads_user
+        && (ends_sessions || app.own_login.get() || routes.web.iter().any(asks_login)))
+    .then(|| ir::SessionUser {
+        guard: body::adapters::default_guard(facts),
+        checks_password: authenticates_sessions,
+        verified: verified.ok().filter(|_| {
+            let mut web = routes.web.iter().flat_map(|r| &r.middleware);
+            web.any(|m| *m == MiddlewareRef::RequireVerifiedUser)
+        }),
+    });
     Output {
         routes,
         dispatchers,
@@ -1287,6 +1480,7 @@ pub(crate) fn analyze_with_tables(
         middleware,
         handlers,
         flash_readers,
+        session_writers,
         validates_first,
         inputs: b
             .inputs
@@ -1309,6 +1503,7 @@ pub(crate) fn analyze_with_tables(
         redirects: redirect_routes,
         adapters: app.adapters.uses.borrow().clone(),
         php_guards: app.php_guards.borrow().iter().cloned().collect(),
+        session_user,
         own_login: app.own_login.get(),
         own_tokens: app.own_tokens.get(),
         guard_attributes: app.guard_attributes.borrow().iter().cloned().collect(),
@@ -2769,6 +2964,7 @@ pub(crate) fn asks_login(r: &ir::Route) -> bool {
             MiddlewareRef::Authenticate
                 | MiddlewareRef::RedirectIfAuthenticated
                 | MiddlewareRef::RequireVerifiedEmail
+                | MiddlewareRef::RequireVerifiedUser
         )
     })
 }

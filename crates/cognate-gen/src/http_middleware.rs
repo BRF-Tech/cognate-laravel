@@ -273,16 +273,17 @@ pub const CSRF: &[&str] = &[
     "Illuminate\\Foundation\\Http\\Middleware\\VerifyCsrfToken",
 ];
 
+/// Ends a session whose password hash is no longer its user's.
+pub(crate) const AUTHENTICATE_SESSION: &str =
+    "Illuminate\\Session\\Middleware\\AuthenticateSession";
+
 /// Route model binding: `routes::route_binds` reads from each route whether it runs.
 const SUBSTITUTE_BINDINGS: &str = "Illuminate\\Routing\\Middleware\\SubstituteBindings";
 
 /// The aliases the generator knows by name, and the class each must stand for.
 const ALIASES: &[(&str, &str)] = &[
     ("auth", "Illuminate\\Auth\\Middleware\\Authenticate"),
-    (
-        "auth.session",
-        "Illuminate\\Session\\Middleware\\AuthenticateSession",
-    ),
+    ("auth.session", AUTHENTICATE_SESSION),
     ("bindings", SUBSTITUTE_BINDINGS),
     ("can", "Illuminate\\Auth\\Middleware\\Authorize"),
     (
@@ -405,6 +406,14 @@ impl HttpMiddleware {
         GLOBAL_SKIPPED
             .iter()
             .filter(|(m, _)| self.global.iter().any(|g| g == m))
+    }
+
+    /// Whether the `web` group runs Laravel's `AuthenticateSession`.
+    pub fn web_authenticates_sessions(&self) -> bool {
+        self.group("web")
+            .unwrap_or_default()
+            .iter()
+            .any(|m| m == AUTHENTICATE_SESSION)
     }
 
     /// Whether the `web` group runs the CSRF middleware `class` and no other, or none for `None`:

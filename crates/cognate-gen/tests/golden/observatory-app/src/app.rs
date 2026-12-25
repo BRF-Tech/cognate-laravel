@@ -65,6 +65,9 @@ pub fn configure() -> ApplicationBuilder {
                 web.append(crate::php_session::php_csrf);
             });
         })
+        .with_errors(|errors, _| {
+            errors.respond(crate::php_session::refused_form);
+        })
         // Behind the connector, only its address may name the client (X-Forwarded-For,
         // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, no proxy
         // is trusted; an entry that isn't an address stops the app at boot.

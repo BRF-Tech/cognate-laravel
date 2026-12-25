@@ -1852,7 +1852,7 @@ fn guest(app: &App) -> (String, String) {
             String::new(),
             format!(
                 "    // A guest (`Handler::unauthenticated`): JSON, or the redirect to the `login` route.\n    if e.is(AUTHENTICATION_EXCEPTION[0]) {{\n        let answer = if !should_render_json(&e, request) {{\n{}            crate::php::redirect_response(laravel::url::to({}), 302).ok()\n        }} else if !expects_json(request) {{\n            Some(unauthenticated_json(&e))\n        }} else {{\n            None\n        }};\n        if let Some(answer) = answer {{\n            return crate::route_check::miss_cache_headers(error, request, false, answer);\n        }}\n    }}\n",
-                if carries_flash(app) {
+                if carries_flash(app) && !super::bridge::php_session_used(app) {
                     "            crate::http::flash::remember_intended(request, !expects_json(request));\n"
                 } else {
                     ""
@@ -2018,8 +2018,13 @@ fn app_rs(app: &App) -> String {
     if super::bridge::php_session_used(app) {
         // php-session-csrf: PHP's session and CSRF check on the `web` routes this app answers.
         s.push_str(
-            "\n        // PHP's session on the `web` routes this app answers, and PHP's CSRF check in place of\n        // laravel-rust's, which checks this app's own session (src/php_session.rs).\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.remove::<laravel::http::middleware::PreventRequestForgery>();\n                web.prepend(crate::php_session::quiet_session_cookie);\n                web.append(crate::php_session::php_session);\n                web.append(crate::php_session::php_csrf);\n            });\n        })",
+            "\n        // PHP's session on the `web` routes this app answers, and PHP's CSRF check in place of\n        // laravel-rust's, which checks this app's own session (src/php_session.rs).\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.remove::<laravel::http::middleware::PreventRequestForgery>();\n                web.prepend(crate::php_session::quiet_session_cookie);\n                web.append(crate::php_session::php_session);\n                web.append(crate::php_session::php_csrf);\n            });\n        })\n        .with_errors(|errors, _| {\n            errors.respond(crate::php_session::refused_form);\n        })",
         );
+        if app.bridge.session_user.is_some() {
+            s.push_str(
+                "\n        // The user PHP's session names.\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.append(crate::php_session::session_user);\n            });\n        })",
+            );
+        }
     } else if native_csrf_used(app) {
         s.push_str(
             "\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.remove::<laravel::http::middleware::PreventRequestForgery>();\n                web.append(crate::http::php_input::NativeCsrf(&crate::http::php_input::CSRF));\n            });\n        })",
@@ -2812,6 +2817,7 @@ fn middleware_expr(m: &MiddlewareRef) -> String {
             "laravel::auth::RedirectIfAuthenticated".to_owned()
         }
         MiddlewareRef::RequireVerifiedEmail => "laravel::auth::RequireVerifiedEmail".to_owned(),
+        MiddlewareRef::RequireVerifiedUser => "crate::php_session::verified".to_owned(),
         MiddlewareRef::ValidateSignature => "laravel::routing::ValidateSignature".to_owned(),
         MiddlewareRef::Stub(path) => format!("middleware::{path}"),
     }
@@ -4327,7 +4333,7 @@ fn flash_stmt(flash: &Flash) -> String {
 
 /// Whether a handler's redirect reads or writes the session: the crate gets `src/http/flash.rs`.
 fn carries_flash(app: &App) -> bool {
-    app.redirect_session && !super::bridge::php_session_used(app)
+    app.redirect_session
 }
 
 fn reads_request(body: &Body) -> bool {
@@ -5798,10 +5804,12 @@ fn translated(app: &App, h: &Handler, t: &crate::body::Translated) -> String {
             }
         }
     }
-    // A body that only lends the request out (`&request`: a PHP guard's user) or reads the
-    // client's address (`request.ip()` borrows it shared) doesn't need it `mut` (warnings are
-    // errors).
-    let uses = body.replace("request.ip()", "");
+    // A body that only lends the request out (`&request`: a PHP guard's user), reads the
+    // client's address or the logged-in user (`request.ip()` and `request.user()` borrow it
+    // shared) doesn't need it `mut` (warnings are errors).
+    let uses = body
+        .replace("request.ip()", "")
+        .replace("request.user::<", "");
     if !uses.contains("&mut request") && !uses.contains("request.") {
         for a in &mut args {
             if a == "mut request: laravel::http::Request" {

@@ -26,8 +26,8 @@
   "summary": {
     "units": 34,
     "by_status": {
-      "generated": 29,
-      "partial": 5
+      "generated": 31,
+      "partial": 3
     },
     "by_kind": {
       "error_pages": {
@@ -37,8 +37,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 13,
-        "partial": 2
+        "generated": 14,
+        "partial": 1
       },
       "migration": {
         "generated": 1
@@ -47,28 +47,27 @@
         "generated": 1
       },
       "route": {
-        "generated": 12,
-        "partial": 3
+        "generated": 13,
+        "partial": 2
       }
     }
   },
   "routes": {
     "total": 15,
     "registered": 15,
-    "complete": 12,
+    "complete": 13,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "not translated yet: ->with() on a redirect with the PHP app's session": 1,
       "not translated yet: ->…->get()": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 13,
-    "methods_translated": 11,
+    "methods_translated": 12,
     "expressions_total": 106,
-    "expressions_translated": 89
+    "expressions_translated": 94
   },
   "units": [
     {
@@ -129,13 +128,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD notes/{text}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/web.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET notes/{text}",
         "php": "App\\Http\\Controllers\\SkyController@flash"
       }
@@ -315,25 +311,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SkyController@flash",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: ->with() on a redirect with the PHP app's session"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "->with() on a redirect with the PHP app's session",
-          "location": "app/Http/Controllers/SkyController.php:72",
-          "evidence": "the web routes keep PHP's session through the bridge"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/sky_controller.rs",
       "source": "app/Http/Controllers/SkyController.php:70",
       "details": {
         "expressions": 5,
-        "expressions_translated": 0,
+        "expressions_translated": 5,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -567,12 +552,6 @@
       "construct": "the QUERY method",
       "count": 1,
       "first": null
-    },
-    {
-      "class": "not_yet",
-      "construct": "->with() on a redirect with the PHP app's session",
-      "count": 1,
-      "first": "app/Http/Controllers/SkyController.php:72"
     },
     {
       "class": "not_yet",

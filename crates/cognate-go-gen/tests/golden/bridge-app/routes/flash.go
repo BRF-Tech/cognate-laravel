@@ -12,6 +12,10 @@ var FlashReaders = []php.FlashReader{
 	{PHP: "GET|HEAD orders/{order}", Why: []string{"its handler `App\\Http\\Controllers\\OrderController@show` isn't translated (not translated yet: route parameter of an unsupported type)"}},
 }
 
+// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the
+// touch holds it, and it is saved once after the action.
+var SessionWriters = []string{"GET|HEAD staff/leave"}
+
 // ValidatesFirst is this app's web routes that validate the request before anything else: when
 // that refuses it, nothing has been written yet, and PHP can answer it instead.
 var ValidatesFirst = []string{"POST notes", "POST notes/stages"}

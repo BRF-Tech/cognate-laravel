@@ -49,8 +49,9 @@ pub mod __private;
 
 pub use bridge::{
     ActingAs, BatchCall, BridgeFuture, CallOptions, Health, InContext, PhpBridge, PhpContext,
-    PhpUserData, PreviousUrl, ReplayActAs, SessionCookie, SessionSettings, SessionTouched,
-    SessionVisitor, SessionWritten, Upload, current_context, with_context, without_context,
+    PhpUserData, PreviousUrl, ReplayActAs, SessionAsk, SessionCookie, SessionPassword,
+    SessionSettings, SessionTouched, SessionUser, SessionVisitor, SessionWritten, Upload,
+    current_context, with_context, without_context,
 };
 #[cfg(feature = "laravel")]
 pub use callback::{Callback, Callbacks, JOB_CALLBACK, callback_routes};

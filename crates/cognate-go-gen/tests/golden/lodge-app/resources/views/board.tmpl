@@ -1,0 +1,7 @@
+<h1>The board</h1>
+{{if (jtruthy (phpTruthy (session "status")))}}<p>Pinned: {{out (php (session "status"))}}</p>
+{{end}}{{if (jtruthy (errors "has" "title"))}}{{range $message := (list (errors "first" "title"))}}<p>{{out (php $message)}}</p>
+{{end}}{{end}}<form method="POST" action="/board">
+    {{out (csrf_field)}}    <input type="text" name="title" value="{{out (php (old "title"))}}">
+    <button type="submit">Pin</button>
+</form>

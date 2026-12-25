@@ -1,10 +1,11 @@
 //! php-session-csrf, fail closed (B''): which `web` routes the Rust app answers may show what PHP flashed for
 //! the request (`old()`, the validation errors, a status line). PHP's StartSession ages the flash
 //! on every `web` request (`Store::save`, Store.php:181-185), and so does `session/touch`, as one
-//! request of PHP's would: the request that follows a redirect with a flash consumes it. A PHP
-//! page there shows it; the Rust page can't (the touch returns no session value), so a page that
-//! may show it answers an explicit `500` when PHP's flash was there (`flash_consumed`), never a
-//! page without it. Every other route drops the flash, as PHP does on a page that doesn't show it.
+//! request of PHP's would: the request that follows a redirect with a flash consumes it. A page
+//! whose every read of it is known by its key asks the touch for those keys and shows them. Any
+//! other page that may show it answers an explicit `500` when PHP's flash was there
+//! (`flash_consumed`), never a page without it. Every other route drops the flash, as PHP does on
+//! a page that doesn't show it.
 //!
 //! A route is a reader unless the generator proves it isn't: its handler is translated in full
 //! (no stub, no cut, no path that fails closed at run time), so are the app functions it calls,
@@ -13,6 +14,8 @@
 //! registers. Unknown is a reader: a gap, an unresolved or computed view, a stand-in, a composer.
 //! Session reads in a handler, `session()` and `$errors` in a view, `@error`, components and
 //! `@livewire` are gaps today, so they make the handler or the view untranslated.
+//!
+//! What a page's handler may leave in PHP's session is here too ([`writers`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -20,6 +23,7 @@ use std::path::Path;
 use regex::Regex;
 
 use crate::body::app::AppE;
+use crate::body::redirect::Flash;
 use crate::body::{AppFn, Body, E, HParam, S, walk};
 use crate::facts::Facts;
 use crate::ir;
@@ -64,6 +68,7 @@ pub fn readers(input: &Inputs<'_>, views: &Views<'_>) -> Vec<ir::FlashReader> {
         views,
         handlers: BTreeMap::new(),
         fns: BTreeMap::new(),
+        keys: std::cell::RefCell::default(),
     };
     let mut out = Vec::new();
     for r in &input.routes.web {
@@ -73,6 +78,7 @@ pub fn readers(input: &Inputs<'_>, views: &Views<'_>) -> Vec<ir::FlashReader> {
                 methods: r.methods.clone(),
                 uri: r.uri.clone(),
                 domain: r.domain.clone(),
+                keys: a.keys_of(&why),
                 why,
             });
         }
@@ -89,6 +95,7 @@ pub fn readers(input: &Inputs<'_>, views: &Views<'_>) -> Vec<ir::FlashReader> {
                     methods: r.methods.clone(),
                     uri: bare,
                     domain: r.domain.clone(),
+                    keys: a.keys_of(&why),
                     why,
                 });
             }
@@ -96,6 +103,119 @@ pub fn readers(input: &Inputs<'_>, views: &Views<'_>) -> Vec<ir::FlashReader> {
     }
     out
 }
+
+/// The `web` pages whose handler, or an app function it calls, may leave something in PHP's session
+/// ([`ir::SessionWriter`]).
+pub fn writers(input: &Inputs<'_>) -> Vec<ir::SessionWriter> {
+    let leaves = |module: &str, function: &str| {
+        input
+            .handlers
+            .iter()
+            .filter(|m| m.module == module)
+            .flat_map(|m| &m.handlers)
+            .filter(|h| h.function == function)
+            .any(|h| {
+                let Body::Translated(t) = &h.body else {
+                    return false;
+                };
+                t.params.iter().any(|p| matches!(p, HParam::Valid { .. }))
+                    || leaves_session(input.app_fns, &t.stmts)
+            })
+    };
+    let mut out = Vec::new();
+    for r in &input.routes.web {
+        if !r.methods.iter().any(|m| m == "GET") {
+            continue;
+        }
+        let bare = match &r.target {
+            ir::RouteTarget::Handler { module, function } => {
+                leaves(module, function).then_some(None)
+            }
+            ir::RouteTarget::Dispatch { function } => input
+                .dispatchers
+                .iter()
+                .find(|d| &d.function == function)
+                .filter(|d| d.candidates.iter().any(|c| leaves(&c.module, &c.function)))
+                .map(|d| d.bare_uri.clone()),
+        };
+        if let Some(bare) = bare {
+            for uri in std::iter::once(r.uri.clone()).chain(bare) {
+                out.push(ir::SessionWriter {
+                    methods: r.methods.clone(),
+                    uri,
+                    domain: r.domain.clone(),
+                });
+            }
+        }
+    }
+    out
+}
+
+fn leaves_session(app_fns: &[AppFn], stmts: &[S]) -> bool {
+    let mut found = false;
+    let mut seen = BTreeSet::new();
+    let mut bodies = vec![stmts];
+    while let Some(body) = bodies.pop() {
+        walk::each_call_in_stmts(body, &mut |v| match v {
+            walk::Visit::Leaves(_) => found = true,
+            walk::Visit::Call { function, .. } if seen.insert(function.to_owned()) => {
+                bodies.extend(
+                    app_fns
+                        .iter()
+                        .find(|f| f.rust == function || f.key == function)
+                        .and_then(|f| f.body.as_deref().ok()),
+                );
+            }
+            _ => {}
+        });
+    }
+    found
+}
+
+/// The keys the handlers' redirects flash with `->with()`.
+pub fn written(handlers: &[ir::HandlerModule]) -> BTreeSet<String> {
+    let mut keys = BTreeSet::new();
+    for h in handlers.iter().flat_map(|m| &m.handlers) {
+        if let Body::Translated(t) = &h.body {
+            walk::each_call_in_stmts(&t.stmts, &mut |v| {
+                if let walk::Visit::Leaves(flash) = v {
+                    keys.extend(flash.iter().filter_map(|f| match f {
+                        Flash::With { key, .. } => Some(key.clone()),
+                        Flash::Errors(_) | Flash::Input(_) => None,
+                    }));
+                }
+            });
+        }
+    }
+    keys
+}
+
+/// The session's key for what a view reads of the flash (`view_files::Entry::flash`).
+fn key_of(place: &str) -> Option<String> {
+    let (_, what) = place.split_once(": ")?;
+    if what.starts_with("old(") {
+        return Some(INPUT.to_owned());
+    }
+    if what == ERRORS_READ {
+        return Some(ERRORS.to_owned());
+    }
+    let key = what.strip_prefix("session('")?.strip_suffix("')")?;
+    // What PHP's session keeps for itself, and a login, never leaves it (`SessionFlash::allow`).
+    let own = ["_", "login_", "password_hash_"];
+    key.split('.')
+        .next()
+        .filter(|k| *k != "url" && !own.iter().any(|o| k.starts_with(o)))
+        .map(str::to_owned)
+}
+
+/// The session's key for `old()`.
+pub const INPUT: &str = "_old_input";
+
+/// The session's key for `$errors`.
+pub const ERRORS: &str = "errors";
+
+/// A view's read of `$errors` or `@error`.
+pub const ERRORS_READ: &str = "$errors";
 
 /// The `web` routes whose first validation runs before anything is written
 /// ([`ir::ValidatesFirst`]): the handler's first statement after its route bindings validates, and
@@ -179,9 +299,18 @@ struct Analysis<'a, 'v> {
     handlers: BTreeMap<(String, String), Vec<String>>,
     /// App function (key or Rust name) -> (why, renders a view).
     fns: BTreeMap<String, (Vec<String>, bool)>,
+    /// A reason that is one view's read of the flash -> the key it reads.
+    keys: std::cell::RefCell<BTreeMap<String, String>>,
 }
 
 impl Analysis<'_, '_> {
+    /// The keys a page reads, when each of its reasons is a read of a known one.
+    fn keys_of(&self, why: &[String]) -> Option<Vec<String>> {
+        let known = self.keys.borrow();
+        let keys: Option<BTreeSet<String>> = why.iter().map(|w| known.get(w).cloned()).collect();
+        keys.map(|keys| keys.into_iter().collect())
+    }
+
     fn route(&mut self, r: &ir::Route) -> Vec<String> {
         let mut why = Vec::new();
         for m in &r.middleware {
@@ -315,7 +444,11 @@ impl Analysis<'_, '_> {
             match self.views.load(v) {
                 Ok(entry) => {
                     for place in &entry.flash {
-                        why.push(format!("view `{v}` reads PHP's flash: {place}"));
+                        let reason = format!("view `{v}` reads PHP's flash: {place}");
+                        if let Some(key) = key_of(place) {
+                            self.keys.borrow_mut().insert(reason.clone(), key);
+                        }
+                        why.push(reason);
                     }
                     if !entry.gaps.is_empty() {
                         why.push(format!(
@@ -701,6 +834,22 @@ mod tests {
         ] {
             let keys = keys.map(|k| k.into_iter().map(str::to_owned).collect::<Vec<_>>());
             assert_eq!(session_keys(args), keys, "{args}");
+        }
+    }
+
+    #[test]
+    fn the_key_a_view_s_read_of_the_flash_names() {
+        for (place, key) in [
+            ("resources/views/a.blade.php:3: old(\"title\")", Some(INPUT)),
+            ("a.blade.php:3: old(\"title\", \"a: b\")", Some(INPUT)),
+            ("a.blade.php:9: $errors", Some(ERRORS)),
+            ("a.blade.php:9: session('status')", Some("status")),
+            ("a.blade.php:9: session('note.text')", Some("note")),
+            ("a.blade.php:9: session('_token')", None),
+            ("a.blade.php:9: session('url.intended')", None),
+            ("a.blade.php:9: something else", None),
+        ] {
+            assert_eq!(key_of(place).as_deref(), key, "{place}");
         }
     }
 

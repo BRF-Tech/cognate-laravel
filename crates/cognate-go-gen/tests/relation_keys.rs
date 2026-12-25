@@ -17,6 +17,7 @@ fn generated() -> cognate_gen::Generated {
         package: Some("relations-fixture-go".to_owned()),
         cognate: cognate_gen::ir::CognateDep::default(),
         decisions: None,
+        php_session: false,
         diff: None,
     };
     let (facts, db) = cognate_gen::load(&options).expect("load");

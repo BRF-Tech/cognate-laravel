@@ -766,6 +766,22 @@ pub(crate) fn no_session_by_default(facts: &crate::facts::Facts) -> Option<Strin
     }
 }
 
+/// The name of PHP's default guard, where [`no_session_by_default`] finds a session guard.
+pub(crate) fn default_guard(facts: &crate::facts::Facts) -> String {
+    let named = facts.parse("config/auth.php").and_then(|file| {
+        let guard = item(item(file.returned()?, "defaults")?, "guard")?;
+        match guard {
+            Expr::Str(guard) => Some(guard.clone()),
+            Expr::Call(n, args) if n == "env" => match Expr::positional(args, 1) {
+                Some(Expr::Str(guard)) => Some(guard.clone()),
+                _ => None,
+            },
+            _ => None,
+        }
+    });
+    named.unwrap_or_else(|| "web".to_owned())
+}
+
 /// Why the remember cookie isn't the one the generated app writes and reads: the `web` guard's,
 /// kept for Laravel's 400 days.
 pub(super) fn other_recaller(facts: &crate::facts::Facts) -> Option<String> {

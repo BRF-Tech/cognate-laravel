@@ -27,6 +27,9 @@ OPTIONS:
     --name <NAME>          The crate's package name [default: <app>-rust]
     --cognate-path <DIR>    Take the `cognate` crate (the bridge) from this path, written into
                            Cargo.toml as given [default: the git repository]
+    --session php          Keep PHP's session on the web routes through the bridge, for an app
+                           whose other pages stay in PHP: PHP logs in and out, and the
+                           generated GET pages read who is logged in
     --decisions <FILE>     A cognate.decisions/1 file: a human's answers to the report's
                            needs_decision questions, bound to the code they answer
     --diff <FILE>          A cognate.diff/1 report (cargo cognate diff) with this app's generated
@@ -49,6 +52,7 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut name = None;
     let mut cognate_path: Option<String> = None;
     let mut decisions: Option<PathBuf> = None;
+    let mut php_session = false;
     let mut diff: Option<PathBuf> = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
@@ -73,6 +77,10 @@ pub fn main(args: &[String]) -> ExitCode {
                 "--out" => out = PathBuf::from(value(flag)?),
                 "--name" => name = Some(value(flag)?),
                 "--cognate-path" => cognate_path = Some(value(flag)?),
+                "--session" => match value(flag)?.as_str() {
+                    "php" => php_session = true,
+                    other => return Err(format!("--session takes `php`, not `{other}`")),
+                },
                 "--decisions" => decisions = Some(PathBuf::from(value(flag)?)),
                 "--diff" => diff = Some(PathBuf::from(value(flag)?)),
                 other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
@@ -148,6 +156,7 @@ pub fn main(args: &[String]) -> ExitCode {
             .map(cognate_gen::ir::CognateDep::Path)
             .unwrap_or_default(),
         decisions,
+        php_session,
         diff,
     };
     eprintln!("Generating from {} ...", app_dir.display());

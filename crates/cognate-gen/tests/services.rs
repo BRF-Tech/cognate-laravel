@@ -29,6 +29,7 @@ fn generated() -> cognate_gen::Generated {
         package: Some("services-fixture-rust".to_owned()),
         cognate: cognate_gen::ir::CognateDep::Path("../../../../cognate".to_owned()),
         decisions: None,
+        php_session: false,
         diff: None,
     })
     .expect("generate")

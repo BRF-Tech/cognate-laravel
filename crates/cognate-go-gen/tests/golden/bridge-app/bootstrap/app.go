@@ -28,7 +28,9 @@ import (
 func Options() laravel.Options {
 	php.CognateRoutes = routes.Cognate
 	php.FlashReaders = routes.FlashReaders
+	php.SessionWriters = routes.SessionWriters
 	php.ValidatesFirst = routes.ValidatesFirst
+	bridgeapp.SessionKeys = []string{"acting_for"}
 	php.Views = resources.Views
 	php.ErrorViews["401"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["402"] = php.ErrorView{Before: "\n\n", After: "\n"}

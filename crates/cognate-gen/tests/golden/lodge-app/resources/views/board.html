@@ -1,0 +1,7 @@
+<h1>The board</h1>
+{% if (session("status"))|php_truthy %}<p>Pinned: {{ (session("status"))|php }}</p>
+{% endif %}{% if php_errors("has", "title") %}{% with message = php_errors("first", "title") %}<p>{{ (message)|php }}</p>
+{% endwith %}{% endif %}<form method="POST" action="/board">
+    {{ csrf_field() }}    <input type="text" name="title" value="{{ (old("title"))|php }}">
+    <button type="submit">Pin</button>
+</form>{{ "\n" }}

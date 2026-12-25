@@ -17,6 +17,7 @@ fn generated() -> cognate_gen::Generated {
         package: Some("relations-fixture-rust".to_owned()),
         cognate: cognate_gen::ir::CognateDep::default(),
         decisions: None,
+        php_session: false,
         diff: None,
     };
     cognate_gen::generate(&options).expect("generate")

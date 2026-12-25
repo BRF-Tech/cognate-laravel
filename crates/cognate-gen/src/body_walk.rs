@@ -62,6 +62,9 @@ pub enum Visit<'a> {
     Dispatch(&'a AppS),
     /// A request sent with Laravel's HTTP client, after what its URL, options and data read.
     Http,
+    /// Something left in the session: what a redirect flashes, a write of PHP's session (nothing
+    /// named), or what a refused validation flashes (nothing named).
+    Leaves(&'a [super::redirect::Flash]),
 }
 
 /// `+`, `-` or `*` of integers.
@@ -119,7 +122,8 @@ pub fn renders(stmts: &[S]) -> Renders {
         | Visit::Read(_)
         | Visit::Op { .. }
         | Visit::Dispatch(_)
-        | Visit::Http => {}
+        | Visit::Http
+        | Visit::Leaves(_) => {}
     });
     r
 }
@@ -160,7 +164,8 @@ pub fn reached(app: &crate::ir::App, body: &[S], stops: &dyn Fn(&str) -> bool) -
             | Visit::Read(_)
             | Visit::Op { .. }
             | Visit::Dispatch(_)
-            | Visit::Http => {}
+            | Visit::Http
+            | Visit::Leaves(_) => {}
         });
     }
     let mut next: Vec<String> = out.members.iter().cloned().collect();
@@ -287,6 +292,7 @@ pub fn each_call_in_stmt(s: &S, f: &mut OnCall<'_>) {
                     SessionOp::Migrate { destroy: _ } => {}
                 }
             }
+            f(Visit::Leaves(&[]));
         }
         S::EndTenant(_) => {}
         S::PackageCall {
@@ -430,6 +436,9 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             each_call(to, f);
             for value in flash.iter().flat_map(super::redirect::Flash::values) {
                 each_call(value, f);
+            }
+            if !flash.is_empty() {
+                f(Visit::Leaves(flash));
             }
         }
         E::NoContent => {}
@@ -686,7 +695,10 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
         }
         AppE::Attribute { name: _, ty: _ } => {}
         AppE::HasAttribute(_) => {}
-        AppE::Validated { path: _, ignored } => each_call_in_list(ignored, f),
+        AppE::Validated { path: _, ignored } => {
+            each_call_in_list(ignored, f);
+            f(Visit::Leaves(&[]));
+        }
         AppE::QueryParam(_) => {}
         AppE::RouteParam(_) | AppE::RouteKey(_) => {}
         AppE::ClientIp => {}
@@ -695,7 +707,10 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             path: _,
             keys: _,
             ignored,
-        } => each_call_in_list(ignored, f),
+        } => {
+            each_call_in_list(ignored, f);
+            f(Visit::Leaves(&[]));
+        }
         AppE::ValidatedPick { of, keys: _ } => each_call(of, f),
         AppE::Upload(u) => {
             each_call(&u.of, f);

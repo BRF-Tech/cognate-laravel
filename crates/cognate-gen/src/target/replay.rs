@@ -52,8 +52,13 @@ pub fn module(app: &App) -> String {
         (Some(m), Some((arg, parse))) => {
             let _ = write!(
                 s,
-                "async fn act_as(extensions: &mut laravel::axum::http::Extensions, id: &str) -> Result<(), String> {{\n    {parse}match crate::models::{name}::find({arg}).await {{\n        Ok(Some(user)) => {{\n            laravel_http::auth::RequestUser::acting_as(extensions, user);\n            Ok(())\n        }}\n        Ok(None) => Err(format!(\"act-as user {{id}} not found in the database\")),\n        Err(error) => Err(format!(\"act-as user {{id}} couldn't be loaded: {{error}}\")),\n    }}\n}}\n",
-                name = m.name
+                "async fn act_as(extensions: &mut laravel::axum::http::Extensions, id: &str) -> Result<(), String> {{\n    {parse}match crate::models::{name}::find({arg}).await {{\n        Ok(Some(user)) => {{\n            {verified}laravel_http::auth::RequestUser::acting_as(extensions, user);\n            Ok(())\n        }}\n        Ok(None) => Err(format!(\"act-as user {{id}} not found in the database\")),\n        Err(error) => Err(format!(\"act-as user {{id}} couldn't be loaded: {{error}}\")),\n    }}\n}}\n",
+                name = m.name,
+                verified = if app.bridge.session_user.is_some() {
+                    "extensions.insert(crate::php_session::is_verified(&user));\n            "
+                } else {
+                    ""
+                }
             );
         }
         _ => {

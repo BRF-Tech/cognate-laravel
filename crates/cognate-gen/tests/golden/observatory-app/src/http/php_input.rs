@@ -990,6 +990,7 @@ pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
     (&["POST"], "/feeds/telescope", None),
     (&["POST"], "/hooks/{source}", None),
     (&["POST"], "/mirror", None),
+    (&["GET", "HEAD"], "/notes/{text}", None),
     (&["POST"], "/observations", None),
     (&["GET", "HEAD"], "/observers/leave", None),
     (&["GET", "HEAD"], "/observers/{observer}", None),

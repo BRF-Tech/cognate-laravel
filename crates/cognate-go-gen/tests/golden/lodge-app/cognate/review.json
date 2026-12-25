@@ -1,0 +1,53 @@
+{
+  "format": "cognate.review/1",
+  "how": "Each entry is a question the generator can't answer from the code. Either approve its proposal (copy it into a cognate.decisions/1 file, with your name in `by`, and pass that file to --decisions), or change the PHP as `owner_fix` says and generate again. Until then the generated code refuses.",
+  "items": [
+    {
+      "unit": "input:DoorEnterInput",
+      "kind": "authorization",
+      "question": "Who may submit `DoorEnterInput`? Reached by POST login.",
+      "found": [
+        "`POST login` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-1",
+        "unit": "input:DoorEnterInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-25",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/DoorController.php",
+            "sha256": "a6d9d54d8de400507292e35c60046ff8c23be79577b22f93092886496735b509"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST login`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    }
+  ],
+  "decisions": {
+    "format": "cognate.decisions/1",
+    "decisions": [
+      {
+        "id": "R-1",
+        "unit": "input:DoorEnterInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-25",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/DoorController.php",
+            "sha256": "a6d9d54d8de400507292e35c60046ff8c23be79577b22f93092886496735b509"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      }
+    ]
+  }
+}

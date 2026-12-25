@@ -9,6 +9,10 @@ import "app/php"
 // why: a route is one unless the generator proves its page doesn't read the flash.
 var FlashReaders = []php.FlashReader{}
 
+// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the
+// touch holds it, and it is saved once after the action.
+var SessionWriters = []string{}
+
 // ValidatesFirst is this app's web routes that validate the request before anything else: when
 // that refuses it, nothing has been written yet, and PHP can answer it instead.
 var ValidatesFirst = []string{}

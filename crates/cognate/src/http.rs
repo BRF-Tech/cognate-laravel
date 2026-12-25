@@ -14,7 +14,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::bridge::{
     BatchCall, BridgeFuture, CallOptions, Health, PhpBridge, PhpContext, PhpUserData, PreviousUrl,
-    ReplayActAs, SessionTouched, SessionVisitor, SessionWritten, Upload,
+    ReplayActAs, SessionAsk, SessionTouched, SessionVisitor, SessionWritten, Upload,
 };
 use crate::config::{BridgeConfig, Endpoint};
 use crate::download::Download;
@@ -670,6 +670,101 @@ impl HttpBridge {
     }
 }
 
+impl HttpBridge {
+    async fn touch(
+        &self,
+        cookie_header: &str,
+        previous: Option<PreviousUrl>,
+        peek_flash: bool,
+        client: Option<SessionVisitor>,
+        ask: Option<SessionAsk<'_>>,
+    ) -> Result<SessionTouched, BridgeError> {
+        let session_cookie = self.session_cookie().await?;
+        let cookies = forwarded_cookies(cookie_header, &session_cookie);
+        // Each of these only when given: the body of a plain touch stays as it was.
+        let mut body = json!({ "cookies": cookies, "previous": previous });
+        if peek_flash {
+            body["peek_flash"] = json!(true);
+        }
+        if let Some(visitor) = client {
+            body["client"] = json!(visitor);
+        }
+        if let Some(ask) = ask {
+            if let Some(guard) = ask.guard {
+                body["user"] = json!(guard);
+            }
+            for (name, set) in [("end", ask.end), ("hold", ask.hold)] {
+                if set {
+                    body[name] = json!(true);
+                }
+            }
+            for (name, keys) in [
+                ("flash", ask.flash),
+                ("writes", ask.writes),
+                ("flashes", ask.flashes),
+            ] {
+                if !keys.is_empty() {
+                    body[name] = json!(keys);
+                }
+            }
+            if let Some(url) = ask.intended {
+                body["intended"] = json!(url);
+            }
+        }
+        let outgoing = Outgoing {
+            method: Method::POST,
+            endpoint: "session/touch",
+            body: Bytes::from(body.to_string()),
+            headers: Vec::new(),
+            uploads: Vec::new(),
+        };
+        // A touch saves the session: it isn't repeated on a timeout.
+        let result = self.exchange(&outgoing, self.config.timeout, false).await?;
+        let touched: SessionTouched = serde_json::from_value(result).map_err(|error| {
+            BridgeError::invalid(format!("the session touch's answer isn't valid: {error}"))
+        })?;
+        touched.check(&session_cookie)?;
+
+        Ok(touched)
+    }
+
+    /// `POST session/write`: `body` with the browser's cookies.
+    async fn write(
+        &self,
+        cookie_header: &str,
+        mut body: Value,
+        client: Option<SessionVisitor>,
+    ) -> Result<SessionWritten, BridgeError> {
+        let session_cookie = self.session_cookie().await?;
+        body["cookies"] = json!(forwarded_cookies(cookie_header, &session_cookie));
+        if let Some(visitor) = client {
+            body["client"] = json!(visitor);
+        }
+        let outgoing = Outgoing {
+            method: Method::POST,
+            endpoint: "session/write",
+            body: Bytes::from(body.to_string()),
+            headers: Vec::new(),
+            uploads: Vec::new(),
+        };
+        // A write is never repeated: a timeout may mean PHP saved it.
+        let result = self.exchange(&outgoing, self.config.timeout, false).await?;
+        let written: SessionWritten = serde_json::from_value(result).map_err(|error| {
+            BridgeError::invalid(format!("the session write's answer isn't valid: {error}"))
+        })?;
+        if let Some(cookie) = &written.cookie {
+            if cookie.name != session_cookie {
+                return Err(BridgeError::invalid(
+                    "the session write answered a cookie other than the PHP session cookie",
+                ));
+            }
+            cookie.header_value()?;
+        }
+
+        Ok(written)
+    }
+}
+
 impl PhpBridge for HttpBridge {
     fn call_with<'a>(
         &'a self,
@@ -842,34 +937,30 @@ impl PhpBridge for HttpBridge {
         ops: Value,
         client: Option<SessionVisitor>,
     ) -> BridgeFuture<'a, SessionWritten> {
-        Box::pin(async move {
-            let session_cookie = self.session_cookie().await?;
-            let cookies = forwarded_cookies(cookie_header, &session_cookie);
-            let mut body = json!({ "cookies": cookies, "ops": ops });
-            if let Some(visitor) = client {
-                body["client"] = json!(visitor);
-            }
-            let outgoing = Outgoing {
-                method: Method::POST,
-                endpoint: "session/write",
-                body: Bytes::from(body.to_string()),
-                headers: Vec::new(),
-                uploads: Vec::new(),
-            };
-            // A write is never repeated: a timeout may mean PHP saved it.
-            let result = self.exchange(&outgoing, self.config.timeout, false).await?;
-            let written: SessionWritten = serde_json::from_value(result).map_err(|error| {
-                BridgeError::invalid(format!("the session write's answer isn't valid: {error}"))
-            })?;
-            if let Some(cookie) = &written.cookie {
-                if cookie.name != session_cookie {
-                    return Err(BridgeError::invalid(
-                        "the session write answered a cookie other than the PHP session cookie",
-                    ));
-                }
-                cookie.header_value()?;
-            }
+        Box::pin(self.write(cookie_header, json!({ "ops": ops }), client))
+    }
 
+    fn session_close<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        ops: Vec<Value>,
+        previous: Option<PreviousUrl>,
+        client: SessionVisitor,
+        flash_seen: Option<Vec<String>>,
+    ) -> BridgeFuture<'a, SessionWritten> {
+        Box::pin(async move {
+            let body = json!({ "ops": ops, "close": true, "previous": previous, "flash_seen": flash_seen });
+            let written = self.write(cookie_header, body, Some(client)).await?;
+            let named = |v: &Option<String>| {
+                v.as_ref()
+                    .is_some_and(|v| v.len() == 40 && v.bytes().all(|b| b.is_ascii_alphanumeric()))
+            };
+            if !named(&written.id) || !named(&written.token) {
+                // An older package saved the session and dropped what it didn't know.
+                return Err(BridgeError::invalid(
+                    "the session write's answer has no session ID and token: update brf-tech/cognate-laravel in the PHP app",
+                ));
+            }
             Ok(written)
         })
     }
@@ -890,34 +981,18 @@ impl PhpBridge for HttpBridge {
         peek_flash: bool,
         client: Option<SessionVisitor>,
     ) -> BridgeFuture<'a, SessionTouched> {
-        Box::pin(async move {
-            let session_cookie = self.session_cookie().await?;
-            let cookies = forwarded_cookies(cookie_header, &session_cookie);
-            // `peek_flash` only when asked: the body of a plain touch stays as it was.
-            let mut body = if peek_flash {
-                json!({ "cookies": cookies, "previous": previous, "peek_flash": true })
-            } else {
-                json!({ "cookies": cookies, "previous": previous })
-            };
-            if let Some(visitor) = client {
-                body["client"] = json!(visitor);
-            }
-            let outgoing = Outgoing {
-                method: Method::POST,
-                endpoint: "session/touch",
-                body: Bytes::from(body.to_string()),
-                headers: Vec::new(),
-                uploads: Vec::new(),
-            };
-            // A touch saves the session: it isn't repeated on a timeout.
-            let result = self.exchange(&outgoing, self.config.timeout, false).await?;
-            let touched: SessionTouched = serde_json::from_value(result).map_err(|error| {
-                BridgeError::invalid(format!("the session touch's answer isn't valid: {error}"))
-            })?;
-            touched.check(&session_cookie)?;
+        Box::pin(self.touch(cookie_header, previous, peek_flash, client, None))
+    }
 
-            Ok(touched)
-        })
+    fn session_touch_user<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        previous: Option<PreviousUrl>,
+        peek_flash: bool,
+        client: SessionVisitor,
+        ask: SessionAsk<'a>,
+    ) -> BridgeFuture<'a, SessionTouched> {
+        Box::pin(self.touch(cookie_header, previous, peek_flash, Some(client), Some(ask)))
     }
 
     fn health(&self) -> BridgeFuture<'_, Health> {

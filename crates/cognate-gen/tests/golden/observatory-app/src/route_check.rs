@@ -90,8 +90,7 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
     }
     // No application middleware may write for a handler that cannot run.
     if matches!(own(&request), Some(
-        "GET|HEAD notes/{text}"
-        | "GET|HEAD whoami"
+        "GET|HEAD whoami"
     )) {
         return Err(crate::php::not_translated("handler not translated (see cognate/report.json)"));
     }

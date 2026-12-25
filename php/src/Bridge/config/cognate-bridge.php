@@ -130,8 +130,17 @@ return [
         // pattern and no wildcard.
         'keys' => [],
 
-        // The largest value one put may store, in bytes of JSON.
+        // The largest value one put may store, in bytes of JSON. The save at the end of a request has no
+        // such limit: PHP has none, and the action has run.
         'max_value' => 16384,
+
+        // The keys a redirect's ->with() leaves for the next page, which the generated app writes and
+        // shows (session/write's flash, session/touch's flash); generated like `keys`. The old input
+        // and the validation messages need no entry.
+        'flash' => [],
+
+        // The largest old input, messages or flash one write may leave, in bytes of JSON; the same holds.
+        'max_flash' => 1048576,
     ],
 
     // Package hosts PHP calls (docs/bridge-peers.md): another app that serves packages written

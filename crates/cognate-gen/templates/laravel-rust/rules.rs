@@ -115,9 +115,9 @@ where
         }
     }
     match check(rules, &data, &files, ignored).await? {
-        Ok(data) => {
+        Ok(valid) => {
             // cognate: passed
-            Ok(Valid { data, files: files.into_iter().filter_map(|(key, file)| Some((key, file.ok()?))).collect() })
+            Ok(Valid { data: valid, files: files.into_iter().filter_map(|(key, file)| Some((key, file.ok()?))).collect() })
         }
         Err(invalid) => {
             // cognate: refused

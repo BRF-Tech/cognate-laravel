@@ -29,6 +29,9 @@ OPTIONS:
     --name <NAME>          The app's name, for its comments [default: <app>-go]
     --cognate-go-path <DIR>      Take the Go target's Go module (the bridge client) from this path, written into
                            go.mod as a `replace` [default: none; the app uses the bridge only then]
+    --session php          Keep PHP's session on the web routes through the bridge, for an app
+                           whose other pages stay in PHP: PHP logs in and out, and the
+                           generated GET pages read who is logged in
     --decisions <FILE>     A cognate.decisions/1 file: a human's answers to the report's
                            needs_decision questions, bound to the code they answer
     --diff <FILE>          A cognate.diff/1 report (cargo cognate diff) with this app as the
@@ -54,6 +57,7 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut name: Option<String> = None;
     let mut cognate_go_path: Option<String> = None;
     let mut decisions: Option<PathBuf> = None;
+    let mut php_session = false;
     let mut diff: Option<PathBuf> = None;
     let mut all_gaps = false;
     let mut iter = args.iter();
@@ -79,6 +83,10 @@ pub fn main(args: &[String]) -> ExitCode {
                 "--out" => out = PathBuf::from(value(flag)?),
                 "--name" => name = Some(value(flag)?),
                 "--cognate-go-path" => cognate_go_path = Some(value(flag)?),
+                "--session" => match value(flag)?.as_str() {
+                    "php" => php_session = true,
+                    other => return Err(format!("--session takes `php`, not `{other}`")),
+                },
                 "--decisions" => decisions = Some(PathBuf::from(value(flag)?)),
                 "--diff" => diff = Some(PathBuf::from(value(flag)?)),
                 "--all-gaps" if inline.is_none() => all_gaps = true,
@@ -153,6 +161,7 @@ pub fn main(args: &[String]) -> ExitCode {
         package: name,
         cognate: cognate_gen::ir::CognateDep::default(),
         decisions,
+        php_session,
         diff,
     };
     eprintln!("Generating from {} ...", app_dir.display());
