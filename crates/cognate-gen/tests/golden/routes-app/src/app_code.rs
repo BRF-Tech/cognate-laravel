@@ -184,6 +184,12 @@ pub async fn roll_observer_created(mut roll: Roll, mut cognate_attributes: serde
     return Ok(());
 }
 
+/// PHP: `App\Observers\RollObserver::updated` (app/Observers/RollObserver.php:17).
+pub async fn roll_observer_updated(mut roll: Roll, mut cognate_changes: serde_json::Value) -> laravel::Result<()> {
+    let _ = { let cognate_j0 = crate::php::opt_php_json(cognate_changes.clone()); let mut cognate_row = laravel::model::create!(Logline { code: format!("rerolled {}", roll.id), changes: cognate_j0.clone(), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
+    return Ok(());
+}
+
 /// PHP: `App\Printing\CouponPrinter::freeCode` (app/Printing/CouponPrinter.php:41).
 pub async fn coupon_printer_free_code(mut stem: Option<String>) -> laravel::Result<String> {
     let mut try_ = 0_i64;

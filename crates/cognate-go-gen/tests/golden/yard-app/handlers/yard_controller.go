@@ -2164,7 +2164,7 @@ func YardControllerKValid(r *web.Request, params []string) *web.Response {
 		cognate_go4["kind"] = php.InputExactPtr[string](data, "kind", false)
 	}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go5, err := php.OptToI32(php.InputExactPtr[int64](data, "qty", false))
+		cognate_go5, err := php.OptToI32(php.InputColumnPtr[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -2176,7 +2176,7 @@ func YardControllerKValid(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go6
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "updated_at", "created_at", "id"}, []string{"ok", "due", "opts", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "updated_at", "created_at", "id"}, []string{"ok", "due", "opts", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // YardControllerOMake is PHP's `App\Http\Controllers\YardController@oMake` (app/Http/Controllers/YardController.php:792).

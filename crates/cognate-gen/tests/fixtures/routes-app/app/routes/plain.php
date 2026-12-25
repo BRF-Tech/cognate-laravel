@@ -144,6 +144,8 @@ Route::middleware('api')->controller(\App\Http\Controllers\SatchelController::cl
     Route::post('api/satchels/send', 'send');
     Route::post('api/satchels/carry', 'carry');
     Route::put('api/panniers/{pannier}/strap', 'strap');
+    Route::post('api/satchels/tag', 'tag');
+    Route::put('api/satchels/{satchel}/tag', 'retag');
 });
 
 // Redirects that read and write the session.
@@ -348,4 +350,5 @@ Route::middleware('api')->controller(\App\Http\Controllers\CouponController::cla
     Route::post('api/coupons/number', 'number');
     Route::post('api/coupons/inside', 'inside');
     Route::post('api/coupons/punch', 'punch');
+    Route::post('api/coupons/rolls/{id}', 'resize');
 });
