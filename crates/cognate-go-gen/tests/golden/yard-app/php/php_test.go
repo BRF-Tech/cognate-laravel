@@ -1803,6 +1803,59 @@ func TestViewEchoFloatsLikePHP(t *testing.T) {
 	}
 }
 
+// A key that names a group of lines gives no text: a view raises PHP's own error for the array,
+// through the view, trans_choice() MessageSelector's TypeError, and what only this code reads as text
+// stops the request, in a render callback too.
+func TestAGroupOfLinesIsNoText(t *testing.T) {
+	old, group := Views, "a-group|en"
+	groupLines("*", "a-group", "en", Object{{Key: "line", Value: "a <line>"}, {Key: "count", Value: "{1} One loom|[2,*] :count looms"}, {Key: "pair", Value: Object{{Key: "left", Value: "Left"}}}})
+	callback := RenderCallback
+	t.Cleanup(func() {
+		Views, RenderCallback = old, callback
+		delete(langGroups, "*|"+group)
+	})
+	Views = fstest.MapFS{
+		"views/line.tmpl":    {Data: []byte(`{{out (php (line (trans (get . "key"))))}}`)},
+		"views/text.tmpl":    {Data: []byte(`{{out (raw (lineText (trans (get . "key"))))}}`)},
+		"views/join.tmpl":    {Data: []byte(`{{out (php (concat (raw "a & ") (raw (lineText (trans (get . "key"))))))}}`)},
+		"views/choice.tmpl":  {Data: []byte(`{{out (php (transChoice (get . "key") 2))}}`)},
+		"views/counted.tmpl": {Data: []byte(`{{out (php (transChoice "a-group.count" 2))}}, {{out (php (transChoice "a-group.count" (get . "count")))}}`)},
+	}
+	r := web.NewRequest(httptest.NewRequest("GET", "/", nil))
+	for name, c := range map[string]struct{ line, refused string }{
+		"line":   {"a &lt;line&gt;", "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"},
+		"text":   {"a <line>", "Array to string conversion"},
+		"join":   {"a &amp; a &lt;line&gt;", "Array to string conversion"},
+		"choice": {"a &lt;line&gt;", "explode(): Argument #2 ($string) must be of type string, array given"},
+	} {
+		if got, err := RenderView(r, name, Object{{Key: "key", Value: "a-group.line"}}); err != nil || got != c.line {
+			t.Errorf("%s of a line: %q, %v", name, got, err)
+		}
+		_, err := RenderView(r, name, Object{{Key: "key", Value: "a-group.pair"}})
+		if e := Caught(err); !e.InstanceOf(ViewExceptionClasses[0]) || !strings.HasPrefix(e.Message, c.refused+" (View: ") {
+			t.Errorf("%s of a group: %v", name, err)
+		}
+	}
+	for _, count := range []any{2, int64(2), 2.0, []any{"a", "b"}, Object{{Key: "a"}, {Key: "b"}}} {
+		got, err := RenderView(r, "counted", Object{{Key: "count", Value: count}})
+		if err != nil || got != "2 looms, 2 looms" {
+			t.Errorf("a count of %#v: %q, %v", count, got, err)
+		}
+	}
+	for _, count := range []any{"2", true, nil} {
+		if _, err := RenderView(r, "counted", Object{{Key: "count", Value: count}}); !Caught(err).InstanceOf(NotTranslatedClass) {
+			t.Errorf("a count of %#v: %v", count, err)
+		}
+	}
+	RenderCallback = func(r *web.Request, _ *Exception) *web.Response {
+		return JSONResponse(Object{{Key: "text", Value: TransText(r, "a-group.pair", nil, "")}}, http.StatusOK)
+	}
+	res := renderedByApp(r, &Exception{Classes: ErrorClasses})
+	if guard, ok := errors.AsType[*Exception](res.Cause()); !ok || !guard.InstanceOf(NotTranslatedClass) {
+		t.Errorf("a callback that stops: %v", res.Cause())
+	}
+}
+
 // A model method a view calls runs when the view reaches it, once for the same call, and its error
 // crosses the view as in CompilerEngine::handleViewException.
 func TestViewCallsLikePHP(t *testing.T) {
@@ -4891,17 +4944,39 @@ func TestAnUploadedFileIsValidatedAndStored(t *testing.T) {
 // skein-values.json's.
 func TestParseStrReadsNamesAsPHP(t *testing.T) {
 	for text, want := range map[string]string{
-		"a[]=x&a[k]=y&a[]=z":                 `{"a":{"0":"x","k":"y","1":"z"}}`,
-		"a[5]=x&a[]=y&a[-9]=n&a[]=z":         `{"a":{"5":"x","6":"y","-9":"n","7":"z"}}`,
-		"a[07]=x&a[]=y":                      `{"a":{"07":"x","0":"y"}}`,
-		"a=t&a[]=x&a[][b]=y":                 `{"a":["x",{"b":"y"}]}`,
-		"a.b c=1&d[e.f]=2&g[h.i=3&[j]=4&=5":  `{"a_b_c":"1","d":{"e.f":"2"},"g_h_i":"3"}`,
-		"a[b][c=1&a[d]e=2&%20f=%zz%26":       `{"a":{"b":"1","d":"2"},"f":"%zz&"}`,
-		"a[9223372036854775807]=x&a[]=y&b[]": `{"a":{"9223372036854775807":"x"},"b":[""]}`,
-		"a" + strings.Repeat("[b]", 65):      `[]`,
+		"a[9223372036854775807]=1&a[4]=2&a[]=3": `{"a":{"9223372036854775807":"1","4":"2"}}`,
+		"a[[b.c=1&x[[y]]=2&b[c][d=3":            `{"a__b_c":"1","x":{"[y":"2"},"b":{"c":"3"}}`,
+		"a[-5]=1&a[]=2":                         `{"a":{"-5":"1","-4":"2"}}`,
+		"a[08]=1&a[-0]=2&a[%2B1]=3&a[]=4":       `{"a":{"08":"1","-0":"2","+1":"3","0":"4"}}`,
+		"a[]=x&a[k]=y&a[]=z":                    `{"a":{"0":"x","k":"y","1":"z"}}`,
+		"a[5]=x&a[]=y&a[-9]=n&a[]=z":            `{"a":{"5":"x","6":"y","-9":"n","7":"z"}}`,
+		"a[07]=x&a[]=y":                         `{"a":{"07":"x","0":"y"}}`,
+		"a=t&a[]=x&a[][b]=y":                    `{"a":["x",{"b":"y"}]}`,
+		"a.b c=1&d[e.f]=2&g[h.i=3&[j]=4&=5":     `{"a_b_c":"1","d":{"e.f":"2"},"g_h_i":"3"}`,
+		"a[b][c=1&a[d]e=2&%20f=%zz%26":          `{"a":{"b":"1","d":"2"},"f":"%zz&"}`,
+		"a[9223372036854775807]=x&a[]=y&b[]":    `{"a":{"9223372036854775807":"x"},"b":[""]}`,
+		"a" + strings.Repeat("[b]", 65):         `[]`,
 	} {
 		if got := JSONEncode(phpArray(ParseStr(text)), 0); got != want {
 			t.Errorf("ParseStr(%q) = %s, want %s", text, got, want)
+		}
+	}
+}
+
+func TestUploadNamesMatchPHP(t *testing.T) {
+	rules := RuleSet{Fields: []RuleField{{Key: "doc_name", Rules: []string{"nullable", "file"}}}}
+	for _, name := range []string{"doc.name", "doc name", " doc_name", "doc_name"} {
+		body := multipartOf([2]string{`name="doc_name"; filename="first.txt"`, "first"},
+			[2]string{`name="` + name + `"; filename="second.txt"`, "second"})
+		r := keepMultipart(csrfRequest("POST", "/x", "multipart/form-data; boundary=b", body, nil))
+		v, err := rules.Validate(r)
+		if err != nil || !v.HasFile("doc_name") {
+			t.Fatalf("upload %q: %v", name, err)
+		}
+		raw, _ := v.data.Get("doc_name")
+		file := raw.(*File)
+		if file.Name != "second.txt" || string(file.Data) != "second" {
+			t.Errorf("upload %q did not replace the earlier file", name)
 		}
 	}
 }

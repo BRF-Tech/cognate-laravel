@@ -1,0 +1,2270 @@
+[
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":1,\"word\":\"one\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:One loom for :who\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":1,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:Warp & <weft>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":1,\"word\":\"count\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:{1} One loom|[2,*] :count looms\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":1,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":1,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":1,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":1,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:Left\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":1,\"word\":\"none\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:looms.none\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":1,\"word\":\"size\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:looms.size\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":1,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:looms.gone & <b>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":1,\"word\":\"\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:looms.\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":2,\"word\":\"one\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"One loom for Ada\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":2,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"Warp & <weft>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":2,\"word\":\"count\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"{1} One loom|[2,*] :count looms\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":2,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":2,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":2,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":2,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"Left\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":2,\"word\":\"none\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"looms.none\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":2,\"word\":\"size\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"looms.size\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":2,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"looms.gone & <b>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":2,\"word\":\"\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"looms.\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":3,\"word\":\"one\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"line\":\"One loom for Ada\",\"word\":\"one\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":3,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"line\":\"Warp & <weft>\",\"word\":\"amp\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":3,\"word\":\"count\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"line\":\"{1} One loom|[2,*] :count looms\",\"word\":\"count\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":3,\"word\":\"pair\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"line\":{\"left\":\"Left\",\"right\":\"Right Ada\",\"deep\":{\"last\":\"Last\"}},\"word\":\"pair\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":3,\"word\":\"list\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"line\":[\"first\",\"second\"],\"word\":\"list\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":3,\"word\":\"pair.deep\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"line\":{\"last\":\"Last\"},\"word\":\"pair.deep\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":3,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"line\":\"Left\",\"word\":\"pair.left\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":3,\"word\":\"none\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"line\":\"looms.none\",\"word\":\"none\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":3,\"word\":\"size\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"line\":\"looms.size\",\"word\":\"size\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":3,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"line\":\"looms.gone & <b>\",\"word\":\"gone & <b>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":3,\"word\":\"\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"line\":\"looms.\",\"word\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":4,\"word\":\"one\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"One loom for :who\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":4,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"Warp & <weft>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":4,\"word\":\"count\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"2 looms\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":4,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":4,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":4,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":4,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"Left\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":4,\"word\":\"none\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"looms.none\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":4,\"word\":\"size\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"looms.size\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":4,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"looms.gone & <b>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":4,\"word\":\"\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"looms.\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":5,\"word\":\"one\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":5,\"word\":\"amp\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":5,\"word\":\"count\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":5,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":5,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":5,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":5,\"word\":\"pair.left\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":5,\"word\":\"none\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":5,\"word\":\"size\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":5,\"word\":\"gone & <b>\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":5,\"word\":\"\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":6,\"word\":\"one\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":6,\"word\":\"amp\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":6,\"word\":\"count\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":6,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":6,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":6,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":6,\"word\":\"pair.left\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":6,\"word\":\"none\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":6,\"word\":\"size\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":6,\"word\":\"gone & <b>\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":6,\"word\":\"\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "TypeError",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":7,\"word\":\"one\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:One loom for :who\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":7,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:Warp & <weft>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":7,\"word\":\"count\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:{1} One loom|[2,*] :count looms\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":7,\"word\":\"pair\"}",
+        "status": 409,
+        "type": "application/json",
+        "body": "{\"message\":\"Array to string conversion\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":7,\"word\":\"list\"}",
+        "status": 409,
+        "type": "application/json",
+        "body": "{\"message\":\"Array to string conversion\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":7,\"word\":\"pair.deep\"}",
+        "status": 409,
+        "type": "application/json",
+        "body": "{\"message\":\"Array to string conversion\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":7,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:Left\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":7,\"word\":\"none\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:looms.none\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":7,\"word\":\"size\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:looms.size\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":7,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:looms.gone & <b>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/text",
+        "sent": "{\"kind\":7,\"word\":\"\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"text\":\"l:looms.\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":\"one\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|l:One loom for :who|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":\"amp\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|l:Warp & <weft>|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":\"count\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|l:{1} One loom|[2,*] :count looms|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|l:Left|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":\"none\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|l:looms.none|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":\"size\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|l:looms.size|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|l:looms.gone & <b>|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":\"\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|l:looms.|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/store",
+        "sent": "{\"word\":[\"pair\"]}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":\"one\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"l:One loom for :who\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|late|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":\"amp\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"l:Warp & <weft>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|late|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":\"count\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"l:{1} One loom|[2,*] :count looms\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|late|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|late|9|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|late|9|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|late|9|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"l:Left\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|late|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":\"none\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"l:looms.none\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|late|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":\"size\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"l:looms.size\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|late|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"l:looms.gone & <b>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|late|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":\"\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"l:looms.\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|late|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/late",
+        "sent": "{\"word\":[\"pair\"]}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":\"one\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"ONE LOOM FOR :WHO\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":\"amp\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"WARP & <WEFT>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":\"count\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"{1} ONE LOOM|[2,*] :COUNT LOOMS\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": [
+            "TypeError",
+            "strtoupper(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": [
+            "TypeError",
+            "strtoupper(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": [
+            "TypeError",
+            "strtoupper(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"LEFT\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":\"none\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"LOOMS.NONE\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":\"size\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"LOOMS.SIZE\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"LOOMS.GONE & <B>\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":\"\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":13,\"text\":\"LOOMS.\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/loud",
+        "sent": "{\"word\":[\"pair\"]}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|loud|9|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":\"one\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "One loom for :who",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":\"amp\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "Warp & <weft>",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":\"count\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "{1} One loom|[2,*] :count looms",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":\"pair\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"left\":\"Left\",\"right\":\"Right :who\",\"deep\":{\"last\":\"Last\"}}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":\"list\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"first\",\"second\"]",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":\"pair.deep\"}",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"last\":\"Last\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "Left",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":\"none\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "looms.none",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":\"size\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "looms.size",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "looms.gone & <b>",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":\"\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "looms.",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/line",
+        "sent": "{\"word\":[\"pair\"]}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0",
+        "raised": [
+            "ErrorException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":1,\"word\":\"one\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>One loom for :who</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":1,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>Warp &amp; &lt;weft&gt;</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":1,\"word\":\"count\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>{1} One loom|[2,*] :count looms</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":1,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":1,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":1,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":1,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>Left</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":1,\"word\":\"none\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.none</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":1,\"word\":\"size\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.size</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":1,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.gone &amp; &lt;b&gt;</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":1,\"word\":\"\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":2,\"word\":\"one\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>One loom for :who</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":2,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>Warp & <weft></p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":2,\"word\":\"count\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>{1} One loom|[2,*] :count looms</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":2,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":2,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":2,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":2,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>Left</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":2,\"word\":\"none\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.none</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":2,\"word\":\"size\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.size</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":2,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.gone & <b></p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":2,\"word\":\"\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":3,\"word\":\"one\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>One loom for one</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":3,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>Warp & <weft></p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":3,\"word\":\"count\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>{1} One loom|[2,*] :count looms</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":3,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":3,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":3,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":3,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>Left</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":3,\"word\":\"none\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.none</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":3,\"word\":\"size\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.size</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":3,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.gone & <b></p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":3,\"word\":\"\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":4,\"word\":\"one\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>l &amp; One loom for :who</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":4,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>l &amp; Warp &amp; &lt;weft&gt;</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":4,\"word\":\"count\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>l &amp; {1} One loom|[2,*] :count looms</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":4,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":4,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":4,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":4,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>l &amp; Left</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":4,\"word\":\"none\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>l &amp; looms.none</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":4,\"word\":\"size\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>l &amp; looms.size</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":4,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>l &amp; looms.gone &amp; &lt;b&gt;</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":4,\"word\":\"\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>l &amp; looms.</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":5,\"word\":\"one\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>One loom for :who</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":5,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>Warp &amp; &lt;weft&gt;</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":5,\"word\":\"count\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>2 looms</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":5,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":5,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":5,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":5,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>Left</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":5,\"word\":\"none\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.none</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":5,\"word\":\"size\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.size</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":5,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.gone &amp; &lt;b&gt;</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":5,\"word\":\"\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":6,\"word\":\"one\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>One loom for :who</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":6,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>Warp & <weft></p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":6,\"word\":\"count\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>One loom</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":6,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":6,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":6,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "explode(): Argument #2 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":6,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>Left</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":6,\"word\":\"none\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.none</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":6,\"word\":\"size\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.size</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":6,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.gone & <b></p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":6,\"word\":\"\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>looms.</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":7,\"word\":\"one\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":7,\"word\":\"amp\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":7,\"word\":\"count\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":7,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":7,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":7,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":7,\"word\":\"pair.left\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":7,\"word\":\"none\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":7,\"word\":\"size\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":7,\"word\":\"gone & <b>\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":7,\"word\":\"\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":8,\"word\":\"one\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":8,\"word\":\"amp\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":8,\"word\":\"count\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":8,\"word\":\"pair\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":8,\"word\":\"list\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":8,\"word\":\"pair.deep\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":8,\"word\":\"pair.left\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":8,\"word\":\"none\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":8,\"word\":\"size\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":8,\"word\":\"gone & <b>\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":8,\"word\":\"\"}",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": [
+            "Illuminate\\View\\ViewException",
+            "Array to string conversion"
+        ]
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":9,\"word\":\"one\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>w: one</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":9,\"word\":\"amp\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>w: amp</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":9,\"word\":\"count\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>w: count</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":9,\"word\":\"pair\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>w: pair</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":9,\"word\":\"list\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>w: list</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":9,\"word\":\"pair.deep\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>w: pair.deep</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":9,\"word\":\"pair.left\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>w: pair.left</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":9,\"word\":\"none\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>w: none</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":9,\"word\":\"size\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>w: size</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":9,\"word\":\"gone & <b>\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>w: gone &amp; &lt;b&gt;</p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    },
+    {
+        "path": "/api/looms/page",
+        "sent": "{\"kind\":9,\"word\":\"\"}",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<p>page</p>\n<p>w: </p>\n",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|page|9|0",
+        "raised": null
+    }
+]

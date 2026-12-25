@@ -780,21 +780,34 @@ mod tests {
     fn get_and_fallback_like_laravel() {
         let r = [("name", Arg::from("ayşe"))];
         assert_eq!(
-            t("tr").get("messages.welcome", &r, None, true).into_text(),
+            t("tr")
+                .get("messages.welcome", &r, None, true)
+                .into_text()
+                .unwrap(),
             "Hoş geldin, ayşe!"
         );
         assert_eq!(
             t("tr")
                 .get("messages.nested.deep", &r, None, true)
-                .into_text(),
+                .into_text()
+                .unwrap(),
             "Deep Ayşe"
         );
-        assert_eq!(t("tr").get("Hello", &[], None, true).into_text(), "Merhaba");
+        assert_eq!(
+            t("tr").get("Hello", &[], None, true).into_text().unwrap(),
+            "Merhaba"
+        );
         // A JSON line `"0"` is falsy: the key answers.
-        assert_eq!(t("tr").get("Zero", &[], None, true).into_text(), "Zero");
+        assert_eq!(
+            t("tr").get("Zero", &[], None, true).into_text().unwrap(),
+            "Zero"
+        );
         // A non-string leaf is a miss.
         assert_eq!(
-            t("en").get("messages.max", &[], None, true).into_text(),
+            t("en")
+                .get("messages.max", &[], None, true)
+                .into_text()
+                .unwrap(),
             "messages.max"
         );
         assert_eq!(
@@ -804,30 +817,54 @@ mod tests {
     }
 
     #[test]
+    fn a_group_of_lines_has_no_text() {
+        assert_eq!(
+            t("en").get("messages.nested", &[], None, true).into_text(),
+            None
+        );
+        assert_eq!(
+            t("en").choice("messages.nested", Number::Int(2), &[], None),
+            None
+        );
+    }
+
+    #[test]
     fn choice_like_laravel() {
         assert_eq!(
-            t("en").choice("messages.apples", Number::Int(0), &[], None),
+            t("en")
+                .choice("messages.apples", Number::Int(0), &[], None)
+                .unwrap(),
             "none"
         );
         assert_eq!(
-            t("en").choice("messages.apples", Number::Int(7), &[], None),
+            t("en")
+                .choice("messages.apples", Number::Int(7), &[], None)
+                .unwrap(),
             "some"
         );
         assert_eq!(
-            t("en").choice("messages.apples", Number::Int(25), &[], None),
+            t("en")
+                .choice("messages.apples", Number::Int(25), &[], None)
+                .unwrap(),
             "many"
         );
         assert_eq!(
-            t("en").choice("messages.items", Number::Int(1), &[], None),
+            t("en")
+                .choice("messages.items", Number::Int(1), &[], None)
+                .unwrap(),
             "one item"
         );
         assert_eq!(
-            t("en").choice("messages.items", Number::Int(3), &[], None),
+            t("en")
+                .choice("messages.items", Number::Int(3), &[], None)
+                .unwrap(),
             "3 items"
         );
         // `tr` has no `items`: the fallback locale's plural rule applies (`tr`'s would give 0).
         assert_eq!(
-            t("tr").choice("messages.items", Number::Int(3), &[], None),
+            t("tr")
+                .choice("messages.items", Number::Int(3), &[], None)
+                .unwrap(),
             "3 items"
         );
         assert_eq!(plural_index("ru", Number::Int(22)), 1);

@@ -6669,8 +6669,8 @@ fn time_columns_without_a_date_cast_answer_501_where_php_shows_the_text() {
     );
 }
 
-/// Every app that carries src/http/php_input.rs carries the template and its tests as they are:
-/// the generator adds the application's Laravel major, its input routes and, where the
+/// Every app that carries src/http/php_input.rs carries the template with its file routes and
+/// the same tests. The generator adds the application's Laravel major, its input routes and, where the
 /// native session checks writes, the two token templates. It also installs the global
 /// `merge_input`, the input check in both groups, and the
 /// dependency the body check reads a body's limit with.
@@ -6687,6 +6687,21 @@ fn the_php_input_module_is_the_template() {
             continue;
         };
         carried += 1;
+        // Pin the complete upload table, including the empty one in text-only apps.
+        let customized = match *fixture {
+            "diff-app" => Some("/api/notes/{note}/attachments"),
+            "routes-app" => Some("/route-methods/skiffs/docs"),
+            _ => None,
+        }
+        .map(|uri| {
+            template.replace(
+                "const FILE_ROUTES: &[InputRoute] = &[];",
+                &format!(
+                    "const FILE_ROUTES: &[InputRoute] = &[\n    (&[\"POST\"], \"{uri}\", None),\n];"
+                ),
+            )
+        });
+        let template = customized.as_deref().unwrap_or(template);
         let start = module
             .find(template)
             .unwrap_or_else(|| panic!("{fixture}: the template"));

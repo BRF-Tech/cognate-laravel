@@ -778,7 +778,10 @@ fn conv(x: RExpr, to: V) -> RExpr {
     if x.ty == to || to != V::Json {
         return x;
     }
-    rx(RExprKind::ToJson(Box::new(x)), V::Json)
+    match x.kind {
+        RExprKind::Trans(key) => rx(RExprKind::TransJson(key), V::Json),
+        _ => rx(RExprKind::ToJson(Box::new(x)), V::Json),
+    }
 }
 
 struct R<'a> {

@@ -173,6 +173,19 @@ mod tests {
         });
     }
 
+    #[test]
+    fn php_field_names_keep_their_keys() {
+        for (raw, want) in [
+            ("a[]=1&a[5]=2&a[]=3", r#"{"a":{"0":"1","5":"2","6":"3"}}"#),
+            ("a[-5]=1&a[]=2", r#"{"a":{"-5":"1","-4":"2"}}"#),
+            ("a[08]=1&a[-0]=2&a[%2B1]=3&a[]=4", r#"{"a":{"08":"1","-0":"2","+1":"3","0":"4"}}"#),
+            ("a[9223372036854775807]=1&a[4]=2&a[]=3", r#"{"a":{"9223372036854775807":"1","4":"2"}}"#),
+            ("a[[b.c=1&x[[y]]=2&b[c][d=3", r#"{"a__b_c":"1","x":{"[y":"2"},"b":{"c":"3"}}"#),
+        ] {
+            assert_eq!(Value::Object(php_form(raw.as_bytes())).to_string(), want, "{raw}");
+        }
+    }
+
     /// The names PHP itself reads are in the app tests of the generator
     /// (tests/fixtures/skein-values.php): here, how a form's bytes may arrive.
     #[test]
@@ -204,6 +217,33 @@ mod tests {
                 want.extend(last("1"));
                 assert_eq!(input_tree(&mut request).await.unwrap(), want, "{kind}");
             });
+        }
+    }
+
+    #[test]
+    fn upload_names_are_checked_separately_from_text_fields() {
+        let part = |name: &str, file: &str, body: &str| {
+            format!("--X\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{file}\"\r\n\r\n{body}\r\n")
+        };
+        let first = part("doc_name", "first.txt", "first");
+        for (files, refused) in [
+            (first.clone(), false),
+            (part("doc_name", "", ""), false),
+            (part("doc.name", "doc.txt", "x"), true),
+            (part("doc name", "", ""), true),
+            (part("doc_name[", "doc.txt", "x"), true),
+            (part("doc_name[]tail", "doc.txt", "x"), true),
+            (first.clone() + &part("doc_name", "second.txt", "second"), true),
+            (first.clone() + &part("doc_name[]", "second.txt", "second"), true),
+        ] {
+            let body = format!("{files}--X\r\nContent-Disposition: form-data; name=\"text.key\"\r\n\r\nok\r\n--X--\r\n");
+            for size in [1, 7, body.len()] {
+                let mut parts = Parts::new("X");
+                body.as_bytes().chunks(size).for_each(|chunk| parts.push(chunk));
+                assert!(parts.done);
+                assert_eq!(parts.uploads.unsupported, refused);
+                assert_eq!(php_fields(parts.fields.into_iter())["text_key"], "ok");
+            }
         }
     }
 

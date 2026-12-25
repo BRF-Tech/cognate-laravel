@@ -20,6 +20,8 @@ use laravel::view::minijinja::{Environment, Error, ErrorKind, State, Value};
 /// Registers the filters (`src/app.rs` calls it from `with_views`).
 pub fn register(environment: &mut Environment<'static>) {
     environment.add_filter("php", php);
+    environment.add_filter("php_line", |line: Value| php_line(line, "htmlspecialchars(): Argument #1 ($string) must be of type string, array given"));
+    environment.add_filter("php_text", |line: Value| php_line(line, "Array to string conversion"));
     environment.add_filter("php_truthy", php_truthy);
     environment.add_filter("php_json", |value: Value| php_json(&value, crate::php::JSON_BLADE));
     environment.add_filter("php_json_plain", |value: Value| php_json(&value, 0));
@@ -226,6 +228,14 @@ fn php(value: Value) -> Result<String, Error> {
         }
         _ => value.to_string(),
     })
+}
+
+/// `__($key)` printed where the key may name a group of lines: PHP raises `refused` for the array.
+fn php_line(line: Value, refused: &str) -> Result<String, Error> {
+    match line.kind() {
+        ValueKind::Seq | ValueKind::Map => Err(raise(refused.to_owned())),
+        _ => php(line),
+    }
 }
 
 /// `$model->column->label()` (`what`) of a column cast to an enum: `cases` has the answer for each
@@ -570,7 +580,7 @@ thread_local! {
 
 /// Raises a PHP exception from a view function: [`render`] turns it into the `ViewException`
 /// PHP's `CompilerEngine` throws (Laravel 13 `View/Engines/CompilerEngine.php:107-119`).
-fn raise(message: String) -> Error {
+pub(crate) fn raise(message: String) -> Error {
     RAISED.with(|raised| *raised.borrow_mut() = Some(message.clone()));
     Error::new(ErrorKind::InvalidOperation, message)
 }
@@ -999,6 +1009,21 @@ mod tests {
         assert_eq!(echo(Value::from(123456789012345.0)), "1.2345678901234E+14");
         assert_eq!(echo(Value::from(true)), "1");
         assert_eq!(echo(Value::from(())), "");
+    }
+
+    /// A line prints as it is; a group of lines is PHP's own error, which `render` wraps.
+    #[test]
+    fn a_group_of_lines_prints_no_text() {
+        let raised = || RAISED.with(|raised| raised.borrow_mut().take());
+        assert_eq!(php_line(Value::from("a line"), "no").unwrap(), "a line");
+        assert_eq!(raised(), None);
+        for group in [
+            Value::from(vec!["a", "b"]),
+            Value::from_serialize(serde_json::json!({"left": "a"})),
+        ] {
+            assert!(php_line(group, "Array to string conversion").is_err());
+            assert_eq!(raised().as_deref(), Some("Array to string conversion"));
+        }
     }
 
     /// PHP 8.4's answers; php/tests/fixtures/view-comparisons.json has every pair of its values.

@@ -417,6 +417,7 @@ func multipartBody(r *web.Request, boundary string) (Object, []*File, string) {
 	reader := multipart.NewReader(bytes.NewReader(raw), boundary)
 	var pairs []string
 	var files []*File
+	last := make(map[string]int)
 	for {
 		part, err := reader.NextRawPart()
 		if errors.Is(err, io.EOF) {
@@ -430,6 +431,17 @@ func multipartBody(r *web.Request, boundary string) (Object, []*File, string) {
 			return nil, nil, "a multipart part whose Content-Disposition Go's reader can't read"
 		}
 		if filename, file := params["filename"]; file {
+			// PHP registers a plain upload under its normalized form name. A later
+			// part replaces it even when no file was selected for that part.
+			key := params["name"]
+			plain := !strings.Contains(key, "[")
+			if plain {
+				key, _, _ = fieldName(key)
+				if at, exists := last[key]; exists {
+					files[at] = nil
+					delete(last, key)
+				}
+			}
 			if filename != "" {
 				data, err := io.ReadAll(part)
 				if err != nil {
@@ -437,7 +449,10 @@ func multipartBody(r *web.Request, boundary string) (Object, []*File, string) {
 				}
 				// PHP keeps the name after the last slash of either kind.
 				name := filename[strings.LastIndexAny(filename, `/\`)+1:]
-				files = append(files, &File{Name: name, Data: data, key: params["name"]})
+				if plain {
+					last[key] = len(files)
+				}
+				files = append(files, &File{Name: name, Data: data, key: key})
 			}
 			continue
 		}
@@ -448,7 +463,7 @@ func multipartBody(r *web.Request, boundary string) (Object, []*File, string) {
 		pairs = append(pairs, url.QueryEscape(params["name"])+"="+url.QueryEscape(string(value)))
 	}
 
-	return ParseStr(strings.Join(pairs, "&")), files, ""
+	return ParseStr(strings.Join(pairs, "&")), slices.DeleteFunc(files, func(f *File) bool { return f == nil }), ""
 }
 
 const unreadMultipart = "a multipart body Go's reader can't read"
@@ -652,7 +667,7 @@ func (f *fields) entry(key string) *Pair {
 	if i, ok := f.at[key]; ok {
 		return &f.pairs[i]
 	}
-	if n, err := strconv.ParseInt(key, 10, 64); err == nil && strconv.FormatInt(n, 10) == key && (!f.any || n >= f.next) {
+	if n, err := strconv.ParseInt(key, 10, 64); err == nil && strconv.FormatInt(n, 10) == key && !f.full && (!f.any || n >= f.next) {
 		f.any, f.full, f.next = true, n == math.MaxInt64, n+1
 	}
 	if f.at == nil {
@@ -685,12 +700,12 @@ func (f *fields) set(key string, path []string, value string) {
 }
 
 // fieldName is a field's name as PHP registers it: the text before the first `[`, with `_` for each
-// dot and blank, and the keys in brackets, "" for `[]`. A first bracket that isn't closed is a `_`
-// too; a later one ends the keys. Not ok for a name PHP drops.
+// dot and blank, and the keys in brackets, "" for `[]`. An unclosed first bracket and further opening brackets
+// become `_` too. A broken bracket after a complete key ends the keys. Not ok for a name PHP drops.
 func fieldName(name string) (string, []string, bool) {
 	name, _, _ = strings.Cut(name, "\x00")
 	name = strings.TrimLeft(name, " ")
-	plain := strings.NewReplacer(" ", "_", ".", "_").Replace
+	plain := strings.NewReplacer(" ", "_", ".", "_", "[", "_").Replace
 	base, rest, nested := strings.Cut(name, "[")
 	if base == "" {
 		return "", nil, false

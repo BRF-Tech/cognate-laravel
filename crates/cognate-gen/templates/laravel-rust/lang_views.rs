@@ -83,13 +83,14 @@ fn locale_arg(value: Option<&Value>) -> Option<String> {
         .map(php_string)
 }
 
-/// A line for the view: text, or a group as a map (which `php` prints as `Array`).
+/// A line for the view: text, or a group as a map or a list (which `php_line` and `php_text` refuse
+/// as PHP does).
 fn line_value(line: Line) -> Value {
     match line {
+        Line::Text(text) | Line::Scalar(text, _) => Value::from(text),
         Line::Group(_) => Value::from_serialize(
             serde_json::from_str::<serde_json::Value>(&line.to_json_string()).unwrap_or_default(),
         ),
-        other => Value::from(other.into_text()),
     }
 }
 
@@ -134,10 +135,7 @@ fn php_trans_choice(
     let replace = pairs(replace.as_ref())?;
     let replace: Vec<(&str, Arg)> = replace.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
     let locale = locale_arg(locale.as_ref());
-    Ok(view_locale(state).choice(
-        &php_string(&key),
-        number,
-        &replace,
-        locale.as_deref(),
-    ))
+    view_locale(state)
+        .chosen(&php_string(&key), number, &replace, locale.as_deref())
+        .ok_or_else(|| crate::views::raise(NOT_CHOSEN.to_owned()))
 }

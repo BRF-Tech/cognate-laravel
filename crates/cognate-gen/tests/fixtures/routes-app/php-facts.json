@@ -6072,6 +6072,132 @@
         ],
         "explicit_bindings": [],
         "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/looms/text",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LoomController@text",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LoomController.php:12",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 194,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/looms/store",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LoomController@store",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LoomController.php:45",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 195,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/looms/late",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LoomController@late",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LoomController.php:53",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 196,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/looms/loud",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LoomController@loud",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LoomController.php:62",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 197,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/looms/line",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LoomController@line",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LoomController.php:70",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 198,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/looms/page",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LoomController@page",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LoomController.php:77",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 199,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [

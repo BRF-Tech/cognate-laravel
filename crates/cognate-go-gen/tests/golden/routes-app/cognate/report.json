@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 638,
+    "units": 651,
     "by_status": {
-      "generated": 577,
+      "generated": 590,
       "partial": 61
     },
     "by_kind": {
@@ -40,7 +40,7 @@
         "generated": 35
       },
       "handler": {
-        "generated": 220,
+        "generated": 226,
         "partial": 24
       },
       "input": {
@@ -48,7 +48,7 @@
         "partial": 2
       },
       "lang": {
-        "generated": 2
+        "generated": 3
       },
       "migration": {
         "generated": 1
@@ -57,7 +57,7 @@
         "generated": 28
       },
       "route": {
-        "generated": 220,
+        "generated": 226,
         "partial": 27
       },
       "service": {
@@ -67,9 +67,9 @@
     }
   },
   "routes": {
-    "total": 247,
-    "registered": 247,
-    "complete": 220,
+    "total": 253,
+    "registered": 253,
+    "complete": 226,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
@@ -89,21 +89,21 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 328,
-    "methods_translated": 294,
-    "expressions_total": 4706,
-    "expressions_translated": 4166
+    "methods_total": 334,
+    "methods_translated": 300,
+    "expressions_total": 4931,
+    "expressions_translated": 4391
   },
   "lang": {
     "locales": [
       "en"
     ],
-    "groups": 1,
-    "lines": 2,
+    "groups": 2,
+    "lines": 11,
     "json_lines": 0,
     "locale": "env('APP_LOCALE', 'en')",
     "fallback_locale": "env('APP_FALLBACK_LOCALE', 'en')",
-    "uses": 13
+    "uses": 19
   },
   "units": [
     {
@@ -3013,6 +3013,81 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/looms/late",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/LoomController.php:53",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/looms/late",
+        "php": "App\\Http\\Controllers\\LoomController@late"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/looms/line",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/LoomController.php:70",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/looms/line",
+        "php": "App\\Http\\Controllers\\LoomController@line"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/looms/loud",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/LoomController.php:62",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/looms/loud",
+        "php": "App\\Http\\Controllers\\LoomController@loud"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/looms/page",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/LoomController.php:77",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/looms/page",
+        "php": "App\\Http\\Controllers\\LoomController@page",
+        "stops_after_write": [
+          "app/Http/Controllers/LoomController.php:83: the view `looms.page`, whose own values may stop it"
+        ]
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/looms/store",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/LoomController.php:45",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/looms/store",
+        "php": "App\\Http\\Controllers\\LoomController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/looms/text",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/LoomController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/looms/text",
+        "php": "App\\Http\\Controllers\\LoomController@text"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/markers",
       "status": "generated",
       "file": "routes/api.go",
@@ -5744,6 +5819,87 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LoomController@late",
+      "status": "generated",
+      "file": "handlers/loom_controller.go",
+      "source": "app/Http/Controllers/LoomController.php:53",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 28,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LoomController@line",
+      "status": "generated",
+      "file": "handlers/loom_controller.go",
+      "source": "app/Http/Controllers/LoomController.php:70",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LoomController@loud",
+      "status": "generated",
+      "file": "handlers/loom_controller.go",
+      "source": "app/Http/Controllers/LoomController.php:62",
+      "details": {
+        "expressions": 23,
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LoomController@page",
+      "status": "generated",
+      "file": "handlers/loom_controller.go",
+      "source": "app/Http/Controllers/LoomController.php:77",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/LoomController.php:83: the view `looms.page`, whose own values may stop it"
+        ]
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LoomController@store",
+      "status": "generated",
+      "file": "handlers/loom_controller.go",
+      "source": "app/Http/Controllers/LoomController.php:45",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 22,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LoomController@text",
+      "status": "generated",
+      "file": "handlers/loom_controller.go",
+      "source": "app/Http/Controllers/LoomController.php:12",
+      "details": {
+        "expressions": 112,
+        "expressions_translated": 112,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\MapController@show",
       "status": "generated",
       "file": "handlers/map_controller.go",
@@ -7788,6 +7944,18 @@
       "source": "app/Http/Controllers/SkiffController.php:11",
       "details": {
         "fields": 3
+      }
+    },
+    {
+      "kind": "lang",
+      "id": "lang:en/looms",
+      "status": "generated",
+      "source": "lang/en/looms.php",
+      "details": {
+        "lines": 9,
+        "sources": [
+          "lang/en/looms.php"
+        ]
       }
     },
     {

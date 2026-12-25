@@ -10,8 +10,8 @@
 //! [`set_locale`] (PHP's `App::setLocale($x)`), otherwise the configured one (PHP's
 //! `config('app.locale')`). Outside a request (jobs, commands) use `Locale::default()`.
 //!
-//! A group asked for whole (`__('messages')`) is a [`Line::Group`]: [`Locale::trans`] prints it
-//! as PHP's `echo` does (`Array`), [`Locale::trans_json`] gives the array as JSON.
+//! A group asked for whole (`__('messages')`) is a [`Line::Group`]: [`Locale::trans_json`] gives
+//! the array as JSON. PHP converts no array to text, so [`Locale::trans`] stops the request for one.
 
 mod lines;
 pub mod translator;
@@ -84,9 +84,10 @@ impl Locale {
         self.translator(&fallback_locale()).has(key)
     }
 
-    /// `__()` as text (a group prints `Array`, as PHP's `echo` prints an array).
+    /// `__()` of a key that names a line. One that names a group stops the request
+    /// ([`crate::php::stop_request`]).
     pub fn trans(&self, key: &str, replace: &[(&str, Arg)], locale: Option<&str>) -> String {
-        self.get(key, replace, locale).into_text()
+        self.get(key, replace, locale).into_text().unwrap_or_else(group_as_text)
     }
 
     /// `__()` of a whole group, as PHP's `json_encode` writes the array.
@@ -100,7 +101,7 @@ impl Locale {
             .unwrap_or(serde_json::Value::Null)
     }
 
-    /// `trans_choice($key, $number, $replace, $locale)`.
+    /// `trans_choice($key, $number, $replace, $locale)` of a key that names a line.
     pub fn choice(
         &self,
         key: &str,
@@ -108,10 +109,43 @@ impl Locale {
         replace: &[(&str, Arg)],
         locale: Option<&str>,
     ) -> String {
+        self.chosen(key, number, replace, locale).unwrap_or_else(group_as_text)
+    }
+
+    /// `trans_choice()` of a key that may name a group of lines, for which PHP's
+    /// `MessageSelector::choose` throws a `TypeError`.
+    pub fn try_choice(
+        &self,
+        key: &str,
+        number: impl Into<Number>,
+        replace: &[(&str, Arg)],
+        locale: Option<&str>,
+    ) -> laravel::Result<String> {
+        self.chosen(key, number, replace, locale).ok_or_else(|| {
+            crate::errors::Exception::app(&["TypeError", "Error", "Throwable"], NOT_CHOSEN, Vec::new())
+        })
+    }
+
+    fn chosen(
+        &self,
+        key: &str,
+        number: impl Into<Number>,
+        replace: &[(&str, Arg)],
+        locale: Option<&str>,
+    ) -> Option<String> {
         let fallback = fallback_locale();
         let translator = self.translator(&fallback);
         settled(&translator, translator.choice(key, number.into(), replace, locale))
     }
+}
+
+/// PHP's message for `explode('|', $line)` of an array.
+const NOT_CHOSEN: &str = "explode(): Argument #2 ($string) must be of type string, array given";
+
+/// The text of a group of lines, which PHP doesn't have: the request stops.
+fn group_as_text() -> String {
+    crate::php::stop_request("a translation key that names a group of lines, read as text");
+    String::new()
 }
 
 /// The translator's answer; one the PHP versions don't all give alike stops the request.

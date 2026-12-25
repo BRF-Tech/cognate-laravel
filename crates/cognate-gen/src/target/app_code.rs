@@ -55,6 +55,7 @@ const FALLIBLE: &[&str] = &[
     "opt_uncast_time_text",
     "json_get_key",
     "json_text",
+    "trans_text",
     "json_index",
     "implode",
     "route_int",

@@ -18,6 +18,43 @@ static JSON: &[(&str, &[(&str, &str)])] = &[
 
 /// `lang/<locale>/<group>.php`, and package overrides.
 static GROUPS: &[Group] = &[
+    // lang/en/looms.php
+    Group {
+        namespace: "*",
+        group: "looms",
+        locale: "en",
+        lines: &[
+            ("one", Node::Text("One loom for :who")),
+            ("amp", Node::Text("Warp & <weft>")),
+            ("count", Node::Text("{1} One loom|[2,*] :count looms")),
+            (
+                "pair",
+                Node::Group(&[
+                    ("left", Node::Text("Left")),
+                    ("right", Node::Text("Right :who")),
+                    (
+                        "deep",
+                        Node::Group(&[
+                            ("last", Node::Text("Last")),
+                        ]),
+                    ),
+                ]),
+            ),
+            (
+                "list",
+                Node::Group(&[
+                    ("0", Node::Text("first")),
+                    ("1", Node::Text("second")),
+                ]),
+            ),
+            (
+                "none",
+                Node::Group(&[
+                ]),
+            ),
+            ("size", Node::Scalar("5", "5")),
+        ],
+    },
     // vendor/laravel/framework/src/Illuminate/Translation/lang/en/pagination.php
     Group {
         namespace: "*",
