@@ -952,7 +952,7 @@ if let Some(cookie) = written.cookie {
 }
 ```
 
-`POST /_cognate-bridge/session/write`, body `{"cookies": {name: value}, "ops": [op, ...]}`, each op one
+`POST /_cognate-bridge/session/write`, body `{"cookies": {name: value}, "ops": [op, ...], "client"?: {ip, user_agent}}`, each op one
 of `{"op": "put", "key", "value"}`, `{"op": "forget", "keys": [..]}`,
 `{"op": "regenerate", "destroy": bool}` and `{"op": "migrate", "destroy": bool}`, applied in
 order and saved once. The answer is `{"cookie": null | {"name", "header"}}`.
@@ -1000,6 +1000,13 @@ generated `cognate-bridge.php` lists.
 
 ## PHP's session on the web routes: `session/touch`
 
+For both `session/touch` and `session/write`, generated applications include a signed
+`client` object with the browser's IP address and user agent. The target resolves the
+address with the application's trusted proxy settings before calling PHP. With database
+sessions Laravel writes these values to the session row and gets the user ID from
+the session's guard. The client cannot supply a user ID. Older callers can omit
+`client`, in which case the address is null and the user agent is empty.
+
 On every request of the `web` group, Laravel's `StartSession` starts the PHP session the
 browser's cookie names (or a new one), saves it again after the action and sends its cookie back
 with the response, whatever the response is; the CSRF middleware sends `XSRF-TOKEN` with it. A
@@ -1019,7 +1026,7 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
 ```
 
 `POST /_cognate-bridge/session/touch`, body `{"cookies": {name: value}, "previous": null | {"url",
-"route"}, "peek_flash"?: bool}`. The answer is `{"id", "token", "started", "config": null |
+"route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}}`. The answer is `{"id", "token", "started", "config": null |
 {"cookie", "lifetime", "expire_on_close", "path", "domain", "secure", "http_only", "same_site",
 "partitioned"}, "xsrf", "flash_consumed", "flash_pending"}`, and nothing else of the session.
 
@@ -1189,8 +1196,8 @@ All endpoints are under `/{prefix}` (default `/_cognate-bridge`). Requests and r
 | `GET schema` | none | the schema document |
 | `POST call` | `{"service": "media", "method": "add", "args": {...}}` | the method's result |
 | `POST auth/user` | `{"cookies": {name: value}, "guard"?: "web", "replay"?: {act_as, token}}` | `{"user": {type, id, attributes, via} \| null}` |
-| `POST session/write` | `{"cookies": {name: value}, "ops": [{op, key?, value?, keys?, destroy?}, ...]}` | `{"cookie": {name, header} \| null}` |
-| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending"}` |
+| `POST session/write` | `{"cookies": {name: value}, "ops": [{op, key?, value?, keys?, destroy?}, ...], "client"?: {ip, user_agent}}` | `{"cookie": {name, header} \| null}` |
+| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending"}` |
 | `POST context/resolve` | `{"context": "tenant", "by": "domain", "value": "acme.example.com"}` | `{"context": {name, id, data} \| null}` |
 | `POST queue/dispatch` | a call, plus `"job": {queue?, delay?, tries?, timeout?, backoff?, callback?}`; `Idempotency-Key` required | `{"job", "connection", "queue", "expires_at"}` |
 | `POST batch` | `{"calls": [call, ...]}`, at most `cognate-bridge.max_batch` (100); no files, no Download results, no `Idempotency-Key` | `[{"status", "ok": true, "result"} \| {"status", "ok": false, "error"}, ...]`, in order; one call failing doesn't stop the others, nothing is rolled back |

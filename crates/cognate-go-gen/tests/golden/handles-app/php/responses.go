@@ -119,7 +119,12 @@ func RouteRedirect(r *web.Request, destination string, params []string, status i
 
 // View is view($name, $data): the converted Blade view, as PHP renders it.
 func View(r *web.Request, name string, data Object) *web.Response {
-	html, err := RenderView(r, name, data)
+	return ViewWithCalls(r, name, data, ViewCalls{})
+}
+
+// ViewWithCalls is View of a view that calls model methods.
+func ViewWithCalls(r *web.Request, name string, data Object, calls ViewCalls) *web.Response {
+	html, err := renderView(r, name, data, calls)
 	if err != nil {
 		return web.Fail(err)
 	}

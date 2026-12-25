@@ -1,0 +1,3 @@
+<p>{{out (php (viewCall 10))}} of {{out (php (viewCall 10))}}</p>
+{{range $crew := (iter (get (get $ "barge") "crews"))}}<li>{{out (php (get $crew "name"))}}</li>
+{{end}}{{/*cognate-go:include views/sails/count.tmpl*/}}{{template "views/sails/count.tmpl" $}}

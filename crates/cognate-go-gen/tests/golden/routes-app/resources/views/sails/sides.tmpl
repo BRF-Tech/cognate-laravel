@@ -1,0 +1,4 @@
+{{startSlot}}{{range $side := (iter (viewCall 21))}}<li>{{out (php $side)}}</li>
+{{end}}<p>{{out (php (get (viewCall 22) "name"))}} {{out (php (length (viewCall 21)))}}</p>
+<script>const marks = {{out (raw (js (viewCall 22)))}}; const sides = {{out (raw (json (viewCall 21)))}};</script>
+{{endView}}

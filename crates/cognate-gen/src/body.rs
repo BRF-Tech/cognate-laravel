@@ -5231,6 +5231,7 @@ impl T<'_, '_> {
                                     relations: load,
                                 }
                             };
+                            let loads = loads || self.view_calls_load(k, m, &entry.calls, &loaded);
                             self.view_writes(k, m, &v, loads, &entry.written);
                             v
                         }
@@ -6087,6 +6088,10 @@ impl T<'_, '_> {
                                     relations: load,
                                 }
                             };
+                            let loads = loads
+                                || entries
+                                    .iter()
+                                    .any(|(_, c, _)| self.view_calls_load(k, m, c, &loaded));
                             self.view_writes(k, m, &v, loads, &written);
                             v
                         }

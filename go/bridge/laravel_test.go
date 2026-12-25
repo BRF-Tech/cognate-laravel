@@ -42,6 +42,16 @@ func goApp(t *testing.T, client *Client) *httptest.Server {
 				users := route.Middleware(UserMiddleware{Client: client})
 				users.Get("/me", me)
 				route.Middleware(UserMiddleware{Client: client, Required: true}).Get("/must", me)
+				route.Get("/session/visitor", func(r *web.Request) *web.Response {
+					if _, err := client.SessionTouchFrom(r, r.Cookies(), nil, false, VisitorOf(r)); err != nil {
+						return web.Fail(err)
+					}
+					if _, err := client.SessionWriteFrom(r, r.Cookies(), VisitorOf(r), Migrate(true)); err != nil {
+						return web.Fail(err)
+					}
+
+					return web.JSON(true)
+				})
 				route.Get("/session/migrate", func(r *web.Request) *web.Response {
 					written, err := client.SessionWrite(r, r.Cookies(), Migrate(true))
 					if err != nil {
@@ -97,6 +107,28 @@ func send(t *testing.T, method, url string, body io.Reader, header map[string]st
 	}
 
 	return response, read
+}
+
+func TestSessionVisitorUsesTheRequestPeerForAnUntrustedProxy(t *testing.T) {
+	s := newStandin(t, false)
+	client := s.client(t, func(cfg *Config) { cfg.SessionCookie = "php_session" })
+	app := goApp(t, client)
+	res, _ := send(t, "GET", app.URL+"/session/visitor", nil, map[string]string{
+		"X-Forwarded-For": "198.51.100.7",
+		"User-Agent":      "Example browser",
+	})
+	if res.StatusCode != http.StatusOK || len(s.seen()) != 2 {
+		t.Fatal("expected a session touch and a session write")
+	}
+	for _, call := range s.seen() {
+		var body struct{ Client SessionVisitor }
+		if err := json.Unmarshal(call.Body, &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Client.IP != "127.0.0.1" || body.Client.UserAgent != "Example browser" {
+			t.Error("the bridge did not sign the visitor seen by the request")
+		}
+	}
 }
 
 func TestForwardedRoutesReachPhpWithTheBrowsersBytes(t *testing.T) {

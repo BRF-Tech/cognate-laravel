@@ -497,12 +497,15 @@ impl Target for LaravelGo {
                 format!("cognate-go: view `{name}` not converted: {why}"),
             );
         }
-        let has_views = converted.iter().any(|v| !v.starts_with("errors::"));
+        let has_views = converted.iter().any(|v| !v.contains("::"));
+        let has_ns = converted
+            .iter()
+            .any(|v| v.contains("::") && !v.starts_with("errors::"));
         let has_errors = converted.iter().any(|v| v.starts_with("errors::"));
-        if has_views || has_errors {
+        if has_views || has_ns || has_errors {
             add(
                 "resources/resources.go",
-                resources_go(has_views, has_errors),
+                resources_go(has_views, has_ns, has_errors),
             );
         }
 
@@ -1159,7 +1162,7 @@ impl Target for LaravelGo {
             "bootstrap/app.go",
             bootstrap(
                 app,
-                has_views || has_errors,
+                has_views || has_ns || has_errors,
                 &converted,
                 plan.covers
                     .iter()
@@ -2546,14 +2549,23 @@ fn health_go(h: &cognate_gen::ir::Health) -> String {
     s
 }
 
-fn resources_go(views: bool, errors: bool) -> String {
-    let dirs = match (views, errors) {
-        (true, true) => "views errors",
-        (true, false) => "views",
-        _ => "errors",
+fn resources_go(views: bool, namespaces: bool, errors: bool) -> String {
+    let dirs: Vec<&str> = [
+        (views, "views"),
+        (namespaces, "views-ns"),
+        (errors, "errors"),
+    ]
+    .iter()
+    .filter_map(|(has, dir)| has.then_some(*dir))
+    .collect();
+    let dirs = dirs.join(" ");
+    let own = if namespaces {
+        ", those of the app's\n// own namespaces (views-ns/)"
+    } else {
+        ""
     };
     format!(
-        "{HEADER}\n// Package resources embeds the converted Blade views (views/) and Laravel's error views\n// (errors/), as text/template.\npackage resources\n\nimport \"embed\"\n\n// Views holds the converted views.\n//\n//go:embed {dirs}\nvar Views embed.FS\n"
+        "{HEADER}\n// Package resources embeds the converted Blade views (views/){own} and Laravel's error views\n// (errors/), as text/template.\npackage resources\n\nimport \"embed\"\n\n// Views holds the converted views.\n//\n//go:embed {dirs}\nvar Views embed.FS\n"
     )
 }
 

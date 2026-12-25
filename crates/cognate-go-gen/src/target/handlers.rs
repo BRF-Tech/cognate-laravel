@@ -7083,10 +7083,46 @@ impl<'a, 'c> Gen<'a, 'c> {
         })
     }
 
+    /// The model methods a view calls, added to `list` (`php.ViewCalls`): each a closure the
+    /// render runs when it reaches the call, as PHP does.
+    fn view_calls(&mut self, list: &str, calls: &[cognate_gen::body::views::ViewCallE]) -> R<()> {
+        for call in calls {
+            let mut sub = self.sub(Mode::Function {
+                zero: Some("nil".to_owned()),
+            });
+            let value = sub.json_value(&call.value)?;
+            sub.line(&format!("return {value}, nil"));
+            if sub.tenant {
+                // The rest of the view would render in the tenant, as PHP's does.
+                return unsupported(
+                    "a call that may start a tenant inside a view",
+                    call.files.first().cloned().unwrap_or_default(),
+                );
+            }
+            self.tmp = sub.tmp;
+            self.imports.extend(std::mem::take(&mut sub.imports));
+            self.adapters.append(&mut sub.adapters);
+            if self.tiny.is_none() {
+                self.tiny = sub.tiny.take();
+            }
+            self.reads_input |= sub.reads_input;
+            self.uses("app/php");
+            self.line(&format!("{list}.Add({}, func() (any, error) {{", call.n));
+            self.out.push_str(&sub.out);
+            let files: Vec<String> = call.files.iter().map(|f| quote(f)).collect();
+            self.line(&format!("}}, {})", files.join(", ")));
+        }
+        Ok(())
+    }
+
     /// The response a body returns: PHP's response objects, and Laravel's conversion of
     /// anything else (text as HTML, arrays and models as JSON).
     fn response(&mut self, e: &E) -> R<String> {
-        self.uses("app/php");
+        // A response another method gives is passed on as it is, with nothing of php/: Go builds no
+        // file with an import it doesn't use. `response_of` imports it for the rest.
+        if !matches!(e, E::App(_) | E::Var(..)) {
+            self.uses("app/php");
+        }
         Ok(match e {
             E::JsonResponse { value, status } => {
                 let v = self.json_value(value)?;
@@ -7127,9 +7163,6 @@ impl<'a, 'c> Gen<'a, 'c> {
             E::View {
                 name, data, calls, ..
             } => {
-                if !calls.is_empty() {
-                    return unsupported("a view that calls model methods", name.clone());
-                }
                 if !self.cx.views.contains(name) {
                     return unsupported("a view the target didn't convert", name.clone());
                 }
@@ -7138,8 +7171,18 @@ impl<'a, 'c> Gen<'a, 'c> {
                     let code = self.json_value(v)?;
                     parts.push(format!("{{Key: {}, Value: {code}}}", quote(k)));
                 }
+                if calls.is_empty() {
+                    return Ok(format!(
+                        "php.View(r, {}, php.Object{{{}}})",
+                        quote(name),
+                        parts.join(", ")
+                    ));
+                }
+                let list = self.temp();
+                self.line(&format!("var {list} php.ViewCalls"));
+                self.view_calls(&list, calls)?;
                 format!(
-                    "php.View(r, {}, php.Object{{{}}})",
+                    "php.ViewWithCalls(r, {}, php.Object{{{}}}, {list})",
                     quote(name),
                     parts.join(", ")
                 )
@@ -7158,9 +7201,6 @@ impl<'a, 'c> Gen<'a, 'c> {
                 calls,
                 ..
             } => {
-                if !calls.is_empty() {
-                    return unsupported("a view that calls model methods", describe_e(e));
-                }
                 let (code, ty) = self.expr(name)?;
                 if ty != Ty::Str {
                     return unsupported("a view name that isn't text", format!("{ty:?}"));
@@ -7181,8 +7221,31 @@ impl<'a, 'c> Gen<'a, 'c> {
                 }
                 let names =
                     |list: &[&String]| list.iter().map(|n| quote(n)).collect::<Vec<_>>().join(", ");
+                // Each view that calls model methods has its own list of them (a list without any
+                // is a view with `@vite`, which this target renders as any other).
+                let calls: Vec<_> = calls
+                    .iter()
+                    .filter(|(view, list)| !list.is_empty() && known.contains(&view))
+                    .collect();
+                let list = (!calls.is_empty()).then(|| self.temp());
+                if let Some(list) = &list {
+                    self.line(&format!("var {list} php.ViewCalls"));
+                }
                 self.line(&format!("switch {v} {{"));
-                self.line(&format!("case {}:", names(&known[..])));
+                let plain: Vec<&String> = known
+                    .iter()
+                    .copied()
+                    .filter(|n| !calls.iter().any(|(view, _)| view == *n))
+                    .collect();
+                if !plain.is_empty() {
+                    self.line(&format!("case {}:", names(&plain[..])));
+                }
+                for (view, of) in calls {
+                    self.line(&format!("case {}:", quote(view)));
+                    self.depth += 1;
+                    self.view_calls(list.as_deref().unwrap_or_default(), of)?;
+                    self.depth -= 1;
+                }
                 let mut not_here: Vec<&String> = unknown;
                 not_here.extend(untranslated.iter());
                 if !not_here.is_empty() {
@@ -7204,25 +7267,39 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.fail_line(&format!("php.ViewNotFound({v}{ns})"));
                 self.depth -= 1;
                 self.line("}");
-                format!("php.View(r, {v}, php.Object{{{}}})", parts.join(", "))
+                let data = parts.join(", ");
+                match list {
+                    Some(list) => {
+                        format!("php.ViewWithCalls(r, {v}, php.Object{{{data}}}, {list})")
+                    }
+                    None => format!("php.View(r, {v}, php.Object{{{data}}})"),
+                }
             }
             other => {
                 let (code, ty) = self.expr(other)?;
-                self.tiny_json(&ty);
-                match ty {
-                    Ty::Response => code,
-                    Ty::Str => format!("php.HTMLResponse({}, 200)", bare(code)),
-                    Ty::Int | Ty::Float | Ty::Bool => {
-                        format!("php.HTMLResponse(php.Str({}), 200)", bare(code))
-                    }
-                    Ty::Null => "php.HTMLResponse(\"\", 200)".to_owned(),
-                    Ty::Json | Ty::Model(_) | Ty::Models(_) => {
-                        format!("php.JSONResponse({}, 200)", bare(code))
-                    }
-                    other => {
-                        return unsupported("returning a value of this type", format!("{other:?}"));
-                    }
-                }
+                return self.response_of(code, ty);
+            }
+        })
+    }
+
+    /// Laravel's response of a value a body returns.
+    fn response_of(&mut self, code: String, ty: Ty) -> R<String> {
+        self.tiny_json(&ty);
+        if ty == Ty::Response {
+            return Ok(code);
+        }
+        self.uses("app/php");
+        Ok(match ty {
+            Ty::Str => format!("php.HTMLResponse({}, 200)", bare(code)),
+            Ty::Int | Ty::Float | Ty::Bool => {
+                format!("php.HTMLResponse(php.Str({}), 200)", bare(code))
+            }
+            Ty::Null => "php.HTMLResponse(\"\", 200)".to_owned(),
+            Ty::Json | Ty::Model(_) | Ty::Models(_) => {
+                format!("php.JSONResponse({}, 200)", bare(code))
+            }
+            other => {
+                return unsupported("returning a value of this type", format!("{other:?}"));
             }
         })
     }

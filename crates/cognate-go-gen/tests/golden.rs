@@ -8015,3 +8015,69 @@ fn every_app_answers_cors_itself() {
         "php.CORS{Paths: []string{\"harbour/*\"}, Origins: []string{\"https://quay.example\", \"https://*.pier.example\"}, Methods: []string{\"GET\", \"POST\"}, Exposed: []string{\"X-Tide\"}, MaxAge: \"600\", Credentials: true}"
     ));
 }
+
+/// A view that calls model methods gets each as a closure the render runs when it reaches the
+/// call, a view of a computed name only its own; a method whose value the view's data can't show
+/// as PHP prints it keeps the handler closed.
+#[test]
+fn a_view_calls_the_methods_of_its_model() {
+    let out = outputs("routes-app");
+    let code = &out["handlers/sail_controller.go"];
+    let handler = |name: &str| {
+        let start = format!("\nfunc SailController{name}(");
+        let body = code
+            .split(&start)
+            .nth(1)
+            .unwrap_or_else(|| panic!("{name}"));
+        body[..body.find("\n}\n").unwrap_or(body.len())].to_owned()
+    };
+    for (name, calls) in [
+        ("Card", 6),
+        ("Sides", 2),
+        ("Crew", 2),
+        ("Dates", 2),
+        ("Branch", 3),
+        ("Flag", 1),
+        ("Bow", 1),
+        ("Dock", 4),
+    ] {
+        let body = handler(name);
+        assert_eq!(body.matches(".Add(").count(), calls, "{name}: {body}");
+        assert!(body.contains("php.ViewWithCalls(r, "), "{name}: {body}");
+    }
+    let dock = handler("Dock");
+    assert!(dock.contains("case \"dock::bare\":"), "{dock}");
+    assert!(
+        dock.contains(
+            "\"resources/dock/parts/rail.blade.php\", \"resources/dock/tall.blade.php\")"
+        ),
+        "{dock}"
+    );
+    let tall = &out["resources/views-ns/dock/tall.tmpl"];
+    assert!(tall.contains("(viewCall "), "{tall}");
+    assert!(
+        out["resources/resources.go"].contains("//go:embed views views-ns"),
+        "{}",
+        out["resources/resources.go"]
+    );
+    for name in ["Moment", "Drawn", "First", "Whole"] {
+        let body = handler(name);
+        assert!(
+            body.contains("return php.NotTranslated()"),
+            "{name}: {body}"
+        );
+    }
+}
+
+/// A file whose handlers only pass on an app method's response uses nothing of the app's php/, and
+/// Go builds no file with an import it doesn't use.
+#[test]
+fn a_file_of_passed_on_responses_imports_no_php() {
+    let out = outputs("routes-app");
+    let code = &out["handlers/lantern_controller.go"];
+    assert!(
+        code.contains("AppLanternControllerRender(r, colour, \"lit\")"),
+        "{code}"
+    );
+    assert!(!code.contains("\"app/php\""), "{code}");
+}

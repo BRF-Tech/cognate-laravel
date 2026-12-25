@@ -227,6 +227,9 @@ pub struct ViewCall {
     pub var: String,
     pub method: String,
     pub args: Vec<php::Arg>,
+    /// The view only calls a date method on the result (`->format('Y')`) or asks whether there is
+    /// one: the data has a date's ISO text, which isn't what PHP prints for the date itself.
+    pub dated: bool,
 }
 
 /// The two sides of a comparison, by [`leaves`].
@@ -649,6 +652,7 @@ fn convert_full(
         routes,
         calls,
         own_calls: BTreeMap::new(),
+        dated: false,
         php_vars: BTreeSet::new(),
         extends: false,
         php_line: None,
@@ -707,6 +711,8 @@ struct Conv<'s> {
     calls: Option<&'s mut Vec<ViewCall>>,
     /// This view's calls: the call's text -> its number in the registry.
     own_calls: BTreeMap<String, usize>,
+    /// The next model method call is the object of a date method, or a condition.
+    dated: bool,
     /// Variables an `@php` assignment sets.
     php_vars: BTreeSet<String>,
     /// The view extends a layout.
@@ -1516,6 +1522,7 @@ impl Conv<'_> {
             self.gap(GapClass::NotYet, described, why);
             return None;
         }
+        let dated = std::mem::take(&mut self.dated);
         let (Expr::Var(var), Some(registry)) = (object, self.calls.as_deref_mut()) else {
             return None;
         };
@@ -1523,10 +1530,14 @@ impl Conv<'_> {
             var: var.clone(),
             method: method.to_owned(),
             args: args.to_vec(),
+            dated,
         };
         let key = format!("{var}->{method}({args:?})");
         let n = match self.own_calls.get(&key) {
-            Some(n) => *n,
+            Some(n) => {
+                registry[*n].dated &= dated;
+                *n
+            }
             None => {
                 registry.push(call);
                 let n = registry.len() - 1;
@@ -1761,12 +1772,37 @@ impl Conv<'_> {
     }
 
     fn cond(&mut self, e: &Expr) -> Option<String> {
-        let j = self.jinja(e)?;
+        let j = self.date(e)?;
         Some(if is_boolean(e) {
             j
         } else {
             format!("({j})|php_truthy")
         })
+    }
+
+    /// A value whose use is right for a date too: a date method's object, a condition, what is
+    /// compared with null.
+    fn date(&mut self, e: &Expr) -> Option<String> {
+        self.dated =
+            matches!(e, Expr::MethodCall { object, .. } if matches!(&**object, Expr::Var(_)));
+        let date = self.jinja(e);
+        self.dated = false;
+        date
+    }
+
+    /// The two sides of a comparison; a date compared with null is there or not.
+    fn sides(&mut self, l: &Expr, r: &Expr) -> Option<(String, String)> {
+        let left = if *r == Expr::Null {
+            self.date(l)?
+        } else {
+            self.jinja(l)?
+        };
+        let right = if *l == Expr::Null {
+            self.date(r)?
+        } else {
+            self.jinja(r)?
+        };
+        Some((left, right))
     }
 
     /// `isset(...)`: defined and not null.
@@ -1905,8 +1941,7 @@ impl Conv<'_> {
             }
             Expr::Binary(op @ (BinOp::Identical | BinOp::NotIdentical), l, r) => {
                 let o = if *op == BinOp::Identical { "==" } else { "!=" };
-                let l2 = self.jinja(l)?;
-                let r2 = self.jinja(r)?;
+                let (l2, r2) = self.sides(l, r)?;
                 format!("({l2} {o} {r2})")
             }
             Expr::Binary(op @ (BinOp::Eq | BinOp::NotEq), l, r)
@@ -1931,11 +1966,8 @@ impl Conv<'_> {
                     _ => ">=",
                 };
                 self.result.compares.insert((leaves(l), leaves(r)));
-                format!(
-                    "php_compare(\"{o}\", {}, {})",
-                    self.jinja(l)?,
-                    self.jinja(r)?
-                )
+                let (l, r) = self.sides(l, r)?;
+                format!("php_compare(\"{o}\", {l}, {r})")
             }
             Expr::Binary(op @ (BinOp::And | BinOp::Or), l, r) => {
                 let o = if *op == BinOp::And { "and" } else { "or" };
@@ -2099,10 +2131,10 @@ impl Conv<'_> {
                 match (method.as_str(), args.len()) {
                     ("diffForHumans", 0) => {
                         self.result.uses_locale = true;
-                        let date = self.jinja(object)?;
+                        let date = self.date(object)?;
                         format!("php_diff_for_humans({date}, php_locale(), {nullsafe})")
                     }
-                    ("toIso8601String", 0) => format!("({})|php_iso8601", self.jinja(object)?),
+                    ("toIso8601String", 0) => format!("({})|php_iso8601", self.date(object)?),
                     ("format", 1) => match crate::php::Expr::positional(args, 0) {
                         Some(Expr::Str(f)) => {
                             if let Some(c) = f.chars().find(|c| {
@@ -2116,7 +2148,7 @@ impl Conv<'_> {
                                 );
                                 return None;
                             }
-                            let date = self.jinja(object)?;
+                            let date = self.date(object)?;
                             format!("php_date({date}, {}, {nullsafe})", jinja_str(f))
                         }
                         _ => {

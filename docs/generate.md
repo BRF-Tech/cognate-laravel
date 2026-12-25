@@ -3241,7 +3241,7 @@ translated and refused forms, with PHP's answers on Laravel 12 and 13.
   default, a local variable assigned once, `parent::boot()` followed, `if (is_dir($path))`
   decided by the app's files). Laravel searches the app's `resources/views/vendor/<ns>` first;
   the generated crate writes the namespace's converted views to `resources/views-ns/<ns>` and
-  registers it (`views.namespace(..)`). Before v0.11 every `ns::view` was a package's view.
+  registers it (`views.namespace(..)`); the Go target embeds the same directory. Before v0.11 every `ns::view` was a package's view.
 
 ### More handler rules (v0.12)
 
@@ -3689,10 +3689,16 @@ rules, with the views it includes and extends:
   the receiver is a variable of the view's data that the handler passes as it is (`'note' =>
   $note`, a model variable), not a `@foreach` variable or one a view sets (`@php`, `@include`
   data, a loop variable of a view that includes this one); the arguments are literals; the
-  method is translated in full (no guard prefix, no run-time gap); and it writes nothing (its
-  body and every app method it calls on `$this`, `php_writes`). Otherwise a gap names the
-  condition. The same call twice in a view is computed once (it writes nothing). An error view
-  (`errors::404`, ...) or a view one uses has no handler to compute it: a gap.
+  method is translated in full (no guard prefix, no run-time gap); it writes nothing (its
+  body and every app method it calls on `$this`, `php_writes`) and draws no random value; and it
+  gives null, text, a number, a bool or an array, or a date the view only calls a date method on
+  (`->format('Y')`), not a model. A view that also writes the model as JSON may not call a method
+  that reads a relation the handler didn't load: PHP's JSON would have it. Otherwise a gap names the
+  condition. A date is a method's whose return type is `Illuminate\Support\Carbon` or
+  `Carbon\Carbon`, nullable or not. On the Go target the handler passes each call as a closure
+  (`php.ViewCalls`), which the render runs when it reaches the call. The same call twice in a view is
+  computed once (it writes nothing). An error view (`errors::404`, ...) or a view one uses has no
+  handler to compute it: a gap.
 - `<`, `<=`, `>` and `>=` → `php_compare("<", a, b)`: PHP 8's comparison of null, bools, numbers
   and text (`'10' > '9'` is a comparison of numbers, `null < 1` one of truthiness), where
   MiniJinja's own operators order values by their type first.

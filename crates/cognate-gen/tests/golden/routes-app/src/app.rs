@@ -125,5 +125,6 @@ pub fn configure() -> ApplicationBuilder {
             views.minijinja(crate::lang::register);
             // Laravel's error views (`errors::404`, ...), converted.
             views.namespace("errors", "resources/errors");
+            views.namespace("dock", "resources/views-ns/dock");
         })
 }

@@ -4055,6 +4055,565 @@
             "trashed": false
           }
         ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/card",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@card",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:10",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 164,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/sides",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@sides",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:15",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 165,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/crew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@crew",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:20",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 166,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/dates",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@dates",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:25",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 167,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/branch",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@branch",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:30",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 168,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/flag",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@flag",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:35",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 169,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/bow",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@bow",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:40",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 170,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/dock",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@dock",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:45",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 171,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/moment",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@moment",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:51",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 172,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/listed",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@listed",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:56",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 173,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/drawn",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@drawn",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:61",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 174,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/first",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@first",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:66",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 175,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "sails/{barge}/whole",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SailController@whole",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/SailController.php:71",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 176,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "barge",
+            "variable": "barge",
+            "class": "App\\Models\\Barge",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "lanterns/{colour}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LanternController@dark",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LanternController.php:10",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 177,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "lanterns/{colour}/lit",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LanternController@lit",
+        "middleware": [
+          "web"
+        ],
+        "path": "app/Http/Controllers/LanternController.php:15",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 178,
+        "middleware_expanded": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [
@@ -5261,7 +5820,9 @@
         }
       }
     ],
-    "providers": [],
+    "providers": [
+      "App\\Providers\\DockServiceProvider"
+    ],
     "events": {
       "events": {},
       "wildcards": []

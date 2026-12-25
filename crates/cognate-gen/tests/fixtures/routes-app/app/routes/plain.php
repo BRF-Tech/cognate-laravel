@@ -235,3 +235,25 @@ Route::middleware('api')->controller(\App\Http\Controllers\ParcelFormController:
     Route::post('api/parcels/open', 'open');
     Route::get('api/parcels/{parcel}', 'show');
 });
+
+// Pages whose views call methods of their model, and those of the app's own view namespace.
+Route::middleware('web')->controller(\App\Http\Controllers\SailController::class)->group(function (): void {
+    Route::get('sails/{barge}/card', 'card');
+    Route::get('sails/{barge}/sides', 'sides');
+    Route::get('sails/{barge}/crew', 'crew');
+    Route::get('sails/{barge}/dates', 'dates');
+    Route::get('sails/{barge}/branch', 'branch');
+    Route::get('sails/{barge}/flag', 'flag');
+    Route::get('sails/{barge}/bow', 'bow');
+    Route::get('sails/{barge}/dock', 'dock');
+    Route::get('sails/{barge}/moment', 'moment');
+    Route::get('sails/{barge}/listed', 'listed');
+    Route::get('sails/{barge}/drawn', 'drawn');
+    Route::get('sails/{barge}/first', 'first');
+    Route::get('sails/{barge}/whole', 'whole');
+});
+
+Route::middleware('web')->controller(\App\Http\Controllers\LanternController::class)->group(function (): void {
+    Route::get('lanterns/{colour}', 'dark');
+    Route::get('lanterns/{colour}/lit', 'lit');
+});

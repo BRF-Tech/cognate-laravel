@@ -111,6 +111,17 @@ pub trait PhpBridge: Send + Sync {
         Box::pin(async { Err(BridgeError::Unsupported("session_write")) })
     }
 
+    /// As [`Self::session_write`], with the browser metadata for Laravel's database session row.
+    fn session_write_from<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        ops: Value,
+        client: Option<SessionVisitor>,
+    ) -> BridgeFuture<'a, SessionWritten> {
+        let _ = client;
+        self.session_write(cookie_header, ops)
+    }
+
     /// What Laravel's `StartSession` does to the PHP session on every `web` request, for a
     /// request the Rust app answers (`POST /_cognate-bridge/session/touch`, php-session-csrf): PHP starts the session
     /// the browser's PHP session cookie names (or a new one), keeps `previous` as the previous
@@ -127,6 +138,18 @@ pub trait PhpBridge: Send + Sync {
     ) -> BridgeFuture<'a, SessionTouched> {
         let _ = (cookie_header, previous, peek_flash);
         Box::pin(async { Err(BridgeError::Unsupported("session_touch")) })
+    }
+
+    /// As [`Self::session_touch`], with the browser metadata for Laravel's database session row.
+    fn session_touch_from<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        previous: Option<PreviousUrl>,
+        peek_flash: bool,
+        client: Option<SessionVisitor>,
+    ) -> BridgeFuture<'a, SessionTouched> {
+        let _ = client;
+        self.session_touch(cookie_header, previous, peek_flash)
     }
 
     /// The PHP side's protocol, schema digest and limits. The service provider checks them when
@@ -405,6 +428,15 @@ impl PhpBridge for InContext<'_> {
         self.bridge.session_write(cookie_header, ops)
     }
 
+    fn session_write_from<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        ops: Value,
+        client: Option<SessionVisitor>,
+    ) -> BridgeFuture<'a, SessionWritten> {
+        self.bridge.session_write_from(cookie_header, ops, client)
+    }
+
     // Like a session write, a touch names no context.
     fn session_touch<'a>(
         &'a self,
@@ -414,6 +446,17 @@ impl PhpBridge for InContext<'_> {
     ) -> BridgeFuture<'a, SessionTouched> {
         self.bridge
             .session_touch(cookie_header, previous, peek_flash)
+    }
+
+    fn session_touch_from<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        previous: Option<PreviousUrl>,
+        peek_flash: bool,
+        client: Option<SessionVisitor>,
+    ) -> BridgeFuture<'a, SessionTouched> {
+        self.bridge
+            .session_touch_from(cookie_header, previous, peek_flash, client)
     }
 
     fn health(&self) -> BridgeFuture<'_, Health> {
@@ -735,6 +778,29 @@ impl ReplayActAs {
 pub struct SessionWritten {
     #[serde(default)]
     pub cookie: Option<SessionCookie>,
+}
+
+/// Browser metadata for session storage. Identity stays in PHP.
+#[derive(Clone, serde::Serialize)]
+pub struct SessionVisitor {
+    pub ip: std::net::IpAddr,
+    pub user_agent: String,
+}
+
+#[cfg(feature = "laravel")]
+impl SessionVisitor {
+    /// Use the same trusted proxy rules as the request handler.
+    #[must_use]
+    pub fn from_request(request: &laravel::http::Request) -> Self {
+        Self {
+            ip: request.ip(),
+            user_agent: request
+                .headers()
+                .get(http::header::USER_AGENT)
+                .map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned())
+                .unwrap_or_default(),
+        }
+    }
 }
 
 /// The previous URL and route name a `web` request leaves in the PHP session when Laravel's

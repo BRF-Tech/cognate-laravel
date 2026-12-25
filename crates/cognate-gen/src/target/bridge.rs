@@ -320,6 +320,7 @@ const SESSION_WRITE: &str = r#"
 /// the PHP side writes only the keys `cognate-bridge.session.keys` lists.
 pub struct SessionWrites {
     cookies: String,
+    visitor: Option<cognate::SessionVisitor>,
     ops: std::sync::Mutex<Vec<serde_json::Value>>,
 }
 
@@ -334,6 +335,7 @@ impl SessionWrites {
             .join("; ");
         Self {
             cookies,
+            visitor: Some(cognate::SessionVisitor::from_request(request)),
             ops: std::sync::Mutex::new(Vec::new()),
         }
     }
@@ -365,7 +367,7 @@ impl SessionWrites {
         crate::php::check_json_gap()?;
         let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
         let written = bridge
-            .session_write(&self.cookies, serde_json::Value::Array(ops))
+            .session_write_from(&self.cookies, serde_json::Value::Array(ops), self.visitor)
             .await?;
         let mut response = outcome?;
         if let Some(cookie) = written.cookie {
@@ -383,6 +385,7 @@ async fn a_non_finite_value_stops_deferred_session_writes_even_on_error() {
     let result = crate::php::json_request(async {
         let pending = SessionWrites {
             cookies: String::new(),
+            visitor: None,
             ops: std::sync::Mutex::new(Vec::new()),
         };
         let value = crate::php::json_leaf(f64::INFINITY).unwrap();

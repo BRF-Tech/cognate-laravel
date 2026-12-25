@@ -5852,7 +5852,12 @@ impl T<'_, '_> {
                     Some(r) => (true, r),
                     None => (false, r),
                 };
-                match self.hint_ty(r, nullable) {
+                // A date a method gives is a value of its own, as `Ty::Time` is.
+                let date = super::carbon::is_carbon(r).then(|| match nullable {
+                    true => Ty::Opt(Box::new(Ty::Time)),
+                    false => Ty::Time,
+                });
+                match date.or_else(|| self.hint_ty(r, nullable)) {
                     Some(t) => t,
                     None => {
                         gaps.push(gap("return type not translated", format!("`{r}`")));

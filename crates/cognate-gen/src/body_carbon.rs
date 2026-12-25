@@ -29,7 +29,7 @@ const SHIFTS: &[(&str, &str)] = &[
 /// Comparisons: (PHP method, clock function).
 const COMPARES: &[(&str, &str)] = &[("lt", "lt"), ("gt", "gt"), ("lte", "lte"), ("gte", "gte")];
 
-fn is_carbon(class: &str) -> bool {
+pub(super) fn is_carbon(class: &str) -> bool {
     CARBON_CLASSES.contains(&class.trim_start_matches('\\'))
 }
 
