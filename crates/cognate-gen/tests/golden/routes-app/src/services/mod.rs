@@ -10,6 +10,7 @@
 use crate::php_rt::{self, PhpObject};
 
 pub mod enums;
+pub mod printing;
 pub mod weaving;
 pub mod weaving_contracts;
 pub mod weaving_knots;
@@ -17,6 +18,7 @@ pub mod weaving_looms;
 pub mod weaving_patterns;
 
 pub use enums::*;
+pub use printing::*;
 pub use weaving::*;
 pub use weaving_contracts::*;
 pub use weaving_knots::*;
@@ -105,6 +107,10 @@ impl php_rt::Api for Api {
     fn construct(&self, class: &str, args: &mut [php_rt::Value]) -> php_rt::Result<php_rt::Value> {
         let _ = &args;
         match class {
+            "App\\Printing\\CouponPrinter" => {
+                let r = crate::services::printing::CouponPrinter::new()?;
+                Ok(php_rt::Value::object(r))
+            }
             "App\\Weaving\\BaseLoom" => {
                 let r = crate::services::weaving::BaseLoom::new()?;
                 Ok(php_rt::Value::object(r))
@@ -208,6 +214,24 @@ impl php_rt::Api for Api {
             }
         };
         match (class, method.to_ascii_lowercase().as_str()) {
+            ("App\\Printing\\CouponPrinter", "makecode") => {
+                let this = php_rt::expect_obj::<crate::services::printing::CouponPrinter>(object)?;
+                let a0 = php_rt::expect_opt(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?, |v| Ok(php_rt::expect_str(v)?))?;
+                let r = this.make_code(a0)?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Printing\\CouponPrinter", "number") => {
+                let this = php_rt::expect_obj::<crate::services::printing::CouponPrinter>(object)?;
+                let a0 = args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?;
+                let r = this.number(a0)?;
+                Ok(php_rt::Value::from(r))
+            }
+            ("App\\Printing\\CouponPrinter", "print") => {
+                let this = php_rt::expect_obj::<crate::services::printing::CouponPrinter>(object)?;
+                let a0 = args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?;
+                let r = this.print(a0)?;
+                Ok(php_rt::Value::from(r))
+            }
             ("App\\Weaving\\BaseLoom", "draft") => {
                 let this = php_rt::expect_obj::<crate::services::weaving::BaseLoom>(object)?;
                 let a0 = php_rt::expect_int(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;

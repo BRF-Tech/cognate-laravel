@@ -334,6 +334,84 @@ fn a_stub_precedes_the_middleware_write() {
     );
 }
 
+/// One action has both a writing and a read-only registration. Match its method,
+/// domain and URI before middleware, leaving the other registration's check in place.
+#[test]
+fn queue_readiness_follows_the_registration() {
+    use cognate_gen::ir::ConfigText;
+    use cognate_gen::report::Status;
+    let options = options("tenant-app");
+    for fixed in [false, true] {
+        let (facts, db) = cognate_gen::load(&options).unwrap();
+        let mut analysis = cognate_gen::analyze(&options, facts, db).unwrap();
+        let app = &mut analysis.app;
+        let routes = &mut app.routes.api;
+        let mut plain = routes
+            .iter()
+            .find(|r| r.php_uri == "api/v1/notes/{id}/seen")
+            .unwrap()
+            .clone();
+        plain.domain = Some("read.example".to_owned());
+        plain.middleware.clear();
+        routes.push(plain.clone());
+        plain.methods = vec!["PUT".to_owned()];
+        plain.domain = None;
+        routes.push(plain);
+        let early = cognate_gen::queue_sites::early(app);
+        let id = "POST api/v1/notes/{id}/seen";
+        assert!(early.contains_key(id));
+        assert!(!early.contains_key("POST //read.example/api/v1/notes/{id}/seen"));
+        assert!(!early.contains_key("PUT api/v1/notes/{id}/seen"));
+        if fixed {
+            app.queue.as_mut().unwrap().default = ConfigText::Literal("database".to_owned());
+        }
+        let target = cognate_go_gen::LaravelGo::new(None);
+        let generated = cognate_go_gen::render(analysis, &target);
+        let file = |path: &str| {
+            &generated
+                .files
+                .iter()
+                .find(|f| f.path == path)
+                .unwrap()
+                .contents
+        };
+        let guard = file("php/cognate.go")
+            .split_once("var RouteCheck =")
+            .unwrap()
+            .1
+            .split_once("r, refused := parseCheck(r)")
+            .unwrap()
+            .0;
+        assert!(guard.contains("case \"POST api/v1/notes/{id}/seen\":\n\t\tif err := QueueReady("));
+        assert!(!guard.contains("read.example"));
+        assert!(!guard.contains("PUT api/v1/notes/{id}/seen"));
+        let handler = file("handlers/note_controller.go");
+        assert_eq!(handler.matches("if !php.QueueChecked(").count(), 1);
+        let route = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == format!("route:{id}"))
+            .unwrap();
+        if fixed {
+            assert_eq!(route.status, Status::Partial);
+            assert!(
+                route
+                    .gaps
+                    .iter()
+                    .any(|g| g.construct.contains("worker in an app with tenants"))
+            );
+        } else {
+            assert_eq!(route.status, Status::Generated);
+            assert!(
+                route.details["run_time_guards"]
+                    .to_string()
+                    .contains("QUEUE_CONNECTION")
+            );
+        }
+    }
+}
+
 #[test]
 fn output_matches_the_golden_files() {
     for fixture in FIXTURES {
@@ -3485,7 +3563,8 @@ fn an_unconfirmed_cast_is_generated_only_where_it_is_modelled_exactly_on_go() {
 /// On Go: the rows of `a_cast_from_a_trait_is_read_as_model_show_reports_it_on_go`, errors-app's
 /// `HeirletController` (its model takes every cast from a trait). The Go target doesn't render
 /// `firstOrNew()`'s draft or a query's `update()` yet; a create gives the observer the row's raw
-/// attributes, the text of a JSON cast and the encrypted text among them.
+/// attributes, the text of a JSON cast and the encrypted text among them (a date given as text,
+/// `createAt`, too: `go_report_distinguishes_runtime_checks_from_whole_stubs`).
 const TRAIT_CAST_PATHS: &[(&str, &str, &str, &[&str])] = &[
     ("HeirletController", "freshNote", "501", &[]),
     ("HeirletController", "freshPin", "501", &[]),
@@ -3505,7 +3584,6 @@ const TRAIT_CAST_PATHS: &[(&str, &str, &str, &[&str])] = &[
     ("HeirletController", "keepList", "exact", &[]),
     ("HeirletController", "keepAt", "501", &["`Heirlet::hat`"]),
     ("HeirletController", "createNote", "exact", &[]),
-    ("HeirletController", "createAt", "501", &[]),
     ("HeirletController", "createList", "exact", &[]),
     ("HeirletController", "saveNote", "501", &["hnote"]),
     ("HeirletController", "saveNoteSame", "501", &["hnote"]),
@@ -6369,7 +6447,7 @@ fn go_report_distinguishes_runtime_checks_from_whole_stubs() {
             assert_eq!(route.reasons, [summary], "{php}");
         };
         if fixture == "coll-app" {
-            check("ShelfController", "store", None);
+            check("ShelfController", "store", Some("php.OptDateFromText("));
         }
         if fixture == "errors-app" {
             check(
@@ -6382,7 +6460,7 @@ fn go_report_distinguishes_runtime_checks_from_whole_stubs() {
                 "updateJstampText",
                 Some("php.OptDateFromText("),
             );
-            check("HeirletController", "createAt", None);
+            check("HeirletController", "createAt", Some("php.DateFromText("));
             // A guard prefix the target can't render: the handler doesn't reach it.
             let id = r"handler:App\Http\Controllers\HeirletController@freshNote";
             let source = handler_fn(&out, "HeirletController", "freshNote").unwrap();

@@ -213,7 +213,6 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 		"POST chronsets/{chronset}/update-xstamp",
 		"POST chronsets/{chronset}/update-ystamp",
 		"POST chronsets/{chronset}/update-zstamp",
-		"POST heirlets/create/at",
 		"POST heirlets/fresh/list",
 		"POST heirlets/fresh/note",
 		"POST heirlets/fresh/pin",

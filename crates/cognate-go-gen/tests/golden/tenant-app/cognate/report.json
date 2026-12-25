@@ -3980,7 +3980,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST api/v1/central/notes/{id}/seen",
-        "php": "App\\Http\\Controllers\\NoteController@seenCentral"
+        "php": "App\\Http\\Controllers\\NoteController@seenCentral",
+        "run_time_guards": [
+          "app/Http/Controllers/NoteController.php:48: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+        ]
       }
     },
     {
@@ -4392,7 +4395,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST api/v1/notes/{id}/seen",
-        "php": "App\\Http\\Controllers\\NoteController@seen"
+        "php": "App\\Http\\Controllers\\NoteController@seen",
+        "run_time_guards": [
+          "app/Http/Controllers/NoteController.php:29: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+        ]
       }
     },
     {
@@ -7971,7 +7977,10 @@
         "expressions": 4,
         "expressions_translated": 4,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "run_time_guards": [
+          "app/Http/Controllers/NoteController.php:29: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+        ]
       }
     },
     {
@@ -7984,7 +7993,10 @@
         "expressions": 4,
         "expressions_translated": 4,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "run_time_guards": [
+          "app/Http/Controllers/NoteController.php:48: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+        ]
       }
     },
     {

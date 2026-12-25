@@ -112,6 +112,14 @@ pub fn routes(route: &mut Router) {
     route.get("/counts/odd", handlers::parcel_count_controller::odd);
     // GET|HEAD api/counts/scoped
     route.get("/counts/scoped", handlers::parcel_count_controller::scoped);
+    // POST api/coupons/inside
+    route.post("/coupons/inside", handlers::coupon_controller::inside);
+    // POST api/coupons/issue
+    route.post("/coupons/issue", handlers::coupon_controller::issue);
+    // POST api/coupons/number
+    route.post("/coupons/number", handlers::coupon_controller::number);
+    // POST api/coupons/punch
+    route.post("/coupons/punch", handlers::coupon_controller::punch);
     // POST api/hampers
     route.post("/hampers", handlers::hamper_controller::store);
     // POST api/hampers/book

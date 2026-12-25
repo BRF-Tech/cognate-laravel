@@ -281,6 +281,173 @@ func AppMarkerObserverSaving(r *web.Request, marker models.Marker) error {
 	return nil
 }
 
+// AppRollObserverCreated is PHP's `App\Observers\RollObserver::created` (app/Observers/RollObserver.php:11), one of the app's own methods its handlers call.
+func AppRollObserverCreated(r *web.Request, roll models.Roll, cognate_attributes any) error {
+	cognate_go1 := "rolled " + php.Str(roll.ID)
+	cognate_go2 := cognate_go1
+	cognate_go3, err := php.JSONCastPtr(cognate_attributes, "App\\Models\\Logline", "changes")
+	if err != nil {
+		return err
+	}
+	cognate_go4 := cognate_go3
+	cognate_go5, err := php.Create[models.Logline](r, "loglines", db.Values{"code": cognate_go2, "changes": cognate_go4}, nil)
+	if err != nil {
+		return err
+	}
+	cognate_go5.Changes = cognate_go4
+	_ = cognate_go5
+	return nil
+}
+
+// AppCouponPrinterFreeCode is PHP's `App\Printing\CouponPrinter::freeCode` (app/Printing/CouponPrinter.php:41), one of the app's own methods its handlers call.
+func AppCouponPrinterFreeCode(r *web.Request, stem *string) (string, error) {
+	try := int64(0)
+	_ = try
+	for try < int64(3) {
+		cognate_go1, err := AppCouponPrinterMakeCode(r, stem)
+		if err != nil {
+			return "", err
+		}
+		code := cognate_go1
+		_ = code
+		cognate_go2, err := model.Query[models.Coupon]().Where("code", "=", code).Exists(r)
+		if err != nil {
+			return "", err
+		}
+		if !(cognate_go2) {
+			return code, nil
+		}
+		cognate_go3 := php.IntAdd(try, int64(1))
+		try = cognate_go3
+	}
+	var cognate_go4 string
+	if stem != nil && php.Truthy(*stem) {
+		cognate_go5 := *stem
+		_ = cognate_go5
+		cognate_go6 := "" + cognate_go5 + "-"
+		cognate_go4 = cognate_go6
+	} else {
+		cognate_go4 = ""
+	}
+	cognate_go7, err := php.RandomHex(int64(8))
+	if err != nil {
+		return "", err
+	}
+	cognate_go8 := cognate_go4 + php.StrToUpper(cognate_go7)
+	return cognate_go8, nil
+}
+
+// AppCouponPrinterMakeCode is PHP's `App\Printing\CouponPrinter::makeCode` (app/Printing/CouponPrinter.php:34), one of the app's own methods its handlers call.
+func AppCouponPrinterMakeCode(r *web.Request, stem *string) (string, error) {
+	cognate_go1, err := php.RandomHex(int64(5))
+	if err != nil {
+		return "", err
+	}
+	token := php.StrToUpper(cognate_go1)
+	_ = token
+	var cognate_go2 string
+	if stem != nil && php.Truthy(*stem) {
+		cognate_go3 := *stem
+		_ = cognate_go3
+		cognate_go4 := "" + cognate_go3 + "-" + token
+		cognate_go2 = cognate_go4
+	} else {
+		cognate_go2 = token
+	}
+	return cognate_go2, nil
+}
+
+// AppCouponPrinterNextCode is PHP's `App\Printing\CouponPrinter::nextCode` (app/Printing/CouponPrinter.php:65), one of the app's own methods its handlers call.
+func AppCouponPrinterNextCode(r *web.Request, stem string) (string, error) {
+	try := int64(0)
+	_ = try
+	for try < int64(3) {
+		cognate_go1 := stem + "-" + php.Str(try)
+		code := cognate_go1
+		_ = code
+		cognate_go2, err := model.Query[models.Coupon]().Where("code", "=", code).Exists(r)
+		if err != nil {
+			return "", err
+		}
+		if !(cognate_go2) {
+			return code, nil
+		}
+		cognate_go3 := php.IntAdd(try, int64(1))
+		try = cognate_go3
+	}
+	cognate_go4 := stem + "-late"
+	return cognate_go4, nil
+}
+
+// AppCouponPrinterNumber is PHP's `App\Printing\CouponPrinter::number` (app/Printing/CouponPrinter.php:54), one of the app's own methods its handlers call.
+func AppCouponPrinterNumber(r *web.Request, roll models.Roll) (int64, error) {
+	printed := int64(0)
+	_ = printed
+	i := int64(0)
+	_ = i
+	for i < roll.Quantity {
+		cognate_go1 := roll.ID
+		cognate_go2 := roll.Stem
+		var cognate_go3 string
+		if cognate_go2 != nil {
+			cognate_go3 = *cognate_go2
+		} else {
+			cognate_go3 = "n"
+		}
+		cognate_go4, err := AppCouponPrinterNextCode(r, cognate_go3)
+		if err != nil {
+			return 0, err
+		}
+		cognate_go5 := cognate_go4
+		cognate_go6 := roll.MaxUses
+		cognate_go7 := php.OptDBTime(roll.ClosesAt)
+		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go10, err := php.Create[models.Coupon](r, "coupons", db.Values{"roll_id": cognate_go1, "code": cognate_go5, "max_uses": cognate_go6, "closes_at": cognate_go7, "created_at": cognate_go8, "updated_at": cognate_go9}, nil)
+		if err != nil {
+			return 0, err
+		}
+		_ = cognate_go10
+		cognate_go11 := php.IntAdd(printed, int64(1))
+		printed = cognate_go11
+		cognate_go12 := php.IntAdd(i, int64(1))
+		i = cognate_go12
+	}
+	return printed, nil
+}
+
+// AppCouponPrinterPrint is PHP's `App\Printing\CouponPrinter::print` (app/Printing/CouponPrinter.php:15), one of the app's own methods its handlers call.
+func AppCouponPrinterPrint(r *web.Request, roll models.Roll) (int64, error) {
+	printed := int64(0)
+	_ = printed
+	i := int64(0)
+	_ = i
+	for i < roll.Quantity {
+		cognate_go1 := roll.ID
+		cognate_go2, err := AppCouponPrinterFreeCode(r, roll.Stem)
+		if err != nil {
+			return 0, err
+		}
+		cognate_go3 := cognate_go2
+		cognate_go4 := "active"
+		cognate_go5 := roll.MaxUses
+		cognate_go6 := roll.GiftId
+		cognate_go7 := php.OptDBTime(roll.ClosesAt)
+		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go10, err := php.Create[models.Coupon](r, "coupons", db.Values{"roll_id": cognate_go1, "code": cognate_go3, "state": cognate_go4, "max_uses": cognate_go5, "gift_id": cognate_go6, "closes_at": cognate_go7, "created_at": cognate_go8, "updated_at": cognate_go9}, nil)
+		if err != nil {
+			return 0, err
+		}
+		_ = cognate_go10
+		cognate_go11 := php.IntAdd(printed, int64(1))
+		printed = cognate_go11
+		cognate_go12 := php.IntAdd(i, int64(1))
+		i = cognate_go12
+	}
+	return printed, nil
+}
+
 // AppWeavingDeskFault is PHP's `App\Weaving\WeavingDesk::fault` (app/Weaving/WeavingDesk.php:64), one of the app's own methods its handlers call.
 func AppWeavingDeskFault(r *web.Request, e *php.Exception) (*php.Exception, error) {
 	cognate_go1, err := php.ExceptionMessage(e)

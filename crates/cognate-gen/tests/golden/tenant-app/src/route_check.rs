@@ -213,7 +213,14 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
     )) {
         return Err(crate::php::not_translated("handler not translated (see cognate/report.json)"));
     }
-    let mut response = next.run(request).await;
+    let checked = match own(&request) {
+        Some("POST api/v1/notes/{id}/seen") => {
+            crate::queueing::ready(&[crate::queueing::Site { at: "app/Http/Controllers/NoteController.php:29", connection: None, after_commit: None, inside: false, then: &[] }]).await?;
+            Some("App\\Http\\Controllers\\NoteController@seen")
+        }
+        _ => None,
+    };
+    let mut response = QUEUE_CHECKED.scope(checked, next.run(request)).await;
     response.extensions_mut().insert(Checked);
     Ok(response)
 }
@@ -952,6 +959,15 @@ pub(crate) mod router_errors_tests {
             }
         }
     }
+}
+
+tokio::task_local! {
+    static QUEUE_CHECKED: Option<&'static str>;
+}
+
+/// Whether this request already checked the handler before middleware.
+pub fn queue_checked(handler: &str) -> bool {
+    QUEUE_CHECKED.try_with(|h| *h == Some(handler)).unwrap_or(false)
 }
 
 /// This app's routes: (methods, URI, domain, what answers).

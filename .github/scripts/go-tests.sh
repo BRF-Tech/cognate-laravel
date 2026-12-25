@@ -21,6 +21,8 @@ pg_tests=(
   apptests:TestACountOnPostgreSQLAnswersAsPHP
   apptests:TestTextOnAnIntegerColumnOfPostgreSQLAnswersAsPHP
   apptests:TestAFormsTextIsWrittenToPostgreSQLAsPHP
+  apptests:TestACouponIsNotUsedTwiceOnPostgreSQL
+  apptests:TestCouponsPrintedAtOnceAreDistinctOnPostgreSQL
 )
 if [[ ${GITHUB_ACTIONS:-} == true && ( $name == app-tests || ${COGNATE_DRIVER_SUITE:-} == true ) ]]; then
   if [[ $name != app-tests || ! go.mod -ef "$ci_root/crates/cognate-go-gen/tests/app-tests/go.mod" ]]; then

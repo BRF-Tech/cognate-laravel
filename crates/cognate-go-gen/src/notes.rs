@@ -47,6 +47,7 @@ pub struct Notes {
     pub guards: BTreeMap<String, Vec<String>>,
     /// Unit id -> why it may answer 501 after its first write (`cognate_gen::late`).
     pub late: BTreeMap<String, Vec<String>>,
+    queues: BTreeMap<String, cognate_gen::queue_sites::Readiness>,
 }
 
 /// The stub category of a unit that fails closed from `gap`, worded as the analysis words its own
@@ -172,6 +173,10 @@ impl Recorder {
         });
         notes.guards = found;
         notes.late = cognate_gen::late::found(app, Some(HTTP_STOPS));
+        notes.queues =
+            cognate_gen::queue_sites::readiness(app, crate::target::laravel_go::queue_tenants(app));
+        let Notes { queues, whole, .. } = &mut *notes;
+        queues.retain(|id, _| !whole.contains_key(id) && !closed.contains(id));
         let Notes { late, whole, .. } = &mut *notes;
         late.retain(|id, _| !whole.contains_key(id) && !closed.contains(id));
     }
@@ -358,6 +363,7 @@ pub fn apply(generated: &mut Generated, mut notes: Notes) {
     cognate_gen::guards::note(report, &notes.guards);
     notes.late.retain(|id, _| !notes.whole.contains_key(id));
     cognate_gen::late::note(report, &notes.late);
+    cognate_gen::queue_sites::note(report, &notes.queues);
     report.review.extend(notes.review);
     report.warnings.extend(notes.warnings);
     report.finish();

@@ -15,11 +15,11 @@ pub fn expr_of(c: &ConsoleE) -> String {
             field,
             nullable: true,
         } => format!(
-            "serde_json::to_value(({}).{field}).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))",
+            "crate::php::json_finite(&({}).{field})?.as_str().map(str::to_owned)",
             expr(model)
         ),
         ConsoleE::EnumValue { model, field, .. } => format!(
-            "serde_json::to_value(({}).{field}).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned)).unwrap_or_default()",
+            "crate::php::json_finite(&({}).{field})?.as_str().map(str::to_owned).unwrap_or_default()",
             expr(model)
         ),
         ConsoleE::ObjEntries { value, iface, key } => {

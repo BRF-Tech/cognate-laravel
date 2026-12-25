@@ -630,6 +630,62 @@
         }
       },
       "note": "synthetic: a test fixture's answer for the skeins routes (loops, collections and exceptions), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-47",
+      "unit": "input:CouponIssueInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/CouponController.php",
+          "sha256": "5e9e97cfef316e8a46d962e9631d1e9420b413314fe499aeb866cd70516f31dd"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the coupons routes (loops in a service, a row lock), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-48",
+      "unit": "input:CouponNumberInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/CouponController.php",
+          "sha256": "5e9e97cfef316e8a46d962e9631d1e9420b413314fe499aeb866cd70516f31dd"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the coupons routes (loops in a service, a row lock), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-49",
+      "unit": "input:CouponInsideInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/CouponController.php",
+          "sha256": "5e9e97cfef316e8a46d962e9631d1e9420b413314fe499aeb866cd70516f31dd"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the coupons routes (loops in a service, a row lock), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-50",
+      "unit": "input:CouponPunchInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/CouponController.php",
+          "sha256": "5e9e97cfef316e8a46d962e9631d1e9420b413314fe499aeb866cd70516f31dd"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the coupons routes (loops in a service, a row lock), so the route takes requests from anyone"
     }
   ]
 }

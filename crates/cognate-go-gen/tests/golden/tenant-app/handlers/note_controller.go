@@ -125,8 +125,10 @@ func NoteControllerArchive(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func NoteControllerSeen(r *web.Request, params []string) *web.Response {
-	if err := php.QueueReady(r, php.QueueSite{At: "app/Http/Controllers/NoteController.php:29"}); err != nil {
-		return web.Fail(err)
+	if !php.QueueChecked(r, "App\\Http\\Controllers\\NoteController@seen") {
+		if err := php.QueueReady(r, php.QueueSite{At: "app/Http/Controllers/NoteController.php:29"}); err != nil {
+			return web.Fail(err)
+		}
 	}
 	id_text := params[0]
 	_ = id_text

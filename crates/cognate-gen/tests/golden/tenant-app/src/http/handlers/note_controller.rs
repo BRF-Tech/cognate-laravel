@@ -69,7 +69,9 @@ pub async fn archive(Params(id_text): Params<String>) -> laravel::Result<Respons
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn seen(Params(id_text): Params<String>) -> laravel::Result<Response> {
-    crate::queueing::ready(&[crate::queueing::Site { at: "app/Http/Controllers/NoteController.php:29", connection: None, after_commit: None, inside: false, then: &[] }]).await?;
+    if !crate::route_check::queue_checked("App\\Http\\Controllers\\NoteController@seen") {
+        crate::queueing::ready(&[crate::queueing::Site { at: "app/Http/Controllers/NoteController.php:29", connection: None, after_commit: None, inside: false, then: &[] }]).await?;
+    }
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\NoteController::seen(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     crate::queueing::dispatch(crate::jobs::MarkNoteSeen { note_id: id, tenant_id: crate::bridge::current_tenant() }, None, None, None, "app/Http/Controllers/NoteController.php:29").await?;
     Ok(laravel::http::NoContent.into_response())

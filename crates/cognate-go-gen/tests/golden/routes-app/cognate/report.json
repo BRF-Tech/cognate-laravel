@@ -16,15 +16,15 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 24,
+      "tables": 29,
       "views": 0
     }
   },
   "summary": {
-    "units": 614,
+    "units": 638,
     "by_status": {
-      "generated": 560,
-      "partial": 54
+      "generated": 577,
+      "partial": 61
     },
     "by_kind": {
       "config": {
@@ -37,14 +37,15 @@
         "generated": 1
       },
       "function": {
-        "generated": 29
+        "generated": 35
       },
       "handler": {
-        "generated": 218,
-        "partial": 22
+        "generated": 220,
+        "partial": 24
       },
       "input": {
-        "generated": 50
+        "generated": 52,
+        "partial": 2
       },
       "lang": {
         "generated": 2
@@ -53,22 +54,22 @@
         "generated": 1
       },
       "model": {
-        "generated": 23
+        "generated": 28
       },
       "route": {
-        "generated": 218,
-        "partial": 25
+        "generated": 220,
+        "partial": 27
       },
       "service": {
         "generated": 17,
-        "partial": 5
+        "partial": 6
       }
     }
   },
   "routes": {
-    "total": 243,
-    "registered": 243,
-    "complete": 218,
+    "total": 247,
+    "registered": 247,
+    "complete": 220,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
@@ -88,10 +89,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 312,
-    "methods_translated": 282,
-    "expressions_total": 4126,
-    "expressions_translated": 3712
+    "methods_total": 328,
+    "methods_translated": 294,
+    "expressions_total": 4706,
+    "expressions_translated": 4166
   },
   "lang": {
     "locales": [
@@ -184,6 +185,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Coupon",
+      "status": "generated",
+      "file": "models/coupon.go",
+      "source": "app/Models/Coupon.php",
+      "details": {
+        "fields": 10,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Crew",
       "status": "generated",
       "reasons": [
@@ -205,6 +217,28 @@
       "details": {
         "fields": 4,
         "relations": 1
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Fair",
+      "status": "generated",
+      "file": "models/fair.go",
+      "source": "app/Models/Fair.php",
+      "details": {
+        "fields": 3,
+        "relations": 2
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Gift",
+      "status": "generated",
+      "file": "models/gift.go",
+      "source": "app/Models/Gift.php",
+      "details": {
+        "fields": 3,
+        "relations": 0
       }
     },
     {
@@ -278,6 +312,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Pool",
+      "status": "generated",
+      "file": "models/pool.go",
+      "source": "app/Models/Pool.php",
+      "details": {
+        "fields": 2,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Port",
       "status": "generated",
       "file": "models/port.go",
@@ -285,6 +330,17 @@
       "details": {
         "fields": 2,
         "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Roll",
+      "status": "generated",
+      "file": "models/roll.go",
+      "source": "app/Models/Roll.php",
+      "details": {
+        "fields": 11,
+        "relations": 1
       }
     },
     {
@@ -370,7 +426,7 @@
       "status": "generated",
       "file": "database/migrations/migrations.go",
       "details": {
-        "tables": 24,
+        "tables": 29,
         "views": 0
       }
     },
@@ -2795,6 +2851,63 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/coupons/inside",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/CouponController.php:74",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/coupons/inside",
+        "php": "App\\Http\\Controllers\\CouponController@inside"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/coupons/issue",
+      "status": "partial",
+      "reasons": [
+        "See `handler:App\\Http\\Controllers\\CouponController@issue` for the scope of the 501 response."
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/CouponController.php:15",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/coupons/issue",
+        "php": "App\\Http\\Controllers\\CouponController@issue"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/coupons/number",
+      "status": "partial",
+      "reasons": [
+        "See `handler:App\\Http\\Controllers\\CouponController@number` for the scope of the 501 response."
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/CouponController.php:59",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/coupons/number",
+        "php": "App\\Http\\Controllers\\CouponController@number"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/coupons/punch",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/CouponController.php:88",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/coupons/punch",
+        "php": "App\\Http\\Controllers\\CouponController@punch",
+        "stops_after_write": [
+          "app/Http/Controllers/CouponController.php:91: an integer operation whose result may leave the integers"
+        ]
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/hampers",
       "status": "generated",
       "file": "routes/api.go",
@@ -4247,6 +4360,83 @@
         "expressions_translated": 20,
         "methods": 1,
         "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\CouponController@inside",
+      "status": "generated",
+      "file": "handlers/coupon_controller.go",
+      "source": "app/Http/Controllers/CouponController.php:74",
+      "details": {
+        "expressions": 47,
+        "expressions_translated": 47,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\CouponController@issue",
+      "status": "partial",
+      "reasons": [
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text written to a date column in a form only strtotime() reads",
+          "location": "app/Http/Controllers/CouponController.php:39",
+          "evidence": "`closes_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads common numeric dates, English months, 12-hour times and ISO timestamps. Eight-digit numeric strings are Unix seconds on write. Other forms can answer 501"
+        }
+      ],
+      "file": "handlers/coupon_controller.go",
+      "source": "app/Http/Controllers/CouponController.php:15",
+      "details": {
+        "expressions": 121,
+        "expressions_translated": 121,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\CouponController@number",
+      "status": "partial",
+      "reasons": [
+        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text written to a date column in a form only strtotime() reads",
+          "location": "app/Http/Controllers/CouponController.php:67",
+          "evidence": "`closes_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads common numeric dates, English months, 12-hour times and ISO timestamps. Eight-digit numeric strings are Unix seconds on write. Other forms can answer 501"
+        }
+      ],
+      "file": "handlers/coupon_controller.go",
+      "source": "app/Http/Controllers/CouponController.php:59",
+      "details": {
+        "expressions": 59,
+        "expressions_translated": 59,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\CouponController@punch",
+      "status": "generated",
+      "file": "handlers/coupon_controller.go",
+      "source": "app/Http/Controllers/CouponController.php:88",
+      "details": {
+        "expressions": 63,
+        "expressions_translated": 63,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/CouponController.php:91: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {
@@ -7144,6 +7334,74 @@
     },
     {
       "kind": "input",
+      "id": "input:CouponInsideInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-49` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "inputs/coupon_controller_inputs.go",
+      "source": "app/Http/Controllers/CouponController.php:76",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:CouponIssueInput",
+      "status": "partial",
+      "reasons": [
+        "authorization from decision `D-47` (fixture at 2026-12-25): anyone"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "validation rule",
+          "location": "app/Http/Controllers/CouponController.php:17",
+          "evidence": "`closes_at`: `date` reads calendar dates, English month names and ISO timestamps. Other strtotime forms can answer 501"
+        }
+      ],
+      "file": "inputs/coupon_controller_inputs.go",
+      "source": "app/Http/Controllers/CouponController.php:17",
+      "details": {
+        "fields": 7
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:CouponNumberInput",
+      "status": "partial",
+      "reasons": [
+        "authorization from decision `D-48` (fixture at 2026-12-25): anyone"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "validation rule",
+          "location": "app/Http/Controllers/CouponController.php:61",
+          "evidence": "`closes_at`: `date` reads calendar dates, English month names and ISO timestamps. Other strtotime forms can answer 501"
+        }
+      ],
+      "file": "inputs/coupon_controller_inputs.go",
+      "source": "app/Http/Controllers/CouponController.php:61",
+      "details": {
+        "fields": 3
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:CouponPunchInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-50` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "inputs/coupon_controller_inputs.go",
+      "source": "app/Http/Controllers/CouponController.php:90",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
       "id": "input:FlashStoreInput",
       "status": "generated",
       "reasons": [
@@ -7617,6 +7875,48 @@
         "expressions_translated": 0,
         "methods": 0,
         "methods_translated": 0
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Printing\\CouponPrinter",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Cognate\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Eloquent query in a service",
+          "location": "app/Printing/CouponPrinter.php:45",
+          "evidence": "App\\Models\\Coupon::query()"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Eloquent query in a service",
+          "location": "app/Printing/CouponPrinter.php:69",
+          "evidence": "App\\Models\\Coupon::query()"
+        },
+        {
+          "class": "not_yet",
+          "construct": "parameter or return type",
+          "location": "app/Printing/CouponPrinter.php:54",
+          "evidence": "`App\\Models\\Roll`: an app class that isn't translated as a service (a model or another unit)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "parameter or return type",
+          "location": "app/Printing/CouponPrinter.php:15",
+          "evidence": "`App\\Models\\Roll`: an app class that isn't translated as a service (a model or another unit)"
+        }
+      ],
+      "file": "services/printing.go",
+      "source": "app/Printing/CouponPrinter.php:11",
+      "details": {
+        "expressions": 140,
+        "expressions_translated": 14,
+        "methods": 6,
+        "methods_translated": 2
       }
     },
     {
@@ -8381,6 +8681,90 @@
     },
     {
       "kind": "function",
+      "id": "function:App\\Observers\\RollObserver::created",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Observers/RollObserver.php:11",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "roll_observer_created"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Printing\\CouponPrinter::freeCode",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Printing/CouponPrinter.php:41",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 32,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "coupon_printer_free_code"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Printing\\CouponPrinter::makeCode",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Printing/CouponPrinter.php:34",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 14,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "coupon_printer_make_code"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Printing\\CouponPrinter::nextCode",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Printing/CouponPrinter.php:65",
+      "details": {
+        "expressions": 25,
+        "expressions_translated": 25,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "coupon_printer_next_code"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Printing\\CouponPrinter::number",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Printing/CouponPrinter.php:54",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 33,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "coupon_printer_number"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Printing\\CouponPrinter::print",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Printing/CouponPrinter.php:15",
+      "details": {
+        "expressions": 36,
+        "expressions_translated": 36,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "coupon_printer_print"
+      }
+    },
+    {
+      "kind": "function",
       "id": "function:App\\Weaving\\WeavingDesk::fault",
       "status": "generated",
       "file": "handlers/app_code.go",
@@ -8606,6 +8990,34 @@
       "at": "2026-12-23"
     },
     {
+      "unit": "input:CouponInsideInput",
+      "decision": "D-49",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:CouponIssueInput",
+      "decision": "D-47",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:CouponNumberInput",
+      "decision": "D-48",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:CouponPunchInput",
+      "decision": "D-50",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
       "unit": "input:FlashStoreInput",
       "decision": "D-16",
       "answer": "anyone",
@@ -8812,8 +9224,14 @@
     {
       "class": "not_yet",
       "construct": "parameter or return type",
-      "count": 5,
-      "first": "app/Weaving/WeavingDesk.php:64"
+      "count": 7,
+      "first": "app/Printing/CouponPrinter.php:54"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Eloquent query in a service",
+      "count": 4,
+      "first": "app/Printing/CouponPrinter.php:45"
     },
     {
       "class": "not_yet",
@@ -8849,9 +9267,9 @@
     },
     {
       "class": "not_yet",
-      "construct": "Eloquent query in a service",
-      "count": 2,
-      "first": "app/Weaving/WeavingDesk.php:88"
+      "construct": "text written to a date column in a form only strtotime() reads",
+      "count": 3,
+      "first": "app/Http/Controllers/CouponController.php:39"
     },
     {
       "class": "not_yet",
@@ -8888,6 +9306,12 @@
       "construct": "throwing an app exception class",
       "count": 2,
       "first": "app/Weaving/WeavingDesk.php:36"
+    },
+    {
+      "class": "not_yet",
+      "construct": "validation rule",
+      "count": 2,
+      "first": "app/Http/Controllers/CouponController.php:17"
     },
     {
       "class": "not_yet",
@@ -8963,12 +9387,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "text written to a date column in a form only strtotime() reads",
-      "count": 1,
-      "first": "app/Http/Controllers/HamperController.php:58"
-    },
-    {
-      "class": "not_yet",
       "construct": "try/catch",
       "count": 1,
       "first": "app/Weaving/WeavingDesk.php:48"
@@ -9039,6 +9457,10 @@
     "decision `D-12` (fixture at 2026-12-23) lets anyone submit `input:ChestStoreInput`: an explicit human answer, never a default",
     "decision `D-13` (fixture at 2026-12-23) lets anyone submit `input:ChestUpdateInput`: an explicit human answer, never a default",
     "decision `D-14` (fixture at 2026-12-23) lets anyone submit `input:ChestMoveInput`: an explicit human answer, never a default",
+    "decision `D-49` (fixture at 2026-12-25) lets anyone submit `input:CouponInsideInput`: an explicit human answer, never a default",
+    "decision `D-47` (fixture at 2026-12-25) lets anyone submit `input:CouponIssueInput`: an explicit human answer, never a default",
+    "decision `D-48` (fixture at 2026-12-25) lets anyone submit `input:CouponNumberInput`: an explicit human answer, never a default",
+    "decision `D-50` (fixture at 2026-12-25) lets anyone submit `input:CouponPunchInput`: an explicit human answer, never a default",
     "decision `D-16` (fixture at 2026-12-23) lets anyone submit `input:FlashStoreInput`: an explicit human answer, never a default",
     "decision `D-19` (fixture at 2026-12-23) lets anyone submit `input:HamperStoreInput`: an explicit human answer, never a default",
     "decision `D-23` (fixture at 2026-12-23) lets anyone submit `input:HamperBookInput`: an explicit human answer, never a default",

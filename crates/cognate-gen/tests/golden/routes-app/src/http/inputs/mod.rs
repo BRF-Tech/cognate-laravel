@@ -8,6 +8,7 @@ pub mod barge_controller_inputs;
 pub mod book_intake_controller_inputs;
 pub mod buoy_controller_inputs;
 pub mod chest_controller_inputs;
+pub mod coupon_controller_inputs;
 pub mod flash_controller_inputs;
 pub mod hamper_controller_inputs;
 pub mod ledger_controller_inputs;
