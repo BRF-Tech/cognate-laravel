@@ -3186,6 +3186,16 @@ fn bootstrap(
             keys.join(", ")
         );
     }
+    if !app.http.dont_flash.is_empty() {
+        // A second boot must not remove a dotted name twice (first the literal key, then the path).
+        let names: Vec<_> = cognate_gen::ir::DONT_FLASH
+            .iter()
+            .copied()
+            .chain(app.http.dont_flash.iter().map(String::as_str))
+            .map(quote)
+            .collect();
+        let _ = writeln!(s, "\tphp.DontFlash = []string{{{}}}", names.join(", "));
+    }
     if let Some(mysql) = &app.migration.mysql {
         let setting = |item: &Option<cognate_gen::ir::LangSetting>, fallback: &str| {
             let Some(item) = item else {

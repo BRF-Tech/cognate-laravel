@@ -13,5 +13,5 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: ['10.0.0.0/8', '192.0.2.7']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->dontFlash(['pin', 'card.cvc']);
     })->create();

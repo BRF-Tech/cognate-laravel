@@ -12534,12 +12534,19 @@ fn a_deferred_queue_the_environment_chooses_fails_closed() {
         );
     }
     // Laravel 11 adds none: PHP throws there. No model is translated for it, so the job is sent
-    // where none is read.
-    let sent = [(
-        "app/Http/Controllers/OrderController.php",
-        "        return response()->json(['connection' => config('queue.default')]);",
-        "        IssueInvoice::dispatch(1);\n\n        return response()->json(['queued' => true]);",
-    )];
+    // where none is read, and reads none itself.
+    let sent = [
+        (
+            "app/Http/Controllers/OrderController.php",
+            "        return response()->json(['connection' => config('queue.default')]);",
+            "        IssueInvoice::dispatch(1);\n\n        return response()->json(['queued' => true]);",
+        ),
+        (
+            "app/Jobs/IssueInvoice.php",
+            "Invoice::query()->where('order_id', $this->orderId)->count()",
+            "$this->orderId",
+        ),
+    ];
     let (_, queueing) = run(&sent, Some("11.57.2"));
     assert!(!queueing.contains("return Err(unsent("), "{queueing}");
     // The app's own connection, by its driver.

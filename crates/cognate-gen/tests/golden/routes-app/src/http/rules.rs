@@ -121,6 +121,9 @@ where
             Ok(Valid { data, files: files.into_iter().filter_map(|(key, file)| Some((key, file.ok()?))).collect() })
         }
         Err(invalid) => {
+            if !request.expects_json() && DOTTED.iter().any(|name| forgotten_otherwise(&data, name)) {
+                return Err(crate::http::php_input::not_here(request, "input the app keeps out of the session, under a key with a dot or in a list"));
+            }
             // PHP's old input has the query's keys; without a body to merge them into,
             // laravel-rust's hasn't.
             if !request.expects_json() && !crate::http::php_input::merges_query(request) {
@@ -2126,6 +2129,28 @@ pub fn opt_column_boolean(key: &str, v: Value) -> laravel::Result<Option<bool>> 
         Value::String(s) if s == "0" || s == "1" => Ok(Some(s == "1")),
         _ => opt_boolean(key, v),
     }
+}
+
+/// The app's `dontFlash()` names with a dot.
+const DOTTED: &[&str] = &["card.cvc"];
+
+/// Whether `Arr::except()` leaves out another part of the input than laravel-rust: a key written
+/// with the dots comes first, and a list's item goes with its place.
+fn forgotten_otherwise(data: &Map<String, Value>, name: &str) -> bool {
+    if data.contains_key(name) {
+        return true;
+    }
+    let (parents, last) = name.rsplit_once('.').unwrap_or((name, ""));
+    let mut parts = parents.split('.');
+    let mut at = parts.next().and_then(|part| data.get(part));
+    for part in parts {
+        at = match at {
+            Some(Value::Object(fields)) => fields.get(part),
+            Some(Value::Array(list)) => part.parse::<usize>().ok().and_then(|i| list.get(i)),
+            _ => None,
+        };
+    }
+    matches!(at, Some(Value::Array(list)) if last.parse::<usize>().is_ok_and(|i| i < list.len()))
 }
 
 // Uploaded files --------------------------------------------------------------------------------

@@ -512,10 +512,21 @@ func ParcelControllerRoute(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/parcels/{parcel}/seal`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a queued job the target doesn't render: App\Jobs\SealParcel
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ParcelController.php:183` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func ParcelControllerSeal(r *web.Request, params []string) *web.Response {
+	parcel_key := params[0]
+	_ = parcel_key
+	cognate_go1, err := php.IntKey(r, parcel_key, 64, "eq")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Parcel]().Where("id", "=", cognate_go1), parcel_key, "App\\Models\\Parcel")
+	if err != nil {
+		return web.Fail(err)
+	}
+	parcel := cognate_go2
+	_ = parcel
 	return php.NotTranslated()
 }
 

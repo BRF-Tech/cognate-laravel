@@ -27,6 +27,7 @@ $app->make('router')->middleware('web')->controller(App\Http\Controllers\FlashCo
     }
 });
 $app->make('router')->getRoutes()->refreshNameLookups();
+$app->make(Illuminate\Contracts\Debug\ExceptionHandler::class)->dontFlash(['pin', 'card.cvc']);
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 
 $cases = [];
@@ -80,6 +81,10 @@ foreach ([
     ['/flash/store?name=Al&email=no&password=secret&password_confirmation=x&current_password=y&page=2', 'http://localhost/form', null],
     ['/flash/store', null, '/flash/done'],
     ['/flash/store?_error_bag=login', 'http://localhost/form', null],
+    // What the app never flashes, by name, by path and under a key written with the dot.
+    ['/flash/store', 'http://localhost/form', null, '{"name":"Al","email":"no","pin":"1234","card":{"cvc":"9","no":"4"},"password":"x"}'],
+    ['/flash/store', 'http://localhost/form', null, '{"name":"Al","card.cvc":"9","card":{"cvc":"8"}}'],
+    ['/flash/input?name=Ada&pin=1234', 'http://localhost/form', null],
 ] as $case) {
     [$path, $referer, $before, $sent] = [...$case, null];
     $app->make('session')->forgetDrivers();

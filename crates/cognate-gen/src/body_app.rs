@@ -88,6 +88,11 @@ pub struct AppCtx<'a> {
     /// stancl/tenancy's `QueueTenancyBootstrapper` in `config/tenancy.php` (its location): jobs
     /// carry the tenant they were dispatched in and run in it (`tx::queue_tenancy`).
     pub queue_tenancy: Option<String>,
+    /// The jobs whose body isn't generated, by PHP class, each with its first gap: known from an
+    /// earlier pass, as a job is translated after the code that sends it.
+    pub failing_jobs: BTreeMap<String, crate::report::Gap>,
+    /// The PHP classes of the jobs translated bodies send.
+    pub sent_jobs: RefCell<BTreeSet<String>>,
     /// Container resolutions of a class computed at run time that the generator couldn't prove
     /// (`resolve.rs`): their review entries and `needs_decision` questions.
     pub reviews: RefCell<Vec<crate::report::Review>>,
@@ -221,6 +226,8 @@ impl<'a> AppCtx<'a> {
             php_guards: RefCell::new(BTreeSet::new()),
             queue: RefCell::new(None),
             queue_tenancy: super::tx::queue_tenancy(facts),
+            failing_jobs: BTreeMap::new(),
+            sent_jobs: RefCell::new(BTreeSet::new()),
             reviews: RefCell::new(Vec::new()),
             questions: RefCell::new(Vec::new()),
             resolve_answers: RefCell::new(Vec::new()),

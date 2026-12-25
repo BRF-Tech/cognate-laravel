@@ -897,15 +897,19 @@ impl T<'_, '_> {
             );
             return Some(None);
         }
-        // Such a job's `handle()` only fails: known here, before anything is written.
-        let mut unread = Vec::new();
-        crate::classes::job_hooks(app.facts, &c, &file, &mut unread);
-        if let Some(first) = unread.into_iter().next() {
+        // A job that isn't generated only fails when it runs, which may be after this body's
+        // writes: refused here, before any of them.
+        app.sent_jobs.borrow_mut().insert(c.fqn.clone());
+        if let Some(first) = app.failing_jobs.get(&c.fqn) {
             self.gap(
                 line,
                 GapClass::NotYet,
                 &format!("dispatch of `{base}`, whose job isn't generated"),
-                format!("{}: {}", first.construct, first.evidence),
+                if first.evidence.is_empty() {
+                    first.construct.clone()
+                } else {
+                    format!("{}: {}", first.construct, first.evidence)
+                },
             );
             return Some(None);
         }

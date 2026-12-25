@@ -543,7 +543,7 @@ const JOB_READ: [&str; 6] = [
 
 /// The job's options and hooks that aren't read: from a trait or a parent, from one whose source
 /// the app hasn't got, set by its constructor, or one the generator has no use for.
-pub(crate) fn job_hooks(facts: &Facts, class: &php::Class, file: &str, gaps: &mut Vec<Gap>) {
+fn job_hooks(facts: &Facts, class: &php::Class, file: &str, gaps: &mut Vec<Gap>) {
     const ELSEWHERE: &str = "job option or hook from a trait or a parent class";
     let mut unread = BTreeSet::new();
     let mut add = |construct: &str, location: String, evidence: String| {

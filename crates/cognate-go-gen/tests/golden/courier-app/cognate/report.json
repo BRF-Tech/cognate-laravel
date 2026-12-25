@@ -69,7 +69,7 @@
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "not translated yet: laravel-go: a queued job the target doesn't render": 1
+      "guard prefix": 1
     },
     "route_gaps": []
   },
@@ -77,7 +77,7 @@
     "methods_total": 30,
     "methods_translated": 27,
     "expressions_total": 743,
-    "expressions_translated": 703
+    "expressions_translated": 714
   },
   "units": [
     {
@@ -322,13 +322,8 @@
       "kind": "route",
       "id": "route:POST api/parcels/{parcel}/seal",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a queued job the target doesn't render",
-          "location": "app/Http/Controllers/ParcelController.php:181",
-          "evidence": "App\\Jobs\\SealParcel"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ParcelController.php:181",
@@ -619,19 +614,24 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ParcelController@seal",
       "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ParcelController.php:183 (its first write), 501 from there; nothing before it writes"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a queued job the target doesn't render",
-          "location": "app/Http/Controllers/ParcelController.php:181",
-          "evidence": "App\\Jobs\\SealParcel"
+          "construct": "dispatch of `SealParcel`, whose job isn't generated",
+          "location": "app/Http/Controllers/ParcelController.php:184",
+          "evidence": "job option that isn't mapped: `$failOnTimeout`"
         }
       ],
       "file": "handlers/parcel_controller.go",
       "source": "app/Http/Controllers/ParcelController.php:181",
       "details": {
+        "cut": "app/Http/Controllers/ParcelController.php:183",
+        "cut_reason": "write",
         "expressions": 14,
-        "expressions_translated": 0,
+        "expressions_translated": 11,
         "methods": 1,
         "methods_translated": 0
       }
@@ -1000,15 +1000,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: a queued job the target doesn't render",
-      "count": 2,
-      "first": "app/Http/Controllers/ParcelController.php:181"
-    },
-    {
-      "class": "not_yet",
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "dispatch of `SealParcel`, whose job isn't generated",
+      "count": 1,
+      "first": "app/Http/Controllers/ParcelController.php:184"
     },
     {
       "class": "not_yet",

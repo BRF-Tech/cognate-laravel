@@ -608,5 +608,69 @@
                 }
             }
         }
+    },
+    {
+        "path": "/flash/store",
+        "referer": "http://localhost/form",
+        "before": null,
+        "sent": "{\"name\":\"Al\",\"email\":\"no\",\"pin\":\"1234\",\"card\":{\"cvc\":\"9\",\"no\":\"4\"},\"password\":\"x\"}",
+        "status": 302,
+        "location": "http://localhost/form",
+        "session": {
+            "_old_input": {
+                "name": "Al",
+                "email": "no",
+                "card": {
+                    "no": "4"
+                }
+            },
+            "errors": {
+                "default": {
+                    "name": [
+                        "The name field must be at least 3 characters."
+                    ],
+                    "email": [
+                        "The email field must be a valid email address."
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "path": "/flash/store",
+        "referer": "http://localhost/form",
+        "before": null,
+        "sent": "{\"name\":\"Al\",\"card.cvc\":\"9\",\"card\":{\"cvc\":\"8\"}}",
+        "status": 302,
+        "location": "http://localhost/form",
+        "session": {
+            "_old_input": {
+                "name": "Al",
+                "card": {
+                    "cvc": "8"
+                }
+            },
+            "errors": {
+                "default": {
+                    "name": [
+                        "The name field must be at least 3 characters."
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "path": "/flash/input?name=Ada&pin=1234",
+        "referer": "http://localhost/form",
+        "before": null,
+        "sent": null,
+        "status": 302,
+        "location": "http://localhost/form",
+        "session": {
+            "_old_input": {
+                "name": "Ada",
+                "pin": "1234"
+            }
+        }
     }
 ]

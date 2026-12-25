@@ -168,10 +168,15 @@ pub struct HttpSettings {
     pub session_cookie: Option<String>,
     /// The input the app leaves out of `TrimStrings` ([`TRIM_EXCEPT`] aside), as `Str::is()` takes it.
     pub trim_except: Vec<String>,
+    /// The input the app keeps out of the session ([`DONT_FLASH`] aside), by name or by dotted path.
+    pub dont_flash: Vec<String>,
 }
 
 /// The input Laravel's `TrimStrings` leaves as it is.
 pub const TRIM_EXCEPT: &[&str] = &["current_password", "password", "password_confirmation"];
+
+/// The input Laravel never keeps in the session.
+pub const DONT_FLASH: &[&str] = &["current_password", "password", "password_confirmation"];
 
 impl Default for HttpSettings {
     fn default() -> Self {
@@ -182,6 +187,7 @@ impl Default for HttpSettings {
             home: "/".to_owned(),
             session_cookie: None,
             trim_except: Vec::new(),
+            dont_flash: Vec::new(),
         }
     }
 }

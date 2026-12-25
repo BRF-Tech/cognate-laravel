@@ -116,6 +116,16 @@ pub fn apply(facts: &mut Facts) {
             },
         ));
     }
+    match crate::dont_flash::read(facts) {
+        Ok(names) => settings.dont_flash = names,
+        Err(why) => refused.push((
+            Reach::Web,
+            Unapplied {
+                name: "input kept out of the session".to_owned(),
+                why,
+            },
+        )),
+    }
     for (reach, unapplied) in refused {
         for r in facts.routes.iter_mut().filter(|r| reach.covers(r)) {
             r.unapplied.push(unapplied.clone());
@@ -912,6 +922,30 @@ mod tests {
         format!(
             "<?php\nuse Illuminate\\Http\\Request;\nreturn app()->withMiddleware(function ($middleware) {{\n    {code}\n}})->create();"
         )
+    }
+
+    #[test]
+    fn a_page_with_a_session_needs_the_names_the_app_never_flashes() {
+        let with = |code: &str| {
+            let file = format!(
+                "<?php\nreturn app()->withExceptions(function ($exceptions) {{\n    {code}\n}})->create();"
+            );
+            let web = json!([
+                { "method": "GET", "uri": "api/ports", "middleware": ["api"] },
+                { "method": "POST", "uri": "piers", "middleware": ["web"] },
+            ]);
+            let (settings, refused) = app(&[(BOOTSTRAP, &file)], web, |_| ());
+            (settings.dont_flash, refused)
+        };
+        assert_eq!(
+            with("$exceptions->dontFlash('pin');"),
+            (vec!["pin".to_owned()], vec![])
+        );
+        let name = "input kept out of the session".to_owned();
+        assert_eq!(
+            with("$exceptions->dontFlash($names);"),
+            (vec![], vec![("POST piers".to_owned(), name)])
+        );
     }
 
     /// The paths of settings that couldn't be applied.

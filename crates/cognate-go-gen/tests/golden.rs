@@ -1864,8 +1864,8 @@ fn copy_dir(from: &Path, to: &Path) {
 /// `--all-gaps` goes past a failed statement inside a closure too: tx-app's
 /// OrderController@confirm runs a `DB::transaction()` callback. In a copy of the app its two
 /// statements (a variable that starts as null, which the Go target doesn't render yet, and the
-/// dispatch after it of a job with an option that isn't translated) both have a gap.
-/// The flag adds the second gap and the job option that caused it.
+/// dispatch after it of a job whose `handle()` has another) both have a gap.
+/// The flag adds the second gap and the job's variable that caused it.
 #[test]
 fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
     let dir = tempfile::tempdir().unwrap();
@@ -1879,14 +1879,11 @@ fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
     std::fs::write(&orders, text.replace(write, "            $none = null;\n")).unwrap();
     let job = app.join("app/Jobs/IssueInvoice.php");
     let text = std::fs::read_to_string(&job).unwrap();
-    let uses = "    use Queueable;\n";
-    assert!(text.contains(uses), "{text}");
+    let first = "        $issued = Invoice::";
+    assert!(text.contains(first), "{text}");
     std::fs::write(
         &job,
-        text.replace(
-            uses,
-            &format!("{uses}\n    public bool $failOnTimeout = true;\n"),
-        ),
+        text.replace(first, &format!("        $unset = null;\n{first}")),
     )
     .unwrap();
     opts.app_dir = app;
@@ -1910,7 +1907,7 @@ fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
     assert_eq!(all.len(), 3, "{all:?}");
     assert_eq!(all[0], plain[0]);
     assert!(all[1].contains("IssueInvoice"), "{all:?}");
-    assert!(all[2].contains("$failOnTimeout"), "{all:?}");
+    assert!(all[2].contains("unset"), "{all:?}");
 }
 
 /// A handler that sends a job asks `php.QueueReady` before anything else, naming the dispatches
@@ -1949,7 +1946,7 @@ fn a_job_that_cannot_be_sent_stops_the_request_first() {
     };
     let named = gaps("handler:App\\Http\\Controllers\\ParcelController@seal");
     assert!(
-        named.contains("a queued job the target doesn't render"),
+        named.contains("dispatch of `SealParcel`, whose job isn't generated"),
         "{named}"
     );
     // What a job may stop at after a write is named under the job and the routes that send it.

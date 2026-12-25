@@ -1883,6 +1883,13 @@ fn app_rs(app: &App) -> String {
             "\n        .with_errors(|errors, _| {\n            crate::errors::native_csrf(errors);\n        })",
         );
     }
+    if !app.http.dont_flash.is_empty() && !app.routes.web.is_empty() {
+        let _ = write!(
+            s,
+            "\n        // The input the app keeps out of the session, next to the passwords.\n        .with_errors(|errors, _| {{\n            errors.dont_flash([{}]);\n        }})",
+            strings(&app.http.dont_flash)
+        );
+    }
     if app.error_render.is_some() || app.error_json.is_some() {
         let mut parts = Vec::new();
         if app.error_render.is_some() {
@@ -3329,6 +3336,33 @@ fn strings(list: &[String]) -> String {
     list.iter().map(|v| lit(v)).collect::<Vec<_>>().join(", ")
 }
 
+/// PHP leaves these out of the old input in a way laravel-rust doesn't ([`DOTTED_KEPT`]).
+const DOTTED_GATE: &str = r#"            if !request.expects_json() && DOTTED.iter().any(|name| forgotten_otherwise(&data, name)) {
+                return Err(crate::http::php_input::not_here(request, "input the app keeps out of the session, under a key with a dot or in a list"));
+            }
+"#;
+
+const DOTTED_KEPT: &str = r#"
+/// Whether `Arr::except()` leaves out another part of the input than laravel-rust: a key written
+/// with the dots comes first, and a list's item goes with its place.
+fn forgotten_otherwise(data: &Map<String, Value>, name: &str) -> bool {
+    if data.contains_key(name) {
+        return true;
+    }
+    let (parents, last) = name.rsplit_once('.').unwrap_or((name, ""));
+    let mut parts = parents.split('.');
+    let mut at = parts.next().and_then(|part| data.get(part));
+    for part in parts {
+        at = match at {
+            Some(Value::Object(fields)) => fields.get(part),
+            Some(Value::Array(list)) => part.parse::<usize>().ok().and_then(|i| list.get(i)),
+            _ => None,
+        };
+    }
+    matches!(at, Some(Value::Array(list)) if last.parse::<usize>().is_ok_and(|i| i < list.len()))
+}
+"#;
+
 /// Whether the input says who may submit it with `#[validate(..)]` (no `authorize` function).
 fn attribute_auth(a: &Authorization) -> bool {
     match a {
@@ -3485,9 +3519,27 @@ fn rules_rs(app: &App) -> String {
         s.push_str("];\n");
         s + include_str!("../../templates/laravel-rust/rules_database.rs")
     };
+    let dotted: Vec<String> = app
+        .http
+        .dont_flash
+        .iter()
+        .filter(|name| name.contains('.'))
+        .cloned()
+        .collect();
+    let mut rules = include_str!("../../templates/laravel-rust/rules.rs").to_owned();
+    if !dotted.is_empty() {
+        rules = rules.replace(
+            "            // cognate: refused\n",
+            &format!("            // cognate: refused\n{DOTTED_GATE}"),
+        );
+        let _ = write!(
+            rules,
+            "\n/// The app's `dontFlash()` names with a dot.\nconst DOTTED: &[&str] = &[{}];\n{DOTTED_KEPT}",
+            strings(&dotted)
+        );
+    }
     format!(
-        "{HEADER}{}{}{}{database}{}",
-        include_str!("../../templates/laravel-rust/rules.rs"),
+        "{HEADER}{rules}{}{}{database}{}",
         include_str!("../../templates/laravel-rust/rules_files.rs"),
         include_str!("../../templates/laravel-rust/rules_data.rs"),
         include_str!("../../templates/laravel-rust/rules_tests.rs"),

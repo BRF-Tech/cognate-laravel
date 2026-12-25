@@ -407,14 +407,14 @@ fn hidden(
     }
 }
 
-fn all_statements(file: &File) -> impl Iterator<Item = &Stmt> {
+pub(crate) fn all_statements(file: &File) -> impl Iterator<Item = &Stmt> {
     let methods = file.classes.iter().flat_map(|c| &c.methods);
     let bodies = file.functions.iter().chain(methods).flat_map(|f| &f.body);
     file.statements.iter().chain(bodies)
 }
 
 /// Whether a statement has code the parser's view leaves out.
-fn hides(s: &Stmt) -> bool {
+pub(crate) fn hides(s: &Stmt) -> bool {
     let mut found = holds(s, &|s| matches!(s, Stmt::Unsupported(..)));
     visit_stmt(s, &mut |e| {
         found |= match e {
@@ -515,7 +515,7 @@ fn sure(statements: &[Stmt]) -> Vec<Call> {
 }
 
 /// The first arguments of the calls of `name` in a chain, in the order they run.
-fn given_to<'a>(e: &'a Expr, name: &str) -> Vec<&'a Expr> {
+pub(crate) fn given_to<'a>(e: &'a Expr, name: &str) -> Vec<&'a Expr> {
     let mut out = Vec::new();
     let mut e = e;
     loop {
