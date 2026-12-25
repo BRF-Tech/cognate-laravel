@@ -1762,8 +1762,8 @@ fn copy_dir(from: &Path, to: &Path) {
 /// `--all-gaps` goes past a failed statement inside a closure too: tx-app's
 /// OrderController@confirm runs a `DB::transaction()` callback. In a copy of the app its two
 /// statements (a variable that starts as null, which the Go target doesn't render yet, and the
-/// dispatch after it of a job with an option that isn't translated) both have a gap. Without the flag the report names the first; with
-/// it, both, the first one first.
+/// dispatch after it of a job with an option that isn't translated) both have a gap.
+/// The flag adds the second gap and the job option that caused it.
 #[test]
 fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
     let dir = tempfile::tempdir().unwrap();
@@ -1805,8 +1805,10 @@ fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
     };
     let (plain, all) = (gaps(false), gaps(true));
     assert_eq!(plain.len(), 1, "{plain:?}");
-    assert_eq!(all.len(), 2, "{all:?}");
+    assert_eq!(all.len(), 3, "{all:?}");
     assert_eq!(all[0], plain[0]);
+    assert!(all[1].contains("IssueInvoice"), "{all:?}");
+    assert!(all[2].contains("$failOnTimeout"), "{all:?}");
 }
 
 /// A handler that sends a job asks `php.QueueReady` before anything else, naming the dispatches
@@ -1909,6 +1911,26 @@ fn all_gaps_lists_calls_of_functions_dropped_in_the_same_round() {
         let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
         let target = cognate_go_gen::LaravelGo::new(None).with_all_gaps(all_gaps);
         let generated = cognate_go_gen::render(analysis, &target);
+        if all_gaps {
+            let find = |id: &str| {
+                generated
+                    .report
+                    .units
+                    .iter()
+                    .find(|u| u.id == id)
+                    .expect("unit")
+            };
+            let caller = find("handler:App\\Http\\Controllers\\OrderController@reopen");
+            let leaf = find("function:App\\Services\\Checkout::bump");
+            let cause = leaf.gaps.first().expect("bump's own gap");
+            assert!(cause.location.is_some());
+            assert_eq!(
+                caller.gaps.iter().filter(|g| *g == cause).count(),
+                1,
+                "reopen should report the original gap in bump: {:?}",
+                caller.gaps
+            );
+        }
         let unit = generated
             .report
             .units

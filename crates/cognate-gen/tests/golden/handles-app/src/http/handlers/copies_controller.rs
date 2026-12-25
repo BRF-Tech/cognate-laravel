@@ -23,7 +23,7 @@ use crate::php::Json;
 /// - ->count() at app/Services/Handles/Copies.php:137
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn alias(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_alias(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_alias(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@arrayhit` (app/Http/Controllers/CopiesController.php:143).
@@ -39,7 +39,7 @@ pub async fn alias(Params(code): Params<String>) -> laravel::Result<Response> {
 /// - ->count() at app/Services/Handles/Copies.php:281
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn arrayhit(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_arrayhit(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_arrayhit(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@arraylate` (app/Http/Controllers/CopiesController.php:138).
@@ -54,7 +54,7 @@ pub async fn arrayhit(Params(code): Params<String>) -> laravel::Result<Response>
 /// - call of `Copies::read()`, not translated at app/Services/Handles/Copies.php:272
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn arraylate(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_arraylate(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_arraylate(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@arrayloop` (app/Http/Controllers/CopiesController.php:153).
@@ -68,7 +68,7 @@ pub async fn arraylate(Params(code): Params<String>) -> laravel::Result<Response
 /// - ->count() at app/Services/Handles/Copies.php:297
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn arrayloop(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_arrayloop(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_arrayloop(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@arraytwice` (app/Http/Controllers/CopiesController.php:148).
@@ -83,7 +83,7 @@ pub async fn arrayloop(Params(code): Params<String>) -> laravel::Result<Response
 /// - call of `Copies::read()`, not translated at app/Services/Handles/Copies.php:289
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn arraytwice(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_arraytwice(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_arraytwice(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@bag` (app/Http/Controllers/CopiesController.php:158).
@@ -120,7 +120,7 @@ pub async fn baghit() -> laravel::Result<Response> {
 /// - ->count() at app/Services/Handles/Copies.php:62
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn bodykept(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_bodykept(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_bodykept(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@chained` (app/Http/Controllers/CopiesController.php:93).
@@ -146,7 +146,7 @@ pub async fn chained() -> laravel::Result<Response> {
 /// - ->count() at app/Services/Handles/Copies.php:375
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn cloned(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_cloned(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_cloned(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@closurecap` (app/Http/Controllers/CopiesController.php:173).
@@ -175,7 +175,7 @@ pub async fn closurecap(Params(code): Params<String>) -> laravel::Result<Respons
 /// - $f() at app/Services/Handles/Copies.php:342
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn closurelate(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_closurelate(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_closurelate(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@closureparam` (app/Http/Controllers/CopiesController.php:183).
@@ -189,7 +189,7 @@ pub async fn closurelate(Params(code): Params<String>) -> laravel::Result<Respon
 /// - ->count() at app/Services/Handles/Copies.php:350
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn closureparam(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_closureparam(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_closureparam(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@closureuse` (app/Http/Controllers/CopiesController.php:238).
@@ -220,7 +220,7 @@ pub async fn closureuse(Params(code): Params<String>) -> laravel::Result<Respons
 /// - ->count() at app/Services/Handles/Copies.php:182
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn coalesced(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_coalesced(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_coalesced(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@counted` (app/Http/Controllers/CopiesController.php:53).
@@ -236,7 +236,7 @@ pub async fn coalesced(Params(code): Params<String>) -> laravel::Result<Response
 /// - ->count() at app/Services/Handles/Copies.php:128
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn counted(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_counted(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_counted(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@elvis` (app/Http/Controllers/CopiesController.php:78).
@@ -251,7 +251,7 @@ pub async fn counted(Params(code): Params<String>) -> laravel::Result<Response> 
 /// - ->count() at app/Services/Handles/Copies.php:171
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn elvis(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_elvis(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_elvis(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@enumshare` (app/Http/Controllers/CopiesController.php:208).
@@ -312,7 +312,7 @@ pub async fn fluentread() -> laravel::Result<Response> {
 /// - ->count() at app/Services/Handles/Copies.php:448
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn foreachhit(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_foreachhit(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_foreachhit(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@fresh` (app/Http/Controllers/CopiesController.php:213).
@@ -625,7 +625,7 @@ pub async fn handler_viewerhit(Params(code): Params<String>) -> laravel::Result<
 /// - ->count() at app/Services/Handles/Copies.php:457
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn heldtwo(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_heldtwo(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_heldtwo(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@holderhit` (app/Http/Controllers/CopiesController.php:33).
@@ -640,7 +640,7 @@ pub async fn heldtwo(Params(code): Params<String>) -> laravel::Result<Response> 
 /// - ->count() at app/Services/Handles/Copies.php:91
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn holderhit(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_holderhit(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_holderhit(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@identity` (app/Http/Controllers/CopiesController.php:103).
@@ -666,7 +666,7 @@ pub async fn identity() -> laravel::Result<Response> {
 /// - ->count() at app/Services/Handles/Copies.php:119
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn ifacekept(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_ifacekept(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_ifacekept(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@keptboth` (app/Http/Controllers/CopiesController.php:263).
@@ -704,7 +704,7 @@ pub async fn keptchanged() -> laravel::Result<Response> {
 /// - call of `Copies::read()`, not translated at app/Services/Handles/Copies.php:325
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn listed(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_listed(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_listed(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@matched` (app/Http/Controllers/CopiesController.php:73).
@@ -719,7 +719,7 @@ pub async fn listed(Params(code): Params<String>) -> laravel::Result<Response> {
 /// - ->count() at app/Services/Handles/Copies.php:162
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn matched(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_matched(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_matched(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@moved` (app/Http/Controllers/CopiesController.php:218).
@@ -734,7 +734,7 @@ pub async fn matched(Params(code): Params<String>) -> laravel::Result<Response> 
 /// - ->count() at app/Services/Handles/Copies.php:407
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn moved(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_moved(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_moved(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@optkept` (app/Http/Controllers/CopiesController.php:28).
@@ -760,7 +760,7 @@ pub async fn optkept() -> laravel::Result<Response> {
 /// - ->n() at app/Services/Handles/Copies.php:475
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn parentbump(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_parentbump(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_parentbump(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@passed` (app/Http/Controllers/CopiesController.php:123).
@@ -811,7 +811,7 @@ pub async fn passreturned() -> laravel::Result<Response> {
 /// - assignment to a property or array element at app/Services/Handles/Copies.php:430
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn propappend(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_propappend(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_propappend(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@propinc` (app/Http/Controllers/CopiesController.php:228).
@@ -823,7 +823,7 @@ pub async fn propappend(Params(code): Params<String>) -> laravel::Result<Respons
 /// - unary PostInc at app/Services/Handles/Copies.php:422
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn propinc(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_propinc(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_propinc(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@propwrite` (app/Http/Controllers/CopiesController.php:223).
@@ -835,7 +835,7 @@ pub async fn propinc(Params(code): Params<String>) -> laravel::Result<Response> 
 /// - assignment to a property or array element at app/Services/Handles/Copies.php:414
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn propwrite(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_propwrite(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_propwrite(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@readonly` (app/Http/Controllers/CopiesController.php:203).
@@ -952,7 +952,7 @@ pub async fn staticprop() -> laravel::Result<Response> {
 /// - ->count() at app/Services/Handles/Copies.php:53
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn stored(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_stored(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_stored(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@ternary` (app/Http/Controllers/CopiesController.php:68).
@@ -968,7 +968,7 @@ pub async fn stored(Params(code): Params<String>) -> laravel::Result<Response> {
 /// - ->count() at app/Services/Handles/Copies.php:153
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn ternary(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_ternary(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_ternary(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@toucher` (app/Http/Controllers/CopiesController.php:133).
@@ -996,7 +996,7 @@ pub async fn toucher(Params(code): Params<String>) -> laravel::Result<Response> 
 /// - ->n() at app/Services/Handles/Copies.php:466
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn traitbump(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_traitbump(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_traitbump(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@twoholders` (app/Http/Controllers/CopiesController.php:38).
@@ -1012,7 +1012,7 @@ pub async fn traitbump(Params(code): Params<String>) -> laravel::Result<Response
 /// - ->count() at app/Services/Handles/Copies.php:101
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn twoholders(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_twoholders(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_twoholders(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CopiesController@vialocal` (app/Http/Controllers/CopiesController.php:63).
@@ -1038,5 +1038,5 @@ pub async fn vialocal() -> laravel::Result<Response> {
 /// - ->seen() at app/Services/Handles/Copies.php:110
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn viewer(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::copies_viewer(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::copies_viewer(code.clone())).await?))?) })).checked()?.into_response())
 }

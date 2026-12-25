@@ -72,6 +72,14 @@ retains its own time zone. Laravel Rust 0.5.0 sets UTC in `db/driver/mysql.rs:78
 The generated connection restores the PHP setting through `ConnectionConfig::initialize`
 on each new connection (`db/pools.rs:345–350`).
 
+A middleware may ask the database for a text column with a value that is text in PHP: a string
+in the code, a header or a `hash()`. Any other query in a middleware answers 501, a number the
+request sent among them, because MySQL compares a number with a text column as numbers.
+
+A view that reads a relation joined on text needs that relation loaded with `with()` or `load()`;
+otherwise the page answers 501. PHP looks up each row by the column's collation there, and the
+generated app would match the rows by their exact text.
+
 The isolated [.github/scripts/test-mysql.sh](../.github/scripts/test-mysql.sh) test needs
 a MySQL 8.4 installation at `MYSQL_BASEDIR` and a short, writable `MYSQL_TEST_ROOT` path.
 It starts its own server, builds both generated applications, runs migrations twice and

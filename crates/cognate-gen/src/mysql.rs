@@ -799,17 +799,19 @@ pub(crate) fn verified_action(f: &crate::php::FunctionLike, ctx: &crate::body::A
     }
 }
 
+fn integer_column(model: &crate::ir::Model, key: &str) -> bool {
+    model.fields.iter().any(|f| {
+        f.column.as_deref().unwrap_or(&f.name) == key
+            && matches!(f.ty, FieldType::I16 | FieldType::I32 | FieldType::I64)
+    })
+}
+
 pub(crate) fn integer_count_keys(
     parent: &crate::ir::Model,
     child: &crate::ir::Model,
     relation: &crate::ir::Relation,
 ) -> bool {
-    let integer = |model: &crate::ir::Model, key: &str| {
-        model.fields.iter().any(|f| {
-            f.column.as_deref().unwrap_or(&f.name) == key
-                && matches!(f.ty, FieldType::I16 | FieldType::I32 | FieldType::I64)
-        })
-    };
+    let integer = integer_column;
     if let Some(pivot) = &relation.pivot {
         integer(parent, &pivot.own_key) && integer(child, &pivot.related_key)
     } else {
@@ -818,6 +820,427 @@ pub(crate) fn integer_count_keys(
             .as_ref()
             .is_some_and(|(foreign, local)| integer(parent, local) && integer(child, foreign))
     }
+}
+
+/// Whether `relation` of `owner` joins on integers alone. SQL compares text by the column's
+/// collation, and rows loaded together are matched to their models by the exact text.
+pub(crate) fn integer_keys(
+    owner: &crate::ir::Model,
+    relation: &crate::ir::Relation,
+    models: &BTreeMap<String, crate::ir::Model>,
+) -> bool {
+    use crate::ir::RelationKind;
+    let related = models.get(&relation.target);
+    match relation.kind {
+        RelationKind::BelongsTo => relation.keys.as_ref().is_some_and(|(foreign, key)| {
+            integer_column(owner, foreign) && related.is_some_and(|m| integer_column(m, key))
+        }),
+        RelationKind::HasOne | RelationKind::HasMany | RelationKind::BelongsToMany => {
+            related.is_some_and(|m| integer_count_keys(owner, m, relation))
+        }
+        RelationKind::MorphTo => integer_column(owner, &format!("{}_id", relation.field)),
+        RelationKind::MorphOne | RelationKind::MorphMany => {
+            integer_column(owner, "id")
+                && relation.morph_field.as_ref().is_some_and(|(_, name)| {
+                    related.is_some_and(|m| integer_column(m, &format!("{name}_id")))
+                })
+        }
+    }
+}
+
+/// The Eloquent calls that read or write a model's row or its relations.
+const MODEL_CALLS: &[&str] = &[
+    "attach",
+    "create",
+    "decrement",
+    "delete",
+    "detach",
+    "fill",
+    "forceDelete",
+    "forceFill",
+    "fresh",
+    "increment",
+    "load",
+    "loadCount",
+    "loadExists",
+    "loadMissing",
+    "push",
+    "refresh",
+    "restore",
+    "save",
+    "saveOrFail",
+    "saveQuietly",
+    "sync",
+    "syncWithoutDetaching",
+    "toggle",
+    "touch",
+    "update",
+    "updateOrFail",
+    "updateQuietly",
+];
+
+/// What a middleware's `handle()` asks the database that wasn't measured there. A request's
+/// value keeps its JSON type in PHP, and MySQL compares a number with a text column as numbers:
+/// only a text column compared with what is text in PHP passes. The methods of the app it calls
+/// have their own check ([`nested_query`]).
+pub(crate) fn middleware_query(
+    f: &crate::php::FunctionLike,
+    app: &crate::body::AppCtx<'_>,
+) -> Option<String> {
+    use crate::php::{self, Expr};
+    let relations = || {
+        app.models
+            .values()
+            .flat_map(|m| m.relations.iter().map(move |r| (m, r)))
+    };
+    let is_model =
+        |class: &str| app.kept_models.contains_key(class) || app.structs.contains_key(class);
+    let mut checked: Vec<*const Expr> = Vec::new();
+    let mut found = None;
+    for stmt in &f.body {
+        php::visit_stmt(stmt, &mut |e| {
+            // An outer call is visited before the ones it is called on.
+            if let Some(start) = text_lookup(e, f, app) {
+                checked.push(start);
+            }
+            let reason = match e {
+                Expr::StaticCall { class, method, .. }
+                    if is_model(class)
+                        || matches!(class.as_str(), "DB" | "Illuminate\\Support\\Facades\\DB") =>
+                {
+                    (!checked.contains(&std::ptr::from_ref(e)))
+                        .then(|| format!("query {}::{method}", crate::names::basename(class)))
+                }
+                Expr::New { class, .. } if is_model(class) => {
+                    Some(format!("construction of {}", crate::names::basename(class)))
+                }
+                Expr::MethodCall { method, args, .. }
+                    if method.starts_with("validate") && validation_asks(args) =>
+                {
+                    Some(format!("{method}() with a rule that may ask the database"))
+                }
+                Expr::StaticCall { class, method, .. }
+                    if class.ends_with("\\Validator") || class == "Validator" =>
+                {
+                    Some(format!("Validator::{method}"))
+                }
+                Expr::Call(name, _) if name == "validator" => Some("validator()".to_owned()),
+                Expr::MethodCall { object, method, .. } if reads_model(object, f) => (MODEL_CALLS
+                    .contains(&method.as_str())
+                    || relations().any(|(_, r)| r.php_name == *method))
+                .then(|| format!("model call {method}")),
+                Expr::Prop { object, name, .. } if reads_model(object, f) => relations()
+                    .any(|(m, r)| r.php_name == *name && !integer_keys(m, r, &app.models))
+                    .then(|| format!("relation {name} without integer keys")),
+                _ => None,
+            };
+            if found.is_none() {
+                found = reason;
+            }
+        });
+    }
+    found
+}
+
+/// Whether `e` may be a model in a middleware: not the request itself or one of its parts, a
+/// helper's object or a service.
+fn reads_model(e: &crate::php::Expr, f: &crate::php::FunctionLike) -> bool {
+    use crate::php::Expr;
+    match e {
+        Expr::Var(v) => v != "this" && f.params.first().is_none_or(|p| p.name != *v),
+        Expr::MethodCall { object, method, .. } => {
+            matches!(method.as_str(), "user" | "route") || reads_model(object, f)
+        }
+        Expr::StaticCall { method, .. } => method == "user",
+        Expr::Prop { object, name, .. } => {
+            !matches!(
+                name.as_str(),
+                "attributes" | "cookies" | "headers" | "query" | "server"
+            ) && reads_model(object, f)
+        }
+        Expr::Index(object, _) => reads_model(object, f),
+        Expr::Call(name, _) => name == "auth user",
+        Expr::New { .. } => false,
+        _ => true,
+    }
+}
+
+/// `Model::where('column', $text)`, any number of times and ordered by the key, up to the call
+/// that runs it: the static call it starts from.
+fn text_lookup(
+    e: &crate::php::Expr,
+    f: &crate::php::FunctionLike,
+    app: &crate::body::AppCtx<'_>,
+) -> Option<*const crate::php::Expr> {
+    use crate::php::{Arg, Expr};
+    let Expr::MethodCall {
+        object,
+        method,
+        args,
+        nullsafe: false,
+    } = e
+    else {
+        return None;
+    };
+    if !args.is_empty()
+        || !matches!(
+            method.as_str(),
+            "count" | "exists" | "first" | "firstOrFail" | "get"
+        )
+    {
+        return None;
+    }
+    let link = |model: Option<&crate::ir::Model>, method: &str, args: &[Arg]| match method {
+        "query" => args.is_empty(),
+        "where" => {
+            args.len() == 2
+                && Expr::positional(args, 0)
+                    .and_then(Expr::as_str)
+                    .is_some_and(|column| {
+                        model.is_some_and(|m| {
+                            m.fields.iter().any(|x| {
+                                x.column.as_deref().unwrap_or(&x.name) == column
+                                    && x.ty == FieldType::Text
+                            })
+                        })
+                    })
+                && Expr::positional(args, 1).is_some_and(|v| is_text(v, f, 0))
+        }
+        "orderBy" => {
+            args.len() == 1 && Expr::positional(args, 0).and_then(Expr::as_str) == Some("id")
+        }
+        _ => false,
+    };
+    let mut links = Vec::new();
+    let mut at = object.as_ref();
+    loop {
+        match at {
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } => {
+                links.push((method, args));
+                at = object;
+            }
+            Expr::StaticCall {
+                class,
+                method,
+                args,
+            } => {
+                links.push((method, args));
+                let model = app.structs.get(class).and_then(|n| app.models.get(n));
+                return (model.is_some() && links.iter().all(|(m, a)| link(model, m, a)))
+                    .then(|| std::ptr::from_ref(at));
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// Whether PHP holds `e` as text (or null) whatever the request sent.
+fn is_text(e: &crate::php::Expr, f: &crate::php::FunctionLike, depth: u8) -> bool {
+    use crate::php::{BinOp, Expr};
+    if depth > 4 {
+        return false;
+    }
+    let text = |e: &Expr| is_text(e, f, depth + 1);
+    match e {
+        Expr::Str(_) | Expr::Interp(_) | Expr::Binary(BinOp::Concat, ..) => true,
+        Expr::Call(name, args) => name == "hash" && args.len() == 2,
+        Expr::MethodCall {
+            object,
+            method,
+            args,
+            nullsafe: false,
+        } => {
+            matches!(&**object, Expr::Var(v) if f.params.first().is_some_and(|p| p.name == *v))
+                && matches!(
+                    (method.as_str(), args.len()),
+                    ("header", 1) | ("bearerToken", 0)
+                )
+        }
+        Expr::Ternary {
+            cond,
+            then,
+            otherwise,
+        } => text(then.as_deref().unwrap_or(cond)) && text(otherwise),
+        Expr::Var(name) => text_variable(name, f, depth + 1),
+        _ => false,
+    }
+}
+
+/// Functions that take their arguments by value.
+const BY_VALUE: &[&str] = &[
+    "abort",
+    "abort_if",
+    "abort_unless",
+    "blank",
+    "config",
+    "filled",
+    "hash",
+    "hash_equals",
+    "in_array",
+    "is_null",
+    "is_string",
+    "mb_strlen",
+    "mb_strtolower",
+    "redirect",
+    "response",
+    "str_contains",
+    "str_starts_with",
+    "strlen",
+    "strtolower",
+    "strtoupper",
+    "trim",
+];
+
+/// Whether the variable `name` holds text (or null) wherever `f` reads it: a middleware's own
+/// parameter or a plain assignment of text, and nothing else in `f` that could write it.
+fn text_variable(name: &str, f: &crate::php::FunctionLike, depth: u8) -> bool {
+    use crate::php::{self, AssignOp, Expr, UnOp};
+    // PHP gives a parameter after `$next` the route's text, and converts it to the declared type.
+    let own = f.params.iter().enumerate().find(|(_, p)| p.name == name);
+    if let Some((at, p)) = own
+        && (at < 2
+            || p.union
+            || p.variadic
+            || !matches!(p.hint.as_deref(), None | Some("string"))
+            || !matches!(p.default, None | Some(Expr::Null | Expr::Str(_))))
+    {
+        return false;
+    }
+    let mut known = own.is_some();
+    let names = |e: &Expr| {
+        let mut hit = false;
+        php::visit_expr(e, &mut |x| hit |= matches!(x, Expr::Var(v) if v == name));
+        hit
+    };
+    let mut only = !binds(&f.body, &names, name);
+    for stmt in &f.body {
+        php::visit_stmt(stmt, &mut |e| match e {
+            Expr::Assign { op, target, value } => {
+                if matches!(&**target, Expr::Var(v) if v == name) {
+                    known = true;
+                    only &= *op == AssignOp::Assign && is_text(value, f, depth);
+                } else if names(target) {
+                    only = false;
+                }
+            }
+            Expr::Unary(
+                UnOp::Reference | UnOp::PreInc | UnOp::PreDec | UnOp::PostInc | UnOp::PostDec,
+                inner,
+            ) => only &= !names(inner),
+            Expr::Closure(c) => {
+                only &= c.params.iter().all(|p| p.name != name) && !binds(&c.body, &names, name);
+            }
+            Expr::Unsupported(_) => only = false,
+            Expr::Call(called, args) => {
+                only &= !matches!(called.as_str(), "extract" | "parse_str")
+                    && (BY_VALUE.contains(&called.as_str()) || !passes(args, name));
+            }
+            Expr::VarCall(_, args) | Expr::VarStaticCall { args, .. } | Expr::New { args, .. } => {
+                only &= !passes(args, name);
+            }
+            Expr::StaticCall {
+                class,
+                method,
+                args,
+            } => {
+                only &=
+                    class.starts_with("Illuminate\\") || method == "where" || !passes(args, name);
+            }
+            Expr::MethodCall { object, args, .. } => {
+                only &= framework_call(object, f) || !passes(args, name);
+            }
+            _ => {}
+        });
+    }
+    known && only
+}
+
+/// Whether a call may write the variable `name`: PHP takes a parameter by reference only from a
+/// variable or an element of one.
+fn passes(args: &[crate::php::Arg], name: &str) -> bool {
+    use crate::php::Expr;
+    args.iter().any(|a| {
+        let mut at = &a.value;
+        while let Expr::Index(inner, _) = at {
+            at = inner;
+        }
+        matches!(at, Expr::Var(v) if v == name)
+    })
+}
+
+/// Whether a method is called on what the framework gives: the request, a helper's object or a
+/// query. The app's own methods may take a parameter by reference.
+fn framework_call(object: &crate::php::Expr, f: &crate::php::FunctionLike) -> bool {
+    use crate::php::Expr;
+    match object {
+        Expr::Var(v) => f.params.first().is_some_and(|p| p.name == *v),
+        Expr::MethodCall { object, .. } | Expr::Prop { object, .. } => framework_call(object, f),
+        Expr::StaticCall { method, .. } => matches!(method.as_str(), "query" | "where"),
+        Expr::Call(name, _) => BY_VALUE.contains(&name.as_str()),
+        _ => false,
+    }
+}
+
+/// Whether a statement itself binds the variable `name`: `foreach`, `catch` or `unset()`.
+fn binds(body: &[crate::php::Stmt], names: &dyn Fn(&crate::php::Expr) -> bool, name: &str) -> bool {
+    use crate::php::Stmt;
+    body.iter().any(|s| match s {
+        Stmt::If {
+            branches,
+            otherwise,
+            ..
+        } => {
+            branches.iter().any(|(_, b)| binds(b, names, name))
+                || otherwise.as_ref().is_some_and(|b| binds(b, names, name))
+        }
+        Stmt::Foreach {
+            key, value, body, ..
+        } => key.as_ref().is_some_and(names) || names(value) || binds(body, names, name),
+        Stmt::While { body, .. } => binds(body, names, name),
+        Stmt::Try {
+            body,
+            catches,
+            finally,
+            ..
+        } => {
+            binds(body, names, name)
+                || catches
+                    .iter()
+                    .any(|c| c.var.as_deref() == Some(name) || binds(&c.body, names, name))
+                || finally.as_ref().is_some_and(|b| binds(b, names, name))
+        }
+        Stmt::Unset(_, all) => all.iter().any(names),
+        Stmt::Unsupported(..) => true,
+        Stmt::Expr(..) | Stmt::Return(..) | Stmt::Echo(..) | Stmt::Break(_) | Stmt::Continue(_) => {
+            false
+        }
+    })
+}
+
+/// Whether a validation call in a middleware may ask the database: an `exists` or `unique` rule,
+/// or a rule the source doesn't show.
+fn validation_asks(args: &[crate::php::Arg]) -> bool {
+    use crate::php::{self, Expr};
+    let mut asks = false;
+    for a in args {
+        php::visit_expr(&a.value, &mut |e| {
+            asks |= match e {
+                Expr::Str(s) => s.split('|').any(|rule| {
+                    let rule = rule.split(':').next().unwrap_or_default().trim();
+                    rule.eq_ignore_ascii_case("exists") || rule.eq_ignore_ascii_case("unique")
+                }),
+                Expr::Array(items) => items.iter().any(|i| i.spread),
+                Expr::Int(_) | Expr::Bool(_) | Expr::Null => false,
+                _ => true,
+            };
+        });
+    }
+    asks
 }
 
 /// An application method may hide a query even if the caller has no model

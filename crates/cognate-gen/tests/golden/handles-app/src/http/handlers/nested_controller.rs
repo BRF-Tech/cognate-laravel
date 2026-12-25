@@ -21,7 +21,7 @@ use crate::php::Json;
 /// - call of `Nested::plus()`, not translated at app/Services/Handles/Nested.php:143
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn argorder(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::nested_argorder(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::nested_argorder(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\NestedController@deep` (app/Http/Controllers/NestedController.php:12).
@@ -103,7 +103,7 @@ pub async fn deepparam() -> laravel::Result<Response> {
 /// - ->count() at app/Services/Handles/Nested.php:113
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn elementcall(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::nested_elementcall(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::nested_elementcall(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\NestedController@handlerDeep` (app/Http/Controllers/NestedController.php:92).
@@ -220,7 +220,7 @@ pub async fn printed(Params(code): Params<String>) -> laravel::Result<Response> 
 /// - call of `Nested::both()`, not translated at app/Services/Handles/Nested.php:120
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn sameargs(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::nested_sameargs(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::nested_sameargs(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\NestedController@tempcall` (app/Http/Controllers/NestedController.php:42).
@@ -249,7 +249,7 @@ pub async fn tempcall(Params(code): Params<String>) -> laravel::Result<Response>
 /// - ->count() at app/Services/Handles/Nested.php:104
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn ternaryarg(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::nested_ternaryarg(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::nested_ternaryarg(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\NestedController@ternarycall` (app/Http/Controllers/NestedController.php:47).
@@ -263,7 +263,7 @@ pub async fn ternaryarg(Params(code): Params<String>) -> laravel::Result<Respons
 /// - ->count() at app/Services/Handles/Nested.php:95
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn ternarycall(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::nested_ternarycall(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::nested_ternarycall(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\NestedController@viaarg` (app/Http/Controllers/NestedController.php:37).

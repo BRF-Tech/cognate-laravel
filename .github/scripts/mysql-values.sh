@@ -26,8 +26,39 @@ namespace App\Models;
 class Decoded extends \Illuminate\Database\Eloquent\Model {
     protected $table = 'samples';
     protected $casts = ['payload'=>'array'];
+    protected $fillable = ['payload'];
 }
 PHP
+    mkdir -p "$work/app/app/Http/Middleware" "$work/app/resources/views"
+    cat > "$work/app/app/Http/Middleware/RefuseSent.php" <<'PHP'
+<?php
+namespace App\Http\Middleware;
+use App\Models\Barge;
+use Closure;
+use Illuminate\Http\Request;
+class RefuseSent {
+    public function handle(Request $request, Closure $next) {
+        if (Barge::where('name', $request->input('name'))->exists()) { abort(403); }
+        return $next($request);
+    }
+}
+PHP
+    cat > "$work/app/app/Http/Middleware/RefuseNamed.php" <<'PHP'
+<?php
+namespace App\Http\Middleware;
+use App\Models\Barge;
+use Closure;
+use Illuminate\Http\Request;
+class RefuseNamed {
+    public function handle(Request $request, Closure $next) {
+        $name = $request->header('X-Name');
+        if (! $name) { abort(401); }
+        if (Barge::where('name', $name)->exists()) { abort(403); }
+        return $next($request);
+    }
+}
+PHP
+    printf '%s\n' '@foreach ($barges as $barge)' '@foreach ($barge->entries as $entry)' '<p>{{ $barge->id }} {{ $entry->id }}</p>' '@endforeach' '@endforeach' > "$work/app/resources/views/entries.blade.php"
     cat > "$work/app/app/Http/Controllers/BargeController.php" <<'PHP'
 <?php
 namespace App\Http\Controllers;
@@ -63,6 +94,15 @@ class BargeController {
     public function replaceRow() { return response()->json(Entry::upsert([['id'=>3,'slug'=>'gamma','name'=>'Third']],['id'],['name'])); }
     public function conflict() { return response()->json(Entry::upsert([['id'=>4,'slug'=>'beta','name'=>'Other']],['id'],['name'])); }
     public function batch() { return response()->json(Entry::upsert([['id'=>1,'name'=>'Other']],['id'],['name'])); }
+    public function refusesent() { return response()->json(['passed'=>true]); }
+    public function refusenamed() { return response()->json(['passed'=>true]); }
+    public function lazypage() { return view('entries', ['barges'=>Barge::orderBy('name')->get()]); }
+    public function loadedpage() { return view('entries', ['barges'=>Barge::with('entries')->orderBy('id')->get()]); }
+    public function optional(Request $request) {
+        $data = $request->validate(['payload'=>'nullable|array']);
+        $made = \App\Models\Decoded::create($data);
+        return response()->json(['payload'=>$made->payload]);
+    }
     public function unsafeWrite() { Entry::where('id',1)->delete(); return Barge::all(); }
 }
 PHP
@@ -78,9 +118,11 @@ PHP
         ($barge | .class="App\\Models\\Entry" | .raw.class=.class | .raw.table="entries"
            | .raw.relations=[] | .raw.attributes |= (map(select(.name=="name" or .name=="id")) + [(.[]|select(.name=="name")|.name="slug"|.unique=true)]))
       ] |
-      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation"]
+      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation","optional","refusesent","refusenamed","lazypage","loadedpage"]
         | to_entries | map(.key as $i | .value as $act | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BargeController@"+$act) |
+          (if $act=="refusesent" then .middleware+=["App\\Http\\Middleware\\RefuseSent"]
+           elif $act=="refusenamed" then .middleware+=["App\\Http\\Middleware\\RefuseNamed"] else . end) |
           .method=(if $i==1 then "DELETE" elif ($i>=6 and $i<=16) or $i>=20 then "POST" else "GET|HEAD" end) |
           if $act=="byName" then .bindings[0].field="name" | .bindings[0].field_from="route" | .uri="api/key/{barge}"
           elif $i>1 then .bindings=[] | .uri=("api/check/"+$act) else . end))
@@ -111,7 +153,8 @@ SQL
     check() {
         local code
         local body=()
-        if [[ $# == 5 ]]; then body=(-H 'Content-Type: application/json' --data "$5"); fi
+        if [[ -n ${5:-} ]]; then body=(-H 'Content-Type: application/json' --data "$5"); fi
+        if [[ -n ${6:-} ]]; then body+=(-H "$6"); fi
         code=$(curl -sS --max-time 10 -H 'Accept: application/json' "${body[@]}" -X "$1" -o "$file" -w '%{http_code}' "$base/$2")
         if [[ $code != "$3" ]] || { [[ $# == 4 || -n ${4:-} ]] && ! printf '%s' "$4" | cmp -s - "$file"; }; then
             echo "MySQL $target $1 $2: got $code, expected $3 and the PHP response" >&2
@@ -131,6 +174,24 @@ SQL
         done
     done
     check POST check/byCount 501
+    # PHP answers 403 to the number 5 where a name starts with it.
+    for value in 5 '"5"' '"CAFE"'; do check POST check/refusesent 501 '' "{\"name\":$value}"; done
+    check POST check/refusenamed 401
+    for name in 5 none; do check POST check/refusenamed 200 '{"passed":true}' '' "X-Name: $name"; done
+    for name in Beta CAFE cafe; do check POST check/refusenamed 403 '' '' "X-Name: $name"; done
+    # PHP reads each barge's entries where the view does, by the collation; `with()` by the text.
+    sql "$schema" -e "UPDATE entries SET name='CAFE' WHERE id=1"
+    check POST check/lazypage 501
+    check POST check/loadedpage 200
+    [[ $(tr -d '\n ' < "$file") == '<p>22</p>' ]]
+    sql "$schema" -e "UPDATE entries SET name='Café' WHERE id=1"
+    check POST check/loadedpage 200
+    [[ $(tr -d '\n ' < "$file") == '<p>11</p><p>22</p>' ]]
+    if [[ $target == rust ]]; then
+        check POST check/optional 200 '{"payload":{"b":1,"a":{"x":null}}}' '{"payload":{"b":1.0,"a":{"x":null}}}'
+        check POST check/optional 200 '{"payload":null}' '{"payload":null}'
+        sql "$schema" -e 'DELETE FROM samples WHERE id>3'
+    fi
     check POST check/helper 501 '' '{"name":0}'
     check POST check/relation 501 '' '{"name":0}'
     [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries') == 2 ]]

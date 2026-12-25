@@ -31,7 +31,7 @@ pub async fn barge_aboard(mut cognate_this: Barge) -> laravel::Result<i64> {
 
 /// PHP: `App\Models\Barge::berth` (app/Models/Barge.php:103).
 pub async fn barge_berth(mut cognate_this: Barge) -> laravel::Result<String> {
-    return Ok(if crate::app_code::barge_is_bare(cognate_this.clone()).await? { "bare".to_owned() } else { "tall".to_owned() });
+    return Ok(if Box::pin(crate::app_code::barge_is_bare(cognate_this.clone())).await? { "bare".to_owned() } else { "tall".to_owned() });
 }
 
 /// PHP: `App\Models\Barge::berths` (app/Models/Barge.php:37).
@@ -281,11 +281,13 @@ pub async fn weaving_desk_tie(mut code: String) -> laravel::Result<i64> {
     #[allow(unused_mut)]
     let () = match async {
         id = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<i64> {
-            let skein = laravel::model::create!(Skein { code: code.clone(), bobbin: 8_i64, .. }).await?;
-            if ((code.clone() == "frayed".to_owned()) || (code.clone() == "short".to_owned())) || (code.clone() == "odd".to_owned()) {
-                return Err(crate::errors::Exception::app(&["LogicException", "Exception", "Throwable"], code.clone(), vec![]));
-            }
-            return Ok(skein.id);
+            Box::pin(async {
+                let skein = laravel::model::create!(Skein { code: code.clone(), bobbin: 8_i64, .. }).await?;
+                if ((code.clone() == "frayed".to_owned()) || (code.clone() == "short".to_owned())) || (code.clone() == "odd".to_owned()) {
+                    return Err(crate::errors::Exception::app(&["LogicException", "Exception", "Throwable"], code.clone(), vec![]));
+                }
+                return Ok(skein.id);
+            }).await
         })
         .await.map_err(crate::errors::Exception::committed)?;
         Ok::<_, laravel::Error>(())
@@ -298,7 +300,7 @@ pub async fn weaving_desk_tie(mut code: String) -> laravel::Result<i64> {
             if cognate_caught.is("LogicException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Err((crate::app_code::weaving_desk_fault(e.clone()).await?).raise());
+                return Err((Box::pin(crate::app_code::weaving_desk_fault(e.clone())).await?).raise());
             }
             return Err(cognate_error_48);
         }

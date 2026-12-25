@@ -29,10 +29,10 @@ pub(crate) async fn run(
         out.line(Some("error"), "No line is running.");
         return Ok(1);
     };
-    let _ = crate::app_code::ferry_forget_timetable(ferry.clone()).await?;
+    let _ = Box::pin(crate::app_code::ferry_forget_timetable(ferry.clone())).await?;
     out.line(Some("info"), "Forgotten.");
-    let first = crate::app_code::ferry_timetable(ferry.clone()).await?;
-    let again = crate::app_code::ferry_timetable(ferry.clone()).await?;
+    let first = Box::pin(crate::app_code::ferry_timetable(ferry.clone())).await?;
+    let again = Box::pin(crate::app_code::ferry_timetable(ferry.clone())).await?;
     let before = {
     let first = crate::errors::php_value(&first.clone());
     #[allow(unused_parens)]

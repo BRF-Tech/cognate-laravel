@@ -310,3 +310,562 @@ class Filtered extends \Illuminate\Foundation\Http\FormRequest {
         }
     }
 }
+
+/// The generated reports of an app of two models on `driver`: `middleware` (a class and its
+/// `handle()`) on a route each, `actions` of one controller, and the views they show.
+fn reports(
+    driver: &str,
+    middleware: &[(&str, &str)],
+    actions: &[(&str, &str)],
+    views: &[(&str, &str)],
+) -> [Generated; 2] {
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path();
+    strict(app);
+    let write = |path: String, text: String| {
+        let path = app.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write(
+        "composer.json".to_owned(),
+        r#"{"autoload":{"psr-4":{"App\\":"app/"}}}"#.to_owned(),
+    );
+    write(
+        "app/Models/Barge.php".to_owned(),
+        r#"<?php
+namespace App\Models;
+class Barge extends \Illuminate\Database\Eloquent\Model {
+    public function entries() { return $this->hasMany(Entry::class); }
+    public function namesakes() { return $this->hasMany(Entry::class, 'name', 'name'); }
+    public function namesake() { return $this->hasOne(Entry::class, 'name', 'name'); }
+}
+"#
+        .to_owned(),
+    );
+    write(
+        "app/Models/Entry.php".to_owned(),
+        r#"<?php
+namespace App\Models;
+class Entry extends \Illuminate\Database\Eloquent\Model {
+    protected $fillable = ['name', 'payload'];
+    protected $casts = ['payload' => 'array'];
+    public function barge() { return $this->belongsTo(Barge::class); }
+    public function named() { return $this->belongsTo(Barge::class, 'name', 'name'); }
+}
+"#
+        .to_owned(),
+    );
+    write(
+        "app/Lookup.php".to_owned(),
+        r#"<?php
+namespace App;
+class Lookup {
+    public function known($name) { return Models\Barge::where('name', $name)->exists(); }
+}
+"#
+        .to_owned(),
+    );
+    let bodies: String = actions.iter().map(|(_, body)| *body).collect();
+    write(
+        "app/Http/Controllers/BargeController.php".to_owned(),
+        format!(
+            r"<?php
+namespace App\Http\Controllers;
+use App\Models\Barge;
+use App\Models\Entry;
+use Illuminate\Http\Request;
+class BargeController {{
+    public function plain() {{ return response()->json(['ok' => true]); }}
+{bodies}}}
+"
+        ),
+    );
+    for (class, body) in middleware {
+        write(
+            format!("app/Http/Middleware/{class}.php"),
+            format!(
+                r"<?php
+namespace App\Http\Middleware;
+use App\Models\Barge;
+use Closure;
+use Illuminate\Http\Request;
+class {class} {{
+{body}
+}}
+"
+            ),
+        );
+    }
+    for (view, text) in views {
+        write(
+            format!("resources/views/{view}.blade.php"),
+            (*text).to_owned(),
+        );
+    }
+    let mut facts: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture.join("php-facts.json")).unwrap()).unwrap();
+    let route = facts["laravel"]["routes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["action"] == r"App\Http\Controllers\BargeController@rename")
+        .unwrap()
+        .clone();
+    let binds = |action: &str| action.starts_with("one");
+    let mut routes: Vec<serde_json::Value> = Vec::new();
+    for (uri, action, class) in middleware
+        .iter()
+        .map(|(class, _)| (class.to_lowercase(), "plain", Some(class)))
+        .chain(actions.iter().map(|(a, _)| (a.to_lowercase(), *a, None)))
+    {
+        let mut item = route.clone();
+        item["order"] = routes.len().into();
+        item["action"] = format!(r"App\Http\Controllers\BargeController@{action}").into();
+        item["method"] = "POST".into();
+        if binds(action) {
+            item["uri"] = format!("api/{uri}/{{barge}}").into();
+        } else {
+            item["uri"] = format!("api/{uri}").into();
+            item["bindings"] = serde_json::json!([]);
+        }
+        if let Some(class) = class {
+            let class = format!(r"App\Http\Middleware\{class}");
+            for list in ["middleware", "middleware_expanded"] {
+                item[list]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(class.clone().into());
+            }
+        }
+        routes.push(item);
+    }
+    facts["laravel"]["routes"] = routes.into();
+    let barge = facts["laravel"]["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["class"] == r"App\Models\Barge")
+        .unwrap()
+        .clone();
+    let relation = |name: &str, kind: &str, related: &str| serde_json::json!({"name": name, "type": kind, "related": format!(r"App\Models\{related}")});
+    let mut entry = barge.clone();
+    let mut barge = barge;
+    barge["raw"]["relations"] = serde_json::json!([
+        relation("entries", "HasMany", "Entry"),
+        relation("namesakes", "HasMany", "Entry"),
+        relation("namesake", "HasOne", "Entry"),
+    ]);
+    entry["class"] = r"App\Models\Entry".into();
+    entry["raw"]["class"] = r"App\Models\Entry".into();
+    entry["raw"]["table"] = "entries".into();
+    entry["raw"]["relations"] = serde_json::json!([
+        relation("barge", "BelongsTo", "Barge"),
+        relation("named", "BelongsTo", "Barge"),
+    ]);
+    let columns = entry["raw"]["attributes"].as_array_mut().unwrap();
+    for (name, ty, cast) in [
+        ("barge_id", "integer", None),
+        ("payload", "text", Some("array")),
+    ] {
+        let mut column = columns[1].clone();
+        column["name"] = name.into();
+        column["type"] = ty.into();
+        column["nullable"] = true.into();
+        column["cast"] = serde_json::json!(cast);
+        columns.push(column);
+    }
+    facts["laravel"]["models"] = serde_json::json!([barge, entry]);
+    let path = app.join("facts.json");
+    std::fs::write(&path, serde_json::to_vec(&facts).unwrap()).unwrap();
+    let (key, text, json, time) = if driver == "mysql" {
+        ("bigint unsigned", "varchar(255)", "json", "timestamp")
+    } else {
+        ("integer", "varchar", "text", "datetime")
+    };
+    let table = |name: &str, more: &[(&str, &str)]| {
+        let mut columns = vec![
+            serde_json::json!({"name":"id","type":key,"nullable":false,"auto_increment":true}),
+            serde_json::json!({"name":"name","type":text,"nullable":false}),
+        ];
+        for (name, ty) in more
+            .iter()
+            .chain(&[("created_at", time), ("updated_at", time)])
+        {
+            columns.push(serde_json::json!({"name":name,"type":ty,"nullable":true}));
+        }
+        let mut table =
+            serde_json::json!({"name": name, "columns": columns, "primary_key": ["id"]});
+        if driver == "mysql" {
+            table["mysql_collation"] = "utf8mb4_unicode_ci".into();
+        }
+        table
+    };
+    let schema = app.join("schema.json");
+    let tables = serde_json::json!({
+        "schema": "cognate.db-schema/1",
+        "driver": driver,
+        "tables": [table("barges", &[]), table("entries", &[("barge_id", key), ("payload", json)])],
+    });
+    std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
+    let options = Options {
+        app_dir: app.to_owned(),
+        php_facts: path,
+        schema: SchemaSource::File(schema),
+        audit: None,
+        package: Some("checked-paths".into()),
+        cognate: Default::default(),
+        decisions: None,
+        diff: None,
+    };
+    let rust = cognate_gen::generate(&options).unwrap();
+    let (facts, db) = cognate_gen::load(&options).unwrap();
+    let go = cognate_go_gen::render(
+        cognate_gen::analyze(&options, facts, db).unwrap(),
+        &LaravelGo::new(None),
+    );
+    let both = [rust, go];
+    for out in &both {
+        for model in ["Barge", "Entry"] {
+            let id = format!(r"model:App\Models\{model}");
+            let unit = out.report.units.iter().find(|u| u.id == id).unwrap();
+            assert_ne!(
+                unit.status,
+                cognate_gen::report::Status::KeptInPhp,
+                "{:?} {:?}",
+                unit.reasons,
+                unit.gaps
+            );
+        }
+    }
+    both
+}
+
+/// The unit's gaps; none for one that is generated.
+fn gaps(out: &Generated, id: &str) -> Vec<String> {
+    let unit = out
+        .report
+        .units
+        .iter()
+        .find(|u| u.id == id)
+        .unwrap_or_else(|| panic!("no unit {id}"));
+    let gaps: Vec<String> = unit
+        .gaps
+        .iter()
+        .map(|g| format!("{}: {}", g.construct, g.evidence))
+        .collect();
+    let generated = unit.status == cognate_gen::report::Status::Generated;
+    assert_eq!(
+        generated,
+        gaps.is_empty(),
+        "{id} {:?} {gaps:?}",
+        unit.status
+    );
+    gaps
+}
+
+const QUERIES: &[(&str, &str, &str)] = &[
+    (
+        "Sent",
+        "public function handle(Request $request, Closure $next) { if (Barge::where('name', $request->input('q'))->exists()) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Held",
+        "public function handle(Request $request, Closure $next) { $q = $request->input('q'); if (! $q) { abort(400); } if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Number",
+        "public function handle(Request $request, Closure $next) { if (Barge::where('name', 5)->count() > 0) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Helped",
+        "private function known($name) { return Barge::where('name', $name)->exists(); }
+        public function handle(Request $request, Closure $next) { if ($this->known($request->input('q'))) { abort(403); } return $next($request); }",
+        "",
+    ),
+    (
+        "Served",
+        r"public function __construct(private \App\Lookup $lookup) {}
+        public function handle(Request $request, Closure $next) { if ($this->lookup->known($request->input('q'))) { abort(403); } return $next($request); }",
+        "",
+    ),
+    (
+        "Late",
+        "public function handle(Request $request, Closure $next) { return $next($request); }
+        public function terminate($request, $response) { Barge::where('name', 5)->delete(); }",
+        "middleware with a `terminate()` method",
+    ),
+    // The route gives a parameter as text; PHP converts it to the declared type.
+    (
+        "Typed",
+        "public function handle(Request $request, Closure $next, int $q) { if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Mixed",
+        "public function handle(Request $request, Closure $next, int|float $q) { if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Counted",
+        "public function handle(Request $request, Closure $next, $q = 5) { if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Each",
+        "public function handle(Request $request, Closure $next) { $q = 'x'; foreach ([5] as $q) { if (Barge::where('name', $q)->exists()) { abort(403); } } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Unpacked",
+        "public function handle(Request $request, Closure $next) { $q = 'x'; [$q] = [5]; if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Listed",
+        "public function handle(Request $request, Closure $next) { $q = 'x'; list($q) = [5]; if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Shared",
+        "public function handle(Request $request, Closure $next) { $q = 'x'; $r = &$q; $r = 5; if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Extracted",
+        "public function handle(Request $request, Closure $next) { $q = 'x'; extract(['q' => 5]); if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Filled",
+        "public function handle(Request $request, Closure $next) { $q = 'x'; preg_match('/x/', 'x', $q); if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Inner",
+        "public function handle(Request $request, Closure $next) { $q = 'x'; if (collect([5])->contains(fn ($q) => Barge::where('name', $q)->exists())) { abort(403); } return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+    (
+        "Checked",
+        "public function handle(Request $request, Closure $next) { $request->validate(['q' => 'exists:barges,name']); return $next($request); }",
+        "unverified MySQL middleware query",
+    ),
+];
+
+const PASSED: &[(&str, &str)] = &[
+    (
+        "Named",
+        "public function handle(Request $request, Closure $next, string $q = 'x') { if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+    ),
+    (
+        "Kept",
+        "public function handle(Request $request, Closure $next) { $q = 'x'; if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+    ),
+    (
+        "Bare",
+        "public function handle(Request $request, Closure $next) { if (! $request->header('X-Key')) { abort(401); } return $next($request); }",
+    ),
+    (
+        "Asked",
+        "public function handle(Request $request, Closure $next) { if ($request->input('q') === 'no') { abort(403); } return $next($request); }",
+    ),
+    (
+        "Titled",
+        "public function handle(Request $request, Closure $next) { $name = $request->header('X-Name'); if (! $name) { abort(401); } if (Barge::where('name', $name)->exists()) { abort(403); } return $next($request); }",
+    ),
+    (
+        "Fixed",
+        "public function handle(Request $request, Closure $next) { if (Barge::where('name', '5')->count() > 0) { abort(403); } return $next($request); }",
+    ),
+];
+
+#[test]
+fn a_middleware_query_is_measured_or_answers_501() {
+    let mut classes: Vec<(&str, &str)> = QUERIES.iter().map(|(c, b, _)| (*c, *b)).collect();
+    classes.extend(PASSED);
+    for out in reports("mysql", &classes, &[], &[]) {
+        for (class, _, why) in QUERIES {
+            let found = gaps(&out, &format!(r"middleware:App\Http\Middleware\{class}"));
+            assert!(
+                found.iter().any(|g| g.starts_with(why)) && found.len() > 1,
+                "{class}: {found:?}"
+            );
+        }
+        for (class, _) in PASSED {
+            let found = gaps(&out, &format!(r"middleware:App\Http\Middleware\{class}"));
+            assert!(found.is_empty(), "{class}: {found:?}");
+        }
+    }
+}
+
+// Laravel Rust has no comparison of a column with a value of another type or an optional one:
+// the generated code didn't compile, on any database.
+#[test]
+fn a_middleware_query_compares_values_of_the_column_type() {
+    let picked = |name: &&(&str, &str, &str)| matches!(name.0, "Sent" | "Number");
+    let mut classes: Vec<(&str, &str)> = QUERIES
+        .iter()
+        .filter(picked)
+        .map(|(c, b, _)| (*c, *b))
+        .collect();
+    classes.extend(PASSED);
+    for out in reports("sqlite", &classes, &[], &[]) {
+        for (class, why) in [
+            ("Sent", "middleware query with a value that may be null"),
+            (
+                "Number",
+                "middleware query with a value of another type than the column",
+            ),
+        ] {
+            let found = gaps(&out, &format!(r"middleware:App\Http\Middleware\{class}"));
+            assert!(
+                found.iter().any(|g| g.starts_with(why)),
+                "{class}: {found:?}"
+            );
+        }
+        for (class, _) in PASSED {
+            let found = gaps(&out, &format!(r"middleware:App\Http\Middleware\{class}"));
+            assert!(found.is_empty(), "{class}: {found:?}");
+        }
+    }
+}
+
+const LAZY: &str = "view reads an unloaded MySQL relation without integer keys";
+
+// PHP reads each relation a view uses with a query of its own, by the column's collation. Rows
+// that `with()` loads are matched by their exact text, in PHP too.
+#[test]
+fn a_view_reads_a_text_keyed_relation_only_when_it_is_loaded() {
+    let views = [
+        (
+            "namesakes",
+            "@foreach ($barges as $barge)\n@foreach ($barge->namesakes as $entry)\n{{ $entry->id }}\n@endforeach\n@endforeach\n",
+        ),
+        (
+            "single",
+            "@foreach ($barges as $barge)\n{{ $barge->namesake?->id }}\n@endforeach\n",
+        ),
+        (
+            "entries",
+            "@foreach ($barges as $barge)\n@foreach ($barge->entries as $entry)\n{{ $entry->id }}\n@endforeach\n@endforeach\n",
+        ),
+        ("one", "{{ $barge->namesake?->id }}\n"),
+        (
+            "named",
+            "@foreach ($entries as $entry)\n{{ $entry->named?->id }}\n@endforeach\n",
+        ),
+        (
+            "deep",
+            "@foreach ($entries as $entry)\n{{ $entry->barge?->namesake?->id }}\n@endforeach\n",
+        ),
+        (
+            "outer",
+            "@foreach ($entries as $entry)\n@include('inner')\n@endforeach\n",
+        ),
+        ("inner", "{{ $entry->named?->id }}\n"),
+    ];
+    let actions = [
+        (
+            "lazyMany",
+            "public function lazyMany() { return view('namesakes', ['barges' => Barge::orderBy('name')->get()]); }\n",
+        ),
+        (
+            "lazyOne",
+            "public function lazyOne() { return view('single', ['barges' => Barge::orderBy('name')->get()]); }\n",
+        ),
+        (
+            "oneBound",
+            "public function oneBound(Barge $barge) { return view('one', ['barge' => $barge]); }\n",
+        ),
+        (
+            "lazyOwner",
+            "public function lazyOwner() { return view('named', ['entries' => Entry::with('barge')->orderBy('id')->get()]); }\n",
+        ),
+        (
+            "lazyDeep",
+            "public function lazyDeep() { return view('deep', ['entries' => Entry::with('barge')->orderBy('id')->get()]); }\n",
+        ),
+        (
+            "lazyPart",
+            "public function lazyPart() { return view('outer', ['entries' => Entry::with('barge')->orderBy('id')->get()]); }\n",
+        ),
+        (
+            "integers",
+            "public function integers() { return view('entries', ['barges' => Barge::orderBy('name')->get()]); }\n",
+        ),
+        (
+            "loadedMany",
+            "public function loadedMany() { return view('namesakes', ['barges' => Barge::with('namesakes')->orderBy('id')->get()]); }\n",
+        ),
+        (
+            "loadedOwner",
+            "public function loadedOwner() { return view('named', ['entries' => Entry::with('named')->orderBy('id')->get()]); }\n",
+        ),
+    ];
+    for out in reports("mysql", &[], &actions, &views) {
+        for (action, _) in &actions {
+            let id = format!(r"handler:App\Http\Controllers\BargeController@{action}");
+            let found = gaps(&out, &id);
+            if *action == "lazyPart" {
+                // An included view's own variable: no database translates it.
+                let why = "view reads a relation on a value a component or the view itself sets";
+                assert!(
+                    found.iter().any(|g| g.starts_with(why)),
+                    "{action}: {found:?}"
+                );
+            } else if action.starts_with("lazy") || action.starts_with("one") {
+                assert!(
+                    found.iter().any(|g| g.starts_with(LAZY)),
+                    "{action}: {found:?}"
+                );
+            } else {
+                assert!(found.is_empty(), "{action}: {found:?}");
+            }
+        }
+    }
+    for out in reports("sqlite", &[], &actions, &views) {
+        for unit in &out.report.units {
+            assert!(
+                unit.gaps.iter().all(|g| g.construct != LAZY),
+                "{} {:?}",
+                unit.id,
+                unit.gaps
+            );
+        }
+    }
+}
+
+// MySQL and `jsonb` give a JSON column's keys back in their own order. PHP's model keeps the
+// value it was given.
+#[test]
+fn a_created_model_keeps_the_json_the_request_left_optional() {
+    let actions = [
+        (
+            "optional",
+            "public function optional(Request $request) { $data = $request->validate(['name' => 'required|string', 'payload' => 'nullable|array']); return response()->json(Entry::create($data)); }\n",
+        ),
+        (
+            "saved",
+            "public function saved(Request $request) { $data = $request->validate(['name' => 'required|string', 'payload' => 'required|array']); $entry = new Entry(); $entry->name = $data['name']; $entry->payload = $data['payload']; $entry->save(); return response()->json($entry); }\n",
+        ),
+    ];
+    let [rust, _] = reports("mysql", &[], &actions, &[]);
+    for (action, _) in &actions {
+        let id = format!(r"handler:App\Http\Controllers\BargeController@{action}");
+        let found = gaps(&rust, &id);
+        assert!(found.is_empty(), "{action}: {found:?}");
+    }
+    let code: String = rust
+        .files
+        .iter()
+        .filter(|f| f.path.ends_with("barge_controller.rs"))
+        .map(|f| f.contents.as_str())
+        .collect();
+    assert_eq!(code.matches("cognate_row.payload = ").count(), 2, "{code}");
+}

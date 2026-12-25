@@ -21,7 +21,7 @@ use crate::php::Json;
 /// - count() at app/Services/Handles/Identity.php:109
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn arraykeys(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_arraykeys(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_arraykeys(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@arraysearch` (app/Http/Controllers/IdentityController.php:67).
@@ -36,7 +36,7 @@ pub async fn arraykeys(Params(code): Params<String>) -> laravel::Result<Response
 /// - array_search() at app/Services/Handles/Identity.php:101
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn arraysearch(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_arraysearch(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_arraysearch(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@collcontains` (app/Http/Controllers/IdentityController.php:127).
@@ -60,7 +60,7 @@ pub async fn collcontains() -> laravel::Result<Response> {
 /// - collect()->containsStrict() at app/Services/Handles/Identity.php:163
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn containsstrict(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_containsstrict(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_containsstrict(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@equalpoints` (app/Http/Controllers/IdentityController.php:32).
@@ -72,7 +72,7 @@ pub async fn containsstrict(Params(code): Params<String>) -> laravel::Result<Res
 /// - comparison involving an object at app/Services/Handles/Identity.php:47
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn equalpoints(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_equalpoints(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_equalpoints(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@handlerContainsstrict` (app/Http/Controllers/IdentityController.php:156).
@@ -227,7 +227,7 @@ pub async fn handler_twopoints(Params(code): Params<String>) -> laravel::Result<
 /// - comparison involving an object at app/Services/Handles/Identity.php:55
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn inarray(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_inarray(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_inarray(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@looseequal` (app/Http/Controllers/IdentityController.php:47).
@@ -239,7 +239,7 @@ pub async fn inarray(Params(code): Params<String>) -> laravel::Result<Response> 
 /// - comparison involving an object at app/Services/Handles/Identity.php:71
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn looseequal(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_looseequal(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_looseequal(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@looseinarray` (app/Http/Controllers/IdentityController.php:52).
@@ -262,7 +262,7 @@ pub async fn looseinarray() -> laravel::Result<Response> {
 /// - comparison involving an object at app/Services/Handles/Identity.php:93
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn matchobj(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_matchobj(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_matchobj(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@notsame` (app/Http/Controllers/IdentityController.php:57).
@@ -274,7 +274,7 @@ pub async fn matchobj(Params(code): Params<String>) -> laravel::Result<Response>
 /// - comparison involving an object at app/Services/Handles/Identity.php:85
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn notsame(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_notsame(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_notsame(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@nullsame` (app/Http/Controllers/IdentityController.php:102).
@@ -300,7 +300,7 @@ pub async fn nullsame(Params(code): Params<String>) -> laravel::Result<Response>
 /// - comparison involving an object at app/Services/Handles/Identity.php:63
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn privequal(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_privequal(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_privequal(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@samekept` (app/Http/Controllers/IdentityController.php:17).
@@ -320,7 +320,7 @@ pub async fn privequal(Params(code): Params<String>) -> laravel::Result<Response
 /// - undefined variable at app/Services/Handles/Identity.php:23
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn samekept(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_samekept(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_samekept(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@samename` (app/Http/Controllers/IdentityController.php:12).
@@ -336,7 +336,7 @@ pub async fn samekept(Params(code): Params<String>) -> laravel::Result<Response>
 /// - undefined variable at app/Services/Handles/Identity.php:15
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn samename(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_samename(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_samename(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@samepoint` (app/Http/Controllers/IdentityController.php:22).
@@ -348,7 +348,7 @@ pub async fn samename(Params(code): Params<String>) -> laravel::Result<Response>
 /// - comparison involving an object at app/Services/Handles/Identity.php:31
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn samepoint(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_samepoint(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_samepoint(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@searchstrict` (app/Http/Controllers/IdentityController.php:112).
@@ -363,7 +363,7 @@ pub async fn samepoint(Params(code): Params<String>) -> laravel::Result<Response
 /// - collect()->search() at app/Services/Handles/Identity.php:171
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn searchstrict(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_searchstrict(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_searchstrict(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@spaceship` (app/Http/Controllers/IdentityController.php:87).
@@ -375,7 +375,7 @@ pub async fn searchstrict(Params(code): Params<String>) -> laravel::Result<Respo
 /// - comparison involving an object at app/Services/Handles/Identity.php:133
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn spaceship(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_spaceship(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_spaceship(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@splhash` (app/Http/Controllers/IdentityController.php:82).
@@ -390,7 +390,7 @@ pub async fn spaceship(Params(code): Params<String>) -> laravel::Result<Response
 /// - spl_object_hash() at app/Services/Handles/Identity.php:125
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn splhash(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_splhash(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_splhash(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@splid` (app/Http/Controllers/IdentityController.php:77).
@@ -405,7 +405,7 @@ pub async fn splhash(Params(code): Params<String>) -> laravel::Result<Response> 
 /// - spl_object_id() at app/Services/Handles/Identity.php:117
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn splid(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_splid(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_splid(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@twopoints` (app/Http/Controllers/IdentityController.php:27).
@@ -417,7 +417,7 @@ pub async fn splid(Params(code): Params<String>) -> laravel::Result<Response> {
 /// - comparison involving an object at app/Services/Handles/Identity.php:39
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn twopoints(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_twopoints(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_twopoints(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@uniquestrict` (app/Http/Controllers/IdentityController.php:117).
@@ -430,7 +430,7 @@ pub async fn twopoints(Params(code): Params<String>) -> laravel::Result<Response
 /// - ->…->count() at app/Services/Handles/Identity.php:179
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn uniquestrict(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_uniquestrict(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_uniquestrict(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\IdentityController@untypedarrays` (app/Http/Controllers/IdentityController.php:97).
@@ -465,5 +465,5 @@ pub async fn untypedsame() -> laravel::Result<Response> {
 /// - ->…->count() at app/Services/Handles/Identity.php:187
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn wherestrict(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::identity_wherestrict(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::identity_wherestrict(code.clone())).await?))?) })).checked()?.into_response())
 }

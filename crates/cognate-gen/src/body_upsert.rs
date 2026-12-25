@@ -125,6 +125,8 @@ pub struct DraftSave {
     pub given: Vec<String>,
     /// Inserted on the new path when the code set them.
     pub flagged: Vec<String>,
+    /// The JSON fields of both: the saved model keeps them as given.
+    pub json: Vec<String>,
     /// Compared on the found path (the fields the code set), and how.
     pub compare: Vec<(String, Cmp)>,
     /// The insert's timestamps.
@@ -1452,6 +1454,13 @@ impl T<'_, '_> {
             .filter(|f| !d.given.contains(f))
             .cloned()
             .collect();
+        let json = m
+            .fields
+            .iter()
+            .filter(|x| x.ty == FieldType::Json)
+            .filter(|x| d.given.contains(&x.name) || d.assigned.contains(&x.name))
+            .map(|x| x.name.clone())
+            .collect();
         let connection = self.pinned_connection(&m.class);
         self.drafts.remove(var);
         Some(vec![S::App(Box::new(AppS::DraftSave(Box::new(
@@ -1461,6 +1470,7 @@ impl T<'_, '_> {
                 connection,
                 given: d.given.clone(),
                 flagged,
+                json,
                 compare,
                 stamps,
                 touch,

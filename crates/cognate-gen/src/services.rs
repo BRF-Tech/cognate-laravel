@@ -5845,6 +5845,7 @@ impl<'w> Tr<'w> {
                 params: vec![php::Param {
                     name: v.clone(),
                     hint: None,
+                    union: false,
                     nullable: false,
                     default: None,
                     variadic: false,

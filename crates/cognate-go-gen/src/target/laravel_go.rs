@@ -1412,6 +1412,26 @@ impl Target for LaravelGo {
             });
         }
 
+        if self.all_gaps {
+            let calls: BTreeMap<_, _> = app
+                .app_fns
+                .iter()
+                .map(|f| (f.rust.as_str(), f.key.as_str()))
+                .collect();
+            let call = format!("{TARGET_ID}: {}", handlers::OMITTED_CALL);
+            let job = format!("{TARGET_ID}: {}", handlers::OMITTED_JOB);
+            n.include_causes(|gap| {
+                if gap.construct == call {
+                    calls
+                        .get(gap.evidence.as_str())
+                        .map(|key| format!("function:{key}"))
+                } else if gap.construct == job {
+                    Some(format!("job:{}", gap.evidence))
+                } else {
+                    None
+                }
+            });
+        }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         out
     }

@@ -16,7 +16,7 @@ use crate::models::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn dark(Params(colour): Params<String>) -> laravel::Result<Response> {
-    Ok(crate::app_code::lantern_controller_render(colour.clone(), "dark".to_owned()).await?.into_response())
+    Ok(Box::pin(crate::app_code::lantern_controller_render(colour.clone(), "dark".to_owned())).await?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LanternController@lit` (app/Http/Controllers/LanternController.php:15).
@@ -25,5 +25,5 @@ pub async fn dark(Params(colour): Params<String>) -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn lit(Params(colour): Params<String>) -> laravel::Result<Response> {
-    Ok(crate::app_code::lantern_controller_render(colour.clone(), "lit".to_owned()).await?.into_response())
+    Ok(Box::pin(crate::app_code::lantern_controller_render(colour.clone(), "lit".to_owned())).await?.into_response())
 }

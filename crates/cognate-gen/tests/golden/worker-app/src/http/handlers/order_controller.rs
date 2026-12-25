@@ -17,5 +17,5 @@ use crate::php::Json;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn open() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "open": (crate::php::json_finite(&(crate::app_code::order_stats_count_open().await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "open": (crate::php::json_finite(&(Box::pin(crate::app_code::order_stats_count_open()).await?))?) })).checked()?.into_response())
 }

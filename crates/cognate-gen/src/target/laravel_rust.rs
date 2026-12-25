@@ -3038,16 +3038,16 @@ fn middleware_stmts(s: &mut String, stmts: &[S], depth: usize) {
             } => {
                 let _ = writeln!(
                     s,
-                    "{ind}let ({}{}, cognate_kept) = crate::bridge::keep_tenant(next.run(request)).await;",
+                    "{ind}let ({}{}, cognate_kept) = crate::bridge::keep_tenant(Box::pin(next.run(request))).await;",
                     if *mutable { "mut " } else { "" },
                     names::ident(var)
                 );
                 let _ = writeln!(
                     s,
-                    "{ind}crate::bridge::resume_tenant(cognate_kept, async move {{"
+                    "{ind}crate::bridge::resume_tenant(cognate_kept, Box::pin(async move {{"
                 );
                 middleware_stmts(s, &stmts[i + 1..], depth + 1);
-                let _ = writeln!(s, "{ind}}})\n{ind}.await");
+                let _ = writeln!(s, "{ind}}}))\n{ind}.await");
                 return;
             }
             S::InTenant { tenant, body } => {

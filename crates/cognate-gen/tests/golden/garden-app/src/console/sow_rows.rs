@@ -43,7 +43,7 @@ pub(crate) async fn run(
         })()
         .map_err(crate::errors::Exception::php)?;
     }
-    let plan = crate::app_code::sow_rows_sow(crate::console_php::text_to_int(&cognate_arg_rows.clone()), 0.6_f64).await?;
+    let plan = Box::pin(crate::app_code::sow_rows_sow(crate::console_php::text_to_int(&cognate_arg_rows.clone()), 0.6_f64)).await?;
     for (cognate_key, cognate_item) in crate::php::foreach_entries(&plan.clone())? {
         #[allow(unused_mut, unused_variables)]
         let mut bed = cognate_key;

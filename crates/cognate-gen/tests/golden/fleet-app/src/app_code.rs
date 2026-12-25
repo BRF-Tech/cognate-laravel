@@ -95,7 +95,7 @@ pub async fn shipping_desk_quote(mut tariff_id: String, mut zone: String, mut gr
         .map_err(crate::errors::Exception::php)?;
         cognate_value
     };
-    let manifest = crate::app_code::shipping_desk_manifest_for(zone.clone()).await?;
+    let manifest = Box::pin(crate::app_code::shipping_desk_manifest_for(zone.clone())).await?;
     let lead = crate::php::keyed_get(&(manifest.clone()).by_label.clone(), serde_json::json!("A1".to_owned()))?;
     let mut depot = Depot::query().filter(Depot::id.eq(1_i64)).first().await?;
     match depot.as_mut() {
@@ -109,7 +109,7 @@ pub async fn shipping_desk_quote(mut tariff_id: String, mut zone: String, mut gr
                 depot.slots = Some(cognate_n0);
             }
             let cognate_changes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("slots".to_owned(), serde_json::json!(depot.slots)); serde_json::Value::Object(cognate_raw) };
-            let _ = crate::app_code::depot_observer_updated_depot(depot.clone(), cognate_changes.clone()).await?;
+            let _ = Box::pin(crate::app_code::depot_observer_updated_depot(depot.clone(), cognate_changes.clone())).await?;
         }
         None => return Err(crate::php::must_some::<()>(None, "decrement").unwrap_err()),
     }

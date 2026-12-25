@@ -32,6 +32,6 @@ pub(crate) async fn run(
 ) -> laravel::Result<u8> {
     let _ = laravel::model::create!(Harvest { picked_on: crate::php::date_cast_from_text(cognate_arg_day.clone())?, grams: crate::console_php::text_to_int(&cognate_arg_grams.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     let latest = Harvest::query().order_by(Harvest::id.desc()).first().await?;
-    out.line(None, &crate::php::must_some(match latest.clone() { Some(cognate_of) => Some(crate::app_code::harvest_summary(cognate_of.clone()).await?), None => None }, "summary".to_owned())?);
+    out.line(None, &crate::php::must_some(match latest.clone() { Some(cognate_of) => Some(Box::pin(crate::app_code::harvest_summary(cognate_of.clone())).await?), None => None }, "summary".to_owned())?);
     Ok(0)
 }

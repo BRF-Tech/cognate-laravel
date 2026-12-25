@@ -2856,6 +2856,42 @@ fn translate_middleware(
         host_params: Vec::new(),
     };
     let (mut result, counts, uses) = body::translate_middleware(&ctx, handle);
+    let mut stopped = Vec::new();
+    if let Some(app) = mctx.app
+        && app.driver == Some(ir::Driver::MySql)
+        && let Some(reason) = crate::mysql::middleware_query(handle, app)
+    {
+        stopped.push(Gap {
+            class: GapClass::NotYet,
+            construct: "unverified MySQL middleware query".to_owned(),
+            location: Some(format!("{file}:{}", handle.line)),
+            evidence: format!("`{class}`: {reason}"),
+            bridge: None,
+        });
+    }
+    // PHP runs `terminate()` after the answer is sent (`Kernel::terminateMiddleware`).
+    for owner in std::iter::once(class.to_owned()).chain(facts.ancestors(class)) {
+        if let Some((at, parsed)) = facts.class(&owner)
+            && let Some(m) = parsed.class(&owner).and_then(|c| c.method("terminate"))
+        {
+            if !m.body.is_empty() {
+                stopped.push(Gap {
+                    class: GapClass::NotYet,
+                    construct: "middleware with a `terminate()` method".to_owned(),
+                    location: Some(format!("{at}:{}", m.line)),
+                    evidence: format!("`{owner}::terminate()` runs after the answer is sent"),
+                    bridge: None,
+                });
+            }
+            break;
+        }
+    }
+    if !stopped.is_empty() {
+        if let Err(g) = result {
+            stopped.extend(g);
+        }
+        result = Err(stopped);
+    }
     // Default-deny (`attributes::unread_in_chain`): an attribute the generator doesn't read on
     // the middleware's class stops it, as a gap in its `handle()` does.
     let unread = crate::attributes::unread_in_chain(facts, class, crate::attributes::ALLOWED);

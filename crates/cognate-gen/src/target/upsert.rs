@@ -126,6 +126,15 @@ pub fn upsert(u: &Upsert) -> String {
         "_"
     };
     let mutable = if u.mutable { "mut " } else { "" };
+    // A JSON column's value stays as given; the database may have reordered its keys.
+    let kept = |row: &str| -> String {
+        u.values
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, v))| super::app_code::keeps_order(v))
+            .map(|(i, (f, _))| format!("{row}.{f} = cognate_v{i}.clone(); "))
+            .collect()
+    };
     if !hooked {
         let mut parts: Vec<String> = u
             .values
@@ -134,8 +143,14 @@ pub fn upsert(u: &Upsert) -> String {
             .map(|(i, (f, _))| format!("{f}: cognate_v{i}.clone()"))
             .collect();
         parts.extend(u.stamps.iter().map(|(f, e)| format!("{f}: {}", top(e))));
+        let kept = kept("cognate_row");
+        let made = if kept.is_empty() {
+            "Created(cognate_row) => (cognate_row, true)".to_owned()
+        } else {
+            format!("Created(mut cognate_row) => {{ {kept}(cognate_row, true) }}")
+        };
         let found_or_created = format!(
-            "match {m}::first_or_create({}, laravel::model::create!({m} {{ {}, .. }})).found_or_created().await? {{ laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }}",
+            "match {m}::first_or_create({}, laravel::model::create!({m} {{ {}, .. }})).found_or_created().await? {{ laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::{made} }}",
             cond.join(" & "),
             parts.join(", ")
         );
@@ -198,10 +213,15 @@ pub fn upsert(u: &Upsert) -> String {
             .iter()
             .chain(&u.on_saved)
             .any(|e| crate::body::upsert::writes_var(e, UPSERTED));
+        let kept = kept(UPSERTED);
         let _ = write!(
             b,
-            "let {}{UPSERTED} = laravel::model::create!({m} {{ {}, .. }}).await?; {raw}{}{}Ok({UPSERTED}) }}, async {{ {m}::query().filter({filter}).shared_lock().first().await }}).await? }}; ",
-            if writes { "mut " } else { "" },
+            "let {}{UPSERTED} = laravel::model::create!({m} {{ {}, .. }}).await?; {kept}{raw}{}{}Ok({UPSERTED}) }}, async {{ {m}::query().filter({filter}).shared_lock().first().await }}).await? }}; ",
+            if writes || !kept.is_empty() {
+                "mut "
+            } else {
+                ""
+            },
             given.join(", "),
             calls(&u.on_created),
             calls(&u.on_saved)
@@ -361,7 +381,20 @@ pub fn draft_save(s: &mut String, d: &DraftSave, ind: &str) {
         let _ = write!(b, "cognate_create = cognate_create.{f}({}); ", top(e));
     }
     // From here the model is in the database; nothing reads the flag after `save()`.
-    let _ = write!(b, "{v} = cognate_create.await?; ");
+    if d.json.is_empty() {
+        let _ = write!(b, "{v} = cognate_create.await?; ");
+    } else {
+        b.push_str("let mut cognate_row = cognate_create.await?; ");
+        for f in &d.json {
+            let keep = format!("cognate_row.{f} = {v}.{f}.clone();");
+            let _ = if d.given.contains(f) {
+                write!(b, "{keep} ")
+            } else {
+                write!(b, "if {} {{ {keep} }} ", set_flag(&d.var, f))
+            };
+        }
+        let _ = write!(b, "{v} = cognate_row; ");
+    }
     if let Some(raw) = &d.created_raw {
         let _ = write!(
             b,

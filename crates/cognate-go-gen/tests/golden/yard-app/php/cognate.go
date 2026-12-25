@@ -135,8 +135,7 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 	}
 	// No application middleware may write for a handler that cannot run.
 	switch own {
-	case "GET|HEAD api/ports/looped",
-		"GET|HEAD api/ports/named",
+	case "GET|HEAD api/ports/named",
 		"GET|HEAD api/ports/ranked",
 		"POST api/chest/make",
 		"POST api/locker/make",

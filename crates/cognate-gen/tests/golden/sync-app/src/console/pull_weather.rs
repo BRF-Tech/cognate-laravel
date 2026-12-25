@@ -36,10 +36,10 @@ pub(crate) async fn run(
     out.line(None, &format!("flaky answered {}", flaky.status()));
     let soft = crate::http_client::Pending::new("GET", format!("{}/broken", base.clone())).retry(2_i64, None, 0_i64, None, false).send().await?;
     out.line(None, &format!("broken, not thrown: {}", soft.status()));
-    out.line(None, &crate::app_code::pull_weather_insist(base.clone()).await?);
-    out.line(None, &crate::app_code::pull_weather_only_when_unreachable(base.clone()).await?);
+    out.line(None, &Box::pin(crate::app_code::pull_weather_insist(base.clone())).await?);
+    out.line(None, &Box::pin(crate::app_code::pull_weather_only_when_unreachable(base.clone())).await?);
     let both = crate::http_client::pool(vec![(crate::http_client::Key::Name("ahead"), crate::http_client::Pending::new("GET", format!("{}/forecast", base.clone())).query(serde_json::json!({ "days": (1_i64) }))?), (crate::http_client::Key::Index(0), crate::http_client::Pending::new("GET", format!("{}/broken", base.clone())).token("greenhouse-7".to_owned()))]).await;
     out.line(None, &format!("pool: {} and {}", both.response(&crate::http_client::Key::Name("ahead"), "status")?.status(), both.response(&crate::http_client::Key::Index(0), "status")?.status()));
-    out.line(None, &crate::app_code::pull_weather_impatiently(base.clone()).await?);
+    out.line(None, &Box::pin(crate::app_code::pull_weather_impatiently(base.clone())).await?);
     Ok(0)
 }

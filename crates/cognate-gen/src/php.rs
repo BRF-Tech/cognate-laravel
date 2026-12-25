@@ -257,6 +257,8 @@ pub struct Param {
     pub name: String,
     /// The type hint: a resolved class name, or a scalar keyword (`int`, `string`, ...).
     pub hint: Option<String>,
+    /// It has a type hint `hint` doesn't name: a union or an intersection.
+    pub union: bool,
     pub nullable: bool,
     pub default: Option<Expr>,
     pub variadic: bool,
@@ -1411,6 +1413,11 @@ impl Converter {
         }
     }
 
+    fn return_hint(&self, hint: &FunctionLikeReturnTypeHint<'_>) -> Option<String> {
+        let (name, nullable) = self.hint(&hint.hint);
+        name.map(|name| if nullable { format!("?{name}") } else { name })
+    }
+
     fn function(
         &mut self,
         name: String,
@@ -1420,10 +1427,7 @@ impl Converter {
         body: &[&Statement<'_>],
     ) -> FunctionLike {
         let params = self.params(params);
-        let returns = returns.and_then(|r| {
-            let (h, nullable) = self.hint(&r.hint);
-            h.map(|h| if nullable { format!("?{h}") } else { h })
-        });
+        let returns = returns.and_then(|r| self.return_hint(r));
         let jumps = std::mem::take(&mut self.jumps);
         let mut stmts = Vec::new();
         for s in body {
@@ -1459,6 +1463,7 @@ impl Converter {
                 let promoted = (!p.modifiers.is_empty()).then(|| visibility(p.modifiers.iter()));
                 Param {
                     name: text(p.variable.name).trim_start_matches('$').to_owned(),
+                    union: p.hint.is_some() && hint.is_none(),
                     hint,
                     nullable,
                     default: p.default_value.as_ref().map(|d| self.expr(d.value)),
@@ -2228,7 +2233,7 @@ impl Converter {
                 let returns = a
                     .return_type_hint
                     .as_ref()
-                    .and_then(|r| self.hint(&r.hint).0);
+                    .and_then(|r| self.return_hint(r));
                 let line = self.line(a.span());
                 let jumps = std::mem::take(&mut self.jumps);
                 let body = vec![Stmt::Return(

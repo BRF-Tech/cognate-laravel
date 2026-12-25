@@ -598,8 +598,10 @@ statement's. The generated code is
 the same (the body still fails closed at its first gap); only `cognate/report.json` lists more,
 for measuring which gaps to close first. A statement still counts once, at its first gap. An app
 function the target can't render also lists its calls of the other functions it can't render, after
-its own gaps, even when both were dropped in the same round. Gaps of the shared analysis (a body it doesn't
-translate) are listed per statement either way.
+its own gaps, even when both were dropped in the same round. When an omitted function or job
+blocks a caller, the report follows those calls and appends the underlying gaps with their
+original source locations. Each gap appears once per caller, including in recursive call chains.
+The shared analysis lists gaps per statement in either mode.
 
 The constructs the target doesn't render yet:
 
@@ -626,8 +628,9 @@ The constructs the target doesn't render yet:
 Two answers depend on the value, so the request stops with a 501 that names it when it runs:
 
 - `app($class)` with a computed name builds the classes the analysis lists for its interface, a
-  leading `\` left out. Any other name stops: PHP throws there, or finds a class written in other
-  letter cases once it has loaded it.
+  leading `\` left out. When the analysis identifies a class the container cannot build, the
+  generated code throws the recorded PHP exception only if the request selects that class.
+  Names outside the analyzed set still stop.
 - A sum, a difference or a product of integers that leaves them stops: PHP goes on with a float.
 
 Where Laravel Go differs from PHP for the kinds that are still missing:

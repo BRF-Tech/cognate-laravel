@@ -75,6 +75,31 @@ impl Recorder {
         }
     }
 
+    /// Append causes after the caller's own gaps, keeping the callee's source location.
+    /// A recursive call or a diamond in the call graph must not repeat a cause.
+    pub fn include_causes(&self, callee: impl Fn(&Gap) -> Option<String>) {
+        let mut notes = self.0.borrow_mut();
+        let original = notes.gaps.clone();
+        for gaps in notes.gaps.values_mut() {
+            let mut visited = BTreeSet::new();
+            let mut next = 0;
+            while next < gaps.len() {
+                let target = callee(&gaps[next]);
+                next += 1;
+                if let Some(unit) = target
+                    && visited.insert(unit.clone())
+                    && let Some(causes) = original.get(&unit)
+                {
+                    for cause in causes {
+                        if !gaps.contains(cause) {
+                            gaps.push(cause.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     pub fn reason(&self, unit: &str, reason: impl Into<String>) {
         let reason = reason.into();
         let mut notes = self.0.borrow_mut();

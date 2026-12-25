@@ -45,7 +45,7 @@ pub(crate) async fn run(
         out.line(Some("error"), "Nobody is on duty.");
         return Ok(1);
     }
-    let outline = crate::app_code::edition_outline(edition.clone()).await?;
+    let outline = Box::pin(crate::app_code::edition_outline(edition.clone())).await?;
     let count = crate::console_php::text_to_int(&cognate_arg_readers.clone());
     let mut i = 0_i64;
     while i < count {

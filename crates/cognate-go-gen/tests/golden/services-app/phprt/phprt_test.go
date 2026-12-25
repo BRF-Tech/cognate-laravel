@@ -162,6 +162,25 @@ func TestRequestsRunTheServicesSideBySide(t *testing.T) {
 	}
 }
 
+func TestUnionAndNestedWritesPreservePHPKeys(t *testing.T) {
+	left := php.Object{{Key: "0", Value: nil}, {Key: "01", Value: "left"}}
+	right := php.Object{{Key: "0", Value: "ignored"}, {Key: "1", Value: "new"}}
+	a := Add(FromJSON(left), FromJSON(right))
+	want := php.Object{{Key: "0", Value: nil}, {Key: "01", Value: "left"}, {Key: "1", Value: "new"}}
+	if !Identical(a, FromJSON(want)) {
+		t.Fatalf("union = %v", ToJSON(a))
+	}
+	b := SetPath(a, []Value{AppendKey, "k"}, int64(3))
+	want = append(want, php.Pair{Key: "2", Value: php.Object{{Key: "k", Value: int64(3)}}})
+	if !Identical(b, FromJSON(want)) || a.(*Array).Len() != 3 {
+		t.Fatalf("nested write = %v", ToJSON(b))
+	}
+	_, err := Catch(func() Value { return Add("x", FromJSON(right)) })
+	if e, ok := errors.AsType[*php.Exception](err); !ok || !e.InstanceOf("TypeError") {
+		t.Fatalf("wrong operand error: %v", err)
+	}
+}
+
 func TestArraysAreValues(t *testing.T) {
 	a := NewArray().Push("x")
 	b := SetPath(a, []Value{AppendKey}, "y")

@@ -3234,6 +3234,12 @@ pub fn middleware_params(f: &php::FunctionLike) -> Result<Vec<(String, Option<St
                 p.name
             ));
         }
+        if p.union {
+            return Err(format!(
+                "`${}`: a middleware parameter of more than one type (PHP coerces the route's text)",
+                p.name
+            ));
+        }
         if !matches!(p.hint.as_deref(), None | Some("string")) {
             return Err(format!(
                 "`${}`: a `{}` middleware parameter (PHP coerces the route's text)",
@@ -5238,7 +5244,7 @@ impl T<'_, '_> {
                     let deep = match self.view_paths(
                         line,
                         k,
-                        &i.value,
+                        (&i.value, &v),
                         &ty,
                         &entry.paths,
                         &entry.source,
@@ -5432,7 +5438,7 @@ impl T<'_, '_> {
         &mut self,
         line: u32,
         key: &str,
-        value: &Expr,
+        (value, made): (&Expr, &E),
         ty: &Ty,
         paths: &std::collections::BTreeSet<(String, String)>,
         source: &str,
@@ -5499,6 +5505,40 @@ impl T<'_, '_> {
                         format!("`${key}`: `{p}` in {source}; {at}"),
                     ));
                 }
+            }
+        }
+        if app.driver == Some(crate::ir::Driver::MySql) {
+            // PHP asks for each of these where the view reads it. The generated app loads them
+            // for all rows at once, as `with()` does, and that matches a text key exactly.
+            let loaded = self
+                .loaded_of(value)
+                .or_else(|| app::eager_paths(made))
+                .unwrap_or_default();
+            let mut text = std::collections::BTreeSet::new();
+            for p in &wanted {
+                for (end, _) in p.match_indices('.').chain([(p.len(), "")]) {
+                    let path = &p[..end];
+                    if loaded.contains(path) || self.php_loads(value, path) {
+                        continue;
+                    }
+                    let joined = self
+                        .relation_steps(root, path)
+                        .and_then(|steps| steps.last().cloned())
+                        .and_then(|(model, field)| {
+                            let m = app.model(&model)?;
+                            let r = m.relations.iter().find(|r| r.field == field)?;
+                            Some(crate::mysql::integer_keys(m, r, &app.models))
+                        });
+                    if joined != Some(true) {
+                        text.insert(path.to_owned());
+                    }
+                }
+            }
+            for path in text {
+                wrong.push((
+                    "view reads an unloaded MySQL relation without integer keys",
+                    format!("`${key}`: `{path}` in {source}"),
+                ));
             }
         }
         let mut linked = false;
@@ -6099,7 +6139,8 @@ impl T<'_, '_> {
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
-                    let deep = match self.view_paths(line, k, &i.value, &ty, &paths, "its views") {
+                    let given = (&i.value, &v);
+                    let deep = match self.view_paths(line, k, given, &ty, &paths, "its views") {
                         Some(d) => d,
                         None => {
                             ok = false;
@@ -7929,6 +7970,41 @@ impl T<'_, '_> {
             (Vec::new(), Vec::new(), None, None);
         let mut connection: Option<String> = None;
         let last = links.len() - 1;
+        // PHP's `where()` asks for null with `is null`, and fails for it with an ordering.
+        // Neither target compares a column with a value of another type.
+        let compared = |t: &mut Self, name: &str, ty: &Ty| -> Option<()> {
+            if t.ctx.mode != Mode::Middleware {
+                return Some(());
+            }
+            let column = fields.iter().find(|(f, ..)| f == name).map(|(_, x, _)| x);
+            if matches!(
+                (column, ty),
+                (Some(FieldType::Text), Ty::Int | Ty::Float | Ty::Bool)
+                    | (
+                        Some(FieldType::I16 | FieldType::I32 | FieldType::I64),
+                        Ty::Str | Ty::Float | Ty::Bool
+                    )
+                    | (Some(FieldType::Bool), Ty::Str | Ty::Int | Ty::Float)
+            ) {
+                t.gap(
+                    line,
+                    GapClass::NotYet,
+                    "middleware query with a value of another type than the column",
+                    format!("`{model}::{name}`: {ty:?}"),
+                );
+                return None;
+            }
+            if matches!(ty, Ty::Opt(_)) {
+                t.gap(
+                    line,
+                    GapClass::NotYet,
+                    "middleware query with a value that may be null",
+                    "check it against null first (`if (! $value) abort(...)`)".to_owned(),
+                );
+                return None;
+            }
+            Some(())
+        };
         for (i, (m, args)) in links.iter().enumerate() {
             let pos = |n: usize| Expr::positional(args, n);
             match (*m, args.len()) {
@@ -7948,6 +8024,7 @@ impl T<'_, '_> {
                 ("where", 2) => {
                     let f = field(self, pos(0)?, true)?;
                     let (v, ty) = self.expr(line, pos(1)?)?;
+                    compared(self, &f, &ty)?;
                     filters.push((f, "eq", float_binding(v.for_column(), &ty)));
                 }
                 ("where", 3) => {
@@ -7981,6 +8058,7 @@ impl T<'_, '_> {
                         }
                     };
                     let (v, ty) = self.expr(line, pos(2)?)?;
+                    compared(self, &f, &ty)?;
                     let v = v.for_column();
                     filters.push((f, op, float_binding(v, &ty)));
                 }

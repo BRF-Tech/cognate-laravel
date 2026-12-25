@@ -98,7 +98,12 @@ PHP
 source .github/scripts/mysql-values.sh
 mysql_fixture
 inputs=(generate "$work/app" --php-facts "$work/mysql-facts.json" --database mysql:source_schema)
-"$CARGO_TARGET_DIR/debug/cargo-cognate" "${inputs[@]}" --name clock-rust --out "$work/rust" --cognate-path "$repo/crates/cognate"
+rust=("$CARGO_TARGET_DIR/debug/cargo-cognate" "${inputs[@]}" --name clock-rust --cognate-path "$repo/crates/cognate")
+# No route of the test has a login: a person decides that anyone may send its input.
+"${rust[@]}" --out "$work/review"
+jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer = "anyone" | del(.middleware, .binds.middleware) else . end)' \
+    "$work/review/cognate/review.json" > "$work/decisions.json"
+"${rust[@]}" --out "$work/rust" --decisions "$work/decisions.json"
 "$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --name clock-go --out "$work/go" --cognate-go-path "$repo/go"
 cmp "$work/rust/cognate/schema.json" "$work/go/cognate/schema.json"
 snapshot() {

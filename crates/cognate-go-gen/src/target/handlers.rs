@@ -26,6 +26,9 @@ use cognate_gen::report::{Gap, GapClass};
 
 use crate::golang::{self, local, pascal, quote};
 
+pub(super) const OMITTED_CALL: &str = "a call of an app function the target doesn't render";
+pub(super) const OMITTED_JOB: &str = "a queued job the target doesn't render";
+
 /// Why a construct isn't rendered.
 #[derive(Debug, Clone)]
 pub(super) struct Unsupported {
@@ -2367,11 +2370,13 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.out.push('\n');
     }
 
-    /// The closure that adds `calls` to a query of `model`, laid out as gofmt does: on one line
-    /// where its signature and its statement fit in 100 bytes.
     fn query_closure(&self, model: &str, calls: &str) -> String {
         let head = format!("func(q *model.Builder[models.{model}]) *model.Builder[models.{model}]");
-        let body = format!("return q{calls}");
+        self.closure(&head, &format!("return q{calls}"))
+    }
+
+    /// As in gofmt, keep a single statement on the signature line if both fit in 100 bytes.
+    fn closure(&self, head: &str, body: &str) -> String {
         if head.len() + body.len() <= 100 && !body.contains('\n') {
             return format!("{head} {{ {body} }}");
         }
@@ -3323,6 +3328,49 @@ impl<'a, 'c> Gen<'a, 'c> {
                 }
                 AppS::SetRequestLocale(e) => self.set_locale(e)?,
                 AppS::Try(t) => self.try_stmt(t)?,
+                AppS::JsonSet { var, keys, value } => {
+                    if self.lookup(var) != Some(&Ty::Json) {
+                        return unsupported("an array write to a non-array variable", var.clone());
+                    }
+                    let target = self.go_name(var);
+                    let mut path = Vec::new();
+                    for key in keys {
+                        path.push(match key {
+                            Some(k) => format!("phprt.FromJSON({})", self.json_value(k)?),
+                            None => "phprt.AppendKey".to_owned(),
+                        });
+                    }
+                    let path = path.join(", ");
+                    let value = self.json_value(value)?;
+                    let t = self.array_operation(format!(
+                        "phprt.SetPath(phprt.FromJSON({target}), []phprt.Value{{{path}}}, phprt.FromJSON({value}))"
+                    ));
+                    self.line(&format!("{target} = {t}"));
+                }
+                AppS::MustSome { var, method, body } => {
+                    // Guard the call, then write through the original pointer, not a copy.
+                    let Some(Ty::OptModel(model)) = self.lookup(var).cloned() else {
+                        return unsupported(
+                            "a guarded write without an optional model",
+                            var.clone(),
+                        );
+                    };
+                    let ptr = self.go_name(var);
+                    self.uses("app/php");
+                    self.line(&format!(
+                        "if _, err := php.MustSome({ptr}, {}); err != nil {{",
+                        quote(method)
+                    ));
+                    self.depth += 1;
+                    self.fail_line("err");
+                    self.depth -= 1;
+                    self.line("}");
+                    self.push_scope(BTreeMap::new());
+                    self.narrow(var, Ty::Model(model), format!("(*{ptr})"));
+                    let result = self.stmts(body);
+                    self.pop_scope();
+                    result?;
+                }
                 AppS::Write { var, model, sets } => self.write(var, model, sets)?,
                 AppS::Fill {
                     var,
@@ -4065,10 +4113,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 } => {
                     let _ = locale;
                     let Some(sig) = self.cx.functions.get(function).cloned() else {
-                        return unsupported(
-                            "a call of an app function the target doesn't render",
-                            function.clone(),
-                        );
+                        return unsupported(OMITTED_CALL, function.clone());
                     };
                     // Cognate marks the call (`AppE::Call::tenant`) as it marks the function.
                     if *tenant != sig.tenant {
@@ -4142,10 +4187,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                         (self.fallible(call), sig.ret.clone())
                     }
                 }
-                AppE::Widen(x, _) => {
-                    let (code, _) = self.expr(x)?;
-                    (code, Ty::Int)
-                }
+                // Go already stores small integers as int64. A nullable field
+                // stays *int64 until the branch that checked it unwraps it.
+                AppE::Widen(x, _) => self.expr(x)?,
                 AppE::Url(x) => {
                     let t = self.text(x)?;
                     self.uses("app/php");
@@ -4901,6 +4945,18 @@ impl<'a, 'c> Gen<'a, 'c> {
         let types: Vec<&Ty> = a.iter().map(|(_, t)| t).collect();
         let code = |i: usize| bare(a[i].0.clone());
         Ok(match (op, types.as_slice()) {
+            ("json_union", [Ty::Json, Ty::Json]) => {
+                let t = self.array_operation(format!(
+                    "phprt.Add(phprt.FromJSON({}), phprt.FromJSON({}))",
+                    code(0),
+                    code(1)
+                ));
+                (t, Ty::Json)
+            }
+            ("cloned", [Ty::Models(m)]) => {
+                self.uses("slices");
+                (format!("slices.Clone({})", code(0)), Ty::Models(m.clone()))
+            }
             ("request_all", []) => {
                 self.uses("app/php");
                 self.reads_input = true;
@@ -6150,14 +6206,23 @@ impl<'a, 'c> Gen<'a, 'c> {
         let name = self.hold(bare(code));
         let mut classes = Vec::new();
         let mut makes = Vec::new();
+        // A failed resolution has only the case-insensitive lookup key.
+        let folded = arms.iter().any(|(_, a)| matches!(a, DispatchArm::Fail(..)));
+        let name = if folded {
+            self.uses("app/php");
+            format!("php.StrToLower({name})")
+        } else {
+            name
+        };
         for (key, arm) in arms {
             match arm {
                 DispatchArm::Build(c) => {
-                    classes.push(c.fqn.as_str());
+                    classes.push(if folded { key.as_str() } else { c.fqn.as_str() });
                     makes.push(format!("return services.New{}(rt)", c.name));
                 }
-                DispatchArm::Fail(..) => {
-                    return unsupported("app($class) of a class PHP can't build", key.clone());
+                DispatchArm::Fail(class, message) => {
+                    classes.push(key.as_str());
+                    makes.push(format!("phprt.Throw({}, {})", quote(class), quote(message)));
                 }
             }
         }
@@ -6875,6 +6940,13 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(bare(code))
     }
 
+    // Reuse PHP's array operators, including key conversion, copy-on-write and thrown errors.
+    fn array_operation(&mut self, expression: String) -> String {
+        self.uses("app/phprt");
+        let f = self.closure("func() any", &format!("return phprt.ToJSON({expression})"));
+        self.fallible(format!("phprt.Catch({f})"))
+    }
+
     fn binary(&mut self, op: BinOp, l: &E, r: &E, ty: &Ty) -> R<(String, Ty)> {
         let (lc, lt) = self.expr(l)?;
         if matches!(op, BinOp::And | BinOp::Or) {
@@ -7037,16 +7109,34 @@ impl<'a, 'c> Gen<'a, 'c> {
             self.line(&format!("_ = {alias}"));
             self.narrow(&name, inner, alias);
         }
-        let first = self.expr(a);
+        // An empty model list takes the element type of the opposite arm.
+        let branch = |g: &mut Self, e: &E| {
+            if matches!(e, E::App(op) if matches!(&**op, AppE::Php { op: "empty_vec", .. })) {
+                Ok(None)
+            } else {
+                g.expr(e).map(Some)
+            }
+        };
+        let first = branch(self, a);
         self.pop_scope();
-        let (ac, at) = first?;
         // The branch's own assignment goes here once the type is known.
         let a_at = self.out.len();
         let a_depth = self.depth;
         self.depth -= 1;
         self.line("} else {");
         self.depth += 1;
-        let (bc, bt) = self.expr(b)?;
+        let ((ac, at), (bc, bt)) = match (first?, branch(self, b)?) {
+            (Some(x), Some(y)) => (x, y),
+            (Some(x @ (_, Ty::Models(_))), None) => {
+                let empty = (format!("{}{{}}", self.typ(&x.1)?), x.1.clone());
+                (x, empty)
+            }
+            (None, Some(y @ (_, Ty::Models(_)))) => {
+                let empty = (format!("{}{{}}", self.typ(&y.1)?), y.1.clone());
+                (empty, y)
+            }
+            _ => return unsupported("an empty model list without an element type", ""),
+        };
         let ty = match (&at, &bt) {
             (x, Ty::Null) | (Ty::Null, x) => match x {
                 Ty::Model(m) | Ty::OptModel(m) => Ty::OptModel(m.clone()),
@@ -8863,10 +8953,7 @@ impl Gen<'_, '_> {
             return unsupported("a queued job the IR doesn't list", name.to_owned());
         };
         if !self.cx.jobs.contains(name) {
-            return unsupported(
-                "a queued job the target doesn't render",
-                job.php_class.clone(),
-            );
+            return unsupported(OMITTED_JOB, job.php_class.clone());
         }
         self.uses("app/php");
         let mut data = Vec::new();
@@ -9285,4 +9372,128 @@ pub(super) fn module_file(header: &str, m: &HandlerModule, functions: &[Rendered
         s.push_str(&f.code);
     }
     s
+}
+
+#[cfg(test)]
+mod model_branch_tests {
+    use super::*;
+    use cognate_gen::body::app::DispatchArm;
+    use cognate_gen::php_ir::{ClassKind, ClassRef};
+
+    fn render(check: impl FnOnce(&mut Gen<'_, '_>)) {
+        let cx = Ctx {
+            app: &App::default(),
+            views: &BTreeSet::new(),
+            inputs: &BTreeSet::new(),
+            functions: &BTreeMap::new(),
+            jobs: &BTreeSet::new(),
+            all_gaps: false,
+        };
+        check(&mut Gen::new(&cx));
+    }
+
+    #[test]
+    fn widening_keeps_a_nullable_integer_until_the_guard_reads_it() {
+        render(|g| {
+            let ty = Ty::Opt(Box::new(Ty::Int));
+            g.declare("count", ty.clone());
+            let field = E::Var("count".into(), ty.clone());
+            let widened = E::App(Box::new(AppE::Widen(Box::new(field), true)));
+            assert_eq!(g.expr(&widened).unwrap().1, ty);
+            let (code, ty) = g.php_op("checked", &[widened]).unwrap();
+            assert_eq!(ty, Ty::Int);
+            assert_eq!(code, "(*count)");
+        });
+    }
+
+    #[test]
+    fn either_arm_can_be_an_empty_model_list() {
+        let models = Ty::Models("Book".into());
+        let list = E::App(Box::new(AppE::Php {
+            op: "cloned",
+            args: vec![E::Var("books".into(), models.clone())],
+        }));
+        let empty = E::App(Box::new(AppE::Php {
+            op: "empty_vec",
+            args: vec![],
+        }));
+        for (a, b) in [(&empty, &list), (&list, &empty)] {
+            render(|g| {
+                g.declare("books", models.clone());
+                let (_, ty) = g.if_else(&E::Bool(true), a, b).unwrap();
+                assert_eq!(ty, models);
+                assert!(g.out.contains("[]models.Book{}"), "{}", g.out);
+                assert!(g.out.contains("slices.Clone(books)"), "{}", g.out);
+            });
+        }
+    }
+
+    #[test]
+    fn a_guarded_write_uses_the_model_behind_the_pointer() {
+        render(|g| {
+            let opt = Ty::OptModel("Book".into());
+            g.declare("book", opt.clone());
+            let read = AppS::Effect(E::Var("book".into(), Ty::Model("Book".into())));
+            g.stmt(&S::App(Box::new(AppS::MustSome {
+                var: "book".into(),
+                method: "save".into(),
+                body: vec![S::App(Box::new(read))],
+            })))
+            .unwrap();
+            assert!(g.out.contains("php.MustSome(book, \"save\")"), "{}", g.out);
+            assert!(g.out.contains("*book"), "{}", g.out);
+            assert_eq!(g.lookup("book"), Some(&opt));
+            assert_eq!(g.go_name("book"), "book");
+        });
+    }
+
+    #[test]
+    fn array_writes_use_php_keys_and_the_union_keeps_the_left_value() {
+        render(|g| {
+            g.declare("items", Ty::Json);
+            let items = || E::Var("items".into(), Ty::Json);
+            let set = AppS::JsonSet {
+                var: "items".into(),
+                keys: vec![None, Some(E::Str("name".into()))],
+                value: E::Str("blue".into()),
+            };
+            g.stmt(&S::App(Box::new(set))).unwrap();
+            let (_, ty) = g.php_op("json_union", &[items(), items()]).unwrap();
+            assert_eq!(ty, Ty::Json);
+            assert!(g.out.contains("phprt.AppendKey, phprt.FromJSON("));
+            assert!(g.out.contains("phprt.SetPath(phprt.FromJSON(items)"));
+            assert!(g.out.contains("phprt.Add(phprt.FromJSON(items)"));
+            assert_eq!(g.out.matches("phprt.Catch(").count(), 2);
+            assert!(g.out.contains("phprt.Catch(func() any {\n\t\treturn "));
+        });
+    }
+
+    #[test]
+    fn a_binding_failure_belongs_only_to_the_selected_class() {
+        render(|g| {
+            let iface = ClassRef {
+                fqn: "App\\Tool".into(),
+                kind: ClassKind::Interface,
+                module: "tools".into(),
+                name: "Tool".into(),
+                mutable: false,
+            };
+            let ok = ClassRef {
+                fqn: "App\\Pen".into(),
+                name: "Pen".into(),
+                kind: ClassKind::Class,
+                ..iface.clone()
+            };
+            let fail = DispatchArm::Fail("Exception".into(), "missing".into());
+            let arms = [
+                ("app\\pen".into(), DispatchArm::Build(ok)),
+                ("app\\ink".into(), fail),
+            ];
+            g.class_dispatch(&E::Str("App\\Pen".into()), &iface, &arms)
+                .unwrap();
+            assert!(g.out.contains("php.StrToLower("), "{}", g.out);
+            assert!(g.out.contains("return services.NewPen(rt)"), "{}", g.out);
+            assert!(g.out.contains("phprt.Throw(\"Exception\", \"missing\")"));
+        });
+    }
 }

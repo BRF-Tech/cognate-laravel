@@ -48,7 +48,7 @@ pub async fn token(request: laravel::http::Request) -> laravel::Result<Response>
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn reopen(Params(number): Params<String>) -> laravel::Result<Response> {
-    let order = crate::app_code::checkout_reopen(number.clone()).await?;
+    let order = Box::pin(crate::app_code::checkout_reopen(number.clone())).await?;
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(order.id))?), "revision": (crate::php::json_finite(&(order.revision))?) })).checked()?.into_response())
 }
 
@@ -60,7 +60,7 @@ pub async fn reopen(Params(number): Params<String>) -> laravel::Result<Response>
 pub async fn store(Params((number, total_text)): Params<(String, String)>) -> laravel::Result<Response> {
     crate::queueing::ready(&[crate::queueing::Site { at: "app/Services/Checkout.php:18", connection: None, after_commit: None, inside: true, then: &[] }, crate::queueing::Site { at: "app/Services/Checkout.php:19", connection: None, after_commit: Some(true), inside: false, then: &[] }]).await?;
     let total = crate::php::route_int(total_text.clone(), "App\\Http\\Controllers\\OrderController::store(): Argument #2 ($total) must be of type int, string given".to_owned())?;
-    let order = crate::app_code::checkout_place(number.clone(), total).await?;
+    let order = Box::pin(crate::app_code::checkout_place(number.clone(), total)).await?;
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(order.id))?), "status": (crate::php::json_finite(&(order.status.clone()))?) })).checked()?.with_status(201))
 }
 
@@ -76,13 +76,17 @@ pub async fn bill(Params(order_key): Params<String>) -> laravel::Result<Response
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key.clone()))),
     };
     let invoice = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<Invoice> {
-        let invoice = laravel::model::create!(Invoice { order_id: order.id, amount: order.total, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-        let _ = crate::app_code::invoice_observer_created(invoice.clone()).await?;
-        return Ok(invoice.clone());
+        Box::pin(async {
+            let invoice = laravel::model::create!(Invoice { order_id: order.id, amount: order.total, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+            let _ = Box::pin(crate::app_code::invoice_observer_created(invoice.clone())).await?;
+            return Ok(invoice.clone());
+        }).await
     })
     .await.map_err(crate::errors::Exception::committed)?;
     let issued = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<i64> {
-        return Ok(i64::try_from(Invoice::query().filter(Invoice::order_id.eq(order.id)).count().await?).unwrap_or(i64::MAX));
+        Box::pin(async {
+            return Ok(i64::try_from(Invoice::query().filter(Invoice::order_id.eq(order.id)).count().await?).unwrap_or(i64::MAX));
+        }).await
     })
     .await.map_err(crate::errors::Exception::committed)?;
     crate::queueing::dispatch(crate::jobs::IssueInvoice { order_id: order.id }, None, None, Some("billing"), "app/Http/Controllers/OrderController.php:43").await?;
@@ -101,17 +105,19 @@ pub async fn confirm(Params(order_key): Params<String>) -> laravel::Result<Respo
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key.clone()))),
     };
     laravel::db::transaction(async |_cognate_tx| -> laravel::Result<()> {
-        {
-            let cognate_v0 = "confirmed".to_owned();
-            if cognate_v0 != order.status {
-                let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-                laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { status: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
-                order.status = cognate_v0;
-                order.updated_at = cognate_now;
+        Box::pin(async {
+            {
+                let cognate_v0 = "confirmed".to_owned();
+                if cognate_v0 != order.status {
+                    let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+                    laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { status: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+                    order.status = cognate_v0;
+                    order.updated_at = cognate_now;
+                }
             }
-        }
-        crate::queueing::dispatch(crate::jobs::IssueInvoice { order_id: order.id }, Some(true), None, None, "app/Http/Controllers/OrderController.php:28").await?;
-        Ok(())
+            crate::queueing::dispatch(crate::jobs::IssueInvoice { order_id: order.id }, Some(true), None, None, "app/Http/Controllers/OrderController.php:28").await?;
+            Ok(())
+        }).await
     })
     .await.map_err(crate::errors::Exception::committed)?;
     Ok(Json(serde_json::json!({ "status": (crate::php::json_finite(&(order.status.clone()))?) })).checked()?.into_response())

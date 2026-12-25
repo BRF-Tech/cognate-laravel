@@ -1337,7 +1337,7 @@ fn the_sync_fixture_is_translated_in_full() {
         "__connection: Default::default()",
         "if cognate_exists_roof {",
         "crate::php::json_identical(&roof.settings, &cognate_was_roof_settings)",
-        "Some(cognate_of) => crate::app_code::bed_tallest_seedling(",
+        "Some(cognate_of) => Box::pin(crate::app_code::bed_tallest_seedling(",
         "i64::try_from(Bed::query().count().await?).unwrap_or(i64::MAX)",
     ] {
         assert!(sync.contains(part), "{part}\n{sync}");
@@ -1568,7 +1568,7 @@ fn an_updated_observer_reads_what_each_update_changed() {
         "if cognate_d0 || cognate_d1",
         // `creating` on the new model, before the insert (v0.12, `body_hooks.rs`).
         "None => crate::php::create_or_first(async || -> laravel::Result<Warden> { let cognate_draft = Warden { ",
-        "crate::app_code::warden_observer_creating(cognate_draft.clone()).await?",
+        "Box::pin(crate::app_code::warden_observer_creating(cognate_draft.clone())).await?",
     ] {
         assert!(open.contains(part), "{part}\n{open}");
     }
@@ -2011,12 +2011,12 @@ fn a_middleware_reads_the_tenant_the_handler_started() {
     let mw = &out["src/http/middleware/stamp_note_titles.rs"];
     assert!(
         mw.contains(
-            "let (mut response, cognate_kept) = crate::bridge::keep_tenant(next.run(request)).await;"
+            "let (mut response, cognate_kept) = crate::bridge::keep_tenant(Box::pin(next.run(request))).await;"
         ),
         "{mw}"
     );
     assert!(
-        mw.contains("crate::bridge::resume_tenant(cognate_kept, async move {"),
+        mw.contains("crate::bridge::resume_tenant(cognate_kept, Box::pin(async move {"),
         "{mw}"
     );
     assert!(mw.contains("crate::php::coll_collapse("), "{mw}");
@@ -3159,6 +3159,33 @@ fn session_writes_go_through_the_bridge_with_the_keys_the_code_proves() {
     );
     assert!(review.found.iter().any(|f| f.contains("session([...])")));
     assert!(report.needs_decision.iter().any(|d| d.unit == review.unit));
+}
+
+#[test]
+fn a_nullable_arrow_in_a_tenant_can_return_a_missing_model() {
+    let mut opts = options("run-app");
+    let copy = tempfile::tempdir().unwrap();
+    copy_tree(&opts.app_dir, copy.path());
+    opts.app_dir = copy.path().to_owned();
+    let path = opts
+        .app_dir
+        .join("app/Http/Controllers/BoardController.php");
+    let source = std::fs::read_to_string(&path).unwrap();
+    for hint in ["?Board", "Board|null", "null|Board"] {
+        let insert = format!(
+            "$first = $ws->run(fn (): {hint} => Board::query()->first());\n        abort_if($first === null, 404);\n        "
+        );
+        let at = source.find("$boards =").unwrap();
+        let mut edited = source.clone();
+        edited.insert_str(at, &insert);
+        std::fs::write(&path, edited).unwrap();
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let handler = file_of(&generated, "src/http/handlers/board_controller.rs").unwrap();
+        let first = handler.split("let boards =").next().unwrap();
+        assert!(first.contains("run_in::<Option<Board>, _>"), "{handler}");
+        assert!(first.contains("let Some(first)"), "{handler}");
+        assert!(!first.contains("must_some("), "{handler}");
+    }
 }
 
 #[test]

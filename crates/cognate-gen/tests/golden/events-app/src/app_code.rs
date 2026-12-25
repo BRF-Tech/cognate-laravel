@@ -81,7 +81,7 @@ pub async fn ledger_charge(mut account: &mut Account, mut amount: i64) -> larave
     let payment = laravel::model::create!(Payment { account_id: account.id, amount: amount, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     let cognate_event_29_0 = payment.id;
     let cognate_event_29_1 = "card".to_owned();
-    let _ = crate::app_code::write_ledger_note_handle(cognate_event_29_0, cognate_event_29_1.clone()).await?;
-    let _ = crate::app_code::write_ledger_note_handle(cognate_event_29_0, cognate_event_29_1.clone()).await?;
+    let _ = Box::pin(crate::app_code::write_ledger_note_handle(cognate_event_29_0, cognate_event_29_1.clone())).await?;
+    let _ = Box::pin(crate::app_code::write_ledger_note_handle(cognate_event_29_0, cognate_event_29_1.clone())).await?;
     return Ok(payment.clone());
 }

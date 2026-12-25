@@ -42,13 +42,15 @@ pub async fn checkout_bump(mut order: &mut Order) -> laravel::Result<()> {
 /// PHP: `App\Services\Checkout::place` (app/Services/Checkout.php:13).
 pub async fn checkout_place(mut number: String, mut total: i64) -> laravel::Result<Order> {
     let cognate_tx = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<Order> {
-        let order = laravel::model::create!(Order { number: number.clone(), total: total, status: "placed".to_owned(), revision: 1_i64, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-        crate::queueing::dispatch(crate::jobs::IssueInvoice { order_id: order.id }, None, None, None, "app/Services/Checkout.php:18").await?;
-        crate::queueing::dispatch(crate::jobs::NotifyWarehouse { order_id: order.id, note: "new".to_owned() }, Some(true), None, None, "app/Services/Checkout.php:19").await?;
-        if total > 1000_i64 {
-            return Err(crate::errors::Exception::http(422, "The order total is over the limit.".to_owned()));
-        }
-        return Ok(order.clone());
+        Box::pin(async {
+            let order = laravel::model::create!(Order { number: number.clone(), total: total, status: "placed".to_owned(), revision: 1_i64, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+            crate::queueing::dispatch(crate::jobs::IssueInvoice { order_id: order.id }, None, None, None, "app/Services/Checkout.php:18").await?;
+            crate::queueing::dispatch(crate::jobs::NotifyWarehouse { order_id: order.id, note: "new".to_owned() }, Some(true), None, None, "app/Services/Checkout.php:19").await?;
+            if total > 1000_i64 {
+                return Err(crate::errors::Exception::http(422, "The order total is over the limit.".to_owned()));
+            }
+            return Ok(order.clone());
+        }).await
     })
     .await.map_err(crate::errors::Exception::committed)?;
     return Ok(cognate_tx.clone());
@@ -58,7 +60,7 @@ pub async fn checkout_place(mut number: String, mut total: i64) -> laravel::Resu
 pub async fn checkout_reopen(mut number: String) -> laravel::Result<Order> {
     let (mut order, cognate_created_order) = { let cognate_f0 = number.clone(); let cognate_v0 = 0_i64; let cognate_v1 = "open".to_owned(); let cognate_v2 = 0_i64; let (cognate_upserted, cognate_created) = match Order::first_or_create(Order::number.eq(cognate_f0.clone()), laravel::model::create!(Order { total: cognate_v0.clone(), status: cognate_v1.clone(), revision: cognate_v2.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; (cognate_upserted, cognate_created) };
     if !cognate_created_order {
-        let _ = { crate::app_code::checkout_bump(std::borrow::BorrowMut::<Order>::borrow_mut(&mut order)).await? };
+        let _ = { Box::pin(crate::app_code::checkout_bump(std::borrow::BorrowMut::<Order>::borrow_mut(&mut order))).await? };
     }
     return Ok(order.clone());
 }

@@ -25,7 +25,7 @@ pub async fn pay(Params(account_key): Params<String>, mut request: laravel::http
     let data = crate::http::rules::validate::<PaymentPayInput>(&mut request, &[]).await?;
     #[allow(unused_mut)]
     let (mut payment,) = match async {
-        let payment = { let cognate_arg1 = crate::php::json_int(data.index("amount")?)?; crate::app_code::ledger_charge(std::borrow::BorrowMut::<Account>::borrow_mut(&mut account), cognate_arg1).await? };
+        let payment = { let cognate_arg1 = crate::php::json_int(data.index("amount")?)?; Box::pin(crate::app_code::ledger_charge(std::borrow::BorrowMut::<Account>::borrow_mut(&mut account), cognate_arg1)).await? };
         Ok::<_, laravel::Error>((payment,))
     }
     .await
@@ -39,7 +39,7 @@ pub async fn pay(Params(account_key): Params<String>, mut request: laravel::http
             if cognate_caught.is("RuntimeException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Err((crate::app_code::payment_controller_refusal(e.clone()).await?).raise());
+                return Err((Box::pin(crate::app_code::payment_controller_refusal(e.clone())).await?).raise());
             }
             return Err(cognate_error_21);
         }
@@ -53,7 +53,7 @@ pub async fn pay(Params(account_key): Params<String>, mut request: laravel::http
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn rates() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(crate::app_code::payment_controller_scaled({
+    Ok(Json(crate::php::json_finite(&(Box::pin(crate::app_code::payment_controller_scaled({
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
             use crate::php_rt;
@@ -61,5 +61,5 @@ pub async fn rates() -> laravel::Result<Response> {
         })()
         .map_err(crate::errors::Exception::php)?;
         cognate_value
-    }).await?))?).checked()?.into_response())
+    })).await?))?).checked()?.into_response())
 }

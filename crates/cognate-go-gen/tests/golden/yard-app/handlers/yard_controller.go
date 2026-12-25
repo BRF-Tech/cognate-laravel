@@ -7,6 +7,7 @@ package handlers
 
 import (
 	"context"
+	"slices"
 
 	"app/inputs"
 	"app/models"
@@ -2267,10 +2268,24 @@ func YardControllerFlags(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/ports/looped`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - the PHP runtime operation `cloned` (AppE::Php): [Models("Port")]
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/YardController.php:578` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func YardControllerLooped(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.Get(r, model.Query[models.Port]().OrderBy("id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	ports := cognate_go1
+	_ = ports
+	for _, port := range slices.Clone(ports) {
+		_ = port
+		cognate_go2, err := php.LoadMissing(r, port, "berths")
+		if err != nil {
+			return web.Fail(err)
+		}
+		php.MarkLoadedOne(&cognate_go2, "berths")
+		port = cognate_go2
+	}
 	return php.NotTranslated()
 }
 

@@ -51,7 +51,7 @@ pub async fn guarded() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn hives(Params(apiary): Params<String>) -> laravel::Result<Response> {
-    Ok(crate::app_code::apiary_controller_open_apiary(apiary.clone()).await?.into_response())
+    Ok(Box::pin(crate::app_code::apiary_controller_open_apiary(apiary.clone())).await?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ApiaryController@inspect` (app/Http/Controllers/ApiaryController.php:29).

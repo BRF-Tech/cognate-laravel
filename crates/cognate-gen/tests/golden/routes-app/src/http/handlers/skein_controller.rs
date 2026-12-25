@@ -24,7 +24,7 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
     let mut last = 0_i64;
     let mut number = 1_i64;
     while number <= count {
-        let skein = laravel::model::create!(Skein { code: crate::app_code::weaving_desk_free_code(crate::http::rules::text("stem", data.index("stem")?)?).await?, bobbin: number, .. }).await?;
+        let skein = laravel::model::create!(Skein { code: Box::pin(crate::app_code::weaving_desk_free_code(crate::http::rules::text("stem", data.index("stem")?)?)).await?, bobbin: number, .. }).await?;
         last = skein.id;
         number = crate::php::int_add(number, 1_i64)?;
     }
@@ -51,7 +51,7 @@ pub async fn knot(Params(zone): Params<String>) -> laravel::Result<Response> {
     let mut knot = "".to_owned();
     #[allow(unused_mut)]
     let () = match async {
-        knot = crate::app_code::weaving_desk_knot(zone.clone()).await?;
+        knot = Box::pin(crate::app_code::weaving_desk_knot(zone.clone())).await?;
         Ok::<_, laravel::Error>(())
     }
     .await
@@ -282,7 +282,7 @@ pub async fn tie(mut request: laravel::http::Request) -> laravel::Result<Respons
     let mut id = 0_i64;
     #[allow(unused_mut)]
     let () = match async {
-        id = crate::app_code::weaving_desk_tie(crate::http::rules::text("code", data.index("code")?)?).await?;
+        id = Box::pin(crate::app_code::weaving_desk_tie(crate::http::rules::text("code", data.index("code")?)?)).await?;
         Ok::<_, laravel::Error>(())
     }
     .await
@@ -330,7 +330,7 @@ pub async fn walk(mut request: laravel::http::Request) -> laravel::Result<Respon
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn weave(Params((pattern, zone)): Params<(String, String)>, mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let weft = crate::app_code::weaving_desk_weave(pattern.clone(), zone.clone(), crate::php::input_integer(crate::http::middleware::input_value(&mut request, "part").await?, 0_i64)?, crate::php::input_integer(crate::http::middleware::input_value(&mut request, "bobbin").await?, 0_i64)?).await?;
+    let weft = Box::pin(crate::app_code::weaving_desk_weave(pattern.clone(), zone.clone(), crate::php::input_integer(crate::http::middleware::input_value(&mut request, "part").await?, 0_i64)?, crate::php::input_integer(crate::http::middleware::input_value(&mut request, "bobbin").await?, 0_i64)?)).await?;
     let draft = (weft.clone()).draft.clone();
     let first = (weft.clone()).first.clone();
     let seven = crate::php::keyed_get(&(weft.clone()).by_code.clone(), serde_json::json!("7".to_owned()))?;

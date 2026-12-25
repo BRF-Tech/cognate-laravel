@@ -381,6 +381,7 @@ impl T<'_, '_> {
             .map(|q| php::Param {
                 name: rename(&q.name),
                 hint: q.hint.clone(),
+                union: q.union,
                 nullable: q.nullable,
                 default: None,
                 variadic: false,
