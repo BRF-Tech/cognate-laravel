@@ -529,10 +529,16 @@ mod tests {
         using_connection("tenant", run(probe("sent"), &sync, None, None, "test")).await?;
         assert_eq!(both("sent").await?, (0, 1));
 
-        // After the commit of the tenant's own transaction.
-        let inside = laravel::db::transaction(async |_tx| -> laravel::Result<()> {
-            run(probe("waited"), &sync, Some(true), None, "test").await
-        });
+        // After the commit of the tenant's own transaction. `transaction` takes the default connection
+        // when it is called, not when it is awaited.
+        let inside = async {
+            laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                run(probe("waited"), &sync, Some(true), None, "test").await?;
+                assert_eq!(rows("waited").await?, 0);
+                Ok(())
+            })
+            .await
+        };
         using_connection("tenant", inside).await?;
         assert_eq!(both("waited").await?, (0, 1));
 
