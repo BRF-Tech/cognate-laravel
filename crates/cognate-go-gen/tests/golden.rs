@@ -3461,9 +3461,9 @@ fn an_unconfirmed_cast_is_generated_only_where_it_is_modelled_exactly_on_go() {
 }
 
 /// On Go: the rows of `a_cast_from_a_trait_is_read_as_model_show_reports_it_on_go`, errors-app's
-/// `HeirletController` (its model takes every cast from a trait). The Go target doesn't render a
-/// create's raw attributes, `firstOrNew()`'s draft or a query's `update()` yet, so of these only
-/// `save()` of the `hashed` column is generated.
+/// `HeirletController` (its model takes every cast from a trait). The Go target doesn't render
+/// `firstOrNew()`'s draft or a query's `update()` yet; a create gives the observer the row's raw
+/// attributes, the text of a JSON cast and the encrypted text among them.
 const TRAIT_CAST_PATHS: &[(&str, &str, &str, &[&str])] = &[
     ("HeirletController", "freshNote", "501", &[]),
     ("HeirletController", "freshPin", "501", &[]),
@@ -3480,11 +3480,11 @@ const TRAIT_CAST_PATHS: &[(&str, &str, &str, &[&str])] = &[
         "501",
         &["`hpin` (cast `hashed`)"],
     ),
-    ("HeirletController", "keepList", "501", &[]),
+    ("HeirletController", "keepList", "exact", &[]),
     ("HeirletController", "keepAt", "501", &["`Heirlet::hat`"]),
-    ("HeirletController", "createNote", "501", &[]),
+    ("HeirletController", "createNote", "exact", &[]),
     ("HeirletController", "createAt", "501", &[]),
-    ("HeirletController", "createList", "501", &[]),
+    ("HeirletController", "createList", "exact", &[]),
     ("HeirletController", "saveNote", "501", &["hnote"]),
     ("HeirletController", "saveNoteSame", "501", &["hnote"]),
     ("HeirletController", "savePin", "exact", &[]),
@@ -3524,6 +3524,26 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it_on_go() {
         }
         if b.lines().any(|l| l.trim() == "_ = nil") {
             bad.push(format!("{method}: `_ = nil`\n{b}"));
+        }
+    }
+    // What getAttributes() has for a cast is the column's own text: PHP logs the JSON text of the
+    // list and the encrypted note, not the list or the note.
+    for (method, set) in [
+        ("createList", "{Key: \"hlist\", Value: php.OptJSON(heirlet.Hlist)}"),
+        ("createNote", "{Key: \"hnote\", Value: php.OptJSON(heirlet.Hnote)}"),
+    ] {
+        let b = handler_fn(&out, "HeirletController", method).unwrap_or_default();
+        if !b.contains(set) {
+            bad.push(format!("{method}: no `{set}`\n{b}"));
+        }
+    }
+    let model = &out["models/heirlet.go"];
+    for field in ["Hlist", "Hnote"] {
+        if !model
+            .lines()
+            .any(|l| l.split_whitespace().take(2).eq([field, "*string"]))
+        {
+            bad.push(format!("heirlet.go: {field} isn't the column's text\n{model}"));
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));

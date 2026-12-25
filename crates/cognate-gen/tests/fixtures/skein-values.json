@@ -1717,5 +1717,1418 @@
         "status": 200,
         "body": "{\"held\":9.223372036854776e+18}",
         "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|9.2233720368548e+18;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":\"a\"}",
+        "status": 200,
+        "body": "{\"text\":\"a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":\" a \"}",
+        "status": 200,
+        "body": "{\"text\":\"a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":\"\"}",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":null}",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":false}",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":true}",
+        "status": 200,
+        "body": "{\"text\":\"1\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":7}",
+        "status": 200,
+        "body": "{\"text\":\"7\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":1.5}",
+        "status": 200,
+        "body": "{\"text\":\"1.5\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":-0.0}",
+        "status": 200,
+        "body": "{\"text\":\"-0\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":[]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":{}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":[\"a\"]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":{\"k\":\"v\"}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1,\"word\":[[\"a\"],{\"k\":[]}]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":1}",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=1&word[]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=1&word[k][]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=1&word=",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=1&word[]=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":\"a\"}",
+        "status": 200,
+        "body": "{\"text\":\"a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":\" a \"}",
+        "status": 200,
+        "body": "{\"text\":\"a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":\"\"}",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":null}",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":false}",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":true}",
+        "status": 200,
+        "body": "{\"text\":\"1\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":7}",
+        "status": 200,
+        "body": "{\"text\":\"7\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":1.5}",
+        "status": 200,
+        "body": "{\"text\":\"1.5\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":-0.0}",
+        "status": 200,
+        "body": "{\"text\":\"-0\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":[]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":{}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":[\"a\"]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":{\"k\":\"v\"}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2,\"word\":[[\"a\"],{\"k\":[]}]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":2}",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=2&word[]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=2&word[k][]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=2&word=",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=2&word[]=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":\"a\"}",
+        "status": 200,
+        "body": "{\"text\":\"w:a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":\" a \"}",
+        "status": 200,
+        "body": "{\"text\":\"w:a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":\"\"}",
+        "status": 200,
+        "body": "{\"text\":\"w:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":null}",
+        "status": 200,
+        "body": "{\"text\":\"w:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":false}",
+        "status": 200,
+        "body": "{\"text\":\"w:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":true}",
+        "status": 200,
+        "body": "{\"text\":\"w:1\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":7}",
+        "status": 200,
+        "body": "{\"text\":\"w:7\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":1.5}",
+        "status": 200,
+        "body": "{\"text\":\"w:1.5\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":-0.0}",
+        "status": 200,
+        "body": "{\"text\":\"w:-0\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":[]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":{}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":[\"a\"]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":{\"k\":\"v\"}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3,\"word\":[[\"a\"],{\"k\":[]}]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":3}",
+        "status": 200,
+        "body": "{\"text\":\"w:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=3&word[]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=3&word[k][]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=3&word=",
+        "status": 200,
+        "body": "{\"text\":\"w:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=3&word[]=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":\"a\"}",
+        "status": 200,
+        "body": "{\"text\":\"w:a!\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":\" a \"}",
+        "status": 200,
+        "body": "{\"text\":\"w:a!\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":\"\"}",
+        "status": 200,
+        "body": "{\"text\":\"w:!\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":null}",
+        "status": 200,
+        "body": "{\"text\":\"w:!\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":false}",
+        "status": 200,
+        "body": "{\"text\":\"w:!\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":true}",
+        "status": 200,
+        "body": "{\"text\":\"w:1!\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":7}",
+        "status": 200,
+        "body": "{\"text\":\"w:7!\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":1.5}",
+        "status": 200,
+        "body": "{\"text\":\"w:1.5!\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":-0.0}",
+        "status": 200,
+        "body": "{\"text\":\"w:-0!\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":[]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":{}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":[\"a\"]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":{\"k\":\"v\"}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4,\"word\":[[\"a\"],{\"k\":[]}]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":4}",
+        "status": 200,
+        "body": "{\"text\":\"w:none!\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=4&word[]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=4&word[k][]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=4&word=",
+        "status": 200,
+        "body": "{\"text\":\"w:!\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=4&word[]=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":\"a\"}",
+        "status": 200,
+        "body": "{\"text\":\"a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":\" a \"}",
+        "status": 200,
+        "body": "{\"text\":\"a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":\"\"}",
+        "status": 200,
+        "body": "{\"text\":\"none\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":null}",
+        "status": 200,
+        "body": "{\"text\":\"none\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":false}",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":true}",
+        "status": 200,
+        "body": "{\"text\":\"1\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":7}",
+        "status": 200,
+        "body": "{\"text\":\"7\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":1.5}",
+        "status": 200,
+        "body": "{\"text\":\"1.5\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":-0.0}",
+        "status": 200,
+        "body": "{\"text\":\"-0\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":[]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":{}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":[\"a\"]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":{\"k\":\"v\"}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5,\"word\":[[\"a\"],{\"k\":[]}]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":5}",
+        "status": 200,
+        "body": "{\"text\":\"none\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=5&word[]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=5&word[k][]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=5&word=",
+        "status": 200,
+        "body": "{\"text\":\"none\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=5&word[]=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":\"a\"}",
+        "status": 200,
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|w:a|9|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":\" a \"}",
+        "status": 200,
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|w:a|9|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":\"\"}",
+        "status": 200,
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|w:|9|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":null}",
+        "status": 200,
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|w:|9|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":false}",
+        "status": 200,
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|w:|9|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":true}",
+        "status": 200,
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|w:1|9|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":7}",
+        "status": 200,
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|w:7|9|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":1.5}",
+        "status": 200,
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|w:1.5|9|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":-0.0}",
+        "status": 200,
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|w:-0|9|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":[]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":{}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":[\"a\"]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":{\"k\":\"v\"}}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8,\"word\":[[\"a\"],{\"k\":[]}]}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":8}",
+        "status": 200,
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|w:|9|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=8&word[]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=8&word[k][]=a",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=8&word=",
+        "status": 200,
+        "body": "{\"id\":13}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0;13|w:|9|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=8&word[]=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":\"a\"}",
+        "status": 200,
+        "body": "{\"text\":\"w:a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":\" a \"}",
+        "status": 200,
+        "body": "{\"text\":\"w:a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":\"\"}",
+        "status": 200,
+        "body": "{\"text\":\"w:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":null}",
+        "status": 200,
+        "body": "{\"text\":\"w:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":false}",
+        "status": 200,
+        "body": "{\"text\":\"w:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":true}",
+        "status": 200,
+        "body": "{\"text\":\"w:1\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":7}",
+        "status": 200,
+        "body": "{\"text\":\"w:7\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":1.5}",
+        "status": 200,
+        "body": "{\"text\":\"w:1.5\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":-0.0}",
+        "status": 200,
+        "body": "{\"text\":\"w:-0\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":[]}",
+        "status": 409,
+        "body": "{\"message\":\"Array to string conversion\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":{}}",
+        "status": 409,
+        "body": "{\"message\":\"Array to string conversion\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":[\"a\"]}",
+        "status": 409,
+        "body": "{\"message\":\"Array to string conversion\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":{\"k\":\"v\"}}",
+        "status": 409,
+        "body": "{\"message\":\"Array to string conversion\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9,\"word\":[[\"a\"],{\"k\":[]}]}",
+        "status": 409,
+        "body": "{\"message\":\"Array to string conversion\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/json",
+        "sent": "{\"kind\":9}",
+        "status": 200,
+        "body": "{\"text\":\"w:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=9&word[]=a",
+        "status": 409,
+        "body": "{\"message\":\"Array to string conversion\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=9&word[k][]=a",
+        "status": 409,
+        "body": "{\"message\":\"Array to string conversion\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "kind=9&word=",
+        "status": 200,
+        "body": "{\"text\":\"w:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=9&word[]=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 409,
+        "body": "{\"message\":\"Array to string conversion\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=6",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=6&word=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=6&word=+a+",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=6&word=",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=6&word[]=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=6&word[k][]=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=6&word[]",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=6&word[a=1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=6&word=a&word[]=b",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=6&word[]=a&word=b",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"b\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell?word[]=a",
+        "type": "application/json",
+        "sent": "{\"kind\":6,\"word\":\"b\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=7",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"q:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=7&word=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"q:a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=7&word=+a+",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"q:a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=7&word=",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"q:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=7&word[]=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=7&word[k][]=a",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=7&word[]",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=7&word[a=1",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"q:\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=7&word=a&word[]=b",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "GET",
+        "path": "/api/skeins/spell?kind=7&word[]=a&word=b",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"text\":\"q:b\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/spell?word[]=a",
+        "type": "application/json",
+        "sent": "{\"kind\":7,\"word\":\"b\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/hush",
+        "type": "application/json",
+        "sent": "{\"word\":\"a\"}",
+        "status": 200,
+        "body": "{\"text\":\"a\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/skeins/hush",
+        "type": "application/json",
+        "sent": "{\"word\":[\"a\"]}",
+        "status": 200,
+        "body": "{\"text\":\"Array\"}",
+        "rows": "1|7|1|0;2|07|1|1;3|red|1|9;4|red|1|0;5|blue|1|4;6|7|1|2;7|red|3|5;9|old-0|4|0;10|full-0|4|0;11|full-1|4|0;12|full-2|4|0"
     }
 ]
