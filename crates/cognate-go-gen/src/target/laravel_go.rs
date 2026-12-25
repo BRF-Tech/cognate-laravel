@@ -1615,7 +1615,11 @@ fn redis_queues(q: Option<&cognate_gen::queue_redis::RedisQueues>) -> String {
     let setting = |t: &ConfigText| match t {
         ConfigText::Literal(v) => format!("{{\"\", {}}}", quote(v)),
         ConfigText::Env(var, d) => {
-            format!("{{{}, {}}}", quote(var), quote(d.as_deref().unwrap_or_default()))
+            format!(
+                "{{{}, {}}}",
+                quote(var),
+                quote(d.as_deref().unwrap_or_default())
+            )
         }
     };
     let why = |w: &Option<String>| quote(w.as_deref().unwrap_or_default());
@@ -1658,7 +1662,9 @@ fn redis_queues(q: Option<&cognate_gen::queue_redis::RedisQueues>) -> String {
         }
     }
     s.push_str("}\n\nvar redisServers = []redisServer{");
-    let servers = q.and_then(|q| q.connections.as_ref().ok()).filter(|c| !c.is_empty());
+    let servers = q
+        .and_then(|q| q.connections.as_ref().ok())
+        .filter(|c| !c.is_empty());
     for (n, c) in servers.into_iter().flatten().enumerate() {
         if n == 0 {
             s.push('\n');

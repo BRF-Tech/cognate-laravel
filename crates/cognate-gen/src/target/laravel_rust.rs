@@ -502,9 +502,7 @@ impl Target for LaravelRust {
         if app.queue.is_some() {
             // PHP pushes a job at once, also inside a transaction (src/queueing.rs).
             for file in &mut out {
-                if file.path.starts_with("src/")
-                    && file.path != "src/queueing.rs"
-                {
+                if file.path.starts_with("src/") && file.path != "src/queueing.rs" {
                     file.contents = file.contents.replace(
                         "laravel::db::transaction(async |",
                         "crate::queueing::transaction(async |",
@@ -590,7 +588,10 @@ fn queue_redis_rs(q: &crate::queue_redis::RedisQueues) -> String {
             lit(d.as_deref().unwrap_or_default())
         ),
     };
-    let why = |w: &Option<String>| w.as_ref().map_or("None".to_owned(), |w| format!("Some({})", lit(w)));
+    let why = |w: &Option<String>| {
+        w.as_ref()
+            .map_or("None".to_owned(), |w| format!("Some({})", lit(w)))
+    };
     let mut s = HEADER.to_owned();
     s.push_str(include_str!("../../templates/laravel-rust/queue_redis.rs"));
     // The tests stay last.
@@ -600,7 +601,10 @@ fn queue_redis_rs(q: &crate::queue_redis::RedisQueues) -> String {
         s,
         "/// `redis.options.prefix` of config/database.php.\nconst PREFIX: Prefix = Prefix {{\n    vars: &[{}],\n    app: {},\n    text: {},\n}};\n\nconst QUEUES: &[Queue] = &[\n",
         list(&q.prefix.vars),
-        q.prefix.app.as_ref().map_or("None".to_owned(), |app| format!("Some([{}])", list(app))),
+        q.prefix
+            .app
+            .as_ref()
+            .map_or("None".to_owned(), |app| format!("Some([{}])", list(app))),
         lit(&q.prefix.text)
     );
     for r in &q.queues {
@@ -611,7 +615,9 @@ fn queue_redis_rs(q: &crate::queue_redis::RedisQueues) -> String {
             why(&r.unread),
             setting(&r.connection),
             setting(&r.queue),
-            r.block_for.as_ref().map_or("Setting::Text(\"\")".to_owned(), setting)
+            r.block_for
+                .as_ref()
+                .map_or("Setting::Text(\"\")".to_owned(), setting)
         );
     }
     s.push_str("];\n\nconst CONNECTIONS: Result<&[Connection], &str> = ");
@@ -1932,9 +1938,13 @@ fn app_rs(app: &App) -> String {
     );
     if own_queue(app) {
         // PHP reads DB_QUEUE_CONNECTION only where config/queue.php does.
-        let named = app.queue.as_ref().and_then(|q| q.database.as_ref()).is_none_or(
-            |c| matches!(c, crate::ir::ConfigText::Env(var, _) if var == "DB_QUEUE_CONNECTION"),
-        );
+        let named = app
+            .queue
+            .as_ref()
+            .and_then(|q| q.database.as_ref())
+            .is_none_or(
+                |c| matches!(c, crate::ir::ConfigText::Env(var, _) if var == "DB_QUEUE_CONNECTION"),
+            );
         let _ = write!(
             s,
             "\n        // The `database` queue keeps its jobs in this app's own tables (src/queue_tables.rs).\n        .with_config(|config, env| {{\n            crate::queue_tables::configure(config, env.get::<String>(\"COGNATE_QUEUE_PREFIX\"), {named});\n        }})"

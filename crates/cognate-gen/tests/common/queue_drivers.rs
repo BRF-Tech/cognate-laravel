@@ -1,7 +1,7 @@
 //! A job on a queue connection the generated app can't use (`body::tx::unsent_gap`): the route that
 //! sends it isn't `generated`, whoever names the connection, and neither is one whose job, or
 //! `Queue::route()`, sets its queue options where the generator doesn't read them, or whose job isn't
-//! translated. Both targets' tests check copies of tx-app.
+//! generated. Both targets' tests check copies of tx-app.
 
 use std::path::{Path, PathBuf};
 
@@ -130,7 +130,7 @@ const CASES: &[Case] = &[
     ),
     (
         &[(JOB, HANDLE, "        $issued = eval('return 0;');\n")],
-        "a queued job that isn't translated",
+        "dispatch of `IssueInvoice`, whose job isn't generated",
     ),
     (
         &[(QUEUE, DEFAULT, "'default' => 'deferred',")],

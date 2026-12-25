@@ -2453,11 +2453,21 @@ fn the_laravel_version_says_where_a_tenants_jobs_are_written() {
                 .unwrap()
                 .remove("laravel");
         }
+        // No model is translated without the version, so the job reads none: it wouldn't be sent.
+        let app = dir.path().join("app");
+        copy_tree(&root().join("tests/fixtures/tenant-app/app"), &app);
+        let job = app.join("app/Jobs/MarkNoteSeen.php");
+        let text = std::fs::read_to_string(&job).unwrap();
+        let (class, _) = text.split_once("    public function handle(): void\n").unwrap();
+        let handle = "    public function handle(): void\n    {\n        if ($this->noteId === 0) {\n            return;\n        }\n    }\n}\n";
+        std::fs::write(&job, format!("{class}{handle}")).unwrap();
         let mut opts = options("tenant-app");
+        opts.app_dir = app;
         opts.php_facts = dir.path().join("php-facts.json");
         std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
         let generated = cognate_gen::generate(&opts).expect("generate");
-        let queueing = file_of(&generated, "src/queueing.rs").unwrap();
+        let queueing = file_of(&generated, "src/queueing.rs")
+            .unwrap_or_else(|| panic!("{version:?}: no src/queueing.rs"));
         let at = queueing.find("fn jobs_connection()").unwrap();
         let body = &queueing[at..];
         if version.is_empty() {

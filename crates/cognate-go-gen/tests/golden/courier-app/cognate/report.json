@@ -23,8 +23,8 @@
   "summary": {
     "units": 53,
     "by_status": {
-      "generated": 42,
-      "partial": 11
+      "generated": 47,
+      "partial": 6
     },
     "by_kind": {
       "config": {
@@ -37,11 +37,11 @@
         "generated": 1
       },
       "function": {
-        "partial": 1
+        "generated": 1
       },
       "handler": {
-        "generated": 14,
-        "partial": 3
+        "generated": 16,
+        "partial": 1
       },
       "job": {
         "generated": 9,
@@ -54,8 +54,8 @@
         "generated": 3
       },
       "route": {
-        "generated": 14,
-        "partial": 3
+        "generated": 16,
+        "partial": 1
       },
       "service": {
         "partial": 1
@@ -65,7 +65,7 @@
   "routes": {
     "total": 17,
     "registered": 17,
-    "complete": 14,
+    "complete": 16,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
@@ -150,7 +150,7 @@
         "diff_key": "POST api/parcels/{parcel}/ask/{partner}",
         "php": "App\\Http\\Controllers\\ParcelController@ask",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:158: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:158: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
           "app/Jobs/AskPartner.php:23: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it",
@@ -169,7 +169,7 @@
         "diff_key": "POST api/parcels/{parcel}/call/{partner}",
         "php": "App\\Http\\Controllers\\ParcelController@call",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:166: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:166: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
           "app/Jobs/CallPartner.php:27: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
@@ -179,16 +179,16 @@
     {
       "kind": "route",
       "id": "route:POST api/parcels/{parcel}/drop",
-      "status": "partial",
-      "reasons": [
-        "See `handler:App\\Http\\Controllers\\ParcelController@drop` for the scope of the 501 response."
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ParcelController.php:53",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/parcels/{parcel}/drop",
-        "php": "App\\Http\\Controllers\\ParcelController@drop"
+        "php": "App\\Http\\Controllers\\ParcelController@drop",
+        "run_time_guards": [
+          "app/Http/Controllers/ParcelController.php:57: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
+        ]
       }
     },
     {
@@ -202,8 +202,8 @@
         "diff_key": "POST api/parcels/{parcel}/later",
         "php": "App\\Http\\Controllers\\ParcelController@later",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:69: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)",
-          "app/Http/Controllers/ParcelController.php:70: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:69: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)",
+          "app/Http/Controllers/ParcelController.php:70: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -218,7 +218,7 @@
         "diff_key": "POST api/parcels/{parcel}/lost",
         "php": "App\\Http\\Controllers\\ParcelController@lost",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:128: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:128: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -233,7 +233,7 @@
         "diff_key": "POST api/parcels/{parcel}/nested",
         "php": "App\\Http\\Controllers\\ParcelController@nested",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:83: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:83: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -248,7 +248,7 @@
         "diff_key": "POST api/parcels/{parcel}/notify/{partner}",
         "php": "App\\Http\\Controllers\\ParcelController@notify",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:151: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:151: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
           "app/Jobs/NotifyPartner.php:38: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
@@ -266,7 +266,7 @@
         "diff_key": "POST api/parcels/{parcel}/poll/{partner}",
         "php": "App\\Http\\Controllers\\ParcelController@poll",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:175: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:175: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
           "app/Jobs/PollPartner.php:25: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
@@ -284,7 +284,7 @@
         "diff_key": "POST api/parcels/{parcel}/reject/{kind}",
         "php": "App\\Http\\Controllers\\ParcelController@reject",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:136: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:136: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -299,7 +299,7 @@
         "diff_key": "POST api/parcels/{parcel}/relay",
         "php": "App\\Http\\Controllers\\ParcelController@relay",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:143: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:143: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -314,7 +314,7 @@
         "diff_key": "POST api/parcels/{parcel}/route",
         "php": "App\\Http\\Controllers\\ParcelController@route",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:39: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:39: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -344,23 +344,23 @@
         "diff_key": "POST api/parcels/{parcel}/send",
         "php": "App\\Http\\Controllers\\ParcelController@send",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:29: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:29: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
     {
       "kind": "route",
       "id": "route:POST api/parcels/{parcel}/sort",
-      "status": "partial",
-      "reasons": [
-        "See `handler:App\\Http\\Controllers\\ParcelController@sort` for the scope of the 501 response."
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ParcelController.php:45",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/parcels/{parcel}/sort",
-        "php": "App\\Http\\Controllers\\ParcelController@sort"
+        "php": "App\\Http\\Controllers\\ParcelController@sort",
+        "run_time_guards": [
+          "app/Services/Sorter.php:16: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
+        ]
       }
     },
     {
@@ -374,8 +374,8 @@
         "diff_key": "POST api/parcels/{parcel}/stop",
         "php": "App\\Http\\Controllers\\ParcelController@stop",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:108: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)",
-          "app/Http/Controllers/ParcelController.php:109: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:108: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)",
+          "app/Http/Controllers/ParcelController.php:109: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -390,7 +390,7 @@
         "diff_key": "POST api/parcels/{parcel}/undo",
         "php": "App\\Http\\Controllers\\ParcelController@undo",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:96: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:96: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -405,7 +405,7 @@
         "diff_key": "POST api/parcels/{parcel}/weigh/{grams}",
         "php": "App\\Http\\Controllers\\ParcelController@weigh",
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:119: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:119: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -421,7 +421,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:158: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:158: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
           "app/Jobs/AskPartner.php:23: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it",
@@ -441,7 +441,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:166: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:166: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
           "app/Jobs/CallPartner.php:27: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
@@ -451,18 +451,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ParcelController@drop",
-      "status": "partial",
-      "reasons": [
-        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
-      ],
-      "gaps": [
-        {
-          "class": "no_equivalent",
-          "construct": "job pushed to a queue inside a transaction",
-          "location": "app/Http/Controllers/ParcelController.php:57",
-          "evidence": "PHP can push `MarkParcel` to a non-`sync` queue before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). Deferring the push until commit would lose it on rollback. Only this timing requires a 501 response. Where job dispatch is supported, dispatch outside a transaction, on the `sync` driver or after commit follows PHP's timing."
-        }
-      ],
+      "status": "generated",
       "file": "handlers/parcel_controller.go",
       "source": "app/Http/Controllers/ParcelController.php:53",
       "details": {
@@ -471,7 +460,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:57: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:57: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -487,8 +476,8 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:69: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)",
-          "app/Http/Controllers/ParcelController.php:70: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:69: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)",
+          "app/Http/Controllers/ParcelController.php:70: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -504,7 +493,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:128: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:128: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -520,7 +509,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:83: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:83: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -536,7 +525,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:151: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:151: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
           "app/Jobs/NotifyPartner.php:38: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
@@ -555,7 +544,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:175: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:175: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
           "app/Jobs/PollPartner.php:25: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
@@ -574,7 +563,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:136: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:136: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -590,7 +579,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:143: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:143: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -606,7 +595,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:39: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:39: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -648,25 +637,14 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:29: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:29: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ParcelController@sort",
-      "status": "partial",
-      "reasons": [
-        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
-      ],
-      "gaps": [
-        {
-          "class": "no_equivalent",
-          "construct": "job pushed to a queue inside a transaction",
-          "location": "app/Services/Sorter.php:16",
-          "evidence": "PHP can push `MarkParcel` to a non-`sync` queue before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). Deferring the push until commit would lose it on rollback. Only this timing requires a 501 response. Where job dispatch is supported, dispatch outside a transaction, on the `sync` driver or after commit follows PHP's timing."
-        }
-      ],
+      "status": "generated",
       "file": "handlers/parcel_controller.go",
       "source": "app/Http/Controllers/ParcelController.php:45",
       "details": {
@@ -675,7 +653,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Services/Sorter.php:16: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Services/Sorter.php:16: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -691,8 +669,8 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:108: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)",
-          "app/Http/Controllers/ParcelController.php:109: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:108: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)",
+          "app/Http/Controllers/ParcelController.php:109: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -708,7 +686,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:96: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:96: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -724,7 +702,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/ParcelController.php:119: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/ParcelController.php:119: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -924,18 +902,7 @@
     {
       "kind": "function",
       "id": "function:App\\Services\\Sorter::sort",
-      "status": "partial",
-      "reasons": [
-        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
-      ],
-      "gaps": [
-        {
-          "class": "no_equivalent",
-          "construct": "job pushed to a queue inside a transaction",
-          "location": "app/Services/Sorter.php:16",
-          "evidence": "PHP can push `MarkParcel` to a non-`sync` queue before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). Deferring the push until commit would lose it on rollback. Only this timing requires a 501 response. Where job dispatch is supported, dispatch outside a transaction, on the `sync` driver or after commit follows PHP's timing."
-        }
-      ],
+      "status": "generated",
       "file": "handlers/app_code.go",
       "source": "app/Services/Sorter.php:12",
       "details": {
@@ -993,12 +960,6 @@
   "needs_decision": [],
   "gaps": [
     {
-      "class": "no_equivalent",
-      "construct": "job pushed to a queue inside a transaction",
-      "count": 3,
-      "first": "app/Http/Controllers/ParcelController.php:57"
-    },
-    {
       "class": "not_yet",
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
@@ -1049,6 +1010,7 @@
     }
   ],
   "warnings": [
+    "queued jobs need the generated app's own worker: run its `queue:work <connection>` beside it. What it sends to `database` (driver `database`), `redis` (driver `redis`) waits in its own storage until then, without an error; PHP's `queue:work` and Horizon never read it",
     "no audit.json given: package routes and config files are recognised by namespace and name only"
   ]
 }
