@@ -427,6 +427,11 @@ func (s *SessionCookie) Cookie() (*http.Cookie, error) {
 // in order, saved once, with PHP's semantics. A write is never repeated, since a timeout may
 // mean PHP saved it. When the session's ID changed, the answer has PHP's session cookie.
 func (c *Client) SessionWrite(ctx context.Context, cookies []*http.Cookie, ops ...SessionOp) (*SessionWritten, error) {
+	return c.SessionWriteFrom(ctx, cookies, nil, ops...)
+}
+
+// SessionWriteFrom includes the browser information for the database session row.
+func (c *Client) SessionWriteFrom(ctx context.Context, cookies []*http.Cookie, client *SessionVisitor, ops ...SessionOp) (*SessionWritten, error) {
 	session, err := c.SessionCookieName(ctx)
 	if err != nil {
 		return nil, err
@@ -437,7 +442,8 @@ func (c *Client) SessionWrite(ctx context.Context, cookies []*http.Cookie, ops .
 	body, err := marshal(struct {
 		Cookies map[string]string `json:"cookies"`
 		Ops     []SessionOp       `json:"ops"`
-	}{PhpCookies(cookies, session), ops})
+		Client  *SessionVisitor   `json:"client,omitempty"`
+	}{PhpCookies(cookies, session), ops, client})
 	if err != nil {
 		return nil, &ConfigError{Reason: "couldn't encode the session write: " + err.Error()}
 	}

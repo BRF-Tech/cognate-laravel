@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{out (php (viewCall 0))}}</title>
+    {{$tone := (cond (jand (defined (get (get $ "card") "tone")) (notnone (get (get $ "card") "tone"))) (get (get $ "card") "tone") "plain")}}</head>
+<body class="{{out (php $tone)}}">
+    <h1>{{out (php (viewCall 0))}} / {{out (php (viewCall 1))}}</h1>
+    <script>
+        window.card = {{out (raw (js (get $ "card")))}};
+        window.title = {{out (raw (js (get (get $ "shelf") "name")))}};
+    </script>
+    {{out (vite (list "resources/js/card.js"))}}</body>
+</html>

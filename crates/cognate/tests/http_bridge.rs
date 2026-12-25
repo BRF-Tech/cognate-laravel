@@ -125,6 +125,8 @@ impl Server {
                 "session_cookie": "php_session",
             })),
             "schema" => ok(json!({ "protocol": "cognate.bridge/1", "digest": "sha256:abc" })),
+            "session/touch" => ok(json!({"id":null,"token":null,"config":null})),
+            "session/write" => ok(json!({"cookie":null})),
             "auth/user" => {
                 let user = if input["cookies"]["php_session"] == "valid-session" {
                     json!({ "type": "user", "id": 7, "attributes": { "name": "Ada" } })
@@ -547,6 +549,34 @@ async fn responses_over_the_limit_are_refused() {
         error.to_string().contains("larger than 1024 bytes"),
         "{error}"
     );
+}
+
+#[cfg(feature = "laravel")]
+#[tokio::test]
+async fn both_session_calls_sign_the_visitor_seen_by_laravel() {
+    let (server, url) = tcp_server().await;
+    let bridge = bridge(&url, |_| {});
+    let peer: std::net::SocketAddr = "192.0.2.12:1234".parse().unwrap();
+    let request = laravel::http::Request::from_http(
+        Request::builder()
+            .extension(laravel::axum::extract::ConnectInfo(peer))
+            .header("X-Forwarded-For", "198.51.100.7")
+            .header("User-Agent", "Example browser")
+            .body(laravel::axum::body::Body::empty())
+            .unwrap(),
+    );
+    let visitor = cognate::SessionVisitor::from_request(&request);
+    let expected = json!({"ip":"192.0.2.12","user_agent":"Example browser"});
+    bridge
+        .session_touch_from("", None, true, Some(visitor.clone()))
+        .await
+        .unwrap();
+    assert_eq!(server.last_body.lock().unwrap()["client"], expected);
+    bridge
+        .session_write_from("", json!([{"op":"migrate","destroy":true}]), Some(visitor))
+        .await
+        .unwrap();
+    assert_eq!(server.last_body.lock().unwrap()["client"], expected);
 }
 
 #[tokio::test]

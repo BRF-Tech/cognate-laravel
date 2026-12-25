@@ -1,0 +1,8 @@
+[
+    "CREATE TABLE barges (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR NOT NULL, created_at DATETIME, updated_at DATETIME)",
+    "CREATE TABLE anchors (id INTEGER PRIMARY KEY AUTOINCREMENT, barge_id INTEGER NOT NULL, name VARCHAR NOT NULL)",
+    "CREATE TABLE crews (id INTEGER PRIMARY KEY AUTOINCREMENT, barge_id INTEGER NOT NULL, name VARCHAR NOT NULL, deleted_at DATETIME)",
+    "INSERT INTO barges (id, name, created_at, updated_at) VALUES (7, 'sealed & \"<late>\"', '2024-03-02 21:05:09', '2025-01-09 03:04:05'), (8, 'bare', '2024-03-02 21:05:09', NULL)",
+    "INSERT INTO anchors (id, barge_id, name) VALUES (1, 7, 'bow'), (2, 7, 'stern')",
+    "INSERT INTO crews (id, barge_id, name, deleted_at) VALUES (1, 7, 'Ada', NULL), (2, 7, 'Bo <b>', NULL), (3, 7, 'Cy', '2024-03-02 21:05:09')"
+]

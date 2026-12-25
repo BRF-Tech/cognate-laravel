@@ -78,6 +78,7 @@ final class SessionToucher
     public function touch(array $input): array
     {
         $cookies = BrowserCookies::fromInput($input);
+        $visitor = SessionVisitor::request($input['client'] ?? null);
         $previous = self::previous($input['previous'] ?? null);
         $peek = array_key_exists('peek_flash', $input) ? $input['peek_flash'] : false;
         if (! is_bool($peek)) {
@@ -132,7 +133,7 @@ final class SessionToucher
             $store->setPreviousUrl($previous['url']);
             $store->setPreviousRoute($previous['route']);
         }
-        $store->save();
+        SessionVisitor::save($this->app, $store, $visitor);
 
         return [
             'id' => $store->getId(),

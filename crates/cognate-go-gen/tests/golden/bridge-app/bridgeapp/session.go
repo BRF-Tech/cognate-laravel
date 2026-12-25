@@ -73,7 +73,7 @@ func (s *SessionWrites) Finish(r *web.Request, res *web.Response) *web.Response 
 	if touched, ok := touchedSession(r); ok && touched.Config != nil && touched.ID != "" {
 		cookies = withSessionID(cookies, touched.Config.Cookie, touched.ID)
 	}
-	written, err := Client.SessionWrite(r, cookies, s.ops...)
+	written, err := Client.SessionWriteFrom(r, cookies, bridge.VisitorOf(r), s.ops...)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -14,7 +14,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::bridge::{
     BatchCall, BridgeFuture, CallOptions, Health, PhpBridge, PhpContext, PhpUserData, PreviousUrl,
-    ReplayActAs, SessionTouched, SessionWritten, Upload,
+    ReplayActAs, SessionTouched, SessionVisitor, SessionWritten, Upload,
 };
 use crate::config::{BridgeConfig, Endpoint};
 use crate::download::Download;
@@ -833,10 +833,22 @@ impl PhpBridge for HttpBridge {
         cookie_header: &'a str,
         ops: Value,
     ) -> BridgeFuture<'a, SessionWritten> {
+        self.session_write_from(cookie_header, ops, None)
+    }
+
+    fn session_write_from<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        ops: Value,
+        client: Option<SessionVisitor>,
+    ) -> BridgeFuture<'a, SessionWritten> {
         Box::pin(async move {
             let session_cookie = self.session_cookie().await?;
             let cookies = forwarded_cookies(cookie_header, &session_cookie);
-            let body = json!({ "cookies": cookies, "ops": ops });
+            let mut body = json!({ "cookies": cookies, "ops": ops });
+            if let Some(visitor) = client {
+                body["client"] = json!(visitor);
+            }
             let outgoing = Outgoing {
                 method: Method::POST,
                 endpoint: "session/write",
@@ -868,15 +880,28 @@ impl PhpBridge for HttpBridge {
         previous: Option<PreviousUrl>,
         peek_flash: bool,
     ) -> BridgeFuture<'a, SessionTouched> {
+        self.session_touch_from(cookie_header, previous, peek_flash, None)
+    }
+
+    fn session_touch_from<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        previous: Option<PreviousUrl>,
+        peek_flash: bool,
+        client: Option<SessionVisitor>,
+    ) -> BridgeFuture<'a, SessionTouched> {
         Box::pin(async move {
             let session_cookie = self.session_cookie().await?;
             let cookies = forwarded_cookies(cookie_header, &session_cookie);
             // `peek_flash` only when asked: the body of a plain touch stays as it was.
-            let body = if peek_flash {
+            let mut body = if peek_flash {
                 json!({ "cookies": cookies, "previous": previous, "peek_flash": true })
             } else {
                 json!({ "cookies": cookies, "previous": previous })
             };
+            if let Some(visitor) = client {
+                body["client"] = json!(visitor);
+            }
             let outgoing = Outgoing {
                 method: Method::POST,
                 endpoint: "session/touch",

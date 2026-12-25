@@ -14,6 +14,46 @@ import (
 	"go.laravel.com/web"
 )
 
+// AppCardControllerFace is PHP's `App\Http\Controllers\CardController::face` (app/Http/Controllers/CardController.php:31), one of the app's own methods its handlers call.
+func AppCardControllerFace(r *web.Request, code string, side string) (*web.Response, error) {
+	cognate_go1, err := php.First(r, model.Query[models.Shelf]().Where("name", "=", code))
+	if err != nil {
+		return nil, err
+	}
+	shelf := cognate_go1
+	_ = shelf
+	if shelf == nil {
+		return nil, php.HTTP(404, "")
+	}
+	cognate_go2 := *shelf
+	_ = cognate_go2
+	var card any = php.Object{{Key: "side", Value: side}, {Key: "title", Value: cognate_go2.Name}, {Key: "labels", Value: php.JSONColumnPtr(cognate_go2.Labels)}, {Key: "ratio", Value: float64(1.5)}, {Key: "whole", Value: float64(2.0)}, {Key: "note", Value: "a/b <c> & 'd'"}}
+	_ = card
+	cognate_go3 := side
+	var cognate_go4 php.ViewCalls
+	switch cognate_go3 {
+	case "cards.back":
+	case "cards.front":
+		cognate_go4.Add(0, func() (any, error) {
+			cognate_go5, err := AppShelfCaption(r, cognate_go2, "en")
+			if err != nil {
+				return nil, err
+			}
+			return cognate_go5, nil
+		}, "resources/views/cards/front.blade.php")
+		cognate_go4.Add(1, func() (any, error) {
+			cognate_go6, err := AppShelfCaption(r, cognate_go2, "fr")
+			if err != nil {
+				return nil, err
+			}
+			return cognate_go6, nil
+		}, "resources/views/cards/front.blade.php")
+	default:
+		return nil, php.ViewNotFound(cognate_go3, "catalog")
+	}
+	return php.ViewWithCalls(r, cognate_go3, php.Object{{Key: "shelf", Value: cognate_go2}, {Key: "card", Value: card}}, cognate_go4), nil
+}
+
 // AppShelfControllerCardOf is PHP's `App\Http\Controllers\ShelfController::cardOf` (app/Http/Controllers/ShelfController.php:94), one of the app's own methods its handlers call.
 func AppShelfControllerCardOf(r *web.Request, book models.Book) (any, error) {
 	var cognate_go1 *models.Shelf

@@ -85,8 +85,9 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let reader = reads_flash(&request);
     let nonce = connector_nonce(&request);
     let peek = peeks(nonce.as_deref(), replayable(&request), reader);
+    let visitor = cognate::SessionVisitor::from_request(&request);
     let touched = bridge
-        .session_touch(&cookie_header(&request), previous_url(&request), peek)
+        .session_touch_from(&cookie_header(&request), previous_url(&request), peek, Some(visitor.clone()))
         .await?;
     match after_touch(&touched, peek, reader) {
         Flash::Shown => {}
@@ -158,7 +159,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let (id, token) = match take_cookie(&mut response, &settings.cookie) {
         Some(new_id) if new_id != id => {
             let again = bridge
-                .session_touch(&format!("{}={new_id}", settings.cookie), None, false)
+                .session_touch_from(&format!("{}={new_id}", settings.cookie), None, false, Some(visitor))
                 .await?;
             (
                 again.id.unwrap_or(new_id),

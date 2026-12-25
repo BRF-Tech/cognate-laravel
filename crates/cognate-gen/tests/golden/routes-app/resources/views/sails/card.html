@@ -1,0 +1,6 @@
+<h1>{{ ((cognate_call(4) if (cognate_call(4) is defined and cognate_call(4) is not none) else "none"))|php }}</h1>
+<p>{{ (cognate_call(4))|php|safe }}|{{ (cognate_call(4))|php }}</p>
+<p>{{ (cognate_call(5))|php }} {{ (cognate_call(6))|php }} [{{ (cognate_call(7))|php }}] {{ (cognate_call(8))|php }}</p>
+{% if (cognate_call(7))|php_truthy %}<p>bare</p>
+{% elif (cognate_call(5) == 21) %}<p>three for each</p>
+{% endif %}<p title="{{ (cognate_call(9))|php }}">{{ (php_arith("+", cognate_call(5), 1))|php }} {{ (("more" if php_compare(">", cognate_call(6), 1.8) else "less"))|php }}</p>{{ "\n" }}

@@ -1631,6 +1631,29 @@ func onPHP(t *testing.T, versions ...int) {
 	Versions = versions
 }
 
+func TestViewForeachRejectsScalarsAndNullWithAndWithoutAKey(t *testing.T) {
+	old := Views
+	t.Cleanup(func() { Views = old })
+	for _, fn := range []string{"items", "iter"} {
+		Views = fstest.MapFS{
+			"views/loop.tmpl": {Data: []byte(`{{range (` + fn + ` (get . "x"))}}item{{end}}`)},
+		}
+		for _, value := range []any{"plain", "0", "", nil, int64(7), 1.5, true, false} {
+			_, err := RenderView(nil, "loop", Object{{Key: "x", Value: value}})
+			if err == nil || !strings.Contains(err.Error(), "array|object, "+TypeName(value)+" given") {
+				t.Fatalf("%s on %T: %v", fn, value, err)
+			}
+		}
+		if _, err := RenderView(nil, "loop", Object{}); err == nil || !strings.Contains(err.Error(), "null given") {
+			t.Fatalf("%s on missing value: %v", fn, err)
+		}
+		got, err := RenderView(nil, "loop", Object{{Key: "x", Value: []any{"plain"}}})
+		if err != nil || got != "item" {
+			t.Fatalf("%s on a list: %q, %v", fn, got, err)
+		}
+	}
+}
+
 func TestViewEchoFloatsLikePHP(t *testing.T) {
 	onPHP(t, 84)
 	old := Views
@@ -1667,6 +1690,78 @@ func TestViewEchoFloatsLikePHP(t *testing.T) {
 			if got != "" || !ok || !e.InstanceOf(NotTranslatedClass) || e.StatusCode() != http.StatusNotImplemented {
 				t.Errorf("%s printed %q, %v; want the view guard", name, got, err)
 			}
+		}
+	}
+}
+
+// A model method a view calls runs when the view reaches it, once for the same call, and its error
+// crosses the view as in CompilerEngine::handleViewException.
+func TestViewCallsLikePHP(t *testing.T) {
+	old := Views
+	t.Cleanup(func() { Views = old })
+	Views = fstest.MapFS{
+		"views/twice.tmpl":        {Data: []byte(`{{out (viewCall 0)}}|{{out (viewCall 0)}}`)},
+		"views/guarded.tmpl":      {Data: []byte(`{{out (cond (get . "on") (and (jtruthy (get . "on")) (viewCall 0)) "-")}}`)},
+		"views/other.tmpl":        {Data: []byte(`{{out (viewCall 1)}}`)},
+		"views/same.tmpl":         {Data: []byte(`{{out (cond (jeq (viewCall 0) 3) "same" "not")}}`)},
+		"views-ns/shop/a/b.tmpl":  {Data: []byte(`{{out (viewCall 0)}}`)},
+		"views/list.tmpl":         {Data: []byte(`{{out (php (viewCall 0))}}`)},
+		"views/nothing.tmpl":      {Data: []byte(`{{out (cond (and (defined (viewCall 0)) (notnone (viewCall 0))) "some" "none")}}`)},
+		"views/empty/either.tmpl": {Data: []byte(`{{if (jtruthy (or (get . "on") (viewCall 0)))}}yes{{end}}`)},
+	}
+	for _, c := range []struct {
+		view  string
+		on    bool
+		value any
+		err   error
+		want  string
+		runs  int
+	}{
+		{"twice", true, "<a>", nil, "&lt;a&gt;|&lt;a&gt;", 1},
+		{"guarded", true, 1.5, nil, "1.5", 1},
+		{"guarded", false, nil, Thrown("no", "LogicException", "Exception", "Throwable"), "-", 0},
+		{"same", true, int64(3), nil, "same", 1},
+		{"shop::a.b", true, false, nil, "", 1},
+		{"nothing", true, nil, nil, "none", 1},
+		{"empty.either", true, nil, Thrown("no", "LogicException", "Exception", "Throwable"), "yes", 0},
+	} {
+		runs := 0
+		var calls ViewCalls
+		calls.Add(0, func() (any, error) {
+			runs++
+			return c.value, c.err
+		}, "a.blade.php")
+		got, err := renderView(nil, c.view, Object{{Key: "on", Value: c.on}}, calls)
+		if err != nil || got != c.want || runs != c.runs {
+			t.Errorf("%s: %q, %v, %d runs; want %q, %d runs", c.view, got, err, runs, c.want, c.runs)
+		}
+	}
+	for _, c := range []struct {
+		err     error
+		class   string
+		message string
+		status  int
+	}{
+		{Thrown("boom", "LogicException", "Exception", "Throwable"), `Illuminate\View\ViewException`, "boom (View: a.blade.php) (View: b.blade.php)", 500},
+		{Unauthenticated(), `Illuminate\View\ViewException`, "Unauthenticated. (View: a.blade.php) (View: b.blade.php)", 500},
+		{HTTP(403, "no"), `Symfony\Component\HttpKernel\Exception\HttpException`, "no", 403},
+		{&Exception{Classes: ModelNotFoundClasses, Message: "none"}, ModelNotFoundClasses[0], "none", 404},
+		{NotTranslatedHere("why"), NotTranslatedClass, "why", 501},
+	} {
+		var calls ViewCalls
+		calls.Add(0, func() (any, error) { return nil, c.err }, "a.blade.php", "b.blade.php")
+		_, err := renderView(nil, "twice", nil, calls)
+		e := Caught(err)
+		if !e.InstanceOf(c.class) || e.Message != c.message || e.StatusCode() != c.status {
+			t.Errorf("%v: %v %q %d", c.err, e.Classes, e.Message, e.StatusCode())
+		}
+	}
+	// A call the handler didn't give the view, and an array PHP doesn't print.
+	var calls ViewCalls
+	calls.Add(0, func() (any, error) { return []any{"a"}, nil })
+	for _, view := range []string{"other", "list"} {
+		if _, err := renderView(nil, view, nil, calls); !Caught(err).InstanceOf(NotTranslatedClass) {
+			t.Errorf("%s: %v", view, err)
 		}
 	}
 }

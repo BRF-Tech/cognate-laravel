@@ -1,0 +1,1 @@
+<p>{{ $barge->builtAt() }}</p>

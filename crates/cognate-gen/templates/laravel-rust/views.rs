@@ -219,7 +219,11 @@ fn php(value: Value) -> Result<String, Error> {
         ValueKind::Map if !value.get_item(&Value::from("cognate::enum"))?.is_undefined() => {
             php(value.get_item(&Value::from("value"))?)?
         }
-        ValueKind::Seq | ValueKind::Map | ValueKind::Iterable => "Array".to_owned(),
+        // PHP refuses it: a TypeError of htmlspecialchars(), or "Array to string conversion".
+        ValueKind::Seq | ValueKind::Map | ValueKind::Iterable => {
+            crate::php::stop_request("a view printing an array isn't translated");
+            return Err(raise("a view printing an array".to_owned()));
+        }
         _ => value.to_string(),
     })
 }
@@ -486,8 +490,22 @@ fn php_js(value: Value) -> Result<Value, Error> {
 /// The app's Laravel major (php-facts); `None` when the facts don't name it.
 const LARAVEL_MAJOR: Option<u64> = None;
 
+// MiniJinja can iterate a string. Laravel turns PHP's foreach warning into a view exception.
+fn check_foreach(value: &Value) -> Result<(), Error> {
+    let kind = match value.kind() {
+        ValueKind::Undefined | ValueKind::None => "null",
+        ValueKind::Bool => "bool",
+        ValueKind::Number if value.is_integer() => "int",
+        ValueKind::Number => "float",
+        ValueKind::String => "string",
+        _ => return Ok(()),
+    };
+    Err(raise(format!("foreach() argument must be of type array|object, {kind} given")))
+}
+
 /// `foreach ($x as $k => $v)` over a list or a map: (key, value) pairs.
 fn php_items(value: Value) -> Result<Value, Error> {
+    check_foreach(&value)?;
     let mut pairs = Vec::new();
     match value.kind() {
         ValueKind::Map => {
@@ -496,7 +514,6 @@ fn php_items(value: Value) -> Result<Value, Error> {
                 pairs.push(Value::from(vec![key, item]));
             }
         }
-        ValueKind::Undefined | ValueKind::None => {}
         _ => {
             for (i, item) in value.try_iter()?.enumerate() {
                 pairs.push(Value::from(vec![Value::from(i), item]));
@@ -508,6 +525,7 @@ fn php_items(value: Value) -> Result<Value, Error> {
 
 /// `foreach ($x as $v)` over a list or a map: the values.
 fn php_values(value: Value) -> Result<Value, Error> {
+    check_foreach(&value)?;
     match value.kind() {
         ValueKind::Map => {
             let mut items = Vec::new();
@@ -516,7 +534,6 @@ fn php_values(value: Value) -> Result<Value, Error> {
             }
             Ok(Value::from(items))
         }
-        ValueKind::Undefined | ValueKind::None => Ok(Value::from(Vec::<Value>::new())),
         _ => Ok(value),
     }
 }
@@ -821,6 +838,23 @@ fn passes(e: &crate::errors::Exception) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn foreach_rejects_scalars_and_null_with_and_without_a_key() {
+        for walk in [php_items, php_values] {
+            for (value, kind) in [
+                (Value::from("plain"), "string"), (Value::from("0"), "string"),
+                (Value::from(""), "string"), (Value::from(7), "int"),
+                (Value::from(1.5), "float"), (Value::from(true), "bool"),
+                (Value::from(false), "bool"), (Value::from(()), "null"),
+                (Value::UNDEFINED, "null"),
+            ] {
+                let error = walk(value).unwrap_err();
+                assert!(error.to_string().contains(&format!("array|object, {kind} given")));
+            }
+            assert_eq!(walk(Value::from(vec!["plain"])).unwrap().len(), Some(1));
+        }
+    }
 
     #[test]
     fn echoes_print_like_php() {

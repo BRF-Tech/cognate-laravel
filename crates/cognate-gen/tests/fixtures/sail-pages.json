@@ -1,0 +1,108 @@
+[
+    {
+        "path": "/lanterns/a%26b",
+        "status": 200,
+        "body": "<p>a&amp;b</p>\n"
+    },
+    {
+        "path": "/lanterns/a%26b/lit",
+        "status": 200,
+        "body": "<p><b>a&amp;b</b></p>\n"
+    },
+    {
+        "path": "/sails/7/card",
+        "status": 200,
+        "body": "<h1>Sail &lt;sealed &amp; &quot;&lt;late&gt;&quot;&gt; &amp; on</h1>\n<p>Sail <sealed & \"<late>\"> & on|Sail &lt;sealed &amp; &quot;&lt;late&gt;&quot;&gt; &amp; on</p>\n<p>21 1.75 [] en: sealed &amp; &quot;&lt;late&gt;&quot;</p>\n<p>three for each</p>\n<p title=\"a &quot;sealed &amp; &quot;&lt;late&gt;&quot;&quot;\">22 less</p>\n"
+    },
+    {
+        "path": "/sails/8/card",
+        "status": 200,
+        "body": "<h1>none</h1>\n<p>|</p>\n<p>24 2 [1] en: bare</p>\n<p>bare</p>\n<p title=\"a &quot;bare&quot;\">25 more</p>\n"
+    },
+    {
+        "path": "/sails/7/sides",
+        "status": 200,
+        "body": "<li>port</li>\n<li>a/b &lt;c&gt;</li>\n<li>sealed &amp; &quot;&lt;late&gt;&quot;</li>\n<p>sealed &amp; &quot;&lt;late&gt;&quot; 3</p>\n<script>const marks = JSON.parse('{\\u0022name\\u0022:\\u0022sealed \\\\u0026 \\\\u0022\\\\u003Clate\\\\u003E\\\\u0022\\u0022,\\u0022number\\u0022:7,\\u0022gone\\u0022:null,\\u0022half\\u0022:0.5}'); const sides = [\"port\",\"a\\/b \\u003Cc\\u003E\",\"sealed \\u0026 \\u0022\\u003Clate\\u003E\\u0022\"];</script>\n"
+    },
+    {
+        "path": "/sails/8/sides",
+        "status": 200,
+        "body": "<li>port</li>\n<li>a/b &lt;c&gt;</li>\n<li>bare</li>\n<p>bare 3</p>\n<script>const marks = JSON.parse('{\\u0022name\\u0022:\\u0022bare\\u0022,\\u0022number\\u0022:8,\\u0022gone\\u0022:null,\\u0022half\\u0022:0.5}'); const sides = [\"port\",\"a\\/b \\u003Cc\\u003E\",\"bare\"];</script>\n"
+    },
+    {
+        "path": "/sails/7/crew",
+        "status": 200,
+        "body": "<p>2 of 2</p>\n<li>Ada</li>\n<li>Bo &lt;b&gt;</li>\n<p>2 aboard</p>\n"
+    },
+    {
+        "path": "/sails/8/crew",
+        "status": 200,
+        "body": "<p>0 of 0</p>\n<p>0 aboard</p>\n"
+    },
+    {
+        "path": "/sails/7/dates",
+        "status": 200,
+        "body": "<p>02 Mar 2024 21:05 2025</p>\n<p>2025</p>\n<p>sailed in 2025</p>\n<p>gone gone old</p>\n"
+    },
+    {
+        "path": "/sails/8/dates",
+        "status": 200,
+        "body": "<p>02 Mar 2024 21:05 </p>\n<p>never</p>\n<p>in dock in dock new</p>\n"
+    },
+    {
+        "path": "/sails/7/branch",
+        "status": 200,
+        "body": "<p>red flag</p>\n<p>red</p>\n<p>blue flag</p>\n"
+    },
+    {
+        "path": "/sails/8/branch",
+        "status": 200,
+        "body": "<p>no flag</p>\n"
+    },
+    {
+        "path": "/sails/7/flag",
+        "status": 200,
+        "body": "<p>red flag</p>\n"
+    },
+    {
+        "path": "/sails/8/flag",
+        "status": 500
+    },
+    {
+        "path": "/sails/7/bow",
+        "status": 200,
+        "body": "<p>bow</p>\n"
+    },
+    {
+        "path": "/sails/8/bow",
+        "status": 404
+    },
+    {
+        "path": "/sails/7/dock",
+        "status": 200,
+        "body": "<h1>Sail &lt;sealed &amp; &quot;&lt;late&gt;&quot;&gt; &amp; on</h1>\n<p>port: r &quot;sealed &amp; &quot;&lt;late&gt;&quot;&quot;</p>\n"
+    },
+    {
+        "path": "/sails/8/dock",
+        "status": 200,
+        "body": "<h1>Bare, port</h1>\n<p>port: r &quot;bare&quot;</p>\n"
+    },
+    {
+        "path": "/sails/7/moment",
+        "status": 200,
+        "body": "<p>2024-03-02 21:05:09</p>\n"
+    },
+    {
+        "path": "/sails/8/moment",
+        "status": 200,
+        "body": "<p>2024-03-02 21:05:09</p>\n"
+    },
+    {
+        "path": "/sails/7/listed",
+        "status": 500
+    },
+    {
+        "path": "/sails/8/listed",
+        "status": 500
+    }
+]

@@ -8,6 +8,8 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"app/phprt"
+	"app/services"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -92,11 +94,43 @@ func GenreControllerFeatured(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/pages/{kind}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a view whose name is computed, among views the target didn't convert: ViewComputed
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func GenreControllerPage(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	kind := params[0]
+	_ = kind
+	cognate_go1, err := phprt.CatchIn(r, func(rt *phprt.Rt) *services.PageStyle {
+		kind := kind
+		_ = kind
+		return services.NewPageStyle(rt, kind)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	style := cognate_go1
+	_ = style
+	cognate_go2, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		style := style
+		_ = style
+		return style.View(rt)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := cognate_go2
+	cognate_go4, err := phprt.CatchIn(r, func(rt *phprt.Rt) int64 {
+		style := style
+		_ = style
+		return style.Size(rt)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	switch cognate_go3 {
+	case "catalog::cover", "catalog::spine":
+	default:
+		return web.Fail(php.ViewNotFound(cognate_go3, "catalog"))
+	}
+	return php.View(r, cognate_go3, php.Object{{Key: "kind", Value: kind}, {Key: "size", Value: cognate_go4}})
 }
 
 // GenreControllerStock is PHP's `App\Http\Controllers\GenreController@stock` (app/Http/Controllers/GenreController.php:63).
